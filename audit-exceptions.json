@@ -16,6 +16,15 @@
       "until": "2026-12-17",
       "reason": "typedoc 0.28 requires minimatch 10 and calls its matchOne, which minimatch 11 made private, so an override to the patched 11.0.1 breaks the documentation generation. It is a pattern-driven denial of service; every pattern here is repository-controlled.",
       "resolve": "upgrade typedoc once a release requires minimatch >=11.0.1, then delete this entry."
+    },
+    {
+      "advisory": "GHSA-c859-jr93-m5j4",
+      "package": "minimatch",
+      "roots": ["apps/docs-site"],
+      "recorded": "2026-12-02",
+      "until": "2027-01-02",
+      "reason": "The first patched release is minimatch 11.0.8 and no 10.x release carries the fix, while typedoc 0.28.20, the latest, requires minimatch 10 and breaks on 11. The advisory is about minimatch.escape(), which typedoc never calls.",
+      "resolve": "upgrade typedoc once a release requires minimatch >=11.0.8, then delete this entry."
     }
   ]
 }
