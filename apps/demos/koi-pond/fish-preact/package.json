@@ -31,6 +31,7 @@
   },
   "overrides": {
     "npm-run-all2": {
+      "cross-spawn": "7.1.2",
       "shell-quote": "1.12.0"
     }
   }
