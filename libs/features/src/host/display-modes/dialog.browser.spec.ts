@@ -37,7 +37,10 @@ describe('mountDialog', () => {
 
   it('fixes the pane across the full viewport', () => {
     const { iframe } = mount({})
-    expect({ position: iframe.style.position, inset: iframe.style.inset }).toEqual({ position: 'fixed', inset: '0' })
+    expect({ position: iframe.style.position, inset: iframe.style.inset }).toEqual({
+      position: 'fixed',
+      inset: expect.stringMatching(/^0(px)?$/),
+    })
   })
 
   it('layers the pane above the host UI', () => {
