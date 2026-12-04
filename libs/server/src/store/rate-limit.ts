@@ -149,11 +149,11 @@ async function decide(store: KeyValueStore, tenant: string, key: string, plan: B
 /**
  * Tells whether a value is a subject a request can be counted against.
  *
- * @param value - What the service's `subject` function returned.
+ * @param value - What the service's `subject` function returned, which the step has already found not to be `null`.
  * @returns `true` for an object with a tenant inside the rule of a tenant and a key of 1 to 1024 characters.
  */
 function isSubject(value: unknown): value is RateLimitSubject {
-  if (typeof value !== 'object' || value === null) {
+  if (typeof value !== 'object') {
     return false
   }
   const { tenant, key } = value as Record<string, unknown>
