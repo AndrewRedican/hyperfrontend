@@ -44,6 +44,7 @@ interface Release {
 }
 
 const PEOPLE = 'https://people.example'
+const PEOPLE_KEYS = 'https://people.example/jwks'
 const WORKLOADS = 'https://token.actions.githubusercontent.com'
 const ORIGIN = 'https://app.example'
 const PEOPLE_KEY = ecPair('composition-people')
@@ -70,7 +71,7 @@ const verifierOf = (clock: HandClock): TokenVerifier =>
         {
           issuer: PEOPLE,
           audience: 'reports',
-          jwksUri: 'https://people.example/jwks',
+          jwksUri: PEOPLE_KEYS,
           mapClaims: (claims) => ({
             subject: claims['sub'] as string,
             tenant: 'acme',
@@ -93,7 +94,7 @@ const verifierOf = (clock: HandClock): TokenVerifier =>
     {
       clock,
       http: scriptedFetch([], (call) =>
-        jsonAnswer(200, keySet([call.url.startsWith(PEOPLE) ? { kid: 'p1', pair: PEOPLE_KEY } : { kid: 'w1', pair: WORKLOAD_KEY }]))
+        jsonAnswer(200, keySet([call.url === PEOPLE_KEYS ? { kid: 'p1', pair: PEOPLE_KEY } : { kid: 'w1', pair: WORKLOAD_KEY }]))
       ).http,
     }
   )
