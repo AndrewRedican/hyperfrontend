@@ -372,3 +372,132 @@ describe('headerRules on a failure nothing may store', () => {
     ])
   })
 })
+
+describe('headerRules on a response that sets a cookie and says no-store', () => {
+  const SESSION = '__Host-session=rotated; Path=/; Max-Age=3600; HttpOnly; Secure; SameSite=Lax'
+
+  // note: A rule that makes every path cacheable for a year in every kind of cache, with one header that is not about caching.
+  const YEAR: ServeHeaderRule = {
+    headers: {
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      Expires: 'Thu, 02 Dec 2027 00:00:00 GMT',
+      'Surrogate-Control': 'max-age=31536000',
+      'X-Accel-Expires': '31536000',
+      'CDN-Cache-Control': 'max-age=31536000',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  }
+
+  /**
+   * Builds what the rest of a pipeline does when a handler answers with a response that may set cookies.
+   *
+   * @param status - The status of the response.
+   * @param headers - The headers of the response.
+   * @param cookies - The `cookies` of the response; the member is left out when omitted.
+   * @returns A function that returns the frozen response.
+   */
+  const sets =
+    (status: number, headers: Record<string, string>, cookies?: readonly string[]): (() => ServiceResponse) =>
+    () =>
+      Object.freeze({ status, headers: Object.freeze(headers), ...(cookies === undefined ? {} : { cookies }), body: Buffer.from('report') })
+
+  it('keeps the no-store of a 200 that sets a cookie in its cookies, takes no lifetime from a rule and takes its other headers', async () => {
+    const { response } = await seen(
+      headerRules([YEAR]),
+      requestFor('/assets/app.js'),
+      sets(200, { 'Cache-Control': 'no-store' }, [SESSION])
+    )
+    expect(response.headers).toEqual({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' })
+  })
+
+  it.each([['Expires'], ['Surrogate-Control'], ['X-Accel-Expires'], ['CDN-Cache-Control']])(
+    'sends a 200 that sets a cookie and says no-store no %s a rule wrote',
+    async (name) => {
+      const rules = [{ headers: { [name]: 'max-age=600' } }]
+      const { response } = await seen(headerRules(rules), requestFor('/reports/7'), sets(200, { 'Cache-Control': 'no-store' }, [SESSION]))
+      expect(response.headers).toEqual({ 'Cache-Control': 'no-store' })
+    }
+  )
+
+  it.each([['set-cookie'], ['Set-Cookie'], ['SET-COOKIE']])(
+    'keeps the no-store of a 200 that sets a cookie in a header spelled %s, and takes the other headers of a rule',
+    async (name) => {
+      const { response } = await seen(
+        headerRules([YEAR]),
+        requestFor('/assets/app.js'),
+        sets(200, { 'Cache-Control': 'no-store', [name]: SESSION })
+      )
+      expect(response.headers).toEqual({ 'Cache-Control': 'no-store', [name]: SESSION, 'X-Content-Type-Options': 'nosniff' })
+    }
+  )
+
+  it('recognises the no-store under another spelling of its name, and sends it under one', async () => {
+    const { response } = await seen(
+      headerRules([YEAR]),
+      requestFor('/assets/app.js'),
+      sets(200, { 'cache-control': 'no-store' }, [SESSION])
+    )
+    expect(response.headers).toEqual({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' })
+  })
+
+  it('passes the cookies of such a response through untouched', async () => {
+    const { response } = await seen(
+      headerRules([YEAR]),
+      requestFor('/assets/app.js'),
+      sets(200, { 'Cache-Control': 'no-store' }, [SESSION])
+    )
+    expect(response.cookies).toEqual([SESSION])
+  })
+
+  it('leaves a lifetime header such a response carries itself', async () => {
+    const own = sets(200, { 'Cache-Control': 'no-store', 'CDN-Cache-Control': 'max-age=5' }, [SESSION])
+    expect((await seen(headerRules([YEAR]), requestFor('/assets/app.js'), own)).response.headers).toEqual({
+      'Cache-Control': 'no-store',
+      'CDN-Cache-Control': 'max-age=5',
+      'X-Content-Type-Options': 'nosniff',
+    })
+  })
+
+  it('still writes the lifetime of a rule on a 200 that sets a cookie and says private', async () => {
+    const { response } = await seen(headerRules([YEAR]), requestFor('/assets/app.js'), sets(200, { 'Cache-Control': 'private' }, [SESSION]))
+    expect(response.headers).toEqual(YEAR.headers)
+  })
+
+  it.each([['no-cache, no-store'], ['no-store, private'], ['No-Store'], ['no-store ']])(
+    'still writes the lifetime of a rule on a 200 that sets a cookie beside a Cache-Control of "%s"',
+    async (value) => {
+      const { response } = await seen(headerRules([YEAR]), requestFor('/assets/app.js'), sets(200, { 'Cache-Control': value }, [SESSION]))
+      expect(response.headers).toEqual(YEAR.headers)
+    }
+  )
+
+  it('still writes the lifetime of a rule on a 200 that sets a cookie and has no Cache-Control', async () => {
+    const { response } = await seen(headerRules([YEAR]), requestFor('/assets/app.js'), sets(200, { 'Set-Cookie': SESSION }))
+    expect(response.headers).toEqual({ 'Set-Cookie': SESSION, ...YEAR.headers })
+  })
+
+  it('still writes the lifetime of a rule on a 200 that says no-store and sets no cookie', async () => {
+    const { response } = await seen(headerRules([YEAR]), requestFor('/assets/app.js'), sets(200, { 'Cache-Control': 'no-store' }))
+    expect(response.headers).toEqual(YEAR.headers)
+  })
+
+  it('still writes the lifetime of a rule on a 200 that says no-store and has an empty cookies array', async () => {
+    const { response } = await seen(headerRules([YEAR]), requestFor('/assets/app.js'), sets(200, { 'Cache-Control': 'no-store' }, []))
+    expect(response.headers).toEqual(YEAR.headers)
+  })
+
+  it('treats a failure that says no-store as before, with a cookie or without one', async () => {
+    const step = headerRules([YEAR])
+    const expected = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
+    const headers = [
+      (await seen(step, requestFor('/assets/app.js'), sets(401, { 'Cache-Control': 'no-store' }, [SESSION]))).response.headers,
+      (await seen(step, requestFor('/assets/app.js'), sets(401, { 'Cache-Control': 'no-store' }))).response.headers,
+    ]
+    expect(headers).toEqual([expected, expected])
+  })
+
+  it('treats a failure with another Cache-Control as before: a rule writes its lifetime, cookie or not', async () => {
+    const { response } = await seen(headerRules([YEAR]), requestFor('/assets/app.js'), sets(403, { 'Cache-Control': 'private' }, [SESSION]))
+    expect(response.headers).toEqual(YEAR.headers)
+  })
+})
