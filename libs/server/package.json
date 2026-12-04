@@ -5,12 +5,14 @@
   "license": "MIT",
   "type": "module",
   "dependencies": {
+    "@hyperfrontend/cryptography": "1.1.5",
     "@hyperfrontend/immutable-api-utils": "1.0.6",
     "@hyperfrontend/project-scope": "0.6.1"
   },
   "exports": {
     ".": "./src/index.js",
     "./environment": "./src/environment/index.js",
+    "./identity": "./src/identity/index.js",
     "./manifest": "./src/manifest/index.js",
     "./policy": "./src/policy/index.js",
     "./package.json": "./package.json"
@@ -47,6 +49,10 @@
     "configuration",
     "release-manifest",
     "sha256",
+    "authentication",
+    "oidc",
+    "jwt",
+    "sessions",
     "zero-dependencies",
     "typescript",
     "hyperfrontend"
