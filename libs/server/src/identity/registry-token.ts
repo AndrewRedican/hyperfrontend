@@ -129,12 +129,13 @@ function readOwner(value: unknown): RegistryOwner | null | undefined {
 }
 
 /**
- * Takes the password out of the credentials of `Authorization: Basic`: strict standard base64 of strict UTF-8, split at its first colon. The user name is ignored.
+ * Takes what may be a token out of the credentials of `Authorization: Basic`, where git sends it in place of a password: strict standard base64 of strict UTF-8, split at its first colon.
+ * The user name is ignored.
  *
  * @param credentials - The header's credentials.
  * @returns The text after the first colon, or `null` for credentials that are not canonical base64, not UTF-8, or hold no colon.
  */
-function basicPassword(credentials: string): string | null {
+function basicToken(credentials: string): string | null {
   const bytes = fromBase64(credentials)
   const text = bytes === null ? null : decodeUtf8(bytes)
   const colon = text === null ? -1 : text.indexOf(':')
@@ -202,7 +203,7 @@ export function registryToken(registry: TokenRegistry, options: RegistryTokenOpt
   }
   const tokenOf = (request: ServiceRequest): string | null => {
     const credentials = credentialsOf(request)
-    const token = credentials === null || scheme === 'Bearer' ? credentials : basicPassword(credentials)
+    const token = credentials === null || scheme === 'Bearer' ? credentials : basicToken(credentials)
     return token !== null && token.startsWith(prefix) && TOKEN_REST.test(token.slice(prefix.length)) ? token : null
   }
   return freeze({
