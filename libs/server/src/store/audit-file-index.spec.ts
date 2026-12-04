@@ -79,7 +79,7 @@ describe('auditFileIndex, the rule for a line', () => {
   })
 
   it('reads a line that ends in a carriage return and a line feed', () => {
-    expect(accepted(auditLine(1).replace('\n', '\r\n'))).toBe(1)
+    expect(accepted(auditLine(1).slice(0, -1) + '\r\n')).toBe(1)
   })
 
   it('refuses a line whose place leaves a gap', () => {
