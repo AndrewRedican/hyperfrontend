@@ -16,6 +16,7 @@
     "./manifest": "./src/manifest/index.js",
     "./policy": "./src/policy/index.js",
     "./store": "./src/store/index.js",
+    "./store/sqlite": "./src/store/sqlite/index.js",
     "./package.json": "./package.json"
   },
   "engines": {
