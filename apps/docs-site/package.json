@@ -50,7 +50,7 @@
     "vitest": "4.1.12"
   },
   "overrides": {
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
     "markdown-it": "14.3.3",
     "typedoc": {
       "brace-expansion": "5.0.12"
