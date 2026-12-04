@@ -12,7 +12,8 @@
         "formats": [
           "cjs",
           "esm",
-          { "name": "service", "specs": ["src/service.spec.ts", "src/service.sealed.spec.ts"], "timeoutMs": 120000 }
+          { "name": "service", "specs": ["src/service.spec.ts", "src/service.sealed.spec.ts"], "timeoutMs": 120000 },
+          { "name": "identity", "specs": ["src/identity.spec.ts"], "timeoutMs": 120000 }
         ]
       }
     },

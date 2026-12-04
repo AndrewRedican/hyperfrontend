@@ -4,6 +4,7 @@
  * The packed tarball is installed into a consumer outside the workspace and every test runs under plain Node
  * with no loader hooks: every entry loads the way a consumer's `import` sees it, and the installed package
  * starts its static server on a port the operating system picks and serves a file from the consumer's directory.
+ * The store entries are loaded the same way: a value is kept in memory, and in a SQLite file that is opened and closed.
  */
 
 import { createHash } from 'node:crypto'
@@ -11,6 +12,7 @@ import { join } from 'node:path'
 import { before } from 'node:test'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { usePackedConsumer } from '@hyperfrontend/testing/consumer'
+import { useTempDir } from '@hyperfrontend/testing/fs'
 
 /** A script long enough to cross the compression threshold. */
 const SCRIPT = `export const rows = [\n${"  'a row the compressor folds into the one before it',\n".repeat(40)}]\n`
@@ -68,6 +70,8 @@ before(() => consumer.writeTree(SITE))
 before(() => consumer.writeTree(RELEASES))
 
 describe('@hyperfrontend/server ESM', () => {
+  const scratch = useTempDir()
+
   it('imports every export entry', () => {
     expect(consumer.entries('import').filter((entry) => !entry.ok)).toEqual([])
   })
@@ -106,12 +110,15 @@ describe('@hyperfrontend/server ESM', () => {
       'plainResponse',
       'readiness',
       'requestPath',
+      'resolveRetryPolicy',
+      'retryDelayMs',
       'route',
       'router',
       'runService',
       'runSteps',
       'sealServiceBuild',
       'serveFile',
+      'startSchedule',
       'startService',
       'startStaticServer',
       'staticFiles',
@@ -126,7 +133,49 @@ describe('@hyperfrontend/server ESM', () => {
         .filter((name) => typeof entry[name] === 'function')
         .sort()
     })
-    expect(names).toEqual(['asDuration', 'asOrigin', 'asPort', 'asSecret', 'asText', 'asUrl', 'defineEnvironment', 'optional', 'required'])
+    expect(names).toEqual([
+      'asDuration',
+      'asList',
+      'asOrigin',
+      'asPort',
+      'asSecret',
+      'asText',
+      'asUrl',
+      'defineEnvironment',
+      'optional',
+      'required',
+    ])
+  })
+
+  it('exports the identity functions from the identity entry', () => {
+    const names = consumer.run(async () => {
+      const entry = await import('@hyperfrontend/server/identity')
+      return Object.keys(entry)
+        .filter((name) => typeof entry[name] === 'function')
+        .sort()
+    })
+    expect(names).toEqual([
+      'actor',
+      'ambientOrigin',
+      'asIssuer',
+      'asKeyRing',
+      'bearerToken',
+      'createIdentityProvider',
+      'createPrincipalForwarder',
+      'createSessions',
+      'createTokenVerifier',
+      'credentialKey',
+      'forwardedPrincipal',
+      'identityKey',
+      'optionalIdentity',
+      'registryToken',
+      'requireIdentity',
+      'requireRole',
+      'requireScope',
+      'serviceKey',
+      'sessionCookie',
+      'sessionRoutes',
+    ])
   })
 
   it('exports the policy functions from the policy entry', () => {
@@ -159,6 +208,41 @@ describe('@hyperfrontend/server ESM', () => {
       'validateHeaderRule',
       'validateServeConfig',
     ])
+  })
+
+  it('exports the store functions from the store entry', () => {
+    const names = consumer.run(async () => {
+      const entry = await import('@hyperfrontend/server/store')
+      return Object.keys(entry)
+        .filter((name) => typeof entry[name] === 'function')
+        .sort()
+    })
+    expect(names).toEqual([
+      'directoryBlobStore',
+      'fileAuditLog',
+      'isStoreError',
+      'memoryAuditLog',
+      'memoryBlobStore',
+      'memoryJobQueue',
+      'memoryKeyValueStore',
+      'memoryMetadataStore',
+      'rateLimit',
+      'storeError',
+      'storeLease',
+      'storeMemory',
+      'tenantTextStore',
+      'typedCollection',
+    ])
+  })
+
+  it('exports the one function of the SQLite entry', () => {
+    const names = consumer.run(async () => {
+      const entry = await import('@hyperfrontend/server/store/sqlite')
+      return Object.keys(entry)
+        .filter((name) => typeof entry[name] === 'function')
+        .sort()
+    })
+    expect(names).toEqual(['openSqliteStores'])
   })
 
   it('expands a header policy into ordered rules and folds them for a path', () => {
@@ -289,5 +373,35 @@ describe('@hyperfrontend/server ESM', () => {
       { args: join(consumer.path, 'tampered') }
     )
     expect(issues).toEqual([{ code: 'file-sha256-mismatch', path: 'index.mjs', message: 'index.mjs does not have the listed SHA-256.' }])
+  })
+
+  it('sets and gets a value on the memory key-value store', () => {
+    const text = consumer.run(async () => {
+      const { memoryKeyValueStore } = await import('@hyperfrontend/server/store')
+      const store = memoryKeyValueStore()
+      await store.set('acme', 'greeting', new TextEncoder().encode('kept in memory'))
+      const entry = await store.get('acme', 'greeting')
+      return entry === null ? null : new TextDecoder().decode(entry.value)
+    })
+    expect(text).toBe('kept in memory')
+  })
+
+  it('opens a SQLite file in a temporary directory, writes, reads, closes and removes the directory', () => {
+    const outcome = consumer.run(
+      async (root: string) => {
+        const { existsSync, rmSync } = await import('node:fs')
+        const { join } = await import('node:path')
+        const { openSqliteStores } = await import('@hyperfrontend/server/store/sqlite')
+        const stores = openSqliteStores({ path: join(root, 'store.db') })
+        await stores.keyValue.set('acme', 'greeting', new TextEncoder().encode('kept in a file'))
+        const entry = await stores.keyValue.get('acme', 'greeting')
+        await stores.close()
+        // why: the directory goes right after the close and without a retry, which is what a closed file must allow on every platform
+        rmSync(root, { recursive: true })
+        return { text: entry === null ? null : new TextDecoder().decode(entry.value), removed: !existsSync(root) }
+      },
+      { args: scratch.path }
+    )
+    expect(outcome).toEqual({ text: 'kept in a file', removed: true })
   })
 })
