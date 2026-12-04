@@ -42,7 +42,7 @@ Every library runs on Linux, macOS and Windows, and is typechecked, linted, test
 - `@hyperfrontend/immutable-api-utils`: `built-in-copy/websocket` loads without a `WebSocket` global (Node.js before 22); only construction throws there.
 - `@hyperfrontend/linter`: Needs Node.js 24 or later: configurations are TypeScript modules loaded through Node's own type stripping.
 - `@hyperfrontend/project-scope`: `/cli` parses arguments with `util.parseArgs`, so it needs Node.js 18.3+; every other entry runs on 18.0.
-- `@hyperfrontend/server`: Support is per entry point, of which there are four: the root entry (both request contracts and the service runner) and `/manifest` are Node-only, while `/policy` and `/environment` import no Node.js built-in, so they also run in a browser or a web worker once a bundler includes them. The package publishes no browser bundle of its own.
+- `@hyperfrontend/server`: Support is per entry point, of which there are seven: the root entry (both request contracts and the service runner), `/identity`, `/manifest` and `/store` are Node-only, on Node.js 18 or later; `/store/sqlite` is Node-only, from Node.js 24; and `/policy` and `/environment` import no Node.js built-in, so they also run in a browser or a web worker once a bundler includes them. The package publishes no browser bundle of its own.
 - `@hyperfrontend/testing`: Needs Node.js 22.18 or later: the preload installs synchronous module hooks and loads TypeScript specs through Node's own type stripping, neither of which older releases provide.
 - `@hyperfrontend/ui-utils`: Some utilities require browser APIs; check individual exports.
 
@@ -121,7 +121,7 @@ Every library runs on Linux, macOS and Windows, and is typechecked, linted, test
 | `@hyperfrontend/project-scope` | `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/logging` |
 | `@hyperfrontend/questions` | `@hyperfrontend/immutable-api-utils` |
 | `@hyperfrontend/random-generator-utils` | `@hyperfrontend/data-utils`, `@hyperfrontend/immutable-api-utils` |
-| `@hyperfrontend/server` | `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/project-scope` |
+| `@hyperfrontend/server` | `@hyperfrontend/cryptography`, `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/project-scope` |
 | `@hyperfrontend/state-machine` | `@hyperfrontend/data-utils`, `@hyperfrontend/immutable-api-utils` |
 | `@hyperfrontend/string-utils` | `@hyperfrontend/immutable-api-utils` |
 | `@hyperfrontend/testing` | - |
@@ -209,6 +209,7 @@ flowchart TB
     questions --> immutable_api_utils
     random_generator_utils --> data_utils
     random_generator_utils --> immutable_api_utils
+    server --> cryptography
     server --> immutable_api_utils
     server --> project_scope
     state_machine --> data_utils
