@@ -1,0 +1,149 @@
+# store
+
+Storage a service keeps its state in, as five small interfaces: key-value entries, an audit log, blobs, JSON documents and a job queue. Each is implemented in memory, the audit log and blobs also on plain files, and four of them in one SQLite file through [`/store/sqlite`](https://www.hyperfrontend.dev/docs/libraries/server/store/sqlite/). A service is written against an interface, so the same code runs on memory in a spec and on a file in production, or on an implementation of its own.
+
+This entry runs on Node.js 18 and later. Every operation takes a tenant first, the name that keeps one customer's data apart from another's, and returns a promise. A service with no customers passes one constant, and so does state that is the service's own, such as what the helpers below keep.
+
+```ts
+import { memoryKeyValueStore } from '@hyperfrontend/server/store'
+
+const store = memoryKeyValueStore()
+const code = new TextEncoder().encode('sealed payload')
+
+await store.set('acme', 'code/41c2', code, { ttlMs: 300_000 })
+const entry = await store.take('acme', 'code/41c2') // read and removed in one step
+const again = await store.take('acme', 'code/41c2') // null: of two callers, one gets it
+```
+
+## Usage
+
+| Interface                                                                                       | Holds                                                        | In memory                                                                                                   | On disk                                                                                                   |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| [`KeyValueStore`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-KeyValueStore) | Bytes under a key, with a lifetime and a compare-and-set     | [`memoryKeyValueStore`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-memoryKeyValueStore) | SQLite                                                                                                    |
+| [`AuditLog`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-AuditLog)           | An append-only log per tenant, read newest first             | [`memoryAuditLog`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-memoryAuditLog)           | [`fileAuditLog`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-fileAuditLog), SQLite     |
+| [`BlobStore`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-BlobStore)         | Immutable bytes under their SHA-256                          | [`memoryBlobStore`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-memoryBlobStore)         | [`directoryBlobStore`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-directoryBlobStore) |
+| [`MetadataStore`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-MetadataStore) | JSON documents written against the version that was read     | [`memoryMetadataStore`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-memoryMetadataStore) | SQLite                                                                                                    |
+| [`JobQueue`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-JobQueue)           | Jobs delivered at least once, leased to one worker at a time | [`memoryJobQueue`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-memoryJobQueue)           | SQLite                                                                                                    |
+
+The SQLite implementations are one file opened through the [`/store/sqlite`](https://www.hyperfrontend.dev/docs/libraries/server/store/sqlite/) entry, which needs Node.js 24 or later. Everything on this page runs on Node.js 18.
+
+A memory store lives in one process and is bounded: past its bound a write rejects with `store-full`. The file and SQLite ones are for one machine, and none ships for a networked database: a service that needs one implements the interface. The memory and file implementations hold no timer and no handle between two operations, so they have nothing to close; the SQLite stores have one close.
+
+The file log is for a local volume and for a log of up to a few hundred thousand records per tenant; one that its users search belongs in a database.
+
+A worker leases the jobs that are due, whatever their tenant, and ends each with a completion or a retry. A job is delivered at least once, so a handler is idempotent:
+
+```ts
+import { memoryJobQueue } from '@hyperfrontend/server/store'
+
+declare function deliver(payload: unknown): Promise<void>
+
+const jobs = memoryJobQueue()
+await jobs.enqueue('acme', 'webhooks', { hook: 'deploy' })
+
+const [job] = await jobs.lease('webhooks', { leaseMs: 30_000 })
+if (job !== undefined) {
+  const done = await deliver(job.payload).then(
+    () => jobs.complete(job),
+    () => jobs.retry(job)
+  )
+  console.log(done)
+}
+```
+
+Four helpers put a key-value store to work, each with a section below:
+
+| Helper                                                                                              | What it makes of a key-value store                                  |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| [`rateLimit`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-rateLimit)             | A step that admits a number of requests per period from one subject |
+| [`storeMemory`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-storeMemory)         | A schedule's record, so that its interval survives a restart        |
+| [`storeLease`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-storeLease)           | A schedule's lease, so that a turn runs in one of several replicas  |
+| [`tenantTextStore`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-tenantTextStore) | The text store identity keeps revocations and single-use marks in   |
+
+## Failures
+
+Every rejection of a store is a [`StoreError`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-StoreError), which is also an [`HttpError`](https://www.hyperfrontend.dev/docs/libraries/server/#api-HttpError): a handler that does not catch it answers 500, 503 or 507. [`isStoreError`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-isStoreError) recognises one, [`storeError`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-storeError) builds one for an implementation of your own, and the list of codes may grow in a minor release.
+
+| Code                     | Status | Rejected when                                                                                |
+| ------------------------ | ------ | -------------------------------------------------------------------------------------------- |
+| `store-argument-invalid` | 500    | An argument is outside its rule, or a combination is refused                                 |
+| `store-cursor-invalid`   | 500    | A cursor is not one this store gave for this kind of read                                    |
+| `store-value-too-large`  | 500    | A value, a document, a payload or a blob is over a bound                                     |
+| `store-value-invalid`    | 500    | What is stored cannot be read back as what was asked for, such as a document a guard refuses |
+| `store-digest-mismatch`  | 500    | The bytes given to a blob store do not have the digest given                                 |
+| `store-busy`             | 503    | The store is held by other writers and did not come free; `Retry-After: 1`                   |
+| `store-unavailable`      | 503    | The store could not be reached. Only a store of your own rejects with it; `Retry-After: 1`   |
+| `store-closed`           | 503    | The store was closed                                                                         |
+| `store-full`             | 507    | The volume is full, or a memory store is at its bound                                        |
+| `store-corrupt`          | 500    | What is on disk is not what the store wrote                                                  |
+| `store-failed`           | 500    | Any other failure of the file system                                                         |
+
+A cursor or a digest that came from a request is the service's to catch: uncaught, it answers 500. An argument outside its rule rejects with `store-argument-invalid` before anything is read or written. The [architecture guide](https://www.hyperfrontend.dev/docs/libraries/server/architecture/#store-failures-and-bounds) has the rule of each argument, every bound and where a store's code shows in the log.
+
+## Rate limit
+
+A step that admits a number of requests per period from one subject, with bursts. The subject is whoever the service says a request is counted against, such as a client address or a caller. A refused request answers 429 with `Retry-After`, and a store that cannot answer refuses with 503 unless the limit was built to let requests through.
+
+```ts
+import { health, startService } from '@hyperfrontend/server'
+import { memoryKeyValueStore, rateLimit } from '@hyperfrontend/server/store'
+
+const perAddress = rateLimit({
+  name: 'anonymous',
+  store: memoryKeyValueStore(), // a store of its own, never the one identity uses
+  limit: 600,
+  perMs: 60_000,
+  burst: 20,
+  subject: (_request, { client }) => {
+    const key = client.address === '' ? 'unknown' : client.address
+    return { tenant: 'my-service', key }
+  },
+})
+
+const service = await startService({ port: 8080, steps: [health(), perAddress] })
+```
+
+Put [`health`](https://www.hyperfrontend.dev/docs/libraries/server/#api-health) and [`readiness`](https://www.hyperfrontend.dev/docs/libraries/server/#api-readiness) ahead of it, as above: behind it a store outage fails the liveness probe.
+
+- **A limit is per store, not per service.** Two processes that each hold a memory store each admit the limit. Replicas that share a store share the limit, as exactly as their clocks agree.
+- **A limit by address gets a key-value store of its own, never the one identity uses.** A flood of addresses that fills a shared store refuses every sign-in with 503.
+
+## Schedules on a key-value store
+
+A schedule started with [`startSchedule`](https://www.hyperfrontend.dev/docs/libraries/server/#api-startSchedule) can keep a record of its last completed turn, so that its interval survives a restart, and a lease of its own, so that a turn runs in one of several replicas. [`storeMemory`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-storeMemory) and [`storeLease`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-storeLease) build the two on a key-value store the replicas share:
+
+```ts
+import type { KeyValueStore } from '@hyperfrontend/server/store'
+import { startSchedule } from '@hyperfrontend/server'
+import { storeLease, storeMemory } from '@hyperfrontend/server/store'
+
+declare const store: KeyValueStore // one every replica opens, such as the SQLite one
+declare function backUp(signal: AbortSignal): Promise<void>
+
+export const schedule = startSchedule({
+  name: 'backup',
+  everyMs: 3_600_000,
+  maxTurnMs: 600_000,
+  memory: storeMemory(store, 'my-service'),
+  lease: storeLease(store, 'my-service'),
+  turn: ({ signal }) => backUp(signal),
+})
+```
+
+A memory store is one process's and forgets at a restart, so replicas need a store they all open.
+
+## Identity on a key-value store
+
+By itself the identity entry keeps nothing between requests. Handed a store, it can revoke a session and accept a forwarded caller only once. What it takes is a key-value store bound to one tenant, the service's own constant, which [`tenantTextStore`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-tenantTextStore) builds:
+
+```ts
+import type { KeyRing } from '@hyperfrontend/server/identity'
+import type { KeyValueStore } from '@hyperfrontend/server/store'
+import { createSessions } from '@hyperfrontend/server/identity'
+import { tenantTextStore } from '@hyperfrontend/server/store'
+
+declare const keys: KeyRing
+declare const store: KeyValueStore
+
+export const sessions = createSessions({ keys, store: tenantTextStore(store, 'my-service') })
+```

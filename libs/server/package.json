@@ -15,6 +15,7 @@
     "./identity": "./src/identity/index.js",
     "./manifest": "./src/manifest/index.js",
     "./policy": "./src/policy/index.js",
+    "./store": "./src/store/index.js",
     "./package.json": "./package.json"
   },
   "engines": {
