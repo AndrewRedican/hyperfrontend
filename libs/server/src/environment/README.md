@@ -92,8 +92,13 @@ A variable that may be absent with no value at all takes a fallback of nothing: 
 | [`asDuration`](https://www.hyperfrontend.dev/docs/libraries/server/environment/#api-asDuration) | A whole count and its unit, as in `250ms`, `30s`, `5m` or `1h`                                                                                                             | Milliseconds, a number                   |
 | [`asSecret`](https://www.hyperfrontend.dev/docs/libraries/server/environment/#api-asSecret)     | At least 16 characters, or the count given as `asSecret({ minLength: 32 })`                                                                                                | The text wrapped so that it cannot print |
 | [`asText`](https://www.hyperfrontend.dev/docs/libraries/server/environment/#api-asText)         | Any text that is not empty                                                                                                                                                 | The text as it is                        |
+| [`asList`](https://www.hyperfrontend.dev/docs/libraries/server/environment/#api-asList)         | A comma-separated list whose every entry another reader accepts, as in `asList(asOrigin())`; an empty entry is refused, so a trailing or doubled comma is too              | A frozen array of the entries' values    |
 
 Every reader refuses what it cannot read exactly: a port written `080` or `1e3`, a duration without a unit, an origin with a path. The two URL readers return strings because a URL object can still be changed after it is frozen.
+
+[`asDuration`](https://www.hyperfrontend.dev/docs/libraries/server/environment/#api-asDuration) takes its bounds as a [`DurationOptions`](https://www.hyperfrontend.dev/docs/libraries/server/environment/#api-DurationOptions), in milliseconds: `asDuration({ minMs: 1, maxMs: 3600000 })` refuses a duration shorter than one millisecond or longer than one hour as malformed, and its phrase names the range.
+
+[`asList`](https://www.hyperfrontend.dev/docs/libraries/server/environment/#api-asList) is the one reader that trims: the white space around each entry is removed before the entry's reader sees it, so a list may be written with a space after each comma. One entry that is refused makes the whole value malformed, and there is no empty list. A list is a secret when its entries are, and a value that may itself hold a comma cannot be an entry.
 
 ### A reader of your own
 
