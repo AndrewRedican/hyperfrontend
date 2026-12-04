@@ -271,8 +271,11 @@ export const LIBRARIES: LibraryInfo[] = [
     entryPoints: [
       'libs/server/src/index.ts',
       'libs/server/src/environment/index.ts',
+      'libs/server/src/identity/index.ts',
       'libs/server/src/manifest/index.ts',
       'libs/server/src/policy/index.ts',
+      'libs/server/src/store/index.ts',
+      'libs/server/src/store/sqlite/index.ts',
     ],
     category: 'core',
   },
