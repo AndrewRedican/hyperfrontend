@@ -44,8 +44,15 @@ const LONGEST_MAX_AGE = 86400
  *
  * @param entry - The value offered as an origin.
  * @returns `true` for a string that parses as a URL whose origin is the string itself.
+ *
+ * @example Telling an origin from a URL and from the opaque origin
+ * ```typescript
+ * isSerialisedOrigin('https://site.example') // true
+ * isSerialisedOrigin('https://site.example/') // false
+ * isSerialisedOrigin('null') // false
+ * ```
  */
-function isSerialisedOrigin(entry: unknown): boolean {
+export function isSerialisedOrigin(entry: unknown): boolean {
   try {
     return createURL(entry as string).origin === entry
   } catch {

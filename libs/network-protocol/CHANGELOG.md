@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.0.5](https://github.com/AndrewRedican/hyperfrontend/compare/ec05257ef2e7854b22a608317abbeb8fd196f960...ea1ba0f7797a878aac32d75f63f7cd1bdcdf6bf6) - 2026-12-04
+
+### Dependency Updates
+
+- **lib-time-utils:** cut a sleep short with an abort signal
+
 ## [2.0.4](https://github.com/AndrewRedican/hyperfrontend/compare/b5eefe8d581c111792730f9d42dcbce5ce8c24e7...53c5568a9af0f5ee16b6188d3373feb7375ed249) - 2026-11-12
 
 ### Dependency Updates

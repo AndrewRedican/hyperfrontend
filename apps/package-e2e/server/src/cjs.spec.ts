@@ -4,6 +4,7 @@
  * The packed tarball is installed into a consumer outside the workspace and every test runs under plain Node
  * with no loader hooks: every entry loads the way a consumer's `require` sees it, and the installed package
  * starts its static server on a port the operating system picks and serves a file from the consumer's directory.
+ * The store entries are loaded the same way: a value is kept in memory, and in a SQLite file that is opened and closed.
  */
 
 'use strict'
@@ -13,6 +14,7 @@ const { join } = require('node:path')
 const { before } = require('node:test')
 const { describe, it, expect } = require('@hyperfrontend/testing')
 const { usePackedConsumer } = require('@hyperfrontend/testing/consumer')
+const { useTempDir } = require('@hyperfrontend/testing/fs')
 
 /** A script long enough to cross the compression threshold. */
 const SCRIPT = `module.exports = [\n${"  'a row the compressor folds into the one before it',\n".repeat(40)}]\n`
@@ -54,6 +56,8 @@ before(() => consumer.writeTree(SITE))
 before(() => consumer.writeTree(RELEASES))
 
 describe('@hyperfrontend/server CJS', () => {
+  const scratch = useTempDir()
+
   it('requires every export entry', () => {
     expect(consumer.entries('require').filter((entry) => !entry.ok)).toEqual([])
   })
@@ -95,12 +99,15 @@ describe('@hyperfrontend/server CJS', () => {
       'plainResponse',
       'readiness',
       'requestPath',
+      'resolveRetryPolicy',
+      'retryDelayMs',
       'route',
       'router',
       'runService',
       'runSteps',
       'sealServiceBuild',
       'serveFile',
+      'startSchedule',
       'startService',
       'startStaticServer',
       'staticFiles',
@@ -118,7 +125,52 @@ describe('@hyperfrontend/server CJS', () => {
       },
       { kind: 'require' }
     )
-    expect(names).toEqual(['asDuration', 'asOrigin', 'asPort', 'asSecret', 'asText', 'asUrl', 'defineEnvironment', 'optional', 'required'])
+    expect(names).toEqual([
+      'asDuration',
+      'asList',
+      'asOrigin',
+      'asPort',
+      'asSecret',
+      'asText',
+      'asUrl',
+      'defineEnvironment',
+      'optional',
+      'required',
+    ])
+  })
+
+  it('exports the identity functions from the identity entry', () => {
+    const names = consumer.run(
+      () => {
+        const entry = require('@hyperfrontend/server/identity')
+        return Object.keys(entry)
+          .filter((name) => typeof entry[name] === 'function')
+          .sort()
+      },
+      { kind: 'require' }
+    )
+    expect(names).toEqual([
+      'actor',
+      'ambientOrigin',
+      'asIssuer',
+      'asKeyRing',
+      'bearerToken',
+      'createIdentityProvider',
+      'createPrincipalForwarder',
+      'createSessions',
+      'createTokenVerifier',
+      'credentialKey',
+      'forwardedPrincipal',
+      'identityKey',
+      'optionalIdentity',
+      'registryToken',
+      'requireIdentity',
+      'requireRole',
+      'requireScope',
+      'serviceKey',
+      'sessionCookie',
+      'sessionRoutes',
+    ])
   })
 
   it('exports the policy functions from the policy entry', () => {
@@ -154,6 +206,47 @@ describe('@hyperfrontend/server CJS', () => {
       'validateHeaderRule',
       'validateServeConfig',
     ])
+  })
+
+  it('exports the store functions from the store entry', () => {
+    const names = consumer.run(
+      () => {
+        const entry = require('@hyperfrontend/server/store')
+        return Object.keys(entry)
+          .filter((name) => typeof entry[name] === 'function')
+          .sort()
+      },
+      { kind: 'require' }
+    )
+    expect(names).toEqual([
+      'directoryBlobStore',
+      'fileAuditLog',
+      'isStoreError',
+      'memoryAuditLog',
+      'memoryBlobStore',
+      'memoryJobQueue',
+      'memoryKeyValueStore',
+      'memoryMetadataStore',
+      'rateLimit',
+      'storeError',
+      'storeLease',
+      'storeMemory',
+      'tenantTextStore',
+      'typedCollection',
+    ])
+  })
+
+  it('exports the one function of the SQLite entry', () => {
+    const names = consumer.run(
+      () => {
+        const entry = require('@hyperfrontend/server/store/sqlite')
+        return Object.keys(entry)
+          .filter((name) => typeof entry[name] === 'function')
+          .sort()
+      },
+      { kind: 'require' }
+    )
+    expect(names).toEqual(['openSqliteStores'])
   })
 
   it('expands a header policy into ordered rules and folds them for a path', () => {
@@ -292,5 +385,38 @@ describe('@hyperfrontend/server CJS', () => {
       { kind: 'require', args: join(consumer.path, 'tampered') }
     )
     expect(issues).toEqual([{ code: 'file-sha256-mismatch', path: 'index.mjs', message: 'index.mjs does not have the listed SHA-256.' }])
+  })
+
+  it('sets and gets a value on the memory key-value store', () => {
+    const text = consumer.run(
+      async () => {
+        const { memoryKeyValueStore } = require('@hyperfrontend/server/store')
+        const store = memoryKeyValueStore()
+        await store.set('acme', 'greeting', new TextEncoder().encode('kept in memory'))
+        const entry = await store.get('acme', 'greeting')
+        return entry === null ? null : new TextDecoder().decode(entry.value)
+      },
+      { kind: 'require' }
+    )
+    expect(text).toBe('kept in memory')
+  })
+
+  it('opens a SQLite file in a temporary directory, writes, reads, closes and removes the directory', () => {
+    const outcome = consumer.run(
+      async (root) => {
+        const { existsSync, rmSync } = require('node:fs')
+        const { join } = require('node:path')
+        const { openSqliteStores } = require('@hyperfrontend/server/store/sqlite')
+        const stores = openSqliteStores({ path: join(root, 'store.db') })
+        await stores.keyValue.set('acme', 'greeting', new TextEncoder().encode('kept in a file'))
+        const entry = await stores.keyValue.get('acme', 'greeting')
+        await stores.close()
+        // why: the directory goes right after the close and without a retry, which is what a closed file must allow on every platform
+        rmSync(root, { recursive: true })
+        return { text: entry === null ? null : new TextDecoder().decode(entry.value), removed: !existsSync(root) }
+      },
+      { kind: 'require', args: scratch.path }
+    )
+    expect(outcome).toEqual({ text: 'kept in a file', removed: true })
   })
 })

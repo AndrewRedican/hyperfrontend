@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Socket } from 'node:net'
 import type { Step, StepResult } from './contract'
-import type { ServiceEvent } from './events'
+import type { FailureEvent, RequestEvent } from './events'
 import type { ExchangeOptions } from './exchange'
 import type { WriteLimits } from './response-writer'
 import type { ServiceDeps } from './service'
@@ -99,7 +99,7 @@ function refuseTarget(): never {
  */
 export function createServiceListener(steps: readonly Step[], options: ListenerOptions, deps: ListenerDeps): ServiceListener {
   const clock = deps.clock ?? systemClock
-  const emit = (event: ServiceEvent): void => emitEvent(deps.report, event)
+  const emit = (event: RequestEvent | FailureEvent): void => emitEvent(deps.report, event)
   const connections = createConnections(clock, emit)
 
   const handle =

@@ -1,6 +1,6 @@
 import type { Socket } from 'node:net'
 import type { ServiceClock } from './clock'
-import type { ServiceEvent } from './events'
+import type { FailureEvent, RequestEvent } from './events'
 import type { Exchange } from './exchange'
 import { STATUS_CODES } from 'node:http'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
@@ -114,7 +114,7 @@ function protocolFault(error: Error): ProtocolFault | null {
  * await connections.drain(10000) // resolves when every socket has closed, at the latest soon after ten seconds
  * ```
  */
-export function createConnections(clock: ServiceClock, emit: (event: ServiceEvent) => void): Connections {
+export function createConnections(clock: ServiceClock, emit: (event: RequestEvent | FailureEvent) => void): Connections {
   const sockets = createSet<Socket>()
   const busy = createMap<Socket, Set<TrackedExchange>>()
   const faulted = createWeakSet<Socket>()

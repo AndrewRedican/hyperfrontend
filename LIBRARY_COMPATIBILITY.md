@@ -42,7 +42,7 @@ Every library runs on Linux, macOS and Windows, and is typechecked, linted, test
 - `@hyperfrontend/immutable-api-utils`: `built-in-copy/websocket` loads without a `WebSocket` global (Node.js before 22); only construction throws there.
 - `@hyperfrontend/linter`: Needs Node.js 24 or later: configurations are TypeScript modules loaded through Node's own type stripping.
 - `@hyperfrontend/project-scope`: `/cli` parses arguments with `util.parseArgs`, so it needs Node.js 18.3+; every other entry runs on 18.0.
-- `@hyperfrontend/server`: Support is per entry point, of which there are four: the root entry (both request contracts and the service runner) and `/manifest` are Node-only, while `/policy` and `/environment` import no Node.js built-in, so they also run in a browser or a web worker once a bundler includes them. The package publishes no browser bundle of its own.
+- `@hyperfrontend/server`: Support is per entry point, of which there are seven: the root entry (both request contracts and the service runner), `/identity`, `/manifest` and `/store` are Node-only, on Node.js 18 or later; `/store/sqlite` is Node-only, from Node.js 24; and `/policy` and `/environment` import no Node.js built-in, so they also run in a browser or a web worker once a bundler includes them. The package publishes no browser bundle of its own.
 - `@hyperfrontend/testing`: Needs Node.js 22.18 or later: the preload installs synchronous module hooks and loads TypeScript specs through Node's own type stripping, neither of which older releases provide.
 - `@hyperfrontend/ui-utils`: Some utilities require browser APIs; check individual exports.
 
@@ -121,7 +121,7 @@ Every library runs on Linux, macOS and Windows, and is typechecked, linted, test
 | `@hyperfrontend/project-scope` | `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/logging` |
 | `@hyperfrontend/questions` | `@hyperfrontend/immutable-api-utils` |
 | `@hyperfrontend/random-generator-utils` | `@hyperfrontend/data-utils`, `@hyperfrontend/immutable-api-utils` |
-| `@hyperfrontend/server` | `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/project-scope` |
+| `@hyperfrontend/server` | `@hyperfrontend/cryptography`, `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/project-scope` |
 | `@hyperfrontend/state-machine` | `@hyperfrontend/data-utils`, `@hyperfrontend/immutable-api-utils` |
 | `@hyperfrontend/string-utils` | `@hyperfrontend/immutable-api-utils` |
 | `@hyperfrontend/testing` | - |
@@ -209,6 +209,7 @@ flowchart TB
     questions --> immutable_api_utils
     random_generator_utils --> data_utils
     random_generator_utils --> immutable_api_utils
+    server --> cryptography
     server --> immutable_api_utils
     server --> project_scope
     state_machine --> data_utils
@@ -241,25 +242,25 @@ flowchart TB
 | Library | Version |
 | --- | --- |
 | `@hyperfrontend/builder` | `0.7.4` |
-| `@hyperfrontend/cryptography` | `1.1.5` |
+| `@hyperfrontend/cryptography` | `1.1.6` |
 | `@hyperfrontend/data-utils` | `1.0.4` |
-| `@hyperfrontend/features` | `0.14.0` |
+| `@hyperfrontend/features` | `0.14.1` |
 | `@hyperfrontend/function-utils` | `1.0.4` |
 | `@hyperfrontend/immutable-api-utils` | `1.0.6` |
 | `@hyperfrontend/json-utils` | `1.1.5` |
 | `@hyperfrontend/linter` | `0.3.4` |
 | `@hyperfrontend/list-utils` | `0.1.4` |
 | `@hyperfrontend/logging` | `1.0.4` |
-| `@hyperfrontend/network-protocol` | `2.0.4` |
-| `@hyperfrontend/nexus` | `3.0.4` |
+| `@hyperfrontend/network-protocol` | `2.0.5` |
+| `@hyperfrontend/nexus` | `3.0.5` |
 | `@hyperfrontend/project-scope` | `0.6.1` |
 | `@hyperfrontend/questions` | `0.3.4` |
 | `@hyperfrontend/random-generator-utils` | `0.2.4` |
-| `@hyperfrontend/server` | `0.2.0` |
+| `@hyperfrontend/server` | `0.3.0` |
 | `@hyperfrontend/state-machine` | `0.2.4` |
 | `@hyperfrontend/string-utils` | `1.0.5` |
 | `@hyperfrontend/testing` | `0.5.3` |
-| `@hyperfrontend/time-utils` | `1.0.4` |
+| `@hyperfrontend/time-utils` | `1.1.0` |
 | `@hyperfrontend/ui-utils` | `0.0.12` |
 | `@hyperfrontend/versioning` | `0.11.0` |
 | `@hyperfrontend/workspace` | `0.8.0` |

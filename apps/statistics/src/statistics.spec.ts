@@ -10,16 +10,42 @@ import { refuseStatistics, runStatistics, SITE, whileRunning } from './__test-ut
 /** How many packages the service is built to track. */
 const TRACKED = config.immutable.packages.length
 
+/** How the line of a collection that brought something new begins, once its times are taken out. */
+const COLLECTED = 'turn schedule=collect outcome=completed ms=N failures=0 result=collected'
+
+/** How the line of a collection that found nothing new begins, once its times are taken out. */
+const UNCHANGED = 'turn schedule=collect outcome=completed ms=N failures=0 result=unchanged'
+
+/** How the line of a collection that failed begins. */
+const FAILED = 'turn schedule=collect outcome=failed'
+
 /**
- * Wait for the service to write a line of its own.
+ * Take the real time out of a collection's line, so that it can be compared whole.
+ *
+ * @param line - The line as the service wrote it
+ * @returns The line with its duration written as `ms=N` and without the time since the last completion
+ */
+function timeless(line: string): string {
+  return line.replace(/ ms=\d+/, ' ms=N').replace(/ since=\d+/, '')
+}
+
+/**
+ * Wait for the service to write the line of a collection.
  *
  * @param running - The service whose lines are read
- * @param start - What the line begins with
+ * @param start - What the line begins with, once its times are taken out
  * @param from - The index of the first line considered, so a spec can wait for the next line of a kind
- * @returns The first such line, once the service has written it
+ * @returns The first such line, without its times, once the service has written it
  */
 function lineOf(running: RunningStatistics, start: string, from = 0): Promise<string> {
-  return waitUntil(() => running.lines.slice(from).find((line) => line.startsWith(start)), { timeout: 10000, interval: 5 })
+  return waitUntil(
+    () =>
+      running.lines
+        .slice(from)
+        .map(timeless)
+        .find((line) => line.startsWith(start)),
+    { timeout: 10000, interval: 5 }
+  )
 }
 
 describe('service-statistics, once it has collected', () => {
@@ -28,7 +54,7 @@ describe('service-statistics, once it has collected', () => {
 
   before(async () => {
     running = await runStatistics(npm)
-    await lineOf(running, 'collection outcome=collected')
+    await lineOf(running, COLLECTED)
   })
 
   after(async () => {
@@ -36,9 +62,7 @@ describe('service-statistics, once it has collected', () => {
   })
 
   it('writes one line for the first collection, counting a probe and two requests for each package', () => {
-    expect(running.lines[0]).toBe(
-      `collection outcome=collected frontier=2026-09-11 packages=${TRACKED} pending=0 requests=${1 + 2 * TRACKED}\n`
-    )
+    expect(timeless(running.lines[0])).toBe(`${COLLECTED} frontier=2026-09-11 packages=${TRACKED} pending=0 requests=${1 + 2 * TRACKED}\n`)
   })
 
   it('answers the history of every tracked package', async () => {
@@ -80,9 +104,7 @@ describe('service-statistics, once it has collected', () => {
   })
 
   it('finds on its next turn that npm has counted no new day, with one request', async () => {
-    expect(await lineOf(running, 'collection outcome=unchanged')).toBe(
-      `collection outcome=unchanged frontier=2026-09-11 packages=${TRACKED} pending=0 requests=1\n`
-    )
+    expect(await lineOf(running, UNCHANGED)).toBe(`${UNCHANGED} frontier=2026-09-11 packages=${TRACKED} pending=0 requests=1\n`)
   })
 })
 
@@ -90,59 +112,59 @@ describe('service-statistics, over time', () => {
   it('collects the new day once npm has counted it, with a probe and one request for each package', async () => {
     const npm = createFakeNpm('2026-09-11')
     const line = await whileRunning(npm, {}, async (running) => {
-      await lineOf(running, 'collection outcome=collected')
+      await lineOf(running, COLLECTED)
       npm.frontier = '2026-09-12'
-      return lineOf(running, 'collection outcome=collected', 1)
+      return lineOf(running, COLLECTED, 1)
     })
-    expect(line).toBe(`collection outcome=collected frontier=2026-09-12 packages=${TRACKED} pending=0 requests=${1 + TRACKED}\n`)
+    expect(line).toBe(`${COLLECTED} frontier=2026-09-12 packages=${TRACKED} pending=0 requests=${1 + TRACKED}\n`)
   })
 
-  it('logs a collection npm failed and says what kind of failure it was', async () => {
+  it('writes a collection npm failed as a failed turn and says what kind of failure it was', async () => {
     const npm = createFakeNpm('2026-09-11')
     npm.mode = 'failing'
-    const line = await whileRunning(npm, {}, (running) => lineOf(running, 'collection outcome=failed'))
-    expect(line).toMatch(/^collection outcome=failed kind=unavailable requests=4\n {2}NpmStatsError: npm answered .+ with HTTP 503 .+\n$/)
+    const line = await whileRunning(npm, {}, (running) => lineOf(running, FAILED))
+    expect(line).toBe('turn schedule=collect outcome=failed ms=N failures=1 kind=unavailable requests=4 failure=NpmStatsError\n')
   })
 
-  it('writes a failed collection to standard error', async () => {
+  it("writes a failed collection as a turn's line and nothing on standard error", async () => {
     const npm = createFakeNpm('2026-09-11')
     npm.mode = 'failing'
-    const errors = await whileRunning(npm, {}, async (running) => {
-      await lineOf(running, 'collection outcome=failed')
-      return [...running.errors]
+    const seen = await whileRunning(npm, {}, async (running) => {
+      const line = await lineOf(running, FAILED)
+      return { line: line.slice(0, FAILED.length), standardError: [...running.standardError] }
     })
-    expect(errors[0]).toContain('collection outcome=failed kind=unavailable')
+    expect(seen).toEqual({ line: FAILED, standardError: [] })
   })
 
   it('keeps the turns that found nothing new out of its output unless it is asked for them', async () => {
     const npm = createFakeNpm('2026-09-11')
     const lines = await whileRunning(npm, { env: { STATISTICS_LOG_LEVEL: undefined } }, async (running) => {
-      await lineOf(running, 'collection outcome=collected')
+      await lineOf(running, COLLECTED)
       const probes = npm.urls.length
       // why: three further requests are three further turns, each of which found nothing new
       await waitUntil(() => npm.urls.length >= probes + 3, { timeout: 10000, interval: 5 })
-      return [...running.lines]
+      return running.lines.map(timeless)
     })
-    expect(lines).toEqual([expect.stringContaining('collection outcome=collected')])
+    expect(lines).toEqual([expect.stringContaining(COLLECTED)])
   })
 
   it('collects on a later turn after a collection that failed', async () => {
     const npm = createFakeNpm('2026-09-11')
     npm.mode = 'failing'
     const line = await whileRunning(npm, {}, async (running) => {
-      await lineOf(running, 'collection outcome=failed')
+      await lineOf(running, FAILED)
       npm.mode = 'answering'
-      return lineOf(running, 'collection outcome=collected')
+      return lineOf(running, COLLECTED)
     })
     expect(line).toContain('frontier=2026-09-11')
   })
 
-  it('logs a failure the collector did not classify as a fault', async () => {
+  it('writes a failure the collector did not classify as a fault', async () => {
     const now = (): number => {
       throw createError('the clock stopped')
     }
-    const line = await whileRunning(createFakeNpm('2026-09-11'), { now }, (running) => lineOf(running, 'collection outcome=failed'))
-    expect(line).toBe('collection outcome=failed kind=fault requests=0\n  Error: the clock stopped\n')
+    const line = await whileRunning(createFakeNpm('2026-09-11'), { now }, (running) => lineOf(running, FAILED))
+    expect(line).toBe('turn schedule=collect outcome=failed ms=N failures=1 kind=fault requests=0 failure=Error\n')
   })
 })
 
@@ -178,8 +200,24 @@ describe('service-statistics, before its first collection has finished', () => {
     expect(await running.stop()).toBe(0)
   })
 
-  it('writes no line for the collection the stop cut short', () => {
-    expect(running.lines).toEqual([])
+  it('writes one line for the collection the stop cut short, as a stopped turn with the requests it had made', () => {
+    expect(running.lines.map(timeless)).toEqual([
+      expect.stringMatching(/^turn schedule=collect outcome=stopped ms=N failures=0 requests=\d+\n$/),
+    ])
+  })
+})
+
+describe('service-statistics, allowed to more than one site', () => {
+  it('starts with a list written with a space after its comma, and lets the second site read it', async () => {
+    const granted = await whileRunning(
+      createFakeNpm('2026-09-11'),
+      { env: { STATISTICS_ALLOWED_ORIGINS: `${SITE}, https://other.example` } },
+      async (running) => {
+        const response = await fetch(new URL('/v1/downloads', running.origin), { headers: { Origin: 'https://other.example' } })
+        return response.headers.get('access-control-allow-origin')
+      }
+    )
+    expect(granted).toBe('https://other.example')
   })
 })
 
@@ -191,7 +229,9 @@ describe('service-statistics, started with an environment it cannot run in', () 
 
   it('names the variable it is missing', async () => {
     const refused = await refuseStatistics(createFakeNpm('2026-09-11'), { env: { STATISTICS_ALLOWED_ORIGINS: undefined } })
-    expect(refused.output).toContain('STATISTICS_ALLOWED_ORIGINS (site) is missing; expected a comma-separated list of origins')
+    expect(refused.output).toContain(
+      'STATISTICS_ALLOWED_ORIGINS (site) is missing; expected a comma-separated list, each entry an https origin (scheme, host and optional port)'
+    )
   })
 
   it('refuses a log level the logging package does not have', async () => {
@@ -202,5 +242,22 @@ describe('service-statistics, started with an environment it cannot run in', () 
   it('refuses a collection interval written without a unit', async () => {
     const refused = await refuseStatistics(createFakeNpm('2026-09-11'), { env: { STATISTICS_COLLECT_EVERY: '60' } })
     expect(refused.exitCode).toBe(78)
+  })
+
+  it('exits with code 78 for a collection interval of no time at all', async () => {
+    const refused = await refuseStatistics(createFakeNpm('2026-09-11'), { env: { STATISTICS_COLLECT_EVERY: '0ms' } })
+    expect(refused.exitCode).toBe(78)
+  })
+
+  it('names the interval and the range it must be in', async () => {
+    const refused = await refuseStatistics(createFakeNpm('2026-09-11'), { env: { STATISTICS_COLLECT_EVERY: '0ms' } })
+    expect(refused.output).toContain(
+      'STATISTICS_COLLECT_EVERY (collector) is malformed; expected a duration from 1ms to 8784h such as 250ms, 30s, 5m or 1h'
+    )
+  })
+
+  it('refuses a collection interval longer than the schedule runs on, without starting its listener', async () => {
+    const refused = await refuseStatistics(createFakeNpm('2026-09-11'), { env: { STATISTICS_COLLECT_EVERY: '8785h' } })
+    expect({ exitCode: refused.exitCode, started: refused.output.includes('started port=') }).toEqual({ exitCode: 78, started: false })
   })
 })

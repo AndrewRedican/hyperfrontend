@@ -11,6 +11,11 @@ const config: TestConfig = {
     'src/**/index.ts',
     // why: a declaration-only module erases to nothing at run time, so no test can load it.
     'src/service/contract.ts',
+    'src/service/schedule-contract.ts',
+    'src/store/contract.ts',
+    'src/identity/types.ts',
+    // why: a stand-in a spec drives is test scaffolding, and what it does is asserted by the specs that use it.
+    'src/**/__test-utils__/**',
   ],
   coverageThresholds: { lines: 100, branches: 100, functions: 100 },
 }

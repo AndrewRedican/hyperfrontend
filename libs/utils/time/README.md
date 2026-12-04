@@ -54,7 +54,7 @@ Unlike the native timing APIs which offer limited lifecycle control, this librar
 
 - **[Controllable timers](https://www.hyperfrontend.dev/docs/libraries/utils/time/#api-createTimer)** - Pause, resume, and reset `setTimeout` operations with tracked remaining time
 - **[Multi-subscriber clocks](https://www.hyperfrontend.dev/docs/libraries/utils/time/#api-createClock)** - Observable interval loops supporting multiple callbacks with unified start/stop control
-- **[Promise-based delays](https://www.hyperfrontend.dev/docs/libraries/utils/time/#api-sleep)** - Async/await compatible `sleep()` utility for sequential code flows
+- **[Promise-based delays](https://www.hyperfrontend.dev/docs/libraries/utils/time/#api-sleep)** - Async/await compatible `sleep()` utility for sequential code flows, cut short by an abort signal when you pass one
 - **[Time window normalization](https://www.hyperfrontend.dev/docs/libraries/utils/time/#api-normalizeToBaseTimeWindow)** - Bucket timestamps into fixed intervals (e.g., 5-minute windows for aggregation)
 - **Functional cleanup** - All repeating operations return cleanup functions for straightforward teardown
 - **Immutable APIs** - Timers and clocks are frozen objects, preventing accidental state modifications
@@ -159,6 +159,19 @@ async function retryWithDelay(fn, attempts = 3) {
 }
 ```
 
+**A delay a signal can cut short:**
+
+```typescript
+import { sleep } from '@hyperfrontend/time-utils'
+
+async function poll(signal: AbortSignal) {
+  // Resolves true after five seconds, or false as soon as the signal aborts
+  while (await sleep(5000, signal)) {
+    await refresh()
+  }
+}
+```
+
 **Time window normalization:**
 
 ```typescript
@@ -209,10 +222,16 @@ is [`pause`](https://www.hyperfrontend.dev/docs/libraries/utils/time/#api-Timer-
 and a read-only [`interval`](https://www.hyperfrontend.dev/docs/libraries/utils/time/#api-Clock-prop-interval). One detail worth knowing before your first call: a timer is created idle, so nothing is scheduled until you `resume()` it once.
 
 The remaining three are single-purpose and take no object at all. [`sleep`](https://www.hyperfrontend.dev/docs/libraries/utils/time/#api-sleep) is a delay you can
-`await` in sequence. [`setIntervalCallback`](https://www.hyperfrontend.dev/docs/libraries/utils/time/#api-setIntervalCallback) is a repeating interval for the case
+`await` in sequence. Given an `AbortSignal` as its second argument it resolves `true` once the whole time has passed and `false` as soon as the signal aborts, and
+it never rejects: a stop is not an error. [`setIntervalCallback`](https://www.hyperfrontend.dev/docs/libraries/utils/time/#api-setIntervalCallback) is a repeating interval for the case
 where teardown is all you want back, returning the cleanup function directly. And
 [`normalizeToBaseTimeWindow`](https://www.hyperfrontend.dev/docs/libraries/utils/time/#api-normalizeToBaseTimeWindow) floors a `Date` to a window boundary and
 returns a new `Date`, which is how independent callers derive the same bucket key from clocks that never agreed to the millisecond.
+
+Code written against the one-argument [`sleep`](https://www.hyperfrontend.dev/docs/libraries/utils/time/#api-sleep) compiles as it did. Of its two declarations the
+one that takes a signal comes first and the one-argument form last, and TypeScript reads the last wherever it infers from the function itself: a typed mock, a
+parameter list taken from it and `delays.map(sleep)` still see a function of one number that resolves nothing. The declarations name `AbortSignal`, so a
+TypeScript program that imports the package needs the DOM or the Node.js types, as any program that calls `fetch` does.
 
 Every signature, option and return type is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/utils/time/#api-reference).
 

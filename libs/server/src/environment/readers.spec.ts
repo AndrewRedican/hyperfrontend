@@ -1,6 +1,6 @@
 import type { Reader } from './readers'
 import { describe, expect, it } from '@hyperfrontend/testing'
-import { asDuration, asOrigin, asPort, asSecret, asText, asUrl } from './readers'
+import { asDuration, asList, asOrigin, asPort, asSecret, asText, asUrl } from './readers'
 
 type Shape = Pick<Reader<unknown>, 'expected' | 'secret'> & Record<'frozen', boolean>
 
@@ -209,6 +209,169 @@ describe('asDuration', () => {
   })
 })
 
+describe('asDuration, with bounds', () => {
+  it.each([
+    ['no bound', {}],
+    ['a minimum of zero', { minMs: 0 }],
+    ['bounds that are undefined', { minMs: undefined, maxMs: undefined }],
+    ['a maximum of the largest safe integer', { maxMs: Number.MAX_SAFE_INTEGER }],
+  ])('describes a duration as it does without options, given %s', (_title, options) => {
+    expect(shapeOf(asDuration(options))).toEqual({ expected: 'a duration such as 250ms, 30s, 5m or 1h', secret: false, frozen: true })
+  })
+
+  it('describes a duration with a minimum', () => {
+    expect(shapeOf(asDuration({ minMs: 1 }))).toEqual({
+      expected: 'a duration of at least 1ms such as 250ms, 30s, 5m or 1h',
+      secret: false,
+      frozen: true,
+    })
+  })
+
+  it('describes a duration with a maximum', () => {
+    expect(shapeOf(asDuration({ maxMs: 3600000 }))).toEqual({
+      expected: 'a duration of at most 1h such as 250ms, 30s, 5m or 1h',
+      secret: false,
+      frozen: true,
+    })
+  })
+
+  it('describes a duration with a minimum and a maximum', () => {
+    expect(shapeOf(asDuration({ minMs: 1, maxMs: 31622400000 }))).toEqual({
+      expected: 'a duration from 1ms to 8784h such as 250ms, 30s, 5m or 1h',
+      secret: false,
+      frozen: true,
+    })
+  })
+
+  it('names the maximum alone beside a minimum of zero', () => {
+    expect(asDuration({ minMs: 0, maxMs: 30000 }).expected).toBe('a duration of at most 30s such as 250ms, 30s, 5m or 1h')
+  })
+
+  it('names a range whose two ends are the same', () => {
+    expect(asDuration({ minMs: 5000, maxMs: 5000 }).expected).toBe('a duration from 5s to 5s such as 250ms, 30s, 5m or 1h')
+  })
+
+  it.each([
+    [1, '1ms'],
+    [999, '999ms'],
+    [1000, '1s'],
+    [1500, '1500ms'],
+    [59000, '59s'],
+    [60000, '1m'],
+    [90000, '90s'],
+    [3540000, '59m'],
+    [3600000, '1h'],
+    [5400000, '90m'],
+    [31622400000, '8784h'],
+  ])('writes a bound of %d milliseconds as %s, the largest unit that divides it', (minMs: number, written: string) => {
+    expect(asDuration({ minMs }).expected).toBe(`a duration of at least ${written} such as 250ms, 30s, 5m or 1h`)
+  })
+
+  it('writes a maximum of zero in milliseconds', () => {
+    expect(asDuration({ maxMs: 0 }).expected).toBe('a duration of at most 0ms such as 250ms, 30s, 5m or 1h')
+  })
+
+  it.each([
+    ['exactly the minimum', '30s', 30000],
+    ['the minimum in another unit', '30000ms', 30000],
+    ['more than the minimum', '1h', 3600000],
+    ['the longest duration that can be written', '999999999999999ms', 999999999999999],
+  ])('reads %s under a minimum alone', (_title, raw, milliseconds) => {
+    expect(asDuration({ minMs: 30000 }).read(raw)).toBe(milliseconds)
+  })
+
+  it.each([
+    ['one millisecond below the minimum', '29999ms'],
+    ['zero', '0s'],
+    ['a product past the safe integer range', '999999999999999h'],
+    ['a duration without its unit', '30000'],
+  ])('refuses %s under a minimum alone', (_title, raw) => {
+    expect(asDuration({ minMs: 30000 }).read(raw)).toBeUndefined()
+  })
+
+  it.each([
+    ['exactly the maximum', '5m', 300000],
+    ['the maximum in another unit', '300s', 300000],
+    ['less than the maximum', '250ms', 250],
+    ['zero', '0ms', 0],
+  ])('reads %s under a maximum alone', (_title, raw, milliseconds) => {
+    expect(asDuration({ maxMs: 300000 }).read(raw)).toBe(milliseconds)
+  })
+
+  it.each([
+    ['one millisecond above the maximum', '300001ms'],
+    ['the next whole unit above the maximum', '6m'],
+    ['a product past the safe integer range', '999999999999999h'],
+    ['a duration without its unit', '300'],
+  ])('refuses %s under a maximum alone', (_title, raw) => {
+    expect(asDuration({ maxMs: 300000 }).read(raw)).toBeUndefined()
+  })
+
+  it.each([
+    ['exactly the minimum', '1ms', 1],
+    ['a duration between the two', '1h', 3600000],
+    ['exactly the maximum', '8784h', 31622400000],
+    ['the maximum in milliseconds', '31622400000ms', 31622400000],
+  ])('reads %s under both bounds', (_title, raw, milliseconds) => {
+    expect(asDuration({ minMs: 1, maxMs: 31622400000 }).read(raw)).toBe(milliseconds)
+  })
+
+  it.each([
+    ['one millisecond below the minimum', '0ms'],
+    ['zero in another unit', '0h'],
+    ['one millisecond above the maximum', '31622400001ms'],
+    ['the next whole unit above the maximum', '8785h'],
+    ['a duration without its unit', '30'],
+    ['nothing', ''],
+  ])('refuses %s under both bounds', (_title, raw) => {
+    expect(asDuration({ minMs: 1, maxMs: 31622400000 }).read(raw)).toBeUndefined()
+  })
+
+  it('reads the one duration a range of one admits', () => {
+    expect(asDuration({ minMs: 5000, maxMs: 5000 }).read('5s')).toBe(5000)
+  })
+
+  it('reads zero alone under a maximum of zero', () => {
+    const reader = asDuration({ maxMs: 0 })
+    expect({ zero: reader.read('0ms'), one: reader.read('1ms') }).toEqual({ zero: 0, one: undefined })
+  })
+
+  it('refuses the longest duration that can be written under a minimum of the largest safe integer', () => {
+    expect(asDuration({ minMs: Number.MAX_SAFE_INTEGER }).read('999999999999999ms')).toBeUndefined()
+  })
+
+  it.each([[-1], [1.5], [Number.NaN], [Number.POSITIVE_INFINITY], [Number.MAX_SAFE_INTEGER + 1], ['1']])(
+    'throws at the call for a minimum of %p',
+    (minMs: unknown) => {
+      expect(() => asDuration({ minMs: minMs as number })).toThrow({
+        name: 'TypeError',
+        message: 'asDuration: "minMs" must be a non-negative safe integer.',
+      })
+    }
+  )
+
+  it.each([[-1], [1.5], [Number.NaN], [Number.POSITIVE_INFINITY], [Number.MAX_SAFE_INTEGER + 1], ['1']])(
+    'throws at the call for a maximum of %p',
+    (maxMs: unknown) => {
+      expect(() => asDuration({ maxMs: maxMs as number })).toThrow({
+        name: 'TypeError',
+        message: 'asDuration: "maxMs" must be a non-negative safe integer.',
+      })
+    }
+  )
+
+  it('names the minimum when neither bound is valid', () => {
+    expect(() => asDuration({ minMs: -1, maxMs: -1 })).toThrow({
+      name: 'TypeError',
+      message: 'asDuration: "minMs" must be a non-negative safe integer.',
+    })
+  })
+
+  it('throws at the call for a minimum above the maximum', () => {
+    expect(() => asDuration({ minMs: 2, maxMs: 1 })).toThrow({ name: 'TypeError', message: 'asDuration: "minMs" must not exceed "maxMs".' })
+  })
+})
+
 describe('asSecret', () => {
   it('describes a secret of sixteen characters', () => {
     expect(shapeOf(asSecret())).toEqual({ expected: 'a secret of at least 16 characters', secret: true, frozen: true })
@@ -264,5 +427,133 @@ describe('asText', () => {
 
   it('refuses the empty string', () => {
     expect(asText().read('')).toBeUndefined()
+  })
+})
+
+describe('asList', () => {
+  it('describes a list by what each entry expected, and is no secret when its element is none', () => {
+    expect(shapeOf(asList(asOrigin()))).toEqual({
+      expected: 'a comma-separated list, each entry an https origin (scheme, host and optional port)',
+      secret: false,
+      frozen: true,
+    })
+  })
+
+  it('is a secret when its element is one', () => {
+    expect(shapeOf(asList(asSecret()))).toEqual({
+      expected: 'a comma-separated list, each entry a secret of at least 16 characters',
+      secret: true,
+      frozen: true,
+    })
+  })
+
+  it('reads one entry as a list of one', () => {
+    expect(asList(asOrigin()).read('https://site.example')).toEqual(['https://site.example'])
+  })
+
+  it('reads the entries in the order written, each by the reader of the element', () => {
+    expect(asList(asDuration()).read('30s,250ms,1h')).toEqual([30000, 250, 3600000])
+  })
+
+  it('keeps an entry that is repeated', () => {
+    expect(asList(asPort()).read('8080,8080')).toEqual([8080, 8080])
+  })
+
+  it('trims the white space around each entry before it is read', () => {
+    expect(asList(asOrigin()).read(' https://a.example ,\thttps://b.example\n')).toEqual(['https://a.example', 'https://b.example'])
+  })
+
+  it('hands the reader of the element each entry trimmed', () => {
+    const entries: string[] = []
+    asList({ expected: 'anything', secret: false, read: (raw) => entries.push(raw) }).read(' a , b,c ')
+    expect(entries).toEqual(['a', 'b', 'c'])
+  })
+
+  it('returns a frozen array', () => {
+    expect(Object.isFrozen(asList(asPort()).read('8080,9090'))).toBe(true)
+  })
+
+  it('wraps each entry of a list of secrets', () => {
+    const secrets = asList(asSecret({ minLength: 4 })).read('first-key,second-key') ?? []
+    expect([`${secrets[0]}`, secrets.map((secret) => secret.reveal())]).toEqual(['[secret]', ['first-key', 'second-key']])
+  })
+
+  it.each([
+    ['a trailing comma', 'https://a.example,'],
+    ['a leading comma', ',https://a.example'],
+    ['a doubled comma', 'https://a.example,,https://b.example'],
+    ['spaces alone', '   '],
+    ['an entry of spaces alone', 'https://a.example, ,https://b.example'],
+    ['nothing', ''],
+  ])('refuses %s', (_title, raw) => {
+    expect(asList(asOrigin()).read(raw)).toBeUndefined()
+  })
+
+  it('refuses the whole value for one entry its element refuses', () => {
+    expect(asList(asOrigin()).read('https://a.example,http://b.example,https://c.example')).toBeUndefined()
+  })
+
+  it('stops at the first entry its element refuses', () => {
+    const entries: string[] = []
+    const element: Reader<string> = {
+      expected: 'the letter a',
+      secret: false,
+      read: (raw) => (entries.push(raw) && raw === 'a' ? raw : undefined),
+    }
+    asList(element).read('a,b,a')
+    expect(entries).toEqual(['a', 'b'])
+  })
+
+  it('refuses the whole value when its element throws for an entry, and drops what was thrown', () => {
+    const element: Reader<string> = {
+      expected: 'anything',
+      secret: false,
+      read: (raw) => {
+        throw new Error(`cannot read ${raw}`)
+      },
+    }
+    expect(asList(element).read(MARKER)).toBeUndefined()
+  })
+
+  it('refuses the whole value when its element returns a promise for an entry', () => {
+    const element = { expected: 'anything', secret: false, read: (raw: string) => Promise.resolve(raw) } as unknown as Reader<string>
+    expect(asList(element).read('a,b')).toBeUndefined()
+  })
+
+  it('leaves no unhandled rejection when the promise its element returned rejects', async () => {
+    const element = {
+      expected: 'anything',
+      secret: false,
+      read: (raw: string) => Promise.reject(new Error(`cannot read ${raw}`)),
+    } as unknown as Reader<string>
+    asList(element).read(MARKER)
+    // why: the runner fails this file on an unhandled rejection, so reaching the assertion is the proof
+    expect(await new Promise<void>((resolve) => setImmediate(resolve))).toBeUndefined()
+  })
+
+  it('keeps a value that is falsy but not undefined', () => {
+    const element: Reader<number> = { expected: 'a digit', secret: false, read: (raw) => Number(raw) }
+    expect(asList(element).read('0,1')).toEqual([0, 1])
+  })
+
+  it('splits a value its element would have read whole when that value holds a comma', () => {
+    expect(asList(asText()).read('a,b')).toEqual(['a', 'b'])
+  })
+
+  it('nests: a list of lists reads each entry as a list of one', () => {
+    expect(asList(asList(asPort())).read('8080,9090')).toEqual([[8080], [9090]])
+  })
+
+  it.each([
+    ['undefined', undefined],
+    ['null', null],
+    ['a function', () => 'a'],
+    ['a reader whose phrase is no string', { expected: 7, secret: false, read: () => 'a' }],
+    ['a reader whose secrecy is no boolean', { expected: 'anything', secret: 'no', read: () => 'a' }],
+    ['a reader whose read is no function', { expected: 'anything', secret: false, read: 'a' }],
+  ])('throws a TypeError at construction for %s', (_title, element) => {
+    expect(() => asList(element as unknown as Reader<string>)).toThrow(
+      new TypeError('asList: the element must be a reader, with a string "expected", a boolean "secret" and a function "read".')
+    )
   })
 })

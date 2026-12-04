@@ -1,19 +1,20 @@
-import type { ServiceDefinition } from '@hyperfrontend/server'
+import type { Schedule, ServiceDefinition } from '@hyperfrontend/server'
 import type { History } from './collector/collect'
-import { createLogger } from '@hyperfrontend/logging'
-import { cors, defineService, health, readiness, route, router, startService } from '@hyperfrontend/server'
-import { asDuration, asPort, asText, defineEnvironment, optional, required } from '@hyperfrontend/server/environment'
+import { cors, defineService, health, readiness, route, router, startSchedule, startService } from '@hyperfrontend/server'
+import { asDuration, asList, asOrigin, asPort, asText, defineEnvironment, optional, required } from '@hyperfrontend/server/environment'
+import { sleep } from '@hyperfrontend/time-utils'
 import config from '../service.config'
 import { createNpmClient } from './collector/client'
 import { collect } from './collector/collect'
 import { MIN_REQUEST_GAP_MS, NpmStatsError } from './collector/model'
 import { answerDownloads } from './downloads'
-import { asLogLevel } from './log-level'
-import { asOrigins } from './origins'
-import { pause, runOnSchedule } from './schedule'
+import { asLogLevel, worthALine } from './log-level'
 
 /** Time one request to npm may take before it is given up as unanswered, in milliseconds. */
 const REQUEST_TIMEOUT_MS = 30_000
+
+/** Time one collection may take before it is given up and its signal aborts, in milliseconds: thirty minutes. */
+const MAX_COLLECTION_MS = 1_800_000
 
 /** What the service hands its transport with every request. */
 export interface TransportInit {
@@ -25,12 +26,8 @@ export interface TransportInit {
 export interface StatisticsDeps {
   /** The transport requests to npm go through */
   fetch: (url: string, init: TransportInit) => Promise<Response>
-  /** The current time in milliseconds since the epoch */
+  /** The current time in milliseconds since the epoch, as the collector reads it */
   now: () => number
-  /** Writes one whole line of the service's own to its standard output */
-  write: (line: string) => void
-  /** Writes one whole line of the service's own to its standard error */
-  writeError: (line: string) => void
 }
 
 /** The variables the service reads, by group. */
@@ -41,11 +38,12 @@ const shape = {
     HOST: optional(asText(), '0.0.0.0'),
   },
   site: {
-    STATISTICS_ALLOWED_ORIGINS: required(asOrigins()),
+    STATISTICS_ALLOWED_ORIGINS: required(asList(asOrigin())),
   },
   collector: {
     // why: npm counts a day once, some hours after the UTC midnight that ends it, so an hourly probe of one request finds the new day within the hour it appears
-    STATISTICS_COLLECT_EVERY: optional(asDuration(), 3_600_000),
+    // why: the bounds are those of the schedule's interval, 1 millisecond to 366 days, so an interval the schedule would refuse is refused with the environment
+    STATISTICS_COLLECT_EVERY: optional(asDuration({ minMs: 1, maxMs: 31_622_400_000 }), 3_600_000),
     STATISTICS_REQUEST_GAP: optional(asDuration(), MIN_REQUEST_GAP_MS),
   },
   log: {
@@ -58,7 +56,7 @@ const shape = {
 export const environment = defineEnvironment(shape)
 
 /**
- * What a failed collection is called in the service's log.
+ * What a failed collection is called in its line.
  *
  * @param error - Whatever the collection threw
  * @returns The collector's own classification, or `fault` for anything it did not classify
@@ -72,18 +70,21 @@ function failureKind(error: unknown): string {
  *
  * The service listens at once and collects in the background, so the
  * platform's health probe is answered from the first moment while the
- * readiness probe and the history route wait for the first collection. One
- * collection runs at a time, on the schedule the environment sets. A failed
- * one is logged and leaves the held history as it was; the next turn tries
- * again. Its own lines go through a logger at the level the environment sets. Asked to stop, the service ends its schedule, lets the collection in
- * flight unwind, and only then closes its listener.
+ * readiness probe and the history route wait for the first collection. A
+ * collection is a turn of the kernel's schedule: one runs at a time, on the
+ * interval the environment sets, and is given thirty minutes. Each is reported
+ * as the turn's event, with what it found as the event's fields, and the
+ * level the environment sets decides which of them are written. A failed one
+ * leaves the held history as it was; the next turn tries again. Asked to
+ * stop, the service ends its schedule, lets the collection in flight unwind,
+ * and only then closes its listener.
  *
  * @param deps - See {@link StatisticsDeps}
  * @returns The service as the runner runs it
  *
  * @example
  * ```typescript
- * void runService(defineStatistics({ fetch: (url, init) => fetch(url, init), now: dateNow, write: toStandardOutput, writeError: toStandardError }))
+ * void runService(defineStatistics({ fetch: (url, init) => fetch(url, init), now: dateNow }))
  * ```
  */
 export function defineStatistics(deps: StatisticsDeps): ServiceDefinition<typeof shape> {
@@ -93,39 +94,15 @@ export function defineStatistics(deps: StatisticsDeps): ServiceDefinition<typeof
     immutable: config.immutable,
     start: async (values, context) => {
       let held: History | null = null
-      // why: a failure goes to standard error at the level nothing but `none` silences, and the two outcomes that are not failures go to standard output at a level each
-      const logger = createLogger(deps.writeError, undefined, deps.write, deps.write)
-      logger.setLogLevel(values.log.STATISTICS_LOG_LEVEL)
-      const client = createNpmClient({
-        fetch: (url) => deps.fetch(url, { signal: AbortSignal.any([context.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]) }),
-        sleep: (ms) => pause(ms, context.signal),
-        minGapMs: values.collector.STATISTICS_REQUEST_GAP,
-      })
-
-      const collectOnce = async (): Promise<void> => {
-        const before = client.requestCount
-        try {
-          const collection = await collect({ packages: config.immutable.packages, client, now: deps.now(), held })
-          held = collection.history
-          const line = `collection outcome=${collection.outcome} frontier=${held.frontier} packages=${held.packages.size} pending=${collection.pending.length} requests=${client.requestCount - before}\n`
-          if (collection.outcome === 'collected') logger.log(line)
-          else logger.info(line)
-        } catch (error) {
-          // why: a collection cut short by the stop it was asked for has not failed, and the runner's own lines say why the service is ending
-          if (context.signal.aborted) return
-          logger.error(
-            `collection outcome=failed kind=${failureKind(error)} requests=${client.requestCount - before}\n  ${String(error)}\n`
-          )
-        }
-      }
-
+      // why: the listener starts first, so its readiness check is written before the schedule it reads exists
+      let collecting: Schedule | null = null
       const handle = await startService(
         {
           port: values.http.PORT,
           host: values.http.HOST,
           steps: [
             health(),
-            readiness({ checks: { collected: () => held !== null } }),
+            readiness({ checks: { collected: () => collecting !== null && collecting.completed() } }),
             cors({ origins: values.site.STATISTICS_ALLOWED_ORIGINS }),
             router({
               downloads: route('GET', '/v1/downloads', (request) => answerDownloads(held, request.query.get('since'))),
@@ -134,11 +111,50 @@ export function defineStatistics(deps: StatisticsDeps): ServiceDefinition<typeof
         },
         { report: context.report }
       )
-      const schedule = runOnSchedule({ task: collectOnce, everyMs: values.collector.STATISTICS_COLLECT_EVERY, signal: context.signal })
+      const schedule = startSchedule(
+        {
+          name: 'collect',
+          everyMs: values.collector.STATISTICS_COLLECT_EVERY,
+          maxTurnMs: MAX_COLLECTION_MS,
+          turn: async ({ signal, annotate }) => {
+            // why: the client is made for the turn, on the turn's signal, so the deadline cuts a request and a wait as a stop does
+            const client = createNpmClient({
+              fetch: (url) => deps.fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]) }),
+              sleep: async (ms) => void (await sleep(ms, signal)),
+              minGapMs: values.collector.STATISTICS_REQUEST_GAP,
+            })
+            const countRequests = (): void => annotate('requests', client.requestCount)
+            // why: a collection given up at its deadline is reported at that moment, before it has unwound, so the count is also written as the signal aborts
+            signal.addEventListener('abort', countRequests, { once: true })
+            try {
+              const collection = await collect({ packages: config.immutable.packages, client, now: deps.now(), held })
+              held = collection.history
+              annotate('result', collection.outcome)
+              annotate('frontier', held.frontier)
+              annotate('packages', held.packages.size)
+              annotate('pending', collection.pending.length)
+            } catch (error) {
+              // why: a collection cut short by a stop or by its deadline has not failed of itself, so it is given no kind
+              if (!signal.aborted) annotate('kind', failureKind(error))
+              throw error
+            } finally {
+              countRequests()
+            }
+          },
+        },
+        {
+          signal: context.signal,
+          report: (event) => {
+            // why: the level decides which collections are worth a line, and a fault of the schedule itself is always written
+            if (event.type !== 'turn' || worthALine(event, values.log.STATISTICS_LOG_LEVEL)) context.report(event)
+          },
+        }
+      )
+      collecting = schedule
       return {
         port: handle.port,
         close: async (): Promise<void> => {
-          await schedule
+          await schedule.close()
           await handle.close()
         },
       }

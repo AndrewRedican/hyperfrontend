@@ -1,5 +1,5 @@
 import { createTypeError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
-import { isSafeInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
+import { isSafeInteger, MAX_SAFE_INTEGER } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
 import { createSecret } from './secret'
@@ -32,6 +32,14 @@ export interface SchemeOptions {
   readonly allowHttp?: boolean
 }
 
+/** What {@link asDuration} is told about the durations it accepts. */
+export interface DurationOptions {
+  /** The shortest duration accepted, in milliseconds. 0 when omitted. */
+  readonly minMs?: number
+  /** The longest duration accepted, in milliseconds. No upper bound when omitted. */
+  readonly maxMs?: number
+}
+
 /** What {@link asSecret} is told about the secrets it accepts. */
 export interface SecretOptions {
   /** The fewest characters a secret may have; 16 when omitted. */
@@ -50,11 +58,55 @@ const DURATION = /^(0|[1-9][0-9]{0,14})(ms|s|m|h)$/
 // note: Milliseconds in one of each unit a duration may be written in.
 const UNIT_MILLISECONDS: Readonly<Record<string, number>> = freeze({ ms: 1, s: 1000, m: 60000, h: 3600000 })
 
+// note: The units a bound is written in when one divides it exactly, largest first; milliseconds otherwise.
+const BOUND_UNITS: readonly string[] = freeze(['h', 'm', 's'])
+
 // note: The hosts that never leave the machine, as a parsed URL spells them; plain http to one of them crosses no network.
 const LOOPBACK_HOSTS: readonly string[] = freeze(['localhost', '127.0.0.1', '[::1]'])
 
 // note: The shortest secret accepted when a declaration names no length.
 const DEFAULT_SECRET_LENGTH = 16
+
+/**
+ * Receives what a promise an element reader returned rejected with and drops it.
+ *
+ * @returns Nothing; the handler exists only so that the rejection has one.
+ */
+const ignoreRejection = (): undefined => undefined
+
+/**
+ * Tells a reader from anything else {@link asList} could be handed, by its fields alone:
+ * a reader a consumer wrote as a literal carries no mark to look for.
+ *
+ * @param value - What was given as the reader of one entry.
+ * @returns `true` for an object with a string `expected`, a boolean `secret` and a function `read`.
+ */
+function isReader(value: unknown): value is Reader<unknown> {
+  if (typeof value !== 'object' || value === null) return false
+  const reader: Partial<Record<keyof Reader<unknown>, unknown>> = value
+  return typeof reader.expected === 'string' && typeof reader.secret === 'boolean' && typeof reader.read === 'function'
+}
+
+/**
+ * Asks the reader of one entry for its value, treating everything but a plain result as a refusal.
+ *
+ * @param element - The reader of one entry.
+ * @param entry - The entry, trimmed and not empty.
+ * @returns The value, or `undefined` when the reader refused the entry, threw, or returned a promise.
+ */
+function readEntry<Value>(element: Reader<Value>, entry: string): Value | undefined {
+  try {
+    const value: unknown = element.read(entry)
+    if (typeof (value as PromiseLike<unknown> | null | undefined)?.then !== 'function')
+      return value as Value | undefined
+      // why: A reader is synchronous; a promise taken as an entry would later reject unhandled, with a message that may quote the text.
+    ;(value as PromiseLike<unknown>).then(undefined, ignoreRejection)
+    return undefined
+  } catch {
+    // why: What a reader throws may quote the text it was given, so only the refusal is kept.
+    return undefined
+  }
+}
 
 /**
  * Parses a text as a URL a service may be pointed at: `https`, or `http`
@@ -74,6 +126,31 @@ function parseServiceUrl(raw: string, allowHttp: boolean): URL | undefined {
   }
   const schemeAccepted = url.protocol === 'https:' || (url.protocol === 'http:' && (allowHttp || LOOPBACK_HOSTS.includes(url.hostname)))
   return schemeAccepted && url.username === '' && url.password === '' ? url : undefined
+}
+
+/**
+ * Writes a bound of {@link asDuration} as the reader itself reads one, in the largest unit that divides it exactly.
+ *
+ * @param milliseconds - The bound, a safe integer that is not negative.
+ * @returns The count and its unit: `8784h` for 31622400000, `1500ms` for 1500 and `0ms` for zero.
+ */
+function writeDuration(milliseconds: number): string {
+  // why: every unit divides zero, which is written in the unit the bounds are given in
+  const unit = BOUND_UNITS.find((name) => milliseconds > 0 && milliseconds % (UNIT_MILLISECONDS[name] as number) === 0) ?? 'ms'
+  return `${milliseconds / (UNIT_MILLISECONDS[unit] as number)}${unit}`
+}
+
+/**
+ * Says which durations {@link asDuration} accepts, as the words that follow "a duration" in its phrase.
+ *
+ * @param minMs - The shortest duration accepted, in milliseconds; zero bounds nothing.
+ * @param maxMs - The longest duration accepted, in milliseconds; the largest safe integer bounds nothing.
+ * @returns The range, the one bound that was given, or the empty string, each with its leading space.
+ */
+function describeBounds(minMs: number, maxMs: number): string {
+  if (minMs > 0 && maxMs < MAX_SAFE_INTEGER) return ` from ${writeDuration(minMs)} to ${writeDuration(maxMs)}`
+  if (minMs > 0) return ` of at least ${writeDuration(minMs)}`
+  return maxMs < MAX_SAFE_INTEGER ? ` of at most ${writeDuration(maxMs)}` : ''
 }
 
 /**
@@ -162,12 +239,16 @@ export function asOrigin(options?: SchemeOptions): Reader<string> {
 }
 
 /**
- * Reads `250ms`, `30s`, `5m` or `1h` as milliseconds.
+ * Reads `250ms`, `30s`, `5m` or `1h` as milliseconds, within the bounds it is given.
  *
  * The count is a whole number without padding, and the unit is required, so
- * a bare `30` is refused instead of being guessed at.
+ * a bare `30` is refused instead of being guessed at. A duration shorter than
+ * `minMs` or longer than `maxMs` is refused like any other malformed value,
+ * and the phrase of the reader names the bounds it was given.
  *
+ * @param options - The shortest and the longest duration accepted; every duration is accepted when omitted.
  * @returns A frozen reader that yields a whole number of milliseconds.
+ * @throws {TypeError} When `minMs` or `maxMs` is not a non-negative safe integer, or `minMs` exceeds `maxMs`.
  *
  * @example Reading a refresh interval
  * ```typescript
@@ -176,17 +257,39 @@ export function asOrigin(options?: SchemeOptions): Reader<string> {
  * asDuration().read('5m') // => 300000
  * asDuration().read('30') // => undefined
  * ```
+ *
+ * @example Refusing an interval no timer can be set to
+ * ```typescript
+ * import { asDuration } from '@hyperfrontend/server/environment'
+ *
+ * const interval = asDuration({ minMs: 1, maxMs: 86400000 })
+ * interval.read('0ms') // => undefined
+ * interval.read('24h') // => 86400000
+ * interval.expected // => 'a duration from 1ms to 24h such as 250ms, 30s, 5m or 1h'
+ * ```
  */
-export function asDuration(): Reader<number> {
+export function asDuration(options?: DurationOptions): Reader<number> {
+  const minMs = options?.minMs ?? 0
+  const maxMs = options?.maxMs ?? MAX_SAFE_INTEGER
+  if (!isSafeInteger(minMs) || minMs < 0) {
+    throw createTypeError('asDuration: "minMs" must be a non-negative safe integer.')
+  }
+  if (!isSafeInteger(maxMs) || maxMs < 0) {
+    throw createTypeError('asDuration: "maxMs" must be a non-negative safe integer.')
+  }
+  if (minMs > maxMs) {
+    throw createTypeError('asDuration: "minMs" must not exceed "maxMs".')
+  }
   return freeze({
-    expected: 'a duration such as 250ms, 30s, 5m or 1h',
+    expected: `a duration${describeBounds(minMs, maxMs)} such as 250ms, 30s, 5m or 1h`,
     secret: false,
     read: (raw: string) => {
       const match = DURATION.exec(raw)
       if (match === null) return undefined
       // why: the pattern captures both groups whenever it matches and admits no unit outside the table
       const milliseconds = Number(match[1]) * (UNIT_MILLISECONDS[match[2] as string] as number)
-      return isSafeInteger(milliseconds) ? milliseconds : undefined
+      // why: no bound is past the largest safe integer, so a product past it, which may have lost precision, is refused here as well
+      return milliseconds >= minMs && milliseconds <= maxMs ? milliseconds : undefined
     },
   })
 }
@@ -239,4 +342,48 @@ export function asSecret(options?: SecretOptions): Reader<Secret> {
  */
 export function asText(): Reader<string> {
   return freeze({ expected: 'non-empty text', secret: false, read: (raw: string) => (raw === '' ? undefined : raw) })
+}
+
+/**
+ * Reads a comma-separated list, each entry read by another reader.
+ *
+ * Each entry is trimmed of the white space around it and then handed to the
+ * element's reader. One entry the reader refuses makes the whole value
+ * malformed, and so does an empty entry: a trailing comma, a doubled comma and
+ * a value of spaces alone are all refused, so there is no empty list. The list
+ * is a secret when its element is one. An element whose values may hold a
+ * comma cannot be listed.
+ *
+ * @param element - The reader of one entry.
+ * @returns A frozen reader that yields a frozen array in the order written, repeats kept.
+ * @throws {TypeError} When `element` is no reader: a string `expected`, a boolean `secret` and a function `read`.
+ *
+ * @example Reading the origins that may call a service
+ * ```typescript
+ * import { asList, asOrigin } from '@hyperfrontend/server/environment'
+ *
+ * const origins = asList(asOrigin())
+ * origins.read('https://site.example, https://admin.site.example') // => ['https://site.example', 'https://admin.site.example']
+ * origins.read('https://site.example,') // => undefined
+ * origins.expected // => 'a comma-separated list, each entry an https origin (scheme, host and optional port)'
+ * ```
+ */
+export function asList<Value>(element: Reader<Value>): Reader<readonly Value[]> {
+  if (!isReader(element)) {
+    throw createTypeError('asList: the element must be a reader, with a string "expected", a boolean "secret" and a function "read".')
+  }
+  return freeze({
+    expected: `a comma-separated list, each entry ${element.expected}`,
+    secret: element.secret,
+    read: (raw: string) => {
+      const values: Value[] = []
+      for (const entry of raw.split(',')) {
+        const text = entry.trim()
+        const value = text === '' ? undefined : readEntry(element, text)
+        if (value === undefined) return undefined
+        values.push(value)
+      }
+      return freeze(values)
+    },
+  })
 }

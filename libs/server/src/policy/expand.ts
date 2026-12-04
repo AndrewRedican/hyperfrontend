@@ -115,8 +115,15 @@ function isSettable(name: string): boolean {
  *
  * @param name - The header name, in any letter case.
  * @returns `true` when no rule may put the header on the answer to a failure.
+ *
+ * @example Telling a lifetime header from the others
+ * ```typescript
+ * setsLifetime('Expires') // true
+ * setsLifetime('cdn-cache-control') // true
+ * setsLifetime('Cache-Control') // false
+ * ```
  */
-function setsLifetime(name: string): boolean {
+export function setsLifetime(name: string): boolean {
   const lowered = name.toLowerCase()
   return LIFETIME_HEADERS.includes(lowered) || lowered.endsWith('-cache-control')
 }

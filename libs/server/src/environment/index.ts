@@ -12,6 +12,6 @@ export type {
   Variable,
   VariableDescription,
 } from './contract'
-export type { PortOptions, Reader, SchemeOptions, Secret, SecretOptions } from './readers'
+export type { DurationOptions, PortOptions, Reader, SchemeOptions, Secret, SecretOptions } from './readers'
 export { defineEnvironment, optional, required } from './contract'
-export { asDuration, asOrigin, asPort, asSecret, asText, asUrl } from './readers'
+export { asDuration, asList, asOrigin, asPort, asSecret, asText, asUrl } from './readers'

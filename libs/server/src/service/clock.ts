@@ -4,7 +4,7 @@ import { clearTimeout, setTimeout } from '@hyperfrontend/immutable-api-utils/bui
 
 /** Time as the kernel reads it, injected so every timer branch is driven by a spec. */
 export interface ServiceClock {
-  /** Milliseconds on any monotonic or wall scale; only differences are used. */
+  /** Milliseconds on any monotonic or wall scale; only differences are used. The identity entry needs Unix time in milliseconds here and refuses a clock that gives anything else. */
   now(): number
   /** Starts a one-shot timer and returns its handle. */
   setTimeout(callback: () => void, ms: number): unknown

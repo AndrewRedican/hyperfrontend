@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.14.1](https://github.com/AndrewRedican/hyperfrontend/compare/2d646b297221a943f5b80fa6c4c7bb6308109203...ea1ba0f7797a878aac32d75f63f7cd1bdcdf6bf6) - 2026-12-04
+
+### Breaking Changes
+
+- **BREAKING** **lib-server:** ServiceEvent has a third member, TurnEvent. A sink that reads route, path or method without narrowing on event.type, that narrows with a single test of event.type, or that switches over every event type, no longer compiles until it handles type 'turn'. ServiceDeps.report now takes RequestEvent | FailureEvent: a function typed by it no longer accepts a ServiceEvent. FailureEvent gains two optional fields, schedule and cause, and a failure reported with an HttpError prints cause=<code> at the end of its line. No other line formatEvent writes changes.
+
+### Dependency Updates
+
+- **lib-server:** add the sqlite built-ins of the store entry
+- **lib-server:** add the store entry with memory and file built-ins
+- **lib-server:** add the identity entry
+- **lib-time-utils:** cut a sleep short with an abort signal
+- **BREAKING** **lib-server:** report a scheduled turn as a third service event
+- **lib-server:** read lists and bounded durations from the environment
+- **lib-server:** type guard and chain over a composed step
+- **lib-server:** leave a cookie response that says no-store unstored
+
 ## [0.14.0](https://github.com/AndrewRedican/hyperfrontend/compare/0ef83980279c5e4c2f7853543e9d363639ce7e5f...83b146140ad8fd5258c00839e933c5977ef96645) - 2026-11-22
 
 ### Features

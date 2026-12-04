@@ -9,7 +9,7 @@ const config: TestConfig = {
   coverageExclude: [
     // why: src/main.ts only hands the service to the runner, which takes over the process that loads it
     'src/main.ts',
-    // why: src/service.ts only hands the definition the process's own transport, clock and standard streams; src/statistics.spec.ts drives that definition through the runner with a stand-in for each
+    // why: src/service.ts only hands the definition the process's own transport and clock; src/statistics.spec.ts drives that definition through the runner with a stand-in for each
     'src/service.ts',
     // why: scaffolding the specs import, a fake npm and a stand-in process, with no behaviour of the service in it
     'src/**/__test-utils__/**',

@@ -1,7 +1,7 @@
 import type { RequestListener, Server, ServerOptions } from 'node:http'
 import type { ClockDeps } from './clock'
 import type { Step } from './contract'
-import type { ServiceEvent } from './events'
+import type { FailureEvent, RequestEvent } from './events'
 import { createServer as createHttpServer } from 'node:http'
 import { min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
@@ -37,8 +37,8 @@ export interface ServiceOptions {
 export interface ServiceDeps extends ClockDeps {
   /** Creates the HTTP server from Node's options and the request handler; `http.createServer` when omitted. A seam for specs: the service speaks plain HTTP, and a TLS server is not supported. */
   readonly createServer?: (options: ServerOptions, handler: RequestListener) => Server
-  /** Receives every event. A sink that throws, or returns a promise that rejects, is ignored. No sink means silence. */
-  readonly report?: (event: ServiceEvent) => void
+  /** Receives every event of the service: its requests and its failures. A sink that takes every `ServiceEvent`, as the runner's `report` does, fits. A sink that throws, or returns a promise that rejects, is ignored. No sink means silence. */
+  readonly report?: (event: RequestEvent | FailureEvent) => void
 }
 
 /** A running service. Structurally a `StaticServerHandle`. */
