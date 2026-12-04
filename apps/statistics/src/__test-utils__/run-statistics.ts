@@ -22,10 +22,10 @@ export interface RunOptions {
 export interface RunningStatistics {
   /** The address the service answers on */
   readonly origin: string
-  /** Every line the service wrote of its own, to either stream, in order */
+  /** The line of every collection reported so far, in order: each entry the runner wrote that starts with `turn ` */
   readonly lines: string[]
-  /** The lines among them that went to standard error */
-  readonly errors: string[]
+  /** Everything written to standard error so far, one entry per write */
+  readonly standardError: string[]
   /** Asks the service to stop, as its platform would, and resolves with its exit code */
   stop(): Promise<number>
 }
@@ -44,10 +44,8 @@ interface Launched {
   exitCode: Promise<number>
   /** Everything the runner wrote to its standard streams, one entry per write */
   written: string[]
-  /** Every line the service wrote of its own, to either stream, in order */
-  lines: string[]
-  /** The lines among them that went to standard error */
-  errors: string[]
+  /** The entries among them that went to standard error */
+  standardError: string[]
   /** Sends the stand-in process a signal */
   emit: (signal: string) => void
 }
@@ -57,16 +55,21 @@ interface Launched {
  *
  * @param npm - The npm the service collects from
  * @param options - See {@link RunOptions}
- * @returns The run's exit code, what the runner wrote, the service's own lines, and the stand-in process
+ * @returns The run's exit code, what the runner wrote, what of it went to standard error, and the stand-in process
  */
 function launch(npm: FakeNpm, options: RunOptions): Launched {
   const written: string[] = []
-  const lines: string[] = []
-  const errors: string[] = []
+  const standardError: string[] = []
   const output = {
     write: (text: string, done?: () => void): void => {
       written.push(text)
       done?.()
+    },
+  }
+  const errorOutput = {
+    write: (text: string, done?: () => void): void => {
+      standardError.push(text)
+      output.write(text, done)
     },
   }
   const fake = assign(new EventEmitter(), {
@@ -82,22 +85,12 @@ function launch(npm: FakeNpm, options: RunOptions): Launched {
     },
     platform: process.platform,
     stdout: output,
-    stderr: output,
+    stderr: errorOutput,
     exit: () => undefined,
   })
-  const service = defineStatistics({
-    fetch: npm.fetch,
-    now: options.now ?? (() => dateParse('2026-09-12T12:00:00.000Z')),
-    write: (line) => {
-      lines.push(line)
-    },
-    writeError: (line) => {
-      lines.push(line)
-      errors.push(line)
-    },
-  })
+  const service = defineStatistics({ fetch: npm.fetch, now: options.now ?? (() => dateParse('2026-09-12T12:00:00.000Z')) })
   // why: a null build says the service runs from its sources, so no release is looked for beside the spec
-  return { exitCode: runService(service, { process: fake, build: null }), written, lines, errors, emit: (signal) => fake.emit(signal) }
+  return { exitCode: runService(service, { process: fake, build: null }), written, standardError, emit: (signal) => fake.emit(signal) }
 }
 
 /**
@@ -131,8 +124,10 @@ export async function runStatistics(npm: FakeNpm, options: RunOptions = {}): Pro
   )
   return {
     origin: `http://127.0.0.1:${started.slice('started port='.length).trim()}`,
-    lines: run.lines,
-    errors: run.errors,
+    get lines(): string[] {
+      return run.written.filter((entry) => entry.startsWith('turn '))
+    },
+    standardError: run.standardError,
     stop: () => {
       // why: the runner holds the process until the service is stopped; once it has stopped nothing listens for the signal
       run.emit('SIGTERM')

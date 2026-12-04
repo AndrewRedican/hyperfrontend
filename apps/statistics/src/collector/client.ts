@@ -114,7 +114,7 @@ function classifyStatus(status: number, packageName: string, url: string): NpmSt
  *
  * @example Reading a week of counts
  * ```typescript
- * const client = createNpmClient({ fetch: (url) => fetch(url), sleep: (ms) => pause(ms, signal) })
+ * const client = createNpmClient({ fetch: (url) => fetch(url), sleep: async (ms) => void (await sleep(ms, signal)) })
  * const week = await client.fetchRange({ package: '@hyperfrontend/features', start: '2026-09-01', end: '2026-09-07' })
  * ```
  */

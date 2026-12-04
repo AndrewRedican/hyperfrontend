@@ -2,7 +2,7 @@
 
 Serves the npm download history of every published hyperfrontend package. It collects the daily counts from npm on a schedule, holds them in memory, and answers one route that the documentation site reads: the downloads page in the browser, and the refresh that extends the site's committed history.
 
-It is a service on [`@hyperfrontend/server`](../../libs/server/README.md), built by the [`service`](../../libs/workspace/src/executors/service/README.md) executor into one file that runs with `node` alone, and deployed to Railway by the pipeline. It checks the shape of npm's answers with [`@hyperfrontend/json-utils`](../../libs/utils/json/README.md), waits between turns on a timer of [`@hyperfrontend/time-utils`](../../libs/utils/time/README.md), and writes its own lines through [`@hyperfrontend/logging`](../../libs/logging/README.md).
+It is a service on [`@hyperfrontend/server`](../../libs/server/README.md), built by the [`service`](../../libs/workspace/src/executors/service/README.md) executor into one file that runs with `node` alone, and deployed to Railway by the pipeline. It collects on the kernel's schedule, checks the shape of npm's answers with [`@hyperfrontend/json-utils`](../../libs/utils/json/README.md), waits between two requests with `sleep` of [`@hyperfrontend/time-utils`](../../libs/utils/time/README.md), and names its log levels after [`@hyperfrontend/logging`](../../libs/logging/README.md).
 
 ## What it answers
 
@@ -36,7 +36,7 @@ Until the first collection has finished, which takes a minute or two, the histor
 
 ## How it collects
 
-Once an hour it asks npm which day it has most recently counted: one request. When that day is new, it reads every package's history again, whole, one request at a time with a second between them. It reads the whole history and not only the new day because npm reports a day it has not processed yet as zero and fills it in later, sometimes more than a week later. A collection that fails is logged and leaves the held history as it was; the next turn tries again.
+Once an hour it asks npm which day it has most recently counted: one request. When that day is new, it reads every package's history again, whole, one request at a time with a second between them. It reads the whole history and not only the new day because npm reports a day it has not processed yet as zero and fills it in later, sometimes more than a week later. A collection is given thirty minutes. One that fails, or runs out of that time, is logged and leaves the held history as it was; the next turn tries again.
 
 The packages it tracks are the `immutable.packages` list of [`service.config.ts`](service.config.ts), which the `workspace/statistics-packages` lint rule holds to the workspace's publishable libraries. A package npm does not know yet is reported as pending and asked about again on the next turn.
 
@@ -68,12 +68,12 @@ npx hf run service-statistics:build
 STATISTICS_ALLOWED_ORIGINS=http://localhost:3000 node dist/apps/statistics/main.cjs
 ```
 
-Beside the runner's own lines it writes one line for each collection that brought something new, and one on standard error for each that failed. With `STATISTICS_LOG_LEVEL=info` it also writes the hourly turns that found nothing new:
+Beside the runner's own lines it writes one line for each collection, on standard output, as the event of the schedule's turn: one for each that brought something new, one for each that failed, which reads `outcome=failed` with its `kind`, and one for a collection a stop cut short, which reads `outcome=stopped`. With `STATISTICS_LOG_LEVEL=info` it also writes the hourly turns that found nothing new:
 
 ```text
 started port=8080 release=6e600618...
-collection outcome=collected frontier=2026-11-23 packages=23 pending=0 requests=48
-collection outcome=unchanged frontier=2026-11-23 packages=23 pending=0 requests=1
+turn schedule=collect outcome=completed ms=52318 failures=0 result=collected frontier=2026-11-23 packages=23 pending=0 requests=48
+turn schedule=collect outcome=completed ms=184 failures=0 since=3652321 result=unchanged frontier=2026-11-23 packages=23 pending=0 requests=1
 ```
 
 To point a local documentation site at it, set `NEXT_PUBLIC_STATISTICS_ORIGIN=http://localhost:8080` for the site. The specs never reach npm: they drive the whole service through the runner against a fake one.
@@ -84,4 +84,4 @@ npx hf run service-statistics:test
 
 ## Deployment
 
-The service is declared in [`.railway/railway.ts`](../../.railway/railway.ts) and named by `metadata.deploy` in [`project.json`](project.json). On `main` the pipeline deploys it after its own tasks have passed, whenever a change can alter its build. Railway starts it with `node dist/apps/statistics/main.cjs`, so a terminate signal reaches the process and it finishes the requests in flight before it exits.
+The service is declared in [`.railway/railway.ts`](../../.railway/railway.ts) and named by `metadata.deploy` in [`project.json`](project.json). On `main` the pipeline deploys it after its own tasks have passed, whenever a change can alter its build. Railway starts it with `node dist/apps/statistics/main.cjs`, so a terminate signal reaches the process: it ends the collection in flight, then finishes the requests in flight for up to 10 seconds, and exits. That is inside the 15 seconds the runner gives a stop while the collection unwinds in under 5.
