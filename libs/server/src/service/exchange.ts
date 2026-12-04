@@ -2,14 +2,13 @@ import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'node:
 import type { Socket } from 'node:net'
 import type { ServiceClock } from './clock'
 import type { BaseContext, RouteParams, ServiceRequest } from './contract'
-import type { RequestEvent, RequestOutcome, ServiceEvent } from './events'
+import type { Annotation, FailureEvent, RequestEvent, RequestOutcome } from './events'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { createTypeError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
-import { isFinite } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { create, entries, freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
-import { duration, emitEvent, errorName } from './events'
+import { checkAnnotation, copyAnnotations, duration, emitEvent, errorName, failureCause } from './events'
 import { isFailureCode } from './http-error'
 import { createRequestBody } from './request-body'
 import { canonicalTarget, queryView } from './request-target'
@@ -74,12 +73,6 @@ export interface Exchange {
   onEnd(callback: () => void): () => void
 }
 
-/** What a step may annotate. */
-type Annotation = string | number | boolean
-
-// note: An annotation name is a short lower-case word, so a line of the log can be split on spaces and equals signs.
-const ANNOTATION_NAME = /^[a-z][a-z0-9_-]{0,31}$/
-
 /**
  * Receives an error of the request or of the response and does nothing with it.
  *
@@ -118,36 +111,6 @@ function clientAddress(req: IncomingMessage, hops: number): string {
 }
 
 /**
- * Refuses an annotation that could not be written as one field of an event.
- *
- * @param name - The field's name as the step gave it.
- * @param value - The field's value as the step gave it.
- * @throws {TypeError} With a fixed message, for a name that is not a short lower-case word or a value that is not a string, a finite number or a boolean.
- */
-function checkAnnotation(name: unknown, value: unknown): void {
-  if (typeof name !== 'string' || !ANNOTATION_NAME.test(name)) {
-    throw createTypeError('annotate: the name must be a lower-case letter followed by up to 31 lower-case letters, digits, "_" or "-".')
-  }
-  if (typeof value !== 'string' && typeof value !== 'boolean' && !isFinite(value)) {
-    throw createTypeError('annotate: the value must be a string, a finite number or a boolean.')
-  }
-}
-
-/**
- * Copies what steps annotated into the object a request event carries.
- *
- * @param annotations - The fields in the order of each name's first write.
- * @returns A frozen object without a prototype, its keys in that order.
- */
-function copyAnnotations(annotations: ReadonlyMap<string, Annotation>): Readonly<Record<string, Annotation>> {
-  const copy = create(null) as Record<string, Annotation>
-  for (const [name, value] of annotations) {
-    copy[name] = value
-  }
-  return freeze(copy)
-}
-
-/**
  * Starts the exchange of one request: canonicalises the target, builds the frozen request and context steps receive,
  * gives the request and the response an error listener, and waits for the first `close` of the response or of its socket.
  * At that end, which is handled once, it removes both listeners, settles the outcome (`sent` when the response had finished,
@@ -176,7 +139,7 @@ export function createExchange(
   res: ServerResponse,
   options: ExchangeOptions,
   clock: ServiceClock,
-  emit: (event: ServiceEvent) => void,
+  emit: (event: RequestEvent | FailureEvent) => void,
   expectsContinue: boolean
 ): Exchange {
   const started = clock.now()
@@ -200,13 +163,13 @@ export function createExchange(
     path: route === null && target !== null ? target.path : null,
   })
 
-  const emitFailure = (code: string, error: unknown): void =>
-    emitEvent(emit, freeze({ type: 'failure', code, name: errorName(error), ...place() }))
+  const emitFailure = (code: string, error: unknown, cause: Pick<FailureEvent, 'cause'>): void =>
+    emitEvent(emit, freeze({ type: 'failure', code, name: errorName(error), ...place(), ...cause }))
 
   const failure = (code: string, error: unknown): void => {
     // why: once something decided how the exchange ended, what the kernel meets afterwards is a consequence of that end, not a fault to log
     if (outcome === null) {
-      emitFailure(code, error)
+      emitFailure(code, error, {})
     }
   }
 
@@ -274,7 +237,8 @@ export function createExchange(
       if (!isFailureCode(code)) {
         throw createTypeError('report: the code must be lower-case words joined by hyphens.')
       }
-      emitFailure(code, error)
+      // why: every HttpError carries one name, so a reported one says which code it is, and a fault the kernel met itself has none to say
+      emitFailure(code, error, failureCause(error))
     },
   })
 

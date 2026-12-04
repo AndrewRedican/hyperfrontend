@@ -1,6 +1,7 @@
-import type { FailureEvent, RequestEvent } from './events'
+import type { Annotation, FailureEvent, RequestEvent, TurnEvent } from './events'
 import { describe, expect, flushPromises, it } from '@hyperfrontend/testing'
-import { duration, emitEvent, errorName, formatEvent } from './events'
+import { checkAnnotation, copyAnnotations, duration, emitEvent, errorName, failureCause, formatEvent } from './events'
+import { httpError } from './http-error'
 
 /**
  * Builds a request event, a routed `GET` answered 200 unless fields say otherwise.
@@ -35,6 +36,42 @@ const failureEvent = (fields: Partial<FailureEvent> = {}): FailureEvent => ({
   path: null,
   ...fields,
 })
+
+/**
+ * Builds a turn event, a completed first turn of the schedule `collect` unless fields say otherwise.
+ *
+ * @param fields - The fields that differ.
+ * @returns A complete turn event.
+ */
+const turnEvent = (fields: Partial<TurnEvent> = {}): TurnEvent => ({
+  type: 'turn',
+  schedule: 'collect',
+  outcome: 'completed',
+  durationMs: 61012,
+  failures: 0,
+  sinceCompletionMs: null,
+  annotations: {},
+  ...fields,
+})
+
+/**
+ * Catches what a call throws.
+ *
+ * @param run - The call.
+ * @returns `Name: message` of the thrown error, or `null` when nothing was thrown.
+ */
+const thrownBy = (run: () => void): string | null => {
+  try {
+    run()
+    return null
+  } catch (error) {
+    return `${(error as Error).name}: ${(error as Error).message}`
+  }
+}
+
+const NAME_MESSAGE =
+  'TypeError: annotate: the name must be a lower-case letter followed by up to 31 lower-case letters, digits, "_" or "-".'
+const VALUE_MESSAGE = 'TypeError: annotate: the value must be a string, a finite number or a boolean.'
 
 /**
  * Builds an error whose `name` is whatever the spec says, a non-string included.
@@ -125,6 +162,88 @@ describe('duration', () => {
 
   it('answers zero when the clock stepped backwards', () => {
     expect(duration(1042, 1000)).toBe(0)
+  })
+})
+
+describe('failureCause', () => {
+  it('carries the code of an HttpError as the cause', () => {
+    expect(failureCause(httpError(503, 'store-busy'))).toEqual({ cause: 'store-busy' })
+  })
+
+  it.each([
+    ['an error that is no HttpError', new RangeError('down')],
+    ['an object that carries a code', { name: 'HttpError', status: 503, code: 'store-busy', headers: {} }],
+    ['a string', 'store-busy'],
+    ['undefined', undefined],
+  ])('has no member for %s', (_title, error) => {
+    expect(Object.keys(failureCause(error))).toEqual([])
+  })
+})
+
+describe('checkAnnotation', () => {
+  it.each([
+    ['a string', ''],
+    ['a negative fraction', -1.5],
+    ['a boolean', false],
+  ])('takes %s as a value', (_title, value) => {
+    expect(thrownBy(() => checkAnnotation('subject', value))).toBeNull()
+  })
+
+  it('takes a name of 32 characters with digits, an underscore and a hyphen', () => {
+    expect(thrownBy(() => checkAnnotation(`a0_-${'b'.repeat(28)}`, true))).toBeNull()
+  })
+
+  it.each([
+    ['an upper-case letter', 'Subject'],
+    ['a leading digit', '1st'],
+    ['a leading underscore', '_private'],
+    ['33 characters', 'a'.repeat(33)],
+    ['a space', 'a b'],
+    ['a trailing line break', 'subject\n'],
+    ['nothing', ''],
+    ['no string at all', 7],
+  ])('throws the fixed error for a name with %s', (_title, name) => {
+    expect(thrownBy(() => checkAnnotation(name, 'value'))).toBe(NAME_MESSAGE)
+  })
+
+  it.each([
+    ['NaN', Number.NaN],
+    ['Infinity', Number.POSITIVE_INFINITY],
+    ['an object', { id: 7 }],
+    ['null', null],
+    ['undefined', undefined],
+    ['a bigint', 7n],
+  ])('throws the fixed error for a value that is %s', (_title, value) => {
+    expect(thrownBy(() => checkAnnotation('subject', value))).toBe(VALUE_MESSAGE)
+  })
+
+  it('judges the name before the value', () => {
+    expect(thrownBy(() => checkAnnotation('Bad Name', Number.NaN))).toBe(NAME_MESSAGE)
+  })
+})
+
+describe('copyAnnotations', () => {
+  it('copies the fields in the order of the map', () => {
+    const annotations = new Map<string, Annotation>([
+      ['second', 2],
+      ['first', 'one'],
+      ['cached', false],
+    ])
+    expect(Object.entries(copyAnnotations(annotations))).toEqual([
+      ['second', 2],
+      ['first', 'one'],
+      ['cached', false],
+    ])
+  })
+
+  it('returns a frozen object without a prototype', () => {
+    const copy = copyAnnotations(new Map<string, Annotation>([['subject', 'u1']]))
+    expect([Object.isFrozen(copy), Object.getPrototypeOf(copy)]).toEqual([true, null])
+  })
+
+  it('carries a field named like a member of every object as its own entry', () => {
+    const copy = copyAnnotations(new Map<string, Annotation>([['constructor', 'mine']]))
+    expect(Object.entries(copy)).toEqual([['constructor', 'mine']])
   })
 })
 
@@ -308,5 +427,74 @@ describe('formatEvent', () => {
       formatEvent(failureEvent({ code: 'a\nb', name: 'c\rd', method: 'e\nf', route: null, path: 'g\nh' })),
     ]
     expect(lines.filter((line) => /[\n\r\u0085\u2028\u2029]/.test(line))).toEqual([])
+  })
+
+  it('formats a completed turn with the time since the last completion and its annotations', () => {
+    const event = turnEvent({ sinceCompletionMs: 3600210, annotations: { result: 'collected', frontier: '2026-11-24' } })
+    expect(formatEvent(event)).toBe(
+      'turn schedule=collect outcome=completed ms=61012 failures=0 since=3600210 result=collected frontier=2026-11-24'
+    )
+  })
+
+  it('formats a failed turn with its failures in a row and what it annotated, the failure last', () => {
+    const event = turnEvent({
+      outcome: 'failed',
+      durationMs: 4310,
+      failures: 2,
+      sinceCompletionMs: 7200431,
+      annotations: { kind: 'unavailable', requests: 4, failure: 'NpmStatsError' },
+    })
+    expect(formatEvent(event)).toBe(
+      'turn schedule=collect outcome=failed ms=4310 failures=2 since=7200431 kind=unavailable requests=4 failure=NpmStatsError'
+    )
+  })
+
+  it('leaves the time since the last completion out of a turn that has none', () => {
+    expect(formatEvent(turnEvent({ schedule: 'work', durationMs: 0, annotations: { result: 'idle' } }))).toBe(
+      'turn schedule=work outcome=completed ms=0 failures=0 result=idle'
+    )
+  })
+
+  it('writes a time since the last completion of 0', () => {
+    expect(formatEvent(turnEvent({ sinceCompletionMs: 0 }))).toBe('turn schedule=collect outcome=completed ms=61012 failures=0 since=0')
+  })
+
+  it.each(['completed', 'failed', 'timed-out', 'stopped', 'lease-lost'] as const)('writes the outcome %s bare', (outcome) => {
+    expect(formatEvent(turnEvent({ outcome })).split(' ')[2]).toBe(`outcome=${outcome}`)
+  })
+
+  it('quotes the value of an annotation of a turn that holds a space', () => {
+    expect(formatEvent(turnEvent({ durationMs: 5, annotations: { result: 'nothing new' } }))).toBe(
+      'turn schedule=collect outcome=completed ms=5 failures=0 result="nothing new"'
+    )
+  })
+
+  it('formats a failure of a schedule with its schedule and the cause', () => {
+    const event = failureEvent({
+      code: 'schedule-memory-write',
+      name: 'HttpError',
+      method: null,
+      route: null,
+      schedule: 'backup',
+      cause: 'store-busy',
+    })
+    expect(formatEvent(event)).toBe('failure code=schedule-memory-write name=HttpError schedule=backup cause=store-busy')
+  })
+
+  it('formats a failure of a request with a cause and no schedule', () => {
+    const event = failureEvent({ code: 'rate-limit-store-failed', name: 'HttpError', route: 'runs.read', cause: 'store-unavailable' })
+    expect(formatEvent(event)).toBe(
+      'failure code=rate-limit-store-failed name=HttpError method=GET route=runs.read cause=store-unavailable'
+    )
+  })
+
+  it('formats a failure of a schedule that has no cause', () => {
+    const event = failureEvent({ code: 'schedule-memory-ahead', name: 'RangeError', method: null, route: null, schedule: 'backup' })
+    expect(formatEvent(event)).toBe('failure code=schedule-memory-ahead name=RangeError schedule=backup')
+  })
+
+  it('never writes a line break in the line of a turn', () => {
+    const line = formatEvent(turnEvent({ schedule: 'a\nb', annotations: { 'c\nd': 'e\u2028f\u2029g\u0085h' } }))
+    expect(/[\n\r\u0085\u2028\u2029]/.test(line)).toBe(false)
   })
 })

@@ -6,6 +6,7 @@ import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { createExchange } from './exchange'
+import { httpError } from './http-error'
 
 /** What one fake exchange is started with; everything has a default. */
 interface Setup {
@@ -346,28 +347,12 @@ describe('createExchange annotate', () => {
     expect(Object.keys(finish(harness).annotations)).toEqual([name])
   })
 
-  it.each([
-    ['an upper-case letter', 'Subject'],
-    ['a leading digit', '1st'],
-    ['a leading underscore', '_private'],
-    ['33 characters', 'a'.repeat(33)],
-    ['a space', 'a b'],
-    ['a trailing line break', 'subject\n'],
-    ['nothing', ''],
-    ['no string at all', 7 as unknown as string],
-  ])('throws the fixed error for a name with %s', (_title, name) => {
-    expect(thrownBy(() => start().exchange.context.annotate(name, 'value'))).toBe(NAME_MESSAGE)
+  it('throws the fixed error of the annotation check for a name it refuses', () => {
+    expect(thrownBy(() => start().exchange.context.annotate('Subject', 'value'))).toBe(NAME_MESSAGE)
   })
 
-  it.each([
-    ['NaN', Number.NaN],
-    ['Infinity', Number.POSITIVE_INFINITY],
-    ['an object', { id: 7 }],
-    ['null', null],
-    ['undefined', undefined],
-    ['a bigint', 7n],
-  ])('throws the fixed error for a value that is %s', (_title, value) => {
-    expect(thrownBy(() => start().exchange.context.annotate('subject', value as unknown as string))).toBe(VALUE_MESSAGE)
+  it('throws the fixed error of the annotation check for a value it refuses', () => {
+    expect(thrownBy(() => start().exchange.context.annotate('subject', { id: 7 } as unknown as string))).toBe(VALUE_MESSAGE)
   })
 
   it('judges the name before the value', () => {
@@ -513,6 +498,35 @@ describe('createExchange report and failure', () => {
     harness.exchange.settleOutcome('client-closed')
     harness.exchange.context.report('store-down', new Error('down'))
     expect(harness.events.map((event) => event.type)).toEqual(['failure'])
+  })
+
+  it('carries the code of a reported HttpError as the cause', () => {
+    const harness = start()
+    harness.exchange.context.annotate('route', 'runs.read')
+    harness.exchange.context.report('rate-limit-store-failed', httpError(503, 'store-unavailable'))
+    expect(harness.events).toEqual([
+      {
+        type: 'failure',
+        code: 'rate-limit-store-failed',
+        name: 'HttpError',
+        method: 'GET',
+        route: 'runs.read',
+        path: null,
+        cause: 'store-unavailable',
+      },
+    ])
+  })
+
+  it('carries no cause for a reported value that is no HttpError', () => {
+    const harness = start()
+    harness.exchange.context.report('store-down', Object.assign(new Error('down'), { code: 'store-busy' }))
+    expect(Object.keys(harness.events[0])).toEqual(['type', 'code', 'name', 'method', 'route', 'path'])
+  })
+
+  it('carries no cause for a failure the kernel raises, although the value is an HttpError', () => {
+    const harness = start()
+    harness.exchange.failure('stream-failed', httpError(503, 'store-busy'))
+    expect(Object.keys(harness.events[0])).toEqual(['type', 'code', 'name', 'method', 'route', 'path'])
   })
 
   it('never puts the message of a reported error in the event', () => {
