@@ -1,9 +1,9 @@
 {
   "name": "@hyperfrontend/network-protocol",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "description": "Production-grade network protocol for secure, real-time cross-window and cross-process communication with a session-keyed authenticated envelope, routing, and message queueing.",
   "dependencies": {
-    "@hyperfrontend/cryptography": "1.1.5",
+    "@hyperfrontend/cryptography": "1.1.6",
     "@hyperfrontend/data-utils": "1.0.4",
     "@hyperfrontend/json-utils": "1.1.5",
     "@hyperfrontend/logging": "1.0.4",

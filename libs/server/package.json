@@ -1,11 +1,11 @@
 {
   "name": "@hyperfrontend/server",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A small HTTP kernel for Node.js: a service is a list of steps that return responses, run as a process with fixed exit codes, one started line and a graceful stop.",
   "license": "MIT",
   "type": "module",
   "dependencies": {
-    "@hyperfrontend/cryptography": "1.1.5",
+    "@hyperfrontend/cryptography": "1.1.6",
     "@hyperfrontend/immutable-api-utils": "1.0.6",
     "@hyperfrontend/project-scope": "0.6.1"
   },
