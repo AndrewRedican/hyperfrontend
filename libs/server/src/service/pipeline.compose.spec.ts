@@ -2,6 +2,7 @@ import type { BaseContext, Handler, NoContext, ServiceRequest, ServiceResponse, 
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { httpError } from './http-error'
 import { chain, extendContext, guard, runPipeline, settle } from './pipeline'
+import { route, router } from './router'
 
 /** What one layer of the context adds. */
 interface Tenant {
@@ -270,6 +271,32 @@ describe('chain', () => {
     await run([chain(adds<Tenant>({ tenant: 't1' }), inner), capture(contexts)], context)
     expect(contexts).toEqual([{ ...context, tenant: 't1', subject: 'u1', role: 'writer' }])
   })
+
+  it('types what a chain written in place as its first step adds, for the step after it', async () => {
+    const seen: string[] = []
+    const reads: Step<Tenant & Subject> = (_request, context) => (seen.push(`${context.tenant} ${context.subject}`), answer(200, 'ok'))
+    const whole: Step<NoContext, Tenant & Subject> = chain(chain(adds<Tenant>({ tenant: 't1' }), adds<Subject>({ subject: 'u1' })), reads)
+    await run([whole], createProbe().context)
+    expect(seen).toEqual(['t1 u1'])
+  })
+
+  it('types a fifth step behind four chained in place', async () => {
+    const order: string[] = []
+    const reads: Step<Tenant> = (_request, context) => (order.push(context.tenant), answer(200, 'ok'))
+    await run(
+      [chain(chain(named(order, 'a'), named(order, 'b'), named(order, 'c'), adds<Tenant>({ tenant: 't1' })), reads)],
+      createProbe().context
+    )
+    expect(order).toEqual(['a', 'b', 'c', 't1'])
+  })
+
+  it('runs a pair the compiler refuses all the same: a second step that needs what the chain before it does not add', async () => {
+    const seen: unknown[] = []
+    const reads: Step<Subject> = (_request, context) => (seen.push(context.subject), answer(200, 'ok'))
+    // @ts-expect-error the inner chain adds a tenant, and the step after it needs a subject
+    await run([chain(chain(adds<Tenant>({ tenant: 't1' }), named([], 'b')), reads)], createProbe().context)
+    expect(seen).toEqual([undefined])
+  })
 })
 
 describe('guard', () => {
@@ -386,5 +413,66 @@ describe('guard', () => {
       createProbe()
     )
     expect({ status: response.status, runs }).toEqual({ status: 500, runs: ['handler'] })
+  })
+})
+
+describe('guard, in front of a handler declared with its type', () => {
+  const needsSubject: Step<Subject, Tenant> = (_request, context, next) => next({ tenant: `of ${context.subject}` })
+
+  /**
+   * Builds a handler that needs both layers and records them.
+   *
+   * @param seen - Receives the subject and the tenant, joined.
+   * @returns The handler.
+   */
+  const recording =
+    (seen: string[]): Handler<Subject & Tenant> =>
+    (_request, context) => (seen.push(`${context.subject} ${context.tenant}`), answer(200, 'ok'))
+
+  it('takes a chain written in place and gives the handler what both steps add', async () => {
+    const seen: string[] = []
+    const { context } = createProbe()
+    const guarded: Handler = guard(chain(adds<Subject>({ subject: 'u1' }), needsSubject), recording(seen))
+    await settle(() => guarded(request, context), context)
+    expect(seen).toEqual(['u1 of u1'])
+  })
+
+  it('takes a chain of three written in place', async () => {
+    const seen: string[] = []
+    const { context } = createProbe()
+    const guarded: Handler = guard(chain(adds({ role: 'writer' }), adds<Subject>({ subject: 'u1' }), needsSubject), recording(seen))
+    await settle(() => guarded(request, context), context)
+    expect(seen).toEqual(['u1 of u1'])
+  })
+
+  it('takes the same pair as a route of a router chained behind another step', async () => {
+    const seen: string[] = []
+    const table = router({
+      ticket: route('GET', '/tickets/:id', guard(chain(adds<Subject>({ subject: 'u1' }), needsSubject), recording(seen))),
+    })
+    await run([chain(adds({ role: 'writer' }), table)], createProbe().context)
+    expect(seen).toEqual(['u1 of u1'])
+  })
+
+  it('types the params of the route and the layers of the chain for a handler written in place', async () => {
+    const seen: string[] = []
+    const table = router({
+      ticket: route(
+        'GET',
+        '/tickets/:id',
+        guard(chain(adds<Subject>({ subject: 'u1' }), needsSubject), (received, context) => {
+          const read: readonly [id: string, subject: string, tenant: string] = [received.params.id, context.subject, context.tenant]
+          return (seen.push(read.join(' ')), answer(200, 'ok'))
+        })
+      ),
+    })
+    await run([table], createProbe().context)
+    expect(seen).toEqual(['7 u1 of u1'])
+  })
+
+  it('builds a handler all the same from a pair the compiler refuses: a handler that needs a layer no step of the chain adds', () => {
+    const typed: Handler<Subject & { readonly role: string }> = () => answer(200, 'ok')
+    // @ts-expect-error the chain adds a subject and a tenant, and the handler needs a role
+    expect(typeof guard(chain(adds<Subject>({ subject: 'u1' }), needsSubject), typed)).toBe('function')
   })
 })

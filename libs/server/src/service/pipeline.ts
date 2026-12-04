@@ -13,6 +13,18 @@ type LooseStep = Step<object, object>
 /** The context of any step, whatever layers it carries. */
 type LooseContext = StepContext<object>
 
+/** Any step, whatever it needs and adds: the bound of a step taken whole, whose two layers are read off it afterwards. */
+type AnyStep = Step<never, object>
+
+/** The two layers of a step, read off the step's own type: what it reads from the context, then what it hands to everything inside it. */
+type LayersOf<S> = S extends Step<infer N, infer A> ? [needs: N, adds: A] : never
+
+/** What a step reads from the context. */
+type NeedsOf<S> = LayersOf<S>[0]
+
+/** What a step hands to everything inside it. */
+type AddsOf<S> = LayersOf<S>[1]
+
 /** What a pipeline runs when its last step delegates: it receives the context that step extended and everything the steps added, merged left to right, or `undefined` when none added anything. */
 type Past = (context: LooseContext, added: object | undefined) => StepResult
 
@@ -222,7 +234,8 @@ export function runPipeline(
 
 /**
  * Composes steps, outermost first, into one step. Each step sees what the earlier ones added, and the result adds everything they add.
- * This is what carries a widened context in the types; a plain list of steps behaves the same at run time but types nothing. Nest calls for more than four steps.
+ * This is what carries a widened context in the types; a plain list of steps behaves the same at run time but types nothing.
+ * For more than four steps, nest: `chain(chain(a, b, c, d), e)` adds what all five add, whether the inner chain is written in place or kept in a constant.
  * A step chained in front of a router runs for every request the chain is given, before the router has looked at the path: a request for an unknown path with no credential gets that step's 401 and not a 404.
  * So where a chained table stands among open ones is behaviour: every request an earlier step did not answer meets the chain's first step.
  *
@@ -263,8 +276,12 @@ export function chain<N extends object, A1 extends object, A2 extends object, A3
   third: Step<N & A1 & A2, A3>,
   fourth: Step<N & A1 & A2 & A3, A4>
 ): Step<N, A1 & A2 & A3 & A4>
+export function chain<S extends AnyStep, A2 extends object>(
+  first: S,
+  second: Step<NeedsOf<S> & AddsOf<S>, A2>
+): Step<NeedsOf<S>, AddsOf<S> & A2>
 /**
- * Composes any number of steps at run time; the signatures above type two, three and four.
+ * Composes any number of steps at run time; the signatures above type two, three and four, and the last of them a first step that is itself a call of `chain`.
  *
  * @param steps - The steps, outermost first.
  * @returns One step that runs them in order and hands everything they added to the step after it.
@@ -283,6 +300,7 @@ export function chain(...steps: LooseStep[]): LooseStep {
 /**
  * Puts one step in front of one handler, for a check that belongs to a single route. The step reads the route's params loosely typed.
  * It is also where a check goes whose refusals must not log the path: the router names the route before the guard runs, where a step ahead of the router refuses a request no route has claimed.
+ * The step may be a chain written in place: `guard(chain(a, b), handler)` gives the handler what both steps add, whether the handler is written inline or was declared with its type.
  *
  * @param step - The check; it delegates with `next` to let the request through.
  * @param handler - The handler behind it, which receives whatever the step adds to the context.
@@ -300,6 +318,22 @@ export function chain(...steps: LooseStep[]): LooseStep {
  * const readTicket: Handler = (request) => jsonResponse(200, { id: request.params['id'] })
  *
  * const guarded = guard(requireKey, readTicket)
+ * ```
+ */
+export function guard<N extends object, A extends object, P extends object>(step: Step<N, A>, handler: Handler<N & A, P>): Handler<N, P>
+export function guard<S extends AnyStep, P extends object>(step: S, handler: Handler<NeedsOf<S> & AddsOf<S>, P>): Handler<NeedsOf<S>, P>
+/**
+ * Runs one step in front of one handler at run time; the signatures above type the pair, the second of them for a step that is itself a call of `chain`.
+ *
+ * @param step - The check.
+ * @param handler - The handler behind it.
+ * @returns A handler that runs the step, then the handler with the context the step extended.
+ *
+ * @example Guarding a handler with two checks composed in place
+ * ```typescript
+ * import { chain, guard } from '@hyperfrontend/server'
+ *
+ * const guarded = guard(chain(requireIdentity, requireRole), readTicket)
  * ```
  */
 export function guard<N extends object, A extends object, P extends object>(step: Step<N, A>, handler: Handler<N & A, P>): Handler<N, P> {
