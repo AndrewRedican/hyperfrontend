@@ -309,11 +309,14 @@ jobs:
   push-tags:
     name: push-tags
     runs-on: ubuntu-latest
-    needs: [environment]
-    if: needs.environment.result == 'success'
+    needs: [plan, environment]
+    # why: a tag marks a version that is on npm, so it follows the publish task and nothing else; the publishes wait only for the sibling environments, so a deploy or any other task failing beside them must not hold their tags back
+    if: ${{ !cancelled() && needs.plan.outputs.has-work == 'true' }}
     continue-on-error: true
     permissions:
       contents: write
+    outputs:
+      tags: ${{ steps.tags.outputs.tags }}
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -321,9 +324,27 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Ensure version tags exist
+      - name: Download Linux results
+        # why: a Linux job that ended before uploading leaves no results, which reads as nothing published
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: pipeline-results-linux
+          path: .hf/pipeline
+
+      - name: Tag the published versions
+        id: tags
         run: |
-          # For each library with a publishable version, ensure tag points to HEAD
+          # The projects whose publish task succeeded: it published the version, or found it on npm already
+          RESULTS=.hf/pipeline/results-linux.json
+          PUBLISHED=""
+          if [ -f "$RESULTS" ]; then
+            PUBLISHED=$(jq -r '.tasks[] | select(.target == "publish" and .outcome == "success") | .project' "$RESULTS")
+          else
+            echo "::warning::The Linux job left no results, so nothing is tagged"
+          fi
+
+          CREATED=()
           for pkg in libs/*/package.json libs/*/*/package.json plugins/*/package.json; do
             [ -f "$pkg" ] || continue
 
@@ -331,84 +352,43 @@ jobs:
             name=$(basename "$dir")
             parent=$(basename "$(dirname "$dir")")
 
-            # Skip private packages (not intended for publishing)
-            is_private=$(jq -r '.private // false' "$pkg" 2>/dev/null)
-            if [ "$is_private" = "true" ]; then
-              continue
-            fi
-
-            version=$(jq -r '.version // empty' "$pkg" 2>/dev/null)
-            package_name=$(jq -r '.name // empty' "$pkg" 2>/dev/null)
-
-            # Skip stub/unreleased packages (version 0.0.0)
-            if [ -z "$version" ] || [ "$version" = "0.0.0" ]; then
-              continue
-            fi
-
-            # Determine project name: libs/cryptography → lib-cryptography
+            # Project name: libs/cryptography → lib-cryptography, libs/utils/data → lib-data-utils
             if [ "$parent" = "libs" ]; then
               project="lib-${name}"
             elif [ "$parent" = "plugins" ]; then
               project="plugin-${name}"
             else
-              # Nested utils: libs/utils/data → lib-data-utils
               project="lib-${name}-utils"
             fi
 
+            grep -qxF "$project" <<< "$PUBLISHED" || continue
+
+            version=$(jq -r '.version' "$pkg")
             tag="${project}@${version}"
 
-            # Check if tag exists and points to HEAD
-            if git rev-parse "$tag" >/dev/null 2>&1; then
-              TAG_COMMIT=$(git rev-parse "$tag")
-              HEAD_COMMIT=$(git rev-parse HEAD)
-
-              if [ "$TAG_COMMIT" = "$HEAD_COMMIT" ]; then
-                echo "Tag $tag already points to HEAD"
-                continue
-              fi
-
-              # Tag exists but points to old commit - check if published to npm.
-              # A failed lookup is not a negative answer: only move the tag when the
-              # registry positively reports the version as absent.
-              if NPM_VERSION=$(npm view "${package_name}@${version}" version 2>/dev/null); then
-                if [ "$NPM_VERSION" = "$version" ]; then
-                  echo "Warning: $tag points to old commit but version is published to npm - preserving tag"
-                  continue
-                fi
-              elif npm view "${package_name}" version >/dev/null 2>&1; then
-                # The package resolves but this version does not, so it is genuinely unpublished.
-                echo "$tag is not published - tag may be updated"
-              else
-                echo "Error: could not determine whether ${package_name}@${version} is published - preserving tag $tag"
-                UNVERIFIED_TAGS="${UNVERIFIED_TAGS} ${tag}"
-                continue
-              fi
-
-              # Not published, safe to update tag to point to HEAD
-              git tag -f "$tag"
-              echo "Updated tag $tag to point to HEAD (was $TAG_COMMIT)"
-            else
-              git tag "$tag"
-              echo "Created tag: $tag"
+            # A tag that exists already marks this version wherever it was first published; it is never moved
+            if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
+              echo "$tag exists"
+              continue
             fi
+
+            git tag "$tag"
+            CREATED+=("$tag")
+            echo "Created $tag"
           done
 
-          if [ -n "${UNVERIFIED_TAGS}" ]; then
-            echo "::error::Could not reach the registry to verify these tags, so they were left untouched:${UNVERIFIED_TAGS}"
-            exit 1
+          if [ ${#CREATED[@]} -gt 0 ]; then
+            git push origin "${CREATED[@]/#/refs/tags/}"
           fi
-
-      - name: Push version tags
-        run: |
-          # Force-push tags to ensure remote matches local. Only tags whose version the
-          # registry positively reported as absent were moved in the previous step.
-          git push origin --tags --force 2>/dev/null || echo "No tags to push"
+          # why: written after the push, so the jobs behind this one only ever see tags that exist on GitHub
+          echo "tags=$(IFS=,; echo "${CREATED[*]}")" >> "$GITHUB_OUTPUT"
 
   create-github-release:
     name: github-release
     runs-on: ubuntu-latest
-    needs: [environment, push-tags]
-    if: always() && needs.environment.result == 'success'
+    needs: [push-tags]
+    # why: a release is made for each recent tag that lacks one, and push-tags tags only versions on npm, so the releases follow the publishes too and a release that failed on an earlier run is made on this one
+    if: ${{ !cancelled() && needs.push-tags.result != 'skipped' }}
     continue-on-error: true
     permissions:
       contents: write
@@ -579,19 +559,15 @@ jobs:
   dispatch-native-builds:
     name: dispatch-native-builds
     runs-on: ubuntu-latest
-    needs: [environment, push-tags, create-github-release]
-    if: always() && needs.environment.result == 'success'
+    needs: [push-tags, create-github-release]
+    # why: the binaries are built for a tag this run created, which push-tags makes only for a version on npm, and attached to its release, made before this job
+    if: ${{ !cancelled() && needs.push-tags.outputs.tags != '' }}
     permissions:
       contents: read
       actions: write # required to dispatch the per-lib native workflow
     steps:
-      - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          fetch-depth: 0
-
       # Each entry: "<lib-tag-prefix>:<workflow-file>"
-      # When a tag matching the prefix points at HEAD, dispatch the matching
+      # When this run created a tag matching the prefix, dispatch the matching
       # workflow with the tag as `release-tag` so it builds per-platform native
       # binaries and attaches them to the GitHub Release. Per Decision #60 the
       # binaries are also published as per-platform npm sub-packages (Phase 16);
@@ -599,6 +575,7 @@ jobs:
       - name: Dispatch per-lib native workflows for new tags
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CREATED_TAGS: ${{ needs.push-tags.outputs.tags }}
         run: |
           set -euo pipefail
 
@@ -606,17 +583,15 @@ jobs:
             "lib-builder:ci-lib-builder-native.yml"
           )
 
-          HEAD_SHA=$(git rev-parse HEAD)
-
           for entry in "${NATIVE_LIBS[@]}"; do
             prefix="${entry%%:*}"
             workflow="${entry#*:}"
 
-            # All tags pointing at HEAD that match this lib's prefix.
-            mapfile -t TAGS < <(git tag --points-at "$HEAD_SHA" | grep -E "^${prefix}@" || true)
+            # The tags this run created that match this lib's prefix
+            mapfile -t TAGS < <(tr ',' '\n' <<< "$CREATED_TAGS" | grep -E "^${prefix}@" || true)
 
             if [ ${#TAGS[@]} -eq 0 ]; then
-              echo "No fresh ${prefix}@* tags at HEAD — skipping native dispatch."
+              echo "This run created no ${prefix}@* tag, so nothing is dispatched"
               continue
             fi
 
