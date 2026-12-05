@@ -108,10 +108,17 @@ function LaneCard({ lane, chains, tasks, peak, start }: LaneCardProps) {
         {chains} chains · {tasks} tasks
         {peak > 0 ? ` · up to ${peak} at once` : ''}
       </p>
-      <p className="text-slate-600 dark:text-slate-400">
-        {duration === null ? (lane.status === 'queued' ? 'not started' : 'running') : formatDuration(duration)}
-        {start !== null && lane.startedAt !== null ? ` · from +${formatDuration(lane.startedAt - start)}` : ''}
-      </p>
+      {lane.carried ? (
+        <p className="text-slate-600 dark:text-slate-400">
+          not run again: carried over{lane.ranIn === null ? '' : ` from attempt ${lane.ranIn}`}
+          {duration === null ? '' : `, where it took ${formatDuration(duration)}`}
+        </p>
+      ) : (
+        <p className="text-slate-600 dark:text-slate-400">
+          {duration === null ? (lane.status === 'queued' ? 'not started' : 'running') : formatDuration(duration)}
+          {start !== null && lane.startedAt !== null ? ` · from +${formatDuration(lane.startedAt - start)}` : ''}
+        </p>
+      )}
     </div>
   )
 }
@@ -154,7 +161,9 @@ export const MatrixView = memo(function MatrixView({ execution }: MatrixViewProp
                   : `the tasks the change reaches; ${execution.plan.skipped} left out with a reason`}
             </p>
             {plan?.startedAt !== null && plan?.startedAt !== undefined && plan.endedAt !== null ? (
-              <p className="text-slate-600 dark:text-slate-400">{formatDuration(plan.endedAt - plan.startedAt)} on one Linux runner</p>
+              <p className="text-slate-600 dark:text-slate-400">
+                {plan.carried ? 'not planned again: carried over' : `${formatDuration(plan.endedAt - plan.startedAt)} on one Linux runner`}
+              </p>
             ) : null}
           </div>
         </div>
@@ -164,8 +173,8 @@ export const MatrixView = memo(function MatrixView({ execution }: MatrixViewProp
             <LaneCard
               key={lane.lane.environment}
               lane={lane.lane}
-              chains={lane.chains.length}
-              tasks={lane.chains.reduce((count, row) => count + row.bars.length + row.unrun.length, 0)}
+              chains={execution.chains.filter((chain) => chain.environment === lane.lane.environment).length}
+              tasks={lane.tasks}
               peak={lane.peak}
               start={execution.clock.start}
             />

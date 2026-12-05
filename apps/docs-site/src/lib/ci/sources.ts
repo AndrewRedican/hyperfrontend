@@ -1,4 +1,5 @@
 import { REPO_URL } from '@/lib/site'
+import { PLAN_CHECK_NAME } from './execution'
 
 /** The branch the main workflow records its runs and the graph on. */
 export const RECORDS_BRANCH = 'ci-records'
@@ -40,4 +41,14 @@ export const PR_WORKFLOW_FILE = 'ci-pr.yml'
  */
 export function sourceUrl(sha: string, file: string, line: number | null): string {
   return `${REPO_URL}/blob/${sha}/${file}${line === null ? '' : `#L${line}`}`
+}
+
+/**
+ * The address of the plan check runs of a commit, of every run and attempt on it: the one request a run's plan costs.
+ *
+ * @param sha - The commit
+ * @returns The address
+ */
+export function planChecksUrl(sha: string): string {
+  return `${API_URL}/commits/${sha}/check-runs?check_name=${encodeURIComponent(PLAN_CHECK_NAME)}&filter=all&per_page=50`
 }

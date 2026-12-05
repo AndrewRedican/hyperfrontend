@@ -5,7 +5,7 @@
  * `plan [--base <ref> | --planned-base] [--head <ref>] [--all] [--fallback-all] [--main] [--catch-up] [--inherit-from <dir>] [--no-inherit] [--out <file>] [--summary] [--github-output] [--checks] [--head-sha <sha>] [--force]`,
  * `run [--plan <file>] [--environment linux|windows|macos] [--parallel <n>] [--heavy <n>] [--local] [--no-inherit] [--results <file>] [--summary] [--checks] [--wait-for <job>[,<job>]] [--head-sha <sha>]`,
  * `finalize [--environment linux|windows|macos] [--summary]`,
- * `record --out <dir> --run-id <id> --run-number <n> --attempt <n> --sha <sha> --ref <ref> --event <event> --url <url>`,
+ * `record --out <dir> --run-id <id> --run-number <n> --attempt <n> --sha <sha> --ref <ref> --event <event> --url <url> [--actor <login>] [--title <text>]`,
  * `affected --target <target> [--base <ref>] [--head <ref>] [--json|--explain|--projects]` or
  * `summary --results <file> [--plan <file>] [--summary]`.
  *
@@ -16,7 +16,7 @@ import type { ChangeSet, Envelope, GraphBody, WorkspaceGraph } from '@hyperfront
 import type { CheckRecords, ChainChecks } from '../src/pipeline/checks'
 import type { Environment, Plan, RunResults } from '../src/pipeline/model'
 import type { PreviousSource } from '../src/pipeline/previous'
-import type { RunIndex } from '../src/pipeline/records'
+import type { RunIndex, RunRecord } from '../src/pipeline/records'
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism, totalmem } from 'node:os'
@@ -42,7 +42,7 @@ import { environmentOf, Outcome } from '../src/pipeline/model'
 import { createPlan } from '../src/pipeline/plan'
 import { resolvePlannedBase } from '../src/pipeline/planned-base'
 import { inheritFrom, previousSources, sourceAt } from '../src/pipeline/previous'
-import { writeRunRecord } from '../src/pipeline/records'
+import { runLabels, writeRunRecord } from '../src/pipeline/records'
 import { npmProbe, registryDrift } from '../src/pipeline/registry'
 import { planSummary, runSummary } from '../src/pipeline/report'
 import { githubJobs, siblingGate } from '../src/pipeline/siblings'
@@ -101,6 +101,8 @@ const { values, positionals } = parseArgs({
     ref: { type: 'string' },
     event: { type: 'string' },
     url: { type: 'string' },
+    actor: { type: 'string' },
+    title: { type: 'string' },
     json: { type: 'boolean', default: false },
     explain: { type: 'boolean', default: false },
     projects: { type: 'boolean', default: false },
@@ -531,6 +533,7 @@ function record(): void {
     ref: values.ref ?? '',
     event: values.event ?? '',
     url: values.url ?? '',
+    ...runLabels(values.actor, values.title),
   }
   const envelope = readJsonIfPresent<Envelope<GraphBody>>(`${PIPELINE_DIRECTORY}/graph.json`)
   const recordedAt = dateNow()
@@ -545,11 +548,12 @@ function record(): void {
     {
       write: (path, value) => writeJson(join(out, path), value),
       readIndex: () => readJsonIfPresent<RunIndex>(join(out, 'index.json')),
+      read: (path) => readJsonIfPresent<RunRecord>(join(out, path)),
       list: (directory) => (existsSync(resolvePath(join(out, directory))) ? readdirSync(resolvePath(join(out, directory))) : []),
       remove: (path) => rmSync(resolvePath(join(out, path)), { force: true }),
     }
   )
-  say(`recorded run ${identity.number} (${index.runs.length} in the index)`)
+  say(`recorded attempt ${identity.attempt} of run ${identity.number} (${index.runs.length} runs in the index)`)
 }
 
 /**

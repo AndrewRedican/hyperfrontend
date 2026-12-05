@@ -116,7 +116,11 @@ export function TaskDetail({ execution, selected, onSelect, estimate, history, n
               {formatClock(task.startedAt)}
               {task.endedAt === null ? '' : ` → ${formatClock(task.endedAt)}`}
               {task.durationMs === null ? '' : `, ${formatDuration(task.durationMs)}`}
-              {execution.clock.start === null ? '' : ` · started ${formatDuration(task.startedAt - execution.clock.start)} into the run`}
+              {execution.clock.start === null
+                ? ''
+                : task.startedAt < execution.clock.start
+                  ? ' · ran in an earlier attempt, and was carried over'
+                  : ` · started ${formatDuration(task.startedAt - execution.clock.start)} into the ${execution.run.attempt > 1 ? 'attempt' : 'run'}`}
               {task.target === 'publish' ? ' · a publish waits here for the Windows and macOS jobs before it runs' : ''}
             </dd>
           </>

@@ -3,6 +3,7 @@ import type {
   CompactPlan,
   Environment,
   GitHubCheckRun,
+  GitHubJob,
   GitHubRun,
   Outcome,
   PlanReason,
@@ -100,6 +101,10 @@ export interface ExecutionLane {
   url: string | null
   /** Whether its results reached the end; false for a record whose results stop short */
   complete: boolean
+  /** Whether the attempt shown carried the job over from an earlier attempt instead of executing it; its times are then that attempt's */
+  carried: boolean
+  /** The attempt that executed a carried job, or null when it is this one or cannot be told */
+  ranIn: number | null
 }
 
 /** A job of the run other than the environments: the plan, the records, the status and the release jobs. */
@@ -116,6 +121,8 @@ export interface ExecutionStage {
   endedAt: number | null
   /** Its page, or null */
   url: string | null
+  /** Whether the attempt shown carried the job over from an earlier attempt */
+  carried: boolean
 }
 
 /** Where the run stands as GitHub words it. */
@@ -148,7 +155,7 @@ export interface ExecutionRun {
   id: number
   /** The run number */
   number: number
-  /** The attempt */
+  /** The attempt the execution is of */
   attempt: number
   /** The commit */
   sha: string
@@ -162,7 +169,7 @@ export interface ExecutionRun {
   workflow: Workflow
 }
 
-/** The run's clock: when its first job started and when its last one ended, or now while it runs. */
+/** The clock of the attempt shown: when it started and when the last job it executed ended, or now while it runs. A job carried over from an earlier attempt is not on it. */
 export interface ExecutionClock {
   /** Epoch milliseconds, or null when nothing has started */
   start: number | null
@@ -338,6 +345,9 @@ export function fromRecord(record: RunRecord): Execution {
   const lanes: ExecutionLane[] = ENVIRONMENTS.filter((environment) => record.plan.environments.includes(environment)).map((environment) => {
     const results = record.results[environment]
     const states = chains.filter((chain) => chain.environment === environment).flatMap((chain) => chain.tasks.map((task) => task.state))
+    // why: a rerun of some jobs downloads what the other environments uploaded in an earlier attempt, and each results file names the attempt that wrote it
+    const origin = results?.run ?? null
+    const carried = origin !== null && origin.attempt < record.run.attempt
     return {
       environment,
       status: 'completed',
@@ -346,10 +356,13 @@ export function fromRecord(record: RunRecord): Execution {
       endedAt: results?.endedAt ?? null,
       url: null,
       complete: results?.complete ?? false,
+      carried,
+      ranIn: carried ? origin.attempt : null,
     }
   })
   const states = chains.flatMap((chain) => chain.tasks.map((task) => task.state))
   const outcome: RunOutcome = lanes.some((lane) => !lane.complete) ? 'incomplete' : conclusionOf(states)
+  const own = lanes.filter((lane) => !lane.carried)
   return {
     source: 'record',
     run: {
@@ -378,8 +391,8 @@ export function fromRecord(record: RunRecord): Execution {
     lanes,
     stages: [],
     clock: spanOf(
-      lanes.map((lane) => lane.startedAt),
-      lanes.map((lane) => lane.endedAt)
+      own.map((lane) => lane.startedAt),
+      own.map((lane) => lane.endedAt)
     ),
     readAt: record.recordedAt,
   }
@@ -437,22 +450,122 @@ function pendingState(
   return needs.every((need) => ended.get(need)?.outcome === 'success') ? 'ready' : 'blocked'
 }
 
+/** The run and attempt a check run says wrote it. */
+interface CheckOrigin {
+  /** The run id */
+  run: number
+  /** The attempt */
+  attempt: number
+}
+
 /**
- * The execution the check runs of a run's suite describe: the plan from the `pipeline plan` check
- * run, each chain from its own check run, the environments and the other jobs from theirs.
+ * The run and attempt a check run says wrote it.
  *
- * @param run - The run as GitHub lists it
- * @param checkRuns - Every check run of its suite
+ * @param check - The check run
+ * @returns The origin its `external_id` names, or null when it names none
+ */
+function originOf(check: GitHubCheckRun): CheckOrigin | null {
+  const match = /^(\d+)\/(\d+)$/.exec(check.external_id ?? '')
+  return match === null ? null : { run: Number(match[1]), attempt: Number(match[2]) }
+}
+
+/** Which attempt of a run a live read is of. */
+export interface AttemptWindow {
+  /** When the attempt after the one read started, or null when the one read is the newest */
+  nextStartedAt?: number | null
+}
+
+/**
+ * The check runs that describe one attempt of a run, one per name, out of every check run read
+ * for it. A suite is shared by every run on the commit and by every attempt of a run, so a name
+ * can come several times. A check run that names its origin belongs to that run and attempt; one
+ * that names none is placed by its start: not before the run was created, and before the next
+ * attempt started. Of several, the newest describes the attempt: a job or chain the attempt did
+ * not execute again is the one an earlier attempt left.
+ *
+ * @param run - The run, as of the attempt read
+ * @param checkRuns - Every check run read
+ * @param nextStartedAt - When the next attempt started, or null
+ * @returns The check runs by name
+ */
+function attemptChecks(run: GitHubRun, checkRuns: readonly GitHubCheckRun[], nextStartedAt: number | null): Map<string, GitHubCheckRun> {
+  const created = epochOf(run.created_at)
+  const picked = createMap<string, GitHubCheckRun>()
+  const rank = (check: GitHubCheckRun): [number, number, number] => [
+    originOf(check)?.attempt ?? 0,
+    epochOf(check.started_at) ?? Infinity,
+    check.id,
+  ]
+  for (const check of checkRuns) {
+    const origin = originOf(check)
+    const started = epochOf(check.started_at)
+    const belongs =
+      origin !== null
+        ? origin.run === run.id && origin.attempt <= run.run_attempt
+        : started === null || ((created === null || started >= created) && (nextStartedAt === null || started < nextStartedAt))
+    if (!belongs) continue
+    const held = picked.get(check.name)
+    if (held === undefined) {
+      picked.set(check.name, check)
+      continue
+    }
+    const [left, right] = [rank(held), rank(check)]
+    const order = right[0] - left[0] || right[1] - left[1] || right[2] - left[2]
+    if (order > 0) picked.set(check.name, check)
+  }
+  return picked
+}
+
+/**
+ * The jobs of an attempt in the shape of their check runs, which they are.
+ *
+ * @param jobs - The jobs GitHub lists for the attempt
+ * @returns One check run per job, carrying no output
+ */
+export function jobsAsChecks(jobs: readonly GitHubJob[]): GitHubCheckRun[] {
+  return jobs.map((job) => ({
+    id: job.id,
+    name: job.name,
+    status: job.status,
+    conclusion: job.conclusion,
+    started_at: job.started_at,
+    completed_at: job.completed_at,
+    html_url: job.html_url,
+    output: { title: null, summary: null, text: null },
+    check_suite: { id: 0 },
+  }))
+}
+
+/**
+ * The execution the check runs describe for one attempt of a run: the plan from the
+ * `pipeline plan` check run, each chain from its own check run, the environments and the other
+ * jobs from theirs. A job the attempt did not execute again is marked as carried over, and a
+ * chain check an earlier attempt left on an environment this attempt executes again is not read
+ * as this attempt's.
+ *
+ * @param run - The run as GitHub lists it, as of the attempt read
+ * @param checkRuns - Every check run read for it
  * @param readAt - When they were read, epoch milliseconds
+ * @param window - When the next attempt started, for an attempt that is not the newest
  * @returns The execution
  */
-export function fromLive(run: GitHubRun, checkRuns: readonly GitHubCheckRun[], readAt: number): Execution {
-  const planRun = checkRuns.find((check) => check.name === PLAN_CHECK_NAME) ?? null
+export function fromLive(run: GitHubRun, checkRuns: readonly GitHubCheckRun[], readAt: number, window: AttemptWindow = {}): Execution {
+  const started = epochOf(run.run_started_at) ?? epochOf(run.created_at)
+  const picked = attemptChecks(run, checkRuns, window.nextStartedAt ?? null)
+  const isCarried = (check: GitHubCheckRun): boolean => {
+    if (run.run_attempt <= 1) return false
+    const origin = originOf(check)
+    if (origin !== null) return origin.attempt < run.run_attempt
+    const at = epochOf(check.started_at)
+    return at !== null && started !== null && at < started
+  }
+  const earlier = (check: GitHubCheckRun): number | null => originOf(check)?.attempt ?? (run.run_attempt === 2 ? 1 : null)
+  const planRun = picked.get(PLAN_CHECK_NAME) ?? null
   const compact = planRun === null ? null : carried<CompactPlan>(planRun.output.text)
   const chainRuns = createMap<string, GitHubCheckRun>()
   const laneRuns = createMap<Environment, GitHubCheckRun>()
   const stages: ExecutionStage[] = []
-  for (const check of checkRuns) {
+  for (const check of picked.values()) {
     if (check === planRun) continue
     if ((ENVIRONMENTS as readonly string[]).includes(check.name)) {
       laneRuns.set(check.name as Environment, check)
@@ -469,12 +582,14 @@ export function fromLive(run: GitHubRun, checkRuns: readonly GitHubCheckRun[], r
       startedAt: epochOf(check.started_at),
       endedAt: epochOf(check.completed_at),
       url: check.html_url,
+      carried: isCarried(check),
     })
   }
   const environments = compact?.environments ?? ENVIRONMENTS.filter((environment) => laneRuns.has(environment))
   const lanes: ExecutionLane[] = ENVIRONMENTS.filter((environment) => environments.includes(environment)).map((environment) => {
     const found = laneRuns.get(environment) ?? null
     const status = found === null ? 'queued' : jobStatusOf(found)
+    const over = found !== null && isCarried(found)
     return {
       environment,
       status,
@@ -483,13 +598,18 @@ export function fromLive(run: GitHubRun, checkRuns: readonly GitHubCheckRun[], r
       endedAt: epochOf(found?.completed_at),
       url: found?.html_url ?? null,
       complete: status === 'completed',
+      carried: over,
+      ranIn: over && found !== null ? earlier(found) : null,
     }
   })
-  const laneDone = (environment: Environment): boolean => lanes.find((lane) => lane.environment === environment)?.status === 'completed'
+  const laneOf = (environment: Environment): ExecutionLane | undefined => lanes.find((lane) => lane.environment === environment)
+  const laneDone = (environment: Environment): boolean => laneOf(environment)?.status === 'completed'
   const chains: ExecutionChain[] = [...(compact?.chains ?? [])]
     .sort((left, right) => left.order - right.order)
     .map((chain) => {
-      const found = chainRuns.get(`${chain.project} (${chain.environment})`) ?? null
+      const listed = chainRuns.get(`${chain.project} (${chain.environment})`) ?? null
+      // why: a chain's check run opens when its first task ends, so until then the newest one by its name is the one the attempt before left
+      const found = listed !== null && isCarried(listed) && laneOf(chain.environment)?.carried !== true ? null : listed
       const state = found === null ? null : carried<ChainState>(found.output.text)
       const ended = createMap((state?.tasks ?? []).map((task) => [task.id, task] as const))
       const chainStatus: JobStatus = found === null ? 'queued' : jobStatusOf(found)
@@ -536,8 +656,11 @@ export function fromLive(run: GitHubRun, checkRuns: readonly GitHubCheckRun[], r
       }
     })
   const status: ExecutionStatus = run.status === 'completed' ? 'completed' : run.status === 'queued' ? 'queued' : 'in_progress'
-  const started = epochOf(run.run_started_at) ?? epochOf(run.created_at)
-  const ends = [...lanes.map((lane) => lane.endedAt), ...stages.map((stage) => stage.endedAt), epochOf(run.updated_at)]
+  const ends = [
+    ...lanes.filter((lane) => !lane.carried).map((lane) => lane.endedAt),
+    ...stages.filter((stage) => !stage.carried).map((stage) => stage.endedAt),
+    epochOf(run.updated_at),
+  ]
   return {
     source: 'live',
     run: {
@@ -574,17 +697,36 @@ export function fromLive(run: GitHubRun, checkRuns: readonly GitHubCheckRun[], r
 }
 
 /**
- * The plan check run of a run among those of its commit: a pull request's plan and chains land in
- * a suite of their own, so the one that started first after the run did is the run's.
+ * The plan check run of a run among those of its commit. A check run that names the run is its
+ * own. One that names none is placed by time: a pull request's plan and chains land in a suite
+ * of their own, so the one that started first after the run was created is the run's.
  *
  * @param candidates - The commit's check runs named for the plan
- * @param startedAt - When the run started, or null
+ * @param createdAt - When the run was created, or null
+ * @param runId - The run, or null to go by time alone
  * @returns The run's plan check run, or null when the commit has none
  */
-export function planCheckFor(candidates: readonly GitHubCheckRun[], startedAt: number | null): GitHubCheckRun | null {
+export function planCheckFor(
+  candidates: readonly GitHubCheckRun[],
+  createdAt: number | null,
+  runId: number | null = null
+): GitHubCheckRun | null {
   const timed = candidates.map((check) => ({ check, at: epochOf(check.started_at) ?? 0 })).sort((left, right) => left.at - right.at)
-  const after = startedAt === null ? null : timed.find((entry) => entry.at >= startedAt)
-  return after?.check ?? timed[timed.length - 1]?.check ?? null
+  const own = timed.filter((entry) => runId !== null && originOf(entry.check)?.run === runId)
+  if (own.length > 0) return (own[own.length - 1] as (typeof own)[number]).check
+  const unnamed = timed.filter((entry) => originOf(entry.check) === null)
+  const after = createdAt === null ? null : unnamed.find((entry) => entry.at >= createdAt)
+  return after?.check ?? unnamed[unnamed.length - 1]?.check ?? null
+}
+
+/**
+ * The compact plan a `pipeline plan` check run carries.
+ *
+ * @param check - The check run
+ * @returns The plan, or null when its text is not one
+ */
+export function planOfCheck(check: GitHubCheckRun): CompactPlan | null {
+  return carried<CompactPlan>(check.output.text)
 }
 
 /** How many tasks stand each way. */

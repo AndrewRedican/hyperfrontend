@@ -6,7 +6,6 @@ import type { RunSummary } from '@/lib/ci/run-browser'
 import { readCached } from '@/lib/ci/cache'
 import { historyOf, historyRunsFor } from '@/lib/ci/estimate'
 import { useEffect, useMemo, useState } from 'react'
-import { parseInt } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { promiseAll } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { COMPLETED_MAX_AGE_MS, recordUrl } from './use-execution'
 
@@ -23,7 +22,7 @@ export interface FollowedHistory {
 
 /** What a read of some records came to. */
 interface Loaded {
-  /** The ids read, joined */
+  /** The paths read, joined */
   key: string
   /** The history, or null when no record could be read */
   history: DurationHistory | null
@@ -45,8 +44,8 @@ export function useHistory(runs: readonly RunSummary[], selected: RunSummary | n
     if (!wanted || key === '') return
     let abandoned = false
     void promiseAll(
-      key.split(',').map((id) =>
-        readCached<RunRecord>(recordUrl(parseInt(id, 10)), { maxAgeMs: COMPLETED_MAX_AGE_MS }).then(
+      key.split(',').map((path) =>
+        readCached<RunRecord>(recordUrl(path), { maxAgeMs: COMPLETED_MAX_AGE_MS }).then(
           (entry) => entry.value,
           () => null
         )

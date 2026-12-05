@@ -6,7 +6,8 @@
  * own tasks have passed, so Railway builds the exact commit the run checked rather than whatever the
  * branch head is by the time it asks. The deploy goes through the Railway CLI's
  * `redeploy --commit`, which builds the commit from the service's connected repository once
- * without pinning it, so the service's configured branch stays what the IaC says.
+ * without pinning it, so the service's configured branch stays what the IaC says. A deployment
+ * that ends `FAILED` is started once more, a minute later, within the same time limit.
  *
  * Written as plain JavaScript with no dependencies, like the floor probe beside it. The CLI is
  * fetched by npx at a pinned version, so the runner needs nothing installed.
@@ -16,7 +17,7 @@
  *   HF_DEPLOY_SERVICE  the service, as `metadata.deploy.service` names it (required)
  *   RAILWAY_TOKEN      a project token of the production environment (required)
  *   HF_DEPLOY_COMMIT   the commit to deploy; `GITHUB_SHA`, then `git rev-parse HEAD`, by default
- *   HF_DEPLOY_TIMEOUT  how long to wait for the deployment, in minutes (default 30)
+ *   HF_DEPLOY_TIMEOUT  how long to wait for the deployments, both attempts together, in minutes (default 30)
  *
  * Usage, from the workspace root:
  *
@@ -41,6 +42,12 @@ const TAIL_LINES = 40
 
 /** How long between two reads of the deployment's status. */
 const POLL_MS = 15 * 1000
+
+/** How many deployments one deploy starts at most: a deployment whose build failed is started once more. */
+const ATTEMPTS = 2
+
+/** How long to wait before starting a deployment again after its build failed. */
+const RETRY_MS = 60 * 1000
 
 /**
  * Run a command to its end, capturing what it prints.
@@ -181,14 +188,23 @@ const main = async () => {
   const commit = await commitOf()
   const minutes = Number(process.env.HF_DEPLOY_TIMEOUT ?? '30')
   process.stdout.write(`deploying ${commit} to ${service}\n`)
-  const started = await railway(['redeploy', '--service', service, '--commit', commit, '--yes'])
-  const id = started?.id ?? started?.deploymentId
-  if (typeof id !== 'string') throw new Error(`the redeploy answered no deployment id:\n${JSON.stringify(started)}`)
-  process.stdout.write(`deployment ${id}\n`)
-  const status = await waitFor(service, id, Date.now() + minutes * 60 * 1000)
-  if (status === 'FAILED') await printBuildLog(service, id)
-  if (!ENDED[status]) throw new Error(`deployment ${id} ended ${status}`)
-  process.stdout.write(`deployed ${commit} to ${service}\n`)
+  const deadline = Date.now() + minutes * 60 * 1000
+  for (let attempt = 1; ; attempt += 1) {
+    const started = await railway(['redeploy', '--service', service, '--commit', commit, '--yes'])
+    const id = started?.id ?? started?.deploymentId
+    if (typeof id !== 'string') throw new Error(`the redeploy answered no deployment id:\n${JSON.stringify(started)}`)
+    process.stdout.write(`deployment ${id}\n`)
+    const status = await waitFor(service, id, deadline)
+    if (status === 'FAILED') await printBuildLog(service, id)
+    if (ENDED[status]) {
+      process.stdout.write(`deployed ${commit} to ${service}\n`)
+      return
+    }
+    // why: Railway's builders fail now and then for reasons of their own, such as a cached layer they can no longer fetch; a cause in the commit fails the second build the same way, at the cost of one build
+    if (status !== 'FAILED' || attempt >= ATTEMPTS) throw new Error(`deployment ${id} ended ${status}, attempt ${attempt} of ${ATTEMPTS}`)
+    process.stdout.write(`deployment ${id} ended FAILED; deploying again in ${RETRY_MS / 1000} seconds\n`)
+    await sleep(RETRY_MS)
+  }
 }
 
 main().catch((error) => {

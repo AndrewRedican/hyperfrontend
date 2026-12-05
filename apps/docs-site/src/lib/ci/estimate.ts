@@ -113,14 +113,17 @@ export const HISTORY_RUNS = 5
  *
  * @param runs - Every run known
  * @param selected - The run to estimate
- * @returns Their ids, newest first, at most {@link HISTORY_RUNS}
+ * @returns The paths of the records of their newest attempts, newest first, at most {@link HISTORY_RUNS}
  */
-export function historyRunsFor(runs: readonly RunSummary[], selected: RunSummary): number[] {
+export function historyRunsFor(runs: readonly RunSummary[], selected: RunSummary): string[] {
   return runs
     .filter((run) => run.recorded && run.id !== selected.id && run.at < selected.at)
     .sort((a, b) => b.at - a.at)
+    .flatMap((run) => {
+      const record = run.attempts[run.attempts.length - 1]?.record ?? null
+      return record === null ? [] : [record]
+    })
     .slice(0, HISTORY_RUNS)
-    .map((run) => run.id)
 }
 
 /**

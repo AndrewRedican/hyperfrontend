@@ -63,8 +63,8 @@ The main run after the merge never inherits. It plans from the last planned main
 1. `plan` selects from `github.event.before` to the pushed head (a force-push, a first push or a dispatch without one plans everything), adds a `publish` task after every selected build of a publishable library, a `deploy` task after the build of a demo whose `metadata.deploy` names a Railway service when the push can alter what that build emits (the selection of builds read as a release reads it, without the inputs reserved for the engine; a run of everything ships no change and deploys nothing), a `provision` task on the workspace's chain whenever a deploy is planned or the push changed `.railway/railway.ts`, and adds a whole chain for any publishable library whose current version npm positively reports absent (registry drift), so a publish that failed on an earlier push is retried.
 2. The environments run as on a pull request. Before the first publish, the Linux scheduler waits for the `windows` and `macos` jobs to conclude through the jobs API; a failure of either, or no conclusion within its own 120-minute limit, skips every publish and fails the job. Publishes run in dependency order (the publish of a package a library bundles or pins as a peer first), each `hf run <lib>:publish`, whose executor skips a version already on npm and asks npm for provenance. The provision runs after the workspace's lint, which checks every service's `@hyperfrontend/features` pin against its demo's lock: `tools/pipeline/scripts/railway-provision.mjs` plans `.railway/railway.ts` against the production environment and, when the plan shows changes, applies that pinned plan; a destructive plan (a service or volume the file no longer declares) fails it, so applying one stays a decision made by hand. A deploy waits for the provision and for the other tasks of its own demo: `tools/pipeline/scripts/railway-deploy.mjs` sends the pushed commit to the demo's Railway service with the `RAILWAY_TOKEN` secret (a project token of the production environment) and waits for the deployment to end, so the demo is live minutes after its own build passes, whatever the rest of the run is doing. Railway's own push trigger is quiet (`.railway/railway.ts` watches a path no commit touches), so nothing deploys twice.
 3. Codecov uploads, the `dist` artifact and the results come from the Linux environment.
-4. `records` writes the run's plan and results, the run index and the graph's explorer document to the `ci-records` branch whenever the plan had work, whatever the environments concluded; the docs-site's dependency and pipeline explorers read that branch. The branch is a data store, never merged: each record replaces it with one parentless commit, it keeps the records of the 50 runs the index lists, and each task keeps its first 5 reasons (the `pipeline-plan` artifact has them all). It is created once by hand with a `vercel.json` that turns Vercel deployments off for it; the job fails if it is missing.
-5. `push-tags`, `github-release` and `dispatch-native-builds` follow a green environment matrix as before.
+4. `records` writes the plan and results of this attempt of the run, the run index and the graph's explorer document to the `ci-records` branch whenever the plan had work, whatever the environments concluded; the docs-site's dependency and pipeline explorers read that branch. A rerun is recorded as another attempt beside the earlier ones, with who started it and which environments it executed again. The branch is a data store, never merged: each record replaces it with one parentless commit, it keeps the records of the 50 runs the index lists, and each task keeps its first 5 reasons (the `pipeline-plan` artifact has them all). It is created once by hand with a `vercel.json` that turns Vercel deployments off for it; the job fails if it is missing.
+5. Tags, releases and native builds follow the publishes, not the run's overall result, since a deploy or any other task can fail beside a publish that went out. `push-tags` runs whenever the plan had work and the run was not cancelled; it reads `results-linux.json` and tags `<project>@<version>` at the pushed head for each project whose `publish` task succeeded, never moving a tag that exists, and passes the tags it created on. `github-release` then makes a release for each of the newest version tags that lacks one, and `dispatch-native-builds` starts the native binary workflow for a `lib-builder` tag this run created. A version on npm therefore always gets its tag, release and binaries, and a version that is not on npm gets none.
 
 **Features**:
 
@@ -78,9 +78,9 @@ The main run after the merge never inherits. It plans from the last planned main
 - `linux`, `windows`, `macos`: Run the plan; the Linux one publishes
 - `records`: Pushes the run's record and the graph to `ci-records` (`contents: write`)
 - `status`: Aggregates results and provides final status
-- `push-tags`: Creates and pushes version tags
+- `push-tags`: Tags the version of each project whose publish succeeded in this run and pushes the new tags
 - `create-github-release`: Creates GitHub releases with changelog for the newest version tags of each project, three unless the `RELEASE_LOOKBACK` repository variable says otherwise
-- `dispatch-native-builds`: Dispatches the native binary workflows for new tags
+- `dispatch-native-builds`: Dispatches the native binary workflows for the tags `push-tags` created
 
 ### Individual Library CI (ci-lib-\*.yml)
 
@@ -131,9 +131,9 @@ The main run after the merge never inherits. It plans from the last planned main
 
 ### Railway Redeploy ([railway-redeploy.yml](./railway-redeploy.yml))
 
-**Trigger**: Manual dispatch, with the services (any of the eleven demo services, separated by commas or spaces, or `all`) and an optional commit
+**Trigger**: Manual dispatch, with the services (any of the eleven demo services or `statistics`, separated by commas or spaces, or `all`) and an optional commit
 
-**Purpose**: Rebuild a demo on Railway by hand without changing any setting of its service, the way a main run deploys it
+**Purpose**: Rebuild a demo or the statistics service on Railway by hand without changing any setting of its service, the way a main run deploys it
 
 **How it works**:
 
