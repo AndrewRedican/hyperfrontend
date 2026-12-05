@@ -131,9 +131,9 @@ The main run after the merge never inherits. It plans from the last planned main
 
 ### Railway Redeploy ([railway-redeploy.yml](./railway-redeploy.yml))
 
-**Trigger**: Manual dispatch, with the services (any of the eleven demo services, separated by commas or spaces, or `all`) and an optional commit
+**Trigger**: Manual dispatch, with the services (any of the eleven demo services or `statistics`, separated by commas or spaces, or `all`) and an optional commit
 
-**Purpose**: Rebuild a demo on Railway by hand without changing any setting of its service, the way a main run deploys it
+**Purpose**: Rebuild a demo or the statistics service on Railway by hand without changing any setting of its service, the way a main run deploys it
 
 **How it works**:
 
