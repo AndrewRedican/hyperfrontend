@@ -4,10 +4,11 @@ import type { Execution } from '@/lib/ci/execution'
 import type { BrowserQuery } from '@/lib/ci/run-browser'
 import type { TaskRef } from './task-detail'
 import { estimateRun } from '@/lib/ci/estimate'
-import { DEFAULT_QUERY, newestRun } from '@/lib/ci/run-browser'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { DEFAULT_QUERY, attemptKey, newestRun, queryRuns, runRef } from '@/lib/ci/run-browser'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { parseInt } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
+import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { clearInterval, setInterval } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { Placeholder } from '../placeholder'
 import { MatrixView } from './matrix-view'
@@ -19,6 +20,7 @@ import { TaskDetail } from './task-detail'
 import { TimelineView } from './timeline-view'
 import { useExecution } from './use-execution'
 import { useHistory } from './use-history'
+import { useAttempts, usePlans } from './use-plans'
 import { useReducedMotion } from './use-reduced-motion'
 import { useRunList } from './use-run-list'
 import { useVisible } from './use-visible'
@@ -46,15 +48,25 @@ const VIEWS: readonly ViewEntry[] = [
 /** The prefix of the run id in the page's fragment. */
 const HASH_PREFIX = '#run-'
 
+/** The run a reader chose, and the attempt when they chose one; without one the newest is shown, whichever that comes to be. */
+interface Choice {
+  /** The run id */
+  id: number
+  /** The attempt, or null for the newest */
+  attempt: number | null
+}
+
 /**
- * The run id the page's fragment names.
- * @returns The id, or null
+ * The run, and the attempt if any, the page's fragment names: `#run-<id>` or `#run-<id>-<attempt>`.
+ * @returns The choice, or null
  */
-function runFromHash(): number | null {
+function choiceFromHash(): Choice | null {
   const hash = window.location.hash
   if (!hash.startsWith(HASH_PREFIX)) return null
-  const id = parseInt(hash.slice(HASH_PREFIX.length), 10)
-  return id > 0 ? id : null
+  const [run = '', chosenAttempt] = hash.slice(HASH_PREFIX.length).split('-')
+  const id = parseInt(run, 10)
+  const attempt = chosenAttempt === undefined ? null : parseInt(chosenAttempt, 10)
+  return id > 0 ? { id, attempt: attempt !== null && attempt > 0 ? attempt : null } : null
 }
 
 /**
@@ -68,29 +80,42 @@ export function PipelineExplorer() {
   const visible = useVisible()
   const [token, setToken] = useState<string | null>(null)
   const [query, setQuery] = useState<BrowserQuery>(DEFAULT_QUERY)
-  const [chosen, setChosen] = useState<number | null>(null)
+  const [chosen, setChosen] = useState<Choice | null>(null)
   const [view, setView] = useState<View>('timeline')
   const [selectedTask, setSelectedTask] = useState<TaskRef | null>(null)
   const [now, setNow] = useState(() => dateNow())
   const onToken = useCallback((next: string | null) => setToken(next), [])
-  const list = useRunList(token)
+  const list = useRunList(token, visible)
 
   useEffect(() => {
-    const fromHash = runFromHash()
+    const fromHash = choiceFromHash()
     if (fromHash !== null) setChosen(fromHash)
   }, [])
 
-  const selectedId = chosen ?? newestRun(list.runs)?.id ?? null
+  const selectedId = chosen?.id ?? newestRun(list.runs)?.id ?? null
   const summary = list.runs.find((run) => run.id === selectedId) ?? null
-  const refreshList = list.refresh
+  // why: an attempt the fragment names but the run does not have falls back to the newest, as a run without a chosen attempt does
+  const attempt =
+    summary === null
+      ? null
+      : ((chosen?.id === summary.id ? summary.attempts.find((candidate) => candidate.attempt === chosen.attempt) : undefined) ??
+        summary.attempts[summary.attempts.length - 1] ??
+        null)
+  const { refresh: refreshList, note } = list
+  // why: the attempts this visit saw under way, so their completion, and only theirs, sends the page back to the list for the conclusion and the record
+  const underWay = useRef(createSet<string>())
   const onRead = useCallback(
     (execution: Execution) => {
-      // why: a run that just completed may have pushed its record, and the list is what says so
-      if (execution.status === 'completed') refreshList()
+      // why: the list is told what every read learned, so a row never says less or other than the views of its run
+      note(execution)
+      if (execution.source !== 'live') return
+      const key = attemptKey(execution.run.id, execution.run.attempt)
+      if (execution.status !== 'completed') underWay.current.add(key)
+      else if (underWay.current.delete(key)) refreshList(true)
     },
-    [refreshList]
+    [note, refreshList]
   )
-  const followed = useExecution(summary, summary === null ? null : (list.listed.get(summary.id) ?? null), token, visible, onRead)
+  const followed = useExecution(summary, attempt, summary === null ? null : (list.listed.get(summary.id) ?? null), token, visible, onRead)
 
   useEffect(() => {
     if (!visible) return
@@ -98,16 +123,27 @@ export function PipelineExplorer() {
     return () => clearInterval(timer)
   }, [visible])
 
+  const shownAttempt = attempt?.attempt ?? null
   useEffect(() => {
     setSelectedTask(null)
-  }, [selectedId])
+  }, [selectedId, shownAttempt])
 
-  const select = (id: number) => {
-    setChosen(id)
-    window.history.replaceState(null, '', `${HASH_PREFIX}${id}`)
+  const select = (id: number, chosenAttempt: number | null) => {
+    setChosen({ id, attempt: chosenAttempt })
+    window.history.replaceState(null, '', `${HASH_PREFIX}${id}${chosenAttempt === null ? '' : `-${chosenAttempt}`}`)
   }
   const execution = followed.execution
   const running = execution !== null && execution.status !== 'completed'
+  // why: the pull request workflow cancels a run when a later push to the same pull request starts another, so the next run of the branch is the reason a cancelled one exists no further
+  const successor = useMemo(() => {
+    if (summary === null || summary.kind !== 'pull-request' || summary.outcome !== 'cancelled' || summary.branch === null) return null
+    const later = list.runs.filter((run) => run.workflow === 'pr' && run.branch === summary.branch && run.at > summary.at)
+    return later.reduce<(typeof later)[number] | null>((first, run) => (first === null || run.at < first.at ? run : first), null)
+  }, [list.runs, summary])
+  const shownRows = useMemo(() => queryRuns(list.runs, query).rows, [list.runs, query])
+  // why: the plans of the rows on show are read only once the selected run has been, and never beside a run followed live, whose reads the hour's requests are for
+  usePlans(shownRows, list.listed, execution !== null && !running, token, list.notePlan)
+  useAttempts(summary, token, list.noteAttempt)
   // why: the records behind an estimate are read only when one is on show: for a run under way, or for the usual duration of a task someone selected
   const past = useHistory(list.runs, summary, running || (execution !== null && selectedTask !== null))
   const estimate = useMemo(() => (execution === null ? null : estimateRun(execution, past.history)), [execution, past.history])
@@ -119,37 +155,46 @@ export function PipelineExplorer() {
     <div className="ci-explorer">
       <RunBrowser
         runs={list.runs}
-        selected={selectedId}
+        selected={summary === null || attempt === null ? null : { id: summary.id, attempt: attempt.attempt }}
         onSelect={select}
         query={query}
         onQuery={setQuery}
         indexPending={list.indexPending}
         listPending={list.listPending}
+        readAt={list.readAt}
         now={now}
-        onRetry={list.refresh}
+        onRefresh={() => list.refresh(true)}
       />
       {missing ? (
         <Placeholder
           state="empty"
           motif="pipeline"
-          title={`Run ${chosen} is not among the runs this page knows`}
+          title={`Run ${chosen.id} is not among the runs this page knows`}
           detail="It may be older than the records kept, or of another workflow."
-          onRetry={() => select(newestRun(list.runs)?.id ?? 0)}
+          onRetry={() => select(newestRun(list.runs)?.id ?? 0, null)}
         />
       ) : null}
-      {summary === null ? null : (
+      {summary === null || attempt === null ? null : (
         <>
-          <RunHeader summary={summary} execution={execution} now={now} />
+          <RunHeader
+            summary={summary}
+            attempt={attempt}
+            execution={execution}
+            now={now}
+            onAttempt={(next) => select(summary.id, next)}
+            successor={successor}
+            onRun={(id) => select(id, null)}
+          />
           {execution === null ? (
             <Placeholder
               state={followed.pending?.state ?? 'loading'}
               motif="pipeline"
               title={
                 followed.pending?.state === 'error'
-                  ? `Run #${summary.number} could not be read`
+                  ? `Attempt ${attempt.attempt} of ${runRef(summary)} could not be read`
                   : followed.pending?.state === 'empty'
-                    ? `Run #${summary.number} has nothing to show yet`
-                    : `Reading run #${summary.number}`
+                    ? `Attempt ${attempt.attempt} of ${runRef(summary)} has nothing to show yet`
+                    : `Reading ${runRef(summary)}${summary.attempts.length > 1 ? `, attempt ${attempt.attempt}` : ''}`
               }
               detail={followed.pending?.detail ?? null}
               onRetry={followed.pending?.state === 'error' ? followed.refresh : null}
@@ -182,7 +227,12 @@ export function PipelineExplorer() {
                   title={execution.status === 'completed' ? 'This run published no plan' : 'Waiting for the plan'}
                 />
               ) : view === 'timeline' ? (
-                <TimelineView execution={execution} selected={selectedTask} onSelect={setSelectedTask} />
+                <TimelineView
+                  execution={execution}
+                  selected={selectedTask}
+                  onSelect={setSelectedTask}
+                  onAttempt={(next) => select(summary.id, next)}
+                />
               ) : view === 'projects' ? (
                 <ProjectView
                   execution={execution}

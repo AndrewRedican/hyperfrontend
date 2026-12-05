@@ -1,5 +1,6 @@
 import type { ChainStatus, ExecutionStatus, JobStatus, TaskState } from '@/lib/ci/execution'
 import type { Environment, RunOutcome } from '@/lib/ci/model'
+import type { RunKind, RunSummary } from '@/lib/ci/run-browser'
 import type { Category } from '@/lib/ci/vocabulary'
 import { CATEGORY_LABEL, CHAIN_STATUS_LABEL, ENVIRONMENT_LABEL, STATE_COLOUR, STATE_LABEL } from '@/lib/ci/vocabulary'
 
@@ -188,6 +189,115 @@ export function OsIcon({ environment, className = 'h-3.5 w-3.5', named = false }
         <path d={OS_PATH[environment]} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
       {named ? <span>{label}</span> : null}
+    </span>
+  )
+}
+
+/** The strokes of each run kind's icon, on a 24-unit square. */
+const KIND_PATH: Record<RunKind, string> = {
+  'pull-request': 'M6 3a3 3 0 1 0 0 6a3 3 0 1 0 0-6z M18 15a3 3 0 1 0 0 6a3 3 0 1 0 0-6z M13 6h3a2 2 0 0 1 2 2v7 M6 9v12',
+  merge: 'M6 3a3 3 0 1 0 0 6a3 3 0 1 0 0-6z M18 15a3 3 0 1 0 0 6a3 3 0 1 0 0-6z M6 21V9a9 9 0 0 0 9 9',
+  push: 'M12 3v6 M12 15v6 M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z',
+  full: 'M12 3l9 4.5-9 4.5-9-4.5z M3 12l9 4.5 9-4.5 M3 16.5l9 4.5 9-4.5',
+  dispatch: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M10 8.5l5.5 3.5-5.5 3.5z',
+}
+
+/** What each kind of run is, for a tooltip. */
+export const KIND_LABEL: Record<RunKind, string> = {
+  'pull-request': 'Pull request check: runs before merge and publishes nothing',
+  merge: 'Merge: runs on main once a pull request merges, then publishes, deploys and tags',
+  push: 'Push: runs on main for a commit pushed to it, then publishes, deploys and tags',
+  full: 'Full run: every task of every project on main, started by the weekly schedule or by hand',
+  dispatch: 'Manual run: started by hand on main, for what changed since the last planned commit',
+}
+
+/** Props for {@link KindIcon}. */
+export interface KindIconProps {
+  /** The kind of run */
+  kind: RunKind
+  /** Extra classes, sizing it */
+  className?: string
+}
+
+/**
+ * A kind of run as a small icon, named for a screen reader and a tooltip.
+ * @param props - See {@link KindIconProps}.
+ * @param props.kind
+ * @param props.className
+ * @returns The icon
+ */
+export function KindIcon({ kind, className = 'h-3.5 w-3.5' }: KindIconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={`inline-block shrink-0 ${className}`} role="img" aria-label={KIND_LABEL[kind]}>
+      <title>{KIND_LABEL[kind]}</title>
+      <path d={KIND_PATH[kind]} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+/**
+ * What a run is, in the fewest words: its kind and the pull request it checks or merges.
+ * @param run - The run
+ * @returns `PR #215`, `Merge #215`, `Push`, `Full run` or `Manual run`
+ */
+export function kindTitle(run: Pick<RunSummary, 'kind' | 'pr'>): string {
+  switch (run.kind) {
+    case 'pull-request':
+      return run.pr === null ? 'PR' : `PR #${run.pr}`
+    case 'merge':
+      return run.pr === null ? 'Merge' : `Merge #${run.pr}`
+    case 'push':
+      return 'Push'
+    case 'full':
+      return 'Full run'
+    default:
+      return 'Manual run'
+  }
+}
+
+/** Props for {@link Unread}. */
+export interface UnreadProps {
+  /** Why the page does not hold the value, and how it would come to */
+  reason: string
+  /** What is shown in its place */
+  children?: React.ReactNode
+}
+
+/**
+ * A value the page could read but has not: named as such, with the reason, and never left blank.
+ * @param props - See {@link UnreadProps}.
+ * @param props.reason
+ * @param props.children
+ * @returns The mark
+ */
+export function Unread({ reason, children = 'not read' }: UnreadProps) {
+  return (
+    <span
+      title={reason}
+      aria-label={`not read: ${reason}`}
+      className="cursor-help text-slate-400 underline decoration-dotted underline-offset-2 dark:text-slate-500"
+    >
+      {children}
+    </span>
+  )
+}
+
+/** Props for {@link Inapplicable}. */
+export interface InapplicableProps {
+  /** Why there is no value */
+  reason: string
+}
+
+/**
+ * A value that does not exist for this row, with the reason.
+ * @param props - See {@link InapplicableProps}.
+ * @param props.reason
+ * @returns The mark
+ */
+export function Inapplicable({ reason }: InapplicableProps) {
+  return (
+    <span title={reason} aria-label={reason} className="cursor-help text-slate-400 dark:text-slate-500">
+      –
     </span>
   )
 }

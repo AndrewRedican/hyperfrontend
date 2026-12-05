@@ -1,113 +1,274 @@
 'use client'
 
 import type { Execution } from '@/lib/ci/execution'
-import type { RunSummary } from '@/lib/ci/run-browser'
-import { formatAgo, formatDuration, formatWhen, shortSha } from '@/lib/ci/pipeline-view'
-import { durationOf } from '@/lib/ci/run-browser'
-import { ENVIRONMENT_LABEL } from '@/lib/ci/vocabulary'
+import type { AttemptSummary, RunSummary } from '@/lib/ci/run-browser'
+import { formatAgo, formatDuration, formatRough, formatWhen, shortSha } from '@/lib/ci/pipeline-view'
+import { WORKFLOW_ACTOR, durationOf, runRef } from '@/lib/ci/run-browser'
+import { ENDED_STATES, ENVIRONMENT_LABEL } from '@/lib/ci/vocabulary'
 import { REPO_URL } from '@/lib/site'
-import { ExternalLink, OsIcon, StateMark, stateOfRun } from './marks'
+import { min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
+import { ExternalLink, KIND_LABEL, KindIcon, OsIcon, StateMark, kindTitle, stateOfRun } from './marks'
 
 /** Props for {@link RunHeader}. */
 export interface RunHeaderProps {
   /** The selected run */
   summary: RunSummary
+  /** The attempt on show */
+  attempt: AttemptSummary
   /** Its execution, or null before it is read */
   execution: Execution | null
   /** The current time */
   now: number
+  /** Puts another attempt on show */
+  onAttempt: (attempt: number) => void
+  /** The later run of the same pull request that took this cancelled one's place, or null */
+  successor?: RunSummary | null
+  /** Puts another run on show */
+  onRun?: (id: number) => void
+}
+
+/** The shortest wait before the first job worth a word, in milliseconds. */
+const NOTABLE_WAIT_MS = 60_000
+
+/**
+ * How long an attempt waited between being started and its first job starting: a run queues
+ * behind an earlier run of the same pull request, or for a runner.
+ * @param attempt - The attempt
+ * @param execution - Its execution, or null
+ * @returns Milliseconds, or null when unknown or too short to matter
+ */
+function waitOf(attempt: AttemptSummary, execution: Execution | null): number | null {
+  if (execution === null || attempt.startedAt === null) return null
+  const starts = [
+    ...execution.stages.filter((stage) => !stage.carried).map((stage) => stage.startedAt),
+    ...execution.lanes.filter((lane) => !lane.carried).map((lane) => lane.startedAt),
+  ].filter((at): at is number => at !== null)
+  if (starts.length === 0) return null
+  const waited = min(...starts) - attempt.startedAt
+  return waited >= NOTABLE_WAIT_MS ? waited : null
 }
 
 /**
- * What a run stands as, in words.
- * @param summary - The run
- * @param execution - Its execution, or null
- * @returns `succeeded`, `running`, `failed`, and so on
+ * What an attempt stands as, in words.
+ * @param attempt - The attempt
+ * @param finishing - Whether every task has ended while the run has not
+ * @param now - The current time
+ * @returns `succeeded in 1h 40m`, `running for 34m`, `failed`, and so on
  */
-function wording(summary: RunSummary, execution: Execution | null): string {
-  const status = execution?.status ?? summary.status
-  if (status === 'queued') return 'queued'
-  if (status === 'in_progress') return 'running'
-  const outcome = execution?.outcome ?? summary.outcome
-  switch (outcome) {
+function wording(attempt: AttemptSummary, finishing: boolean, now: number): string {
+  if (attempt.status === null) return 'not read yet'
+  if (attempt.status === 'queued') return 'queued'
+  if (attempt.status === 'in_progress') {
+    const since = attempt.startedAt === null ? '' : ` for ${formatRough(now - attempt.startedAt)}`
+    return finishing ? `finishing${since}: every task has ended and the closing jobs are running` : `running${since}`
+  }
+  const duration = durationOf(attempt)
+  const took = duration === null ? '' : ` in ${formatDuration(duration)}`
+  switch (attempt.outcome) {
     case 'success':
-      return 'succeeded'
+      return `succeeded${took}`
     case 'failure':
-      return 'failed'
+      return `failed${took}`
     case 'cancelled':
-      return 'cancelled'
+      return `cancelled${took === '' ? '' : ` after ${formatDuration(duration as number)}`}`
     case 'incomplete':
-      return 'incomplete'
+      return `incomplete${took}`
     default:
-      return summary.conclusion ?? 'completed'
+      return `${attempt.conclusion ?? 'completed'}${took}`
   }
 }
 
 /**
- * The selected run in one row: its state, number, commit, branch, plan and timing, with a chip
- * per environment job and per other job once the execution is known.
+ * Who or what started a run, in a few words.
+ * @param summary - The run
+ * @returns `opened by a pull request`, `the weekly schedule`, `started by hand by x`, and so on
+ */
+function trigger(summary: RunSummary): string {
+  const by = summary.actor === null || summary.actor === WORKFLOW_ACTOR ? '' : ` by ${summary.actor}`
+  if (summary.kind === 'pull-request') return `a push to the pull request${by}`
+  if (summary.event === 'workflow_dispatch') return summary.actor === WORKFLOW_ACTOR ? 'the weekly schedule' : `started by hand${by}`
+  return `a push to ${summary.branch ?? 'main'}${by}`
+}
+
+/**
+ * The selected run and the attempt on show: what the run is and which run of which workflow,
+ * its attempts to choose from, how the attempt stands and where that was read, the plan, and a
+ * chip per job, saying which the attempt executed and which it carried over.
  * @param props - See {@link RunHeaderProps}.
  * @param props.summary
+ * @param props.attempt
  * @param props.execution
  * @param props.now
+ * @param props.onAttempt
+ * @param props.successor
+ * @param props.onRun
  * @returns The header
  */
-export function RunHeader({ summary, execution, now }: RunHeaderProps) {
-  const status = execution?.status ?? summary.status
-  const outcome = execution?.outcome ?? summary.outcome ?? summary.conclusion
-  const clock = execution?.clock ?? null
-  const duration = clock !== null && clock.start !== null && clock.end !== null ? clock.end - clock.start : durationOf(summary)
+export function RunHeader({ summary, attempt, execution, now, onAttempt, successor = null, onRun }: RunHeaderProps) {
+  const waited = waitOf(attempt, execution)
   const plan = execution?.plan ?? null
-  const tasks = execution === null ? summary.tasks : execution.chains.reduce((count, chain) => count + chain.tasks.length, 0)
-  const chains = execution === null ? summary.chains : execution.chains.length
+  const tasks = execution === null ? [] : execution.chains.flatMap((chain) => chain.tasks)
+  const total = execution === null || execution.chains.length === 0 ? (summary.plan?.tasks ?? null) : tasks.length
+  const chains = execution === null || execution.chains.length === 0 ? (summary.plan?.chains ?? null) : execution.chains.length
+  const finishing = attempt.status === 'in_progress' && tasks.length > 0 && tasks.every((task) => ENDED_STATES.includes(task.state))
+  const several = summary.attempts.length > 1
+  const carried = execution === null ? [] : execution.lanes.filter((lane) => lane.carried)
+  const base =
+    plan?.mode === 'all' ? 'Every task of every project' : plan === null ? null : `What the change reaches from ${shortSha(plan.base)}`
   return (
     <header className="mt-6">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <StateMark state={stateOfRun(status, outcome)} of={`run #${summary.number}`} size={20} />
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-          <ExternalLink href={summary.url} className="no-underline hover:underline" title="The run on GitHub Actions">
-            Run #{summary.number}
-          </ExternalLink>
-          {summary.attempt > 1 ? <span className="ml-1 text-sm font-normal text-slate-500">attempt {summary.attempt}</span> : null}
+        <StateMark
+          state={attempt.status === null ? 'unknown' : stateOfRun(attempt.status, attempt.outcome ?? attempt.conclusion)}
+          of={`${kindTitle(summary)}, attempt ${attempt.attempt}`}
+          size={20}
+        />
+        <h2
+          className="inline-flex items-center gap-1.5 text-lg font-semibold text-slate-900 dark:text-white"
+          title={KIND_LABEL[summary.kind]}
+        >
+          <span className="text-slate-500 dark:text-slate-400">
+            <KindIcon kind={summary.kind} className="h-4 w-4" />
+          </span>
+          {kindTitle(summary)}
         </h2>
-        <span className="text-sm text-slate-600 dark:text-slate-400">
-          {wording(summary, execution)}
-          {duration === null
-            ? ''
-            : execution === null
-              ? ` in ${formatDuration(duration)}`
-              : `, the runners took ${formatDuration(duration)}`}
-          {status !== 'completed' && clock?.start !== null && clock?.start !== undefined
-            ? ` so far, since ${formatAgo(clock.start, now)}`
-            : ''}
+        <span
+          className="font-mono text-xs text-slate-500 dark:text-slate-400"
+          title={`Run ${summary.number} of the ${summary.workflow === 'pr' ? 'pr' : 'ci'} workflow, which counts its own runs. Run id ${summary.id}.`}
+        >
+          {summary.listed === false ? (
+            runRef(summary)
+          ) : (
+            <ExternalLink href={summary.url} title="The run on GitHub Actions">
+              {runRef(summary)}
+            </ExternalLink>
+          )}
         </span>
-        <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+        {several ? (
+          <div
+            role="tablist"
+            aria-label="Attempt"
+            className="inline-flex overflow-hidden rounded-md border border-slate-300 text-xs dark:border-slate-600"
+          >
+            {summary.attempts.map((candidate) => {
+              const shown = candidate.attempt === attempt.attempt
+              const gone = candidate.record === null && summary.listed === false
+              return (
+                <button
+                  key={candidate.attempt}
+                  type="button"
+                  role="tab"
+                  aria-selected={shown}
+                  disabled={gone}
+                  title={
+                    gone ? 'No record of this attempt was kept, and GitHub no longer has the run' : `Show attempt ${candidate.attempt}`
+                  }
+                  onClick={() => onAttempt(candidate.attempt)}
+                  className={`inline-flex items-center gap-1 border-l border-slate-300 px-2 py-0.5 first:border-l-0 disabled:opacity-40 dark:border-slate-600 ${
+                    shown
+                      ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                      : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <StateMark
+                    state={candidate.status === null ? 'unknown' : stateOfRun(candidate.status, candidate.outcome ?? candidate.conclusion)}
+                    of={`attempt ${candidate.attempt}`}
+                    size={11}
+                  />
+                  Attempt {candidate.attempt}
+                </button>
+              )
+            })}
+          </div>
+        ) : null}
+        <span className="text-sm text-slate-600 dark:text-slate-400">
+          {wording(attempt, finishing, now)}
+          {waited === null ? null : (
+            <span title="The time between the attempt being started and its first job starting: it queued behind an earlier run of the same pull request, or for a runner.">
+              , {formatDuration(waited)} of it waiting to start
+            </span>
+          )}
+          {successor === null ? null : (
+            <>
+              {' · replaced by '}
+              <button
+                type="button"
+                onClick={() => onRun?.(successor.id)}
+                title="A later push to the same pull request started a new run, which cancels the one before it"
+                className="underline underline-offset-2"
+              >
+                {runRef(successor)}
+              </button>
+            </>
+          )}
+        </span>
+      </div>
+      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+        <span className="font-mono">
           <ExternalLink href={`${REPO_URL}/commit/${summary.sha}`} title={`Commit ${summary.sha}`}>
             {shortSha(summary.sha)}
           </ExternalLink>
-          {summary.branch === null ? '' : ` on ${summary.branch}`}
         </span>
-        <span className="text-xs text-slate-500 dark:text-slate-400" title={formatWhen(summary.at)}>
-          {summary.workflow === 'pr' ? 'pull request' : summary.event === 'workflow_dispatch' ? 'started by hand' : summary.event} ·{' '}
-          {formatAgo(summary.at, now)}
-        </span>
-      </div>
+        {summary.branch === null ? '' : ` on ${summary.branch}`} · {trigger(summary)}
+        {attempt.startedAt === null ? null : (
+          <span title={formatWhen(attempt.startedAt)}>
+            {' '}
+            · {several ? `attempt ${attempt.attempt} ` : ''}started {formatAgo(attempt.startedAt, now)}
+          </span>
+        )}
+        {attempt.attempt > 1 && attempt.actor !== null ? ` by ${attempt.actor}` : ''}
+        {execution === null ? null : (
+          <span
+            title={
+              execution.source === 'record'
+                ? `Read from the record the attempt left on the records branch, written ${formatWhen(execution.readAt)}. It never changes.`
+                : `Read from GitHub's check runs ${formatWhen(execution.readAt)}.`
+            }
+          >
+            {' '}
+            · {execution.source === 'record' ? 'from its record' : attempt.status === 'completed' ? 'from GitHub' : 'live from GitHub'}
+          </span>
+        )}
+        {summary.listed === false ? (
+          <span title="GitHub keeps workflow runs for a while and then no longer. The record on the records branch is what is left.">
+            {' '}
+            · no longer on GitHub
+          </span>
+        ) : null}
+      </p>
+      {summary.title === null || summary.title === '' ? null : (
+        <p className="mt-1 text-sm text-slate-700 dark:text-slate-300">{summary.title}</p>
+      )}
       <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-        {plan === null
-          ? tasks === null
-            ? execution === null
-              ? 'Reading the plan…'
-              : 'No plan published yet.'
-            : ''
-          : plan.mode === 'all'
-            ? 'Every task of every project'
-            : `What the change reaches from ${shortSha(plan.base)}`}
-        {tasks === null ? '' : `${plan === null ? '' : ': '}${chains} chains, ${tasks} tasks`}
-        {plan?.main === true ? ', publishing' : ''}
+        {base === null ? (total === null ? (execution === null ? 'Reading the plan…' : 'No plan published yet.') : '') : base}
+        {total === null ? '' : `${base === null ? '' : ': '}${chains} chains, ${total} tasks`}
+        {(plan?.main ?? summary.plan?.main) === true ? ', publishing' : ''}
         {plan !== null && plan.skipped > 0 ? `; ${plan.skipped} task${plan.skipped === 1 ? '' : 's'} left out with a reason` : ''}
         {plan?.truncated === true ? ' (the live plan dropped its dependencies to fit, so nothing here is shown waiting)' : ''}
-        {summary.title !== null && summary.title !== '' ? ` · ${summary.title}` : ''}
       </p>
+      {carried.length === 0 ? null : (
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          Attempt {attempt.attempt} ran{' '}
+          {execution?.lanes
+            .filter((lane) => !lane.carried)
+            .map((lane) => ENVIRONMENT_LABEL[lane.environment])
+            .join(' and ') || 'no runner'}{' '}
+          again. {carried.map((lane) => ENVIRONMENT_LABEL[lane.environment]).join(' and ')} {carried.length === 1 ? 'was' : 'were'} carried
+          over
+          {carried.every((lane) => lane.ranIn !== null && lane.ranIn === carried[0]?.ranIn) ? (
+            <>
+              {' '}
+              from{' '}
+              <button type="button" onClick={() => onAttempt(carried[0]?.ranIn as number)} className="underline underline-offset-2">
+                attempt {carried[0]?.ranIn}
+              </button>
+            </>
+          ) : (
+            ' from an earlier attempt'
+          )}
+          , with the results and times of that attempt.
+        </p>
+      )}
       {execution === null ? null : (
         <ul className="mt-2 flex flex-wrap gap-1.5 text-xs" aria-label="Jobs">
           {execution.stages
@@ -115,11 +276,14 @@ export function RunHeader({ summary, execution, now }: RunHeaderProps) {
             .map((stage) => (
               <li
                 key={stage.name}
-                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-2 py-0.5 text-slate-700 dark:border-slate-700 dark:text-slate-300"
+                title={stage.carried ? 'The plan of an earlier attempt, carried over' : undefined}
+                className={`inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-2 py-0.5 text-slate-700 dark:border-slate-700 dark:text-slate-300 ${stage.carried ? 'border-dashed' : ''}`}
               >
                 <StateMark state={stateOfRun(stage.status, stage.conclusion)} of={stage.name} size={12} />
                 plan
-                {stage.startedAt !== null && stage.endedAt !== null ? (
+                {stage.carried ? (
+                  <span className="text-slate-500">carried over</span>
+                ) : stage.startedAt !== null && stage.endedAt !== null ? (
                   <span className="text-slate-500">{formatDuration(stage.endedAt - stage.startedAt)}</span>
                 ) : null}
               </li>
@@ -127,7 +291,12 @@ export function RunHeader({ summary, execution, now }: RunHeaderProps) {
           {execution.lanes.map((lane) => (
             <li
               key={lane.environment}
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-2 py-0.5 text-slate-700 dark:border-slate-700 dark:text-slate-300"
+              title={
+                lane.carried
+                  ? `Not run again in this attempt: carried over${lane.ranIn === null ? '' : ` from attempt ${lane.ranIn}`}`
+                  : undefined
+              }
+              className={`inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-2 py-0.5 text-slate-700 dark:border-slate-700 dark:text-slate-300 ${lane.carried ? 'border-dashed' : ''}`}
             >
               <StateMark
                 state={stateOfRun(lane.status, lane.complete ? lane.conclusion : lane.status === 'completed' ? 'incomplete' : null)}
@@ -135,7 +304,9 @@ export function RunHeader({ summary, execution, now }: RunHeaderProps) {
                 size={12}
               />
               <OsIcon environment={lane.environment} className="h-3 w-3" named />
-              {lane.startedAt !== null && lane.endedAt !== null ? (
+              {lane.carried ? (
+                <span className="text-slate-500">carried over</span>
+              ) : lane.startedAt !== null && lane.endedAt !== null ? (
                 <span className="text-slate-500">{formatDuration(lane.endedAt - lane.startedAt)}</span>
               ) : null}
               {lane.url === null ? null : (
@@ -146,7 +317,7 @@ export function RunHeader({ summary, execution, now }: RunHeaderProps) {
             </li>
           ))}
           {execution.stages
-            .filter((stage) => stage.name !== 'plan')
+            .filter((stage) => stage.name !== 'plan' && !stage.carried)
             .map((stage) => (
               <li
                 key={stage.name}
