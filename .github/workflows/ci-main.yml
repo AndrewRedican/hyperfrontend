@@ -266,7 +266,9 @@ jobs:
       - name: Write record
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts record --out .hf/records --run-id ${{ github.run_id }} --run-number ${{ github.run_number }} --attempt ${{ github.run_attempt }} --sha ${{ github.sha }} --ref ${{ github.ref }} --event ${{ github.event_name }} --url "$RUN_URL"
+          RUN_ACTOR: ${{ github.triggering_actor }} # why: who started this attempt, which tells a rerun and the weekly dispatch from a person's
+        # why: GitHub lists a run for a while and then no longer, so the record keeps the commit's title and the actor itself
+        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts record --out .hf/records --run-id ${{ github.run_id }} --run-number ${{ github.run_number }} --attempt ${{ github.run_attempt }} --sha ${{ github.sha }} --ref ${{ github.ref }} --event ${{ github.event_name }} --url "$RUN_URL" --actor "$RUN_ACTOR" --title "$(git log -1 --format=%s)"
 
       - name: Push record
         shell: bash
