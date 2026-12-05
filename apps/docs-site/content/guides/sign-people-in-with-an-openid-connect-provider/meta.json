@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "type": "how-to",
+  "title": "How to sign people in with an OpenID Connect provider",
+  "problem": "People must sign in to my service with the accounts they already have at my organisation's OpenID Connect provider, and I do not want to hand-roll the code flow, PKCE, id token checks and cookie sessions, or ship a sign-out that leaves a copied cookie working.",
+  "outcome": "Sign-in, callback and sign-out routes at one provider, an encrypted session cookie read by an identity step, roles mapped from the provider's claims, state-changing routes held to the service's own origin, and a sign-out that revokes the session on the server.",
+  "priority": "P1",
+  "packages": ["@hyperfrontend/server"],
+  "verification": {
+    "kind": "authored",
+    "verifiedAgainst": "@hyperfrontend/server@0.3.0",
+    "verifiedOn": "2026-12-05"
+  },
+  "complexity": "intermediate",
+  "estMinutes": 25,
+  "apis": [
+    { "package": "@hyperfrontend/server", "symbol": "createIdentityProvider" },
+    { "package": "@hyperfrontend/server", "symbol": "IdentityProviderOptions" },
+    { "package": "@hyperfrontend/server", "symbol": "createSessions" },
+    { "package": "@hyperfrontend/server", "symbol": "SessionsOptions" },
+    { "package": "@hyperfrontend/server", "symbol": "sessionRoutes" },
+    { "package": "@hyperfrontend/server", "symbol": "SessionRoutesOptions" },
+    { "package": "@hyperfrontend/server", "symbol": "sessionCookie" },
+    { "package": "@hyperfrontend/server", "symbol": "SessionCookieOptions" },
+    { "package": "@hyperfrontend/server", "symbol": "requireIdentity" },
+    { "package": "@hyperfrontend/server", "symbol": "requireRole" },
+    { "package": "@hyperfrontend/server", "symbol": "ambientOrigin" },
+    { "package": "@hyperfrontend/server", "symbol": "Admit" },
+    { "package": "@hyperfrontend/server", "symbol": "asIssuer" },
+    { "package": "@hyperfrontend/server", "symbol": "asKeyRing" },
+    { "package": "@hyperfrontend/server", "symbol": "asSecret" },
+    { "package": "@hyperfrontend/server", "symbol": "tenantTextStore" },
+    { "package": "@hyperfrontend/server", "symbol": "memoryKeyValueStore" },
+    { "package": "@hyperfrontend/server", "symbol": "KeyValueStore" },
+    { "package": "@hyperfrontend/server", "symbol": "openSqliteStores" },
+    { "package": "@hyperfrontend/server", "symbol": "SqliteOptions" },
+    { "package": "@hyperfrontend/server", "symbol": "defineService" },
+    { "package": "@hyperfrontend/server", "symbol": "router" },
+    { "package": "@hyperfrontend/server", "symbol": "guard" },
+    { "package": "@hyperfrontend/server", "symbol": "chain" }
+  ],
+  "prerequisites": {
+    "knowledge": [
+      "A service on @hyperfrontend/server whose routes sit in a router and which runs through runService",
+      "An OpenID Connect provider where you can register a web application, such as Google, GitLab or one Microsoft Entra tenant",
+      "The public HTTPS origin people reach the service at, with TLS ended in a proxy in front of it",
+      "TypeScript on Node.js 18 or later, or Node.js 24 or later to keep sign-outs in SQLite"
+    ]
+  },
+  "related": {
+    "guides": ["put-routes-behind-an-identity-check", "run-a-node-service-under-a-supervisor-and-a-proxy"],
+    "reference": ["/docs/libraries/server/identity", "/docs/libraries/server/store", "/docs/libraries/server/store/sqlite"],
+    "explanation": ["/docs/libraries/server/architecture"]
+  },
+  "keywords": [
+    "OIDC",
+    "OpenID Connect",
+    "OAuth",
+    "single sign-on",
+    "SSO",
+    "login",
+    "sign-in",
+    "sign-out",
+    "logout",
+    "session cookie",
+    "PKCE",
+    "authorization code flow",
+    "id token",
+    "CSRF",
+    "Origin header",
+    "revocation",
+    "key rotation",
+    "groups claim",
+    "roles"
+  ]
+}
