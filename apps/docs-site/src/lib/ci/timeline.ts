@@ -1,5 +1,6 @@
 import type { Execution, ExecutionChain, ExecutionClock, ExecutionLane, ExecutionTask } from './execution'
 import { ceil, floor, max, min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
+import { formatDuration } from './pipeline-view'
 
 /** One task drawn on the clock. */
 export interface TimelineBar {
@@ -39,6 +40,34 @@ export interface TimelineLane {
   unrun: readonly ExecutionTask[]
   /** The most tasks that ran at once */
   peak: number
+  /** How many tasks the lane has, drawn or not */
+  tasks: number
+}
+
+/**
+ * What a lane's header says: its chains, tasks, duration and peak, or, for a lane the attempt
+ * carried over, which attempt ran it and what it came to there.
+ *
+ * @param lane - The lane, with its rows, its peak and how many tasks it holds
+ * @param execution - The execution it is of
+ * @returns `48 chains · 245 tasks · 78m 22s · peak 6`, or `carried over from attempt 1 · success · 141 tasks · took 1h 27m then`
+ */
+export function laneSummary(lane: TimelineLane, execution: Execution): string {
+  const job = lane.lane
+  if (job.carried)
+    return [
+      `carried over${job.ranIn === null ? '' : ` from attempt ${job.ranIn}`}`,
+      job.conclusion ?? 'no result',
+      `${lane.tasks} tasks`,
+      ...(job.startedAt !== null && job.endedAt !== null ? [`took ${formatDuration(job.endedAt - job.startedAt)} then`] : []),
+    ].join(' · ')
+  const end = job.endedAt ?? (job.status === 'running' ? execution.clock.end : null)
+  const parts = [`${lane.chains.length} chains`, `${lane.tasks} tasks`]
+  if (job.startedAt !== null && end !== null) parts.push(formatDuration(end - job.startedAt))
+  if (lane.peak > 0) parts.push(`peak ${lane.peak}`)
+  if (lane.unrun.length > 0) parts.push(`${lane.unrun.length} not run`)
+  if (job.status === 'queued') parts.push('not started')
+  return parts.join(' · ')
 }
 
 /** A window onto the clock. */
@@ -86,27 +115,29 @@ export function packRows(bars: readonly TimelineBar[]): TimelineBar[][] {
 }
 
 /**
- * The lanes of an execution on its clock.
+ * The lanes of an execution on its clock. A lane the attempt carried over from an earlier one
+ * ran on that attempt's clock, so it is listed with its tasks counted and none of them drawn.
  *
  * @param execution - The execution whose lanes are drawn
  * @returns One lane per environment job, with its chain rows and its slot rows
  */
 export function timelineLanes(execution: Execution): TimelineLane[] {
   return execution.lanes.map((lane) => {
-    const chains: TimelineRow[] = execution.chains
-      .filter((chain) => chain.environment === lane.environment)
-      .map((chain) => {
-        const bars: TimelineBar[] = []
-        const unrun: ExecutionTask[] = []
-        for (const task of chain.tasks) {
-          if (task.startedAt !== null && task.endedAt !== null) bars.push({ task, chain, start: task.startedAt, end: task.endedAt })
-          else unrun.push(task)
-        }
-        return { key: chain.project, chain, bars: bars.sort((left, right) => left.start - right.start), unrun }
-      })
+    const own = execution.chains.filter((chain) => chain.environment === lane.environment)
+    const tasks = own.reduce((count, chain) => count + chain.tasks.length, 0)
+    if (lane.carried) return { lane, chains: [], slots: [], bars: [], unrun: [], peak: 0, tasks }
+    const chains: TimelineRow[] = own.map((chain) => {
+      const bars: TimelineBar[] = []
+      const unrun: ExecutionTask[] = []
+      for (const task of chain.tasks) {
+        if (task.startedAt !== null && task.endedAt !== null) bars.push({ task, chain, start: task.startedAt, end: task.endedAt })
+        else unrun.push(task)
+      }
+      return { key: chain.project, chain, bars: bars.sort((left, right) => left.start - right.start), unrun }
+    })
     const bars = chains.flatMap((row) => [...row.bars])
     const slots = packRows(bars).map((members, index) => ({ key: `slot-${index}`, chain: null, bars: members, unrun: [] }))
-    return { lane, chains, slots, bars, unrun: chains.flatMap((row) => [...row.unrun]), peak: slots.length }
+    return { lane, chains, slots, bars, unrun: chains.flatMap((row) => [...row.unrun]), peak: slots.length, tasks }
   })
 }
 

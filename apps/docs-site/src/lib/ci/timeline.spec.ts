@@ -29,6 +29,20 @@ describe('timelineLanes', () => {
     ])
   })
 
+  it('counts the tasks of a lane carried over from an earlier attempt and draws none of them', () => {
+    const record = sampleRecord()
+    const windows = record.results.windows as NonNullable<typeof record.results.windows>
+    const rerun = fromRecord({
+      ...record,
+      run: { ...record.run, attempt: 2 },
+      results: { ...record.results, windows: { ...windows, run: { id: 1, attempt: 1 } } },
+    })
+    expect(timelineLanes(rerun).map((lane) => [lane.lane.environment, lane.tasks, lane.bars.length, lane.chains.length])).toEqual([
+      ['linux', 5, 5, 2],
+      ['windows', 2, 0, 0],
+    ])
+  })
+
   it('packs the bars of a lane into one row per slot in use', () => {
     expect(lanes[0]?.slots.map((row) => row.bars.map((bar) => bar.task.id))).toEqual([
       ['lib-b:lint', 'lib-a:build', 'lib-a:publish'],

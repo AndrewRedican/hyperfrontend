@@ -9,6 +9,7 @@ import { presentProject } from '@/lib/ci/labels'
 import { formatClock, formatDuration, formatTick } from '@/lib/ci/pipeline-view'
 import {
   fitWindow,
+  laneSummary,
   panWindow,
   pinchWindow,
   tickStep,
@@ -38,6 +39,8 @@ export interface TimelineViewProps {
   selected: TaskRef | null
   /** Selects a task, or none */
   onSelect: (ref: TaskRef | null) => void
+  /** Puts another attempt of the run on show, as a lane carried over from one offers */
+  onAttempt?: (attempt: number) => void
 }
 
 /** The height of the axis. */
@@ -180,24 +183,6 @@ function place(lanes: readonly TimelineLane[], expanded: ReadonlySet<string>, to
 }
 
 /**
- * What a lane's header says.
- * @param lane - The lane
- * @param execution - The execution
- * @returns `48 chains · 245 tasks · 78m 22s · peak 6`
- */
-function laneSummary(lane: TimelineLane, execution: Execution): string {
-  const tasks = lane.chains.reduce((count, row) => count + row.bars.length + row.unrun.length, 0)
-  const job = lane.lane
-  const end = job.endedAt ?? (job.status === 'running' ? execution.clock.end : null)
-  const parts = [`${lane.chains.length} chains`, `${tasks} tasks`]
-  if (job.startedAt !== null && end !== null) parts.push(formatDuration(end - job.startedAt))
-  if (lane.peak > 0) parts.push(`peak ${lane.peak}`)
-  if (lane.unrun.length > 0) parts.push(`${lane.unrun.length} not run`)
-  if (job.status === 'queued') parts.push('not started')
-  return parts.join(' · ')
-}
-
-/**
  * The run as a timeline on one clock: a lane per runner, each folded into its slots in use or
  * opened into one row per chain, every task that ran drawn where it ran, zoomable, pannable,
  * with a cursor naming what every runner was doing at a moment and the categories of target
@@ -207,9 +192,10 @@ function laneSummary(lane: TimelineLane, execution: Execution): string {
  * @param props.execution
  * @param props.selected
  * @param props.onSelect
+ * @param props.onAttempt
  * @returns The view
  */
-export const TimelineView = memo(function TimelineView({ execution, selected, onSelect }: TimelineViewProps) {
+export const TimelineView = memo(function TimelineView({ execution, selected, onSelect, onAttempt }: TimelineViewProps) {
   const wrapper = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(800)
   const [window, setWindow] = useState<TimeWindow | null>(null)
@@ -257,7 +243,7 @@ export const TimelineView = memo(function TimelineView({ execution, selected, on
     setWindow(null)
     setPinned(null)
     setHover(null)
-  }, [execution.run.id])
+  }, [execution.run.id, execution.run.attempt])
 
   const zoomAt = useCallback(
     (factor: number, anchor: number) =>
@@ -300,13 +286,20 @@ export const TimelineView = memo(function TimelineView({ execution, selected, on
     return () => element.removeEventListener('touchmove', onTouchMove)
   }, [])
 
-  const toggleLane = (environment: string) =>
+  const toggleLane = (environment: string) => {
+    // why: a lane carried over has nothing on this attempt's clock to unfold; what it offers is the attempt that ran it
+    const job = execution.lanes.find((lane) => lane.environment === environment)
+    if (job?.carried === true) {
+      if (job.ranIn !== null) onAttempt?.(job.ranIn)
+      return
+    }
     setExpanded((current) => {
       const next = createSet(current)
       if (next.has(environment)) next.delete(environment)
       else next.add(environment)
       return next
     })
+  }
   const plotPoint = (event: React.PointerEvent): Pointer => {
     const rect = (event.currentTarget as Element).getBoundingClientRect()
     return { x: event.clientX - rect.left - labelW, y: event.clientY - rect.top }
@@ -482,7 +475,7 @@ export const TimelineView = memo(function TimelineView({ execution, selected, on
             {execution.stages.length === 0 ? null : (
               <g clipPath={`url(#plot-${execution.run.id})`}>
                 {execution.stages.map((stage) => {
-                  if (stage.startedAt === null) return null
+                  if (stage.startedAt === null || stage.carried) return null
                   const end = stage.endedAt ?? clock.end ?? stage.startedAt
                   return (
                     <g key={stage.name}>
@@ -522,8 +515,12 @@ export const TimelineView = memo(function TimelineView({ execution, selected, on
                     key={environment}
                     role="button"
                     tabIndex={0}
-                    aria-expanded={open}
-                    aria-label={`${ENVIRONMENT_LABEL[environment]}: ${laneSummary(lane, execution)}. ${open ? 'Shown by chain' : 'Shown by slot'}; activate to switch.`}
+                    aria-expanded={job.carried ? undefined : open}
+                    aria-label={
+                      job.carried
+                        ? `${ENVIRONMENT_LABEL[environment]}: ${laneSummary(lane, execution)}.${job.ranIn === null ? '' : ` Activate to show attempt ${job.ranIn}.`}`
+                        : `${ENVIRONMENT_LABEL[environment]}: ${laneSummary(lane, execution)}. ${open ? 'Shown by chain' : 'Shown by slot'}; activate to switch.`
+                    }
                     data-lane={environment}
                     onKeyDown={(event) => {
                       if (event.key === 'Enter' || event.key === ' ') {
@@ -534,7 +531,7 @@ export const TimelineView = memo(function TimelineView({ execution, selected, on
                     className="cursor-pointer outline-none focus-visible:[&>rect:first-child]:stroke-[var(--ci-ink)]"
                   >
                     <rect x={0} y={y} width={width} height={h} fill="var(--ci-node)" stroke="none" />
-                    {job.startedAt !== null && jobEnd !== null ? (
+                    {!job.carried && job.startedAt !== null && jobEnd !== null ? (
                       <rect
                         x={x(job.startedAt)}
                         y={y + h - 3}
@@ -562,7 +559,19 @@ export const TimelineView = memo(function TimelineView({ execution, selected, on
                       {narrow ? laneSummary(lane, execution).split(' · ').slice(1, 3).join(' · ') : laneSummary(lane, execution)}
                     </text>
                     <text x={width - 8} y={y + h / 2 + 4} fontSize="10" textAnchor="end" fill="var(--ci-ink-2)">
-                      {narrow ? (open ? '▾' : '▸') : open ? '▾ fold into slots' : `▸ open ${lane.chains.length} chains`}
+                      {job.carried
+                        ? job.ranIn === null
+                          ? ''
+                          : narrow
+                            ? '▸'
+                            : `▸ show attempt ${job.ranIn}`
+                        : narrow
+                          ? open
+                            ? '▾'
+                            : '▸'
+                          : open
+                            ? '▾ fold into slots'
+                            : `▸ open ${lane.chains.length} chains`}
                     </text>
                   </g>
                 )

@@ -205,6 +205,14 @@ export interface TaskResult {
   durationMs: number
 }
 
+/** The workflow run and attempt that wrote a results file. */
+export interface ResultsOrigin {
+  /** The run id */
+  id: number
+  /** Which attempt */
+  attempt: number
+}
+
 /** The results of one environment's run. */
 export interface RunResults {
   /** The environment */
@@ -219,6 +227,8 @@ export interface RunResults {
   complete: boolean
   /** The tasks that ended */
   tasks: TaskResult[]
+  /** The run and attempt that wrote the results; an attempt before the record's own means the environment was carried over. Absent from older results */
+  run?: ResultsOrigin | null
 }
 
 /** Which workflow run a record is of. */
@@ -237,6 +247,10 @@ export interface RunIdentity {
   event: string
   /** The run's page */
   url: string
+  /** Who started this attempt; absent from a record written before runs kept it */
+  actor?: string
+  /** The first line of the head commit's message; absent like the actor */
+  title?: string
 }
 
 /** The record of one run. */
@@ -256,7 +270,25 @@ export interface RunRecord {
 /** What a run ended as, over every environment. */
 export type RunOutcome = 'success' | 'failure' | 'cancelled' | 'incomplete'
 
-/** One run as the index lists it. */
+/** One attempt of a run as the index lists it. */
+export interface AttemptEntry {
+  /** Which attempt */
+  attempt: number
+  /** When its record was written */
+  recordedAt: number
+  /** What the run stood as once the attempt ended */
+  outcome: RunOutcome
+  /** When the first environment the attempt executed started, or null when it executed none */
+  startedAt: number | null
+  /** When the last environment the attempt executed ended, or null when it executed none */
+  endedAt: number | null
+  /** The environments the attempt executed itself; the others were carried over */
+  executed: Environment[]
+  /** Who started the attempt, when its record says */
+  actor?: string
+}
+
+/** One run as the index lists it: its newest recorded attempt, and every attempt recorded. */
 export interface RunIndexEntry extends RunIdentity {
   /** When the record was written */
   recordedAt: number
@@ -272,6 +304,12 @@ export interface RunIndexEntry extends RunIdentity {
   tasks: number
   /** What the run ended as */
   outcome: RunOutcome
+  /** When the newest attempt's environments started, or null; absent from an entry written before the index kept times */
+  startedAt?: number | null
+  /** When the newest attempt's environments ended, or null; absent like the start */
+  endedAt?: number | null
+  /** Every attempt recorded, oldest first; absent from an entry written before attempts were kept apart, whose one record is `runs/<id>.json` */
+  attempts?: AttemptEntry[]
 }
 
 /** The index of the records. */
@@ -390,6 +428,24 @@ export interface GitHubRun {
   display_title: string
   /** The check suite its jobs and the check runs its jobs create belong to */
   check_suite_id: number
+  /** Who started the run */
+  actor?: GitHubActor | null
+  /** Who started this attempt */
+  triggering_actor?: GitHubActor | null
+  /** The open pull requests whose head the run is of; empty once a pull request is closed */
+  pull_requests?: GitHubPullRef[]
+}
+
+/** An account as the GitHub API names it. */
+export interface GitHubActor {
+  /** The login, `github-actions[bot]` for a run a workflow started */
+  login: string
+}
+
+/** A pull request as a run names it. */
+export interface GitHubPullRef {
+  /** The pull request number */
+  number: number
 }
 
 /** A check run as the GitHub API lists it. */
@@ -412,6 +468,8 @@ export interface GitHubCheckRun {
   output: CheckRunOutput
   /** The suite it belongs to */
   check_suite: CheckSuiteRef
+  /** `<run id>/<attempt>` of the run that wrote it; empty or absent on a job's own check run and on one written before runs said */
+  external_id?: string | null
 }
 
 /** The suite a check run belongs to, as far as the page reads it. */
@@ -440,6 +498,8 @@ export interface CheckRunsPage {
 
 /** One page of a run's jobs. */
 export interface JobsPage {
+  /** How many jobs the attempt has, across every page */
+  total_count: number
   /** The jobs */
   jobs: GitHubJob[]
 }
