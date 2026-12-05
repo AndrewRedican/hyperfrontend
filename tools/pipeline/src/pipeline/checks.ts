@@ -144,6 +144,9 @@ export function githubChecks(env: GitHubEnvironment, request: FetchLike, wait: (
   const { GITHUB_TOKEN: token, GITHUB_REPOSITORY: repository } = env
   if (token === undefined || repository === undefined) return null
   const base = `${env.GITHUB_API_URL ?? 'https://api.github.com'}/repos/${repository}/check-runs`
+  // why: a check run is filed under the commit, in a suite every run and attempt on that commit shares, so only this says which run and attempt wrote it
+  const origin = externalIdOf(env)
+  const owned = origin === null ? {} : { external_id: origin }
   // why: a create sent twice can leave a second check run in progress that nothing completes, so an open create is sent once; a completed create and the idempotent PATCH are retried
   const send = async (url: string, method: string, body: unknown, retry: boolean, attempt = 1): Promise<string> => {
     try {
@@ -161,7 +164,12 @@ export function githubChecks(env: GitHubEnvironment, request: FetchLike, wait: (
     create: async (name, headSha) =>
       (
         parse(
-          await send(base, 'POST', { name, head_sha: headSha, status: 'in_progress', started_at: createDate().toISOString() }, false)
+          await send(
+            base,
+            'POST',
+            { name, head_sha: headSha, ...owned, status: 'in_progress', started_at: createDate().toISOString() },
+            false
+          )
         ) as Created
       ).id,
     update: async (id, output) => {
@@ -175,11 +183,23 @@ export function githubChecks(env: GitHubEnvironment, request: FetchLike, wait: (
       await send(
         base,
         'POST',
-        { name, head_sha: headSha, status: 'completed', conclusion, started_at: now, completed_at: now, output },
+        { name, head_sha: headSha, ...owned, status: 'completed', conclusion, started_at: now, completed_at: now, output },
         true
       )
     },
   }
+}
+
+/**
+ * The workflow run and attempt a check run is written by, as its `external_id`.
+ *
+ * @param env - The GitHub environment
+ * @returns `<run id>/<attempt>`, or null when the environment names no run
+ */
+export function externalIdOf(env: GitHubEnvironment): string | null {
+  const { GITHUB_RUN_ID: run } = env
+  if (run === undefined || run === '') return null
+  return `${run}/${env.GITHUB_RUN_ATTEMPT ?? '1'}`
 }
 
 /**

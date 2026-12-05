@@ -36,6 +36,29 @@ describe('githubChecks', () => {
     })
   })
 
+  it.each([
+    [
+      { GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '3' },
+      { create: '42/3', publish: '42/3' },
+    ],
+    [{ GITHUB_RUN_ID: '42' }, { create: '42/1', publish: '42/1' }],
+    [{ GITHUB_RUN_ID: '' }, {}],
+    [{}, {}],
+  ])('files the check runs of %j under the run and attempt that wrote them', async (run, expected) => {
+    const bodies: { external_id?: string }[] = []
+    const api = githubChecks({ GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'o/r', ...run }, async (_url: string, init: FetchInit) => {
+      bodies.push(parse(init.body ?? '') as { external_id?: string })
+      return respond(201, { id: 7 })
+    })
+    await api?.create('lib-a (linux)', 'abc')
+    await api?.publish('lib-a (linux)', 'abc', 'success', { title: 'done', summary: 'table' })
+    const [created, published] = bodies as [{ external_id?: string }, { external_id?: string }]
+    const seen: { create?: string; publish?: string } = {}
+    if (created.external_id !== undefined) seen.create = created.external_id
+    if (published.external_id !== undefined) seen.publish = published.external_id
+    expect(seen).toEqual(expected)
+  })
+
   it('rewrites what a check run in progress shows', async () => {
     const seen: [string, FetchInit][] = []
     const api = githubChecks({ GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'o/r' }, async (url: string, init: FetchInit) => {
