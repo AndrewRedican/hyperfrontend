@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "type": "how-to",
+  "title": "How to run scheduled work beside a service",
+  "problem": "My service has to refresh, collect or clean something on an interval, and a timer I manage myself overlaps a slow run, keeps the process from stopping cleanly, logs nothing I can read, runs once in every replica and starts over at every restart.",
+  "outcome": "A schedule started beside the listener that runs one turn at a time on an interval read from the environment, stops its turn through a signal when the service stops, writes one line per turn, keeps the service unready until the first turn completes, retries a failed turn sooner, and, with a shared store, runs in one replica and remembers its last run across restarts.",
+  "priority": "P1",
+  "packages": ["@hyperfrontend/server", "@hyperfrontend/time-utils"],
+  "verification": {
+    "kind": "authored",
+    "verifiedAgainst": "@hyperfrontend/server@0.3.0",
+    "verifiedOn": "2026-12-05"
+  },
+  "complexity": "intermediate",
+  "estMinutes": 20,
+  "apis": [
+    { "package": "@hyperfrontend/server", "symbol": "startSchedule" },
+    { "package": "@hyperfrontend/server", "symbol": "ScheduleOptions" },
+    { "package": "@hyperfrontend/server", "symbol": "Schedule" },
+    { "package": "@hyperfrontend/server", "symbol": "TurnContext" },
+    { "package": "@hyperfrontend/server", "symbol": "TurnEvent" },
+    { "package": "@hyperfrontend/server", "symbol": "RetryPolicy" },
+    { "package": "@hyperfrontend/server", "symbol": "readiness" },
+    { "package": "@hyperfrontend/server", "symbol": "defineService" },
+    { "package": "@hyperfrontend/server", "symbol": "startService" },
+    { "package": "@hyperfrontend/server", "symbol": "httpError" },
+    { "package": "@hyperfrontend/server", "symbol": "asDuration" },
+    { "package": "@hyperfrontend/server", "symbol": "asList" },
+    { "package": "@hyperfrontend/server", "symbol": "storeMemory" },
+    { "package": "@hyperfrontend/server", "symbol": "storeLease" },
+    { "package": "@hyperfrontend/server", "symbol": "KeyValueStore" },
+    { "package": "@hyperfrontend/server", "symbol": "openSqliteStores" },
+    { "package": "@hyperfrontend/time-utils", "symbol": "sleep" }
+  ],
+  "prerequisites": {
+    "knowledge": [
+      "A service on @hyperfrontend/server defined with defineService and run through runService",
+      "Work that can be handed an AbortSignal, such as fetch calls and waits",
+      "TypeScript on Node.js 18 or later, or Node.js 24 or later to share a schedule between replicas through SQLite"
+    ]
+  },
+  "related": {
+    "guides": ["run-a-node-service-under-a-supervisor-and-a-proxy", "test-a-service-from-start-to-exit-code-without-a-process"],
+    "reference": [
+      "/docs/libraries/server",
+      "/docs/libraries/server/store",
+      "/docs/libraries/server/store/sqlite",
+      "/docs/libraries/utils/time"
+    ],
+    "explanation": ["/docs/libraries/server/architecture"]
+  },
+  "keywords": [
+    "cron",
+    "scheduled job",
+    "background job",
+    "interval",
+    "setInterval",
+    "periodic task",
+    "polling",
+    "graceful shutdown",
+    "AbortSignal",
+    "readiness probe",
+    "retry",
+    "backoff",
+    "leader election",
+    "lease",
+    "replicas",
+    "restart",
+    "sleep"
+  ]
+}
