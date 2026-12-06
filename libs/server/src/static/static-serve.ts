@@ -5,7 +5,9 @@ import type { ServeStepDeps } from './serve-steps'
 import { createServer as createHttpServer } from 'node:http'
 import { keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { closeServer, listen } from '../listen'
-import { runSteps } from './serve-pipeline'
+import { applyErrorHeaderRules } from '../policy/expand'
+import { repeatsCredential } from '../repeated-credential'
+import { plainResponse, runSteps } from './serve-pipeline'
 import { buildServeSteps, failureResponse } from './serve-steps'
 import { requestPath } from './static-handler'
 
@@ -89,11 +91,32 @@ function writeFailure(method: string, failure: StaticResponse, res: ServerRespon
 }
 
 /**
+ * Builds the answer to a request that is refused before any step runs: a
+ * plain 400 carrying the header rules that match the request path, folded as
+ * the built-in steps fold them over their own refusals.
+ *
+ * @param config - The resolved serving plan carrying the rules.
+ * @param url - The raw request URL, read for its path.
+ * @returns The response value.
+ */
+function refusalResponse(config: ResolvedServeConfig, url: string): StaticResponse {
+  const refusal = plainResponse(400, 'Bad Request')
+  return { ...refusal, headers: applyErrorHeaderRules(config.headers, requestPath(url), refusal.headers) }
+}
+
+/**
  * Builds the request listener that runs every request through the serve
  * pipeline: any custom steps first, then the built-ins (method guard,
  * compression, header rules, file serving). A step that throws answers 500
  * rather than crashing the server, and that 500 carries the header rules that
  * match the request path, with `Cache-Control: no-store`.
+ *
+ * A request that carries `Authorization` or `Proxy-Authorization` more than
+ * once is answered 400 before any step runs, a custom one included. Node
+ * hands a step only the first of two such headers, so a custom step that
+ * reads a credential would judge one where a proxy in front may have judged
+ * the other. The 400 carries the header rules that match the request path,
+ * as the 400 of the file step does.
  *
  * This is the replacement seam: anything that can call this listener (Node's
  * `http.createServer`, a test harness, or another runtime adapter) can host
@@ -120,7 +143,9 @@ export function createServeListener(
     const context: ServeStepContext = { config }
     let response: StaticResponse
     try {
-      response = runSteps(steps, { method, url, headers: req.headers }, context)
+      response = repeatsCredential(req.rawHeaders)
+        ? refusalResponse(config, url)
+        : runSteps(steps, { method, url, headers: req.headers }, context)
     } catch (error) {
       response = failureResponse(config, url)
       log?.(`error ${error instanceof Error ? error.message : String(error)}`)

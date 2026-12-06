@@ -115,7 +115,7 @@ const fakeSocket = (): EventEmitter & { readonly calls: unknown[][] } => {
  */
 const deliverRequest = (deliver: RequestListener, url: string): string[] => {
   const called: string[] = []
-  const req = Object.assign(new PassThrough(), { method: 'POST', url, headers: {}, complete: true, socket: fakeSocket() })
+  const req = Object.assign(new PassThrough(), { method: 'POST', url, headers: {}, rawHeaders: [], complete: true, socket: fakeSocket() })
   const res = Object.assign(new EventEmitter(), { headersSent: false, writeContinue: () => void called.push('writeContinue') })
   deliver(req as unknown as IncomingMessage, res as unknown as ServerResponse)
   return called
