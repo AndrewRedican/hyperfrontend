@@ -19,6 +19,8 @@ export default [
           ignoredDependencies: [
             // why: the test runtime is imported by the specs and test.config.ts, and by the test executor's runner, which resolves it from the workspace the task runs in; it is an optional peer, never a dependency.
             '@hyperfrontend/testing',
+            // why: only the version-check schema spec imports it, to hold the schema's host list to the forge package's; nothing that ships does.
+            '@hyperfrontend/forge',
             // why: the format command and the generators resolve prettier from the workspace that runs them; it is an optional peer nothing here imports.
             'prettier',
             // why: the embedded builder loads the compiler from the consumer's node_modules; nothing here imports it, so the graph cannot see it.

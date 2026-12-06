@@ -26,7 +26,7 @@ export interface VersionCheckExecutorOptions {
    *
    * - `'disabled'`: No compare URLs generated
    * - `'inferred'`: Auto-detect from the project's package.json or git remote
-   * - Object: Fine-grained control with mode and options
+   * - Object: Fine-grained control with mode and options, among them `hosts` for hosts whose names do not say what they run
    *
    * When unset, the repository the workspace's root manifest states is used, and where it
    * states none the repository is inferred.

@@ -50,6 +50,26 @@
             "baseUrl": {
               "type": "string",
               "description": "Repository base URL (for explicit mode), e.g., 'https://github.com/owner/repo'"
+            },
+            "hosts": {
+              "type": "object",
+              "description": "Hosts whose names do not say which software they run, by hostname in lower case (for inferred mode), e.g., { 'code.example.com': { 'kind': 'forgejo' } }. A Forge instance is only inferred when declared here.",
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": ["github", "gitlab", "bitbucket", "azure-devops", "forgejo", "forge"],
+                    "description": "The software the host runs"
+                  },
+                  "origin": {
+                    "type": "string",
+                    "description": "The host's web origin, where that is not https on the default port, e.g., 'http://code.example.com:3000'"
+                  }
+                },
+                "required": ["kind"],
+                "additionalProperties": false
+              }
             }
           }
         }
