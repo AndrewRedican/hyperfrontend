@@ -290,6 +290,7 @@ export const LIBRARIES: LibraryInfo[] = [
       'libs/forge/src/address/index.ts',
       'libs/forge/src/hosts/index.ts',
       'libs/forge/src/runs/index.ts',
+      'libs/forge/src/runs/client/index.ts',
     ],
     category: 'supporting',
   },
