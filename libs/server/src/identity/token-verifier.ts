@@ -11,7 +11,7 @@ import { audienceRefusal, claimsRefusal, credentialId } from './claims'
 import { createHttpFetch } from './http-fetch'
 import { isIssuer, parseProviderUrl } from './issuer'
 import { keySource, signatureRefusal } from './jwks'
-import { readJws } from './jws'
+import { isAcceptedType, readJws } from './jws'
 import { lookup } from './lookups'
 import { checkOptions, clockProblems, integerProblems, isDistinctListOf, unknownOptionProblems } from './options'
 import { checkPrincipal, isToken } from './principal'
@@ -35,16 +35,31 @@ export type ClaimMapper = (
   context: IdentityContext
 ) => MappedClaims | null | Promise<MappedClaims | null>
 
+/** A kind of token a verifier accepts as a bearer token, as the `typ` of a header names it: a plain `JWT`, or the `at+jwt` of an access token under RFC 9068. */
+export type TokenType = 'jwt' | 'at+jwt'
+
 /** One issuer whose tokens a verifier accepts. */
 export interface TokenIssuer {
   /** The exact `iss` of the tokens: an `https` URL, or `http` on a loopback host, spelled as the tokens spell it. Compared as written, never normalised. */
   readonly issuer: string
-  /** The value `aud` must be or contain. */
+  /**
+   * The value `aud` must be or contain: the name this API has at the issuer.
+   * It must never be the client id of an application whose id tokens leave a server, such as a single-page or a native application:
+   * an id token is a signed token of the same issuer with that client id as its audience, so it would verify here as an access token.
+   * An issuer that marks its access tokens `at+jwt` is listed with `types: ['at+jwt']`, which keeps its id tokens out whatever their audience.
+   */
   readonly audience: string
   /** Where the issuer's key set is fetched: an `https` URL, or `http` on a loopback host, without credentials or fragment. */
   readonly jwksUri: string
   /** The algorithms accepted from this issuer, each listed once; both when omitted. */
   readonly algorithms?: readonly TokenAlgorithm[]
+  /**
+   * The kinds of token accepted from this issuer, each listed once. A header's `typ` is compared in any case and with or without a leading `application/`.
+   * When omitted, a header may name `JWT` or `at+jwt` or carry no `typ` at all, since most providers mark their access tokens as a plain `JWT` or not at all.
+   * When listed, a header must carry a `typ` and it must name one of the listed kinds: a token of another kind, or without `typ`, is refused as `token-type`.
+   * An issuer that marks its access tokens `at+jwt`, as RFC 9068 has it, is listed with `['at+jwt']`, which keeps its id tokens and its logout tokens out.
+   */
+  readonly types?: readonly TokenType[]
   /** Turns the verified claims of a token into who its caller is. */
   readonly mapClaims: ClaimMapper
 }
@@ -65,6 +80,8 @@ interface TrustedIssuer {
   readonly audience: string
   /** The algorithms accepted from this issuer. */
   readonly algorithms: readonly TokenAlgorithm[]
+  /** The kinds of token a header's `typ` must name, or `null` for an issuer that lists none, whose tokens may also carry no `typ`. */
+  readonly types: readonly TokenType[] | null
   /** The issuer's mapping. */
   readonly mapClaims: ClaimMapper
   /** The issuer's keys, fetched on first use. */
@@ -73,14 +90,14 @@ interface TrustedIssuer {
 
 // note: The names of the options and of the members of one issuer, which are all each object may hold.
 const OPTIONS: readonly string[] = freeze(['issuers', 'clockSkewMs', 'keySets'])
-const ISSUER_MEMBERS: readonly string[] = freeze(['issuer', 'audience', 'jwksUri', 'algorithms', 'mapClaims'])
+const ISSUER_MEMBERS: readonly string[] = freeze(['issuer', 'audience', 'jwksUri', 'algorithms', 'types', 'mapClaims'])
 
 // note: The two algorithms the tier verifies, which is what an issuer accepts when it lists none.
 const ALGORITHMS: readonly TokenAlgorithm[] = freeze(['RS256', 'ES256'])
 
 // note: The most characters of a bearer token, and the kinds of token a header's `typ` may name for one.
 const LONGEST_BEARER_TOKEN = 8192
-const BEARER_TYPES: readonly string[] = freeze(['jwt', 'at+jwt'])
+const BEARER_TYPES: readonly TokenType[] = freeze(['jwt', 'at+jwt'])
 
 // note: The bounds of the options.
 const MOST_ISSUERS = 16
@@ -94,14 +111,14 @@ const LONGEST_CLOCK_SKEW = 300000
  * @param entry - The entry as given.
  * @param index - Where the entry stands in the list.
  * @param earlier - The entries listed before it, as given.
- * @returns One line per problem: the issuer, the key set's address, a repeated issuer, the audience, the algorithms, the mapping, a member that is no option.
+ * @returns One line per problem: the issuer, the key set's address, a repeated issuer, the audience, the algorithms, the types, the mapping, a member that is no option.
  */
 function issuerProblems(entry: unknown, index: number, earlier: readonly unknown[]): string[] {
   const at = `issuers[${index}]`
   if (typeof entry !== 'object' || entry === null) {
     return [`"${at}" must be an object.`]
   }
-  const { issuer, jwksUri, audience, algorithms, mapClaims } = entry as Record<string, unknown>
+  const { issuer, jwksUri, audience, algorithms, types, mapClaims } = entry as Record<string, unknown>
   const repeated = earlier.some(
     (other) => typeof other === 'object' && other !== null && (other as Record<string, unknown>)['issuer'] === issuer
   )
@@ -119,6 +136,9 @@ function issuerProblems(entry: unknown, index: number, earlier: readonly unknown
     ...(algorithms === undefined || isDistinctListOf(algorithms, ALGORITHMS)
       ? []
       : [`"${at}.algorithms" must be a non-empty array of "RS256" and "ES256", each listed once.`]),
+    ...(types === undefined || isDistinctListOf(types, BEARER_TYPES)
+      ? []
+      : [`"${at}.types" must be a non-empty array of "jwt" and "at+jwt", each listed once.`]),
     ...(typeof mapClaims === 'function' ? [] : [`"${at}.mapClaims" must be a function.`]),
     ...unknownOptionProblems(entry as Record<string, unknown>, ISSUER_MEMBERS, at),
   ]
@@ -178,8 +198,10 @@ function refusedToken(code: string): TokenVerdict {
 
 /**
  * Builds a verifier of signed tokens (compact JWS, RS256 or ES256) from one or more issuers. It never discovers: each issuer's key set address is given.
- * A token is read, its `iss` must be one of the configured issuers exactly as written, its algorithm one that issuer accepts, and its signature must verify under the one key
- * of that issuer's key set its `kid` names. Only then are its claims believed: `exp`, `nbf` and `iat` within the clock tolerance, and `aud` equal to or holding the issuer's audience.
+ * A token is read, its `iss` must be one of the configured issuers exactly as written, its algorithm one that issuer accepts, its `typ` one of the kinds that issuer lists
+ * when it lists any, and its signature must verify under the one key of that issuer's key set its `kid` names.
+ * Only then are its claims believed: `exp`, `nbf` and `iat` within the clock tolerance, and `aud` equal to or holding the issuer's audience.
+ * Nothing else tells an access token from another signed token of the same issuer: an id token whose audience is the configured one verifies unless the issuer's `types` leave its kind out.
  * The issuer's own mapping then says who the caller is; `null` from it is a token whose caller this service does not know.
  * The first check that fails decides the code of the verdict, and nothing of the token is reported or annotated.
  * Key sets are fetched on first use and cached; an issuer that cannot be reached and has no usable keys is a rejection with 503, never a verdict.
@@ -207,6 +229,26 @@ function refusedToken(code: string): TokenVerdict {
  * const verdict = await verifier.verify(token, context)
  * // { ok: true, principal } with a credential of kind 'bearer', or { ok: false, code: 'token-expired' }
  * ```
+ *
+ * @example Accepting only the access tokens of an issuer that marks them
+ * ```typescript
+ * import { createTokenVerifier } from '@hyperfrontend/server/identity'
+ *
+ * const verifier = createTokenVerifier({
+ *   issuers: [
+ *     {
+ *       issuer: 'https://issuer.example',
+ *       audience: 'https://reports.example',
+ *       jwksUri: 'https://issuer.example/.well-known/jwks.json',
+ *       types: ['at+jwt'],
+ *       mapClaims: (claims) =>
+ *         typeof claims['sub'] === 'string' ? { subject: claims['sub'], tenant: 'acme', roles: ['reader'], scopes: null } : null,
+ *     },
+ *   ],
+ * })
+ * await verifier.verify(idToken, context)
+ * // { ok: false, code: 'token-type' }: its header says JWT, or names no type, where an access token of this issuer says at+jwt
+ * ```
  */
 export function createTokenVerifier(options: TokenVerifierOptions, deps?: IdentityDeps): TokenVerifier {
   const clock = deps?.clock ?? systemClock
@@ -219,6 +261,7 @@ export function createTokenVerifier(options: TokenVerifierOptions, deps?: Identi
       {
         audience: entry.audience,
         algorithms: freeze([...(entry.algorithms ?? ALGORITHMS)]),
+        types: entry.types === undefined ? null : freeze([...entry.types]),
         mapClaims: entry.mapClaims,
         keys: keySource({ url: entry.jwksUri, options: resolveDocumentOptions(options.keySets), http, clock }),
       },
@@ -238,6 +281,9 @@ export function createTokenVerifier(options: TokenVerifierOptions, deps?: Identi
       }
       if (!trusted.algorithms.includes(jws.algorithm)) {
         return refusedToken('token-algorithm')
+      }
+      if (trusted.types !== null && !isAcceptedType(jws.type, trusted.types)) {
+        return refusedToken('token-type')
       }
       const code =
         (await signatureRefusal(trusted.keys, jws, context)) ??

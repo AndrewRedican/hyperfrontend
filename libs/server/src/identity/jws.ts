@@ -11,6 +11,8 @@ export interface ReadJws {
   readonly algorithm: TokenAlgorithm
   /** The header's `kid`, or `undefined` for a token that names no key. */
   readonly kid: string | undefined
+  /** The kind of token the header's `typ` names, in lower case and without a leading `application/`, or `null` for a header without `typ`. */
+  readonly type: string | null
   /** The payload, deeply frozen. Nothing in it is trusted until the signature has verified. */
   readonly claims: Readonly<Record<string, unknown>>
   /** The header and the payload segments joined by a dot, exactly as sent: the text the signature covers. */
@@ -49,18 +51,35 @@ function refused(code: string): RefusedJws {
 }
 
 /**
- * Tells whether a header's `typ` names one of the kinds of token a caller accepts.
+ * Reads the kind of token a header's `typ` names, in the one spelling kinds are compared in.
  *
  * @param typ - The header's member as parsed.
- * @param types - The accepted kinds, in lower case and without the media prefix.
- * @returns `true` for a string that, in lower case and without a leading `application/`, is one of the kinds.
+ * @returns The member in lower case and without a leading `application/`, or `null` for a member that is no string, a header without one included.
  */
-function isAcceptedType(typ: unknown, types: readonly string[]): boolean {
+function typeOf(typ: unknown): string | null {
   if (typeof typ !== 'string') {
-    return false
+    return null
   }
   const name = typ.toLowerCase()
-  return types.includes(name.startsWith(MEDIA_PREFIX) ? name.slice(MEDIA_PREFIX.length) : name)
+  return name.startsWith(MEDIA_PREFIX) ? name.slice(MEDIA_PREFIX.length) : name
+}
+
+/**
+ * Tells whether the kind of token a header names is one of the kinds a caller accepts.
+ *
+ * @param type - The kind as a read token carries it: in lower case and without the media prefix, or `null` for a header that names none.
+ * @param types - The accepted kinds, in lower case and without the media prefix.
+ * @returns `true` for a kind that is listed; `false` for another kind and for none.
+ *
+ * @example Holding a token that was read to the kinds its issuer lists
+ * ```typescript
+ * const jws = readJws(credentials, 8192, ['jwt', 'at+jwt'])
+ * if (jws.ok === false) return { ok: false, code: jws.code }
+ * isAcceptedType(jws.type, ['at+jwt']) // true for a header of typ "at+JWT" or "application/at+jwt"; false for "JWT" and for a header without typ
+ * ```
+ */
+export function isAcceptedType(type: string | null, types: readonly string[]): boolean {
+  return type !== null && types.includes(type)
 }
 
 /**
@@ -101,13 +120,13 @@ function frozenClaims(claims: Record<string, unknown> | null): Record<string, un
  * @param token - The value offered as a token, which no compiler need have seen.
  * @param limit - The most characters accepted: 8192 for a bearer token, 32768 for an id token.
  * @param types - The kinds of token accepted in a header's `typ`, in lower case: `jwt` and `at+jwt` for a bearer token, `jwt` for an id token.
- * @returns The algorithm, the key id, the frozen payload, the signing input and the signature, or the failure code.
+ * @returns The algorithm, the key id, the type, the frozen payload, the signing input and the signature, or the failure code.
  *
  * @example Reading a bearer token before its key is looked up
  * ```typescript
  * const jws = readJws(credentials, 8192, ['jwt', 'at+jwt'])
  * if (jws.ok === false) return { ok: false, code: jws.code }
- * // jws.algorithm is 'RS256' or 'ES256'; jws.claims['iss'] picks the issuer whose keys are asked for jws.kid
+ * // jws.algorithm is 'RS256' or 'ES256'; jws.type is 'jwt', 'at+jwt' or null; jws.claims['iss'] picks the issuer whose keys are asked for jws.kid
  * ```
  *
  * @example Refusing a token that asks for no signature
@@ -137,7 +156,8 @@ export function readJws(token: unknown, limit: number, types: readonly string[])
   if (algorithm !== 'RS256' && algorithm !== 'ES256') {
     return refused('token-algorithm')
   }
-  if (header['typ'] !== undefined && !isAcceptedType(header['typ'], types)) {
+  const type = typeOf(header['typ'])
+  if (header['typ'] !== undefined && !isAcceptedType(type, types)) {
     return refused('token-type')
   }
   if (!hasSignatureLength(algorithm, tail)) {
@@ -150,6 +170,7 @@ export function readJws(token: unknown, limit: number, types: readonly string[])
         ok: true,
         algorithm,
         kid: header['kid'] as string | undefined,
+        type,
         claims,
         signingInput: token.slice(0, token.lastIndexOf('.')),
         signature: tail,

@@ -1,7 +1,7 @@
 import type { ReadJws } from './jws'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { segment } from './__test-utils__/tokens'
-import { readJws } from './jws'
+import { isAcceptedType, readJws } from './jws'
 
 const BEARER_TYPES = ['jwt', 'at+jwt']
 const ID_TOKEN_TYPES = ['jwt']
@@ -66,12 +66,13 @@ const bearerCode = (token: unknown): string | null => {
 }
 
 describe('readJws', () => {
-  it('reads the algorithm, the key id, the payload, the signing input and the signature of a sound token', () => {
+  it('reads the algorithm, the key id, the type, the payload, the signing input and the signature of a sound token', () => {
     const token = compact({ alg: 'ES256', kid: 'a1', typ: 'JWT' }, { iss: 'https://issuer.example', sub: 'u-1' })
     expect(readJws(token, 8192, BEARER_TYPES)).toEqual({
       ok: true,
       algorithm: 'ES256',
       kid: 'a1',
+      type: 'jwt',
       claims: { iss: 'https://issuer.example', sub: 'u-1' },
       signingInput: token.slice(0, token.lastIndexOf('.')),
       signature: Buffer.alloc(64, 0xa5),
@@ -234,6 +235,22 @@ describe('readJws', () => {
     it('judges the algorithm before the type', () => {
       expect(bearerCode(compact({ alg: 'none', typ: 'id+jwt' }))).toBe('token-algorithm')
     })
+
+    for (const [typ, type] of [
+      ['JWT', 'jwt'],
+      ['jwt', 'jwt'],
+      ['AT+JWT', 'at+jwt'],
+      ['application/jwt', 'jwt'],
+      ['Application/AT+jwt', 'at+jwt'],
+    ] as const) {
+      it(`carries the type ${typ} as ${type}`, () => {
+        expect((readJws(compact({ alg: 'ES256', typ }), 8192, BEARER_TYPES) as ReadJws).type).toBe(type)
+      })
+    }
+
+    it('carries null as the type of a header without one', () => {
+      expect((readJws(compact({ alg: 'ES256' }), 8192, BEARER_TYPES) as ReadJws).type).toBeNull()
+    })
   })
 
   describe('the length of the signature', () => {
@@ -301,5 +318,23 @@ describe('readJws', () => {
 
   it('freezes a refusal', () => {
     expect(Object.isFrozen(readJws('', 8192, BEARER_TYPES))).toBe(true)
+  })
+})
+
+describe('isAcceptedType', () => {
+  it('accepts a type that is listed', () => {
+    expect(isAcceptedType('at+jwt', BEARER_TYPES)).toBe(true)
+  })
+
+  it('refuses a type that is not listed', () => {
+    expect(isAcceptedType('at+jwt', ID_TOKEN_TYPES)).toBe(false)
+  })
+
+  it('refuses the type of a header without one', () => {
+    expect(isAcceptedType(null, BEARER_TYPES)).toBe(false)
+  })
+
+  it('compares the type as given, since a read token carries it in the one spelling', () => {
+    expect(isAcceptedType('JWT', BEARER_TYPES)).toBe(false)
   })
 })
