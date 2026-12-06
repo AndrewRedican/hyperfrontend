@@ -44,7 +44,7 @@
             },
             "platform": {
               "type": "string",
-              "enum": ["github", "gitlab", "bitbucket", "azure-devops", "custom", "unknown"],
+              "enum": ["github", "gitlab", "bitbucket", "azure-devops", "forgejo", "forge", "custom", "unknown"],
               "description": "Git platform (for explicit mode)"
             },
             "baseUrl": {
