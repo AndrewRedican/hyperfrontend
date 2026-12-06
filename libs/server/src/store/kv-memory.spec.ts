@@ -85,6 +85,27 @@ describe('memoryKeyValueStore', () => {
     expect(await codeOf(store.compareAndSet('acme', 'third', null, bytesOf('value')))).toBe('store-full')
   })
 
+  it('at maxEntries, a write of a new key succeeds once the earliest expiry a purge left has passed', async () => {
+    const clock = handClock()
+    const store = memoryKeyValueStore({ maxEntries: 2 }, { now: clock.now })
+    await store.set('acme', 'brief', bytesOf('value'), { ttlMs: 10 })
+    await store.set('acme', 'longer', bytesOf('value'), { ttlMs: 20 })
+    clock.shift(10)
+    await store.set('acme', 'kept', bytesOf('value'))
+    clock.shift(10)
+    expect(await codeOf(store.set('acme', 'new', bytesOf('value')))).toBe('resolved')
+  })
+
+  it('at maxEntries, a write of a new key succeeds once an entry rewritten with a lifetime has expired', async () => {
+    const clock = handClock()
+    const store = memoryKeyValueStore({ maxEntries: 2 }, { now: clock.now })
+    await store.set('acme', 'first', bytesOf('value'))
+    await store.set('acme', 'second', bytesOf('value'), { ttlMs: 5000 })
+    await store.set('acme', 'first', bytesOf('value'), { ttlMs: 10 })
+    clock.shift(10)
+    expect(await codeOf(store.set('acme', 'new', bytesOf('value')))).toBe('resolved')
+  })
+
   it('ME-4 at maxEntries, a write that replaces an entry succeeds', async () => {
     const store = memoryKeyValueStore({ maxEntries: 2 }, { now: handClock().now })
     await store.set('acme', 'first', bytesOf('value'))

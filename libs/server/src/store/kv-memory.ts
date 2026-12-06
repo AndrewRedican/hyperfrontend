@@ -1,8 +1,10 @@
 import type { KeyValueEntry, KeyValueMemoryOptions, KeyValueStore, KeyValueWriteOptions, StoreDeps } from './contract'
+import type { ExpiryHeap, ExpiryNode } from './expiry-heap'
 import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { refuse } from './built-in-support'
+import { expiryHeap } from './expiry-heap'
 import { copyBytes, equalBytes, integerOptionProblem, keyProblem, refuseOptions, tenantProblem, ttlProblem, valueProblem } from './rules'
 import { storeError } from './store-error'
 
@@ -16,10 +18,15 @@ interface Held {
   readonly expiresAt: number | null
 }
 
+// note: Every write with a lifetime adds an expiry, and one of an entry since rewritten or removed stays until its instant.
+// note: Past twice the entries held and this many more, the expiries are built again from the entries, at a cost each write that added one has paid a share of.
+const SPARE_EXPIRIES = 64
+
 /**
  * Builds a key-value store in the memory of this process. It holds no timer and nothing to close.
  * Expired entries are purged on a write, at most once per `sweepEveryMs` of its clock; an entry that expired reads as absent whether or not a purge has run.
  * A write that would add an entry while the store holds `maxEntries` first purges what has expired, and rejects with `store-full` when the store is still at its bound.
+ * The store keeps its expiries in order of time, so a purge costs by the entries it removes and a write refused at the bound costs no pass over the store.
  *
  * @param options - The bounds of the store; each one left out takes its default.
  * @param deps - The clock, which is `Date.now` when left out.
@@ -53,7 +60,31 @@ export function memoryKeyValueStore(options: KeyValueMemoryOptions = {}, deps: S
     integerOptionProblem('maxEntries', maxEntries, 1, 10000000),
     integerOptionProblem('sweepEveryMs', sweepEveryMs, 1000, 86400000),
   ])
-  const now = deps.now ?? dateNow
+  return keyValueMemory({ maxValueBytes, maxEntries, sweepEveryMs }, deps.now ?? dateNow, expiryHeap())
+}
+
+/**
+ * Builds the key-value store in memory from bounds already checked, on a clock and on the heap its expiries are kept in.
+ * Every entry with a lifetime has an expiry in the heap at its instant. An expiry whose entry was rewritten with another lifetime, or removed, stays behind:
+ * it is told apart when its instant comes, by an entry that is gone or expires at another instant, and is thrown away. So a purge takes out of the heap
+ * what has fallen due and nothing else, and never passes over the entries.
+ *
+ * @param bounds - The three bounds of the store, each inside its range.
+ * @param now - Reads the store's clock, in milliseconds.
+ * @param expiries - The heap of expiries, empty and the store's alone.
+ * @returns The store, frozen.
+ *
+ * @example A store whose expiries a spec can count
+ * ```typescript
+ * const expiries = expiryHeap()
+ * const store = keyValueMemory({ maxValueBytes: 262144, maxEntries: 100000, sweepEveryMs: 60000 }, Date.now, expiries)
+ * await store.set('acme', 'code/41c2', new TextEncoder().encode('sealed'), { ttlMs: 60000 })
+ * await store.set('acme', 'settings', new TextEncoder().encode('{}'))
+ * expiries.size() // 1: an entry without a lifetime has no expiry
+ * ```
+ */
+export function keyValueMemory(bounds: Required<KeyValueMemoryOptions>, now: () => number, expiries: ExpiryHeap): KeyValueStore {
+  const { maxValueBytes, maxEntries, sweepEveryMs } = bounds
   // why: keyed by tenant first, so a tenant and a key are never joined into one string that two pairs could share
   const tenants = createMap<string, Map<string, Held>>()
   let count = 0
@@ -72,13 +103,25 @@ export function memoryKeyValueStore(options: KeyValueMemoryOptions = {}, deps: S
   }
   const purge = (): void => {
     sweptAt = now()
-    for (const [tenant, keys] of [...tenants]) {
-      for (const [key, held] of [...keys]) {
-        if (held.expiresAt !== null && held.expiresAt <= sweptAt) {
-          drop(tenant, keys, key)
+    for (let due = expiries.peek(); due !== undefined && due.at <= sweptAt; due = expiries.peek()) {
+      expiries.pop()
+      const keys = tenants.get(due.tenant)
+      // why: only an entry that expires at this very instant is the one the expiry was added for, or one that has expired all the same
+      if (keys !== undefined && keys.get(due.key)?.expiresAt === due.at) {
+        drop(due.tenant, keys, due.key)
+      }
+    }
+  }
+  const lifetimes = (): ExpiryNode[] => {
+    const nodes: ExpiryNode[] = []
+    for (const [tenant, keys] of tenants) {
+      for (const [key, { expiresAt }] of keys) {
+        if (expiresAt !== null) {
+          nodes.push({ at: expiresAt, tenant, key })
         }
       }
     }
+    return nodes
   }
   const write = (tenant: string, key: string, value: Uint8Array, ttlMs: number | undefined): void => {
     if (now() - sweptAt >= sweepEveryMs) {
@@ -96,8 +139,15 @@ export function memoryKeyValueStore(options: KeyValueMemoryOptions = {}, deps: S
     }
     const keys = tenants.get(tenant) ?? createMap<string, Held>()
     const createdAt = now()
-    keys.set(key, { value: copyBytes(value), createdAt, expiresAt: ttlMs === undefined ? null : createdAt + ttlMs })
+    const expiresAt = ttlMs === undefined ? null : createdAt + ttlMs
+    keys.set(key, { value: copyBytes(value), createdAt, expiresAt })
     tenants.set(tenant, keys)
+    if (expiresAt !== null) {
+      expiries.push({ at: expiresAt, tenant, key })
+      if (expiries.size() > 2 * count + SPARE_EXPIRIES) {
+        expiries.rebuild(lifetimes())
+      }
+    }
   }
   const remove = (tenant: string, key: string): void => drop(tenant, tenants.get(tenant) as Map<string, Held>, key)
   const entryOf = (tenant: string, key: string, held: Held): KeyValueEntry =>
