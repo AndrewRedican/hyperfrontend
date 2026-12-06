@@ -250,6 +250,14 @@ describe('three authenticators and an origin check in front of one handler', () 
     expect((await sent('GET', ['session'])).response.status).toBe(200)
   })
 
+  it.each([
+    ['session', 'GET'],
+    ['bearer', 'POST'],
+    ['key', 'POST'],
+  ] as const)('marks the answer to a %s as private, since the handler says nothing about caching', async (credential, method) => {
+    expect((await sent(method, [credential])).response.headers['Cache-Control']).toBe('private')
+  })
+
   it('prefers the explicit credential to the cookie beside it, so the origin check does not apply', async () => {
     expect(told(await sent('POST', ['session', 'key']))).toEqual([
       200,
@@ -464,6 +472,10 @@ describe("Forge's pushers, visitors and settings", () => {
   }
   const git = { authorization: `Basic ${Buffer.from(`x:${GIT_TOKEN}`).toString('base64')}` }
 
+  it('marks what git fetched with a registry token as private', async () => {
+    expect((await sent('GET', '/acme/site.git/info/refs', git)).response.headers['Cache-Control']).toBe('private')
+  })
+
   it('lets git fetch with a registry token, as the person who made it', async () => {
     expect(told(await sent('GET', '/acme/site.git/info/refs', git))).toEqual([
       200,
@@ -574,6 +586,14 @@ describe('an optional step in front of a router', () => {
     expect(told(await sent('/open', CI_KEY))).toEqual([200, null, { caller: 'ci' }])
   })
 
+  it('says nothing about caching on the answer of a public route to nobody', async () => {
+    expect((await sent('/open')).response.headers).toEqual({ 'Content-Type': 'application/json; charset=utf-8' })
+  })
+
+  it('marks the answer of a public route to a caller as private', async () => {
+    expect((await sent('/open', CI_KEY)).response.headers['Cache-Control']).toBe('private')
+  })
+
   it('refuses nobody on a route that needs a caller and says so in return position', async () => {
     expect(told(await sent('/closed'))).toEqual([401, 'unauthenticated', 'Unauthorized'])
   })
@@ -631,6 +651,10 @@ describe('a gateway that signs and a private service that reads', () => {
 
   it('logs the forwarded caller under the authenticator`s name', async () => {
     expect((await forwarded()).context.annotations).toEqual([['auth', 'forwarded']])
+  })
+
+  it('marks the answer of the private service to the forwarded caller as private', async () => {
+    expect((await forwarded()).response.headers['Cache-Control']).toBe('private')
   })
 
   it.each([

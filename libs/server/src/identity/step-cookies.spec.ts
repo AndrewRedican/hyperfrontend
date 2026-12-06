@@ -1,21 +1,22 @@
 import type { ServeHeaderRule } from '../policy/serve-types'
 import type { ServiceResponse } from '../service/contract'
-import type { Driven, Terminal } from './__test-utils__/steps'
+import type { AnyStep, Driven, Terminal } from './__test-utils__/steps'
 import type { Sessions } from './types'
 import { Readable } from 'node:stream'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { handClock } from '../service/__test-utils__/hand-clock'
 import { headerRules } from '../service/header-rules'
+import { httpError } from '../service/http-error'
 import { guard } from '../service/pipeline'
 import { route, router } from '../service/router'
-import { scripted } from './__test-utils__/authenticators'
+import { callerOf, scripted } from './__test-utils__/authenticators'
 import { recordingContext, requestFor } from './__test-utils__/requests'
 import { ringOf } from './__test-utils__/rings'
 import { drive, wire } from './__test-utils__/steps'
 import { optionalIdentity, requireIdentity } from './identity-step'
 import { sessionCookie } from './session-cookie'
 import { createSessions } from './sessions'
-import { unstoredHeaders, withStepCookies } from './step-cookies'
+import { unstoredHeaders, withPrivateDefault, withStepCookies } from './step-cookies'
 
 /** A service with one route behind a session, under a rule that caches everything for a year. */
 interface CachedService {
@@ -180,6 +181,137 @@ describe('withStepCookies', () => {
   })
 })
 
+describe('withPrivateDefault', () => {
+  it('gives a response without a Cache-Control the value private, after its other headers', () => {
+    expect(withPrivateDefault(answer({ 'Content-Type': 'text/html', ETag: '"v1"' })).headers).toEqual({
+      'Content-Type': 'text/html',
+      ETag: '"v1"',
+      'Cache-Control': 'private',
+    })
+  })
+
+  it('gives a response without any header the value private', () => {
+    expect(withPrivateDefault(answer()).headers).toEqual({ 'Cache-Control': 'private' })
+  })
+
+  it.each([
+    ['Cache-Control', 'public, max-age=60'],
+    ['cache-control', 'public, max-age=60'],
+    ['CACHE-CONTROL', 'max-age=600'],
+    ['Cache-Control', 'no-store'],
+    ['cache-control', 'no-cache'],
+    ['Cache-Control', 'private, max-age=60'],
+    ['Cache-Control', ''],
+  ])('returns the response itself when it carries %s: %s', (name, value) => {
+    const response = answer({ [name]: value, 'Content-Type': 'text/html' })
+    expect(withPrivateDefault(response)).toBe(response)
+  })
+
+  it('does not take another header that gives a lifetime for a Cache-Control', () => {
+    expect(withPrivateDefault(answer({ 'CDN-Cache-Control': 'max-age=60', Expires: '0' })).headers).toEqual({
+      'CDN-Cache-Control': 'max-age=60',
+      Expires: '0',
+      'Cache-Control': 'private',
+    })
+  })
+
+  it('leaves the response it was handed as it was', () => {
+    const response = answer({ 'Content-Type': 'text/html' })
+    withPrivateDefault(response)
+    expect(response.headers).toEqual({ 'Content-Type': 'text/html' })
+  })
+
+  it('leaves the status, the cookies and the body alone', () => {
+    const response = answer({}, ['theme=dark'])
+    const marked = withPrivateDefault(response)
+    expect([marked.status, marked.cookies, marked.body]).toEqual([200, ['theme=dark'], response.body])
+  })
+
+  it('keeps the stream body of a response it marks', () => {
+    const body = Readable.from(['page'])
+    const marked = withPrivateDefault({ status: 200, headers: {}, body })
+    body.destroy()
+    expect(marked.body).toBe(body)
+  })
+
+  it('keeps a header named like the prototype accessor as an entry of its own', () => {
+    const headers = JSON.parse('{"__proto__":"x"}') as Record<string, string>
+    expect(Object.keys(withPrivateDefault(answer(headers)).headers)).toEqual(['__proto__', 'Cache-Control'])
+  })
+})
+
+describe('an identity step and a response that says nothing about caching', () => {
+  /**
+   * Builds a step of either form over one scripted authenticator whose reading identifies a caller with a credential of a kind.
+   *
+   * @param kind - The kind of the caller's credential; a session is read by an ambient authenticator, as a step requires.
+   * @param build - The function that builds the step.
+   * @returns The step.
+   */
+  const identifying = (kind: string, build: typeof requireIdentity | typeof optionalIdentity = requireIdentity): AnyStep =>
+    build([scripted(kind, { ambient: kind === 'session', reading: { outcome: 'identified', principal: callerOf(kind) } })], {
+      challenge: null,
+    }).step as AnyStep
+
+  for (const kind of ['session', 'bearer', 'key', 'token', 'forwarded']) {
+    it(`marks the answer to a caller identified by a credential of kind ${kind} as private`, async () => {
+      const { response } = await drive([identifying(kind)], requestFor('GET', '/me'), () => answer({ 'Content-Type': 'text/html' }))
+      expect(response.headers).toEqual({ 'Content-Type': 'text/html', 'Cache-Control': 'private' })
+    })
+  }
+
+  it('marks the answer to a caller behind the optional form of the step as private', async () => {
+    const { response } = await drive([identifying('key', optionalIdentity)], requestFor('GET', '/me'), () => answer())
+    expect(response.headers).toEqual({ 'Cache-Control': 'private' })
+  })
+
+  it('returns the very response of the handler to nobody behind the optional form of the step', async () => {
+    const response = answer({ 'Content-Type': 'text/html' })
+    const step = optionalIdentity([scripted('key', { claims: false })], { challenge: null })
+    expect((await drive([step.step], requestFor('GET', '/me'), () => response)).response).toBe(response)
+  })
+
+  it.each([
+    ['Cache-Control', 'public, max-age=60'],
+    ['cache-control', 'public, max-age=60'],
+    ['CACHE-CONTROL', 'no-store'],
+    ['cache-control', 'private, no-store'],
+  ])('returns the very response of the handler to a caller when it carries %s: %s', async (name, value) => {
+    const response = answer({ [name]: value })
+    expect((await drive([identifying('bearer')], requestFor('GET', '/me'), () => response)).response).toBe(response)
+  })
+
+  it('marks an answer of any status, such as a 404 the handler returned', async () => {
+    const { response } = await drive([identifying('key')], requestFor('GET', '/me'), () => ({ status: 404, headers: {}, body: null }))
+    expect([response.status, response.headers]).toEqual([404, { 'Cache-Control': 'private' }])
+  })
+
+  it('leaves the lifetime a header rule inside the step gave the answer to a caller', async () => {
+    const { response } = await drive([identifying('key'), headerRules([YEAR])], requestFor('GET', '/me'), () => answer())
+    expect(response.headers['Cache-Control']).toBe('public, max-age=31536000, immutable')
+  })
+
+  it('leaves a response it adds a cookie to at exactly no-store', async () => {
+    const { response } = await drive([rotating().step], requestFor('GET', '/tree'), () => answer({ 'Content-Type': 'text/html' }))
+    expect(response.headers).toEqual({ 'Content-Type': 'text/html', 'Cache-Control': 'no-store' })
+  })
+
+  it('leaves a failure the handler threw to the boundary, which answers no-store', async () => {
+    const { response } = await drive([identifying('key')], requestFor('GET', '/me'), () => {
+      throw httpError(403, 'forbidden')
+    })
+    expect(response.headers).toEqual({ 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' })
+  })
+
+  it('leaves the refusal of a request without a credential at no-store', async () => {
+    const step = requireIdentity([scripted('key', { claims: false })], { challenge: null })
+    expect((await drive([step.step], requestFor('GET', '/me'))).response.headers).toEqual({
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'no-store',
+    })
+  })
+})
+
 describe('an identity step and the cookies of its readings', () => {
   it('sends the cookies of a refused reading on the refusal', async () => {
     const reading = { outcome: 'refused', status: 401, code: 'session-revoked', cookies: [CLEARED] }
@@ -265,6 +397,22 @@ describe('an identity step, a real session and a handler that sets the same cook
 describe('an identity step inside the header rules of the kernel', () => {
   it('lets the rule cache the page for a year when the request carries no session', async () => {
     const { response } = await (await cachedService()).ask()
+    expect(response.headers['Cache-Control']).toBe('public, max-age=31536000, immutable')
+  })
+
+  it('keeps the page of a signed-in visitor private under the rule, with none of its lifetimes and its other header on it', async () => {
+    const service = await cachedService()
+    const fresh = await service.sessions.issue(WHO, recordingContext())
+    const { response } = await service.ask({ cookie: (fresh.cookies[0] as string).split(';', 1)[0] as string })
+    expect(response.headers).toEqual({ 'Content-Type': 'text/html', 'Cache-Control': 'private', 'X-Content-Type-Options': 'nosniff' })
+  })
+
+  it('lets the rule cache a page for a signed-in visitor when the handler says it is public', async () => {
+    const service = await cachedService()
+    const fresh = await service.sessions.issue(WHO, recordingContext())
+    const { response } = await service.ask({ cookie: (fresh.cookies[0] as string).split(';', 1)[0] as string }, () =>
+      answer({ 'Cache-Control': 'public' })
+    )
     expect(response.headers['Cache-Control']).toBe('public, max-age=31536000, immutable')
   })
 
