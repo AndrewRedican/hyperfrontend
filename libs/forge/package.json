@@ -1,0 +1,45 @@
+{
+  "name": "@hyperfrontend/forge",
+  "version": "0.0.0",
+  "description": "One interface to Git hosts: the addresses they serve and a contract for each thing they do, so tooling depends on no single provider.",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@hyperfrontend/immutable-api-utils": "1.0.6"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./address": "./src/address/index.js",
+    "./hosts": "./src/hosts/index.js",
+    "./runs": "./src/runs/index.js",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=8.0.0"
+  },
+  "keywords": [
+    "forge",
+    "git-host",
+    "repository-url",
+    "git-remote",
+    "github",
+    "gitlab",
+    "forgejo",
+    "codeberg",
+    "bitbucket",
+    "azure-devops",
+    "pull-request",
+    "merge-request",
+    "ci",
+    "pipeline",
+    "hyperfrontend",
+    "typescript",
+    "isomorphic"
+  ],
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/AndrewRedican"
+  }
+}

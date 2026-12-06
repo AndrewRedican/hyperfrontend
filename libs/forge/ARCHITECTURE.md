@@ -1,0 +1,243 @@
+# Architecture
+
+How [`@hyperfrontend/forge`](https://www.hyperfrontend.dev/docs/libraries/forge/) keeps code from naming a repository host. Everything a tool asks of a host is cut into capabilities: the addresses of a repository's pages, change requests, the machine that runs a pipeline, the state of a run, releases. Each capability is one small contract, and a host that lacks one says so with a reason instead of a stand-in. The package holds the contracts, the one error they reject with, the address scheme of six hosts, and the documents of a run-state service. Code that speaks to a host's API implements a contract; it is called an adapter here, and none is in this package. For installation and a first example, see the [README](./README.md).
+
+## System Overview
+
+```mermaid
+---
+config:
+  theme: base
+  themeVariables:
+    fontSize: 12px
+---
+flowchart LR
+    subgraph Contracts["contract tier (no Node.js built-in, no network)"]
+        Root["root entry<br/><i>capability rule, the error, change requests, CI host, releases</i>"]
+        Address["/address<br/><i>remote parser, the scheme contract, addresses from formatters</i>"]
+        Runs["/runs<br/><i>run model, status, records and sink contracts, document checks, bounds, paths</i>"]
+        Hosts["/hosts<br/><i>the known hosts: detection, repository of a remote or a page, addresses</i>"]
+        Schemes["one address scheme per host<br/><i>github, gitlab, forgejo, bitbucket, azure-devops, forge</i>"]
+        Hosts -->|"registers"| Schemes
+        Hosts -->|"parses remotes with"| Address
+        Schemes -->|"implement the contract of"| Address
+    end
+    Adapter["an adapter<br/><i>speaks to one host's API</i>"] -->|"implements"| Root
+    Adapter -->|"implements"| Runs
+    Adapter -->|"writes addresses with"| Address
+    Composition["composition root<br/><i>the one place that names a host</i>"] -->|"asks one factory per capability"| Adapter
+    Consumer["consumer<br/><i>a tool, a pipeline, a site</i>"] -->|"types and checks"| Contracts
+    Composition -->|"hands capabilities to"| Consumer
+```
+
+The package has four entries, and none re-exports another:
+
+| Entry                                                                     | Holds                                                                                                                                                                 | Imports of the package                                                                                    |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| root                                                                      | The capability rule, the error every call rejects with, and the contract types of change requests, a CI host and releases                                             | None                                                                                                      |
+| [`/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/) | The model of a repository's address, the parser of a Git remote, the contract a host's address scheme meets, and addresses built from a caller's own formatters       | None                                                                                                      |
+| [`/hosts`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/)     | The address scheme of every host the package knows, and the functions that find a host by its name, read a repository from a remote or a page and write its addresses | [`/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/), and each host's address scheme |
+| [`/runs`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/)       | The run model, the contracts that write, read and show a run's state, and the documents of a run-state service with their checks, bounds and paths                    | None                                                                                                      |
+
+Every entry runs wherever JavaScript does: none imports a Node.js built-in, opens a connection or reads a clock. Outside the package they depend on one package of the same workspace, a set of copies of the language's built-ins taken before any other code could replace them, and a published build carries those copies inside it.
+
+## Design Principles
+
+### 1. One contract per capability, composed per capability
+
+No type in the package is "the host". A tool that needs change requests takes [`ChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ChangeRequests); one that writes run state takes [`RunStatus`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-RunStatus). A composition root asks one factory per capability, and the factories need not belong to the same host: addresses can come from one host and change requests from another, and only the root changes when one of them moves.
+
+```typescript
+// ✅ a consumer takes the one capability it uses
+import type { ChangeRequests } from '@hyperfrontend/forge'
+
+export async function labelsOf(changeRequests: ChangeRequests, id: string): Promise<readonly string[]> {
+  return (await changeRequests.get(id))?.labels ?? []
+}
+```
+
+```typescript
+// ❌ a consumer that takes a whole provider can never be given two
+interface Provider {
+  changeRequests: unknown
+  releases: unknown
+  runs: unknown
+}
+
+export declare function labelsOf(provider: Provider, id: string): Promise<readonly string[]>
+```
+
+### 2. A capability a host lacks is null with a reason, never a stub
+
+A factory answers a [`Capability`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Capability): the real thing, or `null` and one sentence a composition root prints once. A consumer that holds a value holds something that works. Inside a capability that is present, a member some host cannot do is typed as nullable in the contract, and its documentation says what `null` means to the caller.
+
+```typescript
+// ✅ the absence is in the answer, and the consumer decides what it costs
+import type { Capability, Releases } from '@hyperfrontend/forge'
+import { absent } from '@hyperfrontend/forge'
+
+export function releases(): Capability<Releases> {
+  return absent('This host has no release pages.')
+}
+```
+
+```typescript
+// ❌ a stand-in that resolves as if it had worked hides the gap from every caller
+import type { Releases } from '@hyperfrontend/forge'
+
+export const releases: Releases = {
+  find: async () => null,
+  create: async (release) => ({ tag: release.tag, url: '' }),
+  attach: null,
+}
+```
+
+### 3. Not there resolves null; a failed call rejects with one kind of error
+
+Every asynchronous member resolves `null` for a thing that does not exist, and rejects for everything else with an error [`isForgeError`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-isForgeError) recognises. The error is recognised by a mark under a registered symbol, not by a class: a published build of a consumer carries its own copy of this package, and `instanceof` across two copies is false.
+
+```typescript
+// ✅ three kinds a caller can act on, whatever host answered
+import { forgeError } from '@hyperfrontend/forge'
+
+export function failureOf(status: number): Error {
+  const detail = `${status}`
+  if (status === 429) {
+    return forgeError('limited', 'The host asked to wait.', {
+      retryAfterMs: 60000,
+      detail,
+    })
+  }
+  const kind = status >= 500 ? 'unavailable' : 'refused'
+  return forgeError(kind, 'The host did not accept the call.', { detail })
+}
+```
+
+### 4. No host's word in a contract
+
+The contracts say change request, run, attempt, leg, phase and outcome. An id is text, a repository is an origin and a path, and no contract carries a limit of one host: an adapter shortens what its host cannot hold. A point in history carries its kind ([`Revision`](https://www.hyperfrontend.dev/docs/libraries/forge/address/#api-Revision)), because some hosts write a branch, a tag and a commit into an address differently.
+
+### 5. An address a host has no page for is a null answer
+
+Every member of [`WebAddresses`](https://www.hyperfrontend.dev/docs/libraries/forge/address/#api-WebAddresses) answers `string | null`. A scheme writes the addresses somebody has confirmed and answers `null` for the rest, the address a repository is cloned from included, so a caller never links to a page that may not exist.
+
+### 6. The tiers import in one direction
+
+| From                                                                      | May import                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/) | Nothing of the package                                                                                                                                                                                                                                                             |
+| root entry                                                                | Nothing of the package                                                                                                                                                                                                                                                             |
+| [`/runs`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/)       | Nothing of the package; a spec holds the one union it repeats equal to the root's                                                                                                                                                                                                  |
+| A host's address scheme                                                   | [`/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/)                                                                                                                                                                                                          |
+| [`/hosts`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/)     | [`/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/), and each host's address scheme. Nothing else of a host                                                                                                                                                  |
+| An adapter                                                                | The root entry, [`/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/), [`/runs`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/) and its own code. Never another host's, never [`/hosts`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/) |
+
+[`/hosts`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/) is the only entry that names a host, because it is the list of them. A consumer imports the contract tier anywhere and an adapter only at its composition root.
+
+## Module Composition
+
+| Module                             | Responsibility                                                                                          |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Capability rule                    | The answer of a factory: present with a value, or absent with a reason                                  |
+| Error                              | The error a call rejects with, and the predicate that recognises one built by any copy of the package   |
+| Change requests, CI host, releases | The contract types of three capabilities, one module each                                               |
+| Address types                      | A revision, a repository's address, the addresses of its pages, and the contract of an address scheme   |
+| Remote parser                      | A Git remote taken apart without knowing its host, its web origin, and the home address it stands for   |
+| Custom addresses                   | Addresses from a caller's own formatters, for a host nobody knows                                       |
+| Address parts                      | What the schemes share: percent-encoding of a path, a query, a line fragment, reading an address back   |
+| Address schemes, one per host      | Which hostnames a host claims, how it reads a repository, and every address it writes                   |
+| Host registry                      | The known hosts, their schemes and hostnames, and the provider a hostname belongs to                    |
+| Host resolution                    | The repository a remote or a page names, and the addresses of a repository                              |
+| Manifest shorthand                 | The URL a manifest's repository shorthand stands for                                                    |
+| Run model and run contracts        | The documents of a run's state, and the contracts that write, read and show it                          |
+| Document check, rules and bounds   | The check of a written document: the shape of each kind, the rules they are built from, and every bound |
+| Names, paths and canonical JSON    | The shape of each name in a path, the path of each resource, and the text two documents are compared by |
+
+## Data Flow
+
+Writing an address starts from a remote and never asks the network:
+
+```mermaid
+---
+config:
+  theme: base
+  themeVariables:
+    fontSize: 12px
+---
+sequenceDiagram
+    participant Caller
+    participant Hosts as /hosts
+    participant Address as /address
+    participant Scheme as a host's address scheme
+    Caller->>Hosts: repositoryAt(remote, declared hosts)
+    Hosts->>Address: parseRemote(remote)
+    Address-->>Hosts: protocol, hostname, port, path
+    Hosts->>Hosts: hostOf(hostname): declared, then exact names, then naming habits
+    Hosts->>Scheme: repository(parsed remote, web origin)
+    Scheme-->>Hosts: host description, path, home address (or null)
+    Hosts-->>Caller: RepositoryAddress or null
+    Caller->>Hosts: addressesOf(repository)
+    Hosts->>Scheme: addresses(repository)
+    Scheme-->>Caller: WebAddresses
+    Caller->>Scheme: file(target), compare(from, to), changeRequest(id)
+    Scheme-->>Caller: an address, or null where the host has no such page
+```
+
+A hostname is resolved in three steps, and the order is fixed. A host the caller declared wins. Then a hostname a scheme claims exactly, such as the one GitHub itself is served from. Then the naming habits of self-managed instances, asked in one order (Azure DevOps, GitHub, GitLab, Bitbucket, Forgejo), so a hostname that carries two hosts' words always resolves the same way. A Forge instance has no hostname of its own and is only ever declared.
+
+A remote's port is read for what it is. The port of an HTTP remote is part of the web origin. The port of an SSH remote is SSH's and says nothing about the web, so the web origin of an SSH remote is `https` on the default port unless the caller declared another.
+
+A run's state flows the other way: a writer builds a document, checks it with [`checkWire`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-checkWire), and sends it to the path [`runStatePaths`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-runStatePaths) answers. The service runs the same check, with the clock and the page prefix only it knows, before it stores anything. Two documents are the same content when [`canonicalJson`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-canonicalJson) writes the same text for both, which is what makes a write safe to send twice.
+
+## Core Interfaces
+
+A capability, as a factory answers it:
+
+```typescript
+interface Present<C> {
+  readonly value: C
+  readonly reason: null
+}
+
+interface Absent {
+  readonly value: null
+  readonly reason: string
+}
+
+type Capability<C> = Present<C> | Absent
+```
+
+What a host's address scheme exports:
+
+```typescript
+import type { ParsedRemote, RepositoryAddress, WebAddresses } from '@hyperfrontend/forge/address'
+
+interface AddressScheme {
+  readonly kind: string
+  readonly numbering: 'shared' | 'separate' | 'none'
+  claims(hostname: string): 'exact' | 'likely' | null
+  readonly hostnames: readonly string[]
+  repository(remote: ParsedRemote, origin: string): RepositoryAddress | null
+  repositoryOfPage(page: URL): RepositoryAddress | null
+  addresses(repository: RepositoryAddress): WebAddresses
+}
+```
+
+The error of every contract:
+
+```typescript
+interface ForgeError extends Error {
+  readonly kind: 'refused' | 'unavailable' | 'limited'
+  readonly retryAfterMs: number | null
+  readonly detail: string | null
+}
+```
+
+The first kind means the other side said no and no retry changes it, the second means no answer or a failure on its side, and the third means it asked the caller to wait.
+
+## Links
+
+- [README](./README.md): what the package is and a first example
+- [`/address`](./src/address/README.md): the address model and the remote parser
+- [`/hosts`](./src/hosts/README.md): the known hosts and what each scheme writes
+- [`/runs`](./src/runs/README.md): the run model and the documents of a run-state service

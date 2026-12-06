@@ -1,0 +1,12 @@
+/**
+ * Contracts for what a repository host does: the rule for a capability a host has or lacks, the one error a call rejects with, and the types of change requests, a CI host and releases.
+ *
+ * @module @hyperfrontend/forge
+ */
+export type { Absent, Capability, Present } from './capability'
+export type { ChangeRequest, ChangeRequestBase, ChangeRequestHead, ChangeRequests, NewChangeRequest } from './change-requests'
+export type { ChangeRun, CiHost, CiLog, CiRun, HostJob, StartRunRequest } from './ci-host'
+export type { ForgeError, ForgeErrorOptions } from './error'
+export type { NewRelease, Release, ReleaseAsset, Releases } from './releases'
+export { absent, present } from './capability'
+export { forgeError, isForgeError } from './error'
