@@ -33,6 +33,12 @@
   <img src="https://img.shields.io/badge/tree%20shakeable-%E2%9C%93-success?style=flat-square" alt="Tree Shakeable">
 </p>
 
+<p align="center">
+  <a href="https://www.hyperfrontend.dev/docs/libraries/forge/">
+    <img width="640" height="360" src="https://www.hyperfrontend.dev/media/forge-anvil/hero.gif" alt="An anvil drawn in the package's mark stands on a floor over the repositoryAt chip, a hammer raised beside it; three hollow pieces cut in unlike shapes, a jagged shard over github.com, a stepped block over gitlab.com and a round pebble over codeberg.org, are each thrown in from the left and up onto the anvil, where the hammer swings down, sparks fly and the host's name goes out; what lies on the anvil each time is the same solid bar, glowing white, then amber and violet as it cools to blue, and the three identical bars come to rest in an even row over the RepositoryAddress chip">
+  </a>
+</p>
+
 One interface to Git hosts: the addresses they serve and a contract for each thing they do, so tooling depends on no single provider.
 
 • 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/forge/)
