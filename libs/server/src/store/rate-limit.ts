@@ -43,7 +43,10 @@ export interface RateLimitOptions<Needs extends object = NoContext> {
    * since a whole IPv6 address is free to an attacker, so a limit keyed by one limits nothing and fills the store. The socket sometimes reports no address, and an empty key is refused.
    */
   readonly subject: (request: ServiceRequest, context: StepContext<Needs>) => RateLimitSubject | null
-  /** What a store that cannot answer does to the request: `refuse` answers 503, `allow` lets it through. `refuse` when omitted. */
+  /**
+   * What a store that cannot be reached does to the request: `refuse` answers 503, `allow` lets it through. `refuse` when omitted.
+   * A store that rejects with `store-full` answers 503 under either: a client can fill a bounded store, so a full one is never a reason to stop counting.
+   */
   readonly whenUnavailable?: 'refuse' | 'allow'
 }
 
@@ -73,11 +76,14 @@ interface BucketReading {
   readonly shortMs: number
 }
 
-/** What a request that asked for a turn is told: its turn has come, or why it gets none. */
-type Passed = 'turn' | 'outage' | 'left' | 'crowded'
+/** How a store failed a request: `outage` for one that could not be reached, `full` for one that is at its bound. */
+type Failed = 'outage' | 'full'
 
-/** Hands a waiting request its turn, or the verdict it shares with the request that met an outage. */
-type Waiter = (passed: 'turn' | 'outage') => void
+/** What a request that asked for a turn is told: its turn has come, or why it gets none. */
+type Passed = 'turn' | Failed | 'left' | 'crowded'
+
+/** Hands a waiting request its turn, or the verdict it shares with the request the store failed. */
+type Waiter = (passed: 'turn' | Failed) => void
 
 // note: How many requests of one subject may be deciding or waiting in this process; one more is refused at once.
 const MOST_IN_LINE = 1024
@@ -172,8 +178,9 @@ function isSubject(value: unknown): value is RateLimitSubject {
  *
  * A refused request answers 429 `rate-limited` with `Retry-After`, annotated `limit=<name>`, and spends no token. A request that passes is not annotated and gets no header.
  *
- * A store that rejects with a status of 503 or 507, or with anything that is no store error, is an outage: it is reported as `rate-limit-store-failed`,
+ * A store that rejects with a status of 503, or with anything that is no store error, is an outage: it is reported as `rate-limit-store-failed`,
  * and the request, with every request then waiting on the same subject, answers 503 `rate-limit-unavailable`, or passes annotated `limit-skipped=<name>` under `whenUnavailable: 'allow'`.
+ * A store that rejects with `store-full` is reported the same way and answers that 503 to each of them whatever `whenUnavailable` says, since a client can fill a bounded store.
  * A store error of status 500 is a fault of the service or of the file and is thrown on as it is, whatever `whenUnavailable` says.
  *
  * `health` and `readiness` go ahead of this step: behind it, a store outage answers 503 to the liveness probe.
@@ -268,12 +275,12 @@ export function rateLimit<Needs extends object = NoContext>(options: RateLimitOp
       signal.addEventListener('abort', abandon, { once: true })
     })
   }
-  const leave = (bucket: string, outage: boolean): void => {
+  const leave = (bucket: string, failed: Failed | null): void => {
     const line = lines.get(bucket) as Waiter[]
-    if (outage) {
-      // why: each request waiting would meet the same outage one call at a time, so all of them are told at once and the line starts again with the next arrival
+    if (failed !== null) {
+      // why: each request waiting would meet the same failure one call at a time, so all of them are told at once and the line starts again with the next arrival
       lines.delete(bucket)
-      line.splice(0).forEach((waiter) => waiter('outage'))
+      line.splice(0).forEach((waiter) => waiter(failed))
       return
     }
     const following = line.shift()
@@ -290,8 +297,9 @@ export function rateLimit<Needs extends object = NoContext>(options: RateLimitOp
   const unavailable = (): never => {
     throw httpError(503, 'rate-limit-unavailable', { 'Retry-After': '1' })
   }
-  const withoutLimit = (context: StepContext<Needs>, next: () => Promise<ServiceResponse>): Promise<ServiceResponse> => {
-    if (whenUnavailable !== 'allow') {
+  const uncounted = (failed: Failed, context: StepContext<Needs>, next: () => Promise<ServiceResponse>): Promise<ServiceResponse> => {
+    // why: a client can fill a bounded store, so an option that forgives outages must not let a full store switch the limit off
+    if (failed === 'full' || whenUnavailable !== 'allow') {
       return unavailable()
     }
     context.annotate('limit-skipped', name)
@@ -319,10 +327,10 @@ export function rateLimit<Needs extends object = NoContext>(options: RateLimitOp
       // why: the exchange is over, so this answer is seen by nobody: what matters is that a request not counted does not reach the handler
       return unavailable()
     }
-    if (passed === 'outage') {
-      return withoutLimit(context, next)
+    if (passed !== 'turn') {
+      return uncounted(passed, context, next)
     }
-    let outage = false
+    let failed: Failed | null = null
     let retryAfterMs: number | null = null
     try {
       retryAfterMs = await decide(store, subject.tenant, key, plan, now)
@@ -331,14 +339,14 @@ export function rateLimit<Needs extends object = NoContext>(options: RateLimitOp
       if (isStoreError(error) && error.status === 500) {
         throw error
       }
-      outage = true
+      failed = isStoreError(error) && error.code === 'store-full' ? 'full' : 'outage'
       context.report('rate-limit-store-failed', error)
     } finally {
       // why: the turn ends when the request is admitted, refused or failed, never later: the handler runs outside it
-      leave(bucket, outage)
+      leave(bucket, failed)
     }
-    if (outage) {
-      return withoutLimit(context, next)
+    if (failed !== null) {
+      return uncounted(failed, context, next)
     }
     return retryAfterMs === null ? next() : limited(context, retryAfterMs)
   }

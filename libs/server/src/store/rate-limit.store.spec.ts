@@ -3,6 +3,7 @@ import type { Step } from '../service/contract'
 import type { Asked } from './__test-utils__/rate-limit-kit'
 import type { KeyValueStore } from './contract'
 import type { RateLimitOptions } from './rate-limit'
+import type { StoreErrorCode } from './store-error'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { recordingContext } from '../identity/__test-utils__/requests'
 import { handClock } from '../service/__test-utils__/hand-clock'
@@ -11,7 +12,7 @@ import { memoryKeyValueStore } from './kv-memory'
 import { rateLimit } from './rate-limit'
 import { isStoreError, storeError } from './store-error'
 
-/** Five requests of one caller in flight against a store that is down. */
+/** Five requests of one caller in flight against a store that rejects every read. */
 interface FiveAtOnce {
   /** The clock the store's round trip is counted on. */
   readonly clock: HandClock
@@ -130,7 +131,6 @@ describe('rateLimit, a store that cannot answer', () => {
   const outages: [label: string, build: () => unknown, message: string][] = [
     ['a store error of status 503', () => storeError('store-unavailable'), 'store-unavailable'],
     ['a store error of status 503 without a header', () => storeError('store-closed'), 'store-closed'],
-    ['a store error of status 507', () => storeError('store-full'), 'store-full'],
     ['a plain Error', () => new Error('socket hang up'), 'socket hang up'],
   ]
   const members: [member: 'get' | 'compareAndSet', fail: (error: unknown) => KeyValueStore][] = [
@@ -166,6 +166,16 @@ describe('rateLimit, a store that cannot answer', () => {
         const asked = await ask(step, 'alice', recordingContext(), () => reached.push('handler'))
         expect({ seen: seenOf(asked), reached }).toEqual({ seen: [500, undefined, [['failure', 'store-corrupt']], []], reached: [] })
       })
+
+      it(`answers 503 with Retry-After 1 and reports the failure when ${member} rejects with store-full under ${whenUnavailable}`, async () => {
+        const reached: string[] = []
+        const step = rateLimit({ ...OPTIONS, store: fail(storeError('store-full')), whenUnavailable })
+        const asked = await ask(step, 'alice', recordingContext(), () => reached.push('handler'))
+        expect({ seen: seenOf(asked), reached }).toEqual({
+          seen: [503, '1', [['failure', 'rate-limit-unavailable']], [['rate-limit-store-failed', 'store-full']]],
+          reached: [],
+        })
+      })
     }
   }
 
@@ -184,15 +194,35 @@ describe('rateLimit, a store that cannot answer', () => {
     expect((await ask(rateLimit({ ...OPTIONS, store }))).status).toBe(503)
   })
 
-  it('reads a memory store at its bound as an outage: store-full', async () => {
-    const step = rateLimit({ ...OPTIONS, store: memoryKeyValueStore({ maxEntries: 1 }) })
-    const first = await ask(step, 'alice')
-    const second = await ask(step, 'bob')
-    expect({
-      first: first.status,
-      second: second.status,
-      reported: second.context.reports.map(([code, error]) => [code, isStoreError(error) ? error.code : null]),
-    }).toEqual({ first: 200, second: 503, reported: [['rate-limit-store-failed', 'store-full']] })
+  for (const whenUnavailable of ['refuse', 'allow'] as const) {
+    it(`answers a subject a memory store at its bound has no room for 503 under ${whenUnavailable}, reported as store-full`, async () => {
+      const step = rateLimit({ ...OPTIONS, store: memoryKeyValueStore({ maxEntries: 1 }), whenUnavailable })
+      const first = await ask(step, 'alice')
+      const second = await ask(step, 'bob')
+      expect({
+        first: first.status,
+        second: second.status,
+        reported: second.context.reports.map(([code, error]) => [code, isStoreError(error) ? error.code : null]),
+      }).toEqual({ first: 200, second: 503, reported: [['rate-limit-store-failed', 'store-full']] })
+    })
+  }
+
+  it('admits nothing under allow of a subject whose bucket other subjects pushed out of a store they then filled', async () => {
+    const clock = handClock()
+    const store = memoryKeyValueStore({ maxEntries: 2 }, { now: clock.now })
+    const step = rateLimit({ ...OPTIONS, limit: 60, burst: 1, store, whenUnavailable: 'allow' }, { now: clock.now })
+    await ask(step, 'alice')
+    clock.shift(1000)
+    await ask(step, 'bob')
+    await ask(step, 'carol')
+    expect([(await ask(step, 'alice')).status, (await ask(step, 'alice')).status]).toEqual([503, 503])
+  })
+
+  it('goes on counting under allow a subject whose bucket a full store holds', async () => {
+    const step = rateLimit({ ...OPTIONS, burst: 1, store: memoryKeyValueStore({ maxEntries: 1 }), whenUnavailable: 'allow' })
+    await ask(step, 'alice')
+    await ask(step, 'bob')
+    expect((await ask(step, 'alice')).status).toBe(429)
   })
 
   it('asks the store again for the next request once an outage has been answered', async () => {
@@ -213,16 +243,17 @@ describe('rateLimit, an outage met while requests wait', () => {
    * Builds a limit on a store that rejects each read after twenty milliseconds of a hand clock, and sends five requests of one caller at one instant.
    *
    * @param whenUnavailable - What the limit does with an outage.
+   * @param code - What the store rejects each read with; `store-unavailable` when omitted.
    * @returns The clock, the limit, the reads the store was asked for, and the five requests.
    */
-  const fiveAtOnce = (whenUnavailable: 'refuse' | 'allow'): FiveAtOnce => {
+  const fiveAtOnce = (whenUnavailable: 'refuse' | 'allow', code: StoreErrorCode = 'store-unavailable'): FiveAtOnce => {
     const clock = handClock()
     const reads: string[] = []
     const store = slowStore(
       storeWith({
         get: (_tenant, key) => {
           reads.push(key)
-          return Promise.reject(storeError('store-unavailable'))
+          return Promise.reject(storeError(code))
         },
       }),
       clock,
@@ -263,6 +294,23 @@ describe('rateLimit, an outage met while requests wait', () => {
       seen: Array.from({ length: 5 }, () => [200, [['limit-skipped', 'runs.write']]]),
       reads: 1,
     })
+  })
+
+  it('answers all of them 503 under allow when what they met is a full store, after one call', async () => {
+    const { clock, reads, asked } = fiveAtOnce('allow', 'store-full')
+    await clock.run(20)
+    const seen = await Promise.all(asked)
+    expect({ seen: seen.map(({ status, context }) => [status, context.annotations]), reads: reads.length }).toEqual({
+      seen: Array.from({ length: 5 }, () => [503, [['failure', 'rate-limit-unavailable']]]),
+      reads: 1,
+    })
+  })
+
+  it('reports a full store once, from the request that met it', async () => {
+    const { clock, asked } = fiveAtOnce('allow', 'store-full')
+    await clock.run(20)
+    const seen = await Promise.all(asked)
+    expect(seen.map(({ context }) => context.reports.map(([code]) => code))).toEqual([['rate-limit-store-failed'], [], [], [], []])
   })
 
   it('starts the line again with the next request, which asks the store', async () => {
