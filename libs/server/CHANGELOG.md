@@ -2,6 +2,43 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.0](https://github.com/AndrewRedican/hyperfrontend/compare/ca32edfc57223a23d14efecdc9170a9b584606f7...c6638b686af80700f4d15e5e78521ea5290e90e6) - 2026-12-06
+
+### Breaking Changes
+
+- **BREAKING** refuse unknown members of store options and queries
+- **BREAKING** refuse unknown options in service and environment
+- **BREAKING** refuse an algorithm listed twice
+- **BREAKING** refuse insecure cookies off a loopback redirect
+- **BREAKING** hold a key ring to secrets of 32 to 64 bytes
+
+### Security
+
+- mark a silent answer to a known caller private
+- limit return_to under strict session cookies
+- **BREAKING** refuse insecure cookies off a loopback redirect
+- **BREAKING** hold a key ring to secrets of 32 to 64 bytes
+- keep memory key-value expiries in a heap
+- never move a rate limit bucket's time back
+- refuse rate limited requests on a full store
+- refuse a request that repeats authorization
+- keep private and no-store against header rules
+
+### Features
+
+- **BREAKING** refuse unknown members of store options and queries
+- **BREAKING** refuse unknown options in service and environment
+- let a token issuer list the token types it accepts
+
+### Bug Fixes
+
+- **BREAKING** refuse an algorithm listed twice
+- bound the indexes a file audit log keeps
+
+### Dependency Updates
+
+- **lib-time-utils:** wait delays and intervals past the timer ceiling
+
 ## [0.3.0](https://github.com/AndrewRedican/hyperfrontend/compare/2d646b297221a943f5b80fa6c4c7bb6308109203...ea1ba0f7797a878aac32d75f63f7cd1bdcdf6bf6) - 2026-12-04
 
 ### Breaking Changes

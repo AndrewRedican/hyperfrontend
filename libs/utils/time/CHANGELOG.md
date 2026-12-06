@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.1.1](https://github.com/AndrewRedican/hyperfrontend/compare/ca32edfc57223a23d14efecdc9170a9b584606f7...c6638b686af80700f4d15e5e78521ea5290e90e6) - 2026-12-06
+
+### Bug Fixes
+
+- wait delays and intervals past the timer ceiling
+
 ## [1.1.0](https://github.com/AndrewRedican/hyperfrontend/compare/ec05257ef2e7854b22a608317abbeb8fd196f960...ea1ba0f7797a878aac32d75f63f7cd1bdcdf6bf6) - 2026-12-04
 
 ### Features
