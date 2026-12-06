@@ -140,10 +140,11 @@ async function leave(service: Service | undefined, provider: StandInProvider | u
  * Takes a sign-in as far as the provider's answer: the service's redirect, then the provider's.
  *
  * @param client - The client that signs in.
+ * @param site - What the first request says in `Sec-Fetch-Site`; what a browser says of a link on the service's own page when omitted.
  * @returns Both answers, and where the provider sends the browser back to.
  */
-async function toProvider(client: HandClient): Promise<Hops> {
-  const begun = await client.visit('GET', '/auth/sign-in?return_to=/admin')
+async function toProvider(client: HandClient, site = 'same-origin'): Promise<Hops> {
+  const begun = await client.visit('GET', '/auth/sign-in?return_to=/admin', { 'Sec-Fetch-Site': site })
   const authorized = await sendOnce(begun.headers.location ?? '')
   const back = new URL(authorized.headers.location ?? '')
   return { begun, authorized, target: `${back.pathname}${back.search}` }
@@ -153,10 +154,11 @@ async function toProvider(client: HandClient): Promise<Hops> {
  * Takes a sign-in to its end.
  *
  * @param client - The client that signs in.
+ * @param site - What the first request says in `Sec-Fetch-Site`; what a browser says of a link on the service's own page when omitted.
  * @returns The three hops and what the callback route answered.
  */
-async function signIn(client: HandClient): Promise<SignIn> {
-  const hops = await toProvider(client)
+async function signIn(client: HandClient, site?: string): Promise<SignIn> {
+  const hops = await toProvider(client, site)
   return { ...hops, callback: await client.visit('GET', hops.target) }
 }
 
@@ -533,6 +535,7 @@ describe('@hyperfrontend/server identity', () => {
     let service: Service | undefined
     let signedIn: SignIn | undefined
     let page: Answer | undefined
+    let linked: SignIn | undefined
 
     before(async () => {
       const standIn = await startStandInProvider({
@@ -543,10 +546,12 @@ describe('@hyperfrontend/server identity', () => {
       provider = standIn
       const running = startService(standIn.issuer, { SESSION_SAME_SITE: 'strict' })
       service = running
-      const client = createHandClient(await started(running))
+      const origin = await started(running)
+      const client = createHandClient(origin)
       standIn.signInAs(PEOPLE.admin, ['admin'])
       signedIn = await signIn(client)
       page = await client.visit('GET', '/admin')
+      linked = await signIn(createHandClient(origin), 'cross-site')
       await stopped(running)
     })
 
@@ -573,6 +578,10 @@ describe('@hyperfrontend/server identity', () => {
 
     it('answers 200 on the gated route to the session the page set', () => {
       expect(page?.status).toBe(200)
+    })
+
+    it('ends a sign-in begun from a link on another site on the root, whatever path the link asked for', () => {
+      expect({ status: linked?.callback.status, refresh: linked?.callback.headers.refresh }).toEqual({ status: 200, refresh: '0; url=/' })
     })
   })
 
