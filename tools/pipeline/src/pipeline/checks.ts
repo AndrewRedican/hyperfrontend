@@ -23,13 +23,12 @@ import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/er
 import { parse, stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
-import { createPromise, promiseResolve } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
-import { setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
+import { promiseResolve } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { inheritedFrom } from './inherit'
 import { chainState, clip } from './live'
 import { Outcome } from './model'
 import { chainTable, failureLines } from './report'
-import { githubHeaders } from './siblings'
+import { githubHeaders, pause } from './siblings'
 
 /** What a check run shows. */
 export interface CheckOutput {
@@ -63,18 +62,6 @@ export class CheckRefusal extends Error {
     super(`${method} ${url} answered ${status}`)
     this.status = status
   }
-}
-
-/**
- * Waits before a retry.
- *
- * @param ms - How long
- * @returns Resolves after the wait
- */
-function pause(ms: number): Promise<void> {
-  return createPromise((resolve) => {
-    setTimeout(resolve, ms)
-  })
 }
 
 /** The check-run endpoints the chains use. */
