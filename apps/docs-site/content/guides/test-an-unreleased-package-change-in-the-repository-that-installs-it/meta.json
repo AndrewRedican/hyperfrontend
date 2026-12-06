@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "type": "how-to",
+  "title": "How to test an unreleased change of a package in the repository that installs it",
+  "problem": "A workspace installs a package whose sources live in another repository, and a change to that package cannot be type checked or tested against the workspace until it is released.",
+  "outcome": "A clone whose type check and tests read the package from the sources of the repository checked out beside it, while its build and continuous integration keep reading the installed release.",
+  "priority": "P1",
+  "packages": ["@hyperfrontend/workspace"],
+  "verification": {
+    "kind": "authored",
+    "verifiedAgainst": "@hyperfrontend/workspace@0.0.0",
+    "verifiedOn": "2026-12-06"
+  },
+  "complexity": "intermediate",
+  "estMinutes": 10,
+  "apis": [{ "package": "@hyperfrontend/workspace", "symbol": "readOverrides" }],
+  "prerequisites": {
+    "knowledge": [
+      "A workspace set up with npx hf generate workspace, which installs the package from a registry",
+      "A checkout of the package's repository on the same machine, with its dependencies installed",
+      "Node.js 24 or later"
+    ]
+  },
+  "related": {
+    "guides": ["set-up-a-monorepo-and-test-only-what-changed", "test-a-package-the-way-a-consumer-installs-it"],
+    "reference": ["/docs/libraries/workspace/hooks", "/docs/libraries/workspace/cli"],
+    "explanation": ["/docs/libraries/workspace/architecture"]
+  },
+  "keywords": [
+    "source overrides",
+    "hf.local.json",
+    "sourceOverrides",
+    "sibling repository",
+    "npm link",
+    "unreleased",
+    "private repository",
+    "two repositories",
+    "typecheck",
+    "resolution hook"
+  ]
+}
