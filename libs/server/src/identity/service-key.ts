@@ -3,8 +3,8 @@ import type { ServiceRequest } from '../service/contract'
 import type { Authenticator, Principal, Reading } from './types'
 import { freeze, keys as namesOf } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { isPlainObject } from '../service/headers'
+import { checkOptions, unknownOptionProblems } from '../service/option-checks'
 import { digestEquals, sha256 } from './crypto'
-import { checkOptions, unknownOptionProblems } from './options'
 import { isToken, readRoles, readScopes } from './principal'
 
 /** One service key and who presenting it makes the caller. */

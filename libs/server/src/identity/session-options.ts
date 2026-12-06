@@ -2,9 +2,10 @@ import type { ServiceClock } from '../service/clock'
 import type { CookieShape } from './cookies'
 import type { IdentityStore, KeyRing, SameSite } from './types'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { checkOptions, integerProblems, isIntegerBetween } from '../service/option-checks'
 import { cookieName } from './cookies'
 import { keyRingProblems } from './key-ring'
-import { checkOptions, clockProblems, integerProblems, isIntegerBetween, isName } from './options'
+import { clockProblems, isName } from './options'
 
 /** What cookie sessions are built with. */
 export interface SessionsOptions {

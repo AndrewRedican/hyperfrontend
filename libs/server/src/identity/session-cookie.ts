@@ -2,9 +2,9 @@ import type { BaseContext, ServiceRequest } from '../service/contract'
 import type { Authenticator, Principal, Reading, Session, Sessions } from './types'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { isHttpError } from '../service/http-error'
+import { refuseOptions, unknownOptionProblems } from '../service/option-checks'
 import { readCookie } from './cookies'
 import { lookup } from './lookups'
-import { refuseOptions, unknownOptionProblems } from './options'
 import { readRoles } from './principal'
 
 /** Looks up a caller's roles as they are now, or answers `null` to end the session. */

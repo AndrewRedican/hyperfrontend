@@ -4,10 +4,11 @@ import { createTypeError } from '@hyperfrontend/immutable-api-utils/built-in-cop
 import { floor } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { systemClock } from '../service/clock'
+import { checkOptions, integerProblems } from '../service/option-checks'
 import { canonicalTarget } from '../service/request-target'
 import { randomBytes, randomId } from './crypto'
 import { forwardedKeys, isForwardedMethod, sharedOptionProblems, writeForwarded } from './forwarded-format'
-import { checkOptions, clockProblems, integerProblems } from './options'
+import { clockProblems } from './options'
 import { checkPrincipal } from './principal'
 
 /** The request a gateway is about to send, as far as a forwarded principal is bound to it. */

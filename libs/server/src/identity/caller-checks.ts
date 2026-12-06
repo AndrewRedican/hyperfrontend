@@ -2,7 +2,8 @@ import type { Step } from '../service/contract'
 import type { Identified, MaybeIdentified, Principal } from './types'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { httpError } from '../service/http-error'
-import { originListProblems, refuseOptions } from './options'
+import { refuseOptions } from '../service/option-checks'
+import { originListProblems } from './options'
 import { isToken } from './principal'
 
 // note: The most roles one check names, and the most characters of a role and of a scope.

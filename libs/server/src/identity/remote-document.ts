@@ -6,8 +6,8 @@ import { NEGATIVE_INFINITY } from '@hyperfrontend/immutable-api-utils/built-in-c
 import { entries, freeze, fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { httpError } from '../service/http-error'
+import { integerProblems, isIntegerBetween, unknownOptionProblems } from '../service/option-checks'
 import { readJsonObject } from './encoding'
-import { integerProblems, isIntegerBetween, unknownOptionProblems } from './options'
 
 /** How a document is cached, with every number present. */
 export type ResolvedDocumentOptions = Required<RemoteDocumentOptions>
