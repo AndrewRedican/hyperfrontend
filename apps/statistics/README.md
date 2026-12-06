@@ -50,7 +50,7 @@ Nothing is stored: the history lives in memory and is collected again when the s
 | `PORT`                       | `8080`    | The port it listens on                                                                                                                                |
 | `HOST`                       | `0.0.0.0` | The interface it listens on                                                                                                                           |
 | `STATISTICS_COLLECT_EVERY`   | `1h`      | The time between two turns of the schedule, such as `30m`                                                                                             |
-| `STATISTICS_REQUEST_GAP`     | `1s`      | The pause between two requests to npm, a courtesy to a public API; keep it in production                                                              |
+| `STATISTICS_REQUEST_GAP`     | `1s`      | The pause between two requests to npm, a courtesy to a public API, `1h` at most; keep it in production                                                |
 | `STATISTICS_LOG_LEVEL`       | `log`     | How much it writes of its own: `log` writes a collection that brought something new and one that failed; `info` adds the turns that found nothing new |
 
 Started without a variable it requires, or with a malformed one, the service names the variable, starts nothing and exits with code 78.

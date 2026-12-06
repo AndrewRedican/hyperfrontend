@@ -44,7 +44,8 @@ const shape = {
     // why: npm counts a day once, some hours after the UTC midnight that ends it, so an hourly probe of one request finds the new day within the hour it appears
     // why: the bounds are those of the schedule's interval, 1 millisecond to 366 days, so an interval the schedule would refuse is refused with the environment
     STATISTICS_COLLECT_EVERY: optional(asDuration({ minMs: 1, maxMs: 31_622_400_000 }), 3_600_000),
-    STATISTICS_REQUEST_GAP: optional(asDuration(), MIN_REQUEST_GAP_MS),
+    // why: the gap is a courtesy of seconds inside a collection that is given thirty minutes, so one past an hour is a slip of the unit, refused with the environment
+    STATISTICS_REQUEST_GAP: optional(asDuration({ maxMs: 3_600_000 }), MIN_REQUEST_GAP_MS),
   },
   log: {
     // why: at `log` a collection that brought something new and one that failed are written, and the hourly turn that found nothing new, an `info` line, is not
