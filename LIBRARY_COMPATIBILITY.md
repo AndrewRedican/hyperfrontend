@@ -10,6 +10,7 @@
 | `@hyperfrontend/cryptography` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `@hyperfrontend/data-utils` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `@hyperfrontend/features` | ✅ | ✅ | ⚠️ | ✅ | ✅ | ✅ | ✅ |
+| `@hyperfrontend/forge` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `@hyperfrontend/function-utils` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `@hyperfrontend/immutable-api-utils` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `@hyperfrontend/json-utils` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -54,6 +55,7 @@ Every library runs on Linux, macOS and Windows, and is typechecked, linted, test
 | `@hyperfrontend/cryptography` | ✅ | ✅ | ✅ | ✅ | `HyperfrontendCryptography` |
 | `@hyperfrontend/data-utils` | ✅ | ✅ | ✅ | ✅ | `HyperfrontendDataUtils` |
 | `@hyperfrontend/features` | ✅ | ✅ | ✅ | ✅ | `HyperfrontendFeaturesHost`, `HyperfrontendFeaturesHostee`, `HyperfrontendFeaturesDebugUi` |
+| `@hyperfrontend/forge` | ✅ | ✅ | ✅ | ✅ | `HyperfrontendForge` |
 | `@hyperfrontend/function-utils` | ✅ | ✅ | ✅ | ✅ | `HyperfrontendFunctionUtils` |
 | `@hyperfrontend/immutable-api-utils` | ✅ | ✅ | ✅ | ✅ | `HyperfrontendImmutableApiUtils` |
 | `@hyperfrontend/json-utils` | ✅ | ✅ | ✅ | ✅ | `HyperfrontendJsonUtils` |
@@ -82,6 +84,7 @@ Every library runs on Linux, macOS and Windows, and is typechecked, linted, test
 | `@hyperfrontend/cryptography` | `>=18.0.0` | `>=8.0.0` |
 | `@hyperfrontend/data-utils` | `>=18.0.0` | `>=8.0.0` |
 | `@hyperfrontend/features` | `>=18.0.0` | `>=8.0.0` |
+| `@hyperfrontend/forge` | `>=18.0.0` | `>=8.0.0` |
 | `@hyperfrontend/function-utils` | `>=18.0.0` | `>=8.0.0` |
 | `@hyperfrontend/immutable-api-utils` | `>=18.0.0` | `>=8.0.0` |
 | `@hyperfrontend/json-utils` | `>=18.0.0` | `>=8.0.0` |
@@ -110,6 +113,7 @@ Every library runs on Linux, macOS and Windows, and is typechecked, linted, test
 | `@hyperfrontend/cryptography` | `@hyperfrontend/data-utils`, `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/random-generator-utils`, `@hyperfrontend/string-utils`, `@hyperfrontend/time-utils` |
 | `@hyperfrontend/data-utils` | `@hyperfrontend/immutable-api-utils` |
 | `@hyperfrontend/features` | `@hyperfrontend/builder`, `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/json-utils`, `@hyperfrontend/network-protocol`, `@hyperfrontend/nexus`, `@hyperfrontend/project-scope`, `@hyperfrontend/questions`, `@hyperfrontend/server`, `@hyperfrontend/ui-utils`, `@hyperfrontend/versioning` |
+| `@hyperfrontend/forge` | `@hyperfrontend/immutable-api-utils` |
 | `@hyperfrontend/function-utils` | - |
 | `@hyperfrontend/immutable-api-utils` | - |
 | `@hyperfrontend/json-utils` | `@hyperfrontend/immutable-api-utils` |
@@ -127,7 +131,7 @@ Every library runs on Linux, macOS and Windows, and is typechecked, linted, test
 | `@hyperfrontend/testing` | - |
 | `@hyperfrontend/time-utils` | `@hyperfrontend/immutable-api-utils` |
 | `@hyperfrontend/ui-utils` | `@hyperfrontend/data-utils`, `@hyperfrontend/function-utils`, `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/list-utils`, `@hyperfrontend/logging`, `@hyperfrontend/random-generator-utils` |
-| `@hyperfrontend/versioning` | `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/json-utils`, `@hyperfrontend/logging`, `@hyperfrontend/project-scope`, `@hyperfrontend/questions` |
+| `@hyperfrontend/versioning` | `@hyperfrontend/forge`, `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/json-utils`, `@hyperfrontend/logging`, `@hyperfrontend/project-scope`, `@hyperfrontend/questions` |
 | `@hyperfrontend/workspace` | `@hyperfrontend/builder`, `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/json-utils`, `@hyperfrontend/linter`, `@hyperfrontend/logging`, `@hyperfrontend/project-scope`, `@hyperfrontend/testing` (peer), `@hyperfrontend/versioning` |
 
 Solid edges are runtime dependencies; dotted edges are peer dependencies.
@@ -144,6 +148,7 @@ flowchart TB
     cryptography["cryptography"]
     data_utils["data-utils"]
     features["features"]
+    forge["forge"]
     function_utils["function-utils"]
     immutable_api_utils["immutable-api-utils"]
     json_utils["json-utils"]
@@ -183,6 +188,7 @@ flowchart TB
     features --> server
     features --> ui_utils
     features --> versioning
+    forge --> immutable_api_utils
     json_utils --> immutable_api_utils
     linter --> immutable_api_utils
     linter --> json_utils
@@ -222,6 +228,7 @@ flowchart TB
     ui_utils --> list_utils
     ui_utils --> logging
     ui_utils --> random_generator_utils
+    versioning --> forge
     versioning --> immutable_api_utils
     versioning --> json_utils
     versioning --> logging
@@ -245,6 +252,7 @@ flowchart TB
 | `@hyperfrontend/cryptography` | `1.1.7` |
 | `@hyperfrontend/data-utils` | `1.0.4` |
 | `@hyperfrontend/features` | `0.14.2` |
+| `@hyperfrontend/forge` | `0.0.0` |
 | `@hyperfrontend/function-utils` | `1.0.4` |
 | `@hyperfrontend/immutable-api-utils` | `1.0.6` |
 | `@hyperfrontend/json-utils` | `1.1.5` |
