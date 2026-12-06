@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.1](https://github.com/AndrewRedican/hyperfrontend/compare/4f4aeef15d17c8ea66551abbd46c443ce28bf255...f188790197958a895d2eb3ca80aed234de970f91) - 2026-12-06
+
+### Bug Fixes
+
+- pack an e2e tarball outside the built package
+
 ## [0.8.0](https://github.com/AndrewRedican/hyperfrontend/compare/7680be7fdccad89129d581f2fa7c9e2265de01dc...b6ace1795c714dd4c53ea9398837b701153853af) - 2026-11-23
 
 ### Features

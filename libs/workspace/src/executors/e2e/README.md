@@ -1,6 +1,6 @@
 # e2e
 
-Packs a library's build, installs the tarball into the project that tests it, and runs that project's suites on Node's test runner, handing each the tarball's path in the environment as HF_E2E_TARBALL so a suite can install it into a consumer outside the workspace.
+Packs a library's build, installs the tarball into the project that tests it, and runs that project's suites on Node's test runner, handing each the tarball's path in the environment as HF_E2E_TARBALL so a suite can install it into a consumer outside the workspace. The tarball is written to `tmp/e2e-packs` at the workspace root and the build output is only read, so a task that reads the same build can run beside this one.
 
 ```json
 {

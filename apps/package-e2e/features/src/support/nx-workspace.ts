@@ -161,24 +161,30 @@ function resolveTarball(): PackedTarball {
   if (!existsSync(join(distDir, 'package.json'))) {
     throw new Error(`No staged tarball in ${packsDir} and no built dist at ${distDir}; build lib-features first.`)
   }
-  // how: Mirrors the @hyperfrontend/workspace:e2e executor — npm pack inside dist, then stage the tarball under tmp/e2e-packs.
-  const npm = shimCommand('npm', ['pack', '--json'])
-  const packed = execFileSync(npm.file, npm.args, { cwd: distDir, encoding: 'utf8', timeout: 120000, shell: npm.shell })
-  const filename = (JSON.parse(packed) as NpmPackReport[])[0].filename as string
-  const match = filename.match(TARBALL_PATTERN)
-  if (match === null) {
-    throw new Error(`npm pack produced an unexpected tarball name: ${filename}`)
-  }
   mkdirSync(packsDir, { recursive: true })
+  // why: npm writes the tarball where it is told to, and told nothing it writes into the built package, where a task copying that directory meets a file gone a moment later
+  const scratch = createTempDir({ prefix: 'packing-', parent: packsDir })
   try {
-    renameSync(join(distDir, filename), join(packsDir, filename))
-  } catch (error) {
-    // why: Parallel suites can both pack when the executor staged nothing; the loser of the rename race reuses the winner's staged tarball.
-    if (!existsSync(join(packsDir, filename))) {
-      throw error
+    const npm = shimCommand('npm', ['pack', '--json', '--pack-destination', scratch.path])
+    const packed = execFileSync(npm.file, npm.args, { cwd: distDir, encoding: 'utf8', timeout: 120000, shell: npm.shell })
+    const filename = (JSON.parse(packed) as NpmPackReport[])[0].filename as string
+    const match = filename.match(TARBALL_PATTERN)
+    if (match === null) {
+      throw new Error(`npm pack produced an unexpected tarball name: ${filename}`)
     }
+    try {
+      // how: a tarball enters the staging directory whole or not at all, so a suite that lists it never installs half of one
+      renameSync(join(scratch.path, filename), join(packsDir, filename))
+    } catch (error) {
+      // why: Parallel suites can both pack when the executor staged nothing; the loser of the rename race reuses the winner's staged tarball.
+      if (!existsSync(join(packsDir, filename))) {
+        throw error
+      }
+    }
+    return { tarballPath: join(packsDir, filename), version: match[1] }
+  } finally {
+    scratch.remove()
   }
-  return { tarballPath: join(packsDir, filename), version: match[1] }
 }
 
 /**
