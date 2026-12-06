@@ -272,6 +272,28 @@ export interface WriteAnswer extends Wire {
   readonly conflicts: readonly string[]
 }
 
+/** Why the service refused a write. A writer acts on the code, never on the status alone. */
+export type WriteRefusalCode =
+  | 'scope'
+  | 'binding'
+  | 'attempt-unknown'
+  | 'plan-unknown'
+  | 'leg-unknown'
+  | 'attempt-differs'
+  | 'plan-differs'
+  | 'graph-differs'
+  | 'invalid'
+  | 'schema-unknown'
+  | 'too-large'
+
+/** What the service answers a refused write with, beside a status of 403, 409, 413 or 422. */
+export interface WriteRefusal extends Wire {
+  /** Why the write was refused. */
+  readonly code: WriteRefusalCode
+  /** The member of the body that failed its check, as a path such as `tasks[3].id`; empty for a body that is no object; null where no member failed. */
+  readonly member: string | null
+}
+
 /** The mark of a thing that was reported ended in two ways. */
 export interface ConflictMark {
   /** Whether reports contradicted each other. A conflict is never cleared, and reads as a failure. */

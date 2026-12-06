@@ -50,6 +50,8 @@ export type {
   Tested,
   Wire,
   WriteAnswer,
+  WriteRefusal,
+  WriteRefusalCode,
 } from './model'
 export type { RunStateName } from './names'
 export type { RunStatePaths } from './paths'
