@@ -2,7 +2,9 @@ import type { EnvironmentShape } from '../environment/contract'
 import type { ServiceDefinition, StartedService } from './run'
 import type { FatalFields } from './run-lines'
 import { isInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
+import { LONGEST_TIMER_MS } from './clock'
 import { errorName } from './events'
+import { isIntegerBetween, unknownOptionProblems } from './option-checks'
 import { listLines } from './run-lines'
 
 /** Time a start function has to settle when the definition names none, in milliseconds. */
@@ -17,11 +19,11 @@ export const FORCE_AFTER_MS = 1000
 /** The longest wait for the two streams before the process is ended anyway, in milliseconds. */
 export const FLUSH_MS = 2000
 
-/** The longest delay a Node timer takes, in milliseconds: the bound of the two times, and what the timer that holds a running service is armed with. */
-export const HOLD_MS = 2147483647
-
 /** How many faults write a block while a service is stopping. */
 export const FAULT_LIMIT = 8
+
+// note: Every member a definition has.
+const MEMBERS: readonly string[] = ['environment', 'start', 'immutable', 'startTimeoutMs', 'stopTimeoutMs']
 
 /** A definition read once, so that nothing of a run reads a member of it a second time. */
 export interface DefinitionReading<Shape extends EnvironmentShape> {
@@ -56,9 +58,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
  */
 function timeProblems(definition: Record<string, unknown>, name: 'startTimeoutMs' | 'stopTimeoutMs'): readonly string[] {
   const value = definition[name]
-  return value === undefined || (typeof value === 'number' && isInteger(value) && value >= 1 && value <= HOLD_MS)
-    ? []
-    : [`"${name}" must be a positive integer.`]
+  return value === undefined || isIntegerBetween(value, 1, LONGEST_TIMER_MS) ? [] : [`"${name}" must be a positive integer.`]
 }
 
 /**
@@ -94,6 +94,7 @@ export function definitionProblems(value: unknown): readonly string[] {
 /**
  * Reads a service definition once and judges it, before anything is installed or started for it.
  * Each member is read a single time, inside a guard, so a getter or a proxy trap that throws is a definition that cannot be run and never a rejection.
+ * A member that is none of a definition is a problem as well, named after the others and never read: a time written as `startTimeoutMS` would otherwise leave the default in place in silence.
  *
  * @param value - What `runService` was given.
  * @returns The members to run with, or the fields and detail lines of the fatal block; it never throws.
@@ -113,7 +114,10 @@ export function readDefinition<Shape extends EnvironmentShape>(value: unknown): 
       return { ...refused, detail: listLines(definitionProblems(value)) }
     }
     const { environment, start, immutable, startTimeoutMs, stopTimeoutMs } = value
-    const problems = definitionProblems({ environment, start, startTimeoutMs, stopTimeoutMs })
+    const problems = [
+      ...definitionProblems({ environment, start, startTimeoutMs, stopTimeoutMs }),
+      ...unknownOptionProblems(value, MEMBERS),
+    ]
     if (problems.length > 0) {
       return { ...refused, detail: listLines(problems) }
     }

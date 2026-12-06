@@ -99,12 +99,31 @@ const thrownBy = (run: () => unknown): unknown => {
  * @param lines - The problem lines, without their bullets.
  * @returns The error `cors` throws.
  */
-const refusal = (...lines: string[]): Error => new Error(['Invalid cors options:', ...lines.map((line) => `  - ${line}`)].join('\n'))
+const refusal = (...lines: string[]): Error => new TypeError(['Invalid cors options:', ...lines.map((line) => `  - ${line}`)].join('\n'))
 
 const ORIGIN_LINE = 'must be a serialised origin such as "https://site.example".'
 const METHOD_LINE = 'must be one of GET, HEAD, POST, PUT, PATCH, DELETE, QUERY, OPTIONS.'
 
 describe('cors construction', () => {
+  it('throws a TypeError', () => {
+    expect(() => cors({ origins: [] })).toThrow(TypeError)
+  })
+
+  it('refuses a member that is no option by its name, after the problems of the options', () => {
+    expect(thrownBy(() => cors({ origins: [SITE], maxAgeSeconds: -1, credential: true } as never))).toEqual(
+      refusal('"maxAgeSeconds" must be an integer between 0 and 86400.', '"credential" is not an option.')
+    )
+  })
+
+  it.each([
+    ['nothing', undefined],
+    ['null', null],
+    ['an array', [SITE]],
+    ['a string', SITE],
+  ])('refuses options given as %s', (_label, options) => {
+    expect(thrownBy(() => cors(options as never))).toEqual(refusal('"options" must be an object.'))
+  })
+
   it('names every problem in one error, in a fixed order', () => {
     const options = {
       origins: [SITE, `${SITE}/`, 'site.example', 5],

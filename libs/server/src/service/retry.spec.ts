@@ -2,7 +2,7 @@ import type { ResolvedRetryPolicy, RetryPolicy } from './retry'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { resolveRetryPolicy, retryDelayMs, retryPolicyProblems } from './retry'
 
-const HEAD = 'Invalid retry policy:'
+const HEAD = 'Invalid resolveRetryPolicy options:'
 const ATTEMPTS = '"attempts" must be an integer between 1 and 100.'
 const BASE = '"baseMs" must be an integer between 1 and 86400000.'
 const FACTOR = '"factor" must be a number between 1 and 10.'
@@ -60,10 +60,6 @@ describe('resolveRetryPolicy', () => {
     it('returns a new object and leaves the one it was given as it was', () => {
       const given = { attempts: 2 }
       expect({ same: resolveRetryPolicy(given) === (given as unknown), given }).toEqual({ same: false, given: { attempts: 2 } })
-    })
-
-    it('drops a member that is no field of a policy', () => {
-      expect(resolve({ label: 'webhooks' })).toEqual({ attempts: 3, baseMs: 1000, factor: 2, capMs: 300000, jitter: 0.5 })
     })
 
     it('raises an omitted cap to a first wait above 300000', () => {
@@ -189,8 +185,13 @@ describe('resolveRetryPolicy', () => {
       ['undefined', undefined],
       ['a number', 5],
       ['a string', 'three times'],
+      ['an array', [3]],
     ])('refuses %s in place of a policy', (_label, policy) => {
       expect(thrownLines(policy)).toEqual([HEAD, `  - ${NOT_A_POLICY}`])
+    })
+
+    it('refuses a member that is no field by its name, after the problems of the fields', () => {
+      expect(thrownLines({ attempts: 0, baseMS: 500 })).toEqual([HEAD, `  - ${ATTEMPTS}`, '  - "baseMS" is not an option.'])
     })
   })
 })
@@ -212,8 +213,12 @@ describe('retryPolicyProblems', () => {
     expect(retryPolicyProblems(policy)).toEqual([NOT_A_POLICY])
   })
 
-  it('judges an array as a policy without attempts', () => {
-    expect(retryPolicyProblems([3])).toEqual([ATTEMPTS])
+  it('answers one sentence for an array', () => {
+    expect(retryPolicyProblems([3])).toEqual([NOT_A_POLICY])
+  })
+
+  it('lists a member that is no field by its name', () => {
+    expect(retryPolicyProblems({ attempts: 3, attempt: 5 })).toEqual(['"attempt" is not an option.'])
   })
 })
 

@@ -36,7 +36,7 @@ type SequenceEnd = 'completed' | 'spent' | 'lost'
  * @param options - The name, the interval and the turn, and optionally the deadline, the memory, the lease and the retry.
  * @param deps - The event sink, the signal that ends the schedule, the clock, the wall time and the random source; silence, no signal and the system's own when omitted.
  * @returns The running schedule, frozen: whether a turn has completed, whether one is stalled, and the close.
- * @throws {TypeError} `Invalid schedule options:` and one line per problem, in the order of the options.
+ * @throws {TypeError} `Invalid schedule options:` and one line per problem, in the order of the options, then one per member that is no option, of the options or of the retry policy.
  *
  * @example Running a turn every hour beside a service, and ending it first when the service is asked to stop
  * ```typescript

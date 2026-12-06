@@ -18,6 +18,9 @@ export interface ClockDeps {
   readonly clock?: ServiceClock
 }
 
+/** The longest delay one timer holds, in milliseconds: Node's timers take a signed 32-bit delay, and a longer one fires after one millisecond. */
+export const LONGEST_TIMER_MS = 2147483647
+
 /** The clock a service runs on when none is injected: the wall clock and the global timers, bound when the module loads. */
 export const systemClock: ServiceClock = freeze({
   now: () => dateNow(),

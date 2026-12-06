@@ -1,9 +1,10 @@
-import { createTypeError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
+import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { max, min, round } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { isInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { isIntegerBetween, refuseOptions, unknownOptionProblems } from './option-checks'
 
-/** How work that failed is tried again. One vocabulary for a job and for a scheduled turn. */
+/** How work that failed is tried again. One vocabulary for a job and for a scheduled turn. A member that is none of these fields is refused wherever a policy is checked. */
 export interface RetryPolicy {
   /** How many times the work may run in all, the first included: an integer from 1 to 100. 1 never retries. */
   readonly attempts: number
@@ -29,17 +30,8 @@ const DEFAULT_CAP_MS = 300000
 // note: The one line a value that is no policy at all is refused with.
 const NOT_A_POLICY = 'The policy must be an object.'
 
-/**
- * Tells whether a value is a whole number inside a range.
- *
- * @param value - What a field was given as.
- * @param lowest - The smallest number accepted.
- * @param highest - The largest number accepted.
- * @returns `true` for an integer from `lowest` to `highest`, both included.
- */
-function isIntegerBetween(value: unknown, lowest: number, highest: number): boolean {
-  return isInteger(value) && (value as number) >= lowest && (value as number) <= highest
-}
+// note: Every field a policy has.
+const FIELDS: readonly string[] = freeze(['attempts', 'baseMs', 'factor', 'capMs', 'jitter'])
 
 /**
  * Tells whether a value is a number inside a range, whole or not.
@@ -96,30 +88,34 @@ function problemsOf(filled: Required<RetryPolicy>): readonly string[] {
 }
 
 /**
- * Lists what is wrong with a retry policy, without throwing: the sentences `resolveRetryPolicy` puts in its error, one per field outside its range.
+ * Lists what is wrong with a retry policy, without throwing: the sentences `resolveRetryPolicy` puts in its error, one per field outside its range and one per member that is no field.
  * It is how an options check that holds a policy among other options reports the policy's problems on lines of its own.
  *
  * @param policy - The value offered as a policy, which no compiler need have seen.
- * @returns The problems in the order of the fields, none of which holds a value that was given; an empty list for a policy that resolves.
+ * @returns The problems in the order of the fields, then the members that are no field, none of which holds a value that was given; an empty list for a policy that resolves.
  *
  * @example Reporting a policy's problems beside those of other options
  * ```typescript
  * retryPolicyProblems({ attempts: 0, jitter: 2 })
  * // => ['"attempts" must be an integer between 1 and 100.', '"jitter" must be a number between 0 and 1.']
  * retryPolicyProblems({ attempts: 3 }) // => []
+ * retryPolicyProblems({ attempts: 3, baseMS: 500 }) // => ['"baseMS" is not an option.']
  * retryPolicyProblems(null) // => ['The policy must be an object.']
+ * retryPolicyProblems([3]) // => ['The policy must be an object.']
  * ```
  */
 export function retryPolicyProblems(policy: unknown): readonly string[] {
-  return typeof policy === 'object' && policy !== null ? problemsOf(fill(policy as RetryPolicy)) : [NOT_A_POLICY]
+  return typeof policy === 'object' && policy !== null && !isArray(policy)
+    ? [...problemsOf(fill(policy as RetryPolicy)), ...unknownOptionProblems(policy as Record<string, unknown>, FIELDS)]
+    : [NOT_A_POLICY]
 }
 
 /**
- * Checks a policy and fills in what it omits.
+ * Checks a policy and fills in what it omits. A member that is no field is refused by its name, so a mistyped field never takes its default in silence.
  *
  * @param policy - The policy as a service wrote it.
  * @returns The policy with every field present, frozen.
- * @throws {TypeError} One error whose message is `Invalid retry policy:` followed by one line per problem, in the order of the fields. No line holds an offending value.
+ * @throws {TypeError} One error whose message is `Invalid resolveRetryPolicy options:` followed by one line per problem, in the order of the fields, a member that is no field last. No line holds an offending value.
  *
  * @example Reading the defaults of a policy that names its attempts alone
  * ```typescript
@@ -134,18 +130,14 @@ export function retryPolicyProblems(policy: unknown): readonly string[] {
  * import { resolveRetryPolicy } from '@hyperfrontend/server'
  *
  * resolveRetryPolicy({ attempts: 0, jitter: 2 })
- * // throws TypeError: Invalid retry policy:
+ * // throws TypeError: Invalid resolveRetryPolicy options:
  * //   - "attempts" must be an integer between 1 and 100.
  * //   - "jitter" must be a number between 0 and 1.
  * ```
  */
 export function resolveRetryPolicy(policy: RetryPolicy): ResolvedRetryPolicy {
-  const filled = typeof policy === 'object' && policy !== null ? fill(policy) : null
-  const problems = filled === null ? [NOT_A_POLICY] : problemsOf(filled)
-  if (filled === null || problems.length > 0) {
-    throw createTypeError(['Invalid retry policy:', ...problems.map((problem) => `  - ${problem}`)].join('\n'))
-  }
-  return freeze(filled)
+  refuseOptions('resolveRetryPolicy', retryPolicyProblems(policy))
+  return freeze(fill(policy))
 }
 
 /**

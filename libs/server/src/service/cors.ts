@@ -2,14 +2,13 @@ import type { ServiceResponse, Step } from './contract'
 import type { Method } from './router'
 import { validateHeaderName } from 'node:http'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
-import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
-import { isInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
 import { appendVary, setHeader } from './headers'
 import { httpError } from './http-error'
+import { checkOptions, integerProblems } from './option-checks'
 
-/** What a browser on another origin may do. */
+/** What a browser on another origin may do. A member that is none of these options is refused. */
 export interface CorsOptions {
   /** Origins granted, compared exactly as serialised (`https://site.example`). There is no wildcard. */
   readonly origins: readonly string[]
@@ -38,6 +37,9 @@ const METHODS: readonly string[] = freeze(['GET', 'HEAD', 'POST', 'PUT', 'PATCH'
 
 // note: The longest a browser is asked to keep a preflight: one day.
 const LONGEST_MAX_AGE = 86400
+
+// note: Every option a cors step has.
+const OPTIONS: readonly string[] = freeze(['origins', 'methods', 'headers', 'maxAgeSeconds', 'credentials'])
 
 /**
  * Reports whether a value is an origin as a browser serialises it in the `Origin` header: a scheme, a host and a port that is not the scheme's own.
@@ -94,28 +96,45 @@ function listProblems(option: string, list: unknown, accepts: (entry: unknown) =
 }
 
 /**
- * Checks the options of a cors step and prepares what its answers carry.
+ * Reads each option of a cors step once and fills in what was omitted, judging nothing.
  *
- * @param options - The options as given, which no compiler need have seen.
- * @returns The origins, whether credentials are granted, and the fixed headers of a granted preflight.
- * @throws {Error} Once, naming every faulty option in the order origins, methods, headers, max age, credentials.
+ * @param options - The options as given.
+ * @returns Every option, given or defaulted.
  */
-function planCors(options: CorsOptions): CorsPlan {
+function fill(options: CorsOptions): Required<CorsOptions> {
   const { origins, methods = ['GET', 'HEAD'], headers = [], maxAgeSeconds = 600, credentials = false } = options
-  const problems: string[] = [
+  return { origins, methods, headers, maxAgeSeconds, credentials }
+}
+
+/**
+ * Lists what is wrong with the options of a cors step whose omitted members were filled in.
+ *
+ * @param filled - Every option, given or defaulted, which no compiler need have seen.
+ * @returns One sentence per problem, in the order origins, methods, headers, max age, credentials.
+ */
+function problemsOf(filled: Required<CorsOptions>): string[] {
+  const { origins, methods, headers, maxAgeSeconds, credentials } = filled
+  return [
     ...(isArray(origins) && origins.length > 0
       ? listProblems('origins', origins, isSerialisedOrigin, 'must be a serialised origin such as "https://site.example".')
       : ['"origins" must be a non-empty array.']),
     ...listProblems('methods', methods, (entry) => METHODS.includes(entry as string), `must be one of ${METHODS.join(', ')}.`),
     ...listProblems('headers', headers, isHeaderName, 'must be a header name.'),
-    ...(isInteger(maxAgeSeconds) && maxAgeSeconds >= 0 && maxAgeSeconds <= LONGEST_MAX_AGE
-      ? []
-      : ['"maxAgeSeconds" must be an integer between 0 and 86400.']),
+    ...integerProblems('maxAgeSeconds', maxAgeSeconds, 0, LONGEST_MAX_AGE),
     ...(typeof credentials === 'boolean' ? [] : ['"credentials" must be a boolean.']),
   ]
-  if (problems.length > 0) {
-    throw createError(['Invalid cors options:', ...problems.map((problem) => `  - ${problem}`)].join('\n'))
-  }
+}
+
+/**
+ * Checks the options of a cors step and prepares what its answers carry.
+ *
+ * @param options - The options as given, which no compiler need have seen.
+ * @returns The origins, whether credentials are granted, and the fixed headers of a granted preflight.
+ * @throws {TypeError} Once, naming every faulty option in the order origins, methods, headers, max age, credentials, then every member that is no option.
+ */
+function planCors(options: CorsOptions): CorsPlan {
+  checkOptions('cors', options, OPTIONS, (given) => problemsOf(fill(given as unknown as CorsOptions)))
+  const { origins, methods, headers, maxAgeSeconds, credentials } = fill(options)
   return {
     origins: freeze([...origins]),
     credentials,
@@ -131,7 +150,7 @@ function planCors(options: CorsOptions): CorsPlan {
 
 /**
  * Answers preflights itself and marks every response that passes through it, failures included. An origin off the list is never reflected.
- * It tells browsers what to allow; it is not an access control. Throws once at construction, naming every invalid option.
+ * It tells browsers what to allow; it is not an access control. Throws once at construction, naming every invalid option and every member that is no option: `credential` for `credentials` is refused, where it would otherwise leave credentials ungranted in silence.
  * A preflight is an `OPTIONS` request with an `Origin` and an `Access-Control-Request-Method` header: a listed origin is answered 204 with the grant,
  * any other 403, and the rest of the pipeline does not run. Every other request runs on, and its response gains `Vary: Origin` and, for a listed origin, the grant.
  * Place it ahead of the router, which answers 405 to an `OPTIONS` request no route declares, and outside every step whose answers a browser on another origin must be able to read.
@@ -139,7 +158,7 @@ function planCors(options: CorsOptions): CorsPlan {
  *
  * @param options - The origins granted, and what a preflight is told about methods, request headers, caching and credentials.
  * @returns The step.
- * @throws {Error} `Invalid cors options:` and one line per problem.
+ * @throws {TypeError} `Invalid cors options:` and one line per problem, a member that is no option among them.
  *
  * @example Letting the site's origin read an API with its cookies
  * ```typescript
@@ -157,7 +176,8 @@ function planCors(options: CorsOptions): CorsPlan {
  * import { cors } from '@hyperfrontend/server'
  *
  * cors({ origins: ['https://site.example/'] })
- * // throws: "origins[0]" must be a serialised origin such as "https://site.example".
+ * // throws TypeError: Invalid cors options:
+ * //   - "origins[0]" must be a serialised origin such as "https://site.example".
  * ```
  */
 export function cors(options: CorsOptions): Step {

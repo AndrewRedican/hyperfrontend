@@ -122,9 +122,9 @@ describe('defineEnvironment', () => {
       hello: { PORT: required(asPort()), HELLO_KEY: optional(asSecret(), undefined), '9LIVES': null },
     }
     expect(defining(shape)).toThrow(
-      new Error(
+      new TypeError(
         [
-          'Invalid environment definition:',
+          'Invalid defineEnvironment options:',
           `  - http.lower-case: ${NAME_LINE}`,
           `  - http.HOST: ${VARIABLE_LINE}`,
           `  - list: ${GROUP_LINE}`,
@@ -138,24 +138,24 @@ describe('defineEnvironment', () => {
     )
   })
 
-  it('throws a plain error for a faulty definition', () => {
-    expect(defining({ list: [] })).toThrow({ name: 'Error' })
+  it('throws a TypeError for a faulty definition', () => {
+    expect(defining({ list: [] })).toThrow({ name: 'TypeError' })
   })
 
   it.each([[null], [[]], [new Map()], [new Date(0)], ['PORT'], [8080], [undefined]])('refuses the group %p', (group: unknown) => {
-    expect(defining({ http: group })).toThrow(new Error(`Invalid environment definition:\n  - http: ${GROUP_LINE}`))
+    expect(defining({ http: group })).toThrow(new TypeError(`Invalid defineEnvironment options:\n  - http: ${GROUP_LINE}`))
   })
 
   it('refuses a group named __proto__ even when it is a plain object of variables', () => {
     const shape = Object.defineProperty({}, '__proto__', { value: { PORT: required(asPort()) }, enumerable: true })
-    expect(defining(shape)).toThrow(new Error(`Invalid environment definition:\n  - __proto__: ${GROUP_LINE}`))
+    expect(defining(shape)).toThrow(new TypeError(`Invalid defineEnvironment options:\n  - __proto__: ${GROUP_LINE}`))
   })
 
   it.each([['port'], ['Port'], ['1PORT'], ['_PORT'], ['PO-RT'], ['PORT '], ['PORT\n'], ['']])(
     'refuses the variable name %p',
     (name: string) => {
       expect(defining({ http: { [name]: required(asPort()) } })).toThrow(
-        new Error(`Invalid environment definition:\n  - http.${name}: ${NAME_LINE}`)
+        new TypeError(`Invalid defineEnvironment options:\n  - http.${name}: ${NAME_LINE}`)
       )
     }
   )
@@ -175,7 +175,9 @@ describe('defineEnvironment', () => {
     [{ reader: { expected: 'a port', secret: false }, required: true }],
     [{ reader: { expected: 'a port', secret: false, read: 'asPort' }, required: true }],
   ])('refuses %p, which is not a variable', (variable: unknown) => {
-    expect(defining({ http: { PORT: variable } })).toThrow(new Error(`Invalid environment definition:\n  - http.PORT: ${VARIABLE_LINE}`))
+    expect(defining({ http: { PORT: variable } })).toThrow(
+      new TypeError(`Invalid defineEnvironment options:\n  - http.PORT: ${VARIABLE_LINE}`)
+    )
   })
 
   it('accepts a variable written as a literal around a reader of the consumer', () => {
@@ -186,8 +188,8 @@ describe('defineEnvironment', () => {
   it('names each later group that repeats a variable beside the first', () => {
     const shape = { one: { PORT: required(asPort()) }, two: { PORT: required(asPort()) }, three: { PORT: required(asPort()) } }
     expect(defining(shape)).toThrow(
-      new Error(
-        'Invalid environment definition:\n  - PORT is declared in "one" and in "two".\n  - PORT is declared in "one" and in "three".'
+      new TypeError(
+        'Invalid defineEnvironment options:\n  - PORT is declared in "one" and in "two".\n  - PORT is declared in "one" and in "three".'
       )
     )
   })
@@ -195,7 +197,7 @@ describe('defineEnvironment', () => {
   it('refuses a secret with a fallback', () => {
     const fallback = asSecret().read(`${MARKER}-0123456789`) as Secret
     expect(defining({ keys: { SERVICE_KEY: optional(asSecret(), fallback) } })).toThrow(
-      new Error('Invalid environment definition:\n  - SERVICE_KEY (keys) is a secret and cannot have a fallback.')
+      new TypeError('Invalid defineEnvironment options:\n  - SERVICE_KEY (keys) is a secret and cannot have a fallback.')
     )
   })
 

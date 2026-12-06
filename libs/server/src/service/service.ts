@@ -9,7 +9,7 @@ import { closeServer, listen } from '../listen'
 import { createServiceListener } from './listener'
 import { resolveServiceOptions } from './service-options'
 
-/** What a service listens on, runs, and is bounded by. Every bound has a default; none is switched off by omission. */
+/** What a service listens on, runs, and is bounded by. Every bound has a default; none is switched off by omission. A member that is none of these options is refused. */
 export interface ServiceOptions {
   /** The pipeline, outermost first. A request no step answers gets 404. */
   readonly steps: readonly Step[]
@@ -73,7 +73,7 @@ function urlHost(host: string | undefined): string {
 }
 
 /**
- * Binds and serves the steps. Rejects once, before binding, with an error naming every invalid option, and with the bind error when the port cannot be taken.
+ * Binds and serves the steps. Rejects once, before binding, with a `TypeError` naming every invalid option and every member that is no option, and with the bind error when the port cannot be taken.
  *
  * @param options - The pipeline, the address and the bounds of the service.
  * @param deps - The server factory, the clock and the event sink; Node's own server, the system clock and silence when omitted.
@@ -96,9 +96,19 @@ function urlHost(host: string | undefined): string {
  * import { startService } from '@hyperfrontend/server'
  *
  * await startService({ port: 70000, steps: [], graceMs: -1 })
- * // rejects: Invalid service options:
+ * // rejects with a TypeError: Invalid service options:
  * //   - "port" must be an integer between 0 and 65535.
  * //   - "graceMs" must be a non-negative integer.
+ * ```
+ *
+ * @example A bound written in another case is refused, where it would otherwise take its default
+ * ```typescript
+ * import { startService } from '@hyperfrontend/server'
+ *
+ * const tuning = { trustedProxyHop: 1 }
+ * await startService({ port: 8080, steps: [], ...tuning })
+ * // rejects with a TypeError: Invalid service options:
+ * //   - "trustedProxyHop" is not an option.
  * ```
  */
 export async function startService(options: ServiceOptions, deps?: ServiceDeps): Promise<ServiceHandle> {

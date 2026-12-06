@@ -1,6 +1,7 @@
 import type { RuleScope, ServeHeaderRule } from './serve-types'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { isSafeInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
+import { unknownOptionProblems } from '../service/option-checks'
 import { refuse } from './issues'
 import { scopedRule, scopeProblems } from './scope'
 import { ISOLATION_VALUES, isolationHeaders } from './serve-config'
@@ -16,7 +17,7 @@ export type ReferrerPolicyValue =
   | 'strict-origin-when-cross-origin'
   | 'unsafe-url'
 
-/** What a {@link strictTransportSecurity} rule is built from. */
+/** What a {@link strictTransportSecurity} rule is built from. A member that is no option is refused. */
 export interface StrictTransportSecurityOptions {
   /** How long, in whole seconds, a browser keeps to HTTPS for the host; zero retires the policy. */
   readonly maxAge: number
@@ -36,6 +37,9 @@ const REFERRER_POLICY_VALUES: readonly string[] = [
   'strict-origin-when-cross-origin',
   'unsafe-url',
 ]
+
+// note: The three options a transport security rule is built from.
+const TRANSPORT_OPTIONS: readonly string[] = ['maxAge', 'includeSubDomains', 'preload']
 
 // note: One year in seconds: the shortest lifetime the browsers' preload lists accept, and the longest a cache is asked to keep an asset.
 const ONE_YEAR = 31536000
@@ -91,7 +95,7 @@ export function referrerPolicy(value: ReferrerPolicyValue = 'strict-origin-when-
  *
  * @param options - The lifetime, and whether subdomains and preloading are included.
  * @returns The rule, matching every path.
- * @throws {Error} When the lifetime is no whole number of seconds, or preloading is asked for without what it needs.
+ * @throws {Error} When the lifetime is no whole number of seconds, preloading is asked for without what it needs, or the options hold a member that is no option, with one line per problem.
  *
  * @example Keeping a host and its subdomains on HTTPS for two years
  * ```typescript
@@ -107,6 +111,9 @@ export function strictTransportSecurity(options: StrictTransportSecurityOptions)
     ...(options.preload === true && (options.includeSubDomains !== true || options.maxAge < ONE_YEAR)
       ? [`strictTransportSecurity: preload needs includeSubDomains and a maxAge of at least ${ONE_YEAR}.`]
       : []),
+    ...unknownOptionProblems(options as unknown as Readonly<Record<string, unknown>>, TRANSPORT_OPTIONS).map(
+      (problem) => `strictTransportSecurity: ${problem}`
+    ),
   ])
   const directives = [
     `max-age=${options.maxAge}`,

@@ -217,13 +217,26 @@ describe('health', () => {
     'refuses the path %j at construction',
     (path) => {
       expect(thrownBy(() => health({ path: path as string }))).toEqual(
-        new TypeError('health: "path" must be a static pattern such as "/healthz".')
+        new TypeError('Invalid health options:\n  - "path" must be a static pattern such as "/healthz".')
       )
     }
   )
 
   it('refuses a faulty path with a TypeError', () => {
     expect(thrownBy(() => health({ path: '/probe/:name' }))).toBeInstanceOf(TypeError)
+  })
+
+  it('refuses a member that is no option by its name', () => {
+    expect(thrownBy(() => health({ pathname: '/live' } as never))).toEqual(
+      new TypeError('Invalid health options:\n  - "pathname" is not an option.')
+    )
+  })
+
+  it.each([
+    ['an array', ['/live']],
+    ['a string', '/live'],
+  ])('refuses options given as %s', (_label, options) => {
+    expect(thrownBy(() => health(options as never))).toEqual(new TypeError('Invalid health options:\n  - "options" must be an object.'))
   })
 })
 
@@ -366,6 +379,28 @@ describe('readiness', () => {
 })
 
 describe('readiness construction', () => {
+  it('refuses a member that is no option by its name, after the problems of the options', () => {
+    expect(thrownBy(() => readiness({ timeoutMs: 0, timeoutMS: 500, check: {} } as never))).toEqual(
+      new TypeError(
+        [
+          'Invalid readiness options:',
+          '  - "timeoutMs" must be a positive integer.',
+          '  - "timeoutMS" is not an option.',
+          '  - "check" is not an option.',
+        ].join('\n')
+      )
+    )
+  })
+
+  it.each([
+    ['an array', []],
+    ['a string', '/readyz'],
+  ])('refuses options given as %s', (_label, options) => {
+    expect(thrownBy(() => readiness(options as never))).toEqual(
+      new TypeError('Invalid readiness options:\n  - "options" must be an object.')
+    )
+  })
+
   it('names every problem in one error, in a fixed order', () => {
     const options = {
       path: '/ready/:name',
@@ -373,7 +408,7 @@ describe('readiness construction', () => {
       checks: { store: 'up', 'bad name': () => true, [`a${'b'.repeat(64)}`]: 7 },
     }
     expect(thrownBy(() => readiness(options as never))).toEqual(
-      new Error(
+      new TypeError(
         [
           'Invalid readiness options:',
           '  - "path" must be a static pattern such as "/readyz".',
@@ -389,13 +424,13 @@ describe('readiness construction', () => {
 
   it.each([['/readyz/'], ['readyz'], ['/files/*rest'], [5]])('refuses the path %j', (path) => {
     expect(thrownBy(() => readiness({ path: path as string }))).toEqual(
-      new Error('Invalid readiness options:\n  - "path" must be a static pattern such as "/readyz".')
+      new TypeError('Invalid readiness options:\n  - "path" must be a static pattern such as "/readyz".')
     )
   })
 
   it.each([[0], [-1], [1.5], [2147483648], [Number.NaN], ['2000'], [null]])('refuses the timeoutMs %j', (timeoutMs) => {
     expect(thrownBy(() => readiness({ timeoutMs: timeoutMs as number }))).toEqual(
-      new Error('Invalid readiness options:\n  - "timeoutMs" must be a positive integer.')
+      new TypeError('Invalid readiness options:\n  - "timeoutMs" must be a positive integer.')
     )
   })
 
@@ -405,7 +440,7 @@ describe('readiness construction', () => {
 
   it.each([['_store'], ['-store'], [''], ['store/primary'], ['st\u00f6re'], ['__proto__']])('refuses the check name %j', (name) => {
     expect(thrownBy(() => readiness({ checks: Object.fromEntries([[name, () => true]]) }))).toEqual(
-      new Error(
+      new TypeError(
         `Invalid readiness options:\n  - "checks.${name}": a check name must be 1 to 64 characters of letters, digits, ".", "_", ":" or "-", starting with a letter or digit.`
       )
     )
@@ -423,7 +458,7 @@ describe('readiness construction', () => {
     ['null', null],
   ])('refuses checks given as %s', (_label, checks) => {
     expect(thrownBy(() => readiness({ checks: checks as never }))).toEqual(
-      new Error('Invalid readiness options:\n  - "checks" must be a plain object of functions.')
+      new TypeError('Invalid readiness options:\n  - "checks" must be a plain object of functions.')
     )
   })
 

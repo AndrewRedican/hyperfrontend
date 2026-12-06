@@ -6,10 +6,10 @@ import type { ServiceBuildStamp } from './run-build'
 import type { FatalCause, FatalFields } from './run-lines'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createPromise, promiseReject, promiseResolve } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
-import { systemClock } from './clock'
+import { LONGEST_TIMER_MS, systemClock } from './clock'
 import { errorName, formatEvent } from './events'
 import { checkRelease, freezeDeep, immutableDigest, readStamp } from './run-build'
-import { FAULT_LIMIT, FLUSH_MS, FORCE_AFTER_MS, HOLD_MS, isStartedService, readDefinition } from './run-definition'
+import { FAULT_LIMIT, FLUSH_MS, FORCE_AFTER_MS, isStartedService, readDefinition } from './run-definition'
 import {
   bootMessage,
   fatalBlock,
@@ -43,7 +43,7 @@ export interface StartedService {
   close(): Promise<void>
 }
 
-/** A service as `runService` runs it. */
+/** A service as `runService` runs it. A member that is none of these is a definition that cannot be run. */
 export interface ServiceDefinition<Shape extends EnvironmentShape> {
   /** The environment the service reads. It is checked before `start` runs, and `start` receives its values. */
   readonly environment: EnvironmentContract<Shape>
@@ -140,7 +140,7 @@ export function processOf(deps: RunDeps): ServiceProcess {
  * It resolves with the exit code after asking the process to exit with it, and never rejects. It is the only function of the kernel that installs fault and `disconnect` listeners on the process, and it holds the process until it ends it; `waitForShutdown` must not be used beside it, and a process runs one runner.
  * While a service runs it keeps one timer pending on the clock, so a spec on the real clock stops the service it started, or its process stays alive.
  *
- * @param definition - The service: its environment, its start function, and optionally its immutable section and its two times.
+ * @param definition - The service: its environment, its start function, and optionally its immutable section and its two times. Any other member makes it a definition that cannot be run, as a faulty member does: a `fatal cause=definition` block that names it, and exit code 1.
  * @param deps - The process, the clock, the build stamp and the file system; the real ones when omitted.
  * @returns A promise for the exit code: 0 for a stop that was asked for and closed with no fault, 78 for a release, a section or an environment this deployment cannot start with, 1 for everything else.
  *
@@ -370,7 +370,7 @@ export function runService<Shape extends EnvironmentShape>(definition: ServiceDe
       print('stderr', fatalBlock('start-timeout', {}, []))
       stop(stoppingLine('start-timeout'), 1)
     }, reading.startTimeoutMs)
-    const hold = (): void => arm(hold, HOLD_MS)
+    const hold = (): void => arm(hold, LONGEST_TIMER_MS)
     // why: the start runs inside a promise so that a throw and a rejection arrive the same way
     createPromise<unknown>((settle) => settle(service.start(values, context))).then(
       (value) => {

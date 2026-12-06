@@ -94,6 +94,16 @@ describe('contentSecurityPolicy', () => {
     expect(() => contentSecurityPolicy({} as unknown as { embedders: string[] })).toThrow('"embedders" must be an array of sources.')
   })
 
+  it('refuses a member of the options that is no option by its name, where it would otherwise drop the directives', () => {
+    expect(() => contentSecurityPolicy({ embedders: [], directive: { 'img-src': ['data:'] } } as never)).toThrow(
+      '"directive" is not an option.'
+    )
+  })
+
+  it('refuses a member of the scope that is no bound by its name, where the rule would otherwise match every path', () => {
+    expect(() => contentSecurityPolicy({ embedders: [] }, { sufix: '.html' } as never)).toThrow('"scope.sufix" is not an option.')
+  })
+
   it('refuses a scope whose prefix is no string', () => {
     expect(() => contentSecurityPolicy({ embedders: [] }, { prefix: 5 as unknown as string })).toThrow('scope.prefix must be a string.')
   })
