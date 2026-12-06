@@ -63,7 +63,10 @@ export interface IdentityProviderOptions {
   readonly clockSkewMs?: number
   /** The time allowed to the token request, 10000 when omitted. */
   readonly exchangeTimeoutMs?: number
-  /** `true` drops `Secure` and the `__Host-` prefix of the flow cookie, for plain http on a loopback host in development. `false` when omitted. */
+  /**
+   * `true` drops `Secure` and the `__Host-` prefix of the flow cookie, for plain http on a loopback host in development.
+   * It is refused unless `redirectUri` is `http` on a loopback host, so a switch left on by mistake cannot reach a deployment. `false` when omitted.
+   */
   readonly insecure?: boolean
   /** How the discovery document and the key set are cached. */
   readonly documents?: RemoteDocumentOptions
@@ -168,6 +171,24 @@ function clientProblems(given: Readonly<Record<string, unknown>>): string[] {
 }
 
 /**
+ * Lists what is wrong with the switch that drops `Secure` and the `__Host-` prefix. It is for plain http on a loopback host and for nothing else,
+ * so beside a redirect address a browser reaches over TLS it is a mistake, such as a development default that reached a deployment.
+ *
+ * @param insecure - What the `insecure` option was given as.
+ * @param redirectUri - What the `redirectUri` option was given as.
+ * @returns One line for a value that is no boolean, and one for `true` beside an `https` redirect address.
+ */
+function insecureProblems(insecure: unknown, redirectUri: unknown): string[] {
+  if (insecure !== undefined && typeof insecure !== 'boolean') {
+    return ['"insecure" must be a boolean.']
+  }
+  // why: a redirect address that is refused has a line of its own, and one accepted over http is on a loopback host by the rule that accepted it
+  return insecure === true && parseProviderUrl(redirectUri)?.protocol === 'https:'
+    ? ['"insecure" must be false or omitted unless "redirectUri" is http on a loopback host.']
+    : []
+}
+
+/**
  * Lists what is wrong with the options of a relying party, in the order its documentation states them.
  *
  * @param given - The options as given, already known to be an object.
@@ -182,7 +203,7 @@ function providerProblems(given: Readonly<Record<string, unknown>>, clock: Servi
     ...(flowLifetimeMs === undefined ? [] : integerProblems('flowLifetimeMs', flowLifetimeMs, 60000, 3600000)),
     ...(clockSkewMs === undefined ? [] : integerProblems('clockSkewMs', clockSkewMs, 0, 300000)),
     ...(exchangeTimeoutMs === undefined ? [] : integerProblems('exchangeTimeoutMs', exchangeTimeoutMs, 100, 30000)),
-    ...(insecure === undefined || typeof insecure === 'boolean' ? [] : ['"insecure" must be a boolean.']),
+    ...insecureProblems(insecure, given['redirectUri']),
     ...documentOptionProblems('documents', documents),
     ...(store === undefined
       ? []

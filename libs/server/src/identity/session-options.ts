@@ -22,7 +22,12 @@ export interface SessionsOptions {
   readonly absoluteMs?: number
   /** The age of a cookie at which it is due for rotation, 300000 when omitted. */
   readonly rotateAfterMs?: number
-  /** `true` drops `Secure` and the `__Host-` prefix, for plain http on a loopback host in development. `false` when omitted. */
+  /**
+   * `true` drops `Secure` and the `__Host-` prefix, for plain http on a loopback host in development, and belongs nowhere else:
+   * without `Secure` a browser sends the cookie over plain http, and without the prefix a sibling subdomain can set one of the same name.
+   * Sessions are given no address to hold the switch to, so derive it from the value the provider's `insecure` comes from: `createIdentityProvider` refuses `true` unless its `redirectUri` is `http` on a loopback host.
+   * `false` when omitted.
+   */
   readonly insecure?: boolean
   /** Makes sessions revocable. From the store entry: `tenantTextStore(store, tenant)`. */
   readonly store?: IdentityStore

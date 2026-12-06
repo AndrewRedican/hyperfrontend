@@ -21,6 +21,8 @@ const NO_ALGORITHMS = '"algorithms" must be a non-empty array of "RS256" and "ES
 const NO_COOKIE_NAME = '"cookieName" must be a lower-case letter, then at most 31 lower-case letters, digits or hyphens.'
 const NO_PREFIX = '"storePrefix" must be a lower-case letter, then at most 31 lower-case letters, digits or hyphens.'
 const NO_CLOCK = '"clock.now()" must be Unix time in milliseconds.'
+const NO_INSECURE = '"insecure" must be false or omitted unless "redirectUri" is http on a loopback host.'
+const LOOPBACK_REDIRECT = 'http://localhost:8080/auth/callback'
 const MARKER = 'marker-value-that-must-not-be-echoed'
 
 /**
@@ -216,6 +218,28 @@ describe('createIdentityProvider, its options', () => {
     expect(problems(sound({ [option]: value }))).toEqual([line])
   })
 
+  it.each([['http://localhost:8080/auth/callback'], ['http://127.0.0.1:8080/auth/callback'], ['http://[::1]:8080/auth/callback']])(
+    'accepts insecure beside the redirect address %s',
+    (redirectUri) => {
+      expect(problems(sound({ insecure: true, redirectUri }))).toBeNull()
+    }
+  )
+
+  it.each([['https://app.example/auth/callback'], ['https://localhost:8443/auth/callback']])(
+    'refuses insecure beside the redirect address %s, which a browser reaches over TLS',
+    (redirectUri) => {
+      expect(problems(sound({ insecure: true, redirectUri }))).toEqual([NO_INSECURE])
+    }
+  )
+
+  it.each([[false], [undefined]])('accepts insecure given as %j beside an https redirect address', (insecure) => {
+    expect(problems(sound({ insecure }))).toBeNull()
+  })
+
+  it('says one line, about the redirect address, for insecure beside a redirect address that is refused', () => {
+    expect(problems(sound({ insecure: true, redirectUri: 'http://app.example/auth/callback' }))).toEqual([NO_REDIRECT])
+  })
+
   it.each([
     ['flowLifetimeMs', 59999, 60000, 3600000],
     ['flowLifetimeMs', 3600001, 60000, 3600000],
@@ -350,7 +374,7 @@ describe('begin', () => {
   })
 
   it('drops the prefix and Secure for plain http in development', async () => {
-    const { line } = await providerBench({ provider: { insecure: true } }).begin()
+    const { line } = await providerBench({ provider: { insecure: true, redirectUri: LOOPBACK_REDIRECT } }).begin()
     expect(line).toMatch(/^sign-in=[A-Za-z0-9_-]+; Path=\/; Max-Age=600; HttpOnly; SameSite=Lax$/)
   })
 
