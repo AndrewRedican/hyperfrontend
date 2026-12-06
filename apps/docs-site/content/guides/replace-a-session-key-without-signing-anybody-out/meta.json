@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "type": "how-to",
+  "title": "How to replace a session key without signing anybody out",
+  "problem": "The key my service seals its session cookies under has to be replaced, and swapping the variable signs every person out at once, while a rolling deploy with a new first key has replicas refusing the cookies their neighbours just sealed.",
+  "outcome": "The new key added to the ring, then moved first, then left alone in it, over three deploys in which every signed-in person stays signed in, with the log annotation that shows each deploy working, and a revocation in place for the sessions that do have to end.",
+  "priority": "P1",
+  "packages": ["@hyperfrontend/server"],
+  "verification": {
+    "kind": "authored",
+    "verifiedAgainst": "@hyperfrontend/server@0.4.0",
+    "verifiedOn": "2026-12-06"
+  },
+  "complexity": "intermediate",
+  "estMinutes": 15,
+  "apis": [
+    { "package": "@hyperfrontend/server", "symbol": "asKeyRing" },
+    { "package": "@hyperfrontend/server", "symbol": "KeyRing" },
+    { "package": "@hyperfrontend/server", "symbol": "createSessions" },
+    { "package": "@hyperfrontend/server", "symbol": "SessionsOptions" },
+    { "package": "@hyperfrontend/server", "symbol": "Sessions" },
+    { "package": "@hyperfrontend/server", "symbol": "SessionById" },
+    { "package": "@hyperfrontend/server", "symbol": "SessionsOfCaller" },
+    { "package": "@hyperfrontend/server", "symbol": "sessionCookie" },
+    { "package": "@hyperfrontend/server", "symbol": "sessionRoutes" },
+    { "package": "@hyperfrontend/server", "symbol": "requireIdentity" },
+    { "package": "@hyperfrontend/server", "symbol": "ambientOrigin" },
+    { "package": "@hyperfrontend/server", "symbol": "createIdentityProvider" },
+    { "package": "@hyperfrontend/server", "symbol": "IdentityProviderOptions" },
+    { "package": "@hyperfrontend/server", "symbol": "tenantTextStore" },
+    { "package": "@hyperfrontend/server", "symbol": "chain" },
+    { "package": "@hyperfrontend/server", "symbol": "guard" },
+    { "package": "@hyperfrontend/server", "symbol": "route" }
+  ],
+  "prerequisites": {
+    "knowledge": [
+      "A service on @hyperfrontend/server whose sessions come from createSessions, on a key ring read from the environment with asKeyRing",
+      "A deployment where you can change an environment variable and tell when every replica runs the new value",
+      "To revoke sessions: a key-value store that every replica of the service opens"
+    ]
+  },
+  "related": {
+    "guides": [
+      "sign-people-in-with-an-openid-connect-provider",
+      "put-routes-behind-an-identity-check",
+      "run-the-sqlite-stores-in-production"
+    ],
+    "reference": ["/docs/libraries/server/identity", "/docs/libraries/server/store"],
+    "explanation": ["/docs/libraries/server/architecture"]
+  },
+  "keywords": [
+    "key rotation",
+    "secret rotation",
+    "rotate session secret",
+    "cookie secret",
+    "session cookie",
+    "key ring",
+    "rolling deploy",
+    "zero downtime",
+    "revocation",
+    "revoke session",
+    "sign out everywhere",
+    "log out all devices",
+    "session invalidation",
+    "leaked key",
+    "compromised secret"
+  ]
+}
