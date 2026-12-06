@@ -3,8 +3,8 @@
  *
  * The packed tarball is installed into a consumer outside the workspace and every test runs under plain Node
  * with no loader hooks, so the entries resolve and behave as a consumer's `import` sees them: the capability rule
- * and the error of the main entry, a remote taken apart, an address written for a known host, and a run-state
- * document checked.
+ * and the error of the main entry, a remote taken apart, an address written for a known host, a run-state
+ * document checked, and the run-state client reading and writing over a service it can reach.
  */
 
 import { describe, expect, it } from '@hyperfrontend/testing'
@@ -126,6 +126,79 @@ describe('@hyperfrontend/forge ESM', () => {
       text: '{"id":"lib-app:test","startedAt":1765000000000,"state":"running"}',
       path: '/v1/acme-app/runs/ci/8127/attempts/1/plan',
       badge: 'https://runs.example.com/v1/acme-app/badge.svg?project=%40acme%2Fapp-core',
+    })
+  })
+
+  it('reads through the global fetch from the runs client entry, a missing document as null', () => {
+    const read = consumer.run(async () => {
+      const { createServer } = await import('node:http')
+      const { runStateClient } = await import('@hyperfrontend/forge/runs/client')
+      const asked: string[] = []
+      const server = createServer((request, response) => {
+        asked.push(`${request.method} ${request.url}`)
+        response.statusCode = 404
+        response.end()
+      })
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+      const { port } = server.address() as { port: number }
+      try {
+        const client = runStateClient({
+          service: `http://127.0.0.1:${port}/`,
+          tenant: 'acme-app',
+          host: 'ci',
+          audience: 'acme-run-state',
+          ciHost: null,
+        })
+        return { graph: await client.graph(), legs: await client.legs({ host: 'ci', run: '8127', attempt: 1 }), write: client.write, asked }
+      } finally {
+        server.close()
+      }
+    })
+    expect(read).toEqual({
+      graph: null,
+      legs: [],
+      write: null,
+      asked: ['GET /v1/acme-app/graph', 'GET /v1/acme-app/runs/ci/8127/attempts/1/legs'],
+    })
+  })
+
+  it('writes an attempt with a service key and settles it from the runs client entry', () => {
+    const written = consumer.run(async () => {
+      const { runStateClient } = await import('@hyperfrontend/forge/runs/client')
+      const sent: string[] = []
+      const fetch = async (address: string, init: { method: string; headers: Readonly<Record<string, string>> }) => {
+        sent.push(`${init.method} ${address.slice('https://runs.example.com'.length)} ${init.headers['X-Api-Key']}`)
+        return {
+          status: sent.length === 1 ? 201 : 200,
+          headers: { get: () => null },
+          text: async () => '{"schema":1,"applied":true,"conflicts":[]}',
+        }
+      }
+      const ciHost = { workloadToken: null } as never
+      const client = runStateClient(
+        { service: 'https://runs.example.com', tenant: 'acme-app', host: 'ci', audience: 'acme-run-state', ciHost, serviceKey: 'ci-key' },
+        { fetch }
+      )
+      const ref = { host: 'ci', run: '8127', attempt: 1 }
+      await client.write?.open(ref, {
+        schema: 1,
+        commit: '4f2a9c1e5b7d3a6f8c0e1d2b3a4f5c6d7e8f9a0b',
+        ref: null,
+        trigger: 'change',
+        change: { id: '218', title: null },
+        merges: null,
+        actor: null,
+        title: null,
+        url: null,
+        sequence: null,
+        startedAt: 1765000000000,
+      })
+      await client.write?.close(ref, { schema: 1, outcome: 'success', legs: null })
+      return { undelivered: await client.write?.settle(), sent }
+    })
+    expect(written).toEqual({
+      undelivered: [],
+      sent: ['PUT /v1/acme-app/runs/ci/8127/attempts/1 ci-key', 'PUT /v1/acme-app/runs/ci/8127/attempts/1/end ci-key'],
     })
   })
 })

@@ -3,8 +3,8 @@
  *
  * The packed tarball is installed into a consumer outside the workspace and every test runs under plain Node
  * with no loader hooks, so the entries resolve and behave as a consumer's `require` sees them: the capability rule
- * and the error of the main entry, a remote taken apart, an address written for a known host, and a run-state
- * document checked.
+ * and the error of the main entry, a remote taken apart, an address written for a known host, a run-state
+ * document checked, and the run-state client reading and writing over a service it can reach.
  */
 
 'use strict'
@@ -112,6 +112,45 @@ describe('@hyperfrontend/forge CJS', () => {
       name: true,
       reports: 500,
       path: '/v1/acme-app/runs/ci/8127/attempts/2/legs/linux/results',
+    })
+  })
+
+  it('reads a document and loses a refused write from the runs client entry', () => {
+    const seen = consumer.run(
+      async () => {
+        const { runStateClient } = require('@hyperfrontend/forge/runs/client')
+        const fetch = async (address, init) =>
+          init.method === 'GET'
+            ? {
+                status: 200,
+                headers: { get: () => null },
+                text: async () => '{"schema":1,"planned":["4f2a9c1e5b7d3a6f8c0e1d2b3a4f5c6d7e8f9a0b"]}',
+              }
+            : { status: 422, headers: { get: () => null }, text: async () => '{"schema":1,"code":"invalid","member":"phase"}' }
+        const notices = []
+        const client = runStateClient(
+          {
+            service: 'https://runs.example.com',
+            tenant: 'acme-app',
+            host: 'ci',
+            audience: 'acme-run-state',
+            ciHost: { workloadToken: async () => 'opaque' },
+            notice: (message) => notices.push(message),
+          },
+          { fetch }
+        )
+        const planned = await client.planned(['4f2a9c1e5b7d3a6f8c0e1d2b3a4f5c6d7e8f9a0b'])
+        const ref = { host: 'ci', run: '8127', attempt: 1 }
+        await client.write.phase(ref, { schema: 1, phase: 'unknown', state: 'running', startedAt: 1765000000000 })
+        const undelivered = await client.write.settle()
+        return { planned, lost: undelivered.map((write) => `${write.write} ${write.why} ${write.detail}`), notices: notices.length }
+      },
+      { kind: 'require' }
+    )
+    expect(seen).toEqual({
+      planned: ['4f2a9c1e5b7d3a6f8c0e1d2b3a4f5c6d7e8f9a0b'],
+      lost: ['phase refused invalid'],
+      notices: 1,
     })
   })
 })
