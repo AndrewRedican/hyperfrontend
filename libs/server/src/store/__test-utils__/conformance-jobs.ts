@@ -6,6 +6,7 @@ import { isInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/numb
 import { resolveRetryPolicy, retryDelayMs } from '../../service/retry'
 import { withStore } from './conformance-api'
 import { jobOrderCases } from './conformance-jobs-order'
+import { jobsMemberCases } from './conformance-members'
 
 /** One case of the run, given a queue of its own. */
 type Case = (opened: Opened<JobQueue>) => Promise<void>
@@ -234,5 +235,6 @@ export function jobsConformance(api: ConformanceApi, harness: JobsHarness): void
   api.describe(`JobQueue (${harness.label})`, () => {
     lifeCases(api, harness)
     jobOrderCases(api, harness)
+    jobsMemberCases(api, harness)
   })
 }

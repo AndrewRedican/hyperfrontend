@@ -1,8 +1,8 @@
 import type { BaseContext, ServiceRequest } from '../service/contract'
 import type { Authenticator, Reading, TokenVerifier } from './types'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { refuseOptions } from '../service/option-checks'
 import { readAuthorization } from './authorization-header'
-import { refuseOptions } from './options'
 
 // note: Three runs of the base64url alphabet joined by dots: the shape of a compact JWS, which a registry token, having no dot, never has.
 const COMPACT_JWS = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/

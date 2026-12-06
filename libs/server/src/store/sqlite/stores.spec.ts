@@ -1,3 +1,4 @@
+import type { SqliteOptions } from './options'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from '@hyperfrontend/testing'
@@ -55,6 +56,19 @@ describe('openSqliteStores', () => {
       isTypeError: true,
       message:
         'Invalid openSqliteStores options:\n  - "path" must be an absolute path.\n  - "busyTimeoutMs" must be an integer between 0 and 60000.',
+    })
+  })
+
+  it('refuses an option it does not know by its name before it looks for the engine', () => {
+    let thrown: unknown = null
+    try {
+      openSqliteStores({ path: file(), syncronous: 'full' } as SqliteOptions, { nodeVersion: '18.0.0' })
+    } catch (error) {
+      thrown = error
+    }
+    expect({ isTypeError: thrown instanceof TypeError, message: (thrown as Error).message }).toEqual({
+      isTypeError: true,
+      message: 'Invalid openSqliteStores options:\n  - "syncronous" is not an option.',
     })
   })
 

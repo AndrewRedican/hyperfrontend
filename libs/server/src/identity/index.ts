@@ -12,7 +12,7 @@ export type { AdmittedCaller, Admit } from './session-callback'
 export type { RolesRefresh, SessionCookieOptions } from './session-cookie'
 export type { SessionsOptions } from './session-options'
 export type { SessionRoutePaths, SessionRoutes, SessionRoutesOptions } from './session-routes'
-export type { ClaimMapper, MappedClaims, TokenIssuer, TokenVerifierOptions } from './token-verifier'
+export type { ClaimMapper, MappedClaims, TokenIssuer, TokenType, TokenVerifierOptions } from './token-verifier'
 export type {
   AbsentReading,
   Actor,

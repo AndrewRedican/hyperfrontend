@@ -2,15 +2,22 @@ import type { Lease } from '../service/schedule-contract'
 import type { KeyValueStore } from './contract'
 import { randomUUID } from 'node:crypto'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { checkOptions } from '../service/option-checks'
 import { refuse } from './built-in-support'
 import { storeProblem, tenantOptionProblem, textBytes } from './helper-support'
-import { refuseOptions, routeNameProblem } from './rules'
+import { routeNameProblem } from './rules'
 
 /** What a lease on a key-value store is built with besides its store and its tenant. */
 export interface LeaseDeps {
-  /** What this process writes into a lease it holds: 1 to 64 characters of the key alphabet. A random UUID from `node:crypto` when omitted. */
+  /**
+   * What this process writes into a lease it holds: 1 to 64 characters of the key alphabet. A random UUID from `node:crypto` when omitted.
+   * It must differ in every replica: two processes that name the same holder, such as a host name their containers share, each hold the lease the other acquired.
+   */
   readonly holder?: string
 }
+
+// note: The one name the third argument may hold.
+const MEMBERS: readonly string[] = freeze(['holder'])
 
 // note: A holder is compared byte for byte and read by an operator, so it takes the alphabet of a key and a bound a log line can carry.
 const HOLDER = /^[A-Za-z0-9._:/@+=~-]{1,64}$/
@@ -28,9 +35,9 @@ const HOLDER = /^[A-Za-z0-9._:/@+=~-]{1,64}$/
  *
  * @param store - The store that holds the lease, shared by every process that competes for it.
  * @param tenant - The tenant the entries are kept under: the service's own constant, the same in every replica.
- * @param deps - The holder, when a process wants to name itself.
+ * @param deps - The holder, when a process wants to name itself. It may hold no other member.
  * @returns The lease, frozen.
- * @throws {TypeError} `Invalid storeLease options:` and one line per problem: a store without `compareAndSet`, a tenant or a holder outside its rule.
+ * @throws {TypeError} `Invalid storeLease options:` and one line per problem: a store without `compareAndSet`, a tenant or a holder outside its rule, a member of `deps` that is not `holder`.
  *
  * @example One turn of a schedule among replicas
  * ```typescript
@@ -62,14 +69,14 @@ const HOLDER = /^[A-Za-z0-9._:/@+=~-]{1,64}$/
  * ```
  */
 export function storeLease(store: KeyValueStore, tenant: string, deps: LeaseDeps = {}): Lease {
-  const { holder = randomUUID() } = deps
-  refuseOptions('storeLease', [
+  checkOptions('storeLease', deps, MEMBERS, (given) => [
     storeProblem(store, ['compareAndSet']),
     tenantOptionProblem(tenant),
-    typeof holder === 'string' && HOLDER.test(holder)
+    given['holder'] === undefined || (typeof given['holder'] === 'string' && HOLDER.test(given['holder']))
       ? null
       : '"holder" must be 1 to 64 characters of A-Z, a-z, 0-9 and ". _ : / @ + = ~ -".',
   ])
+  const { holder = randomUUID() } = deps
   const mine = textBytes(holder)
   const keyOf = (name: string): string => {
     refuse(routeNameProblem(name))

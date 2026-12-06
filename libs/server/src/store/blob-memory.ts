@@ -4,22 +4,23 @@ import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { MAX_SAFE_INTEGER } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { checkOptions, isIntegerBetween } from '../service/option-checks'
 import { collectBody, digestOf, discardBody } from './blob-body'
 import { refuse } from './built-in-support'
 import {
   copyBytes,
-  cursorProblem,
   DEFAULT_LIMIT,
   digestPrefixProblem,
   digestProblem,
   firstProblem,
   integerOptionProblem,
-  isIntegerBetween,
-  limitProblem,
-  refuseOptions,
+  listQueryProblem,
   tenantProblem,
 } from './rules'
 import { storeError } from './store-error'
+
+// note: The names of the options, which are all an options object may hold.
+const OPTIONS: readonly string[] = freeze(['maxBytes', 'maxTotalBytes'])
 
 /** One blob as the store keeps it. */
 interface Held {
@@ -37,7 +38,7 @@ interface Held {
  * @param options - The bounds of the store; each one left out takes its default.
  * @param deps - The clock, which is `Date.now` when left out.
  * @returns The store, frozen.
- * @throws {TypeError} `Invalid memoryBlobStore options:` and one line per option outside its range.
+ * @throws {TypeError} `Invalid memoryBlobStore options:` and one line per option outside its range and per member that is no option.
  *
  * @example Storing bytes under their digest and reading them back
  * ```typescript
@@ -53,11 +54,11 @@ interface Held {
  * ```
  */
 export function memoryBlobStore(options: BlobMemoryOptions = {}, deps: StoreDeps = {}): BlobStore {
-  const { maxBytes = 67108864, maxTotalBytes = 268435456 } = options
-  refuseOptions('memoryBlobStore', [
-    integerOptionProblem('maxBytes', maxBytes, 1, MAX_SAFE_INTEGER),
-    integerOptionProblem('maxTotalBytes', maxTotalBytes, 1, MAX_SAFE_INTEGER),
+  checkOptions('memoryBlobStore', options, OPTIONS, (given) => [
+    integerOptionProblem('maxBytes', given['maxBytes'], 1, MAX_SAFE_INTEGER),
+    integerOptionProblem('maxTotalBytes', given['maxTotalBytes'], 1, MAX_SAFE_INTEGER),
   ])
+  const { maxBytes = 67108864, maxTotalBytes = 268435456 } = options
   const now = deps.now ?? dateNow
   const tenants = createMap<string, Map<string, Held>>()
   let total = 0
@@ -109,12 +110,7 @@ export function memoryBlobStore(options: BlobMemoryOptions = {}, deps: StoreDeps
     },
     list: async (tenant: string, query: BlobListQuery = {}): Promise<BlobPage> => {
       const { prefix = '', after = '', limit = DEFAULT_LIMIT } = query
-      refuse(
-        tenantProblem(tenant),
-        digestPrefixProblem(query.prefix),
-        cursorProblem(query.after, digestProblem, query.prefix),
-        limitProblem(query.limit)
-      )
+      refuse(tenantProblem(tenant), listQueryProblem(query, digestPrefixProblem, digestProblem))
       const blobs = tenants.get(tenant) ?? createMap<string, Held>()
       const digests = [...blobs.keys()].filter((digest) => digest.startsWith(prefix) && digest > after).sort()
       const data = digests.slice(0, limit).map((digest) => infoOf(tenant, digest, blobs.get(digest) as Held))

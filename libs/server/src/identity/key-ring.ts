@@ -80,33 +80,70 @@ function readRing(raw: string): KeyRing | undefined {
 }
 
 /**
- * Tells whether a value has the shape of a key ring: one to four distinct key ids, current first, and a `reveal` function.
- * The secrets are not revealed for the check.
+ * Tells whether a value is a secret a ring may hold.
+ *
+ * @param value - What a ring revealed under one of its ids.
+ * @returns `true` for 32 to 64 bytes.
+ */
+function isRingSecret(value: unknown): value is Uint8Array {
+  return value instanceof Uint8Array && value.length >= SHORTEST_SECRET && value.length <= LONGEST_SECRET
+}
+
+/**
+ * Tells whether a value is a key ring: one to four distinct key ids, current first, and a `reveal` function that gives 32 to 64 bytes under every one of them, no secret under two ids.
+ * It is the rule {@link asKeyRing} reads a text by, held against the ring itself, so a ring a service builds by hand, over a key service or a file, cannot seal under a secret the reader would refuse.
+ * `reveal` is called once per id, as a method of the ring. A ring that throws while it is read is no ring.
  *
  * @param value - What an option was given as, which no compiler need have seen.
- * @returns `true` for a ring read by {@link asKeyRing}, and for any object of the same shape.
+ * @returns `true` for a ring read by {@link asKeyRing}, and for any object that holds to the same rule.
  *
  * @example Checking the `keys` option of a constructor
  * ```typescript
  * isKeyRing(asKeyRing().read(text)) // true for a well-formed text
  * isKeyRing('k1:c2VjcmV0') // false: the text of a ring is not a ring
+ * isKeyRing({ ids: ['k1'], reveal: () => new TextEncoder().encode('a passphrase') }) // false: 12 bytes are no secret of a ring
  * ```
  */
 export function isKeyRing(value: unknown): value is KeyRing {
   try {
-    const { ids, reveal } = value as Record<string, unknown>
-    return (
-      isArray(ids) &&
-      ids.length >= 1 &&
-      ids.length <= MOST_KEYS &&
-      ids.every(isKeyId) &&
-      createSet(ids).size === ids.length &&
-      typeof reveal === 'function'
-    )
+    const ring = value as KeyRing
+    const { ids } = ring
+    if (
+      !isArray(ids) ||
+      ids.length < 1 ||
+      ids.length > MOST_KEYS ||
+      !ids.every(isKeyId) ||
+      createSet(ids).size !== ids.length ||
+      typeof ring.reveal !== 'function'
+    ) {
+      return false
+    }
+    const secrets: unknown[] = ids.map((id) => ring.reveal(id))
+    return secrets.every(isRingSecret) && createSet(secrets.map(toBase64Url)).size === secrets.length
   } catch {
     // why: a value that cannot be read is no ring, and its error is not the caller's to read
     return false
   }
+}
+
+/**
+ * Lists what is wrong with an option that must be a key ring. The one line says the whole rule and holds nothing of the ring: no id and no byte of a secret.
+ *
+ * @param option - The option in the words a caller wrote it.
+ * @param value - What the option was given as.
+ * @returns No line for a key ring, else the one line that names the option.
+ *
+ * @example Refusing a ring built over a passphrase
+ * ```typescript
+ * keyRingProblems('keys', asKeyRing().read(text)) // [] for a well-formed text
+ * keyRingProblems('keys', { ids: ['k1'], reveal: () => new TextEncoder().encode('a passphrase') })
+ * // ['"keys" must be a key ring, as asKeyRing() reads one: one to four ids, each with a secret of its own of 32 to 64 bytes.']
+ * ```
+ */
+export function keyRingProblems(option: string, value: unknown): string[] {
+  return isKeyRing(value)
+    ? []
+    : [`"${option}" must be a key ring, as asKeyRing() reads one: one to four ids, each with a secret of its own of 32 to 64 bytes.`]
 }
 
 /**

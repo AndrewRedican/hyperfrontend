@@ -5,7 +5,7 @@ import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { isSafeInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
-import { auditFields, auditPage, auditRecord, entryProblem } from './audit-entry'
+import { auditFields, auditPage, auditRecord, fieldsProblem } from './audit-entry'
 import { storeError } from './store-error'
 
 /** One tenant's file as a reader sees it: which of its lines are records, and where each begins. */
@@ -123,7 +123,7 @@ export function auditFileIndex(files: AuditFiles, path: string, tenant: string):
   const recordOf = (line: Buffer, place: number): AuditRecord => {
     const numbered = numberedLine(line)
     // why: an accepted line is one this log wrote, so anything else under its place means the file is not what was written
-    if (numbered === null || entryProblem(numbered) !== null || !isSafeInteger(numbered['createdAt'])) {
+    if (numbered === null || fieldsProblem(numbered) !== null || !isSafeInteger(numbered['createdAt'])) {
       throw storeError('store-corrupt')
     }
     return auditRecord(place, tenant, numbered['createdAt'] as number, auditFields(numbered as unknown as AuditEntry))

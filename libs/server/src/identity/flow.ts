@@ -2,7 +2,7 @@ import type { QueryView } from '../service/contract'
 import type { SealedFlow, Sealer } from './sealed'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { readCookie } from './cookies'
-import { digestEquals, sha256 } from './crypto'
+import { digestEquals, randomId, sha256 } from './crypto'
 import { formEncode, toBase64Url } from './encoding'
 import { isReturnPath } from './options'
 import { isToken } from './principal'
@@ -26,8 +26,7 @@ export interface AuthorizationRequest {
   readonly scopes: readonly string[]
 }
 
-// note: How many random bytes make a flow id, a state and a nonce (22 characters of base64url), and a PKCE verifier (43 characters).
-const ID_BYTES = 16
+// note: How many random bytes make a PKCE verifier: 43 characters of base64url.
 const VERIFIER_BYTES = 32
 
 // note: The parameters of a provider's answer the relying party reads. One that arrives twice has no single value to judge.
@@ -94,11 +93,11 @@ export function newFlow(
   randomBytes: (length: number) => Uint8Array
 ): SealedFlow {
   return freeze({
-    id: toBase64Url(randomBytes(ID_BYTES)),
+    id: randomId(randomBytes),
     issuer: binding.issuer,
     clientId: binding.clientId,
-    state: toBase64Url(randomBytes(ID_BYTES)),
-    nonce: toBase64Url(randomBytes(ID_BYTES)),
+    state: randomId(randomBytes),
+    nonce: randomId(randomBytes),
     verifier: toBase64Url(randomBytes(VERIFIER_BYTES)),
     returnTo,
     expiresAt,

@@ -49,10 +49,11 @@ describe('queueOptionProblems', () => {
   })
 
   it('names a retry policy that is no object', () => {
-    expect(queueOptionProblems({ retry: 'never' as unknown as { attempts: number } })).toEqual([
-      null,
-      'retry: The policy must be an object.',
-    ])
+    expect(queueOptionProblems({ retry: 'never' })).toEqual([null, 'retry: The policy must be an object.'])
+  })
+
+  it('names a member of the retry policy that is no field of a policy', () => {
+    expect(queueOptionProblems({ retry: { attempts: 8, baseMS: 5000 } })).toEqual([null, 'retry: "baseMS" is not an option.'])
   })
 
   it('finds nothing in a retry policy that resolves', () => {
@@ -91,7 +92,11 @@ describe('enqueueProblem', () => {
     ['a delayMs that is text', { delayMs: '5' }],
     ['a retry policy of no attempts', { retry: { attempts: 0 } }],
     ['a retry policy whose cap is below its first wait', { retry: { attempts: 3, baseMs: 5000, capMs: 1000 } }],
+    ['a retry policy with a member that is no field of a policy', { retry: { attempts: 3, baseMS: 5000 } }],
     ['a retry policy that is null', { retry: null }],
+    ['a member no enqueue has', { delayMS: 5000 }],
+    ['a member no enqueue has beside one it has', { delayMs: 5000, delay: 5000 }],
+    ['a member no enqueue has, set to undefined', { runAt: undefined }],
   ])('refuses %s', (_name, options) => {
     expect(enqueueProblem(options)).toBe(INVALID)
   })
@@ -137,6 +142,8 @@ describe('leaseOptionsProblem', () => {
     ['a limit of 101', { leaseMs: 1000, limit: 101 }],
     ['a limit of 1.5', { leaseMs: 1000, limit: 1.5 }],
     ['a limit that is null', { leaseMs: 1000, limit: null }],
+    ['a member no lease has', { leaseMs: 1000, max: 10 }],
+    ['a member no lease has, set to undefined', { leaseMs: 1000, queue: undefined }],
   ])('refuses %s', (_name, options) => {
     expect(leaseOptionsProblem(options)).toBe(INVALID)
   })

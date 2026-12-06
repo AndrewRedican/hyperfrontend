@@ -133,7 +133,7 @@ const refusal = (table: Record<string, unknown>, options?: RouterOptions): strin
 const NAME_RULE = 'a route name must be 1 to 64 characters of letters, digits, ".", "_", ":" or "-", starting with a letter or digit.'
 const METHOD_RULE = 'the method must be one of GET, HEAD, POST, PUT, PATCH, DELETE, QUERY, OPTIONS.'
 const UNPARSED_QUERY = 'the method QUERY is not parsed by this version of Node.js.'
-const PREFIX_RULE = 'prefix: must be static segments such as "/api", with no trailing "/".'
+const PREFIX_RULE = '"prefix" must be static segments such as "/api", with no trailing "/".'
 
 describe('route', () => {
   it('returns the method, the pattern, the deadline and the handler', () => {
@@ -154,7 +154,19 @@ describe('route', () => {
     expect(Object.isFrozen(route('GET', '/', says('root')))).toBe(true)
   })
 
-  it('validates nothing, so that every fault of a table arrives from the router', () => {
+  it('refuses a member of its options that is no option by its name', () => {
+    expect(() => route('GET', '/tickets', says('list'), { timeoutMS: 250 } as never)).toThrow(
+      new TypeError('Invalid route options:\n  - "timeoutMS" is not an option.')
+    )
+  })
+
+  it.each([[250], ['250'], [null], [[250]]])('refuses options given as %p', (options) => {
+    expect(() => route('GET', '/tickets', says('list'), options as never)).toThrow(
+      new TypeError('Invalid route options:\n  - "options" must be an object.')
+    )
+  })
+
+  it('judges nothing else, so that every fault of a table arrives from the router', () => {
     expect(route('FETCH' as Method, 'tickets/', 7 as unknown as Handler, { timeoutMs: -1 })).toEqual({
       method: 'FETCH',
       pattern: 'tickets/',
@@ -181,8 +193,27 @@ describe('router construction', () => {
     ).toEqual([])
   })
 
-  it('throws a plain Error', () => {
-    expect(() => router({ broken: 7 as unknown as Route })).toThrow(Error)
+  it('throws a TypeError', () => {
+    expect(() => router({ broken: 7 as unknown as Route })).toThrow(TypeError)
+  })
+
+  it('refuses a member of its options that is no option by its name, after the problems of the table', () => {
+    expect(refusal({ tickets: 7 }, { prefix: '/api', prefx: '/v1' } as RouterOptions)).toEqual([
+      'Invalid router options:',
+      '  - tickets: not a route; build it with route().',
+      '  - "prefx" is not an option.',
+    ])
+  })
+
+  it.each([['/api'], [7], [['/api']]])('refuses options given as %p', (options) => {
+    expect(refusal({}, options as RouterOptions)).toEqual(['Invalid router options:', '  - "options" must be an object.'])
+  })
+
+  it('refuses a member of a route that is none of a route, under the name of the route', () => {
+    expect(refusal({ tickets: { ...route('GET', '/tickets', says('list')), timeout: 250 } })).toEqual([
+      'Invalid router options:',
+      '  - tickets: "timeout" is not an option.',
+    ])
   })
 
   it('names every problem in one error: the prefix, each route by ascending name, then the ambiguities', () => {
@@ -195,7 +226,7 @@ describe('router construction', () => {
       Upper: route('GET', '/a/', says('upper')),
     }
     expect(refusal(table, { prefix: '/api/' })).toEqual([
-      'Invalid routes:',
+      'Invalid router options:',
       `  - ${PREFIX_RULE}`,
       '  - Upper: the pattern must not end with "/".',
       `  - bad name: ${NAME_RULE}`,
@@ -210,7 +241,7 @@ describe('router construction', () => {
 
   it('sorts route names by code unit, an upper-case letter before a lower-case one', () => {
     expect(refusal({ a: 1, B: 2, _: 3, '0': 4 })).toEqual([
-      'Invalid routes:',
+      'Invalid router options:',
       '  - 0: not a route; build it with route().',
       '  - B: not a route; build it with route().',
       `  - _: ${NAME_RULE}`,
@@ -220,7 +251,7 @@ describe('router construction', () => {
   })
 
   it.each([['/'], ['/api/'], ['api'], ['/:version'], ['/api/*rest'], [''], [7], [null]])('refuses the prefix %p', (prefix) => {
-    expect(refusal({}, { prefix } as RouterOptions)).toEqual(['Invalid routes:', `  - ${PREFIX_RULE}`])
+    expect(refusal({}, { prefix } as RouterOptions)).toEqual(['Invalid router options:', `  - ${PREFIX_RULE}`])
   })
 
   it.each([['/api'], ['/api/v1'], [undefined]])('accepts the prefix %p', (prefix) => {
@@ -230,7 +261,7 @@ describe('router construction', () => {
   it.each([[''], ['-tickets'], ['.tickets'], ['tickets list'], ['tickets/list'], ['__proto__x'], ['t'.repeat(65)]])(
     'refuses the route name %p',
     (name) => {
-      expect(refusal({ [name]: route('GET', '/tickets', says('list')) })).toEqual(['Invalid routes:', `  - ${name}: ${NAME_RULE}`])
+      expect(refusal({ [name]: route('GET', '/tickets', says('list')) })).toEqual(['Invalid router options:', `  - ${name}: ${NAME_RULE}`])
     }
   )
 
@@ -239,7 +270,7 @@ describe('router construction', () => {
   })
 
   it.each([[null], [undefined], ['GET /tickets'], [7], [[]], [says('bare handler')], [new Map()]])('refuses %p as a route', (value) => {
-    expect(refusal({ tickets: value })).toEqual(['Invalid routes:', '  - tickets: not a route; build it with route().'])
+    expect(refusal({ tickets: value })).toEqual(['Invalid router options:', '  - tickets: not a route; build it with route().'])
   })
 
   it('accepts a route written as a plain object', () => {
@@ -248,7 +279,7 @@ describe('router construction', () => {
 
   it.each([['get'], ['TRACE'], ['CONNECT'], [undefined], [7], [Symbol('GET')]])('refuses the method %p', (method) => {
     expect(refusal({ tickets: route(method as Method, '/tickets', says('list')) })).toEqual([
-      'Invalid routes:',
+      'Invalid router options:',
       `  - tickets: ${METHOD_RULE}`,
     ])
   })
@@ -259,7 +290,7 @@ describe('router construction', () => {
 
   it('reads the methods of the running Node.js for a QUERY route when it is given no runtime', () => {
     expect(refusal({ search: route('QUERY', '/tickets', says('search')) })).toEqual(
-      METHODS.includes('QUERY') ? [] : ['Invalid routes:', `  - search: ${UNPARSED_QUERY}`]
+      METHODS.includes('QUERY') ? [] : ['Invalid router options:', `  - search: ${UNPARSED_QUERY}`]
     )
   })
 
@@ -273,26 +304,26 @@ describe('router construction', () => {
     ['/:id/:id', 'the parameter "id" is declared twice.'],
     ['/*rest/raw', 'a wildcard must be the last segment.'],
   ])('refuses the pattern %p', (pattern, problem) => {
-    expect(refusal({ tickets: route('GET', pattern, says('list')) })).toEqual(['Invalid routes:', `  - tickets: ${problem}`])
+    expect(refusal({ tickets: route('GET', pattern, says('list')) })).toEqual(['Invalid router options:', `  - tickets: ${problem}`])
   })
 
   it.each([[0], [-1], [1.5], [2147483648], [Number.NaN], [Infinity], ['250'], [null]])('refuses a timeoutMs of %p', (timeoutMs) => {
     expect(refusal({ tickets: route('GET', '/tickets', says('list'), { timeoutMs: timeoutMs as number }) })).toEqual([
-      'Invalid routes:',
+      'Invalid router options:',
       '  - tickets: "timeoutMs" must be a positive integer.',
     ])
   })
 
   it.each([[undefined], [null], ['handler'], [{}]])('refuses the handler %p', (handler) => {
     expect(refusal({ tickets: route('GET', '/tickets', handler as unknown as Handler) })).toEqual([
-      'Invalid routes:',
+      'Invalid router options:',
       '  - tickets: the handler must be a function.',
     ])
   })
 
   it('finds two routes of one method ambiguous whatever they call their params', () => {
     expect(refusal({ second: route('GET', '/a/:x/*rest', says('second')), first: route('GET', '/a/:y/*tail', says('first')) })).toEqual([
-      'Invalid routes:',
+      'Invalid router options:',
       '  - first and second: the same method and shape.',
     ])
   })
@@ -300,7 +331,7 @@ describe('router construction', () => {
   it('names every later route of an ambiguous group against the first', () => {
     const table = { c: route('PUT', '/a', says('c')), a: route('PUT', '/a', says('a')), b: route('PUT', '/a', says('b')) }
     expect(refusal(table)).toEqual([
-      'Invalid routes:',
+      'Invalid router options:',
       '  - a and b: the same method and shape.',
       '  - a and c: the same method and shape.',
     ])
@@ -317,7 +348,7 @@ describe('router construction', () => {
   it('leaves a route with a pattern problem out of the ambiguity check', () => {
     const table = { first: route('GET', '/a/', says('first')), second: route('GET', '/a/', says('second')) }
     expect(refusal(table)).toEqual([
-      'Invalid routes:',
+      'Invalid router options:',
       '  - first: the pattern must not end with "/".',
       '  - second: the pattern must not end with "/".',
     ])
@@ -325,13 +356,13 @@ describe('router construction', () => {
 
   it('leaves a route with a method problem out of the ambiguity check', () => {
     const table = { first: route('get' as Method, '/a', says('first')), second: route('get' as Method, '/a', says('second')) }
-    expect(refusal(table)).toEqual(['Invalid routes:', `  - first: ${METHOD_RULE}`, `  - second: ${METHOD_RULE}`])
+    expect(refusal(table)).toEqual(['Invalid router options:', `  - first: ${METHOD_RULE}`, `  - second: ${METHOD_RULE}`])
   })
 
   it('still finds a route with a faulty handler ambiguous', () => {
     const table = { first: route('GET', '/a', says('first')), second: route('GET', '/a', null as unknown as Handler) }
     expect(refusal(table)).toEqual([
-      'Invalid routes:',
+      'Invalid router options:',
       '  - second: the handler must be a function.',
       '  - first and second: the same method and shape.',
     ])

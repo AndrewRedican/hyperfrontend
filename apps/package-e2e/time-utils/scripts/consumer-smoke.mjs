@@ -3,10 +3,10 @@
  * Places the built @hyperfrontend/time-utils in a throwaway consumer outside the workspace and checks
  * what a consumer does with `sleep` on the running Node.js, with the entry resolved through `import`
  * and through `require`: a wait of a minute under a signal resolves `false` when the signal aborts
- * and leaves no timer that holds the process, a wait with no signal resolves once its time has
- * passed, and a list of times mapped over `sleep`, which hands it an index where the signal goes,
- * resolves every wait. Plain JavaScript with no dependencies, so it runs on the package's floor
- * release.
+ * and leaves no timer that holds the process, a wait longer than one timer holds is still waiting
+ * when its signal aborts, a wait with no signal resolves once its time has passed, and a list of
+ * times mapped over `sleep`, which hands it an index where the signal goes, resolves every wait.
+ * Plain JavaScript with no dependencies, so it runs on the package's floor release.
  *
  * The built package is copied into the consumer's `node_modules` where an install would put it,
  * because the npm that ships beside a current Node.js does not run on the floor release. That is
@@ -43,6 +43,13 @@ const PROGRAM = [
   '  return { resolved: await waiting }',
   '}',
   '',
+  'const long = async () => {',
+  '  const controller = new AbortController()',
+  '  const waiting = sleep(3000000000, controller.signal)',
+  '  setTimeout(() => controller.abort(), 20)',
+  '  return { resolved: await waiting }',
+  '}',
+  '',
   'const whole = async () => {',
   '  const started = Date.now()',
   '  await sleep(20)',
@@ -55,7 +62,7 @@ const PROGRAM = [
   '  return { count: resolved.length, waited: Date.now() - started >= 8 }',
   '}',
   '',
-  'const main = async () => ({ cut: await cut(), whole: await whole(), mapped: await mapped() })',
+  'const main = async () => ({ cut: await cut(), long: await long(), whole: await whole(), mapped: await mapped() })',
   '',
   'main().then(',
   '  (results) => process.stdout.write(JSON.stringify(results)),',
@@ -69,6 +76,7 @@ const PROGRAM = [
 /** Each part of the program's result: its key, what it shows, and what it must equal. */
 const PARTS = [
   ['cut', 'resolves false from a wait of a minute when its signal aborts', { resolved: false }],
+  ['long', 'holds a wait longer than one timer holds until its signal aborts', { resolved: false }],
   ['whole', 'resolves a wait with no signal once its time has passed', { waited: true }],
   ['mapped', 'resolves both waits of a list mapped over sleep', { count: 2, waited: true }],
 ]

@@ -72,7 +72,7 @@ export interface SqliteStores {
  * @param options - The path of the file, and optionally the busy timeout, the flush setting, the bounds, the retry policy and the maintenance intervals.
  * @param deps - The clock, the timers, the random source, the sink of the maintenance schedules and the lookup of the engine; the system's own when omitted.
  * @returns The stores, a backup and one close, frozen.
- * @throws {TypeError} `Invalid openSqliteStores options:` and one line per option outside its bounds.
+ * @throws {TypeError} `Invalid openSqliteStores options:` and one line per option outside its bounds and per member that is no option.
  * @throws {Error} With the code `ERR_STORE_SQLITE_UNAVAILABLE` where the runtime has no engine, `ERR_STORE_SQLITE_FOREIGN_FILE` for a database another application created,
  * `ERR_STORE_SQLITE_WAL_UNAVAILABLE` for a volume without write-ahead logging, `ERR_STORE_SQLITE_SCHEMA_NEWER` for a file a newer release changed in a way this one cannot read,
  * and `ERR_STORE_SQLITE_OPEN_FAILED` for any other failure of the open, such as a file that is no database, a database another process holds or a path that cannot be opened,

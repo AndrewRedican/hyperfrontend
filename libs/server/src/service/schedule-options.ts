@@ -3,14 +3,13 @@ import type { FailureEvent, TurnEvent } from './events'
 import type { ResolvedRetryPolicy, RetryPolicy } from './retry'
 import type { Lease, ScheduleMemory } from './schedule-contract'
 import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
-import { createTypeError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { random } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
-import { isInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
-import { systemClock } from './clock'
+import { LONGEST_TIMER_MS, systemClock } from './clock'
+import { checkOptions, integerProblems } from './option-checks'
 import { resolveRetryPolicy, retryPolicyProblems } from './retry'
 
-/** What a schedule runs, how often, and what it is bounded and remembered by. With a name, an interval and a turn alone it runs one turn at a time, the next counted from the end of the last. */
+/** What a schedule runs, how often, and what it is bounded and remembered by. With a name, an interval and a turn alone it runs one turn at a time, the next counted from the end of the last. A member that is none of these options is refused. */
 export interface ScheduleOptions {
   /** Names the schedule in its events, in its memory and in its lease. The rule of a route's name: `^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$`. */
   readonly name: string
@@ -111,9 +110,6 @@ export interface ScheduleBoundaries {
   readonly random: () => number
 }
 
-/** The longest delay one timer holds, in milliseconds; a longer wait is chained. */
-export const LONGEST_TIMER_MS = 2147483647
-
 /** The longest a call to a memory or to a lease may take while the schedule runs, in milliseconds. */
 export const RUNNING_CALL_MS = 10000
 
@@ -132,17 +128,8 @@ const DEFAULT_LEASE_MS = 30000
 // note: A schedule's name reaches the log, a memory's key and a lease's key, so it follows the rule of a route's name.
 const SCHEDULE_NAME = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/
 
-/**
- * Tells whether a value is a whole number inside a range.
- *
- * @param value - What an option was given as.
- * @param lowest - The smallest number accepted.
- * @param highest - The largest number accepted.
- * @returns `true` for an integer from `lowest` to `highest`, both included.
- */
-function isIntegerBetween(value: unknown, lowest: number, highest: number): boolean {
-  return isInteger(value) && (value as number) >= lowest && (value as number) <= highest
-}
+// note: Every option a schedule has, in the order its problems are listed.
+const OPTIONS: readonly string[] = freeze(['name', 'everyMs', 'turn', 'maxTurnMs', 'memory', 'lease', 'leaseTtlMs', 'retry'])
 
 /**
  * Tells whether a value carries a function under each of the names given.
@@ -160,12 +147,41 @@ function hasFunctions(value: unknown, members: readonly string[]): boolean {
 }
 
 /**
- * Checks the options of a schedule and fills in what was omitted, before any timer exists. The options are read once, here:
- * changing the object afterwards changes nothing.
+ * Lists what is wrong with the options of a schedule.
+ *
+ * @param options - The options as the service gave them, which no compiler need have seen.
+ * @returns One sentence per problem, in the order of the options.
+ */
+function problemsOf(options: ScheduleOptions): string[] {
+  const { name, turn, maxTurnMs, memory, lease, leaseTtlMs, retry } = options
+  return [
+    ...(typeof name === 'string' && SCHEDULE_NAME.test(name)
+      ? []
+      : ['"name" must be 1 to 64 characters of letters, digits, ".", "_", ":" or "-", starting with a letter or digit.']),
+    ...integerProblems('everyMs', options.everyMs, 1, LONGEST_INTERVAL_MS),
+    ...(typeof turn === 'function' ? [] : ['"turn" must be a function.']),
+    ...(maxTurnMs === undefined ? [] : integerProblems('maxTurnMs', maxTurnMs, 1, LONGEST_TIMER_MS)),
+    ...(memory === undefined || hasFunctions(memory, ['read', 'write']) ? [] : ['"memory" must have the functions "read" and "write".']),
+    ...(lease === undefined || hasFunctions(lease, ['acquire', 'renew', 'release'])
+      ? []
+      : ['"lease" must have the functions "acquire", "renew" and "release".']),
+    // why: a turn that hangs while its lease is renewed would hold every replica out for good, and the deadline is where renewals stop
+    ...(lease === undefined || maxTurnMs !== undefined ? [] : ['"lease" requires "maxTurnMs".']),
+    // why: without a memory a lease gives exclusion and not one turn per interval
+    ...(lease === undefined || memory !== undefined ? [] : ['"lease" requires "memory".']),
+    ...(leaseTtlMs === undefined ? [] : integerProblems('leaseTtlMs', leaseTtlMs, SHORTEST_LEASE_MS, LONGEST_TIMER_MS)),
+    ...(leaseTtlMs === undefined || lease !== undefined ? [] : ['"leaseTtlMs" is only allowed with "lease".']),
+    ...(retry === undefined ? [] : retryPolicyProblems(retry).map((problem) => `retry: ${problem}`)),
+  ]
+}
+
+/**
+ * Checks the options of a schedule and fills in what was omitted, before any timer exists. The options are read here and nowhere else:
+ * changing the object afterwards changes nothing. A member that is no option is refused by its name, in the options and in the retry policy alike, so a mistyped option never takes its default in silence.
  *
  * @param options - The options as the service gave them, which no compiler need have seen.
  * @returns The options with the lease time and every field of the retry policy present, frozen.
- * @throws {TypeError} One error whose message is `Invalid schedule options:` followed by one line per problem, in the order of the options. No line holds an offending value.
+ * @throws {TypeError} One error whose message is `Invalid schedule options:` followed by one line per problem, in the order of the options, a member that is no option last. No line holds an offending value.
  *
  * @example Reading the defaults of a schedule that set none
  * ```typescript
@@ -184,50 +200,8 @@ function hasFunctions(value: unknown, members: readonly string[]): boolean {
  * ```
  */
 export function resolveScheduleOptions(options: ScheduleOptions): SchedulePlan {
+  checkOptions('schedule', options, OPTIONS, (given) => problemsOf(given as unknown as ScheduleOptions))
   const { name, everyMs, turn, maxTurnMs, memory, lease, leaseTtlMs, retry } = options
-  const problems: string[] = []
-  if (typeof name !== 'string' || !SCHEDULE_NAME.test(name)) {
-    problems.push('"name" must be 1 to 64 characters of letters, digits, ".", "_", ":" or "-", starting with a letter or digit.')
-  }
-  if (!isIntegerBetween(everyMs, 1, LONGEST_INTERVAL_MS)) {
-    problems.push(`"everyMs" must be an integer between 1 and ${LONGEST_INTERVAL_MS}.`)
-  }
-  if (typeof turn !== 'function') {
-    problems.push('"turn" must be a function.')
-  }
-  if (maxTurnMs !== undefined && !isIntegerBetween(maxTurnMs, 1, LONGEST_TIMER_MS)) {
-    problems.push(`"maxTurnMs" must be an integer between 1 and ${LONGEST_TIMER_MS}.`)
-  }
-  if (memory !== undefined && !hasFunctions(memory, ['read', 'write'])) {
-    problems.push('"memory" must have the functions "read" and "write".')
-  }
-  if (lease !== undefined) {
-    if (!hasFunctions(lease, ['acquire', 'renew', 'release'])) {
-      problems.push('"lease" must have the functions "acquire", "renew" and "release".')
-    }
-    // why: a turn that hangs while its lease is renewed would hold every replica out for good, and the deadline is where renewals stop
-    if (maxTurnMs === undefined) {
-      problems.push('"lease" requires "maxTurnMs".')
-    }
-    // why: without a memory a lease gives exclusion and not one turn per interval
-    if (memory === undefined) {
-      problems.push('"lease" requires "memory".')
-    }
-  }
-  if (leaseTtlMs !== undefined) {
-    if (!isIntegerBetween(leaseTtlMs, SHORTEST_LEASE_MS, LONGEST_TIMER_MS)) {
-      problems.push(`"leaseTtlMs" must be an integer between ${SHORTEST_LEASE_MS} and ${LONGEST_TIMER_MS}.`)
-    }
-    if (lease === undefined) {
-      problems.push('"leaseTtlMs" is only allowed with "lease".')
-    }
-  }
-  if (retry !== undefined) {
-    retryPolicyProblems(retry).forEach((problem) => problems.push(`retry: ${problem}`))
-  }
-  if (problems.length > 0) {
-    throw createTypeError(['Invalid schedule options:', ...problems.map((problem) => `  - ${problem}`)].join('\n'))
-  }
   return freeze({
     name,
     everyMs,

@@ -63,3 +63,27 @@ export function withStepCookies(response: ServiceResponse, collected: readonly s
     ? response
     : { ...response, headers: unstoredHeaders(response.headers), cookies: [...added, ...(response.cookies ?? [])] }
 }
+
+/**
+ * Keeps a response to an identified caller out of shared caches when the response says nothing about caching itself:
+ * a response with no `Cache-Control` header, in any spelling, gets `Cache-Control: private`. One that carries the header is left as it is, whatever it says,
+ * so a handler that answers `public, max-age=60` on purpose keeps that, and so does a response the step has just made `no-store`.
+ * `private` never makes a response more cacheable than saying nothing does, and `headerRules` gives such a response no lifetime from a rule.
+ * The status and the body are left alone, a stream body included.
+ *
+ * @param response - The response of the rest of the pipeline, on its way to a caller the step identified.
+ * @returns The response itself when it carries a `Cache-Control`, else a copy that says `private`.
+ *
+ * @example Marking a caller's own data that a handler sent without a word on caching
+ * ```typescript
+ * withPrivateDefault({ status: 200, headers: { 'Content-Type': 'application/json' }, body: null })
+ * // => { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'private' }, body: null }
+ * withPrivateDefault({ status: 200, headers: { 'cache-control': 'public, max-age=60' }, body: null })
+ * // => the same response, untouched
+ * ```
+ */
+export function withPrivateDefault(response: ServiceResponse): ServiceResponse {
+  return keys(response.headers).some((name) => name.toLowerCase() === 'cache-control')
+    ? response
+    : { ...response, headers: setHeader(response.headers, 'Cache-Control', 'private') }
+}

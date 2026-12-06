@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { expandKey, getRandomValues, open, seal, subtle } from '@hyperfrontend/cryptography/node'
 import { createUint8Array } from '@hyperfrontend/immutable-api-utils/built-in-copy/typed-arrays'
-import { utf8Bytes } from './encoding'
+import { toBase64Url, utf8Bytes } from './encoding'
 
 /** The members of an RSA public key the runtime is handed, each already checked by the caller. */
 export interface RsaVerifyJwk {
@@ -27,6 +27,10 @@ export interface EcVerifyJwk {
 
 /** A public key whose members the tier checked itself, since a runtime's own import is laxer than a key set deserves. */
 export type VerifyJwk = RsaVerifyJwk | EcVerifyJwk
+
+// note: An id the tier makes is 16 random bytes, which base64url writes in 22 characters.
+const ID_BYTES = 16
+const RANDOM_ID = /^[A-Za-z0-9_-]{22}$/
 
 /**
  * Digests bytes, or the UTF-8 bytes of a text, with SHA-256.
@@ -72,6 +76,38 @@ export function digestEquals(left: string | Uint8Array, right: string | Uint8Arr
  */
 export function randomBytes(length: number): Uint8Array {
   return getRandomValues(length)
+}
+
+/**
+ * Makes an id: 16 bytes from a source of random bytes, written as 22 characters of base64url.
+ * It is the one shape of a session's id, of a flow's id, state and nonce, and of a forwarded assertion's id.
+ *
+ * @param draw - Where the bytes come from, which is asked once, for 16.
+ * @returns The 22 characters, different with every call of a random source.
+ *
+ * @example Naming a new session
+ * ```typescript
+ * randomId(randomBytes).length // 22
+ * ```
+ */
+export function randomId(draw: (length: number) => Uint8Array): string {
+  return toBase64Url(draw(ID_BYTES))
+}
+
+/**
+ * Tells whether a value has the shape of an id {@link randomId} makes.
+ *
+ * @param value - The value offered as an id, which no compiler need have seen.
+ * @returns `true` for a string of 22 characters of the base64url alphabet.
+ *
+ * @example Judging the id a sealed session carries
+ * ```typescript
+ * isRandomId(randomId(randomBytes)) // true
+ * isRandomId('u-1') // false
+ * ```
+ */
+export function isRandomId(value: unknown): value is string {
+  return typeof value === 'string' && RANDOM_ID.test(value)
 }
 
 /**

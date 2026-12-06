@@ -2,6 +2,7 @@ import { createTypeError } from '@hyperfrontend/immutable-api-utils/built-in-cop
 import { isSafeInteger, MAX_SAFE_INTEGER } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
+import { checkOptions } from '../service/option-checks'
 import { createSecret } from './secret'
 
 /** Turns one raw string into a value. A consumer may write its own as a literal of this shape. */
@@ -20,19 +21,19 @@ export interface Secret {
   reveal(): string
 }
 
-/** What {@link asPort} is told about the ports it accepts. */
+/** What {@link asPort} is told about the ports it accepts. A member that is no option is refused. */
 export interface PortOptions {
   /** Whether port 0, which lets the operating system choose, is accepted. */
   readonly allowZero?: boolean
 }
 
-/** What {@link asUrl} and {@link asOrigin} are told about the schemes they accept. */
+/** What {@link asUrl} and {@link asOrigin} are told about the schemes they accept. A member that is no option is refused. */
 export interface SchemeOptions {
   /** Whether plain `http` is accepted for a host that is not a loopback. */
   readonly allowHttp?: boolean
 }
 
-/** What {@link asDuration} is told about the durations it accepts. */
+/** What {@link asDuration} is told about the durations it accepts. A member that is no option is refused. */
 export interface DurationOptions {
   /** The shortest duration accepted, in milliseconds. 0 when omitted. */
   readonly minMs?: number
@@ -40,7 +41,7 @@ export interface DurationOptions {
   readonly maxMs?: number
 }
 
-/** What {@link asSecret} is told about the secrets it accepts. */
+/** What {@link asSecret} is told about the secrets it accepts. A member that is no option is refused. */
 export interface SecretOptions {
   /** The fewest characters a secret may have; 16 when omitted. */
   readonly minLength?: number
@@ -66,6 +67,28 @@ const LOOPBACK_HOSTS: readonly string[] = freeze(['localhost', '127.0.0.1', '[::
 
 // note: The shortest secret accepted when a declaration names no length.
 const DEFAULT_SECRET_LENGTH = 16
+
+// note: The two options of a duration reader.
+const DURATION_OPTIONS: readonly string[] = freeze(['minMs', 'maxMs'])
+
+// note: The one option of a secret reader.
+const SECRET_OPTIONS: readonly string[] = freeze(['minLength'])
+
+/**
+ * Checks the options of a reader that has one switch: the options are an object, the switch is a boolean when given, and nothing else is a member.
+ *
+ * @param reader - The function whose options are checked, as a caller writes it.
+ * @param options - The options as given, or `undefined` for none.
+ * @param name - The one switch the reader has.
+ * @returns Whether the switch is on; it is off when omitted.
+ * @throws {TypeError} `Invalid <reader> options:` and one line per problem.
+ */
+function switchOf(reader: string, options: object | undefined, name: string): boolean {
+  checkOptions(reader, options ?? {}, [name], (given) =>
+    given[name] === undefined || typeof given[name] === 'boolean' ? [] : [`"${name}" must be a boolean.`]
+  )
+  return (options as Record<string, unknown> | undefined)?.[name] === true
+}
 
 /**
  * Receives what a promise an element reader returned rejected with and drops it.
@@ -110,13 +133,24 @@ function readEntry<Value>(element: Reader<Value>, entry: string): Value | undefi
 
 /**
  * Parses a text as a URL a service may be pointed at: `https`, or `http`
- * where that is allowed, and no credentials in it.
+ * where that is allowed, and no credentials in it. Plain `http` is always
+ * accepted for a loopback host, which a parsed URL spells `localhost`,
+ * `127.0.0.1` or `[::1]`. It is the one statement of that rule: the readers
+ * of this entry and the identity entry's check of a provider's address both
+ * run it.
  *
  * @param raw - The text to parse.
  * @param allowHttp - Whether plain `http` is accepted for a host that is not a loopback.
  * @returns The parsed URL, or `undefined` for a text that does not parse or is refused.
+ *
+ * @example Telling a development address from a deployed one
+ * ```typescript
+ * parseServiceUrl('http://127.0.0.1:9000/jwks', false)?.href // => 'http://127.0.0.1:9000/jwks'
+ * parseServiceUrl('http://issuer.example/jwks', false) // => undefined
+ * parseServiceUrl('https://user:pass@issuer.example/jwks', true) // => undefined
+ * ```
  */
-function parseServiceUrl(raw: string, allowHttp: boolean): URL | undefined {
+export function parseServiceUrl(raw: string, allowHttp: boolean): URL | undefined {
   let url: URL
   try {
     url = createURL(raw)
@@ -161,6 +195,7 @@ function describeBounds(minMs: number, maxMs: number): string {
  *
  * @param options - Whether port 0 is accepted; it is not when omitted.
  * @returns A frozen reader that yields the port as a number.
+ * @throws {TypeError} `Invalid asPort options:` and one line per problem: `allowZero` given as anything but a boolean, and each member that is no option.
  *
  * @example Declaring a port the operating system may choose
  * ```typescript
@@ -172,7 +207,7 @@ function describeBounds(minMs: number, maxMs: number): string {
  * ```
  */
 export function asPort(options?: PortOptions): Reader<number> {
-  const allowZero = options?.allowZero === true
+  const allowZero = switchOf('asPort', options, 'allowZero')
   return freeze({
     expected: `an integer between ${allowZero ? 0 : 1} and ${MAX_PORT}`,
     secret: false,
@@ -188,6 +223,7 @@ export function asPort(options?: PortOptions): Reader<number> {
  *
  * @param options - Whether plain `http` is accepted for every host; it is not when omitted.
  * @returns A frozen reader that yields the URL's normalised text.
+ * @throws {TypeError} `Invalid asUrl options:` and one line per problem: `allowHttp` given as anything but a boolean, and each member that is no option.
  *
  * @example Reading an identity provider's address
  * ```typescript
@@ -199,7 +235,7 @@ export function asPort(options?: PortOptions): Reader<number> {
  * ```
  */
 export function asUrl(options?: SchemeOptions): Reader<string> {
-  const allowHttp = options?.allowHttp === true
+  const allowHttp = switchOf('asUrl', options, 'allowHttp')
   return freeze({
     expected: `${allowHttp ? 'an http or https' : 'an https'} URL without credentials`,
     secret: false,
@@ -217,6 +253,7 @@ export function asUrl(options?: SchemeOptions): Reader<string> {
  *
  * @param options - Whether plain `http` is accepted for every host; it is not when omitted.
  * @returns A frozen reader that yields the serialised origin.
+ * @throws {TypeError} `Invalid asOrigin options:` and one line per problem: `allowHttp` given as anything but a boolean, and each member that is no option.
  *
  * @example Reading the origin of the site that calls a service
  * ```typescript
@@ -227,7 +264,7 @@ export function asUrl(options?: SchemeOptions): Reader<string> {
  * ```
  */
 export function asOrigin(options?: SchemeOptions): Reader<string> {
-  const allowHttp = options?.allowHttp === true
+  const allowHttp = switchOf('asOrigin', options, 'allowHttp')
   return freeze({
     expected: `${allowHttp ? 'an http or https' : 'an https'} origin (scheme, host and optional port)`,
     secret: false,
@@ -248,7 +285,7 @@ export function asOrigin(options?: SchemeOptions): Reader<string> {
  *
  * @param options - The shortest and the longest duration accepted; every duration is accepted when omitted.
  * @returns A frozen reader that yields a whole number of milliseconds.
- * @throws {TypeError} When `minMs` or `maxMs` is not a non-negative safe integer, or `minMs` exceeds `maxMs`.
+ * @throws {TypeError} `Invalid asDuration options:` and one line per problem: `minMs` or `maxMs` that is not a non-negative safe integer, `minMs` above `maxMs`, and each member that is no option.
  *
  * @example Reading a refresh interval
  * ```typescript
@@ -271,15 +308,14 @@ export function asOrigin(options?: SchemeOptions): Reader<string> {
 export function asDuration(options?: DurationOptions): Reader<number> {
   const minMs = options?.minMs ?? 0
   const maxMs = options?.maxMs ?? MAX_SAFE_INTEGER
-  if (!isSafeInteger(minMs) || minMs < 0) {
-    throw createTypeError('asDuration: "minMs" must be a non-negative safe integer.')
-  }
-  if (!isSafeInteger(maxMs) || maxMs < 0) {
-    throw createTypeError('asDuration: "maxMs" must be a non-negative safe integer.')
-  }
-  if (minMs > maxMs) {
-    throw createTypeError('asDuration: "minMs" must not exceed "maxMs".')
-  }
+  checkOptions('asDuration', options ?? {}, DURATION_OPTIONS, () => {
+    const bounds = [
+      ...(isSafeInteger(minMs) && minMs >= 0 ? [] : ['"minMs" must be a non-negative safe integer.']),
+      ...(isSafeInteger(maxMs) && maxMs >= 0 ? [] : ['"maxMs" must be a non-negative safe integer.']),
+    ]
+    // why: the two bounds are compared only when each is sound, so one wrong bound is one line
+    return bounds.length === 0 && minMs > maxMs ? ['"minMs" must not exceed "maxMs".'] : bounds
+  })
   return freeze({
     expected: `a duration${describeBounds(minMs, maxMs)} such as 250ms, 30s, 5m or 1h`,
     secret: false,
@@ -303,7 +339,7 @@ export function asDuration(options?: DurationOptions): Reader<number> {
  *
  * @param options - The fewest characters a secret may have.
  * @returns A frozen reader that yields the wrapped secret.
- * @throws {TypeError} When `minLength` is not a positive integer.
+ * @throws {TypeError} `Invalid asSecret options:` and one line per problem: `minLength` that is not a positive integer, and each member that is no option.
  *
  * @example Reading a service key
  * ```typescript
@@ -317,9 +353,9 @@ export function asDuration(options?: DurationOptions): Reader<number> {
  */
 export function asSecret(options?: SecretOptions): Reader<Secret> {
   const minLength = options?.minLength ?? DEFAULT_SECRET_LENGTH
-  if (!isSafeInteger(minLength) || minLength < 1) {
-    throw createTypeError('asSecret: "minLength" must be a positive integer.')
-  }
+  checkOptions('asSecret', options ?? {}, SECRET_OPTIONS, () =>
+    isSafeInteger(minLength) && minLength >= 1 ? [] : ['"minLength" must be a positive integer.']
+  )
   return freeze({
     expected: `a secret of at least ${minLength} characters`,
     secret: true,

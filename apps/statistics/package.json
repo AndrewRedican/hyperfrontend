@@ -8,7 +8,7 @@
     "@hyperfrontend/immutable-api-utils": "1.0.6",
     "@hyperfrontend/json-utils": "1.1.5",
     "@hyperfrontend/logging": "1.0.4",
-    "@hyperfrontend/server": "0.3.0",
-    "@hyperfrontend/time-utils": "1.1.0"
+    "@hyperfrontend/server": "0.4.0",
+    "@hyperfrontend/time-utils": "1.1.1"
   }
 }

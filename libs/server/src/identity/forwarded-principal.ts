@@ -5,12 +5,13 @@ import { floor } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { systemClock } from '../service/clock'
 import { httpError } from '../service/http-error'
+import { checkOptions, integerProblems } from '../service/option-checks'
 import { forwardedKeys, readForwarded, sharedOptionProblems } from './forwarded-format'
-import { checkOptions, clockProblems, integerProblems, isName } from './options'
+import { clockProblems, isName } from './options'
 
 /** What a service that receives forwarded principals is told. */
 export interface ForwardedPrincipalOptions {
-  /** The keys shared with the gateway. Any of them verifies. */
+  /** The keys shared with the gateway, and with nobody else: never the ring this service or the gateway seals its own sessions under. Any of them verifies. */
   readonly keys: KeyRing
   /** This service's name: `[a-z0-9][a-z0-9.-]{0,62}`. */
   readonly audience: string

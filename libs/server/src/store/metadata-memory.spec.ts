@@ -1,3 +1,4 @@
+import type { MetadataMemoryOptions } from './contract'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { handClock } from '../service/__test-utils__/hand-clock'
 import { metadataConformance } from './__test-utils__/conformance-metadata'
@@ -28,6 +29,13 @@ describe('memoryMetadataStore', () => {
       'Invalid memoryMetadataStore options:',
       '  - "maxDocumentBytes" must be an integer between 1 and 16777216.',
       '  - "maxDocuments" must be an integer between 1 and 10000000.',
+    ])
+  })
+
+  it('refuses an option it does not know by its name', () => {
+    expect(refusedLines(() => memoryMetadataStore({ maxDocumentsBytes: 1024 } as MetadataMemoryOptions))).toEqual([
+      'Invalid memoryMetadataStore options:',
+      '  - "maxDocumentsBytes" is not an option.',
     ])
   })
 

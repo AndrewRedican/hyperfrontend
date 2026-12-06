@@ -6,6 +6,7 @@ import type { ExchangeOptions } from './exchange'
 import type { WriteLimits } from './response-writer'
 import type { ServiceDeps } from './service'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { repeatsCredential } from '../repeated-credential'
 import { systemClock } from './clock'
 import { createConnections } from './connections'
 import { emitEvent, errorName } from './events'
@@ -74,10 +75,22 @@ function refuseTarget(): never {
 }
 
 /**
+ * Stands in for the pipeline of a request that carries `Authorization` or `Proxy-Authorization` more than once, so that the refusal passes the same boundary and writer as any answer.
+ *
+ * @throws {HttpError} Always, the 400 of a repeated credential.
+ */
+function refuseCredential(): never {
+  throw httpError(400, 'repeated-credential')
+}
+
+/**
  * Builds the listeners of a service: the flow of one exchange from Node's event to the written response, and the
  * registry of connections behind the shutdown. Nothing is written inside Node's event: the answer of the pipeline,
  * the refusal of a malformed target included, goes out at least one microtask later, when Node knows whether the
  * request was received completely.
+ * Two requests are refused with 400 before any step runs: one whose target is malformed, with the failure code `malformed-target`,
+ * and one that carries `Authorization` or `Proxy-Authorization` more than once, with the failure code `repeated-credential`.
+ * Node hands a step only the first of two such headers, so a step would judge one credential where a proxy in front may have judged the other.
  *
  * @param steps - The pipeline, outermost first. A request no step answers gets 404.
  * @param options - The body cap, the trusted hops and the write bound of the service.
@@ -108,9 +121,14 @@ export function createServiceListener(steps: readonly Step[], options: ListenerO
       const exchange = createExchange(req, res, options, clock, emit, expectsContinue)
       connections.enter(exchange.socket, exchange)
       const { request, context } = exchange
-      const run = request === null ? refuseTarget : (): StepResult => runPipeline(steps, request, context)
+      const admitted = (): (() => StepResult) => {
+        if (request === null) {
+          return refuseTarget
+        }
+        return repeatsCredential(req.rawHeaders) ? refuseCredential : (): StepResult => runPipeline(steps, request, context)
+      }
       // why: inside Node's event the request never counts as complete, so an answer written here would close a connection it has no reason to close
-      void settle(run, context).then((response) =>
+      void settle(admitted(), context).then((response) =>
         writeResponse(exchange, response, options, clock, () => connections.closing(exchange.socket, exchange))
       )
     }

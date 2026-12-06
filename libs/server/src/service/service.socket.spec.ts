@@ -254,18 +254,17 @@ describe('a service on a real socket', () => {
 
   describe('early response', () => {
     /**
-     * Uploads towards a declared 4 MiB, a slice every few milliseconds, until a response head has arrived.
+     * Begins an upload of a declared 4 MiB with the head and the first kibibyte of the body in one write, then sends no more and waits for a response head.
      *
      * @param port - The port of the service.
      * @param target - The request target.
      * @returns The client, which is still short of its declared length.
      */
     const upload = async (port: number, target: string): Promise<Client> => {
-      const client = await open(port, `POST ${target} HTTP/1.1\r\nHost: service.test\r\nContent-Length: ${4 * MIB}\r\n\r\n`)
-      const slice = Buffer.alloc(16384, 0x61)
-      const timer = setInterval(() => client.socket.destroyed || client.socket.write(slice), 5)
+      const head = Buffer.from(`POST ${target} HTTP/1.1\r\nHost: service.test\r\nContent-Length: ${4 * MIB}\r\n\r\n`, 'latin1')
+      // why: the service ends the connection once its answer is flushed, and a byte written after that draws a reset; on Windows a reset discards an answer the client has not read yet
+      const client = await open(port, Buffer.concat([head, Buffer.alloc(1024, 0x61)]))
       await settled(() => client.text().includes('\r\n\r\n'))
-      clearInterval(timer)
       return client
     }
 

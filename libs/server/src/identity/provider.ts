@@ -21,6 +21,7 @@ import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { systemClock } from '../service/clock'
 import { setHeader } from '../service/headers'
 import { httpError, isHttpError } from '../service/http-error'
+import { checkOptions, integerProblems } from '../service/option-checks'
 import { clearCookie, cookieName, writeCookie } from './cookies'
 import { randomBytes } from './crypto'
 import { createDiscovery } from './discovery'
@@ -28,8 +29,8 @@ import { authorizationCode, authorizationUrl, newFlow, openFlowCookie, returnPat
 import { createHttpFetch } from './http-fetch'
 import { readIdToken } from './id-token'
 import { isIssuer, parseProviderUrl } from './issuer'
-import { isKeyRing } from './key-ring'
-import { checkOptions, clockProblems, integerProblems, isName } from './options'
+import { keyRingProblems } from './key-ring'
+import { clockProblems, isDistinctListOf, isName } from './options'
 import { isToken } from './principal'
 import { documentOptionProblems, resolveDocumentOptions } from './remote-document'
 import { sealFlow } from './sealed'
@@ -51,9 +52,9 @@ export interface IdentityProviderOptions {
   readonly redirectUri: string
   /** 1 to 16 scopes, `openid` among them; `['openid']` when omitted. */
   readonly scopes?: readonly string[]
-  /** The keys the flow cookie is sealed under. */
+  /** The keys the flow cookie is sealed under. A ring built by hand is held to what `asKeyRing()` reads: under every id a secret of its own of 32 to 64 bytes. */
   readonly keys: KeyRing
-  /** The algorithms an id token may be signed with; both when omitted. */
+  /** The algorithms an id token may be signed with, each listed once; both when omitted. */
   readonly algorithms?: readonly TokenAlgorithm[]
   /** The flow cookie's name without its prefix: `[a-z][a-z0-9-]{0,31}`, `sign-in` when omitted. */
   readonly cookieName?: string
@@ -63,7 +64,10 @@ export interface IdentityProviderOptions {
   readonly clockSkewMs?: number
   /** The time allowed to the token request, 10000 when omitted. */
   readonly exchangeTimeoutMs?: number
-  /** `true` drops `Secure` and the `__Host-` prefix of the flow cookie, for plain http on a loopback host in development. `false` when omitted. */
+  /**
+   * `true` drops `Secure` and the `__Host-` prefix of the flow cookie, for plain http on a loopback host in development.
+   * It is refused unless `redirectUri` is `http` on a loopback host, so a switch left on by mistake cannot reach a deployment. `false` when omitted.
+   */
   readonly insecure?: boolean
   /** How the discovery document and the key set are cached. */
   readonly documents?: RemoteDocumentOptions
@@ -142,7 +146,6 @@ function clientProblems(given: Readonly<Record<string, unknown>>): string[] {
   const asked: readonly unknown[] = isArray(scopes) ? [...scopes] : []
   const scoped =
     asked.length >= 1 && asked.length <= MOST_SCOPES && asked.every((scope) => isToken(scope, LONGEST_SCOPE)) && asked.includes('openid')
-  const listed = isArray(algorithms) && algorithms.length > 0 && algorithms.every((algorithm) => ALGORITHMS.includes(algorithm))
   return [
     ...(isIssuer(issuer)
       ? []
@@ -161,10 +164,30 @@ function clientProblems(given: Readonly<Record<string, unknown>>): string[] {
       : [
           `"scopes" must be an array of 1 to ${MOST_SCOPES} scopes of 1 to ${LONGEST_SCOPE} visible ASCII characters, "openid" among them.`,
         ]),
-    ...(isKeyRing(keys) ? [] : ['"keys" must be a key ring, as asKeyRing() reads one.']),
-    ...(algorithms === undefined || listed ? [] : ['"algorithms" must be a non-empty array of "RS256" and "ES256".']),
+    ...keyRingProblems('keys', keys),
+    ...(algorithms === undefined || isDistinctListOf(algorithms, ALGORITHMS)
+      ? []
+      : ['"algorithms" must be a non-empty array of "RS256" and "ES256", each listed once.']),
     ...(given['cookieName'] === undefined || isName(given['cookieName']) ? [] : [`"cookieName" ${NAME_RULE}`]),
   ]
+}
+
+/**
+ * Lists what is wrong with the switch that drops `Secure` and the `__Host-` prefix. It is for plain http on a loopback host and for nothing else,
+ * so beside a redirect address a browser reaches over TLS it is a mistake, such as a development default that reached a deployment.
+ *
+ * @param insecure - What the `insecure` option was given as.
+ * @param redirectUri - What the `redirectUri` option was given as.
+ * @returns One line for a value that is no boolean, and one for `true` beside an `https` redirect address.
+ */
+function insecureProblems(insecure: unknown, redirectUri: unknown): string[] {
+  if (insecure !== undefined && typeof insecure !== 'boolean') {
+    return ['"insecure" must be a boolean.']
+  }
+  // why: a redirect address that is refused has a line of its own, and one accepted over http is on a loopback host by the rule that accepted it
+  return insecure === true && parseProviderUrl(redirectUri)?.protocol === 'https:'
+    ? ['"insecure" must be false or omitted unless "redirectUri" is http on a loopback host.']
+    : []
 }
 
 /**
@@ -182,7 +205,7 @@ function providerProblems(given: Readonly<Record<string, unknown>>, clock: Servi
     ...(flowLifetimeMs === undefined ? [] : integerProblems('flowLifetimeMs', flowLifetimeMs, 60000, 3600000)),
     ...(clockSkewMs === undefined ? [] : integerProblems('clockSkewMs', clockSkewMs, 0, 300000)),
     ...(exchangeTimeoutMs === undefined ? [] : integerProblems('exchangeTimeoutMs', exchangeTimeoutMs, 100, 30000)),
-    ...(insecure === undefined || typeof insecure === 'boolean' ? [] : ['"insecure" must be a boolean.']),
+    ...insecureProblems(insecure, given['redirectUri']),
     ...documentOptionProblems('documents', documents),
     ...(store === undefined
       ? []

@@ -6,6 +6,7 @@ import { isInteger, NUMBER_NaN } from '@hyperfrontend/immutable-api-utils/built-
 import { isFrozen } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { promiseAll } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { withStore } from './conformance-api'
+import { metadataMemberCases } from './conformance-members'
 import { codeOf } from './harness'
 
 /** One case of the run, given a store of its own. */
@@ -394,5 +395,6 @@ export function metadataConformance(api: ConformanceApi, harness: MetadataHarnes
   api.describe(`MetadataStore (${harness.label})`, () => {
     versionCases(api, harness)
     listCases(api, harness)
+    metadataMemberCases(api, harness)
   })
 }

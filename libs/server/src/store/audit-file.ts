@@ -8,17 +8,24 @@ import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/er
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { checkOptions } from '../service/option-checks'
 import { auditFields, auditReading, auditRecord, entryProblem, queryProblem } from './audit-entry'
 import { auditFileIndex } from './audit-file-index'
 import { guarded, refuse, withDefaults } from './built-in-support'
-import { refuseOptions, sha256Hex, tenantProblem } from './rules'
+import { sha256Hex, tenantProblem } from './rules'
 import { storeError } from './store-error'
+
+// note: The names of the options, which are all an options object may hold.
+const OPTIONS: readonly string[] = freeze(['root', 'sync'])
 
 /** Writes bytes through an open file descriptor and answers how many of them the system took. */
 export type DescriptorWrite = (descriptor: number, bytes: Uint8Array) => number
 
 // note: How many times one append writes its line before it gives the log up as held by other writers.
 const MOST_WRITES = 64
+
+// note: How many tenants' indexes a log keeps; one more drops the index of the tenant used longest ago, whose file is read whole again at its next use.
+const MOST_INDEXES = 1024
 
 /**
  * Builds the file access the file log uses when a caller replaces none of it: the synchronous functions of `node:fs`,
@@ -84,14 +91,15 @@ export function defaultAuditFiles(write: DescriptorWrite = writeSync): AuditFile
  * a caller that tries again writes the record twice. A full volume rejects with `store-full`, a file with a gap or cut shorter than it was with `store-corrupt`,
  * and any other failure of the file system with `store-failed`.
  *
- * It holds no handle between two operations, no timer and no lock, so there is nothing to close. At a tenant's first use it reads that tenant's whole file once;
- * a read with a filter parses every record from its cursor until the page is full, on the event loop. A log expected to pass a few hundred thousand records per tenant,
- * or to be searched by its users, belongs in a database. Its files are created with the process's own mode mask.
+ * It holds no handle between two operations, no timer and no lock, so there is nothing to close. It keeps where each record begins for the 1024 tenants used most recently:
+ * at a tenant's first use, and at its next use after 1024 others, it reads that tenant's whole file once. A read with a filter parses every record from its cursor
+ * until the page is full, on the event loop. A log expected to pass a few hundred thousand records per tenant, or to be searched by its users, belongs in a database.
+ * Its files are created with the process's own mode mask.
  *
  * @param options - The directory, and whether each append is flushed to the volume before it resolves.
  * @param deps - The clock and the file access; each function left out is the default one.
  * @returns The log, frozen.
- * @throws {TypeError} `Invalid fileAuditLog options:` and one line per problem: a root that is no absolute path, a `sync` that is no boolean.
+ * @throws {TypeError} `Invalid fileAuditLog options:` and one line per problem: a root that is no absolute path, a `sync` that is no boolean, a member that is no option.
  *
  * @example A durable audit log on Node.js 18
  * ```typescript
@@ -103,11 +111,11 @@ export function defaultAuditFiles(write: DescriptorWrite = writeSync): AuditFile
  * ```
  */
 export function fileAuditLog(options: AuditFileOptions, deps: AuditFileDeps = {}): AuditLog {
-  const { root, sync = false } = options
-  refuseOptions('fileAuditLog', [
-    typeof root === 'string' && isAbsolute(root) ? null : '"root" must be an absolute path.',
-    typeof sync === 'boolean' ? null : '"sync" must be a boolean.',
+  checkOptions('fileAuditLog', options, OPTIONS, (given) => [
+    typeof given['root'] === 'string' && isAbsolute(given['root']) ? null : '"root" must be an absolute path.',
+    given['sync'] === undefined || typeof given['sync'] === 'boolean' ? null : '"sync" must be a boolean.',
   ])
+  const { root, sync = false } = options
   const now = deps.now ?? dateNow
   const files = withDefaults(defaultAuditFiles(), deps.files)
   const indexes = createMap<string, AuditFileIndex>()
@@ -116,7 +124,12 @@ export function fileAuditLog(options: AuditFileOptions, deps: AuditFileDeps = {}
   const pathOf = (tenant: string): string => join(root, `t-${sha256Hex(tenant)}.jsonl`)
   const indexOf = (tenant: string): AuditFileIndex => {
     const index = indexes.get(tenant) ?? auditFileIndex(files, pathOf(tenant), tenant)
+    // why: a map lists its keys in the order they were set, so a tenant taken out and set again is the one used last and the first key is the one used longest ago
+    indexes.delete(tenant)
     indexes.set(tenant, index)
+    if (indexes.size > MOST_INDEXES) {
+      indexes.delete(indexes.keys().next().value as string)
+    }
     return index
   }
   return freeze({

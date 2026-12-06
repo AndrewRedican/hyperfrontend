@@ -1,9 +1,9 @@
 import { getEventListeners } from 'node:events'
-import { beforeEach } from 'node:test'
+import { afterEach, beforeEach } from 'node:test'
 import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { promiseAll, promiseResolve } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { clearTimeout as clearTimer, setTimeout as setTimer } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
-import { describe, expect, it, jest } from '@hyperfrontend/testing'
+import { describe, expect, flushPromises, it, jest } from '@hyperfrontend/testing'
 import { sleep } from './sleep'
 
 jest.mock('@hyperfrontend/immutable-api-utils/built-in-copy/timers', () => ({
@@ -25,8 +25,40 @@ const timersSet = (): unknown[] => jest.mocked(setTimer).mock.results.map((resul
  */
 const timersCleared = (): unknown[] => jest.mocked(clearTimer).mock.calls.map(([handle]) => handle)
 
+/**
+ * Lists the delays of the timers `sleep` set.
+ *
+ * @returns The delays, in the order the timers were set
+ */
+const delaysSet = (): unknown[] => jest.mocked(setTimer).mock.calls.map(([, delay]) => delay)
+
+/** The durations that are no time at all, each with what a test calls it. */
+const NO_TIME: [name: string, milliseconds: number][] = [
+  ['zero', 0],
+  ['a negative number', -5],
+  ['negative infinity', -Infinity],
+  ['NaN', NaN],
+]
+
 /** `sleep` as a caller that passes anything at all in the place of the signal reaches it. */
 const sleepWith = sleep as (milliseconds: number, second: unknown) => Promise<unknown>
+
+/**
+ * Follows a sleep without waiting for it, so a spec can read how it stands at any moment.
+ *
+ * @param sleeping - The promise `sleep` returned
+ * @returns A function that answers what the promise resolved, or `'waiting'` while it has not, once every promise that could settle has
+ */
+const follow = (sleeping: Promise<unknown>): (() => Promise<unknown>) => {
+  let outcome: unknown = 'waiting'
+  void sleeping.then((resolved) => {
+    outcome = resolved
+  })
+  return async () => {
+    await flushPromises()
+    return outcome
+  }
+}
 
 describe('sleep', () => {
   it('resolves promise once time has passed (sequential wait times)', async () => {
@@ -145,6 +177,218 @@ describe('sleep, with a signal', () => {
     const waited = await sleep(20, controller.signal)
     controller.abort()
     expect(waited).toBe(true)
+  })
+})
+
+describe('sleep, for longer than one timer holds', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ now: 0 })
+    jest.mocked(setTimer).mockClear()
+    jest.mocked(clearTimer).mockClear()
+  })
+
+  afterEach(() => jest.useRealTimers())
+
+  it('is still waiting when the timer of the longest delay fires, one millisecond short of the time', async () => {
+    const outcome = follow(sleep(2147483648))
+    jest.advanceTimersByTime(2147483647)
+    expect(await outcome()).toBe('waiting')
+  })
+
+  it('resolves once the millisecond past the longest delay has passed too', async () => {
+    const outcome = follow(sleep(2147483648))
+    jest.advanceTimersByTime(2147483647)
+    jest.advanceTimersByTime(1)
+    expect(await outcome()).toBe(true)
+  })
+
+  it('asks for no timer longer than the longest delay', () => {
+    void sleep(2147483648)
+    jest.advanceTimersByTime(2147483647)
+    expect(delaysSet()).toEqual([2147483647, 1])
+  })
+
+  it('is still waiting under a signal when the timer of the longest delay fires', async () => {
+    const outcome = follow(sleep(2147483648, new AbortController().signal))
+    jest.advanceTimersByTime(2147483647)
+    expect(await outcome()).toBe('waiting')
+  })
+
+  it('resolves true under a signal once several timers have spent the whole time', async () => {
+    const outcome = follow(sleep(5_000_000_000, new AbortController().signal))
+    jest.advanceTimersByTime(2147483647)
+    jest.advanceTimersByTime(2147483647)
+    jest.advanceTimersByTime(705032706)
+    expect(await outcome()).toBe(true)
+  })
+
+  it('spends 5000000000 milliseconds on three timers', () => {
+    void sleep(5_000_000_000, new AbortController().signal)
+    jest.advanceTimersByTime(2147483647)
+    jest.advanceTimersByTime(2147483647)
+    expect(delaysSet()).toEqual([2147483647, 2147483647, 705032706])
+  })
+
+  it('listens to the signal once, whichever timer of the chain is pending', () => {
+    const controller = new AbortController()
+    void sleep(5_000_000_000, controller.signal)
+    const first = getEventListeners(controller.signal, 'abort').length
+    jest.advanceTimersByTime(2147483647)
+    const second = getEventListeners(controller.signal, 'abort').length
+    jest.advanceTimersByTime(2147483647)
+    expect({ first, second, third: getEventListeners(controller.signal, 'abort').length }).toEqual({ first: 1, second: 1, third: 1 })
+  })
+
+  it('leaves no listener on the signal once several timers have spent the whole time', () => {
+    const controller = new AbortController()
+    void sleep(5_000_000_000, controller.signal)
+    jest.advanceTimersByTime(2147483647)
+    jest.advanceTimersByTime(2147483647)
+    jest.advanceTimersByTime(705032706)
+    expect(getEventListeners(controller.signal, 'abort')).toEqual([])
+  })
+
+  it('resolves false as soon as the signal aborts during a later timer of the chain', async () => {
+    const controller = new AbortController()
+    const outcome = follow(sleep(5_000_000_000, controller.signal))
+    jest.advanceTimersByTime(2147483647)
+    controller.abort()
+    expect(await outcome()).toBe(false)
+  })
+
+  it('clears the pending timer of the chain when the signal aborts', () => {
+    const controller = new AbortController()
+    void sleep(5_000_000_000, controller.signal)
+    jest.advanceTimersByTime(2147483647)
+    controller.abort()
+    expect({ set: timersSet().length, cleared: timersCleared().map((handle) => timersSet().indexOf(handle)) }).toEqual({
+      set: 2,
+      cleared: [1],
+    })
+  })
+
+  it('sets no further timer once the signal has cut the chain', () => {
+    const controller = new AbortController()
+    void sleep(5_000_000_000, controller.signal)
+    jest.advanceTimersByTime(2147483647)
+    controller.abort()
+    jest.advanceTimersByTime(2147483647)
+    expect(delaysSet()).toEqual([2147483647, 2147483647])
+  })
+
+  it('leaves no listener on the signal that cut the chain', () => {
+    const controller = new AbortController()
+    void sleep(5_000_000_000, controller.signal)
+    jest.advanceTimersByTime(2147483647)
+    controller.abort()
+    expect(getEventListeners(controller.signal, 'abort')).toEqual([])
+  })
+})
+
+describe('sleep, for infinity', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ now: 0 })
+    jest.mocked(setTimer).mockClear()
+    jest.mocked(clearTimer).mockClear()
+  })
+
+  afterEach(() => jest.useRealTimers())
+
+  it('is still waiting after three timers of the longest delay when no signal was given', async () => {
+    const outcome = follow(sleep(Infinity))
+    jest.advanceTimersByTime(2147483647)
+    jest.advanceTimersByTime(2147483647)
+    jest.advanceTimersByTime(2147483647)
+    expect(await outcome()).toBe('waiting')
+  })
+
+  it('is still waiting under a signal after three timers of the longest delay', async () => {
+    const outcome = follow(sleep(Infinity, new AbortController().signal))
+    jest.advanceTimersByTime(2147483647)
+    jest.advanceTimersByTime(2147483647)
+    jest.advanceTimersByTime(2147483647)
+    expect(await outcome()).toBe('waiting')
+  })
+
+  it('asks for the longest delay every time', () => {
+    void sleep(Infinity, new AbortController().signal)
+    jest.advanceTimersByTime(2147483647)
+    jest.advanceTimersByTime(2147483647)
+    expect(delaysSet()).toEqual([2147483647, 2147483647, 2147483647])
+  })
+
+  it('resolves false as soon as the signal aborts', async () => {
+    const controller = new AbortController()
+    const outcome = follow(sleep(Infinity, controller.signal))
+    jest.advanceTimersByTime(2147483647)
+    jest.advanceTimersByTime(2147483647)
+    controller.abort()
+    expect(await outcome()).toBe(false)
+  })
+
+  it('clears the pending timer when the signal aborts', () => {
+    const controller = new AbortController()
+    void sleep(Infinity, controller.signal)
+    jest.advanceTimersByTime(2147483647)
+    jest.advanceTimersByTime(2147483647)
+    controller.abort()
+    expect({ set: timersSet().length, cleared: timersCleared().map((handle) => timersSet().indexOf(handle)) }).toEqual({
+      set: 3,
+      cleared: [2],
+    })
+  })
+
+  it('leaves no listener on the signal that ended the wait', () => {
+    const controller = new AbortController()
+    void sleep(Infinity, controller.signal)
+    jest.advanceTimersByTime(2147483647)
+    controller.abort()
+    expect(getEventListeners(controller.signal, 'abort')).toEqual([])
+  })
+})
+
+describe('sleep, for no time at all', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ now: 0 })
+    jest.mocked(setTimer).mockClear()
+    jest.mocked(clearTimer).mockClear()
+  })
+
+  afterEach(() => jest.useRealTimers())
+
+  it.each(NO_TIME)('asks for one timer of zero for %s', (_name, milliseconds) => {
+    void sleep(milliseconds)
+    expect(delaysSet()).toEqual([0])
+  })
+
+  it.each(NO_TIME)('is still waiting before the timers turn for %s', async (_name, milliseconds) => {
+    expect(await follow(sleep(milliseconds))()).toBe('waiting')
+  })
+
+  it.each(NO_TIME)('resolves on the next turn of the timers for %s', async (_name, milliseconds) => {
+    const outcome = follow(sleep(milliseconds))
+    jest.advanceTimersByTime(1)
+    expect(await outcome()).toBe(true)
+  })
+
+  it.each(NO_TIME)('resolves true under a signal on the next turn of the timers for %s', async (_name, milliseconds) => {
+    const outcome = follow(sleep(milliseconds, new AbortController().signal))
+    jest.advanceTimersByTime(1)
+    expect(await outcome()).toBe(true)
+  })
+
+  it.each(NO_TIME)('resolves false for %s when the signal aborts before the timers turn', async (_name, milliseconds) => {
+    const controller = new AbortController()
+    const outcome = follow(sleep(milliseconds, controller.signal))
+    controller.abort()
+    expect(await outcome()).toBe(false)
+  })
+
+  it.each(NO_TIME)('leaves no listener on the signal once the timers have turned for %s', (_name, milliseconds) => {
+    const controller = new AbortController()
+    void sleep(milliseconds, controller.signal)
+    jest.advanceTimersByTime(1)
+    expect(getEventListeners(controller.signal, 'abort')).toEqual([])
   })
 })
 

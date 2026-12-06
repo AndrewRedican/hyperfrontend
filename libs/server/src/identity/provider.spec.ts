@@ -16,11 +16,13 @@ const NO_CLIENT = '"clientId" must be 1 to 255 visible ASCII characters.'
 const NO_SECRET = '"clientSecret" must be a secret of 1 to 1024 characters.'
 const NO_REDIRECT = '"redirectUri" must be an https URL, or http on a loopback host, without credentials, query or fragment.'
 const NO_SCOPES = '"scopes" must be an array of 1 to 16 scopes of 1 to 128 visible ASCII characters, "openid" among them.'
-const NO_KEYS = '"keys" must be a key ring, as asKeyRing() reads one.'
-const NO_ALGORITHMS = '"algorithms" must be a non-empty array of "RS256" and "ES256".'
+const NO_KEYS = '"keys" must be a key ring, as asKeyRing() reads one: one to four ids, each with a secret of its own of 32 to 64 bytes.'
+const NO_ALGORITHMS = '"algorithms" must be a non-empty array of "RS256" and "ES256", each listed once.'
 const NO_COOKIE_NAME = '"cookieName" must be a lower-case letter, then at most 31 lower-case letters, digits or hyphens.'
 const NO_PREFIX = '"storePrefix" must be a lower-case letter, then at most 31 lower-case letters, digits or hyphens.'
 const NO_CLOCK = '"clock.now()" must be Unix time in milliseconds.'
+const NO_INSECURE = '"insecure" must be false or omitted unless "redirectUri" is http on a loopback host.'
+const LOOPBACK_REDIRECT = 'http://localhost:8080/auth/callback'
 const MARKER = 'marker-value-that-must-not-be-echoed'
 
 /**
@@ -200,9 +202,17 @@ describe('createIdentityProvider, its options', () => {
     ['that are empty', []],
     ['with an algorithm the tier does not verify', ['RS256', 'HS256']],
     ['with none', ['none']],
+    ['with one listed twice', ['ES256', 'ES256']],
+    ['with a hole', Object.assign(new Array(2), { 1: 'ES256' })],
   ])('refuses algorithms %s', (_label, algorithms) => {
     expect(problems(sound({ algorithms }))).toEqual([NO_ALGORITHMS])
   })
+
+  for (const algorithms of [['RS256'], ['ES256'], ['ES256', 'RS256']]) {
+    it(`accepts the algorithms ${algorithms.join(' and ')}`, () => {
+      expect(problems(sound({ algorithms }))).toBeNull()
+    })
+  }
 
   it.each([
     ['cookieName', 'Sign-In', NO_COOKIE_NAME],
@@ -214,6 +224,28 @@ describe('createIdentityProvider, its options', () => {
     ['insecure', 1, '"insecure" must be a boolean.'],
   ])('refuses the option %s given as %j', (option, value, line) => {
     expect(problems(sound({ [option]: value }))).toEqual([line])
+  })
+
+  it.each([['http://localhost:8080/auth/callback'], ['http://127.0.0.1:8080/auth/callback'], ['http://[::1]:8080/auth/callback']])(
+    'accepts insecure beside the redirect address %s',
+    (redirectUri) => {
+      expect(problems(sound({ insecure: true, redirectUri }))).toBeNull()
+    }
+  )
+
+  it.each([['https://app.example/auth/callback'], ['https://localhost:8443/auth/callback']])(
+    'refuses insecure beside the redirect address %s, which a browser reaches over TLS',
+    (redirectUri) => {
+      expect(problems(sound({ insecure: true, redirectUri }))).toEqual([NO_INSECURE])
+    }
+  )
+
+  it.each([[false], [undefined]])('accepts insecure given as %j beside an https redirect address', (insecure) => {
+    expect(problems(sound({ insecure }))).toBeNull()
+  })
+
+  it('says one line, about the redirect address, for insecure beside a redirect address that is refused', () => {
+    expect(problems(sound({ insecure: true, redirectUri: 'http://app.example/auth/callback' }))).toEqual([NO_REDIRECT])
   })
 
   it.each([
@@ -350,7 +382,7 @@ describe('begin', () => {
   })
 
   it('drops the prefix and Secure for plain http in development', async () => {
-    const { line } = await providerBench({ provider: { insecure: true } }).begin()
+    const { line } = await providerBench({ provider: { insecure: true, redirectUri: LOOPBACK_REDIRECT } }).begin()
     expect(line).toMatch(/^sign-in=[A-Za-z0-9_-]+; Path=\/; Max-Age=600; HttpOnly; SameSite=Lax$/)
   })
 

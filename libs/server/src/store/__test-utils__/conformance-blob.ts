@@ -7,6 +7,7 @@ import { isFrozen } from '@hyperfrontend/immutable-api-utils/built-in-copy/objec
 import { promiseAll } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { createUint8Array } from '@hyperfrontend/immutable-api-utils/built-in-copy/typed-arrays'
 import { withStore } from './conformance-api'
+import { blobMemberCases } from './conformance-members'
 import { bytesOf, codeOf, digestHex, textOf } from './harness'
 
 /** One case of the run, given a store of its own. */
@@ -368,5 +369,6 @@ export function blobConformance(api: ConformanceApi, harness: BlobHarness): void
   api.describe(`BlobStore (${harness.label})`, () => {
     bodyCases(api, harness)
     listCases(api, harness)
+    blobMemberCases(api, harness)
   })
 }

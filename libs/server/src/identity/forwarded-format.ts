@@ -8,9 +8,9 @@ import { isSafeInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createUint8Array } from '@hyperfrontend/immutable-api-utils/built-in-copy/typed-arrays'
 import { canonicalTarget } from '../service/request-target'
-import { mac, macKey, macVerifies } from './crypto'
+import { isRandomId, mac, macKey, macVerifies } from './crypto'
 import { fromBase64Url, hasExactly, readJsonObject, toBase64Url, utf8Bytes } from './encoding'
-import { isKeyRing } from './key-ring'
+import { keyRingProblems } from './key-ring'
 import { isKeyId } from './options'
 import { checkPrincipal } from './principal'
 
@@ -86,9 +86,8 @@ const KEY_INFO = 'hyperfrontend/identity/v1/forwarded/'
 // note: The length of an HMAC-SHA-256 written as base64url.
 const MAC_CHARACTERS = 43
 
-// note: The grammars of an audience, an assertion id and a method.
+// note: The grammars of an audience and a method.
 const AUDIENCE = /^[a-z0-9][a-z0-9.-]{0,62}$/
-const ID = /^[A-Za-z0-9_-]{22}$/
 const METHOD = /^[A-Z]{1,16}$/
 
 // note: The members of the payload and of the two objects inside it, in the order they are written.
@@ -159,7 +158,7 @@ export function isAudience(value: unknown): value is string {
  */
 export function sharedOptionProblems(keys: unknown, audience: unknown): string[] {
   return [
-    ...(isKeyRing(keys) ? [] : ['"keys" must be a key ring, as asKeyRing() reads one.']),
+    ...keyRingProblems('keys', keys),
     ...(isAudience(audience) ? [] : ['"audience" must be 1 to 63 characters of a-z, 0-9, "." and "-", the first a letter or a digit.']),
   ]
 }
@@ -273,7 +272,7 @@ function readAssertion(bytes: Uint8Array, keyId: string): ForwardedAssertion | n
   const { audience, id, issuedAt, expiresAt, method, path: route, query } = payload
   const principal = forwardedCaller(payload['principal'], keyId)
   return isAudience(audience) &&
-    matches(ID, id) &&
+    isRandomId(id) &&
     isSafeInteger(issuedAt) &&
     isSafeInteger(expiresAt) &&
     isForwardedMethod(method) &&

@@ -1,3 +1,4 @@
+import type { JobQueueMemoryOptions } from './contract'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { handClock } from '../service/__test-utils__/hand-clock'
 import { jobsConformance } from './__test-utils__/conformance-jobs'
@@ -30,6 +31,21 @@ describe('memoryJobQueue', () => {
       '  - retry: "attempts" must be an integer between 1 and 100.',
       '  - retry: "jitter" must be a number between 0 and 1.',
       '  - "maxJobs" must be an integer between 1 and 10000000.',
+    ])
+  })
+
+  it('refuses an option it does not know by its name, after the options it knows', () => {
+    expect(refusedLines(() => memoryJobQueue({ maxJobs: 0, retries: { attempts: 3 } } as JobQueueMemoryOptions))).toEqual([
+      'Invalid memoryJobQueue options:',
+      '  - "maxJobs" must be an integer between 1 and 10000000.',
+      '  - "retries" is not an option.',
+    ])
+  })
+
+  it('refuses a member of retry that is no field of a policy by its name', () => {
+    expect(refusedLines(() => memoryJobQueue({ retry: { attempts: 3, baseMS: 5000 } } as JobQueueMemoryOptions))).toEqual([
+      'Invalid memoryJobQueue options:',
+      '  - retry: "baseMS" is not an option.',
     ])
   })
 

@@ -1,3 +1,4 @@
+import type { KeyValueMemoryOptions } from './contract'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { handClock } from '../service/__test-utils__/hand-clock'
 import { keyValueConformance } from './__test-utils__/conformance-kv'
@@ -60,6 +61,13 @@ describe('memoryKeyValueStore', () => {
     ])
   })
 
+  it('refuses an option it does not know by its name', () => {
+    expect(refusedLines(() => memoryKeyValueStore({ maxEntry: 1000 } as KeyValueMemoryOptions))).toEqual([
+      'Invalid memoryKeyValueStore options:',
+      '  - "maxEntry" is not an option.',
+    ])
+  })
+
   it('accepts each option at the edges of its range', () => {
     expect(
       refusedLines(() => [
@@ -83,6 +91,27 @@ describe('memoryKeyValueStore', () => {
     await store.set('acme', 'first', bytesOf('value'))
     await store.set('acme', 'second', bytesOf('value'))
     expect(await codeOf(store.compareAndSet('acme', 'third', null, bytesOf('value')))).toBe('store-full')
+  })
+
+  it('at maxEntries, a write of a new key succeeds once the earliest expiry a purge left has passed', async () => {
+    const clock = handClock()
+    const store = memoryKeyValueStore({ maxEntries: 2 }, { now: clock.now })
+    await store.set('acme', 'brief', bytesOf('value'), { ttlMs: 10 })
+    await store.set('acme', 'longer', bytesOf('value'), { ttlMs: 20 })
+    clock.shift(10)
+    await store.set('acme', 'kept', bytesOf('value'))
+    clock.shift(10)
+    expect(await codeOf(store.set('acme', 'new', bytesOf('value')))).toBe('resolved')
+  })
+
+  it('at maxEntries, a write of a new key succeeds once an entry rewritten with a lifetime has expired', async () => {
+    const clock = handClock()
+    const store = memoryKeyValueStore({ maxEntries: 2 }, { now: clock.now })
+    await store.set('acme', 'first', bytesOf('value'))
+    await store.set('acme', 'second', bytesOf('value'), { ttlMs: 5000 })
+    await store.set('acme', 'first', bytesOf('value'), { ttlMs: 10 })
+    clock.shift(10)
+    expect(await codeOf(store.set('acme', 'new', bytesOf('value')))).toBe('resolved')
   })
 
   it('ME-4 at maxEntries, a write that replaces an entry succeeds', async () => {

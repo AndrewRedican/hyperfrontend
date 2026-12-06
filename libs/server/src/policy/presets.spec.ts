@@ -78,6 +78,12 @@ describe('strictTransportSecurity', () => {
     )
   })
 
+  it('refuses a member that is no option by its name, where it would otherwise leave the subdomains out', () => {
+    expect(() => strictTransportSecurity({ maxAge: 300, includeSubdomains: true } as never)).toThrow(
+      'strictTransportSecurity: "includeSubdomains" is not an option.'
+    )
+  })
+
   it('refuses preload with a lifetime under a year', () => {
     expect(() => strictTransportSecurity({ maxAge: 31535999, includeSubDomains: true, preload: true })).toThrow(
       'strictTransportSecurity: preload needs includeSubDomains and a maxAge of at least 31536000.'

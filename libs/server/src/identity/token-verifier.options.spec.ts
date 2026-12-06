@@ -8,7 +8,8 @@ const NO_ISSUER =
   '"issuers[0].issuer" must be an https URL, or http on a loopback host, without credentials, query or fragment, spelled as its tokens spell it.'
 const NO_JWKS = '"issuers[0].jwksUri" must be an https URL, or http on a loopback host, without credentials or fragment.'
 const NO_AUDIENCE = '"issuers[0].audience" must be 1 to 255 visible ASCII characters.'
-const NO_ALGORITHMS = '"issuers[0].algorithms" must be a non-empty array of "RS256" and "ES256".'
+const NO_ALGORITHMS = '"issuers[0].algorithms" must be a non-empty array of "RS256" and "ES256", each listed once.'
+const NO_TYPES = '"issuers[0].types" must be a non-empty array of "jwt" and "at+jwt", each listed once.'
 const NO_MAPPING = '"issuers[0].mapClaims" must be a function.'
 const NO_ISSUERS = '"issuers" must be an array of 1 to 16 issuers.'
 const NO_SKEW = '"clockSkewMs" must be an integer between 0 and 300000.'
@@ -193,6 +194,9 @@ describe('createTokenVerifier, its options', () => {
       ['an empty array', []],
       ['a keyed-hash algorithm', ['HS256']],
       ['none beside a sound one', ['RS256', 'none']],
+      ['an algorithm listed twice', ['RS256', 'RS256']],
+      ['an algorithm listed twice around the other', ['ES256', 'RS256', 'ES256']],
+      ['a hole before a sound one', Object.assign(new Array(2), { 1: 'RS256' })],
       ['a string', 'RS256'],
       ['null', null],
     ] as const) {
@@ -206,6 +210,38 @@ describe('createTokenVerifier, its options', () => {
         expect(problems({ issuers: [issuer({ algorithms })] })).toBeNull()
       })
     }
+  })
+
+  describe('the types', () => {
+    for (const [label, types] of [
+      ['an empty array', []],
+      ['a type the tier does not know', ['id+jwt']],
+      ['an unknown type beside a sound one', ['at+jwt', 'logout+jwt']],
+      ['a type in upper case', ['JWT']],
+      ['a media type', ['application/at+jwt']],
+      ['a type listed twice', ['at+jwt', 'at+jwt']],
+      ['a hole before a sound one', Object.assign(new Array(2), { 1: 'at+jwt' })],
+      ['a string', 'at+jwt'],
+      ['null', null],
+    ] as const) {
+      it(`refuses ${label}`, () => {
+        expect(problems({ issuers: [issuer({ types })] })).toEqual([NO_TYPES])
+      })
+    }
+
+    for (const types of [['jwt'], ['at+jwt'], ['at+jwt', 'jwt']]) {
+      it(`accepts ${types.join(' and ')}`, () => {
+        expect(problems({ issuers: [issuer({ types })] })).toBeNull()
+      })
+    }
+
+    it('takes types set to undefined as left out', () => {
+      expect(problems({ issuers: [issuer({ types: undefined })] })).toBeNull()
+    })
+
+    it('refuses the types under a mistyped name', () => {
+      expect(problems({ issuers: [issuer({ type: ['at+jwt'] })] })).toEqual(['"issuers[0].type" is not an option.'])
+    })
   })
 
   describe('the mapping', () => {
@@ -319,6 +355,7 @@ describe('createTokenVerifier, its options', () => {
               jwksUri: 'http://issuer.example/jwks',
               audience: '',
               algorithms: [],
+              types: [],
               mapClaims: null,
             }),
             issuer(),
@@ -332,6 +369,7 @@ describe('createTokenVerifier, its options', () => {
         NO_JWKS,
         NO_AUDIENCE,
         NO_ALGORITHMS,
+        NO_TYPES,
         NO_MAPPING,
         '"issuers[2].issuer" must not repeat the issuer of another entry.',
         '"issuers[2].mapClaims" must be a function.',
@@ -344,7 +382,13 @@ describe('createTokenVerifier, its options', () => {
       const marker = 'marker-value-given'
       const lines = problems({
         issuers: [
-          issuer({ issuer: `https://${marker}.Example`, jwksUri: `http://${marker}/jwks`, audience: `${marker} x`, algorithms: [marker] }),
+          issuer({
+            issuer: `https://${marker}.Example`,
+            jwksUri: `http://${marker}/jwks`,
+            audience: `${marker} x`,
+            algorithms: [marker],
+            types: [marker],
+          }),
         ],
         clockSkewMs: marker,
         keySets: { cooldownMs: marker },

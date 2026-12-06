@@ -55,8 +55,10 @@ A release reads the file of the release after it, so a deploy can be rolled back
 
 ## Durability
 
-Under the default, `synchronous: 'normal'`, the last transactions can be lost to a power loss, never to a crash of the process. **A store that holds single-use entries or revocations runs with `synchronous: 'full'`**, which flushes at every commit: otherwise a take, a revocation marker or a single-use mark committed just before a power loss can come back.
+Under the default, `synchronous: 'normal'`, the last transactions can be lost to a power loss, never to a crash of the process. **A store that holds single-use entries or revocations runs with `synchronous: 'full'`**, which flushes at every commit: otherwise a take, a revocation marker or a single-use mark committed just before a power loss can come back. The price is one flush of the volume at every write.
 
 ## Backup
 
 [`backup`](https://www.hyperfrontend.dev/docs/libraries/server/store/sqlite/#api-SqliteStores) writes a complete, compacted copy of the database, consistent as of one moment, to a new file. It holds every tenant, which is every customer whose data the stores keep apart, so it is an operator's operation. Blobs and audit files are not in it: those directories are copied by a file tool. It blocks the event loop for as long as the copy takes, so call it from a scheduled turn at a quiet hour.
+
+The database and a backup get the mode the process's mask allows, so on a host shared with other users the service runs under a restrictive mask, such as 077.

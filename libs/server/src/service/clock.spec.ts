@@ -1,5 +1,5 @@
 import { createDeferred, describe, expect, it } from '@hyperfrontend/testing'
-import { systemClock } from './clock'
+import { LONGEST_TIMER_MS, systemClock } from './clock'
 
 describe('systemClock', () => {
   it('reads the wall clock between two readings taken around it', () => {
@@ -25,5 +25,11 @@ describe('systemClock', () => {
 
   it('is frozen', () => {
     expect(Object.isFrozen(systemClock)).toBe(true)
+  })
+})
+
+describe('LONGEST_TIMER_MS', () => {
+  it('is the longest delay a signed 32-bit timer takes', () => {
+    expect(LONGEST_TIMER_MS).toBe(2 ** 31 - 1)
   })
 })

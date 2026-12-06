@@ -1,6 +1,6 @@
 import type { AuditRecord } from './contract'
 import { describe, expect, it } from '@hyperfrontend/testing'
-import { auditFields, auditPage, auditReading, auditRecord, entryProblem, matchesReading, queryProblem } from './audit-entry'
+import { auditFields, auditPage, auditReading, auditRecord, entryProblem, fieldsProblem, matchesReading, queryProblem } from './audit-entry'
 
 const INVALID = 'store-argument-invalid'
 
@@ -106,6 +106,27 @@ const ACCEPTED: readonly (readonly [string, unknown])[] = [
   ['a detail name of 32 characters', { action: 'push', actor: null, detail: { [`n${'_'.repeat(31)}`]: 1 } }],
 ]
 
+// note: Entries whose four fields are sound and which hold a member no entry has.
+const WITH_UNKNOWN_MEMBERS: readonly (readonly [string, unknown])[] = [
+  ['a member no entry has', { action: 'push', actor: null, details: { count: 1 } }],
+  ['a member no entry has, set to undefined', { action: 'push', actor: null, tenant: undefined }],
+  ['the members of a stored line', { action: 'push', actor: null, sequence: 3, createdAt: 1700000000000 }],
+]
+
+describe('fieldsProblem', () => {
+  it.each(REFUSED)('refuses %s', (_name, holder) => {
+    expect(fieldsProblem(holder)).toBe(INVALID)
+  })
+
+  it.each(ACCEPTED)('accepts %s', (_name, holder) => {
+    expect(fieldsProblem(holder)).toBeNull()
+  })
+
+  it.each(WITH_UNKNOWN_MEMBERS)('passes over %s', (_name, holder) => {
+    expect(fieldsProblem(holder)).toBeNull()
+  })
+})
+
 describe('entryProblem', () => {
   it.each(REFUSED)('refuses %s', (_name, entry) => {
     expect(entryProblem(entry)).toBe(INVALID)
@@ -113,6 +134,10 @@ describe('entryProblem', () => {
 
   it.each(ACCEPTED)('accepts %s', (_name, entry) => {
     expect(entryProblem(entry)).toBeNull()
+  })
+
+  it.each(WITH_UNKNOWN_MEMBERS)('refuses %s', (_name, entry) => {
+    expect(entryProblem(entry)).toBe(INVALID)
   })
 })
 
@@ -180,6 +205,13 @@ describe('queryProblem', () => {
     ['an actor that is no object', { actor: 'user-41' }],
     ['an actor without an issuer', { actor: { subject: 'user-41' } }],
     ['an actor without a subject', { actor: { issuer: 'https://id.example' } }],
+    ['a member no query has', { actions: 'push' }],
+    ['a member no query has beside one it has', { limit: 10, since: 0 }],
+    ['a member no query has, set to undefined', { cursor: undefined }],
+    [
+      'an actor with a member beside its issuer and subject',
+      { actor: { issuer: 'https://id.example', subject: 'user-41', tenant: 'acme' } },
+    ],
   ])('refuses %s', (_name, query) => {
     expect(queryProblem(query)).toBe(INVALID)
   })
@@ -190,6 +222,10 @@ describe('queryProblem', () => {
     ['a cursor that is a number', { after: 3 }],
   ])('answers store-cursor-invalid for %s', (_name, query) => {
     expect(queryProblem(query)).toBe('store-cursor-invalid')
+  })
+
+  it('names a member no query has ahead of a bad cursor', () => {
+    expect(queryProblem({ cursor: '3', after: '0' })).toBe(INVALID)
   })
 
   it('names a bad limit ahead of a bad cursor', () => {

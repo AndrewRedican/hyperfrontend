@@ -2,6 +2,7 @@ import type { Reader } from './readers'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { freeze, fromEntries, getPrototypeOf, keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { refuseOptions } from '../service/option-checks'
 
 /** One environment variable: how it reads and whether it must be set. Built by `required` and `optional`. */
 export interface Variable<Value> {
@@ -310,7 +311,7 @@ function environmentError(issues: readonly EnvironmentIssue[]): Error {
  *
  * @param shape - The groups, each a plain object of variables keyed by environment variable name.
  * @returns The frozen contract: the declared variables as data, and the two ways to read an environment.
- * @throws {Error} When the shape has a faulty group, a faulty or repeated variable name, a value that is no variable, or a secret with a fallback.
+ * @throws {TypeError} `Invalid defineEnvironment options:` and one line per problem of the shape: a faulty group, a faulty or repeated variable name, a value that is no variable, and a secret with a fallback.
  *
  * @example Loading a service's environment at boot
  * ```typescript
@@ -344,9 +345,7 @@ function environmentError(issues: readonly EnvironmentIssue[]): Error {
  */
 export function defineEnvironment<Shape extends EnvironmentShape>(shape: Shape): EnvironmentContract<Shape> {
   const { groups, declarations, problems } = readDefinition(shape)
-  if (problems.length > 0) {
-    throw createError(['Invalid environment definition:', ...problems.map((problem) => `  - ${problem}`)].join('\n'))
-  }
+  refuseOptions('defineEnvironment', problems)
   return freeze({
     variables: freeze(declarations.map(({ description }) => description)),
     check: (env: EnvironmentRecord) => readEnvironment(declarations, env).issues,

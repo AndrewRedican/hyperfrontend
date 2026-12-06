@@ -4,11 +4,11 @@ import { createTypeError } from '@hyperfrontend/immutable-api-utils/built-in-cop
 import { floor } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { systemClock } from '../service/clock'
+import { checkOptions, integerProblems } from '../service/option-checks'
 import { canonicalTarget } from '../service/request-target'
-import { randomBytes } from './crypto'
-import { toBase64Url } from './encoding'
+import { randomBytes, randomId } from './crypto'
 import { forwardedKeys, isForwardedMethod, sharedOptionProblems, writeForwarded } from './forwarded-format'
-import { checkOptions, clockProblems, integerProblems } from './options'
+import { clockProblems } from './options'
 import { checkPrincipal } from './principal'
 
 /** The request a gateway is about to send, as far as a forwarded principal is bound to it. */
@@ -46,9 +46,6 @@ const DEFAULT_LIFETIME = 30000
 const SHORTEST_LIFETIME = 1000
 const LONGEST_LIFETIME = 300000
 
-// note: An assertion's id is 16 random bytes, 22 characters as base64url.
-const ID_BYTES = 16
-
 /**
  * Lists what is wrong with the options of a signer, in the order its documentation states them.
  *
@@ -72,7 +69,10 @@ function forwarderProblems(given: Readonly<Record<string, unknown>>, clock: Serv
  * The body of the request is not bound, with or without a store on the receiving side.
  * The key is symmetric and the trust pairwise: one ring per receiving service, held by that service and its gateway, and by nobody else.
  * Whoever can verify can also sign, so a receiving service that is taken over can forge callers towards itself, and towards a neighbour as well when the two share a ring.
+ * The ring is never the one the gateway seals its own sessions under: a receiving service that held that ring could seal a session of the gateway for anyone.
  * A gateway strips `Authorization`, `X-Api-Key` and `Cookie` from what it passes on, since the receiver refuses the header beside another credential.
+ * It also strips a `Forwarded-Principal` header a client sent, from the requests it does not sign as well: a client cannot make a value,
+ * but one that leaked could be presented again through the gateway, for its own method and target, until it expires.
  *
  * @param options - The ring, the receiving service's name and the lifetime of an assertion.
  * @param deps - The clock and the source of random bytes; the system clock and the platform's generator when omitted.
@@ -121,7 +121,7 @@ export function createPrincipalForwarder(options: PrincipalForwarderOptions, dep
       const issuedAt = floor(clock.now())
       return writeForwarded(keyId, await key, {
         audience,
-        id: toBase64Url(draw(ID_BYTES)),
+        id: randomId(draw),
         issuedAt,
         expiresAt: issuedAt + lifetimeMs,
         method,

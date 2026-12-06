@@ -16,7 +16,7 @@ interface Bench {
 }
 
 const REQUEST: ForwardedRequest = { method: 'POST', target: '/reports/7?page=2' }
-const NO_RING = '"keys" must be a key ring, as asKeyRing() reads one.'
+const NO_RING = '"keys" must be a key ring, as asKeyRing() reads one: one to four ids, each with a secret of its own of 32 to 64 bytes.'
 const NO_AUDIENCE = '"audience" must be 1 to 63 characters of a-z, 0-9, "." and "-", the first a letter or a digit.'
 const NO_LIFETIME = '"lifetimeMs" must be an integer between 1000 and 300000.'
 
@@ -276,11 +276,16 @@ describe('createPrincipalForwarder, sign', () => {
     })
   }
 
-  it('rejects with a TypeError for a ring that has no secret under its first id', async () => {
-    const forwarder = createPrincipalForwarder(
-      { keys: { ids: ['k1'], reveal: () => undefined }, audience: 'reports' },
-      { clock: handClock() }
-    )
+  it('refuses a ring that has no secret under its first id when it is built', () => {
+    expect(problems({ keys: { ids: ['k1'], reveal: () => undefined }, audience: 'reports' })).toEqual([NO_RING])
+  })
+
+  it('rejects with a TypeError for a ring that revealed its first secret when it was checked and reveals none afterwards', async () => {
+    const ring = ringOf('k1')
+    let withdrawn = false
+    const keys = { ids: ring.ids, reveal: (id: string) => (withdrawn ? undefined : ring.reveal(id)) }
+    const forwarder = createPrincipalForwarder({ keys, audience: 'reports' }, { clock: handClock() })
+    withdrawn = true
     expect(await settled(forwarder.sign(FORWARDED_CALLER, REQUEST))).toEqual({
       type: true,
       message: 'sign: the key ring holds no secret under its first id.',

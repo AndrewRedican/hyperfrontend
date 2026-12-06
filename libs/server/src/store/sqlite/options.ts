@@ -1,8 +1,9 @@
 import type { ResolvedRetryPolicy, RetryPolicy } from '../../service/retry'
 import { isAbsolute } from 'node:path'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { checkOptions } from '../../service/option-checks'
 import { queueOptionProblems, queuePolicy } from '../jobs-job'
-import { integerOptionProblem, LONGEST_LIFETIME_MS, refuseOptions } from '../rules'
+import { integerOptionProblem, LONGEST_LIFETIME_MS } from '../rules'
 
 /** What the SQLite stores are opened with. Only the path is required. */
 export interface SqliteOptions {
@@ -57,6 +58,20 @@ export interface SqliteSettings {
   readonly deadRetentionMs: number
 }
 
+// note: The names of the options, which are all an options object may hold.
+const OPTIONS: readonly string[] = freeze([
+  'path',
+  'busyTimeoutMs',
+  'synchronous',
+  'maxValueBytes',
+  'maxDocumentBytes',
+  'maxPayloadBytes',
+  'retry',
+  'sweepEveryMs',
+  'reapEveryMs',
+  'deadRetentionMs',
+])
+
 // note: The longest busy timeout, a minute: every millisecond of it is one the event loop may spend blocked.
 const LONGEST_BUSY_MS = 60000
 
@@ -72,7 +87,7 @@ const LONGEST_INTERVAL_MS = 86400000
  *
  * @param options - The options as the service gave them, which no compiler need have seen.
  * @returns The options with every default present, frozen.
- * @throws {TypeError} `Invalid openSqliteStores options:` and one line per option outside its bounds, in the order the options are documented. No line holds a value.
+ * @throws {TypeError} `Invalid openSqliteStores options:` and one line per option outside its bounds, in the order the options are documented, then one per member that is no option. No line holds a value.
  *
  * @example Reading the defaults of stores that were given a path alone
  * ```typescript
@@ -91,6 +106,20 @@ const LONGEST_INTERVAL_MS = 86400000
  * ```
  */
 export function resolveSqliteOptions(options: SqliteOptions): SqliteSettings {
+  checkOptions('openSqliteStores', options, OPTIONS, (given) => [
+    // why: a relative path would follow the working directory, and the name of a database in memory is no path at all
+    typeof given['path'] === 'string' && isAbsolute(given['path']) ? null : '"path" must be an absolute path.',
+    integerOptionProblem('busyTimeoutMs', given['busyTimeoutMs'], 0, LONGEST_BUSY_MS),
+    given['synchronous'] === undefined || given['synchronous'] === 'normal' || given['synchronous'] === 'full'
+      ? null
+      : '"synchronous" must be "normal" or "full".',
+    integerOptionProblem('maxValueBytes', given['maxValueBytes'], 1, LARGEST_VALUE_BYTES),
+    integerOptionProblem('maxDocumentBytes', given['maxDocumentBytes'], 1, LARGEST_VALUE_BYTES),
+    ...queueOptionProblems(given),
+    integerOptionProblem('sweepEveryMs', given['sweepEveryMs'], SHORTEST_INTERVAL_MS, LONGEST_INTERVAL_MS),
+    integerOptionProblem('reapEveryMs', given['reapEveryMs'], SHORTEST_INTERVAL_MS, LONGEST_INTERVAL_MS),
+    integerOptionProblem('deadRetentionMs', given['deadRetentionMs'], 0, LONGEST_LIFETIME_MS),
+  ])
   const {
     path,
     busyTimeoutMs = 500,
@@ -103,18 +132,6 @@ export function resolveSqliteOptions(options: SqliteOptions): SqliteSettings {
     reapEveryMs = 60000,
     deadRetentionMs = 604800000,
   } = options
-  refuseOptions('openSqliteStores', [
-    // why: a relative path would follow the working directory, and the name of a database in memory is no path at all
-    typeof path === 'string' && isAbsolute(path) ? null : '"path" must be an absolute path.',
-    integerOptionProblem('busyTimeoutMs', busyTimeoutMs, 0, LONGEST_BUSY_MS),
-    synchronous === 'normal' || synchronous === 'full' ? null : '"synchronous" must be "normal" or "full".',
-    integerOptionProblem('maxValueBytes', maxValueBytes, 1, LARGEST_VALUE_BYTES),
-    integerOptionProblem('maxDocumentBytes', maxDocumentBytes, 1, LARGEST_VALUE_BYTES),
-    ...queueOptionProblems({ maxPayloadBytes, retry }),
-    integerOptionProblem('sweepEveryMs', sweepEveryMs, SHORTEST_INTERVAL_MS, LONGEST_INTERVAL_MS),
-    integerOptionProblem('reapEveryMs', reapEveryMs, SHORTEST_INTERVAL_MS, LONGEST_INTERVAL_MS),
-    integerOptionProblem('deadRetentionMs', deadRetentionMs, 0, LONGEST_LIFETIME_MS),
-  ])
   return freeze({
     path,
     busyTimeoutMs,

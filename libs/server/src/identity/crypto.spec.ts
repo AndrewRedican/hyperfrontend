@@ -4,11 +4,13 @@ import { RFC7515_ES256, RFC7515_RS256 } from './__test-utils__/vectors'
 import {
   digestEquals,
   importVerifyKey,
+  isRandomId,
   mac,
   macKey,
   macVerifies,
   openBytes,
   randomBytes,
+  randomId,
   sealBytes,
   sealingKey,
   sha256,
@@ -79,6 +81,39 @@ describe('randomBytes', () => {
   it('draws different bytes each time', () => {
     expect(Buffer.from(randomBytes(16)).equals(Buffer.from(randomBytes(16)))).toBe(false)
   })
+})
+
+describe('randomId', () => {
+  it('asks its source once, for 16 bytes', () => {
+    const asked: number[] = []
+    randomId((length) => (asked.push(length), new Uint8Array(length)))
+    expect(asked).toEqual([16])
+  })
+
+  it('writes the bytes it drew as 22 characters of base64url', () => {
+    expect(randomId((length) => new Uint8Array(length).fill(0xfb))).toBe('-_v7-_v7-_v7-_v7-_v7-w')
+  })
+})
+
+describe('isRandomId', () => {
+  it('knows an id it made', () => {
+    expect(isRandomId(randomId(randomBytes))).toBe(true)
+  })
+
+  for (const [title, value] of [
+    ['21 characters', 'A'.repeat(21)],
+    ['23 characters', 'A'.repeat(23)],
+    ['a character of the standard alphabet', `${'A'.repeat(21)}+`],
+    ['padding', `${'A'.repeat(21)}=`],
+    ['a trailing line break', `${'A'.repeat(22)}\n`],
+    ['an empty text', ''],
+    ['a value that is no string', 22],
+    ['undefined', undefined],
+  ] as const) {
+    it(`refuses ${title}`, () => {
+      expect(isRandomId(value)).toBe(false)
+    })
+  }
 })
 
 describe('sealingKey, sealBytes and openBytes', () => {

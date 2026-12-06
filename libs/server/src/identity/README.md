@@ -78,6 +78,8 @@ export const table = router({
 
 The admit function decides who a signed-in person is to the service. It receives the verified claims of the id token and returns a subject, a tenant and roles, or nothing to refuse the sign-in with 403.
 
+For plain `http` on a loopback host in development, set [`insecure`](https://www.hyperfrontend.dev/docs/libraries/server/identity/#api-IdentityProviderOptions-prop-insecure) on the provider and on the sessions: it drops the Secure attribute and the `__Host-` prefix from their cookies. The provider refuses it unless its redirect address is `http` on a loopback host. Sessions have no address to check it against, so give both the same value.
+
 ### Keep a session
 
 [`createSessions`](https://www.hyperfrontend.dev/docs/libraries/server/identity/#api-createSessions) seals a session into one cookie, encrypted unless told otherwise, out of reach of scripts and sent over TLS only. A session lives an hour without use and twelve hours at most, and a cookie in use is renewed every five minutes.
@@ -85,6 +87,8 @@ The admit function decides who a signed-in person is to the service. It receives
 [`sessionCookie`](https://www.hyperfrontend.dev/docs/libraries/server/identity/#api-sessionCookie) reads it. Its one option, [`refresh`](https://www.hyperfrontend.dev/docs/libraries/server/identity/#api-SessionCookieOptions-prop-refresh), says what a renewal does with the roles: `'keep'` keeps them, and a function looks them up again or ends the session.
 
 A renewal does not retire the cookie it replaces. A stolen cookie is a session until the absolute lifetime ends or the session is revoked, and revoking needs a store: without one there is no sign-out that reaches a copy of the cookie.
+
+With [`sameSite`](https://www.hyperfrontend.dev/docs/libraries/server/identity/#api-SessionsOptions-prop-sameSite) set to `'strict'`, the sign-in route returns a person to the path a link asked for only when the browser sent `Sec-Fetch-Site: same-origin` or `Sec-Fetch-Site: none`: a link on a page of the service, a typed address, a bookmark. A sign-in begun from a link on another site, or by a client that sends no such header, ends on `/`.
 
 ### Accept tokens, keys and a gateway
 
@@ -98,11 +102,15 @@ An identity step takes a list of authenticators, each for one kind of credential
 | [`registryToken`](https://www.hyperfrontend.dev/docs/libraries/server/identity/#api-registryToken)           | A registry token: one the service's own registry holds by digest, such as a personal access token, in `Authorization: Bearer` or, as git sends it, `Authorization: Basic` | `auth=token`     |
 | [`forwardedPrincipal`](https://www.hyperfrontend.dev/docs/libraries/server/identity/#api-forwardedPrincipal) | A caller a gateway verified and signed, in `Forwarded-Principal`                                                                                                          | `auth=forwarded` |
 
-A credential that is presented and wrong ends the request: it never falls through to another authenticator. A signed token is verified under RS256 or ES256 only: any other algorithm, a shared-secret one included, is refused.
+A credential that is presented and wrong ends the request: it never falls through to another authenticator. Two credentials sent in headers on one request, such as a token and a key, are a 401. A request that repeats [`Authorization`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Authorization) or `Proxy-Authorization` never reaches a step: the kernel answers it 400 `repeated-credential`. A signed token is verified under RS256 or ES256 only: any other algorithm, a shared-secret one included, is refused.
+
+An answer to an identified caller that says nothing about caching leaves the step with `Cache-Control: private`, so a header rule outside the step gives it no lifetime in a shared cache. An answer that carries a `Cache-Control` keeps it as the handler wrote it, and an answer to nobody is left alone.
+
+An id token is a signed token of the same issuer, and its audience is the client id of the application it was issued to. So the [`audience`](https://www.hyperfrontend.dev/docs/libraries/server/identity/#api-TokenIssuer-prop-audience) of an API must never be the client id of an application whose id tokens leave a server, such as a single-page or a native application: such an id token would verify as an access token. An issuer that marks its access tokens `at+jwt`, as RFC 9068 has it, is listed with [`types`](https://www.hyperfrontend.dev/docs/libraries/server/identity/#api-TokenIssuer-prop-types) set to `['at+jwt']`, and then a token of that issuer with another type, or with none, is refused.
 
 A gateway that has verified a caller passes it on with [`createPrincipalForwarder`](https://www.hyperfrontend.dev/docs/libraries/server/identity/#api-createPrincipalForwarder), and the private service behind it lists [`forwardedPrincipal`](https://www.hyperfrontend.dev/docs/libraries/server/identity/#api-forwardedPrincipal).
 
-A forwarded caller is good for one method, path and query of one receiving service, for thirty seconds. Given a store, the receiver accepts it once; without one it can be presented again for the same request until it expires. The body of the request is not bound either way.
+A forwarded caller is good for one method, path and query of one receiving service, for thirty seconds. Given a store, the receiver accepts it once; without one it can be presented again for the same request until it expires. The body of the request is not bound either way. A gateway removes a `Forwarded-Principal` header a client sent from every request it passes on, signed or not.
 
 ### Refuse in a handler
 
@@ -124,11 +132,13 @@ node -e "console.log('k1:' + require('node:crypto').randomBytes(32).toString('ba
 
 A ring holds several keys so that a key is replaced without signing anyone out; the order is on [`asKeyRing`](https://www.hyperfrontend.dev/docs/libraries/server/identity/#api-asKeyRing).
 
-A ring belongs to one service: two services that seal under one ring accept each other's sessions, with the other's tenant and roles. A forwarding ring is one per receiving service, and its key is symmetric: whoever can verify can also sign.
+A ring belongs to one service: two services that seal under one ring accept each other's sessions, with the other's tenant and roles. A forwarding ring is one per receiving service, and its key is symmetric: whoever can verify can also sign. It is never the ring a gateway or a service seals its own sessions under.
+
+A ring a service builds itself, over a key service or a file, is held to the same rule by every function that takes one: one to four ids, each with a secret of its own of 32 to 64 bytes.
 
 ## Failures
 
-Every function checks its options when it is called and throws one error that names every problem and no value.
+Every function checks its options when it is called and throws one `TypeError` that names every problem and no value. A member it does not know is a problem too, so a mistyped option never falls back to its default in silence.
 
 A refusal reaches the client as its status and reason phrase and reaches the log as a code. Nothing of a caller is logged: no subject, no tenant, no role, no token and no cookie.
 

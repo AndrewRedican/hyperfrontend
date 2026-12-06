@@ -144,14 +144,17 @@ describe('a router on a runtime whose HTTP parser knows QUERY', () => {
   it('refuses two QUERY routes of one shape as it does those of any method', () => {
     expect(
       refusal({ find: route('QUERY', '/tickets/:id', says('find')), search: route('QUERY', '/tickets/:key', says('search')) })
-    ).toEqual(['Invalid routes:', '  - find and search: the same method and shape.'])
+    ).toEqual(['Invalid router options:', '  - find and search: the same method and shape.'])
   })
 })
 
 describe('a router on a runtime whose HTTP parser does not know QUERY', () => {
   it('refuses a QUERY route, naming the route and the method', async () => {
     await forgetQuery()
-    expect(refusal({ search: route('QUERY', '/tickets', says('search')) })).toEqual(['Invalid routes:', `  - search: ${UNPARSED_QUERY}`])
+    expect(refusal({ search: route('QUERY', '/tickets', says('search')) })).toEqual([
+      'Invalid router options:',
+      `  - search: ${UNPARSED_QUERY}`,
+    ])
   })
 
   it('accepts a table without a QUERY route', async () => {
@@ -162,7 +165,7 @@ describe('a router on a runtime whose HTTP parser does not know QUERY', () => {
   it('names every other fault of the route after the method', async () => {
     await forgetQuery()
     expect(refusal({ search: route('QUERY', 'tickets', says('search'), { timeoutMs: 0 }) })).toEqual([
-      'Invalid routes:',
+      'Invalid router options:',
       `  - search: ${UNPARSED_QUERY}`,
       '  - search: the pattern must start with "/".',
       '  - search: "timeoutMs" must be a positive integer.',
@@ -174,7 +177,7 @@ describe('a router on a runtime whose HTTP parser does not know QUERY', () => {
     expect(
       refusal({ find: route('QUERY', '/tickets/:id', says('find')), search: route('QUERY', '/tickets/:key', says('search')) })
     ).toEqual([
-      'Invalid routes:',
+      'Invalid router options:',
       `  - find: ${UNPARSED_QUERY}`,
       `  - search: ${UNPARSED_QUERY}`,
       '  - find and search: the same method and shape.',

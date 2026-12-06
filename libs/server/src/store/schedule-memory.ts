@@ -2,9 +2,10 @@ import type { ScheduleMemory } from '../service/schedule-contract'
 import type { KeyValueEntry, KeyValueStore } from './contract'
 import { MAX_SAFE_INTEGER } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { isIntegerBetween, refuseOptions } from '../service/option-checks'
 import { refuse } from './built-in-support'
 import { bytesText, storeProblem, tenantOptionProblem, textBytes } from './helper-support'
-import { isIntegerBetween, refuseOptions, routeNameProblem } from './rules'
+import { routeNameProblem } from './rules'
 
 // note: A recorded time is the decimal text of milliseconds since the epoch, with no sign, no fraction and no leading zero.
 const TIME_TEXT = /^(0|[1-9][0-9]{0,15})$/

@@ -1,23 +1,22 @@
 import type { ClockDeps, ServiceClock } from './clock'
 import type { BaseContext, Step, StepResult } from './contract'
-import { createError, createTypeError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
-import { isInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { entries, fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createPromise, promiseAll } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
-import { systemClock } from './clock'
+import { LONGEST_TIMER_MS, systemClock } from './clock'
 import { isPlainObject } from './headers'
 import { httpError } from './http-error'
+import { checkOptions, isIntegerBetween } from './option-checks'
 import { jsonResponse } from './responses'
 import { isStaticPattern } from './route-pattern'
 
-/** Options of the liveness step. */
+/** Options of the liveness step. A member that is none of them is refused. */
 export interface HealthOptions {
   /** The path answered; `/healthz` when omitted. */
   readonly path?: string
 }
 
-/** Options of the readiness step. */
+/** Options of the readiness step. A member that is none of them is refused. */
 export interface ReadinessOptions {
   /** The path answered; `/readyz` when omitted. */
   readonly path?: string
@@ -43,8 +42,11 @@ interface ReadinessPlan {
 // note: A check name is a key of the response body, so it is a short word a monitor can match on.
 const CHECK_NAME = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/
 
-// note: The longest delay a timer keeps; a longer one would fire at once.
-const LONGEST_TIMEOUT = 2147483647
+// note: The one option a liveness step has.
+const HEALTH_OPTIONS: readonly string[] = ['path']
+
+// note: Every option a readiness step has.
+const READINESS_OPTIONS: readonly string[] = ['path', 'timeoutMs', 'checks']
 
 /**
  * Builds a step that answers `GET` and `HEAD` on one fixed path and leaves every other path to the rest of the pipeline.
@@ -66,13 +68,13 @@ function probeStep(path: string, answer: (context: BaseContext) => StepResult): 
 }
 
 /**
- * Liveness: `GET` and `HEAD` on the path answer 200 `ok` while the process runs. It touches no dependency. Other paths delegate. Throws at construction for a path that is not a static pattern.
+ * Liveness: `GET` and `HEAD` on the path answer 200 `ok` while the process runs. It touches no dependency. Other paths delegate. Throws at construction for a path that is not a static pattern and for a member that is no option.
  * Put it first among a service's steps, ahead of any limiter or identity step, so that a probe is answered whatever else is happening. Nothing else exempts a probe from a step ahead of it.
  * A probe is a step, not a route, so each one is reported as a request event that carries its path, and `readiness` is reported the same way; a service that does not want probes in its log leaves them out in its `report` function.
  *
  * @param options - The path answered; `/healthz` when omitted.
  * @returns The step. Its answer is never stored: `Cache-Control: no-store`.
- * @throws {TypeError} For a path with a param, a wildcard, a trailing slash or no leading slash.
+ * @throws {TypeError} `Invalid health options:` and one line per problem: a path with a param, a wildcard, a trailing slash or no leading slash, and each member that is no option.
  *
  * @example Answering a platform's liveness probe ahead of everything else
  * ```typescript
@@ -108,9 +110,9 @@ function probeStep(path: string, answer: (context: BaseContext) => StepResult): 
  */
 export function health(options?: HealthOptions): Step {
   const { path = '/healthz' } = options ?? {}
-  if (!isStaticPattern(path)) {
-    throw createTypeError('health: "path" must be a static pattern such as "/healthz".')
-  }
+  checkOptions('health', options ?? {}, HEALTH_OPTIONS, () =>
+    isStaticPattern(path) ? [] : ['"path" must be a static pattern such as "/healthz".']
+  )
   return probeStep(path, () => ({
     status: 200,
     headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
@@ -144,18 +146,15 @@ function checkProblems(checks: unknown): string[] {
  *
  * @param options - The options as given, which no compiler need have seen.
  * @returns The path, the timeout and the checks in declaration order.
- * @throws {Error} Once, naming the faulty path, the faulty timeout, then every fault of the checks.
+ * @throws {TypeError} Once, naming the faulty path, the faulty timeout, every fault of the checks, then every member that is no option.
  */
 function planReadiness(options: ReadinessOptions | undefined): ReadinessPlan {
   const { path = '/readyz', timeoutMs = 2000, checks = {} } = options ?? {}
-  const problems: string[] = [
+  checkOptions('readiness', options ?? {}, READINESS_OPTIONS, () => [
     ...(isStaticPattern(path) ? [] : ['"path" must be a static pattern such as "/readyz".']),
-    ...(isInteger(timeoutMs) && timeoutMs >= 1 && timeoutMs <= LONGEST_TIMEOUT ? [] : ['"timeoutMs" must be a positive integer.']),
+    ...(isIntegerBetween(timeoutMs, 1, LONGEST_TIMER_MS) ? [] : ['"timeoutMs" must be a positive integer.']),
     ...checkProblems(checks),
-  ]
-  if (problems.length > 0) {
-    throw createError(['Invalid readiness options:', ...problems.map((problem) => `  - ${problem}`)].join('\n'))
-  }
+  ])
   return { path, timeoutMs, checks: entries(checks) }
 }
 
@@ -206,7 +205,7 @@ function startRun(
 }
 
 /**
- * Readiness: 200 when every check is ready, else 503. The body lists check names and booleans only. Other paths delegate. Throws once at construction, naming every invalid option.
+ * Readiness: 200 when every check is ready, else 503. The body lists check names and booleans only. Other paths delegate. Throws once at construction, naming every invalid option and every member that is no option.
  * The checks are asked together, and a check is ready only when it returns or resolves exactly `true`. One run of a check serves every probe that arrives while it is pending;
  * a settled result is never reused. A check that throws or rejects counts as not ready and is reported as `readiness-check-failed`. A run that passes the timeout counts as not ready
  * and its signal aborts; until that run settles the check is not called again, so a dependency that hangs costs one pending call, not one per probe.
@@ -215,7 +214,7 @@ function startRun(
  * @param options - The path, the checks and the time allowed to each; `/readyz`, no check and 2000 ms when omitted.
  * @param deps - The clock the timeout runs on; the system clock when omitted.
  * @returns The step. Its answer is JSON, `{ "ready": boolean, "checks": { "<name>": boolean } }`, and is never stored.
- * @throws {Error} `Invalid readiness options:` and one line per problem of the path, the timeout and each check.
+ * @throws {TypeError} `Invalid readiness options:` and one line per problem of the path, the timeout and each check, then one per member that is no option.
  *
  * @example Reporting ready once a first refresh has landed and the store answers
  * ```typescript

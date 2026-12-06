@@ -3,7 +3,7 @@ import { describe, expect, flushPromises, it } from '@hyperfrontend/testing'
 import { scheduleKit } from './__test-utils__/schedule-kit'
 import { systemClock } from './clock'
 import { startSchedule } from './schedule'
-import { ENDED_CALL_MS, LONGEST_TIMER_MS, resolveScheduleDeps, resolveScheduleOptions, RUNNING_CALL_MS } from './schedule-options'
+import { ENDED_CALL_MS, resolveScheduleDeps, resolveScheduleOptions, RUNNING_CALL_MS } from './schedule-options'
 
 const NAME_LINE = '  - "name" must be 1 to 64 characters of letters, digits, ".", "_", ":" or "-", starting with a letter or digit.'
 const EVERY_LINE = '  - "everyMs" must be an integer between 1 and 31622400000.'
@@ -152,6 +152,25 @@ describe('resolveScheduleOptions', () => {
     ])
   })
 
+  it('refuses a member that is no option by its name, after the problems of the options', () => {
+    expect(problems({ everyMs: 0, maxTurnMS: 60000 })).toEqual([EVERY_LINE, '  - "maxTurnMS" is not an option.'])
+  })
+
+  it('refuses a member that is no field of the retry policy on a line of the policy', () => {
+    expect(problems({ retry: { attempts: 3, baseMS: 500 } })).toEqual(['  - retry: "baseMS" is not an option.'])
+  })
+
+  it.each([
+    ['nothing', undefined],
+    ['null', null],
+    ['an array', []],
+    ['a function', () => undefined],
+  ])('refuses options given as %s', (_title, options) => {
+    expect(() => resolveScheduleOptions(options as unknown as ScheduleOptions)).toThrow(
+      new TypeError('Invalid schedule options:\n  - "options" must be an object.')
+    )
+  })
+
   it('puts no offending value in its error', () => {
     expect(problems({ name: 'marker in the name', everyMs: 'marker-interval' })).toEqual([NAME_LINE, EVERY_LINE])
   })
@@ -263,7 +282,7 @@ describe('resolveScheduleDeps', () => {
 })
 
 describe('the bounds of a schedule', () => {
-  it('are ten seconds for a call while the schedule runs, two once it has ended, and the longest delay one timer holds', () => {
-    expect([RUNNING_CALL_MS, ENDED_CALL_MS, LONGEST_TIMER_MS]).toEqual([10000, 2000, 2147483647])
+  it('are ten seconds for a call while the schedule runs and two once it has ended', () => {
+    expect([RUNNING_CALL_MS, ENDED_CALL_MS]).toEqual([10000, 2000])
   })
 })

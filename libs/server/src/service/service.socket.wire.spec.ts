@@ -328,6 +328,27 @@ describe('a service on a real socket, on the wire', () => {
       expect(client.statuses()).toBe('400')
     })
 
+    it('answers 400 to a request that carries Authorization twice, of which Node would hand a step only the first, and runs no step', async () => {
+      const seen: unknown[] = []
+      const service = await serve([(request) => (seen.push(request.headers.authorization), ok())])
+      const head = 'GET /me HTTP/1.1\r\nHost: service.test\r\nAuthorization: Bearer one\r\nauthorization: Bearer two\r\n\r\n'
+      const client = await open(service.port, head)
+      await settled(() => client.statuses() !== '' && service.requests().length === 1)
+      expect({ statuses: client.statuses(), seen, requests: service.requests() }).toEqual({
+        statuses: '400',
+        seen: [],
+        requests: [['/me', 400, 'sent']],
+      })
+    })
+
+    it('hands the steps a request that carries Authorization once', async () => {
+      const seen: unknown[] = []
+      const service = await serve([(request) => (seen.push(request.headers.authorization), ok())])
+      const client = await open(service.port, 'GET /me HTTP/1.1\r\nHost: service.test\r\nAuthorization: Bearer one\r\n\r\n')
+      await settled(() => client.statuses() !== '')
+      expect({ statuses: client.statuses(), seen }).toEqual({ statuses: '200', seen: ['Bearer one'] })
+    })
+
     it('reports a client that leaves in the middle of an upload as client-closed with status 0, and no failure', async () => {
       const failed: unknown[] = []
       const service = await serve([

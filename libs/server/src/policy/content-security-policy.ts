@@ -2,11 +2,12 @@ import type { EmbedderSource, RuleScope, ServeHeaderRule } from './serve-types'
 import { from, isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { unknownOptionProblems } from '../service/option-checks'
 import { checkEmbedders, frameAncestors, frameOptions } from './embedders'
 import { refuse } from './issues'
 import { scopedRule, scopeProblems } from './scope'
 
-/** What a {@link contentSecurityPolicy} rule is built from. */
+/** What a {@link contentSecurityPolicy} rule is built from. A member that is neither option is refused. */
 export interface ContentSecurityPolicyOptions {
   /** The origins allowed to frame the response, written last as the `frame-ancestors` directive; an empty list allows none. */
   readonly embedders: readonly EmbedderSource[]
@@ -21,6 +22,9 @@ const DEFAULT_DIRECTIVES: Readonly<Record<string, readonly string[]>> = {
   'object-src': ["'none'"],
   'base-uri': ["'self'"],
 }
+
+// note: The two options a whole policy is built from.
+const OPTIONS: readonly string[] = ['embedders', 'directives']
 
 const DIRECTIVE_NAME = /^[a-z0-9-]+$/
 
@@ -72,7 +76,7 @@ function directiveProblems(name: string, values: unknown): readonly string[] {
  * @param options - The embedders and any directives beyond the defaults.
  * @param scope - The paths the rule applies to; every path when omitted.
  * @returns The rule.
- * @throws {Error} When an embedder, a directive or the scope is refused, with one line per problem.
+ * @throws {Error} When an embedder, a directive or the scope is refused, or the options or the scope hold a member that is none of theirs, with one line per problem.
  *
  * @example Allowing WebAssembly on the pages one host may frame
  * ```typescript
@@ -87,6 +91,7 @@ export function contentSecurityPolicy(options: ContentSecurityPolicyOptions, sco
   refuse([
     ...checkEmbedders(options.embedders).map((issue) => issue.message),
     ...keys(authored).flatMap((name) => directiveProblems(name, authored[name])),
+    ...unknownOptionProblems(options as unknown as Readonly<Record<string, unknown>>, OPTIONS),
     ...scopeProblems(scope),
   ])
   const directives: Record<string, readonly string[]> = { ...DEFAULT_DIRECTIVES, ...options.directives }

@@ -6,11 +6,12 @@ import { createTypeError } from '@hyperfrontend/immutable-api-utils/built-in-cop
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { httpError, isFailureCode, renderFailure } from '../service/http-error'
+import { refuseOptions, unknownOptionProblems } from '../service/option-checks'
 import { readAuthorization } from './authorization-header'
-import { isName, refuseOptions, unknownOptionProblems } from './options'
+import { isName } from './options'
 import { checkPrincipal } from './principal'
 import { challengeHeaders, createRefuse } from './refuse'
-import { withStepCookies } from './step-cookies'
+import { withPrivateDefault, withStepCookies } from './step-cookies'
 
 /** One authenticator as a step holds it: what it declared when the step was built, each member read once, and the object its two functions are called on. */
 interface Listed {
@@ -307,7 +308,8 @@ function identityStep(name: string, authenticators: unknown, options: unknown, r
     if (decision.status !== null || (decision.principal === null && setup.required)) {
       return refusalOf(setup, context, decision)
     }
-    return withStepCookies(await next({ principal: decision.principal }), decision.cookies)
+    const response = withStepCookies(await next({ principal: decision.principal }), decision.cookies)
+    return decision.principal === null ? response : withPrivateDefault(response)
   }
   return freeze({ step, refuse: createRefuse(challenge) })
 }
@@ -316,8 +318,11 @@ function identityStep(name: string, authenticators: unknown, options: unknown, r
  * Builds the step that lets only an identified caller through, and the refusal that belongs to it. Everything inside the step reads the caller as `context.principal`, checked and frozen.
  * An explicit credential (a header) is read before an ambient one (a cookie), whatever the listing order. A credential that reads as refused ends the request: it never falls through to another authenticator.
  * Two explicit credentials on one request are a 401, and so is an `Authorization` header that no authenticator claimed, unless its scheme is listed in `ignoreSchemes`.
+ * A request that repeats `Authorization` or `Proxy-Authorization` never reaches a step: the kernel answers it 400 `repeated-credential`.
  * A request with no credential is answered 401 `unauthenticated` with the challenge. Refusals are returned, so the cookies of a reading ride on them;
  * a response the step adds a cookie to says exactly `Cache-Control: no-store` and loses every other header that would give it a lifetime in a cache.
+ * Any other response to an identified caller that carries no `Cache-Control`, in any spelling, gets `Cache-Control: private`, so a header rule outside the step gives it no lifetime in a shared cache.
+ * A response that carries the header keeps it as the handler wrote it, a deliberate `public, max-age=60` included.
  * A second identity step in one pipeline is a 500, and so is a principal that fails its check: it is never a caller.
  *
  * @param authenticators - 1 to 8 authenticators with distinct names.
@@ -347,6 +352,7 @@ export function requireIdentity(authenticators: readonly Authenticator[], option
 /**
  * Builds the step that identifies a caller when the request carries a credential and lets a request without one through as nobody: `context.principal` is the caller or `null`.
  * Everything else is as `requireIdentity` decides it: a credential that is presented and wrong is still a 401, never a quiet anonymous request.
+ * A response to a caller that says nothing about caching gets `Cache-Control: private` here too; a response to nobody is left as the handler wrote it.
  * A handler behind it turns a caller away with the step's own `refuse`, written in return position.
  *
  * @param authenticators - 1 to 8 authenticators with distinct names.

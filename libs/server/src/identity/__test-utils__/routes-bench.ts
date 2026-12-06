@@ -38,7 +38,7 @@ export interface RoutesBench {
   readonly admissions: unknown[][]
   /** Sends a request through the kernel's boundary and a router that holds the three routes. */
   send(request: ServiceRequest): Promise<Driven>
-  /** Sends `GET /auth/sign-in` and reads the sign-in it began off the answer. */
+  /** Sends `GET /auth/sign-in` as a link on a page of the service does, with `Sec-Fetch-Site: same-origin`, and reads the sign-in it began off the answer. */
   begin(returnTo?: string): Promise<Begun>
   /** Begins a sign-in and sends the provider's answer to the callback. */
   signIn(returnTo?: string, query?: Readonly<Record<string, string | readonly string[] | null>>): Promise<Driven>
@@ -101,7 +101,13 @@ export function routesBench(options: RoutesBenchOptions = {}): RoutesBench {
   const send = (request: ServiceRequest): Promise<Driven> => drive([table], request)
   const begin = async (returnTo?: string): Promise<Begun> =>
     begunFrom(
-      (await send(requestFor('GET', `/auth/sign-in${returnTo === undefined ? '' : `?return_to=${encodeURIComponent(returnTo)}`}`))).response
+      (
+        await send(
+          requestFor('GET', `/auth/sign-in${returnTo === undefined ? '' : `?return_to=${encodeURIComponent(returnTo)}`}`, {
+            'sec-fetch-site': 'same-origin',
+          })
+        )
+      ).response
     )
   return {
     clock,

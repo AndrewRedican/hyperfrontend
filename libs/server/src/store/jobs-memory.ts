@@ -5,6 +5,7 @@ import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { random as mathRandom } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { checkOptions } from '../service/option-checks'
 import { refuse } from './built-in-support'
 import {
   backoffMs,
@@ -17,7 +18,10 @@ import {
   queuePolicy,
   resolveLeaseOptions,
 } from './jobs-job'
-import { integerOptionProblem, jsonText, nameProblem, refuseOptions, tenantProblem } from './rules'
+import { integerOptionProblem, jsonText, nameProblem, tenantProblem } from './rules'
+
+// note: The names of the options, which are all an options object may hold.
+const OPTIONS: readonly string[] = freeze(['maxPayloadBytes', 'retry', 'maxJobs'])
 
 /** One job as the queue keeps it. */
 interface Held {
@@ -53,7 +57,7 @@ interface Held {
  * @param options - The bounds and the retry policy of the queue; each one left out takes its default.
  * @param deps - The clock and the source of jitter, which are `Date.now` and `Math.random` when left out.
  * @returns The queue, frozen.
- * @throws {TypeError} `Invalid memoryJobQueue options:` and one line per option outside its range, a line per problem of `retry` among them.
+ * @throws {TypeError} `Invalid memoryJobQueue options:` and one line per option outside its range, a line per problem of `retry` among them, and one per member that is no option.
  *
  * @example Enqueueing a job and working it
  * ```typescript
@@ -71,8 +75,11 @@ interface Held {
  * ```
  */
 export function memoryJobQueue(options: JobQueueMemoryOptions = {}, deps: JobQueueDeps = {}): JobQueue {
+  checkOptions('memoryJobQueue', options, OPTIONS, (given) => [
+    ...queueOptionProblems(given),
+    integerOptionProblem('maxJobs', given['maxJobs'], 1, 10000000),
+  ])
   const { maxPayloadBytes = 65536, maxJobs = 100000 } = options
-  refuseOptions('memoryJobQueue', [...queueOptionProblems(options), integerOptionProblem('maxJobs', maxJobs, 1, 10000000)])
   const now = deps.now ?? dateNow
   const random = deps.random ?? mathRandom
   const ofQueue = queuePolicy(options)

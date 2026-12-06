@@ -41,8 +41,8 @@ const fakeRes = (): FakeResponse => {
   return state
 }
 
-const fakeReq = (over: { method?: string; url?: string; headers?: IncomingHttpHeaders } = {}): IncomingMessage =>
-  ({ headers: {}, ...over }) as unknown as IncomingMessage
+const fakeReq = (over: { method?: string; url?: string; headers?: IncomingHttpHeaders; rawHeaders?: string[] } = {}): IncomingMessage =>
+  ({ headers: {}, rawHeaders: [], ...over }) as unknown as IncomingMessage
 
 // why: Resolve gives the fixture root the drive Windows prefixes onto every path the pipeline builds, so the served-bytes expectations below compare like for like.
 const ROOT = resolve('/site')
@@ -350,6 +350,62 @@ describe('createServeListener', () => {
     }) as ServerResponse['end']
     const run = (): void => createServeListener(config(), fsDeps())(fakeReq({ method: 'GET', url: '/app.js' }), out.res)
     expect(run).not.toThrow()
+  })
+})
+
+describe('createServeListener on a request that repeats a credential', () => {
+  const TWICE = ['Host', 'site.example', 'Authorization', 'Basic b25lOnR3bw==', 'authorization', 'Basic dHdvOm9uZQ==']
+
+  it('answers 400 and runs no step, a custom one included', () => {
+    const out = fakeRes()
+    let runs = 0
+    const steps: readonly ServeStep[] = [(_request, _context, next) => ((runs += 1), next())]
+    createServeListener(config(), { ...fsDeps(), steps })(fakeReq({ method: 'GET', url: '/app.js', rawHeaders: TWICE }), out.res)
+    expect({ status: out.statusCode, headers: out.headers, body: out.body, runs }).toEqual({
+      status: 400,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      body: 'Bad Request',
+      runs: 0,
+    })
+  })
+
+  it('answers 400 for a repeated Proxy-Authorization too', () => {
+    const out = fakeRes()
+    const rawHeaders = ['Proxy-Authorization', 'Basic b25lOnR3bw==', 'Proxy-Authorization', 'Basic dHdvOm9uZQ==']
+    createServeListener(config(), fsDeps())(fakeReq({ method: 'GET', url: '/app.js', rawHeaders }), out.res)
+    expect(out.statusCode).toBe(400)
+  })
+
+  it('sends the refusal the rule headers of its path, with no-store in place of a lifetime a rule wrote', () => {
+    const out = fakeRes()
+    const headers = [
+      { headers: { 'X-Frame-Options': 'DENY' } },
+      { prefix: '/assets/', headers: { 'Cache-Control': 'max-age=31536000', 'CDN-Cache-Control': 'max-age=31536000' } },
+    ]
+    createServeListener(config({ headers }), fsDeps())(fakeReq({ method: 'GET', url: '/assets/app.js?v=2', rawHeaders: TWICE }), out.res)
+    expect(out.headers).toEqual({ 'Content-Type': 'text/plain; charset=utf-8', 'X-Frame-Options': 'DENY', 'Cache-Control': 'no-store' })
+  })
+
+  it('writes the access line of the refusal when logging is enabled', () => {
+    const lines: string[] = []
+    createServeListener(config({ log: true }), { ...fsDeps(), log: (line) => lines.push(line) })(
+      fakeReq({ method: 'GET', url: '/app.js?v=2', rawHeaders: TWICE }),
+      fakeRes().res
+    )
+    expect(lines).toEqual(['GET /app.js 400'])
+  })
+
+  it('suppresses the body of the refusal for HEAD', () => {
+    const out = fakeRes()
+    createServeListener(config(), fsDeps())(fakeReq({ method: 'HEAD', url: '/app.js', rawHeaders: TWICE }), out.res)
+    expect({ status: out.statusCode, body: out.body }).toEqual({ status: 400, body: '' })
+  })
+
+  it('serves a request that carries Authorization once', () => {
+    const out = fakeRes()
+    const rawHeaders = ['Host', 'site.example', 'Authorization', 'Basic b25lOnR3bw==']
+    createServeListener(config(), fsDeps())(fakeReq({ method: 'GET', url: '/app.js', rawHeaders }), out.res)
+    expect(out.statusCode).toBe(200)
   })
 })
 

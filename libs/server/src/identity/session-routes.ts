@@ -5,9 +5,10 @@ import type { IdentityProvider, Sessions } from './types'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { httpError } from '../service/http-error'
+import { checkOptions, unknownOptionProblems } from '../service/option-checks'
 import { isStaticPattern } from '../service/route-pattern'
 import { route } from '../service/router'
-import { checkOptions, isReturnPath, originListProblems, unknownOptionProblems } from './options'
+import { isReturnPath, originListProblems } from './options'
 import { isToken } from './principal'
 import { callbackHandler, refuseHead, routeAnswer } from './session-callback'
 
@@ -62,6 +63,9 @@ const SESSIONS_METHODS: readonly string[] = freeze(['read', 'issue', 'rotate', '
 
 // note: The most characters of an issuer, which is the bound of a principal's issuer.
 const LONGEST_ISSUER = 255
+
+// note: What a browser sends as `Sec-Fetch-Site` with a request a page of this origin made, and with one a person began in the browser itself: a typed address, a bookmark.
+const OWN_NAVIGATION: readonly string[] = freeze(['same-origin', 'none'])
 
 /**
  * Reads a value as a record of members, so that a check can ask for each without first asking what the value is.
@@ -140,6 +144,10 @@ function routesProblems(given: Readonly<Record<string, unknown>>): string[] {
 /**
  * Builds the three routes of a cookie sign-in at one provider, ready-made because their order is easy to get wrong.
  * `signIn` (`GET /auth/sign-in`) reads the first `return_to` of the query, begins a flow and answers 302 to the provider with the flow cookie.
+ * With a `Strict` session cookie it honours `return_to` only for a request whose `Sec-Fetch-Site` header is exactly `same-origin` or `none`: a link on a page of this origin, an address a person typed, a bookmark.
+ * Under any other value, `same-site` included, a header sent twice or no header at all, which is what a browser without fetch metadata and a client that is no browser send, the sign-in ends on `/`:
+ * the callback's page starts a navigation of the service's own, so a link on another site would otherwise bring a person to a path of its choosing with the `Strict` cookie attached.
+ * A `Lax` cookie travels with such a link anyway, so with one `return_to` is read from every request.
  * `callback` (`GET /auth/callback`) finishes the flow, asks `admit` who the person is to this service, issues a session that is always new and sends the browser to the place sealed in the flow:
  * with a 303 for a `Lax` session cookie, and with a 200 that carries a `Refresh` header for a `Strict` one, which a redirect would not deliver. `admit` answering `null` is a 403.
  * `signOut` (`POST /auth/sign-out`) checks `Origin` against the listed origins on every request, whoever is or is not signed in, before it sets anything:
@@ -165,7 +173,11 @@ function routesProblems(given: Readonly<Record<string, unknown>>): string[] {
  *   provider,
  *   sessions,
  *   origins: ['https://app.example'],
- *   admit: (claims) => (typeof claims['sub'] === 'string' ? { subject: claims['sub'], tenant: 'acme', roles: ['admin'] } : null),
+ *   admit: (claims) => {
+ *     if (typeof claims['sub'] !== 'string') return null
+ *     const groups = Array.isArray(claims['groups']) ? claims['groups'] : []
+ *     return { subject: claims['sub'], tenant: 'acme', roles: groups.includes('report-admins') ? ['admin'] : [] }
+ *   },
  * })
  * const callers = requireIdentity([sessionCookie(sessions, { refresh: 'keep' })], { challenge: null })
  * const admins = chain(callers.step, requireRole('admin'))
@@ -185,7 +197,12 @@ export function sessionRoutes(options: SessionRoutesOptions): SessionRoutes {
   const afterSignOut = options.afterSignOut ?? '/'
   const signIn: Handler = async (request, context) => {
     refuseHead(request)
-    const begun = await provider.begin({ returnTo: request.query.get('return_to') ?? undefined }, context)
+    // why: the callback's page moves the browser on with a Strict cookie attached, so the place is only taken from a request this origin or the person began
+    const asked =
+      sessions.sameSite === 'strict' && !OWN_NAVIGATION.includes(request.headers['sec-fetch-site'] as string)
+        ? null
+        : request.query.get('return_to')
+    const begun = await provider.begin({ returnTo: asked ?? undefined }, context)
     return routeAnswer(302, { Location: begun.url }, begun.cookies)
   }
   const signOut: Handler = async (request, context) => {

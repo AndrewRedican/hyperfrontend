@@ -14,7 +14,7 @@ import {
   writeForwarded,
 } from './forwarded-format'
 
-const NO_RING = '"keys" must be a key ring, as asKeyRing() reads one.'
+const NO_RING = '"keys" must be a key ring, as asKeyRing() reads one: one to four ids, each with a secret of its own of 32 to 64 bytes.'
 const NO_AUDIENCE = '"audience" must be 1 to 63 characters of a-z, 0-9, "." and "-", the first a letter or a digit.'
 
 /**

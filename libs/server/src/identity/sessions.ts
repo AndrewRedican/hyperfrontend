@@ -17,16 +17,12 @@ import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { systemClock } from '../service/clock'
 import { httpError } from '../service/http-error'
 import { clearCookie, fitsCookie, writeCookie } from './cookies'
-import { randomBytes } from './crypto'
-import { toBase64Url } from './encoding'
+import { randomBytes, randomId } from './crypto'
 import { checkSessionSubject } from './principal'
 import { sealSession } from './sealed'
 import { resolveSessionsOptions } from './session-options'
 import { readSession } from './session-read'
 import { createRevocation } from './session-revocation'
-
-// note: How many random bytes make a session id: 22 characters of base64url.
-const ID_BYTES = 16
 
 /**
  * Checks who a session is made for, and reports a subject that fails its check before refusing it.
@@ -52,6 +48,8 @@ function soundSubject(who: unknown, context: IdentityContext): SessionSubject {
  * A line longer than 4096 bytes is refused where it is made, with 500 `session-too-large`, since a browser would drop it without a word: a role list is bounded by the cookie.
  * `rotate` re-seals under the ring's first key; it does not retire the cookie it replaces, which stays good until its own idle expiry.
  * With a store, sessions are revocable one by one and caller by caller; a store that cannot be reached is a 503 and never a session accepted unasked.
+ * A revocation is kept thirty days and one minute, counted on the store's clock: the longest absolute lifetime a session may have and a margin of one minute.
+ * Replicas whose clocks disagree by more than that minute can let a session of the full thirty days outlive its revocation by the difference.
  * The ring belongs to one service: two services on one ring accept each other's sessions.
  *
  * @param options - The key ring, and the cookie's name, protection, `SameSite`, lifetimes, the development switch, the store and its key prefix.
@@ -116,7 +114,7 @@ export function createSessions(options: SessionsOptions, deps?: IdentityDeps): S
       const epoch = await revocation.epoch(subject, context)
       // why: a whole number of milliseconds, since a sealed time is an integer, whatever the clock's resolution
       const now = floor(clock.now())
-      return sealed({ id: toBase64Url(draw(ID_BYTES)), ...subject, createdAt: now, rotatedAt: now, epoch }, now)
+      return sealed({ id: randomId(draw), ...subject, createdAt: now, rotatedAt: now, epoch }, now)
     },
     rotate: async (session: Session, roles: readonly string[], context: IdentityContext): Promise<IssuedSession> => {
       const { id, issuer, subject, tenant, createdAt, epoch } = session

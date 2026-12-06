@@ -322,7 +322,10 @@ export interface Sessions {
 export interface KeyRing {
   /** The ids, current first. */
   readonly ids: readonly string[]
-  /** A copy of the secret bytes under an id, or `undefined`. The tier's own way in; treat it as `Secret.reveal()`. */
+  /**
+   * A copy of the secret bytes under an id, or `undefined`. The tier's own way in; treat it as `Secret.reveal()`.
+   * Under every id the ring lists it must give 32 to 64 bytes, and under no two ids the same bytes: every constructor that takes a ring refuses one that does not.
+   */
   reveal(id: string): Uint8Array | undefined
 }
 

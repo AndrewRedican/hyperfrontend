@@ -58,6 +58,36 @@ describe('asPort', () => {
   })
 })
 
+describe('the options of a reader with one switch', () => {
+  it.each([
+    ['asPort', (): unknown => asPort({ allowZeros: true } as never), '"allowZeros" is not an option.'],
+    ['asUrl', (): unknown => asUrl({ allowHTTP: true } as never), '"allowHTTP" is not an option.'],
+    ['asOrigin', (): unknown => asOrigin({ allowHTTP: true } as never), '"allowHTTP" is not an option.'],
+  ])('refuses a member that is no option of %s by its name', (name, build, line) => {
+    expect(build).toThrow(new TypeError(`Invalid ${name} options:\n  - ${line}`))
+  })
+
+  it.each([
+    ['asPort', (): unknown => asPort({ allowZero: 'yes' } as never), '"allowZero" must be a boolean.'],
+    ['asUrl', (): unknown => asUrl({ allowHttp: 1 } as never), '"allowHttp" must be a boolean.'],
+    ['asOrigin', (): unknown => asOrigin({ allowHttp: null } as never), '"allowHttp" must be a boolean.'],
+  ])('refuses a switch of %s that is no boolean', (name, build, line) => {
+    expect(build).toThrow(new TypeError(`Invalid ${name} options:\n  - ${line}`))
+  })
+
+  it.each([
+    ['asPort', (): unknown => asPort(true as never)],
+    ['asUrl', (): unknown => asUrl('http' as never)],
+    ['asOrigin', (): unknown => asOrigin([] as never)],
+  ])('refuses options of %s that are no object', (name, build) => {
+    expect(build).toThrow(new TypeError(`Invalid ${name} options:\n  - "options" must be an object.`))
+  })
+
+  it('reads a switch left undefined as off', () => {
+    expect(asPort({ allowZero: undefined }).read('0')).toBeUndefined()
+  })
+})
+
 describe('asUrl', () => {
   it('describes an https URL', () => {
     expect(shapeOf(asUrl())).toEqual({ expected: 'an https URL without credentials', secret: false, frozen: true })
@@ -345,7 +375,7 @@ describe('asDuration, with bounds', () => {
     (minMs: unknown) => {
       expect(() => asDuration({ minMs: minMs as number })).toThrow({
         name: 'TypeError',
-        message: 'asDuration: "minMs" must be a non-negative safe integer.',
+        message: 'Invalid asDuration options:\n  - "minMs" must be a non-negative safe integer.',
       })
     }
   )
@@ -355,20 +385,34 @@ describe('asDuration, with bounds', () => {
     (maxMs: unknown) => {
       expect(() => asDuration({ maxMs: maxMs as number })).toThrow({
         name: 'TypeError',
-        message: 'asDuration: "maxMs" must be a non-negative safe integer.',
+        message: 'Invalid asDuration options:\n  - "maxMs" must be a non-negative safe integer.',
       })
     }
   )
 
-  it('names the minimum when neither bound is valid', () => {
-    expect(() => asDuration({ minMs: -1, maxMs: -1 })).toThrow({
+  it('names both bounds when neither is valid, and does not compare them', () => {
+    expect(() => asDuration({ minMs: -1, maxMs: -2 })).toThrow({
       name: 'TypeError',
-      message: 'asDuration: "minMs" must be a non-negative safe integer.',
+      message:
+        'Invalid asDuration options:\n  - "minMs" must be a non-negative safe integer.\n  - "maxMs" must be a non-negative safe integer.',
     })
   })
 
   it('throws at the call for a minimum above the maximum', () => {
-    expect(() => asDuration({ minMs: 2, maxMs: 1 })).toThrow({ name: 'TypeError', message: 'asDuration: "minMs" must not exceed "maxMs".' })
+    expect(() => asDuration({ minMs: 2, maxMs: 1 })).toThrow({
+      name: 'TypeError',
+      message: 'Invalid asDuration options:\n  - "minMs" must not exceed "maxMs".',
+    })
+  })
+
+  it('refuses a member that is no option by its name', () => {
+    expect(() => asDuration({ minMs: 1, maxMS: 60000 } as never)).toThrow(
+      new TypeError('Invalid asDuration options:\n  - "maxMS" is not an option.')
+    )
+  })
+
+  it('refuses options that are no object', () => {
+    expect(() => asDuration(60000 as never)).toThrow(new TypeError('Invalid asDuration options:\n  - "options" must be an object.'))
   })
 })
 
@@ -410,10 +454,20 @@ describe('asSecret', () => {
     (minLength: unknown) => {
       expect(() => asSecret({ minLength: minLength as number })).toThrow({
         name: 'TypeError',
-        message: 'asSecret: "minLength" must be a positive integer.',
+        message: 'Invalid asSecret options:\n  - "minLength" must be a positive integer.',
       })
     }
   )
+
+  it('refuses a member that is no option by its name', () => {
+    expect(() => asSecret({ minlength: 32 } as never)).toThrow(
+      new TypeError('Invalid asSecret options:\n  - "minlength" is not an option.')
+    )
+  })
+
+  it('refuses options that are no object', () => {
+    expect(() => asSecret(32 as never)).toThrow(new TypeError('Invalid asSecret options:\n  - "options" must be an object.'))
+  })
 })
 
 describe('asText', () => {

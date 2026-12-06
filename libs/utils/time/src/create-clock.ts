@@ -1,6 +1,6 @@
 import { createDate } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
-import { setInterval, clearInterval } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
+import { startRepeat } from './long-wait'
 
 /**
  * Clock interface for interval-based time updates.
@@ -25,6 +25,10 @@ export interface Clock {
  * Allows you to start or stop the interval loop, much like a stop watch.
  * Allows you to unsubscribe callback functions.
  *
+ * An interval beyond the 2147483647 milliseconds a single timer holds, about 24.8 days, is waited whole before every
+ * tick, as a chain of timers, and one of `Infinity` never ticks. An interval that is zero, negative or `NaN` is the
+ * shortest the runtime allows, as it is for `setInterval`.
+ *
  * @param interval - Time in milliseconds between each callback invocation (default: 1000ms)
  * @returns A Clock instance with start, stop, subscribe, and unsubscribe methods
  *
@@ -44,22 +48,22 @@ export interface Clock {
  * ```
  */
 export function createClock(interval = 1000): Clock {
-  let clockId: NodeJS.Timeout | null = null
+  let stopTicking: (() => void) | null = null
   let subscribers: ((currentTime: Date) => void)[] = []
 
   const start = (): void => {
-    if (clockId === null) {
-      clockId = setInterval(() => {
+    if (stopTicking === null) {
+      stopTicking = startRepeat(interval, () => {
         const currentTime = createDate()
         subscribers.forEach((subscriber) => subscriber(currentTime))
-      }, interval)
+      })
     }
   }
 
   const stop = (): void => {
-    if (clockId !== null) {
-      clearInterval(clockId)
-      clockId = null
+    if (stopTicking !== null) {
+      stopTicking()
+      stopTicking = null
     }
   }
 

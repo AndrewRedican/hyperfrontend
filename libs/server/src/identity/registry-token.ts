@@ -4,11 +4,12 @@ import type { Authenticator, Reading } from './types'
 import { isFinite } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { systemClock } from '../service/clock'
+import { checkOptions } from '../service/option-checks'
 import { readAuthorization } from './authorization-header'
 import { sha256 } from './crypto'
 import { decodeUtf8, fromBase64 } from './encoding'
 import { lookup } from './lookups'
-import { checkOptions, clockProblems } from './options'
+import { clockProblems } from './options'
 import { isToken, readRoles, readScopes } from './principal'
 
 /** What a registry keeps about one token. It never keeps the token: a record is found by the token's digest. */

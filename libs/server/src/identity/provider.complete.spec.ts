@@ -484,7 +484,9 @@ describe('complete, checks 5 to 10: the answer was this flow`s, and every failur
   })
 
   it('clears the flow cookie under the name and attributes it was set with', async () => {
-    const bench = providerBench({ provider: { cookieName: 'sign-in-b', insecure: true } })
+    const bench = providerBench({
+      provider: { cookieName: 'sign-in-b', insecure: true, redirectUri: 'http://localhost:8080/auth/callback' },
+    })
     const result = await failureOf(bench.provider.complete(bench.answer(await bench.begin(), { code: null }), recordingContext()))
     expect(result).toEqual({ ...NO_CODE, cookie: 'sign-in-b=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax' })
   })

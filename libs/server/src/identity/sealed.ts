@@ -2,7 +2,7 @@ import type { KeyRing, Session } from './types'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { isSafeInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
-import { mac, macKey, macVerifies, openBytes, sealBytes, sealingKey } from './crypto'
+import { isRandomId, mac, macKey, macVerifies, openBytes, sealBytes, sealingKey } from './crypto'
 import { fromBase64Url, hasExactly, readJsonObject, toBase64Url, utf8Bytes } from './encoding'
 import { isKeyId, isReturnPath } from './options'
 import { checkSessionSubject, isToken } from './principal'
@@ -77,8 +77,7 @@ const NONCE_BYTES = 12
 const TAG_BYTES = 16
 const MAC_BYTES = 32
 
-// note: Ids, states and nonces are 16 random bytes and a verifier 32, written as base64url.
-const ID = /^[A-Za-z0-9_-]{22}$/
+// note: A verifier is 32 random bytes, written as base64url.
 const VERIFIER = /^[A-Za-z0-9_-]{43}$/
 
 // note: The members of each payload, in the order they are written.
@@ -247,8 +246,7 @@ function readSession(members: Record<string, unknown> | null): Session | null {
   const who = checkSessionSubject({ issuer: iss, subject: sub, tenant: ten, roles: rol })
   const sound =
     who !== null &&
-    typeof sid === 'string' &&
-    ID.test(sid) &&
+    isRandomId(sid) &&
     [cat, rat, exp].every((time) => isSafeInteger(time) && (time as number) >= 0) &&
     (gen === '' || isToken(gen, 64))
   return sound
@@ -324,7 +322,7 @@ function readFlow(members: Record<string, unknown> | null): SealedFlow | null {
   }
   const { fid, iss, cid, st, no, cv, rt, exp } = members
   const sound =
-    [fid, st, no].every((id) => typeof id === 'string' && ID.test(id)) &&
+    [fid, st, no].every(isRandomId) &&
     isToken(iss, 255) &&
     isToken(cid, 255) &&
     typeof cv === 'string' &&

@@ -26,7 +26,9 @@ export type EmbedderSource = string
 /**
  * The paths a preset's header rule applies to. A rule matches when the path
  * starts with `prefix` (when given) and ends with `suffix` (when given); a
- * scope with neither, like no scope at all, matches every path.
+ * scope with neither, like no scope at all, matches every path. A preset
+ * refuses a scope with any other member, so a mistyped bound never builds a
+ * rule for every path.
  */
 export interface RuleScope {
   /** Path prefix the rule applies under, e.g. `/app/`. */

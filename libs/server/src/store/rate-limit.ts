@@ -4,19 +4,16 @@ import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createTypeError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { ceil, floor, max, min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
+import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { httpError } from '../service/http-error'
+import { checkOptions, integerProblems, isIntegerBetween } from '../service/option-checks'
 import { bytesText, storeProblem, textBytes } from './helper-support'
-import {
-  integerOptionProblem,
-  isIntegerBetween,
-  LONGEST_LIFETIME_MS,
-  refuseOptions,
-  routeNameProblem,
-  sha256Hex,
-  tenantProblem,
-} from './rules'
+import { integerOptionProblem, LONGEST_LIFETIME_MS, routeNameProblem, sha256Hex, tenantProblem } from './rules'
 import { isStoreError } from './store-error'
+
+// note: The names of the options, which are all an options object may hold.
+const OPTIONS: readonly string[] = freeze(['name', 'store', 'limit', 'perMs', 'burst', 'subject', 'whenUnavailable'])
 
 /** Who a request is counted against. */
 export interface RateLimitSubject {
@@ -43,7 +40,10 @@ export interface RateLimitOptions<Needs extends object = NoContext> {
    * since a whole IPv6 address is free to an attacker, so a limit keyed by one limits nothing and fills the store. The socket sometimes reports no address, and an empty key is refused.
    */
   readonly subject: (request: ServiceRequest, context: StepContext<Needs>) => RateLimitSubject | null
-  /** What a store that cannot answer does to the request: `refuse` answers 503, `allow` lets it through. `refuse` when omitted. */
+  /**
+   * What a store that cannot be reached does to the request: `refuse` answers 503, `allow` lets it through. `refuse` when omitted.
+   * A store that rejects with `store-full` answers 503 under either: a client can fill a bounded store, so a full one is never a reason to stop counting.
+   */
   readonly whenUnavailable?: 'refuse' | 'allow'
 }
 
@@ -71,13 +71,18 @@ interface BucketReading {
   readonly tokens: number
   /** How long until it holds one token, in milliseconds; meaningful only while it holds less than one. */
   readonly shortMs: number
+  /** The time a count made at that instant is written with: the instant, or the stored time when that is later. */
+  readonly countedAt: number
 }
 
-/** What a request that asked for a turn is told: its turn has come, or why it gets none. */
-type Passed = 'turn' | 'outage' | 'left' | 'crowded'
+/** How a store failed a request: `outage` for one that could not be reached, `full` for one that is at its bound. */
+type Failed = 'outage' | 'full'
 
-/** Hands a waiting request its turn, or the verdict it shares with the request that met an outage. */
-type Waiter = (passed: 'turn' | 'outage') => void
+/** What a request that asked for a turn is told: its turn has come, or why it gets none. */
+type Passed = 'turn' | Failed | 'left' | 'crowded'
+
+/** Hands a waiting request its turn, or the verdict it shares with the request the store failed. */
+type Waiter = (passed: 'turn' | Failed) => void
 
 // note: How many requests of one subject may be deciding or waiting in this process; one more is refused at once.
 const MOST_IN_LINE = 1024
@@ -100,7 +105,8 @@ const AT_TEXT = /^[0-9]{1,16}$/
  * @param entry - What the store holds under the bucket's key, or `null` for no entry.
  * @param plan - The numbers of the bucket.
  * @param at - The instant, in whole milliseconds.
- * @returns The tokens the bucket holds then, and how long from then until it holds one. No entry, and a value of another shape, is a full bucket; a clock set back refills nothing.
+ * @returns The tokens the bucket holds then, how long from then until it holds one, and the time a count made then is written with.
+ * No entry, and a value of another shape, is a full bucket; an instant before the stored time refills nothing and keeps the stored time.
  */
 function bucketAt(entry: KeyValueEntry | null, plan: BucketPlan, at: number): BucketReading {
   // note: The stored state is the tokens as a decimal number, a space, and the time of that count as an integer.
@@ -108,14 +114,17 @@ function bucketAt(entry: KeyValueEntry | null, plan: BucketPlan, at: number): Bu
   const counted = TOKENS_TEXT.test(tokensText) ? Number(tokensText) : -1
   // why: a count that is no number compares false with everything, so the test is written to refuse it with the negative ones
   if (!(counted >= 0) || !AT_TEXT.test(atText) || more.length > 0) {
-    return { tokens: plan.capacity, shortMs: 0 }
+    return { tokens: plan.capacity, shortMs: 0, countedAt: at }
   }
-  const elapsed = max(0, at - Number(atText))
+  const storedAt = Number(atText)
+  const elapsed = max(0, at - storedAt)
   return {
     // why: the product first and one division, so a whole number of tokens gained is a whole number and not a fraction short of it
     tokens: min(plan.capacity, counted + (elapsed * plan.limit) / plan.perMs),
     // why: counted from the stored state and not from the sum above, so a caller a whole second short of a token is told a whole second
     shortMs: ceil(((1 - counted) * plan.perMs) / plan.limit - elapsed),
+    // why: a process whose clock is behind must not move the time back, or each read by one that is ahead would count the difference as time passed
+    countedAt: max(at, storedAt),
   }
 }
 
@@ -133,17 +142,58 @@ function bucketAt(entry: KeyValueEntry | null, plan: BucketPlan, at: number): Bu
 async function decide(store: KeyValueStore, tenant: string, key: string, plan: BucketPlan, now: () => number): Promise<number | null> {
   for (let writes = 0; writes < MOST_WRITES; writes += 1) {
     const entry = await store.get(tenant, key)
-    const at = floor(now())
-    const { tokens, shortMs } = bucketAt(entry, plan, at)
+    const { tokens, shortMs, countedAt } = bucketAt(entry, plan, floor(now()))
     if (tokens < 1) {
       return shortMs
     }
-    const moved = textBytes(`${tokens - 1} ${at}`)
+    const moved = textBytes(`${tokens - 1} ${countedAt}`)
     if ((await store.compareAndSet(tenant, key, entry === null ? null : entry.value, moved, { ttlMs: plan.ttlMs })) === true) {
       return null
     }
   }
   return CROWDED_RETRY_MS
+}
+
+/**
+ * Computes how long an empty bucket takes to fill, which is how long its entry lives.
+ *
+ * @param capacity - The most tokens the bucket holds.
+ * @param limit - How many tokens the bucket gains per `perMs`.
+ * @param perMs - The period, in milliseconds.
+ * @returns The time in whole milliseconds, rounded up.
+ */
+function fillMs(capacity: number, limit: number, perMs: number): number {
+  // why: the product first, so the time a bucket takes to fill is exact for every whole number of milliseconds
+  return ceil((capacity * perMs) / limit)
+}
+
+/**
+ * Lists what is wrong with the options of a rate limit, in the order they are documented.
+ *
+ * @param given - The options as given, which no compiler need have seen.
+ * @returns What each check answered; a `null` is an option inside its rule.
+ */
+function optionProblems(given: Record<string, unknown>): readonly (string | null)[] {
+  const { name, store, limit, perMs, burst, subject, whenUnavailable } = given
+  const capacity = burst ?? limit
+  const sound = isIntegerBetween(limit, 1, 1000000) && isIntegerBetween(perMs, 1, 86400000) && isIntegerBetween(capacity, 1, 1000000)
+  return [
+    routeNameProblem(name) === null
+      ? null
+      : '"name" must be 1 to 64 characters of letters, digits, ".", "_", ":" or "-", starting with a letter or digit.',
+    storeProblem(store, ['get', 'compareAndSet']),
+    ...integerProblems('limit', limit, 1, 1000000),
+    ...integerProblems('perMs', perMs, 1, 86400000),
+    integerOptionProblem('burst', burst, 1, 1000000),
+    typeof subject === 'function' ? null : '"subject" must be a function.',
+    whenUnavailable === undefined || whenUnavailable === 'refuse' || whenUnavailable === 'allow'
+      ? null
+      : '"whenUnavailable" must be "refuse" or "allow".',
+    // why: an entry lives as long as its bucket takes to fill, and a store keeps nothing longer than ten years
+    sound && fillMs(capacity, limit, perMs) > LONGEST_LIFETIME_MS
+      ? `A bucket of "burst" at "limit" per "perMs" must fill within ${LONGEST_LIFETIME_MS} milliseconds.`
+      : null,
+  ]
 }
 
 /**
@@ -172,16 +222,20 @@ function isSubject(value: unknown): value is RateLimitSubject {
  *
  * A refused request answers 429 `rate-limited` with `Retry-After`, annotated `limit=<name>`, and spends no token. A request that passes is not annotated and gets no header.
  *
- * A store that rejects with a status of 503 or 507, or with anything that is no store error, is an outage: it is reported as `rate-limit-store-failed`,
+ * A store that rejects with a status of 503, or with anything that is no store error, is an outage: it is reported as `rate-limit-store-failed`,
  * and the request, with every request then waiting on the same subject, answers 503 `rate-limit-unavailable`, or passes annotated `limit-skipped=<name>` under `whenUnavailable: 'allow'`.
+ * A store that rejects with `store-full` is reported the same way and answers that 503 to each of them whatever `whenUnavailable` says, since a client can fill a bounded store.
  * A store error of status 500 is a fault of the service or of the file and is thrown on as it is, whatever `whenUnavailable` says.
+ *
+ * Processes that share a store share the bucket. A bucket's time never moves back: a process whose clock is behind another's refills nothing until its clock has passed the stored time,
+ * so the difference between two clocks is counted as time passed at most once, never at each exchange between them.
  *
  * `health` and `readiness` go ahead of this step: behind it, a store outage answers 503 to the liveness probe.
  *
  * @param options - The limit's name, its store, its numbers and who a request is counted against.
  * @param deps - The clock of the bucket's arithmetic, which is `Date.now` when left out.
  * @returns The step. It throws a `TypeError`, which the kernel answers 500, when `subject` returns anything but `null` or a tenant and a key inside their rules.
- * @throws {TypeError} `Invalid rateLimit options:` and one line per problem, a bucket that would take more than ten years to fill among them.
+ * @throws {TypeError} `Invalid rateLimit options:` and one line per problem, a bucket that would take more than ten years to fill and a member that is no option among them.
  *
  * @example Ten requests a second per address, ahead of identity
  * ```typescript
@@ -217,27 +271,9 @@ function isSubject(value: unknown): value is RateLimitSubject {
  * ```
  */
 export function rateLimit<Needs extends object = NoContext>(options: RateLimitOptions<Needs>, deps: RateLimitDeps = {}): Step<Needs> {
-  const { name, store, limit, perMs, burst, subject: subjectOf, whenUnavailable = 'refuse' } = options
-  const capacity = burst ?? limit
-  const sound = isIntegerBetween(limit, 1, 1000000) && isIntegerBetween(perMs, 1, 86400000) && isIntegerBetween(capacity, 1, 1000000)
-  // why: the product first, so the time a bucket takes to fill is exact for every whole number of milliseconds
-  const ttlMs = ceil((capacity * perMs) / limit)
-  refuseOptions('rateLimit', [
-    routeNameProblem(name) === null
-      ? null
-      : '"name" must be 1 to 64 characters of letters, digits, ".", "_", ":" or "-", starting with a letter or digit.',
-    storeProblem(store, ['get', 'compareAndSet']),
-    integerOptionProblem('limit', limit ?? null, 1, 1000000),
-    integerOptionProblem('perMs', perMs ?? null, 1, 86400000),
-    integerOptionProblem('burst', burst, 1, 1000000),
-    typeof subjectOf === 'function' ? null : '"subject" must be a function.',
-    whenUnavailable === 'refuse' || whenUnavailable === 'allow' ? null : '"whenUnavailable" must be "refuse" or "allow".',
-    // why: an entry lives as long as its bucket takes to fill, and a store keeps nothing longer than ten years
-    sound && ttlMs > LONGEST_LIFETIME_MS
-      ? `A bucket of "burst" at "limit" per "perMs" must fill within ${LONGEST_LIFETIME_MS} milliseconds.`
-      : null,
-  ])
-  const plan: BucketPlan = { capacity, limit, perMs, ttlMs }
+  checkOptions('rateLimit', options, OPTIONS, optionProblems)
+  const { name, store, limit, perMs, burst = limit, subject: subjectOf, whenUnavailable = 'refuse' } = options
+  const plan: BucketPlan = { capacity: burst, limit, perMs, ttlMs: fillMs(burst, limit, perMs) }
   const now = deps.now ?? dateNow
   // note: Per bucket, the requests of this process that wait behind the one deciding; a bucket nobody is deciding has no entry.
   const lines = createMap<string, Waiter[]>()
@@ -268,12 +304,12 @@ export function rateLimit<Needs extends object = NoContext>(options: RateLimitOp
       signal.addEventListener('abort', abandon, { once: true })
     })
   }
-  const leave = (bucket: string, outage: boolean): void => {
+  const leave = (bucket: string, failed: Failed | null): void => {
     const line = lines.get(bucket) as Waiter[]
-    if (outage) {
-      // why: each request waiting would meet the same outage one call at a time, so all of them are told at once and the line starts again with the next arrival
+    if (failed !== null) {
+      // why: each request waiting would meet the same failure one call at a time, so all of them are told at once and the line starts again with the next arrival
       lines.delete(bucket)
-      line.splice(0).forEach((waiter) => waiter('outage'))
+      line.splice(0).forEach((waiter) => waiter(failed))
       return
     }
     const following = line.shift()
@@ -290,8 +326,9 @@ export function rateLimit<Needs extends object = NoContext>(options: RateLimitOp
   const unavailable = (): never => {
     throw httpError(503, 'rate-limit-unavailable', { 'Retry-After': '1' })
   }
-  const withoutLimit = (context: StepContext<Needs>, next: () => Promise<ServiceResponse>): Promise<ServiceResponse> => {
-    if (whenUnavailable !== 'allow') {
+  const uncounted = (failed: Failed, context: StepContext<Needs>, next: () => Promise<ServiceResponse>): Promise<ServiceResponse> => {
+    // why: a client can fill a bounded store, so an option that forgives outages must not let a full store switch the limit off
+    if (failed === 'full' || whenUnavailable !== 'allow') {
       return unavailable()
     }
     context.annotate('limit-skipped', name)
@@ -319,10 +356,10 @@ export function rateLimit<Needs extends object = NoContext>(options: RateLimitOp
       // why: the exchange is over, so this answer is seen by nobody: what matters is that a request not counted does not reach the handler
       return unavailable()
     }
-    if (passed === 'outage') {
-      return withoutLimit(context, next)
+    if (passed !== 'turn') {
+      return uncounted(passed, context, next)
     }
-    let outage = false
+    let failed: Failed | null = null
     let retryAfterMs: number | null = null
     try {
       retryAfterMs = await decide(store, subject.tenant, key, plan, now)
@@ -331,14 +368,14 @@ export function rateLimit<Needs extends object = NoContext>(options: RateLimitOp
       if (isStoreError(error) && error.status === 500) {
         throw error
       }
-      outage = true
+      failed = isStoreError(error) && error.code === 'store-full' ? 'full' : 'outage'
       context.report('rate-limit-store-failed', error)
     } finally {
       // why: the turn ends when the request is admitted, refused or failed, never later: the handler runs outside it
-      leave(bucket, outage)
+      leave(bucket, failed)
     }
-    if (outage) {
-      return withoutLimit(context, next)
+    if (failed !== null) {
+      return uncounted(failed, context, next)
     }
     return retryAfterMs === null ? next() : limited(context, retryAfterMs)
   }

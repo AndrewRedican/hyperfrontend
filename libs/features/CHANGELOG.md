@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.14.2](https://github.com/AndrewRedican/hyperfrontend/compare/ca32edfc57223a23d14efecdc9170a9b584606f7...573c883bbc8b1c86580e5820eb8a9655745bef5b) - 2026-12-06
+
+### Breaking Changes
+
+- **BREAKING** **lib-server:** refuse unknown options in service and environment
+
+### Dependency Updates
+
+- **BREAKING** **lib-server:** refuse unknown options in service and environment
+- **lib-server:** refuse a request that repeats authorization
+- **lib-server:** keep private and no-store against header rules
+- **lib-time-utils:** wait delays and intervals past the timer ceiling
+
 ## [0.14.1](https://github.com/AndrewRedican/hyperfrontend/compare/2d646b297221a943f5b80fa6c4c7bb6308109203...ea1ba0f7797a878aac32d75f63f7cd1bdcdf6bf6) - 2026-12-04
 
 ### Breaking Changes

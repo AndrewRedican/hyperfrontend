@@ -6,8 +6,17 @@ import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { MAX_SAFE_INTEGER } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { isIntegerBetween } from '../service/option-checks'
 import { resolveRetryPolicy, retryDelayMs, retryPolicyProblems } from '../service/retry'
-import { delayProblem, firstProblem, integerOptionProblem, isIntegerBetween, leaseProblem, sequenceProblem, tenantProblem } from './rules'
+import {
+  delayProblem,
+  firstProblem,
+  integerOptionProblem,
+  leaseProblem,
+  sequenceProblem,
+  tenantProblem,
+  unknownMemberProblem,
+} from './rules'
 
 /** What a queue holds of a job at the moment it hands it out. */
 export interface LeasedJobFields {
@@ -42,6 +51,10 @@ export interface ResolvedLeaseOptions {
 // note: The one code of an option or a job outside its rule.
 const INVALID = 'store-argument-invalid'
 
+// note: The members the options of an `enqueue` and of a `lease` may hold.
+const ENQUEUE_OPTIONS: readonly string[] = freeze(['delayMs', 'retry'])
+const LEASE_OPTIONS: readonly string[] = freeze(['leaseMs', 'limit'])
+
 // note: The policy of a job enqueued into a queue that names none.
 const DEFAULT_POLICY = freeze({ attempts: 5 })
 
@@ -58,7 +71,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /**
  * Lists what is wrong with the options every job queue takes, for the one error of a factory's construction check.
  *
- * @param options - The options a queue was built with.
+ * @param given - The options a queue was built with, as given, which no compiler need have seen.
  * @returns One entry for `maxPayloadBytes`, then one line per problem of `retry`, each prefixed with the option's name; a `null` is an option inside its rule.
  *
  * @example The lines of a queue built with a policy that never runs
@@ -67,10 +80,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * // [null, 'retry: "attempts" must be an integer between 1 and 100.']
  * ```
  */
-export function queueOptionProblems(options: JobQueueOptions): readonly (string | null)[] {
+export function queueOptionProblems(given: Readonly<Record<string, unknown>>): readonly (string | null)[] {
   return [
-    integerOptionProblem('maxPayloadBytes', options.maxPayloadBytes, 1, 1048576),
-    ...(options.retry === undefined ? [] : retryPolicyProblems(options.retry).map((problem) => `retry: ${problem}`)),
+    integerOptionProblem('maxPayloadBytes', given['maxPayloadBytes'], 1, 1048576),
+    ...(given['retry'] === undefined ? [] : retryPolicyProblems(given['retry']).map((problem) => `retry: ${problem}`)),
   ]
 }
 
@@ -93,12 +106,13 @@ export function queuePolicy(options: JobQueueOptions): ResolvedRetryPolicy {
  * Checks the options of an `enqueue`.
  *
  * @param options - The value offered as options; `undefined` is no option.
- * @returns `store-argument-invalid` for a delay outside its rule or a retry policy that does not resolve, else `null`.
+ * @returns `store-argument-invalid` for a member that is neither `delayMs` nor `retry`, a delay outside its rule or a retry policy that does not resolve, else `null`.
  *
- * @example A delay below zero
+ * @example A delay below zero, and one under a name no queue knows
  * ```typescript
  * enqueueProblem({ delayMs: 5000, retry: { attempts: 8 } }) // null
  * enqueueProblem({ delayMs: -1 }) // 'store-argument-invalid'
+ * enqueueProblem({ delayMS: 5000 }) // 'store-argument-invalid'
  * ```
  */
 export function enqueueProblem(options: unknown): ArgumentProblem {
@@ -109,7 +123,11 @@ export function enqueueProblem(options: unknown): ArgumentProblem {
     return INVALID
   }
   const { delayMs, retry } = options
-  return firstProblem(delayProblem(delayMs), retry === undefined || retryPolicyProblems(retry).length === 0 ? null : INVALID)
+  return firstProblem(
+    unknownMemberProblem(options, ENQUEUE_OPTIONS),
+    delayProblem(delayMs),
+    retry === undefined || retryPolicyProblems(retry).length === 0 ? null : INVALID
+  )
 }
 
 /**
@@ -133,12 +151,14 @@ export function jobPolicy(options: EnqueueOptions | undefined, ofQueue: Resolved
  * Checks the options of a `lease`.
  *
  * @param options - The value offered as options.
- * @returns `store-argument-invalid` for a `leaseMs` that is no integer from 1 to one day of milliseconds or a `limit` that is no integer from 1 to 100, else `null`.
+ * @returns `store-argument-invalid` for a member that is neither `leaseMs` nor `limit`, a `leaseMs` that is no integer from 1 to one day of milliseconds
+ * or a `limit` that is no integer from 1 to 100, else `null`.
  *
- * @example A lease without a duration
+ * @example A lease without a duration, and one with a limit under a name no queue knows
  * ```typescript
  * leaseOptionsProblem({ leaseMs: 30000 }) // null
  * leaseOptionsProblem({ limit: 10 }) // 'store-argument-invalid'
+ * leaseOptionsProblem({ leaseMs: 30000, max: 10 }) // 'store-argument-invalid'
  * ```
  */
 export function leaseOptionsProblem(options: unknown): ArgumentProblem {
@@ -146,7 +166,11 @@ export function leaseOptionsProblem(options: unknown): ArgumentProblem {
     return INVALID
   }
   const { leaseMs, limit } = options
-  return firstProblem(leaseProblem(leaseMs), limit === undefined || isIntegerBetween(limit, 1, 100) ? null : INVALID)
+  return firstProblem(
+    unknownMemberProblem(options, LEASE_OPTIONS),
+    leaseProblem(leaseMs),
+    limit === undefined || isIntegerBetween(limit, 1, 100) ? null : INVALID
+  )
 }
 
 /**

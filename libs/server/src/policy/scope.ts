@@ -1,4 +1,6 @@
 import type { RuleScope, ServeHeaderRule } from './serve-types'
+import { unknownOptionProblems } from '../service/option-checks'
+import { isRecord } from './issues'
 
 // note: The two bounds a scope may carry, in the order a rule lists them.
 const BOUNDS = ['prefix', 'suffix'] as const
@@ -28,20 +30,29 @@ export function matchesEveryPath(scope: RuleScope): boolean {
 }
 
 /**
- * Lists what is wrong with a scope handed to a preset.
+ * Lists what is wrong with a scope handed to a preset. A member that is no bound is a problem,
+ * since a rule built from a mistyped bound would match every path without a word.
  *
  * @param scope - The bounds a preset was asked to apply, when any.
- * @returns One sentence per bound that is present and not a string.
+ * @returns One sentence for a scope that is no object, else one per bound that is present and not a string, then one per member that is no bound.
  *
  * @example Checking a scope before building a rule from it
  * ```typescript
  * scopeProblems({ suffix: '.html' }) // => []
+ * scopeProblems({ sufix: '.html' }) // => ['"scope.sufix" is not an option.']
  * ```
  */
 export function scopeProblems(scope: RuleScope | undefined): readonly string[] {
-  return BOUNDS.filter((bound) => scope?.[bound] !== undefined && typeof scope[bound] !== 'string').map(
-    (bound) => `scope.${bound} must be a string.`
-  )
+  const given: unknown = scope ?? {}
+  if (!isRecord(given)) {
+    return ['scope must be an object.']
+  }
+  return [
+    ...BOUNDS.filter((bound) => given[bound] !== undefined && typeof given[bound] !== 'string').map(
+      (bound) => `scope.${bound} must be a string.`
+    ),
+    ...unknownOptionProblems(given, BOUNDS, 'scope'),
+  ]
 }
 
 /**

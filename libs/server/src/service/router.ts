@@ -2,27 +2,26 @@ import type { ClockDeps, ServiceClock } from './clock'
 import type { Handler, NoContext, ServiceRequest, ServiceResponse, Step, StepContext, StepResult } from './contract'
 import type { Method } from './route-methods'
 import type { ParsedPattern, PathParams } from './route-pattern'
-import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
-import { isInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { freeze, keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
-import { systemClock } from './clock'
+import { LONGEST_TIMER_MS, systemClock } from './clock'
 import { isPlainObject } from './headers'
 import { httpError } from './http-error'
+import { checkOptions, isIntegerBetween, unknownOptionProblems } from './option-checks'
 import { releaseBody } from './response-check'
 import { ROUTE_METHODS, methodProblem } from './route-methods'
 import { comparePatterns, isStaticPattern, matchPattern, parsePattern } from './route-pattern'
 
 export type { Method } from './route-methods'
 
-/** Per-route options. */
+/** Per-route options. A member that is none of them is refused by `route`. */
 export interface RouteOptions {
   /** A deadline for this route's handler, in milliseconds. Off unless set: past it the client gets 503 and the handler's `signal` aborts. It covers the time to a returned response, not the writing of a stream body. */
   readonly timeoutMs?: number
 }
 
-/** One row of a route table; built by `route`. Its name is the key it sits under in the table. */
+/** One row of a route table; built by `route`. Its name is the key it sits under in the table. A router refuses a row with any other member. */
 export interface Route<Needs extends object = NoContext> {
   /** The method the route answers; a `GET` route also answers `HEAD`, and no other route does. */
   readonly method: Method
@@ -34,7 +33,7 @@ export interface Route<Needs extends object = NoContext> {
   readonly handler: Handler<Needs, never>
 }
 
-/** Table-wide options. */
+/** Table-wide options. A member that is none of them is refused. */
 export interface RouterOptions {
   /** A static prefix put in front of every pattern, for example `/api`. A deployment convenience, not a control. */
   readonly prefix?: string
@@ -70,8 +69,14 @@ interface Match {
 // note: A route name reaches the log as the route of a request, so it is a short word a line can be searched for.
 const ROUTE_NAME = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/
 
-// note: The longest delay a timer keeps; a longer one would fire at once.
-const LONGEST_TIMEOUT = 2147483647
+// note: The one option a route has.
+const ROUTE_OPTIONS: readonly string[] = ['timeoutMs']
+
+// note: The one option a router has.
+const ROUTER_OPTIONS: readonly string[] = ['prefix']
+
+// note: The members of a route, as `route` builds one.
+const ROUTE_MEMBERS: readonly string[] = ['method', 'pattern', 'timeoutMs', 'handler']
 
 // note: What stands for a param and for a wildcard in a shape. Static text never starts with either character, so a shape reads one way only.
 const NAMELESS = freeze({ param: ':', wildcard: '*' })
@@ -80,13 +85,15 @@ const NAMELESS = freeze({ param: ':', wildcard: '*' })
  * Declares a route. The handler's `request.params` is typed from the pattern literal: `'/tickets/:id/files/*rest'` gives `id` and `rest`.
  * A handler written apart from its pattern is typed by a shape instead and checks that each param it uses is a string, because a compiler
  * without the strict flags accepts it on a pattern that declares only some of them. A param joined onto a directory is checked first and the result still confined with `confineDecodedPath`.
- * Nothing is validated here: every check is the router's.
+ * The method, the pattern, the handler and the deadline are not judged here: those checks are the router's, which names the route in each of them.
+ * Only what the route would not keep is refused here: options that are no object, and a member of them that is no option, which would otherwise leave the route without its deadline in silence.
  *
  * @param method - The method the route answers; a `GET` route also answers `HEAD`, and a `QUERY` route reads its question from `request.body`.
  * @param pattern - `/`, or segments each led by a slash: static text, `:name` for one path segment, or `*name`, last, for the rest of the path.
  * @param handler - Answers the request; it never delegates.
  * @param options - A deadline for the handler; none when omitted.
  * @returns The frozen route, to put under its name in a router's table.
+ * @throws {TypeError} `Invalid route options:` and one line per member of the options that is no option, or the one line `"options" must be an object.`
  *
  * @example Reading typed params
  * ```typescript
@@ -122,6 +129,9 @@ export function route<Path extends string, Needs extends object = NoContext>(
   handler: Handler<Needs, PathParams<Path>>,
   options?: RouteOptions
 ): Route<Needs> {
+  if (options !== undefined) {
+    checkOptions('route', options, ROUTE_OPTIONS, () => [])
+  }
   return freeze({ method, pattern, timeoutMs: options?.timeoutMs, handler })
 }
 
@@ -138,7 +148,7 @@ function prefixOf(options: RouterOptions | undefined, problems: string[]): Parse
     return []
   }
   if (!isStaticPattern(prefix) || prefix === '/') {
-    problems.push('prefix: must be static segments such as "/api", with no trailing "/".')
+    problems.push('"prefix" must be static segments such as "/api", with no trailing "/".')
     return []
   }
   return parsePattern(prefix) as ParsedPattern
@@ -173,12 +183,13 @@ function checkRoute(name: string, value: unknown, prefix: ParsedPattern, problem
   if (typeof parsed === 'string') {
     problems.push(`${name}: ${parsed}`)
   }
-  if (timeoutMs !== undefined && !(isInteger(timeoutMs) && (timeoutMs as number) >= 1 && (timeoutMs as number) <= LONGEST_TIMEOUT)) {
+  if (timeoutMs !== undefined && !isIntegerBetween(timeoutMs, 1, LONGEST_TIMER_MS)) {
     problems.push(`${name}: "timeoutMs" must be a positive integer.`)
   }
   if (typeof handler !== 'function') {
     problems.push(`${name}: the handler must be a function.`)
   }
+  problems.push(...unknownOptionProblems(value, ROUTE_MEMBERS).map((problem) => `${name}: ${problem}`))
   if (!known || typeof parsed === 'string') {
     return null
   }
@@ -217,7 +228,7 @@ function ambiguities(entries: readonly Entry[]): string[] {
  * @param table - The table, keyed by route name; its values may be anything.
  * @param options - The router's options.
  * @returns The routes, the most specific first; routes of one shape stand in ascending order of name.
- * @throws {Error} Once, naming the faulty prefix, every fault of every route by ascending name, then every ambiguity.
+ * @throws {TypeError} Once, naming the faulty prefix, every fault of every route by ascending name, every ambiguity, then every member of the options that is no option.
  */
 function compile(table: Readonly<Record<string, unknown>>, options: RouterOptions | undefined): readonly Entry[] {
   const problems: string[] = []
@@ -227,9 +238,7 @@ function compile(table: Readonly<Record<string, unknown>>, options: RouterOption
     .sort()
     .flatMap((name) => checkRoute(name, table[name], prefix, problems) ?? [])
   problems.push(...ambiguities(entries))
-  if (problems.length > 0) {
-    throw createError(['Invalid routes:', ...problems.map((problem) => `  - ${problem}`)].join('\n'))
-  }
+  checkOptions('router', options ?? {}, ROUTER_OPTIONS, () => problems)
   // how: the sort is stable, so routes that tie keep the ascending order of their names
   return entries.sort((a, b) => comparePatterns(a.pattern, b.pattern))
 }
@@ -331,7 +340,7 @@ function matchesOf(entries: readonly Entry[], requestPath: string): Match[] {
  * The step that dispatches by method and path over a table keyed by route name.
  * No path match delegates to `next()`; a path that matches under another method answers 405 with `Allow`.
  * The route's name, never its path, is what the request's event carries once a route knows the path.
- * Throws once at construction, naming every faulty or ambiguous route, and every route whose method the HTTP parser of the running Node.js does not know: that parser answers 400 itself, so the route could never be reached.
+ * Throws once at construction, naming every faulty or ambiguous route, every member of a route or of the options that is not one of theirs, and every route whose method the HTTP parser of the running Node.js does not know: that parser answers 400 itself, so the route could never be reached.
  * Every route of one path belongs to one table: a router answers the 405 itself, which is what makes `Allow` list every method of the path, so a second router or `staticFiles` after it is never asked about a path it knows.
  * A route a step must precede takes `guard` in that table, where a second, chained router for the same path would never be reached.
  *
@@ -339,7 +348,7 @@ function matchesOf(entries: readonly Entry[], requestPath: string): Match[] {
  * @param options - A static prefix for every pattern; none when omitted.
  * @param deps - The clock route deadlines run on; the system clock when omitted.
  * @returns The step. Among the routes that match a path the most specific wins, whatever the order of the table: static text before a param, a param before a wildcard, compared from the left.
- * @throws {Error} `Invalid routes:` and one line per problem of the prefix, of each route by ascending name, a method this version of Node.js does not parse included, and of each pair of routes with the same method and shape.
+ * @throws {TypeError} `Invalid router options:` and one line per problem of the prefix, of each route by ascending name, a method this version of Node.js does not parse and a member that is no member of a route included, of each pair of routes with the same method and shape, and of each member of the options that is no option.
  *
  * @example Routing a small service
  * ```typescript

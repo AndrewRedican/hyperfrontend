@@ -4,7 +4,6 @@ import {
   FAULT_LIMIT,
   FLUSH_MS,
   FORCE_AFTER_MS,
-  HOLD_MS,
   isStartedService,
   readDefinition,
   START_TIMEOUT_MS,
@@ -35,10 +34,6 @@ describe('the times and limits of a run', () => {
 
   it('ignores a repeated signal for one second and waits two for the streams', () => {
     expect({ force: FORCE_AFTER_MS, flush: FLUSH_MS }).toEqual({ force: 1000, flush: 2000 })
-  })
-
-  it('holds a running service with the longest delay a timer takes', () => {
-    expect(HOLD_MS).toBe(2 ** 31 - 1)
   })
 
   it('lets eight faults write a block while stopping', () => {
@@ -149,6 +144,16 @@ describe('readDefinition', () => {
       stopTimeoutMs: 15000,
       fields: {},
       detail: [`  - ${START_LINE}`, `  - ${STOP_TIMEOUT_LINE}`],
+    })
+  })
+
+  it('names a member that is none of a definition after the other problems, with no service', () => {
+    expect(readDefinition(definition({ stopTimeoutMs: 0, startTimeoutMS: 5000 }))).toEqual({
+      service: null,
+      startTimeoutMs: 30000,
+      stopTimeoutMs: 15000,
+      fields: {},
+      detail: [`  - ${STOP_TIMEOUT_LINE}`, '  - "startTimeoutMS" is not an option.'],
     })
   })
 

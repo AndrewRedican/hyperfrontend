@@ -66,6 +66,8 @@ interface Sending {
   readonly url?: string
   /** The lower-cased request headers. */
   readonly headers?: Record<string, string>
+  /** The header list as Node received it, names and values alternating; empty when omitted. */
+  readonly rawHeaders?: readonly string[]
   /** Whether the request arrives through `checkContinue`. */
   readonly expectsContinue?: boolean
   /** Whether the request has been received completely once Node's event has returned; `true` when omitted. */
@@ -158,6 +160,7 @@ const start = (steps: readonly Step[], options: Bounds = {}): Harness => {
       method: sending.method ?? 'GET',
       url: sending.url ?? '/',
       headers: sending.headers ?? {},
+      rawHeaders: sending.rawHeaders ?? [],
       // note: inside Node's event a request never counts as complete, not even a bodiless one
       complete: false,
       socket,
@@ -354,6 +357,76 @@ describe('createServiceListener', () => {
           annotations: { failure: 'malformed-target' },
         },
       ])
+    })
+  })
+
+  describe('a repeated credential', () => {
+    const TWICE = ['Host', 'api.example', 'Authorization', 'Bearer one', 'authorization', 'Bearer two']
+
+    it('is answered 400', async () => {
+      const { res } = start([ok]).send({ url: '/me', headers: { authorization: 'Bearer one' }, rawHeaders: TWICE })
+      await flushPromises()
+      expect(res.calls).toEqual([
+        ['setHeader', 'Content-Type', 'text/plain; charset=utf-8'],
+        ['setHeader', 'Cache-Control', 'no-store'],
+        ['setHeader', 'Content-Length', '11'],
+        ['writeHead', 400],
+        ['end', 'Bad Request'],
+      ])
+    })
+
+    it('is answered 400 for a repeated Proxy-Authorization too', async () => {
+      const rawHeaders = ['Proxy-Authorization', 'Basic b25lOnR3bw==', 'Proxy-Authorization', 'Basic dHdvOm9uZQ==']
+      const { res } = start([ok]).send({ rawHeaders })
+      await flushPromises()
+      expect(callsOf(res, 'writeHead')).toEqual([['writeHead', 400]])
+    })
+
+    it('is not answered inside the request event', () => {
+      expect(start([ok]).send({ rawHeaders: TWICE }).res.calls).toEqual([])
+    })
+
+    it('runs no step', async () => {
+      let runs = 0
+      start([() => ((runs += 1), ok())]).send({ rawHeaders: TWICE })
+      await flushPromises()
+      expect(runs).toBe(0)
+    })
+
+    it('is reported by its path and its failure code', async () => {
+      const harness = start([ok])
+      const sent = harness.send({ url: '/me?page=2', rawHeaders: TWICE })
+      await flushPromises()
+      sent.finish()
+      expect(harness.events).toEqual([
+        {
+          type: 'request',
+          method: 'GET',
+          route: null,
+          path: '/me',
+          status: 400,
+          outcome: 'sent',
+          durationMs: 0,
+          annotations: { failure: 'repeated-credential' },
+        },
+      ])
+    })
+
+    it('is reported as a malformed target when the target is refused as well', async () => {
+      const harness = start([ok])
+      const sent = harness.send({ url: '/a%2Fb', rawHeaders: TWICE })
+      await flushPromises()
+      sent.finish()
+      expect(harness.events.map((event) => (event.type === 'request' ? event.annotations : null))).toEqual([
+        { failure: 'malformed-target' },
+      ])
+    })
+
+    it('lets a request through that carries each of the two headers once', async () => {
+      const rawHeaders = ['Authorization', 'Bearer one', 'Proxy-Authorization', 'Basic b25lOnR3bw==']
+      const { res } = start([ok]).send({ rawHeaders })
+      await flushPromises()
+      expect(callsOf(res, 'writeHead')).toEqual([['writeHead', 200]])
     })
   })
 

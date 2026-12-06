@@ -260,4 +260,31 @@ describe('service-statistics, started with an environment it cannot run in', () 
     const refused = await refuseStatistics(createFakeNpm('2026-09-11'), { env: { STATISTICS_COLLECT_EVERY: '8785h' } })
     expect({ exitCode: refused.exitCode, started: refused.output.includes('started port=') }).toEqual({ exitCode: 78, started: false })
   })
+
+  it('refuses a gap between requests longer than an hour, without starting its listener', async () => {
+    const refused = await refuseStatistics(createFakeNpm('2026-09-11'), { env: { STATISTICS_REQUEST_GAP: '61m' } })
+    expect({ exitCode: refused.exitCode, started: refused.output.includes('started port=') }).toEqual({ exitCode: 78, started: false })
+  })
+
+  it('refuses a gap written in hours where milliseconds were meant', async () => {
+    const refused = await refuseStatistics(createFakeNpm('2026-09-11'), { env: { STATISTICS_REQUEST_GAP: '1000h' } })
+    expect(refused.exitCode).toBe(78)
+  })
+
+  it('names the gap and the longest it may be', async () => {
+    const refused = await refuseStatistics(createFakeNpm('2026-09-11'), { env: { STATISTICS_REQUEST_GAP: '61m' } })
+    expect(refused.output).toContain(
+      'STATISTICS_REQUEST_GAP (collector) is malformed; expected a duration of at most 1h such as 250ms, 30s, 5m or 1h'
+    )
+  })
+})
+
+describe('service-statistics, started with the longest gap between requests it accepts', () => {
+  it('starts and answers its health probe', async () => {
+    const status = await whileRunning(createFakeNpm('2026-09-11'), { env: { STATISTICS_REQUEST_GAP: '1h' } }, async (running) => {
+      const response = await fetch(new URL('/healthz', running.origin))
+      return response.status
+    })
+    expect(status).toBe(200)
+  })
 })

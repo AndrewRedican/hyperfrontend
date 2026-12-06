@@ -9,6 +9,7 @@ import { isHttpError } from '../../service/http-error'
 import { isStoreError } from '../store-error'
 import { withStore } from './conformance-api'
 import { keyValueCompareAndSetCases } from './conformance-kv-cas'
+import { keyValueMemberCases } from './conformance-members'
 import { bytesOf, codeOf, textOf } from './harness'
 
 /** One case of the run, given a store of its own. */
@@ -375,5 +376,6 @@ export function keyValueConformance(api: ConformanceApi, harness: KeyValueHarnes
     removalCases(api, harness)
     keyValueCompareAndSetCases(api, harness)
     valueCases(api, harness)
+    keyValueMemberCases(api, harness)
   })
 }

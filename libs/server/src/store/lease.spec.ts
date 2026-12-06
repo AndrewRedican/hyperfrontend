@@ -52,6 +52,20 @@ describe('storeLease, its construction', () => {
     })
   }
 
+  it('refuses a member of its third argument that is not the holder, by its name', () => {
+    expect(refusedLines(memoryKeyValueStore(), 'acme', { holder: 'replica-a', Holder: 'replica-a' })).toEqual([
+      'Invalid storeLease options:',
+      '  - "Holder" is not an option.',
+    ])
+  })
+
+  it('refuses a third argument that is no object', () => {
+    expect(refusedLines(memoryKeyValueStore(), 'acme', 'replica-a')).toEqual([
+      'Invalid storeLease options:',
+      '  - "options" must be an object.',
+    ])
+  })
+
   it('accepts a holder of 64 characters of the key alphabet, and a tenant of any visible character', () => {
     expect(refusedLines(memoryKeyValueStore(), 'acme|eu#12', { holder: `host-1.example:8080/@+=~_${'A'.repeat(39)}` })).toEqual([])
   })

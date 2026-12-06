@@ -94,8 +94,24 @@ describe('resolveServiceOptions', () => {
   })
 
   describe('validation', () => {
-    it('throws a plain Error', () => {
-      expect(() => resolve({ port: -1 })).toThrow(Error)
+    it('throws a TypeError', () => {
+      expect(() => resolve({ port: -1 })).toThrow(TypeError)
+    })
+
+    it('refuses a member that is no option by its name', () => {
+      expect(problems({ graceMS: 1000 })).toEqual([HEAD, '  - "graceMS" is not an option.'])
+    })
+
+    it('lists a member that is no option after the problems of the options', () => {
+      expect(problems({ port: -1, trustProxyHops: 1 })).toEqual([
+        HEAD,
+        '  - "port" must be an integer between 0 and 65535.',
+        '  - "trustProxyHops" is not an option.',
+      ])
+    })
+
+    it.each([[undefined], [null], ['options'], [[]]])('refuses options given as %p', (options) => {
+      expect(() => resolveServiceOptions(options as unknown as ServiceOptions)).toThrow(`${HEAD}\n  - "options" must be an object.`)
     })
 
     it.each([[undefined], ['not a list'], [[answer, 'not a step']], [{ length: 0 }]])('refuses steps given as %p', (steps) => {

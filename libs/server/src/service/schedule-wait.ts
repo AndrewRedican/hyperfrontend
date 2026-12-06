@@ -5,8 +5,9 @@ import { isSafeInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/
 import { defineProperties, freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
+import { LONGEST_TIMER_MS } from './clock'
 import { duration } from './events'
-import { ENDED_CALL_MS, LONGEST_TIMER_MS, RUNNING_CALL_MS } from './schedule-options'
+import { ENDED_CALL_MS, RUNNING_CALL_MS } from './schedule-options'
 
 /** A call that answered in time. */
 export interface Answered<Value> {

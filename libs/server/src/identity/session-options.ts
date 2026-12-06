@@ -2,19 +2,23 @@ import type { ServiceClock } from '../service/clock'
 import type { CookieShape } from './cookies'
 import type { IdentityStore, KeyRing, SameSite } from './types'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { checkOptions, integerProblems, isIntegerBetween } from '../service/option-checks'
 import { cookieName } from './cookies'
-import { isKeyRing } from './key-ring'
-import { checkOptions, clockProblems, integerProblems, isIntegerBetween, isName } from './options'
+import { keyRingProblems } from './key-ring'
+import { clockProblems, isName } from './options'
 
 /** What cookie sessions are built with. */
 export interface SessionsOptions {
-  /** The keys cookies are sealed under. The first is the one new cookies use. The ring is this service's alone. */
+  /** The keys cookies are sealed under. The first is the one new cookies use. The ring is this service's alone. A ring built by hand is held to what `asKeyRing()` reads: under every id a secret of its own of 32 to 64 bytes. */
   readonly keys: KeyRing
   /** The cookie's name without its prefix: `[a-z][a-z0-9-]{0,31}`, `session` when omitted. */
   readonly name?: string
   /** `'encrypted'` when omitted. */
   readonly protection?: 'encrypted' | 'signed'
-  /** `'lax'` when omitted. With `'strict'` a sign-in ends on a page and not on a redirect. */
+  /**
+   * `'lax'` when omitted. With `'strict'` a sign-in ends on a page and not on a redirect, and the sign-in route of `sessionRoutes` honours `return_to`
+   * only for a request whose `Sec-Fetch-Site` header is `same-origin` or `none`: a sign-in begun from a link on another site, or by a client that sends no such header, ends on `/`.
+   */
   readonly sameSite?: SameSite
   /** How long a session lives without a rotation, 3600000 when omitted. */
   readonly idleMs?: number
@@ -22,7 +26,12 @@ export interface SessionsOptions {
   readonly absoluteMs?: number
   /** The age of a cookie at which it is due for rotation, 300000 when omitted. */
   readonly rotateAfterMs?: number
-  /** `true` drops `Secure` and the `__Host-` prefix, for plain http on a loopback host in development. `false` when omitted. */
+  /**
+   * `true` drops `Secure` and the `__Host-` prefix, for plain http on a loopback host in development, and belongs nowhere else:
+   * without `Secure` a browser sends the cookie over plain http, and without the prefix a sibling subdomain can set one of the same name.
+   * Sessions are given no address to hold the switch to, so derive it from the value the provider's `insecure` comes from: `createIdentityProvider` refuses `true` unless its `redirectUri` is `http` on a loopback host.
+   * `false` when omitted.
+   */
   readonly insecure?: boolean
   /** Makes sessions revocable. From the store entry: `tenantTextStore(store, tenant)`. */
   readonly store?: IdentityStore
@@ -120,7 +129,7 @@ function sessionsProblems(given: Readonly<Record<string, unknown>>, clock: Servi
   const { keys, name, protection, sameSite, insecure, store, storePrefix } = given
   const { idleMs = DEFAULT_IDLE, absoluteMs = DEFAULT_ABSOLUTE, rotateAfterMs = DEFAULT_ROTATE_AFTER } = given
   return [
-    ...(isKeyRing(keys) ? [] : ['"keys" must be a key ring, as asKeyRing() reads one.']),
+    ...keyRingProblems('keys', keys),
     ...(name === undefined || isName(name)
       ? []
       : ['"name" must be a lower-case letter, then at most 31 lower-case letters, digits or hyphens.']),

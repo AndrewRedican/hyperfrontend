@@ -1,19 +1,17 @@
 import type { JsonValue } from '../../service/run'
 import type { MetadataDocument, MetadataListQuery, MetadataPage, MetadataStore } from '../contract'
 import type { Database } from './database'
-import { MAX_SAFE_INTEGER } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { refuse } from '../built-in-support'
 import {
-  cursorProblem,
   DEFAULT_LIMIT,
-  isIntegerBetween,
   jsonText,
   keyPrefixProblem,
   keyProblem,
-  limitProblem,
+  listQueryProblem,
   nameProblem,
   tenantProblem,
+  versionProblem,
 } from '../rules'
 import { kept, nextOfCounter, storedJson, undone } from './database'
 
@@ -71,8 +69,6 @@ const LIST =
  * ```
  */
 export function sqliteMetadataStore(database: Database, maxDocumentBytes: number): MetadataStore {
-  const versionProblem = (version: unknown): 'store-argument-invalid' | null =>
-    isIntegerBetween(version, 1, MAX_SAFE_INTEGER) ? null : 'store-argument-invalid'
   const documentOf = (tenant: string, collection: string, row: DocumentRow): MetadataDocument =>
     freeze({
       tenant,
@@ -129,13 +125,7 @@ export function sqliteMetadataStore(database: Database, maxDocumentBytes: number
     },
     list: async (tenant: string, collection: string, query: MetadataListQuery = {}): Promise<MetadataPage> => {
       const { prefix = '', after = '', limit = DEFAULT_LIMIT } = query
-      refuse(
-        tenantProblem(tenant),
-        nameProblem(collection),
-        keyPrefixProblem(query.prefix),
-        cursorProblem(query.after, keyProblem, query.prefix),
-        limitProblem(query.limit)
-      )
+      refuse(tenantProblem(tenant), nameProblem(collection), listQueryProblem(query, keyPrefixProblem, keyProblem))
       // how: one row past the limit tells whether a further document matches
       const rows = database.all<DocumentRow>(LIST, tenant, collection, prefix, after, limit + 1)
       const data = rows.slice(0, limit).map((row) => documentOf(tenant, collection, row))

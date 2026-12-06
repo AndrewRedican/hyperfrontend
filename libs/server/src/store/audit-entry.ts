@@ -4,7 +4,7 @@ import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { max, min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { isFinite, isSafeInteger, parseInt } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { entries, freeze, fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
-import { cursorProblem, DEFAULT_LIMIT, firstProblem, limitProblem, sequenceProblem, tenantProblem } from './rules'
+import { cursorProblem, DEFAULT_LIMIT, firstProblem, limitProblem, sequenceProblem, tenantProblem, unknownMemberProblem } from './rules'
 
 /** What a log keeps of an entry: the action, the six values of the actor, the target and the detail. Frozen, and sharing nothing with the entry. */
 export interface AuditFields {
@@ -40,6 +40,11 @@ export interface AuditReading {
 
 // note: The one code of an entry or a query outside its rules.
 const INVALID = 'store-argument-invalid'
+
+// note: The members an entry, a query and the actor a query filters by may hold. An entry's actor is not held to its six values: what is beyond them is dropped.
+const ENTRY_MEMBERS: readonly string[] = freeze(['action', 'actor', 'target', 'detail'])
+const QUERY_MEMBERS: readonly string[] = freeze(['limit', 'after', 'before', 'from', 'to', 'action', 'target', 'actor'])
+const ACTOR_FILTER_MEMBERS: readonly string[] = freeze(['issuer', 'subject'])
 
 // note: One part of an action: the parts are joined by one of `.`, `_` and `-`.
 const ACTION_PART = /^[a-z0-9]+$/
@@ -129,29 +134,46 @@ function isDetail(detail: unknown): boolean {
 }
 
 /**
- * Checks what a service appends, before anything is written.
+ * Checks the four fields of an entry wherever they are held: in what a service appends, and in a line a log on files reads back, which holds more beside them.
  *
- * @param entry - The value offered as an entry, which no compiler need have seen.
- * @returns `store-argument-invalid` for an entry with a member outside its rule, else `null`.
+ * @param holder - The value that holds the fields, which no compiler need have seen.
+ * @returns `store-argument-invalid` for a value that is no object or holds a field outside its rule, else `null`. An actor may hold more than its six values.
  *
- * @example An entry a log refuses
+ * @example The fields of two entries
  * ```typescript
- * entryProblem({ action: 'release.put', actor: null }) // null
- * entryProblem({ action: 'Release Put', actor: null }) // 'store-argument-invalid'
- * entryProblem({ action: 'release.put' }) // 'store-argument-invalid': the actor is written out, `null` included
+ * fieldsProblem({ action: 'release.put', actor: null }) // null
+ * fieldsProblem({ action: 'Release Put', actor: null }) // 'store-argument-invalid'
+ * fieldsProblem({ action: 'release.put' }) // 'store-argument-invalid': the actor is written out, `null` included
  * ```
  */
-export function entryProblem(entry: unknown): ArgumentProblem {
-  if (!isRecord(entry)) {
+export function fieldsProblem(holder: unknown): ArgumentProblem {
+  if (!isRecord(holder)) {
     return INVALID
   }
-  const { action, actor, target, detail } = entry
+  const { action, actor, target, detail } = holder
   const inside =
     isAction(action) &&
     (actor === null || isActor(actor)) &&
     (target === undefined || target === null || isText(target, TARGET)) &&
     (detail === undefined || isDetail(detail))
   return inside ? null : INVALID
+}
+
+/**
+ * Checks what a service appends, before anything is written.
+ *
+ * @param entry - The value offered as an entry, which no compiler need have seen.
+ * @returns `store-argument-invalid` for an entry with a member no entry has or a field outside its rule, else `null`.
+ *
+ * @example An entry a log refuses
+ * ```typescript
+ * entryProblem({ action: 'release.put', actor: null }) // null
+ * entryProblem({ action: 'Release Put', actor: null }) // 'store-argument-invalid'
+ * entryProblem({ action: 'release.put', actor: null, details: { count: 1 } }) // 'store-argument-invalid': the member is `detail`
+ * ```
+ */
+export function entryProblem(entry: unknown): ArgumentProblem {
+  return firstProblem(unknownMemberProblem(entry, ENTRY_MEMBERS), fieldsProblem(entry))
 }
 
 /**
@@ -220,13 +242,15 @@ function isTime(value: unknown): boolean {
  * Checks the query of a read, before anything is read.
  *
  * @param query - The value offered as a query; `undefined` is a query that names nothing.
- * @returns `store-cursor-invalid` for a cursor that is no place in a log, `store-argument-invalid` for anything else outside its rule, both cursors together included, else `null`.
+ * @returns `store-cursor-invalid` for a cursor that is no place in a log, `store-argument-invalid` for anything else outside its rule, both cursors together
+ * and a member no query has, of the query or of its `actor`, included, else `null`.
  *
  * @example The two refusals of a query
  * ```typescript
  * queryProblem({ after: '12', limit: 50 }) // null
  * queryProblem({ after: '0' }) // 'store-cursor-invalid'
  * queryProblem({ after: '12', before: '4' }) // 'store-argument-invalid'
+ * queryProblem({ actions: 'push' }) // 'store-argument-invalid'
  * ```
  */
 export function queryProblem(query: unknown): ArgumentProblem {
@@ -244,6 +268,8 @@ export function queryProblem(query: unknown): ArgumentProblem {
     (target === undefined || typeof target === 'string') &&
     (actor === undefined || (isRecord(actor) && typeof actor['issuer'] === 'string' && typeof actor['subject'] === 'string'))
   return firstProblem(
+    unknownMemberProblem(query, QUERY_MEMBERS),
+    unknownMemberProblem(actor, ACTOR_FILTER_MEMBERS),
     limitProblem(limit),
     cursorProblem(after, sequenceProblem),
     cursorProblem(before, sequenceProblem),
