@@ -250,6 +250,7 @@ The profile reaches the stage, so a stage can show less at the smaller size rath
 | `galtonStage`      | `src/galton/stage`      | Grains falling into columns until two distributions show their shape            |
 | `bridgeStage`      | `src/bridge/stage`      | A Jest-style spec wired, call by call, to the Node primitives it runs on        |
 | `hairpinStage`     | `src/hairpin/stage`     | Requests in through a service's steps and values back out, then a clean stop    |
+| `anvilStage`       | `src/anvil/stage`       | Three hosts' raw shapes hammered on an anvil into one bar, the same each time   |
 | `composeStage`     | `src/compose/stage`     | Apps on different stacks, each at its own origin, seating into one host page    |
 | `anatomyStage`     | `src/anatomy/stage`     | The host and hostee seam, and a cross-section of the channel between them       |
 | `clocksStage`      | `src/clocks/stage`      | Timescales of different lengths converging on one point, as an article figure   |

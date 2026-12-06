@@ -2,10 +2,10 @@ import type { AnvilConfig } from '../models/anvil'
 import type { MediaTheme } from '../models/theme'
 import type { AnvilLayout } from './layout'
 import type { AnvilTimeline, Piece } from './timeline'
-import { cos, PI, round, sin } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
+import { cos, max, PI, round, sin } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { easeOut, progress } from '../lib/motion'
-import { anvilPath, outlinePath } from './layout'
-import { flashAt, hammerAt, recoilAt, SPARK_MS } from './timeline'
+import { anvilPath, hammerPose, outlineHeight, outlinePath } from './layout'
+import { flashAt, hammerAt, recoilAt, SPARK_MS, swingTrailAt } from './strike'
 
 /** One spark of a strike. */
 interface Spark {
@@ -83,7 +83,6 @@ export function renderAnvil(frame: AnvilFrame): string {
   const faceY = (layout.faceY + sink).toFixed(1)
   const face = `x1="${(layout.anvilX - 12 * grid).toFixed(1)}" y1="${faceY}" x2="${(layout.anvilX + 12 * grid).toFixed(1)}" y2="${faceY}" stroke-linecap="round"`
   return `<path d="${d}" fill="${theme.surfaceRaised}" stroke="${theme.accent}" stroke-width="${(2 * unit).toFixed(1)}" stroke-linejoin="round"/>
-    <path d="${d}" fill="${theme.tones.warning}" opacity="${(0.16 * flash).toFixed(3)}"/>
     <line ${face} stroke="${theme.tones.warning}" stroke-width="${(3 * unit).toFixed(1)}" opacity="${flash.toFixed(3)}"/>`
 }
 
@@ -93,7 +92,7 @@ export function renderAnvil(frame: AnvilFrame): string {
  * A raw piece is hollow and drawn in the plain tone, as something that is
  * not the package's. A bar is the package mark's filled piece: solid, the
  * warning tone while it is hot and the accent once it has cooled, with the
- * strike's white on it for an instant. A raw piece under the hammer gives in
+ * strike's white on it for an instant. A piece in the air may be turned. A raw piece under the hammer gives in
  * height and spreads a little, so the strike presses it and does not swap it.
  *
  * @param piece - The piece at this instant.
@@ -106,29 +105,66 @@ export function renderPiece(piece: Piece, frame: AnvilFrame): string {
   if (!piece.struck) {
     const spread = 1 + 0.35 * (1 - piece.squash)
     const pressed = piece.squash < 1 ? ` scale(${spread.toFixed(3)} ${piece.squash.toFixed(3)})` : ''
-    return `<path d="${outlinePath(piece.outline, layout.unit)}" transform="translate(${x} ${piece.at.y.toFixed(1)})${pressed}" fill="${theme.surfaceRaised}" stroke="${theme.text.plain}" stroke-width="${(2 * layout.unit).toFixed(1)}" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`
+    const turned =
+      piece.tilt === 0 ? '' : ` rotate(${piece.tilt.toFixed(1)} 0 ${(-outlineHeight(piece.outline, layout.unit) / 2).toFixed(1)})`
+    return `<path d="${outlinePath(piece.outline, layout.unit)}" transform="translate(${x} ${piece.at.y.toFixed(1)})${turned}${pressed}" fill="${theme.surfaceRaised}" stroke="${theme.text.plain}" stroke-width="${(2 * layout.unit).toFixed(1)}" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`
   }
   const box = `x="${(piece.at.x - layout.barW / 2).toFixed(1)}" y="${(piece.at.y - layout.barH).toFixed(1)}" width="${layout.barW.toFixed(1)}" height="${layout.barH.toFixed(1)}" rx="${layout.barR.toFixed(1)}"`
-  const fill = `color-mix(in oklab, ${theme.tones.warning} ${round(piece.heat * 100)}%, ${theme.accent})`
-  const white = piece.flash > 0 ? `<rect ${box} fill="${theme.text.strong}" opacity="${(0.85 * piece.flash).toFixed(3)}"/>` : ''
-  return `<rect ${box} style="fill: ${fill}"/>${white}`
+  // why: hue falling from amber through red and violet to the accent is how steel tempers, and it never passes through grey
+  const fill = `color-mix(in oklch decreasing hue, ${theme.tones.warning} ${round(piece.heat * 100)}%, ${theme.accent})`
+  // why: white with a little of the warning tone and an edge of it, so the flash reads as heat on the light ground as well as the dark
+  const white =
+    piece.flash > 0
+      ? `<rect ${box} style="fill: color-mix(in oklab, ${theme.tones.warning} 25%, white); stroke: ${theme.tones.warning}" stroke-width="${layout.unit.toFixed(1)}" opacity="${piece.flash.toFixed(3)}"/>`
+      : ''
+  const turned = piece.tilt === 0 ? '' : ` transform="rotate(${piece.tilt.toFixed(1)} ${x} ${(piece.at.y - layout.barH / 2).toFixed(1)})"`
+  return `<g${turned}><rect ${box} style="fill: ${fill}"/>${white}</g>`
 }
 
 /**
- * Draw the hammer: a head on a rod that runs up out of the frame.
+ * Draw the hammer: a head with a peen, on a handle held by a wrist out of sight.
+ *
+ * It is drawn level, face down and handle to the right, then turned about
+ * the middle of its head to the angle of its swing.
  *
  * @param frame - The instant being drawn.
  * @returns SVG markup.
  */
 export function renderHammer(frame: AnvilFrame): string {
   const { layout, timeline, theme, atMs } = frame
-  const { unit } = layout
-  const faceY = hammerAt(layout, timeline, atMs)
-  const top = faceY - layout.headH
+  const { unit, headW, headH, handleLen, handleW } = layout
+  const pose = hammerPose(layout, hammerAt(timeline, atMs))
   const stroke = `stroke="${theme.text.muted}" stroke-width="${(2 * unit).toFixed(1)}" stroke-linejoin="round"`
-  const rod = `<rect x="${(layout.restX - layout.rodW / 2).toFixed(1)}" y="${(-10 * unit).toFixed(1)}" width="${layout.rodW.toFixed(1)}" height="${(top + 10 * unit).toFixed(1)}" fill="${theme.surface}" ${stroke}/>`
-  const head = `<rect x="${(layout.restX - layout.headW / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${layout.headW.toFixed(1)}" height="${layout.headH.toFixed(1)}" rx="${(5 * unit).toFixed(1)}" fill="${theme.surfaceRaised}" ${stroke}/>`
-  return `${rod}${head}`
+  const n = (value: number): string => value.toFixed(1)
+  const handle = `<rect x="${n(headW / 2 - 2 * unit)}" y="${n(-handleW / 2)}" width="${n(handleLen - headW / 2 + 2 * unit)}" height="${n(handleW)}" rx="${n(handleW / 2)}" fill="${theme.surface}" ${stroke}/>`
+  // why: a face as wide as the head and a peen that narrows away from it is what makes the silhouette a hammer and not a block
+  const head = `<path d="M ${n(-headW / 2)} ${n(headH / 2)} H ${n(headW / 2)} V ${n(-headH / 6)} L ${n(headW / 5)} ${n(-headH / 2)} H ${n(-headW / 5)} L ${n(-headW / 2)} ${n(-headH / 6)} Z" fill="${theme.surfaceRaised}" ${stroke}/>`
+  return `<g transform="translate(${n(pose.head.x)} ${n(pose.head.y)}) rotate(${pose.angle.toFixed(2)})">${handle}${head}</g>`
+}
+
+/**
+ * Draw the blur the falling hammer leaves: three arcs along the path its head has just swept.
+ *
+ * @param frame - The instant being drawn.
+ * @returns SVG markup.
+ */
+export function renderSwing(frame: AnvilFrame): string {
+  const { layout, timeline, theme, atMs } = frame
+  const trail = swingTrailAt(timeline, atMs)
+  if (trail === undefined || trail.from - trail.to < 4) {
+    return ''
+  }
+  const { pivot, swingR, headW, unit } = layout
+  return [-0.35, 0, 0.35]
+    .map((offset) => {
+      const radius = swingR + offset * headW
+      const point = (angle: number): string => {
+        const radians = (angle * PI) / 180
+        return `${(pivot.x - radius * cos(radians)).toFixed(1)} ${(pivot.y - radius * sin(radians)).toFixed(1)}`
+      }
+      return `<path d="M ${point(trail.from)} A ${radius.toFixed(1)} ${radius.toFixed(1)} 0 0 0 ${point(trail.to)}" fill="none" stroke="${theme.text.muted}" stroke-width="${(1.5 * unit).toFixed(1)}" stroke-linecap="round" opacity="${(0.55 * trail.on).toFixed(3)}"/>`
+    })
+    .join('')
 }
 
 /**
@@ -156,8 +192,9 @@ export function renderSparks(frame: AnvilFrame): string {
         const dy = -sin(angle)
         const fromX = layout.restX + (spark.side * layout.barW) / 2
         const fromY = layout.faceY - layout.barH
-        const head = (6 + spark.reach * out) * unit
-        const tail = head - (3 + 9 * (1 - flown)) * unit
+        const head = (12 + spark.reach * out) * unit
+        // why: tails kept clear of the corner they leave, or three streaks meeting at one point read as an arrowhead
+        const tail = max(head * 0.55, head - (3 + 9 * (1 - flown)) * unit)
         const fall = SPARK_FALL_PX * unit * flown * flown
         return `<line x1="${(fromX + dx * tail).toFixed(1)}" y1="${(fromY + dy * tail + fall).toFixed(1)}" x2="${(fromX + dx * head).toFixed(1)}" y2="${(fromY + dy * head + fall).toFixed(1)}" stroke="${theme.tones.warning}" stroke-width="${(1.8 * unit).toFixed(1)}" stroke-linecap="round" opacity="${(1 - flown * flown).toFixed(3)}"/>`
       }).join('')

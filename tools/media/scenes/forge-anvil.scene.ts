@@ -10,14 +10,15 @@ const identity = packageIdentity('forge')
  *
  * The package's claim is that a repository on any host is held in one shape,
  * so the frame draws shapes. The anvil is the package's mark, enlarged, with
- * a hammer over it. A piece slides in from the left with a host's name under
- * it, and no two pieces are cut from the same family of outline: one is all
- * diagonals, one all right angles, one all curves. Each is thrown up onto
- * the face and struck once: the face lights, sparks fly, the anvil is driven
- * down and rings back, the host's name goes, and what lies on the face is
- * the mark's own filled bar. The bar is thrown to the right, hot, and cools
- * where it lands. Three unlike things go in and three identical things come
- * to rest in an even row over the one type's name. The loop ends on the
+ * a hammer raised over it. A piece is thrown in from the left and lands
+ * over a host's name, and no two pieces are cut from the same family of
+ * outline: one is all diagonals, one all right angles, one all curves. Each
+ * is thrown up onto the face and struck once: the face lights, sparks fly,
+ * the anvil is driven down and rings back, the host's name goes, and what
+ * lies on the face is the mark's own filled bar. The bar cools there, from
+ * white through amber and violet to the accent, and is thrown to the right.
+ * Three unlike things go in and three identical things come to rest in an
+ * even row over the one type's name. The loop ends on the
  * frame it starts from: the row complete and the first piece waiting again.
  *
  * Verified on 2026-12-06 against `libs/forge/src/hosts/resolve.ts`
@@ -40,17 +41,17 @@ export default defineScriptedScene({
   hue: identity.hue,
   stage: anvilStage,
   holdMs: 1_600,
-  gif: { colours: 56, lossy: 40, maxBytes: 260_000 },
-  stills: [{ name: 'poster', atMs: 4_950, format: 'webp', quality: 82, maxBytes: 40_000 }],
+  gif: { colours: 56, lossy: 60, maxBytes: 270_000 },
+  stills: [{ name: 'poster', atMs: 5_100, format: 'webp', quality: 82, maxBytes: 40_000 }],
   config: {
     mark: identity.mark,
     reader: 'repositoryAt',
     shape: 'RepositoryAddress',
     pieces: [
-      { host: 'github.com', outline: 'shard', strikeAtMs: 900 },
-      { host: 'gitlab.com', outline: 'steps', strikeAtMs: 2_400 },
-      { host: 'codeberg.org', outline: 'pebble', strikeAtMs: 3_900 },
+      { host: 'github.com', outline: 'shard', strikeAtMs: 850 },
+      { host: 'gitlab.com', outline: 'steps', strikeAtMs: 2_350 },
+      { host: 'codeberg.org', outline: 'pebble', strikeAtMs: 3_850 },
     ],
-    restMs: 180,
+    restMs: 217,
   },
 })

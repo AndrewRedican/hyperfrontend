@@ -7,7 +7,7 @@ import { round } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { apiChipStyles, renderApiChip, renderForeignLabel } from '../stage/api-chip'
 import { defineStage } from '../stage/define-stage'
 import { anvilLayout } from './layout'
-import { renderAnvil, renderFloor, renderHammer, renderPiece, renderSparks } from './render'
+import { renderAnvil, renderFloor, renderHammer, renderPiece, renderSparks, renderSwing } from './render'
 import { anvilTimeline, namesAt, piecesAt } from './timeline'
 
 /**
@@ -68,16 +68,17 @@ function renderNames(frame: AnvilFrame): string {
  * Three unlike pieces made into the same bar on one anvil.
  *
  * The anvil is the package's mark, standing on a floor in the middle of the
- * frame with a hammer over it. A piece slides in from the left with a host's
- * name under it, and each piece is cut from a different family of outline:
- * one all diagonals, one all right angles, one all curves. It is thrown up
- * onto the face; the hammer draws back and falls; the face lights, sparks
- * fly, the anvil is driven down and rings back, and what lies on the face is
- * a bar. The host's name goes at that instant. The bar is thrown to the
- * right, hot, and cools where it lands, and every bar is the same bar. Once
- * the third has landed the row is complete and the first piece of the next
- * loop is already waiting, which is the frame the loop starts from: the row
- * moves off as that piece goes up.
+ * frame with a hammer raised over it. A piece is thrown in from the left and
+ * lands over a host's name, and each piece is cut from a different family of
+ * outline: one all diagonals, one all right angles, one all curves. It is
+ * thrown up onto the face; the hammer swings back and comes down; the face
+ * lights, sparks fly, the anvil is driven down and rings back, and what lies
+ * on the face is a bar. The host's name goes at that instant. The bar cools
+ * on the face through the colours steel tempers through to the accent, and
+ * is thrown to the right, and every bar is the same bar. Once the third has
+ * landed the row is complete and the first piece of the next loop is already
+ * waiting, which is the frame the loop starts from: the row is thrown out of
+ * the frame as that piece goes up.
  */
 export const anvilStage: Stage<AnvilConfig> = defineStage<AnvilConfig>({
   id: 'anvil',
@@ -100,6 +101,7 @@ export const anvilStage: Stage<AnvilConfig> = defineStage<AnvilConfig>({
         ${renderFloor(frame)}
         ${renderAnvil(frame)}
         ${pieces}
+        ${renderSwing(frame)}
         ${renderHammer(frame)}
         ${renderSparks(frame)}
       </svg>

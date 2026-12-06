@@ -20,9 +20,9 @@ export interface AnvilPiece {
    *
    * Everything else about the piece is counted back or forward from this
    * moment: it arrives after the strike before, hops onto the face in time to
-   * be struck, and leaves as a bar a beat later. Strikes should be at least
-   * 1300 ms apart, and the first at least 800 ms into the loop, so one piece
-   * is clear of the face before the next one lands on it.
+   * be struck, and leaves as a bar once it has cooled. Strikes should be at
+   * least 1450 ms apart, and the first at least 800 ms into the loop, so one
+   * piece has landed where it waits before it is thrown up to the face.
    */
   strikeAtMs: number
 }

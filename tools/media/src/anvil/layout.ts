@@ -1,7 +1,7 @@
 import type { AnvilConfig, AnvilOutline } from '../models/anvil'
 import type { MediaProfile } from '../models/profile'
 import type { Point } from '../stage/geometry'
-import { min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
+import { cos, min, PI, sin } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 
 /** Width of the frame every measurement below is stated at. */
 const COMPACT_WIDTH = 640
@@ -99,14 +99,28 @@ export interface AnvilLayout {
   rowX: number
   /** Vertical centre of the names under the floor. */
   captionY: number
-  /** Where the hammer's face waits between strikes. */
-  hammerY: number
-  /** Width of the hammer's head. */
+  /** Width of the hammer's striking face. */
   headW: number
-  /** Height of the hammer's head. */
+  /** Length of the hammer's head, from its face to its peen. */
   headH: number
-  /** Width of the rod the hammer hangs from. */
-  rodW: number
+  /** How far the hammer's handle reaches from the middle of its head. */
+  handleLen: number
+  /** Thickness of the hammer's handle. */
+  handleW: number
+  /** The unseen wrist the hammer swings about. */
+  pivot: Point
+  /** How far the middle of the hammer's head is from the wrist it swings about. */
+  swingR: number
+}
+
+/** The hammer at one angle of its swing. */
+export interface HammerPose {
+  /** The middle of its head. */
+  head: Point
+  /** The middle of its striking face. */
+  face: Point
+  /** How far it is turned up from the strike, in degrees. */
+  angle: number
 }
 
 /**
@@ -125,12 +139,15 @@ export interface AnvilLayout {
 export function anvilLayout(config: AnvilConfig, profile: MediaProfile): AnvilLayout {
   const unit = profile.width / COMPACT_WIDTH
   const grid = GRID_PX * unit
-  const floorY = 248 * unit
-  const anvilX = 296 * unit
+  const floorY = 270 * unit
+  const anvilX = 294 * unit
   const barW = 10 * grid
   const pitch = barW + 12 * unit
-  const rowX = 498 * unit
+  const rowX = 484 * unit
   const count = config.pieces.length
+  const faceY = floorY - 16 * grid
+  const headH = 44 * unit
+  const swingR = 132 * unit
   // why: the row fills from its far end, so a bar on its way to its place never crosses one already at rest
   const slots = config.pieces.map((_piece, index) => rowX + ((count - 1) / 2 - index) * pitch)
   return {
@@ -139,9 +156,9 @@ export function anvilLayout(config: AnvilConfig, profile: MediaProfile): AnvilLa
     grid,
     floorY,
     anvilX,
-    faceY: floorY - 16 * grid,
+    faceY,
     restX: anvilX + grid,
-    stationX: 112 * unit,
+    stationX: 116 * unit,
     edgeX: -40 * unit,
     exitX: profile.width + 40 * unit,
     barW,
@@ -150,11 +167,31 @@ export function anvilLayout(config: AnvilConfig, profile: MediaProfile): AnvilLa
     slots,
     rowX,
     captionY: floorY + 27 * unit,
-    hammerY: floorY - 16 * grid - 86 * unit,
-    headW: 62 * unit,
-    headH: 30 * unit,
-    rodW: 12 * unit,
+    headW: 30 * unit,
+    headH,
+    handleLen: 112 * unit,
+    handleW: 7 * unit,
+    // why: level with the head's middle at the strike, so the handle lies flat and the face lands square on the bar
+    pivot: { x: anvilX + grid + swingR, y: faceY - 4 * grid - headH / 2 },
+    swingR,
   }
+}
+
+/**
+ * Where the hammer is at one angle of its swing.
+ *
+ * The head is turned with the handle, so its face is level only at the
+ * strike and looks down towards the anvil as it comes up.
+ *
+ * @param layout - Where everything sits.
+ * @param angle - How far it is turned up from the strike, in degrees.
+ * @returns The hammer at that angle.
+ */
+export function hammerPose(layout: AnvilLayout, angle: number): HammerPose {
+  const radians = (angle * PI) / 180
+  const head = { x: layout.pivot.x - layout.swingR * cos(radians), y: layout.pivot.y - layout.swingR * sin(radians) }
+  const face = { x: head.x - (sin(radians) * layout.headH) / 2, y: head.y + (cos(radians) * layout.headH) / 2 }
+  return { head, face, angle }
 }
 
 /**
