@@ -1,31 +1,12 @@
 import type { Reader } from '../environment/readers'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
-import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
-
-// note: The hosts that never leave the machine, as a parsed URL spells them; plain http to one of them crosses no network.
-const LOOPBACK_HOSTS: readonly string[] = freeze(['localhost', '127.0.0.1', '[::1]'])
+import { parseServiceUrl } from '../environment/readers'
 
 // note: Visible ASCII, the class every string of a principal belongs to; an issuer becomes one.
 const VISIBLE = /^[!-~]+$/
 
 // note: The most characters an issuer may have, which is the bound of a principal's issuer.
 const LONGEST_ISSUER = 255
-
-/**
- * Tells whether a parsed URL points at this machine: its host is `localhost`, `127.0.0.1` or `[::1]`.
- *
- * @param url - The parsed URL.
- * @returns `true` for one of the three loopback spellings.
- *
- * @example Telling a development provider from a deployed one
- * ```typescript
- * isLoopback(new URL('http://127.0.0.1:9000/jwks')) // true
- * isLoopback(new URL('http://issuer.example/jwks')) // false
- * ```
- */
-export function isLoopback(url: URL): boolean {
-  return LOOPBACK_HOSTS.includes(url.hostname)
-}
 
 /**
  * Parses a text as an address the tier may call or send a browser to: `https`, or `http` on a loopback host, with no credentials and no fragment.
@@ -43,18 +24,7 @@ export function isLoopback(url: URL): boolean {
  * ```
  */
 export function parseProviderUrl(value: unknown): URL | null {
-  if (typeof value !== 'string' || value.includes('#')) {
-    return null
-  }
-  let url: URL
-  try {
-    url = createURL(value)
-  } catch {
-    // why: the parser's error quotes its input, and all that matters here is that the text is no URL
-    return null
-  }
-  const schemeAccepted = url.protocol === 'https:' || (url.protocol === 'http:' && isLoopback(url))
-  return schemeAccepted && url.username === '' && url.password === '' ? url : null
+  return typeof value === 'string' && !value.includes('#') ? (parseServiceUrl(value, false) ?? null) : null
 }
 
 /**

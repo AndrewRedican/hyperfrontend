@@ -110,13 +110,24 @@ function readEntry<Value>(element: Reader<Value>, entry: string): Value | undefi
 
 /**
  * Parses a text as a URL a service may be pointed at: `https`, or `http`
- * where that is allowed, and no credentials in it.
+ * where that is allowed, and no credentials in it. Plain `http` is always
+ * accepted for a loopback host, which a parsed URL spells `localhost`,
+ * `127.0.0.1` or `[::1]`. It is the one statement of that rule: the readers
+ * of this entry and the identity entry's check of a provider's address both
+ * run it.
  *
  * @param raw - The text to parse.
  * @param allowHttp - Whether plain `http` is accepted for a host that is not a loopback.
  * @returns The parsed URL, or `undefined` for a text that does not parse or is refused.
+ *
+ * @example Telling a development address from a deployed one
+ * ```typescript
+ * parseServiceUrl('http://127.0.0.1:9000/jwks', false)?.href // => 'http://127.0.0.1:9000/jwks'
+ * parseServiceUrl('http://issuer.example/jwks', false) // => undefined
+ * parseServiceUrl('https://user:pass@issuer.example/jwks', true) // => undefined
+ * ```
  */
-function parseServiceUrl(raw: string, allowHttp: boolean): URL | undefined {
+export function parseServiceUrl(raw: string, allowHttp: boolean): URL | undefined {
   let url: URL
   try {
     url = createURL(raw)

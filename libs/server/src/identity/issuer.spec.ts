@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { asUrl } from '../environment/readers'
-import { asIssuer, isIssuer, isLoopback, parseProviderUrl } from './issuer'
+import { asIssuer, isIssuer, parseProviderUrl } from './issuer'
 
 describe('isIssuer', () => {
   for (const issuer of [
@@ -45,20 +45,6 @@ describe('isIssuer', () => {
   }
 })
 
-describe('isLoopback', () => {
-  for (const host of ['localhost', '127.0.0.1', '[::1]']) {
-    it(`knows ${host} as a loopback host`, () => {
-      expect(isLoopback(new URL(`http://${host}:9000/`))).toBe(true)
-    })
-  }
-
-  for (const host of ['issuer.example', '127.0.0.2', 'localhost.example', '[::2]']) {
-    it(`does not take ${host} for a loopback host`, () => {
-      expect(isLoopback(new URL(`http://${host}:9000/`))).toBe(false)
-    })
-  }
-})
-
 describe('parseProviderUrl', () => {
   it('accepts an https URL without a query', () => {
     expect(parseProviderUrl('https://issuer.example/jwks')?.href).toBe('https://issuer.example/jwks')
@@ -68,8 +54,20 @@ describe('parseProviderUrl', () => {
     expect(parseProviderUrl('https://issuer.example/authorize?tenant=a')?.search).toBe('?tenant=a')
   })
 
-  it('accepts http on a loopback host', () => {
-    expect(parseProviderUrl('http://127.0.0.1:9000/token')?.pathname).toBe('/token')
+  for (const host of ['localhost', '127.0.0.1', '[::1]']) {
+    it(`accepts http on the loopback host ${host}`, () => {
+      expect(parseProviderUrl(`http://${host}:9000/token`)?.pathname).toBe('/token')
+    })
+  }
+
+  for (const host of ['issuer.example', '127.0.0.2', 'localhost.example', '[::2]']) {
+    it(`refuses http on ${host}, which is no loopback host`, () => {
+      expect(parseProviderUrl(`http://${host}:9000/token`)).toBeNull()
+    })
+  }
+
+  it('reads an address exactly as the URL reader of the environment entry does', () => {
+    expect(parseProviderUrl('https://Issuer.Example:443/jwks')?.href).toBe(asUrl().read('https://Issuer.Example:443/jwks'))
   })
 
   for (const [title, value] of [
