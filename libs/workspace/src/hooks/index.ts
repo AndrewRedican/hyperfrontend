@@ -1,13 +1,10 @@
 /**
- * The resolution hook that loads a workspace's TypeScript from source: the path aliases of
- * `tsconfig.base.json`, and extensionless relative imports completed the way the compiler does.
+ * The resolution hook that loads a workspace's TypeScript from source: the path aliases of `tsconfig.base.json`, and extensionless relative imports completed the way the compiler does.
  *
  * @remarks
- * Importing this module installs the hook for the workspace this file lives in and for the
- * workspace above the working directory, with the source overrides that workspace's clone keeps
- * in `hf.local.json`: packages it installs from a registry, loaded instead from the sources of a
- * repository checked out beside it. It runs before the aliases exist, so it imports nothing but
- * Node's own modules and reads `tsconfig.base.json` through Node's JSON loading.
+ * Importing this module installs the hook for the workspace this file lives in and for the workspace above the working directory, with the source overrides
+ * that workspace's clone keeps in `hf.local.json`: packages it installs from a registry, loaded instead from the sources of a repository checked out beside it.
+ * It runs before the aliases exist, so it imports nothing but Node's own modules and reads `tsconfig.base.json` through Node's JSON loading.
  *
  * @module @hyperfrontend/workspace/hooks
  */
@@ -40,9 +37,8 @@ export interface WorkspaceSources {
 }
 
 /**
- * The sources a workspace takes from a directory outside it: a repository checked out beside it,
- * or one package that stands alone. Inside the root every alias applies, as it does where those
- * sources are at home; outside it only the overridden packages are reached, by their names.
+ * The sources a workspace takes from a directory outside it: a repository checked out beside it, or one package that stands alone. Inside the root every alias
+ * applies, as it does where those sources are at home; outside it only the overridden packages are reached, by their names.
  */
 export interface LinkedSources extends WorkspaceSources {
   /** The packages the workspace overrides from this root, by name. */
@@ -166,8 +162,7 @@ function isFile(path: string): boolean {
 }
 
 /**
- * Completes an extensionless relative import the way the compiler does: the file with `.ts` or
- * `.tsx` appended, or the directory's `index.ts`.
+ * Completes an extensionless relative import the way the compiler does: the file with `.ts` or `.tsx` appended, or the directory's `index.ts`.
  *
  * @param specifier - The import specifier
  * @param parentFile - The absolute path of the importing file
@@ -217,8 +212,7 @@ export function resolveWorkspace(sources: WorkspaceSources, specifier: string, p
 }
 
 /**
- * The module format of a URL, when this module knows it: workspace TypeScript is always an ES
- * module, which saves Node from parsing each file twice to find out.
+ * The module format of a URL, when this module knows it: workspace TypeScript is always an ES module, which saves Node from parsing each file twice to find out.
  *
  * @param root - The workspace root, absolute
  * @param url - The module's URL
@@ -244,8 +238,7 @@ function objectIn(file: string): Readonly<Record<string, unknown>> | null {
 }
 
 /**
- * Whether the environment says the process runs in continuous integration, where nothing may
- * depend on a checkout beside the workspace.
+ * Whether the environment says the process runs in continuous integration, where nothing may depend on a checkout beside the workspace.
  *
  * @param env - The environment
  * @returns True when `CI` is set to anything but an empty text, `0` or `false`
@@ -558,8 +551,7 @@ export function installFrom(directory: string): void {
 }
 
 /**
- * The workspace a module of this package lives in as source: the one above its directory, unless
- * the package is installed, when it belongs to no workspace's sources.
+ * The workspace a module of this package lives in as source: the one above its directory, unless the package is installed, when it belongs to no workspace's sources.
  *
  * @param directory - The directory of the module, absolute
  * @returns The workspace root, or null for an installed package or a directory with no workspace above it
@@ -569,9 +561,8 @@ export function homeOf(directory: string): string | null {
 }
 
 /**
- * Installs the hooks for the workspace a process starts in, with its clone's source overrides,
- * and says what the local file left undone: each problem that keeps it from being used, and, once
- * for a process and the processes it starts, that it was left unread in continuous integration.
+ * Installs the hooks for the workspace a process starts in, with its clone's source overrides, and says what the local file left undone: each problem that keeps
+ * it from being used, and, once for a process and the processes it starts, that it was left unread in continuous integration.
  *
  * @param directory - Where the process starts, absolute
  * @param env - The environment, which is marked once the note on continuous integration is written
