@@ -1,7 +1,8 @@
+import { chmodSync, existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
-import { formatRun, libraryUnderTest, testingAliases } from './executor'
+import { formatRun, libraryUnderTest, packPackage, testingAliases } from './executor'
 
 describe('formatRun', () => {
   it.each([
@@ -57,6 +58,41 @@ describe('libraryUnderTest', () => {
     ['depends on a project the workspace does not have', { root: 'e2e/gone', implicitDependencies: ['gone'] }],
   ])('answers nothing for a project that %s', (_, project) => {
     expect(libraryUnderTest(projects, project)).toBe(undefined)
+  })
+})
+
+describe('packPackage', () => {
+  // note: the prefix holds a space, as a workspace under a home directory such as `C:\Users\Jane Doe` does
+  const workspace = useTempDir({
+    prefix: 'e2e pack-',
+    tree: {
+      'dist/libs/time/package.json': { name: '@fixture/time', version: '1.2.0', main: 'index.js' },
+      'dist/libs/time/index.js': 'module.exports = 1\n',
+    },
+  })
+
+  it('writes the tarball into tmp/e2e-packs of the workspace and answers its path', () => {
+    const tarball = packPackage(join(workspace.path, 'dist', 'libs', 'time'), workspace.path)
+    expect({ tarball, written: existsSync(tarball) }).toEqual({
+      tarball: join(workspace.path, 'tmp', 'e2e-packs', 'fixture-time-1.2.0.tgz'),
+      written: true,
+    })
+  })
+
+  it('writes nothing into the built package, not even while it packs', () => {
+    const built = join(workspace.path, 'dist', 'libs', 'time')
+    // how: a directory that cannot be written refuses a tarball made inside it, which is how a tarball that only passes through would show
+    chmodSync(built, 0o555)
+    try {
+      packPackage(built, workspace.path)
+    } finally {
+      chmodSync(built, 0o755)
+    }
+    expect(readdirSync(built).sort()).toEqual(['index.js', 'package.json'])
+  })
+
+  it('refuses a directory that holds no package', () => {
+    expect(() => packPackage(join(workspace.path, 'dist', 'libs'), workspace.path)).toThrow()
   })
 })
 

@@ -8,7 +8,7 @@
 import type { ExecutorContext, ExecutorResult, ProjectConfiguration } from '../../runner/contract'
 import type { E2eExecutorOptions, E2eFormat } from './options'
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, unlinkSync, mkdirSync, renameSync } from 'node:fs'
+import { existsSync, readFileSync, unlinkSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
@@ -45,16 +45,26 @@ function getPackageInfo(distPath: string): PackageInfo {
 }
 
 /**
- * Runs npm pack in the dist directory and moves the tarball to tmp directory.
+ * Packs a built package into the workspace's `tmp/e2e-packs` directory. The tarball is written there and nowhere else:
+ * the built package is left exactly as the build made it, so a task that reads it while this one packs sees no file come and go.
  *
- * @param distPath - The path to the dist directory to pack
+ * @param distPath - The directory of the built package
  * @param workspaceRoot - The root directory of the workspace
- * @returns The full path to the created tarball in tmp directory
+ * @returns The full path of the tarball
+ *
+ * @example Packing a built library
+ * ```typescript
+ * packPackage('/repo/dist/libs/time', '/repo') // '/repo/tmp/e2e-packs/acme-time-1.2.0.tgz'
+ * ```
  */
-function packPackage(distPath: string, workspaceRoot: string): string {
+export function packPackage(distPath: string, workspaceRoot: string): string {
   logger.info(`Running npm pack in ${distPath}`)
 
-  const npm = shimCommand('npm', ['pack', '--json'])
+  const tmpDir = join(workspaceRoot, 'tmp', 'e2e-packs')
+  mkdirSync(tmpDir, { recursive: true })
+
+  // why: without a destination npm writes the tarball into the package itself, where a task copying or packing that directory meets a file that is gone a moment later
+  const npm = shimCommand('npm', ['pack', '--json', '--pack-destination', tmpDir])
   const result = execFileSync(npm.file, npm.args, {
     cwd: distPath,
     encoding: 'utf-8',
@@ -69,15 +79,9 @@ function packPackage(distPath: string, workspaceRoot: string): string {
     throw createError('npm pack did not return a tarball filename')
   }
 
-  const tmpDir = join(workspaceRoot, 'tmp', 'e2e-packs')
-  mkdirSync(tmpDir, { recursive: true })
-
-  const srcPath = join(distPath, tarballFilename)
-  const destPath = join(tmpDir, tarballFilename)
-  renameSync(srcPath, destPath)
-
-  logger.info(`Created tarball: ${destPath}`)
-  return destPath
+  const tarballPath = join(tmpDir, tarballFilename)
+  logger.info(`Created tarball: ${tarballPath}`)
+  return tarballPath
 }
 
 /**
