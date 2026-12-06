@@ -112,7 +112,7 @@ export const service = defineService({
 })
 ```
 
-[`createIdentityProvider`](/docs/libraries/server/identity#api-createIdentityProvider) fetches nothing at start: the provider's discovery document and keys are fetched on first use and cached, so a provider that is down does not stop the service from starting. Its [`redirectUri`](/docs/libraries/server/identity#api-IdentityProviderOptions-prop-redirectUri) must be the one you registered in step 1. [`createSessions`](/docs/libraries/server/identity#api-createSessions) keeps a session for an hour without use and twelve hours at most. [`insecure`](/docs/libraries/server/identity#api-SessionsOptions-prop-insecure) drops `Secure` and the `__Host-` prefix from the cookies, which a browser would otherwise refuse over plain `http` on `localhost`.
+[`createIdentityProvider`](/docs/libraries/server/identity#api-createIdentityProvider) fetches nothing at start: the provider's discovery document and keys are fetched on first use and cached, so a provider that is down does not stop the service from starting. Its [`redirectUri`](/docs/libraries/server/identity#api-IdentityProviderOptions-prop-redirectUri) must be the one you registered in step 1. [`createSessions`](/docs/libraries/server/identity#api-createSessions) keeps a session for an hour without use and twelve hours at most. [`insecure`](/docs/libraries/server/identity#api-SessionsOptions-prop-insecure) drops `Secure` and the `__Host-` prefix from the cookies, which a browser would otherwise refuse over plain `http` on `localhost`. The provider refuses it unless its redirect address is `http` on a loopback host, and the sessions have no address to check it against, so derive both from the same value, as here.
 
 For the SQLite store, add `data: { STORE_PATH: required(asText()) }` to the environment, make the start function `async`, and open the stores first, importing `openSqliteStores` from `@hyperfrontend/server/store/sqlite`. Set [`synchronous`](/docs/libraries/server/store/sqlite#api-SqliteOptions-prop-synchronous) to `'full'`, so that a revocation committed just before a power loss is not lost. Close the stores when the listener fails to start, and otherwise after it:
 
@@ -202,6 +202,8 @@ Send people to sign-in with a link, naming the path on this service to return to
 ```html
 <a href="/auth/sign-in?return_to=/reports">Sign in</a>
 ```
+
+If you build the sessions with [`sameSite`](/docs/libraries/server/identity#api-SessionsOptions-prop-sameSite) set to `'strict'`, the route honours `return_to` only when the browser's `Sec-Fetch-Site` header is `same-origin` or `none`, as it is for this link and for a typed address. A sign-in begun from a link on another site then ends on `/`.
 
 Sign them out with a form, since the route only accepts `POST`:
 

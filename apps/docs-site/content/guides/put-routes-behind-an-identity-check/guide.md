@@ -145,7 +145,7 @@ const admin = chain(
 )
 ```
 
-To restrict one route, pass the same pair to `guard` as `chain(callers.step, requireRole('admin'))`. [`requireScope`](/docs/libraries/server/identity#api-requireScope) works the same way for a credential that was issued narrowed to a scope.
+To restrict one route, pass the same pair to `guard` as `chain(callers.step, requireRole('admin'))`. [`requireScope`](/docs/libraries/server/identity#api-requireScope) works the same way for a credential that was issued narrowed to a scope. It narrows only a credential that carries scopes: one whose scopes are `null`, as a session's always are, passes every scope, so a route that must keep sessions out also needs a role or a check of [`principal.credential.kind`](/docs/libraries/server/identity#api-Credential-prop-kind).
 
 ## 7. List the steps with the probes and the browser grant ahead
 
