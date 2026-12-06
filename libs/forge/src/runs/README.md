@@ -2,7 +2,7 @@
 
 The state of a pipeline run as data: what a run is, its plan, how each leg, task and phase started and ended, and how the attempt ended. The entry holds the model, the contracts that write, read and show that state, and the documents of a run-state service with their checks, bounds and paths, so a writer, a reader and the service hold one definition.
 
-It implements nothing that talks to a service: no client is here, and no service. Nothing in the entry opens a connection, reads a clock or imports a Node.js built-in.
+It implements nothing that talks to a service: nothing in the entry opens a connection, reads a clock or imports a Node.js built-in. The client of a run-state service is the entry [`@hyperfrontend/forge/runs/client`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/client/).
 
 The words it uses: a **run** is one start of a pipeline, and each try of it is an **attempt**. A **leg** is the part of a run on one environment, a **task** is one target of one project, and a **phase** is a job of the run that is no leg.
 

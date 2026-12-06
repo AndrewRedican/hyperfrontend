@@ -30,16 +30,17 @@ flowchart LR
     Composition -->|"hands capabilities to"| Consumer
 ```
 
-The package has four entries, and none re-exports another:
+The package has five entries, and none re-exports another:
 
-| Entry                                                                     | Holds                                                                                                                                                                 | Imports of the package                                                                                    |
-| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| root                                                                      | The capability rule, the error every call rejects with, and the contract types of change requests, a CI host and releases                                             | None                                                                                                      |
-| [`/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/) | The model of a repository's address, the parser of a Git remote, the contract a host's address scheme meets, and addresses built from a caller's own formatters       | None                                                                                                      |
-| [`/hosts`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/)     | The address scheme of every host the package knows, and the functions that find a host by its name, read a repository from a remote or a page and write its addresses | [`/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/), and each host's address scheme |
-| [`/runs`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/)       | The run model, the contracts that write, read and show a run's state, and the documents of a run-state service with their checks, bounds and paths                    | None                                                                                                      |
+| Entry                                                                             | Holds                                                                                                                                                                 | Imports of the package                                                                                                          |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| root                                                                              | The capability rule, the error every call rejects with, and the contract types of change requests, a CI host and releases                                             | None                                                                                                                            |
+| [`/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/)         | The model of a repository's address, the parser of a Git remote, the contract a host's address scheme meets, and addresses built from a caller's own formatters       | None                                                                                                                            |
+| [`/hosts`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/)             | The address scheme of every host the package knows, and the functions that find a host by its name, read a repository from a remote or a page and write its addresses | [`/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/), and each host's address scheme                       |
+| [`/runs`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/)               | The run model, the contracts that write, read and show a run's state, and the documents of a run-state service with their checks, bounds and paths                    | None                                                                                                                            |
+| [`/runs/client`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/client/) | The client of a run-state service: the run contracts over its HTTP interface, on the global `fetch`                                                                   | [`/runs`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/), and the root entry for the error and the type of a CI host |
 
-Every entry runs wherever JavaScript does: none imports a Node.js built-in, opens a connection or reads a clock. Outside the package they depend on one package of the same workspace, a set of copies of the language's built-ins taken before any other code could replace them, and a published build carries those copies inside it.
+Every entry runs wherever JavaScript does: none imports a Node.js built-in, and none but the run-state client opens a connection or reads a clock. Outside the package they depend on one package of the same workspace, a set of copies of the language's built-ins taken before any other code could replace them, and a published build carries those copies inside it.
 
 ## Design Principles
 
@@ -123,35 +124,39 @@ Every member of [`WebAddresses`](https://www.hyperfrontend.dev/docs/libraries/fo
 
 ### 6. The tiers import in one direction
 
-| From                                                                      | May import                                                                                                                                                                                                                                                                         |
-| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/) | Nothing of the package                                                                                                                                                                                                                                                             |
-| root entry                                                                | Nothing of the package                                                                                                                                                                                                                                                             |
-| [`/runs`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/)       | Nothing of the package; a spec holds the one union it repeats equal to the root's                                                                                                                                                                                                  |
-| A host's address scheme                                                   | [`/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/)                                                                                                                                                                                                          |
-| [`/hosts`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/)     | [`/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/), and each host's address scheme. Nothing else of a host                                                                                                                                                  |
-| An adapter                                                                | The root entry, [`/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/), [`/runs`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/) and its own code. Never another host's, never [`/hosts`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/) |
+| From                                                                              | May import                                                                                                                                                                                                                                                                         |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/)         | Nothing of the package                                                                                                                                                                                                                                                             |
+| root entry                                                                        | Nothing of the package                                                                                                                                                                                                                                                             |
+| [`/runs`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/)               | Nothing of the package; a spec holds the one union it repeats equal to the root's                                                                                                                                                                                                  |
+| [`/runs/client`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/client/) | [`/runs`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/), and the root entry for the error and the type of a CI host                                                                                                                                                    |
+| A host's address scheme                                                           | [`/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/)                                                                                                                                                                                                          |
+| [`/hosts`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/)             | [`/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/), and each host's address scheme. Nothing else of a host                                                                                                                                                  |
+| An adapter                                                                        | The root entry, [`/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/), [`/runs`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/) and its own code. Never another host's, never [`/hosts`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/) |
 
 [`/hosts`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/) is the only entry that names a host, because it is the list of them. A consumer imports the contract tier anywhere and an adapter only at its composition root.
 
 ## Module Composition
 
-| Module                             | Responsibility                                                                                          |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Capability rule                    | The answer of a factory: present with a value, or absent with a reason                                  |
-| Error                              | The error a call rejects with, and the predicate that recognises one built by any copy of the package   |
-| Change requests, CI host, releases | The contract types of three capabilities, one module each                                               |
-| Address types                      | A revision, a repository's address, the addresses of its pages, and the contract of an address scheme   |
-| Remote parser                      | A Git remote taken apart without knowing its host, its web origin, and the home address it stands for   |
-| Custom addresses                   | Addresses from a caller's own formatters, for a host nobody knows                                       |
-| Address parts                      | What the schemes share: percent-encoding of a path, a query, a line fragment, reading an address back   |
-| Address schemes, one per host      | Which hostnames a host claims, how it reads a repository, and every address it writes                   |
-| Host registry                      | The known hosts, their schemes and hostnames, and the provider a hostname belongs to                    |
-| Host resolution                    | The repository a remote or a page names, and the addresses of a repository                              |
-| Manifest shorthand                 | The URL a manifest's repository shorthand stands for                                                    |
-| Run model and run contracts        | The documents of a run's state, and the contracts that write, read and show it                          |
-| Document check, rules and bounds   | The check of a written document: the shape of each kind, the rules they are built from, and every bound |
-| Names, paths and canonical JSON    | The shape of each name in a path, the path of each resource, and the text two documents are compared by |
+| Module                             | Responsibility                                                                                                         |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Capability rule                    | The answer of a factory: present with a value, or absent with a reason                                                 |
+| Error                              | The error a call rejects with, and the predicate that recognises one built by any copy of the package                  |
+| Change requests, CI host, releases | The contract types of three capabilities, one module each                                                              |
+| Address types                      | A revision, a repository's address, the addresses of its pages, and the contract of an address scheme                  |
+| Remote parser                      | A Git remote taken apart without knowing its host, its web origin, and the home address it stands for                  |
+| Custom addresses                   | Addresses from a caller's own formatters, for a host nobody knows                                                      |
+| Address parts                      | What the schemes share: percent-encoding of a path, a query, a line fragment, reading an address back                  |
+| Address schemes, one per host      | Which hostnames a host claims, how it reads a repository, and every address it writes                                  |
+| Host registry                      | The known hosts, their schemes and hostnames, and the provider a hostname belongs to                                   |
+| Host resolution                    | The repository a remote or a page names, and the addresses of a repository                                             |
+| Manifest shorthand                 | The URL a manifest's repository shorthand stands for                                                                   |
+| Run model and run contracts        | The documents of a run's state, and the contracts that write, read and show it                                         |
+| Document check, rules and bounds   | The check of a written document: the shape of each kind, the rules they are built from, and every bound                |
+| Names, paths and canonical JSON    | The shape of each name in a path, the path of each resource, and the text two documents are compared by                |
+| Run-state reads                    | Each read of the service, with a 404 answered as nothing there and every other failure as the one error                |
+| Run-state writer                   | A queue per attempt and per leg, task reports batched by size, the prerequisites kept, and the wait for what was given |
+| Write delivery and credential      | What the writer does with each answer, and the workload token asked afresh near its end                                |
 
 ## Data Flow
 
@@ -187,7 +192,7 @@ A hostname is resolved in three steps, and the order is fixed. A host the caller
 
 A remote's port is read for what it is. The port of an HTTP remote is part of the web origin. The port of an SSH remote is SSH's and says nothing about the web, so the web origin of an SSH remote is `https` on the default port unless the caller declared another.
 
-A run's state flows the other way: a writer builds a document, checks it with [`checkWire`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-checkWire), and sends it to the path [`runStatePaths`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-runStatePaths) answers. The service runs the same check, with the clock and the page prefix only it knows, before it stores anything. Two documents are the same content when [`canonicalJson`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-canonicalJson) writes the same text for both, which is what makes a write safe to send twice.
+A run's state flows the other way: a writer builds a document, checks it with [`checkWire`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-checkWire), and sends it to the path [`runStatePaths`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-runStatePaths) answers. The service runs the same check, with the clock and the page prefix only it knows, before it stores anything. Two documents are the same content when [`canonicalJson`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-canonicalJson) writes the same text for both, which is what makes a write safe to send twice. [`runStateClient`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/client/#api-runStateClient) is such a writer and reader over the service's HTTP interface: it sends a write again by the service's rule for each answer, and keeps a write that ends something until it is answered.
 
 ## Core Interfaces
 
