@@ -1,8 +1,7 @@
 import type { RepositoryPlatform } from '../models/platform'
 import type { RepositoryConfig } from '../models/repository-config'
-import { min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
-import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
-import { detectPlatformFromHostname } from '../models/platform'
+import { baseOf, parseRemote } from '@hyperfrontend/forge/address'
+import { hostOf, repositoryAt } from '@hyperfrontend/forge/hosts'
 import { createRepositoryConfig } from '../models/repository-config'
 
 /**
@@ -34,6 +33,7 @@ export interface ParsedRepository {
  * - `git+https://github.com/owner/repo.git`
  * - `git://github.com/owner/repo.git`
  * - `git@github.com:owner/repo.git` (SSH format)
+ * - `ssh://git@github.com/owner/repo.git`
  *
  * Handles self-hosted instances by detecting platform from hostname:
  * - `github.mycompany.com` → `github`
@@ -42,6 +42,11 @@ export interface ParsedRepository {
  * Handles Azure DevOps URL formats:
  * - `https://dev.azure.com/org/project/_git/repo`
  * - `https://org.visualstudio.com/project/_git/repo`
+ *
+ * A port is read for what it is. The port of an HTTP URL is part of the base URL. The port of an
+ * `ssh://` URL is SSH's own, so the base URL is `https` on the default port.
+ *
+ * A URL on a host no platform claims still parses, with the platform `unknown`.
  *
  * @param gitUrl - Git repository URL in any supported format
  * @returns Parsed repository info with platform and base URL, or null if parsing fails
@@ -64,213 +69,34 @@ export interface ParsedRepository {
  * parseRepositoryUrl('https://gitlab.mycompany.com/team/project')
  * // → { platform: 'gitlab', baseUrl: 'https://gitlab.mycompany.com/team/project' }
  * ```
+ *
+ * @example Ports, over HTTP and over SSH
+ * ```typescript
+ * parseRepositoryUrl('https://gitlab.mycompany.com:8443/team/project.git')
+ * // → { platform: 'gitlab', baseUrl: 'https://gitlab.mycompany.com:8443/team/project' }
+ *
+ * parseRepositoryUrl('ssh://git@gitlab.mycompany.com:2222/team/project.git')
+ * // → { platform: 'gitlab', baseUrl: 'https://gitlab.mycompany.com/team/project' }
+ * ```
  */
 export function parseRepositoryUrl(gitUrl: string): ParsedRepository | null {
   if (!gitUrl || typeof gitUrl !== 'string') {
     return null
   }
 
-  const trimmed = gitUrl.trim()
-  if (!trimmed) {
+  const remote = parseRemote(gitUrl)
+  if (remote === null) {
     return null
   }
 
-  const sshParsed = parseSshUrl(trimmed)
-  if (sshParsed) {
-    return sshParsed
+  const platform = hostOf(remote.hostname)
+  if (platform === null) {
+    return { platform: 'unknown', baseUrl: baseOf(remote) }
   }
 
-  const httpParsed = parseHttpUrl(trimmed)
-  if (httpParsed) {
-    return httpParsed
-  }
-
-  return null
-}
-
-/**
- * Parses an SSH-style git URL.
- *
- * @param url - URL to parse (e.g., "git@github.com:owner/repo.git")
- * @returns Parsed repository or null
- *
- * @internal
- */
-function parseSshUrl(url: string): ParsedRepository | null {
-  let remaining = url
-  if (remaining.startsWith('ssh://')) {
-    remaining = remaining.slice(6)
-  }
-
-  if (!remaining.startsWith('git@')) {
-    return null
-  }
-
-  remaining = remaining.slice(4)
-
-  const colonIndex = remaining.indexOf(':')
-  const slashIndex = remaining.indexOf('/')
-
-  let separatorIndex: number
-  if (colonIndex === -1 && slashIndex === -1) {
-    return null
-  } else if (colonIndex === -1) {
-    separatorIndex = slashIndex
-  } else if (slashIndex === -1) {
-    separatorIndex = colonIndex
-  } else {
-    separatorIndex = min(colonIndex, slashIndex)
-  }
-
-  const hostname = remaining.slice(0, separatorIndex)
-  const pathPart = normalizePathPart(remaining.slice(separatorIndex + 1))
-
-  if (!hostname || !pathPart) {
-    return null
-  }
-
-  const platform = detectPlatformFromHostname(hostname)
-
-  if (platform === 'azure-devops') {
-    const baseUrl = constructAzureDevOpsBaseUrl(hostname, pathPart)
-    if (baseUrl) {
-      return { platform, baseUrl }
-    }
-    return null
-  }
-
-  const baseUrl = `https://${hostname}/${pathPart}`
-  return { platform, baseUrl }
-}
-
-/**
- * Parses an HTTP(S)-style git URL.
- *
- * @param url - URL to parse
- * @returns Parsed repository or null
- *
- * @internal
- */
-function parseHttpUrl(url: string): ParsedRepository | null {
-  const normalized = url.replace(/^git\+/, '').replace(/^git:\/\//, 'https://')
-
-  let parsed: URL
-  try {
-    parsed = createURL(normalized)
-  } catch {
-    return null
-  }
-
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return null
-  }
-
-  const hostname = parsed.hostname.toLowerCase()
-  const platform = detectPlatformFromHostname(hostname)
-  const pathPart = normalizePathPart(parsed.pathname)
-
-  if (!pathPart) {
-    return null
-  }
-
-  if (platform === 'azure-devops') {
-    const baseUrl = constructAzureDevOpsBaseUrl(hostname, pathPart)
-    if (baseUrl) {
-      return { platform, baseUrl }
-    }
-    return null
-  }
-
-  const baseUrl = `${parsed.protocol}//${hostname}/${pathPart}`
-  return { platform, baseUrl }
-}
-
-/**
- * Normalizes a path part by removing leading slashes and .git suffix.
- *
- * @param path - Path to normalize
- * @returns Normalized path or null if empty
- *
- * @internal
- */
-function normalizePathPart(path: string): string | null {
-  let normalized = path.trim()
-
-  while (normalized.startsWith('/')) {
-    normalized = normalized.slice(1)
-  }
-
-  while (normalized.endsWith('/')) {
-    normalized = normalized.slice(0, -1)
-  }
-
-  if (normalized.endsWith('.git')) {
-    normalized = normalized.slice(0, -4)
-  }
-
-  if (!normalized) {
-    return null
-  }
-
-  return normalized
-}
-
-/**
- * Constructs the base URL for Azure DevOps repositories.
- *
- * Azure DevOps has special URL structures:
- * - Modern: `https://dev.azure.com/{org}/{project}/_git/{repo}`
- * - Legacy: `https://{org}.visualstudio.com/{project}/_git/{repo}`
- * - SSH: `git@ssh.dev.azure.com:v3/{org}/{project}/{repo}`
- *
- * @param hostname - Hostname from the URL
- * @param pathPart - Path portion after hostname
- * @returns Constructed base URL or null if invalid
- *
- * @internal
- */
-function constructAzureDevOpsBaseUrl(hostname: string, pathPart: string): string | null {
-  const pathParts = pathPart.split('/')
-
-  if (hostname === 'dev.azure.com' || hostname.endsWith('.azure.com')) {
-    if (pathParts.length >= 4) {
-      if (pathParts[0] === 'v3') {
-        const org = pathParts[1]
-        const project = pathParts[2]
-        const repo = pathParts[3]
-        if (org && project && repo) {
-          return `https://dev.azure.com/${org}/${project}/_git/${repo}`
-        }
-      }
-
-      const gitIndex = pathParts.indexOf('_git')
-      if (gitIndex >= 2 && pathParts[gitIndex + 1]) {
-        const org = pathParts.slice(0, gitIndex - 1).join('/')
-        const project = pathParts[gitIndex - 1]
-        const repo = pathParts[gitIndex + 1]
-        if (org && project && repo) {
-          return `https://dev.azure.com/${org}/${project}/_git/${repo}`
-        }
-      }
-    }
-    return null
-  }
-
-  if (hostname.endsWith('.visualstudio.com')) {
-    const org = hostname.replace('.visualstudio.com', '')
-    const gitIndex = pathParts.indexOf('_git')
-
-    if (gitIndex >= 1 && pathParts[gitIndex + 1]) {
-      const project = pathParts.slice(0, gitIndex).join('/')
-      const repo = pathParts[gitIndex + 1]
-      if (project && repo) {
-        return `https://dev.azure.com/${org}/${project}/_git/${repo}`
-      }
-    }
-    return null
-  }
-
-  return null
+  // why: a platform that claims the host and refuses the path, as Azure DevOps does without a repository, leaves the URL unparsed
+  const repository = repositoryAt(gitUrl)
+  return repository === null ? null : { platform, baseUrl: repository.base }
 }
 
 /**

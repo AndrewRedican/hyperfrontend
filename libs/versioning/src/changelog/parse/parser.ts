@@ -1,28 +1,13 @@
+import type { RepositoryAddress } from '@hyperfrontend/forge/address'
 import type { Changelog, ChangelogFormat, ChangelogHeader, ChangelogLink, ChangelogMetadata } from '../models/changelog'
 import type { ChangelogEntry, ChangelogItem, ChangelogSection } from '../models/entry'
 import type { Token } from './tokenizer'
-import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
+import { repositoryOfPage } from '@hyperfrontend/forge/hosts'
 import { createChangelogItem } from '../models/entry'
 import { getSectionType } from '../models/section'
 import { parseBreakingFromItem } from './breaking'
 import { parseVersionFromHeading, parseScopeFromItem, parseCommitRefs, parseIssueRefs } from './line'
 import { tokenize } from './tokenizer'
-
-/**
- * Validates that a URL is actually a GitHub URL by parsing it properly.
- * This prevents SSRF attacks where 'github.com' could appear in path/query.
- *
- * @param url - The URL string to validate
- * @returns True if the URL host is github.com or a subdomain
- */
-function isGitHubUrl(url: string): boolean {
-  try {
-    const parsed = createURL(url)
-    return parsed.host === 'github.com' || parsed.host.endsWith('.github.com')
-  } catch {
-    return false
-  }
-}
 
 /**
  * Internal state used during changelog parsing to track position and collect metadata.
@@ -34,8 +19,8 @@ interface ParserState {
   pos: number
   /** Parsing warnings encountered */
   warnings: string[]
-  /** Repository URL if detected */
-  repositoryUrl?: string
+  /** The repository a link of the header belongs to, once one names a repository on a known platform */
+  repository?: RepositoryAddress
 }
 
 /**
@@ -75,7 +60,7 @@ export function parseChangelog(content: string, source?: string): Changelog {
   const metadata: ChangelogMetadata = {
     format,
     isConventional: format === 'conventional',
-    repositoryUrl: state.repositoryUrl,
+    repositoryUrl: state.repository?.base,
     warnings: state.warnings,
   }
 
@@ -118,9 +103,8 @@ function parseHeader(state: ParserState): ChangelogHeader {
         description.push(`[${token.value}](${nextToken.value})`)
         links.push({ label: token.value, url: nextToken.value })
 
-        if (!state.repositoryUrl && isGitHubUrl(nextToken.value)) {
-          state.repositoryUrl = extractRepoUrl(nextToken.value)
-        }
+        // why: the link's host is read from the parsed URL, so a platform's name in a path or a query names no repository
+        state.repository ??= repositoryOfPage(nextToken.value) ?? undefined
 
         advance(state)
         advance(state)
@@ -303,8 +287,8 @@ function parseItem(state: ParserState): ChangelogItem | null {
   const text = token.value
   const marker = parseBreakingFromItem(text)
   const { scope, description } = parseScopeFromItem(marker.text)
-  const commits = parseCommitRefs(text, state.repositoryUrl)
-  const references = parseIssueRefs(text, state.repositoryUrl)
+  const commits = parseCommitRefs(text, state.repository?.base)
+  const references = parseIssueRefs(text, state.repository?.base)
 
   const breaking = marker.breaking || isBreakingItem(marker.text)
 
@@ -358,24 +342,6 @@ function detectFormat(header: ChangelogHeader, entries: ChangelogEntry[]): Chang
   }
 
   return 'unknown'
-}
-
-/**
- * Extracts repository URL from a GitHub URL.
- *
- * @param url - The URL to extract the repository from
- * @returns The repository URL or undefined if not found
- */
-function extractRepoUrl(url: string): string | undefined {
-  const githubIndex = url.indexOf('github.com/')
-  if (githubIndex !== -1) {
-    const afterGithub = url.slice(githubIndex + 11)
-    const parts = afterGithub.split('/')
-    if (parts.length >= 2) {
-      return `https://github.com/${parts[0]}/${parts[1]}`
-    }
-  }
-  return undefined
 }
 
 /**

@@ -1,6 +1,7 @@
 import type { CommitRef, IssueRef } from '../models/commit-ref'
 import { max } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { parseInt } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
+import { referenceUrlsAt } from './reference-urls'
 
 /**
  * Parsed version-line metadata extracted from a CHANGELOG section heading.
@@ -261,6 +262,9 @@ function extractLink(str: string): LinkExtraction | null {
  * Parses commit references from a line.
  * Examples: (abc1234), [abc1234], commit abc1234
  *
+ * A commit link is written the way the platform of the base URL writes it:
+ * `/commit/` on GitHub, `/-/commit/` on GitLab, `/commits/` on Bitbucket.
+ *
  * @param text - The text to parse for commit references
  * @param baseUrl - Optional base URL for constructing commit links
  * @returns An array of parsed CommitRef objects
@@ -272,6 +276,7 @@ function extractLink(str: string): LinkExtraction | null {
  * ```
  */
 export function parseCommitRefs(text: string, baseUrl?: string): CommitRef[] {
+  const urls = referenceUrlsAt(baseUrl)
   const refs: CommitRef[] = []
   let pos = 0
 
@@ -292,7 +297,7 @@ export function parseCommitRefs(text: string, baseUrl?: string): CommitRef[] {
         refs.push({
           hash,
           shortHash: hash.slice(0, 7),
-          url: baseUrl ? `${baseUrl}/commit/${hash}` : undefined,
+          url: urls.commit(hash),
         })
         pos++
         continue
@@ -309,6 +314,10 @@ export function parseCommitRefs(text: string, baseUrl?: string): CommitRef[] {
  * Parses issue/PR references from a line.
  * Examples: #123, GH-123, closes #123
  *
+ * A link is written the way the platform of the base URL writes it. Where issues and pull requests share
+ * one count, as on GitHub, both link to the issue page. Where each has its own count, as on GitLab, a
+ * reference worded as a pull request links to the merge request's page.
+ *
  * @param text - The text to parse for issue references
  * @param baseUrl - Optional base URL for constructing issue links
  * @returns An array of parsed IssueRef objects
@@ -320,6 +329,7 @@ export function parseCommitRefs(text: string, baseUrl?: string): CommitRef[] {
  * ```
  */
 export function parseIssueRefs(text: string, baseUrl?: string): IssueRef[] {
+  const urls = referenceUrlsAt(baseUrl)
   const refs: IssueRef[] = []
   let pos = 0
 
@@ -343,7 +353,7 @@ export function parseIssueRefs(text: string, baseUrl?: string): IssueRef[] {
         refs.push({
           number,
           type,
-          url: baseUrl ? `${baseUrl}/issues/${number}` : undefined,
+          url: urls.reference(number, type),
         })
         continue
       }

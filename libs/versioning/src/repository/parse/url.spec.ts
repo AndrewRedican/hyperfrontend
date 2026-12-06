@@ -231,7 +231,85 @@ describe('parseRepositoryUrl', () => {
     })
   })
 
+  describe('Forgejo URLs', () => {
+    it('parses a Codeberg https URL', () => {
+      expect(parseRepositoryUrl('https://codeberg.org/owner/repo.git')).toEqual({
+        platform: 'forgejo',
+        baseUrl: 'https://codeberg.org/owner/repo',
+      })
+    })
+
+    it('parses a Codeberg SSH URL', () => {
+      expect(parseRepositoryUrl('git@codeberg.org:owner/repo.git')).toEqual({
+        platform: 'forgejo',
+        baseUrl: 'https://codeberg.org/owner/repo',
+      })
+    })
+
+    it('detects a self-hosted instance by the word forgejo in its hostname', () => {
+      expect(parseRepositoryUrl('https://forgejo.mycompany.com/team/project')).toEqual({
+        platform: 'forgejo',
+        baseUrl: 'https://forgejo.mycompany.com/team/project',
+      })
+    })
+
+    it('reads the first two segments, since a repository there is always an owner and a name', () => {
+      expect(parseRepositoryUrl('https://codeberg.org/owner/repo/src/branch/main')).toEqual({
+        platform: 'forgejo',
+        baseUrl: 'https://codeberg.org/owner/repo',
+      })
+    })
+
+    it('returns null for a path too short to name a repository', () => {
+      expect(parseRepositoryUrl('https://codeberg.org/owner')).toBeNull()
+    })
+  })
+
+  describe('ports', () => {
+    it('keeps the port of an https URL in the base URL', () => {
+      expect(parseRepositoryUrl('https://gitlab.mycompany.com:8443/team/project.git')).toEqual({
+        platform: 'gitlab',
+        baseUrl: 'https://gitlab.mycompany.com:8443/team/project',
+      })
+    })
+
+    it('keeps the port of an http URL on a host no platform claims', () => {
+      expect(parseRepositoryUrl('http://git.company.com:8080/team/project.git')).toEqual({
+        platform: 'unknown',
+        baseUrl: 'http://git.company.com:8080/team/project',
+      })
+    })
+
+    it('leaves the port of an ssh:// URL out of the base URL, since it is the port of SSH', () => {
+      expect(parseRepositoryUrl('ssh://git@gitlab.mycompany.com:2222/team/project.git')).toEqual({
+        platform: 'gitlab',
+        baseUrl: 'https://gitlab.mycompany.com/team/project',
+      })
+    })
+
+    it('reads digits after the colon of the short SSH form as the first segment of the path', () => {
+      expect(parseRepositoryUrl('git@git.company.com:2222/team/project.git')).toEqual({
+        platform: 'unknown',
+        baseUrl: 'https://git.company.com/2222/team/project',
+      })
+    })
+
+    it('leaves the port of a git:// URL out of the base URL, since it is the port of the Git protocol', () => {
+      expect(parseRepositoryUrl('git://github.com:9418/owner/repo.git')).toEqual({
+        platform: 'github',
+        baseUrl: 'https://github.com/owner/repo',
+      })
+    })
+  })
+
   describe('edge cases', () => {
+    it('writes the hostname of an SSH URL in lower case, as it does for an https URL', () => {
+      expect(parseRepositoryUrl('git@GitHub.com:owner/repo.git')).toEqual({
+        platform: 'github',
+        baseUrl: 'https://github.com/owner/repo',
+      })
+    })
+
     it('returns null for empty string', () => {
       expect(parseRepositoryUrl('')).toBeNull()
     })
@@ -323,6 +401,14 @@ describe('createRepositoryConfigFromUrl', () => {
     expect(config).toEqual({
       platform: 'azure-devops',
       baseUrl: 'https://dev.azure.com/org/proj/_git/repo',
+      formatCompareUrl: undefined,
+    })
+  })
+
+  it('creates config for a Forgejo URL', () => {
+    expect(createRepositoryConfigFromUrl('https://codeberg.org/owner/repo.git')).toEqual({
+      platform: 'forgejo',
+      baseUrl: 'https://codeberg.org/owner/repo',
       formatCompareUrl: undefined,
     })
   })

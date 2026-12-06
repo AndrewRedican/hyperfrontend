@@ -1,5 +1,5 @@
 /**
- * Repository configuration with platform detection, URL parsing, and compare URL generation.
+ * Repository configuration with platform detection, URL parsing, and generation of compare, commit, issue and file URLs.
  *
  * @module @hyperfrontend/versioning/repository
  */
@@ -14,7 +14,7 @@ export type {
   RepositoryConfig,
 } from './models'
 export type { PackageJsonForRepository, PackageJsonRepository, ParsedRepository } from './parse'
-export type { CreateCompareUrlOptions } from './url'
+export type { CreateCompareUrlOptions, FileTarget, LineRange, Revision } from './url'
 export {
   createDisabledResolution,
   createExplicitResolution,
@@ -34,4 +34,4 @@ export {
   inferRepositoryFromPackageJsonObject,
   parseRepositoryUrl,
 } from './parse'
-export { createCompareUrl } from './url'
+export { createCommitUrl, createCompareUrl, createFileUrl, createIssueUrl } from './url'

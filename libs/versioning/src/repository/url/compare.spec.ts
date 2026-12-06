@@ -168,6 +168,56 @@ describe('createCompareUrl', () => {
     })
   })
 
+  describe('Forgejo', () => {
+    it('creates compare URL with three dots', () => {
+      const url = createCompareUrl({
+        repository: { platform: 'forgejo', baseUrl: 'https://codeberg.org/owner/repo' },
+        fromCommit: 'abc1234',
+        toCommit: 'def5678',
+      })
+
+      expect(url).toBe('https://codeberg.org/owner/repo/compare/abc1234...def5678')
+    })
+  })
+
+  describe('Forge', () => {
+    it('creates compare URL with three dots', () => {
+      const url = createCompareUrl({
+        repository: { platform: 'forge', baseUrl: 'https://forge.mycompany.com/owner/repo' },
+        fromCommit: 'abc1234',
+        toCommit: 'def5678',
+      })
+
+      expect(url).toBe('https://forge.mycompany.com/owner/repo/compare/abc1234...def5678')
+    })
+  })
+
+  describe('Characters a URL cannot hold', () => {
+    it.each([
+      ['github', 'https://github.com/owner/repo/compare/release%201...fix%231'],
+      ['gitlab', 'https://github.com/owner/repo/-/compare/release%201...fix%231'],
+      ['bitbucket', 'https://github.com/owner/repo/compare/fix%231..release%201'],
+    ] as const)('percent-encodes a space and a # on %s', (platform, expected) => {
+      const url = createCompareUrl({
+        repository: { platform, baseUrl: 'https://github.com/owner/repo' },
+        fromCommit: 'release 1',
+        toCommit: 'fix#1',
+      })
+
+      expect(url).toBe(expected)
+    })
+
+    it('keeps the base URL exactly as the configuration holds it', () => {
+      const url = createCompareUrl({
+        repository: { platform: 'github', baseUrl: 'https://github.mycompany.com:8443/prefix/owner/repo' },
+        fromCommit: 'abc1234',
+        toCommit: 'def5678',
+      })
+
+      expect(url).toBe('https://github.mycompany.com:8443/prefix/owner/repo/compare/abc1234...def5678')
+    })
+  })
+
   describe('Custom platform', () => {
     it('uses formatCompareUrl when provided', () => {
       const repository: RepositoryConfig = {

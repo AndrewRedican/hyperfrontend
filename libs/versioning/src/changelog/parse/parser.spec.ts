@@ -339,6 +339,56 @@ See [releases](https://github.com/owner/repo/releases).
       const changelog = parseChangelog(content)
       expect(changelog.metadata.repositoryUrl).toBe('https://github.com/owner/repo')
     })
+
+    it.each([
+      ['https://gitlab.com/group/subgroup/project/-/releases', 'https://gitlab.com/group/subgroup/project'],
+      ['https://bitbucket.org/owner/repo/commits/abc1234', 'https://bitbucket.org/owner/repo'],
+      ['https://dev.azure.com/org/project/_git/repo/commit/abc1234', 'https://dev.azure.com/org/project/_git/repo'],
+      ['https://codeberg.org/owner/repo/releases', 'https://codeberg.org/owner/repo'],
+      ['https://github.mycompany.com/team/project/releases', 'https://github.mycompany.com/team/project'],
+    ])('extracts the repository URL from a link to %s', (link, repositoryUrl) => {
+      expect(parseChangelog(`# Changelog\n\nSee [releases](${link}).\n\n## [1.0.0]\n`).metadata.repositoryUrl).toBe(repositoryUrl)
+    })
+
+    it.each([
+      'https://keepachangelog.com/en/1.1.0/',
+      'https://example.com/github.com/owner/repo',
+      'https://example.com/?next=https://github.com/owner/repo',
+      'https://github.com/owner',
+      'not a link',
+    ])('extracts no repository URL from a link to %s', (link) => {
+      expect(parseChangelog(`# Changelog\n\nSee [this](${link}).\n\n## [1.0.0]\n`).metadata.repositoryUrl).toBeUndefined()
+    })
+
+    it('takes the repository from the first link that names one', () => {
+      const content = `# Changelog
+
+Follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). See [releases](https://gitlab.com/group/project/-/releases) and [the mirror](https://github.com/owner/repo).
+
+## [1.0.0]
+`
+
+      expect(parseChangelog(content).metadata.repositoryUrl).toBe('https://gitlab.com/group/project')
+    })
+
+    it("links an item's commit and references in the shape of the repository's platform", () => {
+      const content = `# Changelog
+
+See [releases](https://gitlab.com/group/project/-/releases).
+
+## [1.0.0]
+
+### Features
+
+- add the thing (abc1234), closes #42, PR #123
+`
+
+      const item = parseChangelog(content).entries[0]?.sections[0]?.items[0]
+      expect({ commits: item?.commits.map((ref) => ref.url), references: item?.references.map((ref) => ref.url) }).toEqual({
+        commits: ['https://gitlab.com/group/project/-/commit/abc1234'],
+        references: ['https://gitlab.com/group/project/-/issues/42', 'https://gitlab.com/group/project/-/merge_requests/123'],
+      })
+    })
   })
 
   describe('real-world changelogs', () => {

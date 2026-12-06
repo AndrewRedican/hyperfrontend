@@ -1,6 +1,6 @@
 import type { RepositoryConfig } from '../models/repository-config'
+import { fromPackageShorthand } from '@hyperfrontend/forge/hosts'
 import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
-import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { createRepositoryConfigFromUrl, parseRepositoryUrl } from './url'
 
 /**
@@ -37,20 +37,6 @@ export interface PackageJsonForRepository {
    */
   readonly repository?: string | PackageJsonRepository
 }
-
-/**
- * Shorthand platform prefixes supported in package.json repository field.
- *
- * Format: `"platform:owner/repo"` or `"owner/repo"` (defaults to GitHub)
- *
- * @see https://docs.npmjs.com/cli/v9/configuring-npm/package-json#repository
- */
-const SHORTHAND_PLATFORMS: ReadonlyMap<string, string> = createMap([
-  ['github', 'https://github.com'],
-  ['gitlab', 'https://gitlab.com'],
-  ['bitbucket', 'https://bitbucket.org'],
-  ['gist', 'https://gist.github.com'],
-])
 
 /**
  * Infers repository configuration from package.json content.
@@ -134,81 +120,16 @@ export function inferRepositoryFromPackageJsonObject(packageJson: PackageJsonFor
 /**
  * Parses a repository string (shorthand or URL).
  *
+ * Shorthand is npm's: `github:owner/repo`, `gitlab:`, `bitbucket:` and `gist:` by their prefix,
+ * and a bare `owner/repo` as GitHub's.
+ *
  * @param repoString - Repository string from package.json
  * @returns RepositoryConfig or null
  *
  * @internal
  */
 function parseRepositoryString(repoString: string): RepositoryConfig | null {
-  const trimmed = repoString.trim()
-  if (!trimmed) {
-    return null
-  }
-
-  const colonIndex = trimmed.indexOf(':')
-  if (colonIndex > 0) {
-    const potentialPlatform = trimmed.slice(0, colonIndex)
-    if (isOnlyLetters(potentialPlatform)) {
-      const platform = potentialPlatform.toLowerCase()
-      const path = trimmed.slice(colonIndex + 1)
-
-      if (path) {
-        const baseUrl = SHORTHAND_PLATFORMS.get(platform)
-        if (baseUrl) {
-          const fullUrl = `${baseUrl}/${path}`
-          return createRepositoryConfigFromUrl(fullUrl)
-        }
-
-        return createRepositoryConfigFromUrl(trimmed)
-      }
-    }
-  }
-
-  if (!trimmed.includes('://') && !trimmed.startsWith('git@')) {
-    if (isBareShorthand(trimmed)) {
-      const fullUrl = `https://github.com/${trimmed}`
-      return createRepositoryConfigFromUrl(fullUrl)
-    }
-  }
-
-  return createRepositoryConfigFromUrl(trimmed)
-}
-
-/**
- * Checks if a string contains only ASCII letters (a-z, A-Z).
- *
- * @param str - String to check
- * @returns True if string contains only letters
- *
- * @internal
- */
-function isOnlyLetters(str: string): boolean {
-  for (let i = 0; i < str.length; i++) {
-    const char = str.charCodeAt(i)
-    const isLowercase = char >= 97 && char <= 122
-    const isUppercase = char >= 65 && char <= 90
-    if (!isLowercase && !isUppercase) {
-      return false
-    }
-  }
-  return str.length > 0
-}
-
-/**
- * Checks if a string is a bare shorthand format (owner/repo).
- * Must have exactly one forward slash with content on both sides.
- *
- * @param str - String to check
- * @returns True if string matches owner/repo format
- *
- * @internal
- */
-function isBareShorthand(str: string): boolean {
-  const slashIndex = str.indexOf('/')
-  if (slashIndex <= 0 || slashIndex === str.length - 1) {
-    return false
-  }
-  return str.indexOf('/', slashIndex + 1) === -1
+  return createRepositoryConfigFromUrl(fromPackageShorthand(repoString) ?? repoString)
 }
 
 /**
