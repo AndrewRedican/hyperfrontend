@@ -28,7 +28,7 @@ import { authorizationCode, authorizationUrl, newFlow, openFlowCookie, returnPat
 import { createHttpFetch } from './http-fetch'
 import { readIdToken } from './id-token'
 import { isIssuer, parseProviderUrl } from './issuer'
-import { isKeyRing } from './key-ring'
+import { keyRingProblems } from './key-ring'
 import { checkOptions, clockProblems, integerProblems, isName } from './options'
 import { isToken } from './principal'
 import { documentOptionProblems, resolveDocumentOptions } from './remote-document'
@@ -51,7 +51,7 @@ export interface IdentityProviderOptions {
   readonly redirectUri: string
   /** 1 to 16 scopes, `openid` among them; `['openid']` when omitted. */
   readonly scopes?: readonly string[]
-  /** The keys the flow cookie is sealed under. */
+  /** The keys the flow cookie is sealed under. A ring built by hand is held to what `asKeyRing()` reads: under every id a secret of its own of 32 to 64 bytes. */
   readonly keys: KeyRing
   /** The algorithms an id token may be signed with; both when omitted. */
   readonly algorithms?: readonly TokenAlgorithm[]
@@ -161,7 +161,7 @@ function clientProblems(given: Readonly<Record<string, unknown>>): string[] {
       : [
           `"scopes" must be an array of 1 to ${MOST_SCOPES} scopes of 1 to ${LONGEST_SCOPE} visible ASCII characters, "openid" among them.`,
         ]),
-    ...(isKeyRing(keys) ? [] : ['"keys" must be a key ring, as asKeyRing() reads one.']),
+    ...keyRingProblems('keys', keys),
     ...(algorithms === undefined || listed ? [] : ['"algorithms" must be a non-empty array of "RS256" and "ES256".']),
     ...(given['cookieName'] === undefined || isName(given['cookieName']) ? [] : [`"cookieName" ${NAME_RULE}`]),
   ]

@@ -3,12 +3,12 @@ import type { CookieShape } from './cookies'
 import type { IdentityStore, KeyRing, SameSite } from './types'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { cookieName } from './cookies'
-import { isKeyRing } from './key-ring'
+import { keyRingProblems } from './key-ring'
 import { checkOptions, clockProblems, integerProblems, isIntegerBetween, isName } from './options'
 
 /** What cookie sessions are built with. */
 export interface SessionsOptions {
-  /** The keys cookies are sealed under. The first is the one new cookies use. The ring is this service's alone. */
+  /** The keys cookies are sealed under. The first is the one new cookies use. The ring is this service's alone. A ring built by hand is held to what `asKeyRing()` reads: under every id a secret of its own of 32 to 64 bytes. */
   readonly keys: KeyRing
   /** The cookie's name without its prefix: `[a-z][a-z0-9-]{0,31}`, `session` when omitted. */
   readonly name?: string
@@ -120,7 +120,7 @@ function sessionsProblems(given: Readonly<Record<string, unknown>>, clock: Servi
   const { keys, name, protection, sameSite, insecure, store, storePrefix } = given
   const { idleMs = DEFAULT_IDLE, absoluteMs = DEFAULT_ABSOLUTE, rotateAfterMs = DEFAULT_ROTATE_AFTER } = given
   return [
-    ...(isKeyRing(keys) ? [] : ['"keys" must be a key ring, as asKeyRing() reads one.']),
+    ...keyRingProblems('keys', keys),
     ...(name === undefined || isName(name)
       ? []
       : ['"name" must be a lower-case letter, then at most 31 lower-case letters, digits or hyphens.']),

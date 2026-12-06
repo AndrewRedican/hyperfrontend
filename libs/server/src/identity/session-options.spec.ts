@@ -7,7 +7,7 @@ import { ringOf } from './__test-utils__/rings'
 import { resolveSessionsOptions } from './session-options'
 
 const KEYS = ringOf('k1')
-const NO_RING = '"keys" must be a key ring, as asKeyRing() reads one.'
+const NO_RING = '"keys" must be a key ring, as asKeyRing() reads one: one to four ids, each with a secret of its own of 32 to 64 bytes.'
 const NO_NAME = '"name" must be a lower-case letter, then at most 31 lower-case letters, digits or hyphens.'
 const NO_PROTECTION = '"protection" must be "encrypted" or "signed".'
 const NO_SAME_SITE = '"sameSite" must be "lax" or "strict".'

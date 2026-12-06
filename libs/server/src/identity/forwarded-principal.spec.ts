@@ -28,7 +28,7 @@ interface Bench {
 
 const RING = ringOf('k2', 'k1')
 const UNAVAILABLE = { status: 503, code: 'identity-unavailable' }
-const NO_RING = '"keys" must be a key ring, as asKeyRing() reads one.'
+const NO_RING = '"keys" must be a key ring, as asKeyRing() reads one: one to four ids, each with a secret of its own of 32 to 64 bytes.'
 const NO_AUDIENCE = '"audience" must be 1 to 63 characters of a-z, 0-9, "." and "-", the first a letter or a digit.'
 const NO_PREFIX = '"storePrefix" must be a lower-case letter, then at most 31 lower-case letters, digits or hyphens.'
 

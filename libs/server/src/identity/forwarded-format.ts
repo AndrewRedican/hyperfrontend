@@ -10,7 +10,7 @@ import { createUint8Array } from '@hyperfrontend/immutable-api-utils/built-in-co
 import { canonicalTarget } from '../service/request-target'
 import { isRandomId, mac, macKey, macVerifies } from './crypto'
 import { fromBase64Url, hasExactly, readJsonObject, toBase64Url, utf8Bytes } from './encoding'
-import { isKeyRing } from './key-ring'
+import { keyRingProblems } from './key-ring'
 import { isKeyId } from './options'
 import { checkPrincipal } from './principal'
 
@@ -158,7 +158,7 @@ export function isAudience(value: unknown): value is string {
  */
 export function sharedOptionProblems(keys: unknown, audience: unknown): string[] {
   return [
-    ...(isKeyRing(keys) ? [] : ['"keys" must be a key ring, as asKeyRing() reads one.']),
+    ...keyRingProblems('keys', keys),
     ...(isAudience(audience) ? [] : ['"audience" must be 1 to 63 characters of a-z, 0-9, "." and "-", the first a letter or a digit.']),
   ]
 }
