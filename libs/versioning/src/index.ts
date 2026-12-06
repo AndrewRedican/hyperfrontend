@@ -110,6 +110,8 @@ export type {
   CompareUrlFormatter,
   CreateCompareUrlOptions,
   CreateRepositoryConfigOptions,
+  DeclaredHost,
+  DeclaredHosts,
   FileTarget,
   KnownPlatform,
   LineRange,

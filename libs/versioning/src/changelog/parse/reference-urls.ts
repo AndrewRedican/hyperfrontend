@@ -1,3 +1,4 @@
+import type { DeclaredHosts } from '@hyperfrontend/forge/hosts'
 import type { IssueRef } from '../models/commit-ref'
 import { parseRepositoryUrl } from '../../repository/parse/url'
 import { addressesFor } from '../../repository/url/addresses'
@@ -33,9 +34,10 @@ const NO_URLS: ReferenceUrls = { commit: () => undefined, reference: () => undef
  * The platform is read from the base URL's hostname and writes its own shapes: a commit is `/commit/` on GitHub,
  * `/-/commit/` on GitLab and `/commits/` on Bitbucket. Where a platform counts issues and pull requests together, as GitHub does,
  * both link to the issue page; where it counts them apart, as GitLab does, a pull request links to its own page.
- * A base URL on a host no platform claims gets GitHub's shapes.
+ * A base URL on a host no platform claims and nobody declared gets GitHub's shapes.
  *
  * @param baseUrl - The repository's base URL, or nothing for a changelog that names no repository
+ * @param hosts - Hosts the caller knows, by hostname in lower case, which a name alone would not reveal
  * @returns The two link writers for that repository
  *
  * @example Linking the same references on two platforms
@@ -49,12 +51,12 @@ const NO_URLS: ReferenceUrls = { commit: () => undefined, reference: () => undef
  * onGitLab.reference(42, 'pull-request') // => 'https://gitlab.com/group/project/-/merge_requests/42'
  * ```
  */
-export function referenceUrlsAt(baseUrl: string | undefined): ReferenceUrls {
+export function referenceUrlsAt(baseUrl: string | undefined, hosts?: DeclaredHosts): ReferenceUrls {
   if (!baseUrl) {
     return NO_URLS
   }
 
-  const addresses = addressesFor({ platform: parseRepositoryUrl(baseUrl)?.platform ?? 'unknown', baseUrl })
+  const addresses = addressesFor({ platform: parseRepositoryUrl(baseUrl, hosts)?.platform ?? 'unknown', baseUrl })
   if (addresses === null) {
     // why: a base URL on a host no platform claims keeps the shapes these links have always had
     return { commit: (hash) => `${baseUrl}/commit/${hash}`, reference: (number) => `${baseUrl}/issues/${number}` }

@@ -1,3 +1,4 @@
+import type { DeclaredHosts } from '@hyperfrontend/forge/hosts'
 import type { RepositoryPlatform } from '../models/platform'
 import type { RepositoryConfig } from '../models/repository-config'
 import { baseOf, parseRemote } from '@hyperfrontend/forge/address'
@@ -46,9 +47,11 @@ export interface ParsedRepository {
  * A port is read for what it is. The port of an HTTP URL is part of the base URL. The port of an
  * `ssh://` URL is SSH's own, so the base URL is `https` on the default port.
  *
- * A URL on a host no platform claims still parses, with the platform `unknown`.
+ * A host whose name says nothing, such as a Forge instance or a Forgejo on a neutral hostname, is known when it is declared.
+ * A URL on a host no platform claims and nobody declared still parses, with the platform `unknown`.
  *
  * @param gitUrl - Git repository URL in any supported format
+ * @param hosts - Hosts the caller knows, by hostname in lower case, which a name alone would not reveal
  * @returns Parsed repository info with platform and base URL, or null if parsing fails
  *
  * @example Parsing various git URL formats
@@ -78,8 +81,19 @@ export interface ParsedRepository {
  * parseRepositoryUrl('ssh://git@gitlab.mycompany.com:2222/team/project.git')
  * // → { platform: 'gitlab', baseUrl: 'https://gitlab.mycompany.com/team/project' }
  * ```
+ *
+ * @example A Forge instance, which only a declaration names, with its web origin
+ * ```typescript
+ * const hosts = { 'git.example.com': { kind: 'forge', origin: 'http://git.example.com:8080' } } as const
+ *
+ * parseRepositoryUrl('git@git.example.com:team/project.git', hosts)
+ * // → { platform: 'forge', baseUrl: 'http://git.example.com:8080/team/project' }
+ *
+ * parseRepositoryUrl('git@git.example.com:team/project.git')
+ * // → { platform: 'unknown', baseUrl: 'https://git.example.com/team/project' }
+ * ```
  */
-export function parseRepositoryUrl(gitUrl: string): ParsedRepository | null {
+export function parseRepositoryUrl(gitUrl: string, hosts?: DeclaredHosts): ParsedRepository | null {
   if (!gitUrl || typeof gitUrl !== 'string') {
     return null
   }
@@ -89,13 +103,13 @@ export function parseRepositoryUrl(gitUrl: string): ParsedRepository | null {
     return null
   }
 
-  const platform = hostOf(remote.hostname)
+  const platform = hostOf(remote.hostname, hosts)
   if (platform === null) {
     return { platform: 'unknown', baseUrl: baseOf(remote) }
   }
 
   // why: a platform that claims the host and refuses the path, as Azure DevOps does without a repository, leaves the URL unparsed
-  const repository = repositoryAt(gitUrl)
+  const repository = repositoryAt(gitUrl, hosts)
   return repository === null ? null : { platform, baseUrl: repository.base }
 }
 
@@ -106,6 +120,7 @@ export function parseRepositoryUrl(gitUrl: string): ParsedRepository | null {
  * `createRepositoryConfig` to produce a ready-to-use configuration.
  *
  * @param gitUrl - Git repository URL in any supported format
+ * @param hosts - Hosts the caller knows, by hostname in lower case, which a name alone would not reveal
  * @returns RepositoryConfig or null if URL cannot be parsed
  *
  * @example Creating config from git URLs
@@ -116,9 +131,18 @@ export function parseRepositoryUrl(gitUrl: string): ParsedRepository | null {
  * const config = createRepositoryConfigFromUrl('git@gitlab.com:group/project.git')
  * // → { platform: 'gitlab', baseUrl: 'https://gitlab.com/group/project' }
  * ```
+ *
+ * @example A self-managed Forgejo whose hostname does not carry the word
+ * ```typescript
+ * createRepositoryConfigFromUrl('https://code.example.com/team/project.git', { 'code.example.com': { kind: 'forgejo' } })
+ * // → { platform: 'forgejo', baseUrl: 'https://code.example.com/team/project' }
+ *
+ * createRepositoryConfigFromUrl('https://code.example.com/team/project.git')
+ * // → null
+ * ```
  */
-export function createRepositoryConfigFromUrl(gitUrl: string): RepositoryConfig | null {
-  const parsed = parseRepositoryUrl(gitUrl)
+export function createRepositoryConfigFromUrl(gitUrl: string, hosts?: DeclaredHosts): RepositoryConfig | null {
+  const parsed = parseRepositoryUrl(gitUrl, hosts)
 
   if (!parsed) {
     return null

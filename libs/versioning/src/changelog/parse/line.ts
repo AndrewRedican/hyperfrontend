@@ -1,3 +1,4 @@
+import type { DeclaredHosts } from '@hyperfrontend/forge/hosts'
 import type { CommitRef, IssueRef } from '../models/commit-ref'
 import { max } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { parseInt } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
@@ -267,6 +268,7 @@ function extractLink(str: string): LinkExtraction | null {
  *
  * @param text - The text to parse for commit references
  * @param baseUrl - Optional base URL for constructing commit links
+ * @param hosts - Hosts the caller knows, by hostname in lower case, which a name alone would not reveal
  * @returns An array of parsed CommitRef objects
  *
  * @example Parsing commit references from text
@@ -274,9 +276,15 @@ function extractLink(str: string): LinkExtraction | null {
  * parseCommitRefs('Fixed bug (abc1234)', 'https://github.com/org/repo')
  * // => [{ hash: 'abc1234', shortHash: 'abc1234', url: 'https://github.com/org/repo/commit/abc1234' }]
  * ```
+ *
+ * @example Linking commits on a Forge instance, which only a declaration names
+ * ```typescript
+ * parseCommitRefs('Fixed bug (abc1234)', 'https://git.example.com/org/repo', { 'git.example.com': { kind: 'forge' } })
+ * // => [{ hash: 'abc1234', shortHash: 'abc1234', url: 'https://git.example.com/org/repo/commit/abc1234' }]
+ * ```
  */
-export function parseCommitRefs(text: string, baseUrl?: string): CommitRef[] {
-  const urls = referenceUrlsAt(baseUrl)
+export function parseCommitRefs(text: string, baseUrl?: string, hosts?: DeclaredHosts): CommitRef[] {
+  const urls = referenceUrlsAt(baseUrl, hosts)
   const refs: CommitRef[] = []
   let pos = 0
 
@@ -320,6 +328,7 @@ export function parseCommitRefs(text: string, baseUrl?: string): CommitRef[] {
  *
  * @param text - The text to parse for issue references
  * @param baseUrl - Optional base URL for constructing issue links
+ * @param hosts - Hosts the caller knows, by hostname in lower case, which a name alone would not reveal
  * @returns An array of parsed IssueRef objects
  *
  * @example Parsing issue references from text
@@ -327,9 +336,15 @@ export function parseCommitRefs(text: string, baseUrl?: string): CommitRef[] {
  * parseIssueRefs('Closes #42 and PR #123', 'https://github.com/org/repo')
  * // => [{ number: 42, type: 'issue', url: '...' }, { number: 123, type: 'pull-request', url: '...' }]
  * ```
+ *
+ * @example A Forge instance has no issues, so a declared one links none
+ * ```typescript
+ * parseIssueRefs('Closes #42', 'https://git.example.com/org/repo', { 'git.example.com': { kind: 'forge' } })
+ * // => [{ number: 42, type: 'issue', url: undefined }]
+ * ```
  */
-export function parseIssueRefs(text: string, baseUrl?: string): IssueRef[] {
-  const urls = referenceUrlsAt(baseUrl)
+export function parseIssueRefs(text: string, baseUrl?: string, hosts?: DeclaredHosts): IssueRef[] {
+  const urls = referenceUrlsAt(baseUrl, hosts)
   const refs: IssueRef[] = []
   let pos = 0
 

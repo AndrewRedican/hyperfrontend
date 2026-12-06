@@ -1,3 +1,4 @@
+import type { DeclaredHosts } from '@hyperfrontend/forge/hosts'
 import type { RepositoryConfig } from '../models/repository-config'
 import { fromPackageShorthand } from '@hyperfrontend/forge/hosts'
 import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
@@ -48,6 +49,7 @@ export interface PackageJsonForRepository {
  * - Object with URL: `{ "type": "git", "url": "https://..." }`
  *
  * @param packageJsonContent - Raw JSON string content of package.json
+ * @param hosts - Hosts the caller knows, by hostname in lower case, which a name alone would not reveal
  * @returns RepositoryConfig or null if repository cannot be inferred
  *
  * @example Inferring repository from package.json content
@@ -68,8 +70,19 @@ export interface PackageJsonForRepository {
  * inferRepositoryFromPackageJson('{"repository": "owner/repo"}')
  * // → { platform: 'github', baseUrl: 'https://github.com/owner/repo' }
  * ```
+ *
+ * @example A Forge instance, known only when declared
+ * ```typescript
+ * const manifest = '{"repository": "https://git.example.com/team/project.git"}'
+ *
+ * inferRepositoryFromPackageJson(manifest, { 'git.example.com': { kind: 'forge' } })
+ * // → { platform: 'forge', baseUrl: 'https://git.example.com/team/project' }
+ *
+ * inferRepositoryFromPackageJson(manifest)
+ * // → null
+ * ```
  */
-export function inferRepositoryFromPackageJson(packageJsonContent: string): RepositoryConfig | null {
+export function inferRepositoryFromPackageJson(packageJsonContent: string, hosts?: DeclaredHosts): RepositoryConfig | null {
   if (!packageJsonContent || typeof packageJsonContent !== 'string') {
     return null
   }
@@ -81,7 +94,7 @@ export function inferRepositoryFromPackageJson(packageJsonContent: string): Repo
     return null
   }
 
-  return inferRepositoryFromPackageJsonObject(packageJson)
+  return inferRepositoryFromPackageJsonObject(packageJson, hosts)
 }
 
 /**
@@ -90,6 +103,7 @@ export function inferRepositoryFromPackageJson(packageJsonContent: string): Repo
  * This is useful when you already have the parsed object.
  *
  * @param packageJson - Parsed package.json object
+ * @param hosts - Hosts the caller knows, by hostname in lower case, which a name alone would not reveal
  * @returns RepositoryConfig or null if repository cannot be inferred
  *
  * @example Inferring repository from parsed object
@@ -98,8 +112,19 @@ export function inferRepositoryFromPackageJson(packageJsonContent: string): Repo
  * inferRepositoryFromPackageJsonObject(pkg)
  * // → { platform: 'github', baseUrl: 'https://github.com/owner/repo' }
  * ```
+ *
+ * @example A self-managed Forgejo on a hostname that does not carry the word
+ * ```typescript
+ * const pkg = { repository: { type: 'git', url: 'git@code.example.com:team/project.git' } }
+ *
+ * inferRepositoryFromPackageJsonObject(pkg, { 'code.example.com': { kind: 'forgejo' } })
+ * // → { platform: 'forgejo', baseUrl: 'https://code.example.com/team/project' }
+ * ```
  */
-export function inferRepositoryFromPackageJsonObject(packageJson: PackageJsonForRepository): RepositoryConfig | null {
+export function inferRepositoryFromPackageJsonObject(
+  packageJson: PackageJsonForRepository,
+  hosts?: DeclaredHosts
+): RepositoryConfig | null {
   const { repository } = packageJson
 
   if (!repository) {
@@ -107,11 +132,11 @@ export function inferRepositoryFromPackageJsonObject(packageJson: PackageJsonFor
   }
 
   if (typeof repository === 'string') {
-    return parseRepositoryString(repository)
+    return parseRepositoryString(repository, hosts)
   }
 
   if (typeof repository === 'object' && repository.url) {
-    return createRepositoryConfigFromUrl(repository.url)
+    return createRepositoryConfigFromUrl(repository.url, hosts)
   }
 
   return null
@@ -124,12 +149,13 @@ export function inferRepositoryFromPackageJsonObject(packageJson: PackageJsonFor
  * and a bare `owner/repo` as GitHub's.
  *
  * @param repoString - Repository string from package.json
+ * @param hosts - Hosts the caller knows, by hostname in lower case, which a name alone would not reveal
  * @returns RepositoryConfig or null
  *
  * @internal
  */
-function parseRepositoryString(repoString: string): RepositoryConfig | null {
-  return createRepositoryConfigFromUrl(fromPackageShorthand(repoString) ?? repoString)
+function parseRepositoryString(repoString: string, hosts: DeclaredHosts | undefined): RepositoryConfig | null {
+  return createRepositoryConfigFromUrl(fromPackageShorthand(repoString) ?? repoString, hosts)
 }
 
 /**
@@ -139,6 +165,7 @@ function parseRepositoryString(repoString: string): RepositoryConfig | null {
  * without creating a RepositoryConfig. Useful when you need the raw URL.
  *
  * @param packageJsonContent - Raw JSON string content of package.json
+ * @param hosts - Hosts the caller knows, by hostname in lower case, which a name alone would not reveal
  * @returns Repository URL string or null if not found
  *
  * @example Extracting raw repository URL
@@ -149,8 +176,14 @@ function parseRepositoryString(repoString: string): RepositoryConfig | null {
  * extractRepositoryUrl('{"repository": "github:owner/repo"}')
  * // → null (shorthand is not a URL)
  * ```
+ *
+ * @example A URL on a declared host
+ * ```typescript
+ * extractRepositoryUrl('{"repository": "git@code.example.com:team/project.git"}', { 'code.example.com': { kind: 'forgejo' } })
+ * // → 'https://code.example.com/team/project'
+ * ```
  */
-export function extractRepositoryUrl(packageJsonContent: string): string | null {
+export function extractRepositoryUrl(packageJsonContent: string, hosts?: DeclaredHosts): string | null {
   if (!packageJsonContent || typeof packageJsonContent !== 'string') {
     return null
   }
@@ -170,15 +203,15 @@ export function extractRepositoryUrl(packageJsonContent: string): string | null 
 
   if (typeof repository === 'string') {
     if (repository.includes('://') || repository.startsWith('git@')) {
-      const parsed = parseRepositoryUrl(repository)
+      const parsed = parseRepositoryUrl(repository, hosts)
       return parsed && parsed.platform !== 'unknown' ? parsed.baseUrl : null
     }
-    const config = parseRepositoryString(repository)
+    const config = parseRepositoryString(repository, hosts)
     return config ? config.baseUrl : null
   }
 
   if (typeof repository === 'object' && repository.url) {
-    const parsed = parseRepositoryUrl(repository.url)
+    const parsed = parseRepositoryUrl(repository.url, hosts)
     return parsed && parsed.platform !== 'unknown' ? parsed.baseUrl : null
   }
 

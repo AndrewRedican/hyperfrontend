@@ -3,6 +3,7 @@
  *
  * @module @hyperfrontend/versioning/repository/models
  */
+export type { DeclaredHost, DeclaredHosts } from '@hyperfrontend/forge/hosts'
 export type { KnownPlatform, RepositoryPlatform } from './platform'
 export type { CompareUrlFormatter, RepositoryConfig, CreateRepositoryConfigOptions } from './repository-config'
 export type { RepositoryResolutionMode, RepositoryInferenceSource, RepositoryResolution } from './resolution'

@@ -65,7 +65,9 @@ The other pages are written by [`createCommitUrl`](https://www.hyperfrontend.dev
 
 ### How a Platform Is Recognised
 
-A URL's platform is read from its hostname. The hostnames in [`PLATFORM_HOSTNAMES`](https://www.hyperfrontend.dev/docs/libraries/versioning/repository/#api-PLATFORM_HOSTNAMES) are known outright: those of GitHub, GitLab, Bitbucket, Azure DevOps and Codeberg. A self-hosted instance is recognised by the platform's word in its hostname: a hostname with gitlab in it is GitLab, and one with forgejo, gitea or codeberg in it is Forgejo. A Forge instance has no hostname of its own, so only an explicit configuration names it.
+A URL's platform is read from its hostname. The hostnames in [`PLATFORM_HOSTNAMES`](https://www.hyperfrontend.dev/docs/libraries/versioning/repository/#api-PLATFORM_HOSTNAMES) are known outright: those of GitHub, GitLab, Bitbucket, Azure DevOps and Codeberg. A self-hosted instance is recognised by the platform's word in its hostname: a hostname with gitlab in it is GitLab, and one with forgejo, gitea or codeberg in it is Forgejo. A Forge instance has no hostname of its own, so only an explicit configuration or a declared host names it.
+
+A host whose name says nothing, such as a Forge instance or a Forgejo on a neutral hostname, is declared by its hostname in lower case: a [`DeclaredHosts`](https://www.hyperfrontend.dev/docs/libraries/versioning/repository/#api-DeclaredHosts) record gives each its platform, and its web origin where that is not `https` on the default port. The parse and inference functions take it as their last argument, and the flow takes it as the [`hosts`](https://www.hyperfrontend.dev/docs/libraries/versioning/repository/#api-RepositoryResolution-prop-hosts) of an inferred resolution.
 
 A URL on any other host still parses, with the platform `unknown`, which has no built-in URLs. Give such a repository a [`custom`](https://www.hyperfrontend.dev/docs/libraries/versioning/repository/#api-RepositoryPlatform) configuration with a [`formatCompareUrl`](https://www.hyperfrontend.dev/docs/libraries/versioning/repository/models/#api-RepositoryConfig) function.
 
@@ -95,6 +97,10 @@ parseRepositoryUrl('https://gitlab.com/group/subgroup/project')
 // A host no platform claims
 parseRepositoryUrl('https://git.mycompany.com/team/project')
 // → { platform: 'unknown', baseUrl: 'https://git.mycompany.com/team/project' }
+
+// The same host, declared as a Forgejo instance
+parseRepositoryUrl('https://git.mycompany.com/team/project', { 'git.mycompany.com': { kind: 'forgejo' } })
+// → { platform: 'forgejo', baseUrl: 'https://git.mycompany.com/team/project' }
 ```
 
 ### Generate Compare URL
@@ -174,8 +180,16 @@ const flow2 = createVersionFlow('conventional', {
   },
 })
 
-// Disable compare URLs
+// Auto-detect on a Forge instance, which only a declaration names
 const flow3 = createVersionFlow('conventional', {
+  repository: {
+    mode: 'inferred',
+    hosts: { 'git.mycompany.com': { kind: 'forge' } },
+  },
+})
+
+// Disable compare URLs
+const flow4 = createVersionFlow('conventional', {
   repository: 'disabled',
 })
 ```

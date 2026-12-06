@@ -1,4 +1,5 @@
 import type { RepositoryAddress } from '@hyperfrontend/forge/address'
+import type { DeclaredHosts } from '@hyperfrontend/forge/hosts'
 import type { Changelog, ChangelogFormat, ChangelogHeader, ChangelogLink, ChangelogMetadata } from '../models/changelog'
 import type { ChangelogEntry, ChangelogItem, ChangelogSection } from '../models/entry'
 import type { Token } from './tokenizer'
@@ -21,6 +22,8 @@ interface ParserState {
   warnings: string[]
   /** The repository a link of the header belongs to, once one names a repository on a known platform */
   repository?: RepositoryAddress
+  /** Hosts the caller declared, which a name alone would not reveal */
+  hosts?: DeclaredHosts
 }
 
 /**
@@ -28,6 +31,7 @@ interface ParserState {
  *
  * @param content - The markdown content to parse
  * @param source - Optional source file path
+ * @param hosts - Hosts the caller knows, by hostname in lower case, which a name alone would not reveal
  * @returns Parsed Changelog object
  *
  * @example Parsing a changelog markdown string
@@ -42,13 +46,29 @@ interface ParserState {
  * const changelog = parseChangelog(markdown, 'CHANGELOG.md')
  * // => { header: { title: '# Changelog', ... }, entries: [{ version: '1.0.0', ... }] }
  * ```
+ *
+ * @example Reading the repository from a header link on a declared host
+ * ```typescript
+ * const markdown = `# Changelog
+ *
+ * [Repository](https://code.example.com/team/app)
+ *
+ * ## [1.0.0] - 2024-01-15
+ *
+ * ### Fixed
+ * - Close the socket (abc1234)`
+ *
+ * parseChangelog(markdown, 'CHANGELOG.md', { 'code.example.com': { kind: 'forgejo' } }).metadata.repositoryUrl
+ * // => 'https://code.example.com/team/app'
+ * ```
  */
-export function parseChangelog(content: string, source?: string): Changelog {
+export function parseChangelog(content: string, source?: string, hosts?: DeclaredHosts): Changelog {
   const tokens = tokenize(content)
   const state: ParserState = {
     tokens,
     pos: 0,
     warnings: [],
+    hosts,
   }
 
   const header = parseHeader(state)
@@ -104,7 +124,7 @@ function parseHeader(state: ParserState): ChangelogHeader {
         links.push({ label: token.value, url: nextToken.value })
 
         // why: the link's host is read from the parsed URL, so a platform's name in a path or a query names no repository
-        state.repository ??= repositoryOfPage(nextToken.value) ?? undefined
+        state.repository ??= repositoryOfPage(nextToken.value, state.hosts) ?? undefined
 
         advance(state)
         advance(state)
@@ -287,8 +307,8 @@ function parseItem(state: ParserState): ChangelogItem | null {
   const text = token.value
   const marker = parseBreakingFromItem(text)
   const { scope, description } = parseScopeFromItem(marker.text)
-  const commits = parseCommitRefs(text, state.repository?.base)
-  const references = parseIssueRefs(text, state.repository?.base)
+  const commits = parseCommitRefs(text, state.repository?.base, state.hosts)
+  const references = parseIssueRefs(text, state.repository?.base, state.hosts)
 
   const breaking = marker.breaking || isBreakingItem(marker.text)
 

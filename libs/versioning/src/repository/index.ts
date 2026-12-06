@@ -4,6 +4,8 @@
  * @module @hyperfrontend/versioning/repository
  */
 export type {
+  DeclaredHost,
+  DeclaredHosts,
   KnownPlatform,
   RepositoryPlatform,
   RepositoryInferenceSource,
