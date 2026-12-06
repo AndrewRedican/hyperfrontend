@@ -3,7 +3,7 @@ import { createTypeError } from '@hyperfrontend/immutable-api-utils/built-in-cop
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { promiseAll } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { httpError } from '../service/http-error'
-import { sha256 } from './crypto'
+import { isRandomId, sha256 } from './crypto'
 import { hasExactly, toBase64Url } from './encoding'
 import { identityKey, isToken } from './principal'
 
@@ -26,9 +26,6 @@ interface RevocationEntry {
   /** The value under it. */
   readonly value: string
 }
-
-// note: A session id: 16 random bytes written as base64url.
-const SESSION_ID = /^[A-Za-z0-9_-]{22}$/
 
 // note: The most characters of an issuer and of a subject.
 const LONGEST_NAME = 255
@@ -64,7 +61,7 @@ function entryFor(prefix: string, target: unknown, randomBytes: (length: number)
   try {
     const members = target as Record<string, unknown>
     const { id, issuer, subject } = members
-    if (hasExactly(members, ['id']) && typeof id === 'string' && SESSION_ID.test(id)) {
+    if (hasExactly(members, ['id']) && isRandomId(id)) {
       return { key: `${prefix}:sid:${id}`, value: '1' }
     }
     return hasExactly(members, ['issuer', 'subject']) && isToken(issuer, LONGEST_NAME) && isToken(subject, LONGEST_NAME)

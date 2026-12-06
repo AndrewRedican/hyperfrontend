@@ -5,8 +5,7 @@ import { floor } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { systemClock } from '../service/clock'
 import { canonicalTarget } from '../service/request-target'
-import { randomBytes } from './crypto'
-import { toBase64Url } from './encoding'
+import { randomBytes, randomId } from './crypto'
 import { forwardedKeys, isForwardedMethod, sharedOptionProblems, writeForwarded } from './forwarded-format'
 import { checkOptions, clockProblems, integerProblems } from './options'
 import { checkPrincipal } from './principal'
@@ -45,9 +44,6 @@ const OPTIONS: readonly string[] = freeze(['keys', 'audience', 'lifetimeMs'])
 const DEFAULT_LIFETIME = 30000
 const SHORTEST_LIFETIME = 1000
 const LONGEST_LIFETIME = 300000
-
-// note: An assertion's id is 16 random bytes, 22 characters as base64url.
-const ID_BYTES = 16
 
 /**
  * Lists what is wrong with the options of a signer, in the order its documentation states them.
@@ -121,7 +117,7 @@ export function createPrincipalForwarder(options: PrincipalForwarderOptions, dep
       const issuedAt = floor(clock.now())
       return writeForwarded(keyId, await key, {
         audience,
-        id: toBase64Url(draw(ID_BYTES)),
+        id: randomId(draw),
         issuedAt,
         expiresAt: issuedAt + lifetimeMs,
         method,
