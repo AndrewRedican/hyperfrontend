@@ -10,6 +10,8 @@ export interface ServiceGeneratorOptions {
   description?: string
   /** The tags the module boundaries read */
   tags?: string[]
+  /** Write a service with a scheduled turn */
+  schedule?: boolean
   /** Skip formatting the generated files */
   skipFormat?: boolean
 }

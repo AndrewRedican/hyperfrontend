@@ -1,0 +1,18 @@
+import type { TurnContext } from '@hyperfrontend/server'
+
+/**
+ * One turn of the <%= projectName %> service's scheduled work. It runs once when the service starts and again after every
+ * interval, counted from the end of the turn before, so two turns never overlap. A throw is a failed turn: it is reported
+ * and the next turn still runs. Work that waits honours `context.signal`, which aborts when the service is asked to stop.
+ *
+ * @param context - The turn's signal, and the function that adds a field to the turn's line
+ *
+ * @example What a turn that did something adds to its line
+ * ```typescript
+ * context.annotate('result', 'refreshed')
+ * // turn schedule=work outcome=completed ms=12 failures=0 since=60004 result=refreshed
+ * ```
+ */
+export function turn(context: TurnContext): void {
+  context.annotate('result', 'idle')
+}

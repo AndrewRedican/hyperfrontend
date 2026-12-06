@@ -1,0 +1,82 @@
+import type { ClockDeps, Schedule, ServiceDefinition, TurnContext } from '@hyperfrontend/server'
+import { defineService, health, jsonResponse, readiness, route, router, startSchedule, startService } from '@hyperfrontend/server'
+import { asDuration, asPort, asText, defineEnvironment, optional } from '@hyperfrontend/server/environment'
+import config from '../service.config'
+import { turn } from './turn'
+
+/** What the service takes from outside, so that a spec can stand in for each. */
+export interface ServiceParts extends ClockDeps {
+  /** One turn of the scheduled work; the turn of `./turn` when omitted */
+  readonly turn?: (context: TurnContext) => void | Promise<void>
+}
+
+/** The variables the service reads, by group. */
+const shape = {
+  http: {
+    // why: port 0 is allowed so that a spec can let the operating system pick a free port
+    PORT: optional(asPort({ allowZero: true }), 8080),
+    HOST: optional(asText(), '0.0.0.0'),
+  },
+  schedule: {
+    // why: the interval belongs to the environment, where a deployment changes it without a build, and its bounds are the schedule's own, 1 millisecond to 366 days
+    <%= names.constantName %>_EVERY: optional(asDuration({ minMs: 1, maxMs: 31_622_400_000 }), 60_000),
+  },
+}
+
+/** The environment the service reads: where it listens, and how long it waits between two turns. */
+export const environment = defineEnvironment(shape)
+
+/**
+ * Defines the service: a listener that answers at once, and a schedule that runs the turn in the background.
+ * The readiness probe holds once a turn has completed. Asked to stop, the service ends its schedule, lets the
+ * turn in flight unwind, and only then closes its listener.
+ *
+ * @param parts - See {@link ServiceParts}
+ * @returns The service as the runner runs it
+ *
+ * @example Running it as the process
+ * ```typescript
+ * void runService(createService())
+ * ```
+ */
+export function createService(parts: ServiceParts = {}): ServiceDefinition<typeof shape> {
+  return defineService({
+    environment,
+    // why: a built service refuses to boot unless the section it runs with is the one it was built with, so the section of the configuration is handed over whole
+    immutable: config.immutable,
+    start: async (values, context) => {
+      // why: the listener starts first, so its readiness check is written before the schedule it reads exists
+      let working: Schedule | null = null
+      const handle = await startService(
+        {
+          port: values.http.PORT,
+          host: values.http.HOST,
+          steps: [
+            health(),
+            readiness({ checks: { turned: () => working !== null && working.completed() } }),
+            router({
+              hello: route('GET', '/hello/:name', (request) => jsonResponse(200, { message: `Hello, ${request.params.name}` })),
+            }),
+          ],
+        },
+        { report: context.report }
+      )
+      // why: the schedule starts once the listener has, so a start that fails on a taken port has acquired nothing it must release
+      const schedule = startSchedule(
+        { name: 'work', everyMs: values.schedule.<%= names.constantName %>_EVERY, turn: parts.turn ?? turn },
+        { report: context.report, signal: context.signal, clock: parts.clock }
+      )
+      working = schedule
+      return {
+        port: handle.port,
+        close: async (): Promise<void> => {
+          await schedule.close()
+          await handle.close()
+        },
+      }
+    },
+  })
+}
+
+/** The service as the runner runs it. */
+export const service = createService()

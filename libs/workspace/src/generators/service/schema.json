@@ -30,6 +30,11 @@
       },
       "description": "The tags the module boundaries read (e.g., 'type:app,scope:internal')"
     },
+    "schedule": {
+      "type": "boolean",
+      "description": "Write a service with a scheduled turn: a turn function, the schedule beside the listener, a readiness check that holds once a turn has completed, and specs that drive the turn on a stand-in clock",
+      "default": false
+    },
     "skipFormat": {
       "type": "boolean",
       "description": "Skip formatting the generated files",
