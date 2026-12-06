@@ -1,0 +1,9 @@
+{
+  "name": "@hyperfrontend/e2e-forge",
+  "version": "0.0.0",
+  "private": true,
+  "description": "E2E tests for @hyperfrontend/forge package outputs",
+  "dependencies": {
+    "@hyperfrontend/forge": "file:../../../tmp/e2e-packs/hyperfrontend-forge-0.0.0.tgz"
+  }
+}
