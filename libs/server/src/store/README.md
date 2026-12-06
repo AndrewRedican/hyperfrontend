@@ -27,9 +27,11 @@ const again = await store.take('acme', 'code/41c2') // null: of two callers, one
 
 The SQLite implementations are one file opened through the [`/store/sqlite`](https://www.hyperfrontend.dev/docs/libraries/server/store/sqlite/) entry, which needs Node.js 24 or later. Everything on this page runs on Node.js 18.
 
-A memory store lives in one process and is bounded: past its bound a write rejects with `store-full`. The file and SQLite ones are for one machine, and none ships for a networked database: a service that needs one implements the interface. The memory and file implementations hold no timer and no handle between two operations, so they have nothing to close; the SQLite stores have one close.
+A memory store lives in one process and is bounded: past its bound a write rejects with `store-full`. The file and SQLite ones are for one machine, and none ships for a networked database: a service that needs one implements the interface. The memory and file implementations hold no timer and no handle between two operations, so they have nothing to close; the SQLite stores have one close. A file a store creates gets the mode the process's mask allows, so on a host shared with other users the service runs under a restrictive mask, such as 077.
 
-The file log is for a local volume and for a log of up to a few hundred thousand records per tenant; one that its users search belongs in a database.
+Every audit log is append-only by its interface, which has no update and no delete, and none claims tamper evidence: whoever can write the volume or the database can rewrite a log unseen.
+
+The file log is for a local volume and for a log of up to a few hundred thousand records per tenant. A read with a filter that matches little parses the tenant's whole log on the calling thread, and the first use of a tenant after a start reads its whole file: at that size each takes a second or more, and no other request is served meanwhile. A log that its users search belongs in SQLite, where a filter by action, target or actor is answered from an index.
 
 A worker leases the jobs that are due, whatever their tenant, and ends each with a completion or a retry. A job is delivered at least once, so a handler is idempotent:
 
@@ -78,11 +80,13 @@ Every rejection of a store is a [`StoreError`](https://www.hyperfrontend.dev/doc
 | `store-corrupt`          | 500    | What is on disk is not what the store wrote                                                  |
 | `store-failed`           | 500    | Any other failure of the file system                                                         |
 
-A cursor or a digest that came from a request is the service's to catch: uncaught, it answers 500. An argument outside its rule rejects with `store-argument-invalid` before anything is read or written. The [architecture guide](https://www.hyperfrontend.dev/docs/libraries/server/architecture/#store-failures-and-bounds) has the rule of each argument, every bound and where a store's code shows in the log.
+A cursor or a digest that came from a request is the service's to catch: uncaught, it answers 500. An argument outside its rule rejects with `store-argument-invalid` before anything is read or written, and so does an options or a query object with a member its operation does not know: a write given `{ ttl: 300_000 }` in place of `{ ttlMs: 300_000 }` is refused, where it would have written an entry that never expires. The [architecture guide](https://www.hyperfrontend.dev/docs/libraries/server/architecture/#store-failures-and-bounds) has the rule of each argument, every bound and where a store's code shows in the log.
+
+A factory or a helper checks what it is built with before it returns, and throws one `TypeError` that names every problem on a line of its own. A member of an options object that is no option is one of those problems, so a mistyped option is never left at its default without a word.
 
 ## Rate limit
 
-A step that admits a number of requests per period from one subject, with bursts. The subject is whoever the service says a request is counted against, such as a client address or a caller. A refused request answers 429 with `Retry-After`, and a store that cannot answer refuses with 503 unless the limit was built to let requests through.
+A step that admits a number of requests per period from one subject, with bursts. The subject is whoever the service says a request is counted against, such as a client address or a caller. A refused request answers 429 with `Retry-After`. A store that cannot be reached refuses with 503 unless the limit was built to let requests through, and a store that is full refuses with 503 either way.
 
 ```ts
 import { health, startService } from '@hyperfrontend/server'
@@ -105,7 +109,8 @@ const service = await startService({ port: 8080, steps: [health(), perAddress] }
 
 Put [`health`](https://www.hyperfrontend.dev/docs/libraries/server/#api-health) and [`readiness`](https://www.hyperfrontend.dev/docs/libraries/server/#api-readiness) ahead of it, as above: behind it a store outage fails the liveness probe.
 
-- **A limit is per store, not per service.** Two processes that each hold a memory store each admit the limit. Replicas that share a store share the limit, as exactly as their clocks agree.
+- **A limit is per store, not per service.** Two processes that each hold a memory store each admit the limit. Replicas that share a store share the limit. A bucket's time never moves back: a replica whose clock is behind refills nothing until its clock passes the stored time, and the difference between two clocks is counted as time passed at most once.
+- **A limit's store holds more entries than the distinct subjects expected while one bucket fills.** Every subject keeps an entry for that long and a full store refuses each new subject with 503, so a subject a client can mint, such as a username it types or a key it guesses, goes behind a coarser limit first, such as one by address.
 - **A limit by address gets a key-value store of its own, never the one identity uses.** A flood of addresses that fills a shared store refuses every sign-in with 503.
 
 ## Schedules on a key-value store
@@ -130,7 +135,7 @@ export const schedule = startSchedule({
 })
 ```
 
-A memory store is one process's and forgets at a restart, so replicas need a store they all open.
+A memory store is one process's and forgets at a restart, so replicas need a store they all open. A lease names its holder by a random id, and a holder a service gives instead must differ in every replica: two replicas under one holder, such as a host name their containers share, both hold the lease.
 
 ## Identity on a key-value store
 
@@ -147,3 +152,5 @@ declare const store: KeyValueStore
 
 export const sessions = createSessions({ keys, store: tenantTextStore(store, 'my-service') })
 ```
+
+On the SQLite store the default, `synchronous: 'normal'`, can lose the last commits to a power loss, so a single-use mark or a revocation written just before one can come back. A store that holds them is opened with [`synchronous: 'full'`](https://www.hyperfrontend.dev/docs/libraries/server/store/sqlite/#api-SqliteOptions-prop-synchronous), which flushes at every commit and costs one flush per write.

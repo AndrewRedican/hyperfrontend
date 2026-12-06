@@ -173,7 +173,11 @@ function routesProblems(given: Readonly<Record<string, unknown>>): string[] {
  *   provider,
  *   sessions,
  *   origins: ['https://app.example'],
- *   admit: (claims) => (typeof claims['sub'] === 'string' ? { subject: claims['sub'], tenant: 'acme', roles: ['admin'] } : null),
+ *   admit: (claims) => {
+ *     if (typeof claims['sub'] !== 'string') return null
+ *     const groups = Array.isArray(claims['groups']) ? claims['groups'] : []
+ *     return { subject: claims['sub'], tenant: 'acme', roles: groups.includes('report-admins') ? ['admin'] : [] }
+ *   },
  * })
  * const callers = requireIdentity([sessionCookie(sessions, { refresh: 'keep' })], { challenge: null })
  * const admins = chain(callers.step, requireRole('admin'))

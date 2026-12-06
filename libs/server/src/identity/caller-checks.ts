@@ -69,6 +69,8 @@ export function requireRole(...roles: string[]): Step<Identified> {
 /**
  * Builds the step that lets a caller through whose credential is not narrowed below a scope: its scopes are `null`, which narrows nothing, or list the scope.
  * Every other caller is turned away with 403 `scope-missing`, whatever roles it has. Without a caller in the context it answers 500 `identity-step-missing`, as `requireRole` does.
+ * A scope only narrows a credential that carries scopes, so a credential whose scopes are `null` passes every scope, and a session is one:
+ * behind a step that also reads a session cookie, a route that must keep sessions out needs `requireRole` or a check of `principal.credential.kind` as well.
  *
  * @param scope - The scope: 1 to 128 visible ASCII characters.
  * @returns The step.

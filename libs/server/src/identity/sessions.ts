@@ -48,6 +48,8 @@ function soundSubject(who: unknown, context: IdentityContext): SessionSubject {
  * A line longer than 4096 bytes is refused where it is made, with 500 `session-too-large`, since a browser would drop it without a word: a role list is bounded by the cookie.
  * `rotate` re-seals under the ring's first key; it does not retire the cookie it replaces, which stays good until its own idle expiry.
  * With a store, sessions are revocable one by one and caller by caller; a store that cannot be reached is a 503 and never a session accepted unasked.
+ * A revocation is kept thirty days and one minute, counted on the store's clock: the longest absolute lifetime a session may have and a margin of one minute.
+ * Replicas whose clocks disagree by more than that minute can let a session of the full thirty days outlive its revocation by the difference.
  * The ring belongs to one service: two services on one ring accept each other's sessions.
  *
  * @param options - The key ring, and the cookie's name, protection, `SameSite`, lifetimes, the development switch, the store and its key prefix.

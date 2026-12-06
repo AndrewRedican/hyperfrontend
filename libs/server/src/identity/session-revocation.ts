@@ -34,6 +34,7 @@ const LONGEST_NAME = 255
 const MARKER_BYTES = 16
 
 // why: The longest lifetime a store entry may have, thirty days and a minute, which is longer than any session lives under any option on any replica. A lifetime taken from this instance's own options would be wrong for a session another replica sealed under a larger one.
+// why: The minute is the margin for clocks that disagree. A store counts a lifetime as a duration on one clock, so only the replica that sealed a session and the one that reads it can differ, and the built-in stores serve one machine, whose processes read one clock.
 const ENTRY_LIFETIME = 2592060000
 
 /**
@@ -78,7 +79,7 @@ function entryFor(prefix: string, target: unknown, randomBytes: (length: number)
  * With one, a session is revoked by its id under `<prefix>:sid:<id>`, and every session of a caller by a fresh random marker under a key derived from the caller:
  * a session issued before the marker was written carries an older one, or none, and is refused; one issued after carries it and passes, and still passes once the entry has expired,
  * because an absent entry refuses nobody. No clock is compared, so two instances whose clocks or options differ agree on who is revoked.
- * Both entries are written with the longest lifetime a store entry may have. A store that rejects is reported as `identity-store-failed` with the store's own error and becomes 503 `identity-unavailable`:
+ * Both entries are written with the longest lifetime a store entry may have, thirty days and one minute on the store's clock, which is the longest absolute lifetime of a session and a margin of one minute. A store that rejects is reported as `identity-store-failed` with the store's own error and becomes 503 `identity-unavailable`:
  * a rejection is never read as "absent", so a session is never accepted because the store could not be asked.
  *
  * @param store - The store, or `null` when sessions are not revocable.
