@@ -122,7 +122,8 @@ const world = (groups: readonly string[], sameSite: SameSite = 'lax'): World => 
     visit,
     signIn: async (returnTo: string) => {
       const sent = new URL(
-        (await visit('GET', `/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`)).response.headers['Location'] as string
+        (await visit('GET', `/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`, { 'sec-fetch-site': 'same-origin' })).response
+          .headers['Location'] as string
       )
       // note: the provider learns the nonce from the address the browser was sent to, as a real one does
       nonce = sent.searchParams.get('nonce') as string

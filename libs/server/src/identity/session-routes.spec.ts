@@ -95,6 +95,20 @@ const withSession = async (options: RoutesBenchOptions = {}): Promise<{ bench: R
   return { bench, id: session.id, cookie }
 }
 
+/**
+ * Begins a sign-in that asks to return to `/reports?page=2`, completes it, and reads where the callback sends the browser.
+ *
+ * @param sameSite - The `SameSite` of the session cookie.
+ * @param headers - The headers of the request to the sign-in route.
+ * @returns The `Location` of a redirect, or the `Refresh` of the page a Strict session cookie ends on.
+ */
+const landing = async (sameSite: 'lax' | 'strict', headers: Record<string, string>): Promise<string | undefined> => {
+  const bench = routesBench({ sessions: { sameSite } })
+  const begun = await bench.send(requestFor('GET', '/auth/sign-in?return_to=/reports%3Fpage%3D2', headers))
+  const { response } = await bench.send(bench.idp.answer(begunFrom(begun.response)))
+  return response.headers['Refresh'] ?? response.headers['Location']
+}
+
 describe('sessionRoutes, its options', () => {
   it('builds three frozen routes at the default paths', () => {
     const { auth } = routesBench()
@@ -297,6 +311,31 @@ describe('the sign-in route', () => {
     const begun = await bench.send(requestFor('GET', target))
     const { response } = await bench.send(bench.idp.answer(begunFrom(begun.response)))
     expect(response.headers['Location']).toBe('/')
+  })
+
+  it.each([
+    ['a link on a page of this origin', { 'sec-fetch-site': 'same-origin' }],
+    ['an address the person typed', { 'sec-fetch-site': 'none' }],
+  ])('keeps return_to under a Strict session cookie for %s', async (_label, headers) => {
+    expect(await landing('strict', headers)).toBe('0; url=/reports?page=2')
+  })
+
+  it.each([
+    ['a link on another site', { 'sec-fetch-site': 'cross-site' }],
+    ['a link on a sibling subdomain', { 'sec-fetch-site': 'same-site' }],
+    ['a request without fetch metadata', {}],
+    ['a header sent twice, as Node.js joins it', { 'sec-fetch-site': 'same-origin, same-origin' }],
+    ['a header in another case', { 'sec-fetch-site': 'Same-Origin' }],
+    ['an empty header', { 'sec-fetch-site': '' }],
+  ])('sends the browser to the root under a Strict session cookie for %s', async (_label, headers) => {
+    expect(await landing('strict', headers)).toBe('0; url=/')
+  })
+
+  it.each([
+    ['a link on another site', { 'sec-fetch-site': 'cross-site' }],
+    ['a request without fetch metadata', {}],
+  ])('keeps return_to under a Lax session cookie for %s', async (_label, headers) => {
+    expect(await landing('lax', headers)).toBe('/reports?page=2')
   })
 
   it('refuses HEAD with 405 and Allow: GET, and sets no cookie', async () => {

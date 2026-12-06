@@ -14,7 +14,10 @@ export interface SessionsOptions {
   readonly name?: string
   /** `'encrypted'` when omitted. */
   readonly protection?: 'encrypted' | 'signed'
-  /** `'lax'` when omitted. With `'strict'` a sign-in ends on a page and not on a redirect. */
+  /**
+   * `'lax'` when omitted. With `'strict'` a sign-in ends on a page and not on a redirect, and the sign-in route of `sessionRoutes` honours `return_to`
+   * only for a request whose `Sec-Fetch-Site` header is `same-origin` or `none`: a sign-in begun from a link on another site, or by a client that sends no such header, ends on `/`.
+   */
   readonly sameSite?: SameSite
   /** How long a session lives without a rotation, 3600000 when omitted. */
   readonly idleMs?: number
