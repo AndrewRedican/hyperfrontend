@@ -1,4 +1,4 @@
-import type { AuditFiles } from './contract'
+import type { AuditFiles, AuditLog } from './contract'
 import { readFileSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from '@hyperfrontend/testing'
@@ -24,6 +24,35 @@ auditConformance(
  * @returns The path below the directory.
  */
 const fileOf = (tenant: string): string => `t-${sha256Hex(tenant)}.jsonl`
+
+/**
+ * Builds a log on the directory of the running test that records where each read of the file of `acme` starts, and appends one record for `acme`.
+ * A read at 0 is the whole file read to build the tenant's index; a read at 1 is a page fetched through an index the log kept.
+ *
+ * @returns The log, the start of every read of that file, and a function that reads once for each of a number of other tenants.
+ */
+const watchedReads = async (): Promise<{ log: AuditLog; starts: number[]; useOthers: (from: number, count: number) => Promise<void> }> => {
+  const starts: number[] = []
+  const files = defaultAuditFiles()
+  const read: AuditFiles['read'] = (path, start, end) => {
+    if (path.endsWith(fileOf('acme'))) {
+      starts.push(start)
+    }
+    return files.read(path, start, end)
+  }
+  const log = fileAuditLog({ root: directory.path }, { files: { read } })
+  await log.append('acme', { action: 'push', actor: null })
+  return {
+    log,
+    starts,
+    useOthers: async (from, count) => {
+      for (let other = from; other < from + count; other += 1) {
+        await log.read(`tenant-${other}`)
+      }
+      starts.length = 0
+    },
+  }
+}
 
 /**
  * Builds what a function of `node:fs` throws.
@@ -151,6 +180,29 @@ describe('fileAuditLog', () => {
 
   it('reads an empty page from a directory that is not there', async () => {
     expect(await fileAuditLog({ root: directory.resolve('absent') }).read('acme')).toEqual({ data: [] })
+  })
+
+  it('keeps the index of a tenant while 1023 others are used', async () => {
+    const { log, starts, useOthers } = await watchedReads()
+    await useOthers(0, 1023)
+    await log.read('acme')
+    expect(starts).toEqual([1])
+  })
+
+  it('reads the file of a tenant whole again, and the same records, once 1024 others were used since', async () => {
+    const { log, starts, useOthers } = await watchedReads()
+    await useOthers(0, 1024)
+    const page = await log.read('acme')
+    expect({ starts, ids: page.data.map(({ id }) => id) }).toEqual({ starts: [0, 1], ids: ['1'] })
+  })
+
+  it('counts a tenant that is used again as the one used last', async () => {
+    const { log, starts, useOthers } = await watchedReads()
+    await useOthers(0, 600)
+    await log.read('acme')
+    await useOthers(600, 600)
+    await log.read('acme')
+    expect(starts).toEqual([1])
   })
 
   it('FA-9 rejects with store-full when an append meets ENOSPC', async () => {
