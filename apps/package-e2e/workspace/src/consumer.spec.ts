@@ -291,6 +291,12 @@ describe('hf generate', () => {
     expect(readFileSync(join(consumer.path, 'notes', 'memo.txt'), 'utf8')).toBe('hello memo\n')
   })
 
+  it('names the command that installs a DOM when a package gains a browser bundle in a workspace without one', () => {
+    expect(hf(['generate', 'make-publishable', 'core', '--formats=esm,umd', '--dry-run']).stderr).toContain(
+      'hf generate make-publishable: the browser suite preloads a DOM, which needs jsdom beside @hyperfrontend/testing: npm install --save-dev jsdom'
+    )
+  })
+
   it('refuses a generator nothing lists, naming the ones there are', () => {
     expect(hf(['generate', 'nope']).stderr).toContain('no generator nope: @consumer/local:note')
   })
