@@ -1,5 +1,5 @@
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
-import { clearTimeout, setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
+import { startWait } from './long-wait'
 
 /**
  * Tells an abort signal from anything else a caller may pass in its place, such as the index `Array.prototype.map` hands a callback.
@@ -26,7 +26,12 @@ function isAbortSignal(value: unknown): value is AbortSignal {
  * nothing behind: the timer is cleared when the signal cuts the wait, and the listener is removed when
  * the time passes. A second argument that is no abort signal is ignored, and the wait runs its whole time.
  *
- * @param milliseconds - The duration to sleep in milliseconds
+ * The duration is waited whole, however long it is. One timer holds 2147483647 milliseconds, about 24.8 days,
+ * so a longer duration is spent as a chain of timers, and a signal that aborts during any of them cuts the wait
+ * the same way. `Infinity` waits until the signal aborts, and never settles when the signal is `undefined`.
+ * A duration that is zero, negative or `NaN` is over on the next turn of the timers, and resolves `true`.
+ *
+ * @param milliseconds - The duration to sleep in milliseconds; `Infinity` to wait for the signal alone
  * @param signal - Cuts the wait short when it aborts; no signal when `undefined`
  * @returns A promise of whether the whole duration passed
  *
@@ -44,6 +49,10 @@ export function sleep(milliseconds: number, signal: AbortSignal | undefined): Pr
 /**
  * Pauses execution for a specified duration.
  *
+ * The duration is waited whole, however long it is: one beyond the 2147483647 milliseconds a single timer holds,
+ * about 24.8 days, is spent as a chain of timers. A duration that is zero, negative or `NaN` is over on the next
+ * turn of the timers. `Infinity` never ends, so the promise never settles.
+ *
  * @param milliseconds - The duration to sleep in milliseconds
  * @returns A promise that resolves after the specified duration
  *
@@ -59,6 +68,8 @@ export function sleep(milliseconds: number, signal: AbortSignal | undefined): Pr
 export function sleep(milliseconds: number): Promise<void>
 /**
  * Pauses execution for a specified duration, or for less when a signal aborts.
+ * A duration longer than one timer holds is waited as a chain of timers, `Infinity` until the signal aborts, and
+ * one that is zero, negative or `NaN` until the next turn of the timers.
  *
  * @param milliseconds - The duration to sleep in milliseconds
  * @param signal - Cuts the wait short when it aborts; anything that is no abort signal is ignored
@@ -75,7 +86,7 @@ export function sleep(milliseconds: number): Promise<void>
 export function sleep(milliseconds: number, signal?: unknown): Promise<boolean | void> {
   return createPromise<boolean>((resolve) => {
     if (!isAbortSignal(signal)) {
-      setTimeout(resolve, milliseconds, true)
+      startWait(milliseconds, () => resolve(true))
       return
     }
     if (signal.aborted) {
@@ -83,14 +94,14 @@ export function sleep(milliseconds: number, signal?: unknown): Promise<boolean |
       return
     }
     const cut = (): void => {
-      clearTimeout(timer)
+      stopWaiting()
       signal.removeEventListener('abort', cut)
       resolve(false)
     }
-    const timer = setTimeout(() => {
+    const stopWaiting = startWait(milliseconds, () => {
       signal.removeEventListener('abort', cut)
       resolve(true)
-    }, milliseconds)
+    })
     signal.addEventListener('abort', cut)
   })
 }

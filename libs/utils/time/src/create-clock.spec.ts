@@ -7,6 +7,8 @@ import { createClock } from './create-clock'
 jest.mock('@hyperfrontend/immutable-api-utils/built-in-copy/timers', () => ({
   setInterval: (callback: () => void, delay: number) => setInterval(callback, delay),
   clearInterval: (id: NodeJS.Timeout) => clearInterval(id),
+  setTimeout: (callback: () => void, delay: number) => setTimeout(callback, delay),
+  clearTimeout: (id: NodeJS.Timeout) => clearTimeout(id),
 }))
 
 describe('createClock', () => {
@@ -86,5 +88,63 @@ describe('createClock', () => {
     clock.stop()
 
     expect(callback).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not notify subscribers when the first timer of an interval longer than one timer holds fires', () => {
+    clock = createClock(2147483648)
+    clock.subscribe(callback)
+
+    clock.start()
+    jest.advanceTimersByTime(2147483647)
+    clock.stop()
+
+    expect(callback).not.toHaveBeenCalled()
+  })
+
+  it('notifies subscribers once per interval for an interval longer than one timer holds', () => {
+    clock = createClock(2147483648)
+    clock.subscribe(callback)
+
+    clock.start()
+    for (let interval = 0; interval < 3; interval += 1) {
+      jest.advanceTimersByTime(2147483647)
+      jest.advanceTimersByTime(1)
+    }
+    clock.stop()
+
+    expect(callback.mock.calls).toEqual([[expect.any(Date)], [expect.any(Date)], [expect.any(Date)]])
+  })
+
+  it('stops notifying subscribers of an interval longer than one timer holds after being stopped', () => {
+    clock = createClock(2147483648)
+    clock.subscribe(callback)
+
+    clock.start()
+    jest.advanceTimersByTime(2147483647)
+    jest.advanceTimersByTime(1)
+    clock.stop()
+    jest.advanceTimersByTime(2147483647)
+    jest.advanceTimersByTime(1)
+
+    expect(callback).toHaveBeenCalledTimes(1)
+  })
+
+  it('restarts an interval longer than one timer holds from its beginning', () => {
+    clock = createClock(2147483648)
+    clock.subscribe(callback)
+
+    clock.start()
+    jest.advanceTimersByTime(2147483647)
+    clock.stop()
+    clock.start()
+    jest.advanceTimersByTime(2147483647)
+    const callsBeforeInterval = callback.mock.calls.length
+    jest.advanceTimersByTime(1)
+    clock.stop()
+
+    expect({ callsBeforeInterval, callsAfterInterval: callback.mock.calls.length }).toEqual({
+      callsBeforeInterval: 0,
+      callsAfterInterval: 1,
+    })
   })
 })

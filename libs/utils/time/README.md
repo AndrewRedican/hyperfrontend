@@ -228,6 +228,13 @@ where teardown is all you want back, returning the cleanup function directly. An
 [`normalizeToBaseTimeWindow`](https://www.hyperfrontend.dev/docs/libraries/utils/time/#api-normalizeToBaseTimeWindow) floors a `Date` to a window boundary and
 returns a new `Date`, which is how independent callers derive the same bucket key from clocks that never agreed to the millisecond.
 
+Every delay and interval is waited whole. A platform timer holds 2147483647 milliseconds, about 24.8 days, and fires at once when it is asked for more, so
+[`sleep`](https://www.hyperfrontend.dev/docs/libraries/utils/time/#api-sleep), [`createTimer`](https://www.hyperfrontend.dev/docs/libraries/utils/time/#api-createTimer),
+[`createClock`](https://www.hyperfrontend.dev/docs/libraries/utils/time/#api-createClock) and
+[`setIntervalCallback`](https://www.hyperfrontend.dev/docs/libraries/utils/time/#api-setIntervalCallback) spend a longer time as a chain of timers. A signal that
+aborts during any timer of the chain cuts the wait as it cuts a short one. `sleep(Infinity, signal)` waits until the signal aborts, and without a signal it never
+resolves. A delay that is zero, negative or `NaN` is over on the next turn of the timers.
+
 Code written against the one-argument [`sleep`](https://www.hyperfrontend.dev/docs/libraries/utils/time/#api-sleep) compiles as it did. Of its two declarations the
 one that takes a signal comes first and the one-argument form last, and TypeScript reads the last wherever it infers from the function itself: a typed mock, a
 parameter list taken from it and `delays.map(sleep)` still see a function of one number that resolves nothing. The declarations name `AbortSignal`, so a

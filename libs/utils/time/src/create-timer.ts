@@ -1,6 +1,6 @@
 import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
-import { setTimeout, clearTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
+import { startWait } from './long-wait'
 
 /** Timer interface with pause, resume, and reset capabilities. */
 export interface Timer {
@@ -15,6 +15,10 @@ export interface Timer {
 /**
  * Invokes callback function after the designated time has passed, much like a timer.
  * Allows you to pause, resume, or reset the progress of time tracked.
+ *
+ * The delay is waited whole, however long it is: one beyond the 2147483647 milliseconds a single timer holds,
+ * about 24.8 days, is spent as a chain of timers, and pausing during any of them banks what is left of the whole delay.
+ * A delay that is zero, negative or `NaN` is over on the next turn of the timers, and one of `Infinity` never ends.
  *
  * @param callback - The function to invoke after the delay
  * @param delay - Time in milliseconds to wait until callback is invoked
@@ -39,29 +43,29 @@ export interface Timer {
  * ```
  */
 export function createTimer(callback: () => void, delay: number): Timer {
-  let timerId: NodeJS.Timeout | null = null
+  let stopWaiting: (() => void) | null = null
   let start: number | null = null
   let remaining: number = delay
 
   const pause = (): void => {
-    if (timerId !== null) {
-      clearTimeout(timerId)
+    if (stopWaiting !== null) {
+      stopWaiting()
       const now = dateNow()
-      // why: start is always set when timerId is not null, so the guard never falls through.
+      // why: start is always set while a wait is running, so the guard never falls through.
       if (start !== null) {
         remaining -= now - start
       }
-      timerId = null
+      stopWaiting = null
     }
   }
 
   const resume = (): void => {
-    if (timerId === null) {
+    if (stopWaiting === null) {
       start = dateNow()
-      timerId = setTimeout(() => {
+      stopWaiting = startWait(remaining, () => {
         callback()
-        timerId = null
-      }, remaining)
+        stopWaiting = null
+      })
     }
   }
 

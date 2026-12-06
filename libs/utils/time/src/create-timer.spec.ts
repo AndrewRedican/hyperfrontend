@@ -96,4 +96,69 @@ describe('createTimer', () => {
     timer.pause()
     expect(callback).not.toHaveBeenCalled()
   })
+
+  it('does not call the callback when the first timer of a delay longer than one timer holds fires', () => {
+    createTimer(callback, 2147483648).resume()
+    jest.advanceTimersByTime(2147483647)
+    expect(callback).not.toHaveBeenCalled()
+  })
+
+  it('calls the callback once a delay longer than one timer holds has passed whole', () => {
+    createTimer(callback, 2147483648).resume()
+    jest.advanceTimersByTime(2147483647)
+    jest.advanceTimersByTime(1)
+    expect(callback).toHaveBeenCalledTimes(1)
+  })
+
+  it('banks what is left of the whole delay when paused during a later timer of the chain', () => {
+    const long = createTimer(callback, 2147483647 + 1000)
+    long.resume()
+    jest.advanceTimersByTime(2147483647)
+    jest.advanceTimersByTime(400)
+    long.pause()
+    jest.advanceTimersByTime(5000)
+    long.resume()
+    jest.advanceTimersByTime(599)
+    const callsBeforeRemaining = callback.mock.calls.length
+    jest.advanceTimersByTime(1)
+    expect({ callsBeforeRemaining, callsAfterRemaining: callback.mock.calls.length }).toEqual({
+      callsBeforeRemaining: 0,
+      callsAfterRemaining: 1,
+    })
+  })
+
+  it('banks what is left of the whole delay when paused during the first timer of the chain', () => {
+    const long = createTimer(callback, 2147483647 + 1000)
+    long.resume()
+    jest.advanceTimersByTime(600)
+    long.pause()
+    long.resume()
+    jest.advanceTimersByTime(2147483647)
+    jest.advanceTimersByTime(399)
+    const callsBeforeRemaining = callback.mock.calls.length
+    jest.advanceTimersByTime(1)
+    expect({ callsBeforeRemaining, callsAfterRemaining: callback.mock.calls.length }).toEqual({
+      callsBeforeRemaining: 0,
+      callsAfterRemaining: 1,
+    })
+  })
+
+  it('never calls the callback for a delay of infinity', () => {
+    const endless = createTimer(callback, Infinity)
+    endless.resume()
+    jest.advanceTimersByTime(2147483647)
+    jest.advanceTimersByTime(2147483647)
+    endless.pause()
+    expect(callback).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['zero', 0],
+    ['a negative number', -5],
+    ['NaN', NaN],
+  ])('calls the callback on the next turn of the timers for a delay of %s', (_name, delay) => {
+    createTimer(callback, delay).resume()
+    jest.advanceTimersByTime(1)
+    expect(callback).toHaveBeenCalledTimes(1)
+  })
 })
