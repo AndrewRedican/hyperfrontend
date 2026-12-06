@@ -3,10 +3,14 @@ import type { ExpiryHeap, ExpiryNode } from './expiry-heap'
 import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { checkOptions } from '../service/option-checks'
 import { refuse } from './built-in-support'
 import { expiryHeap } from './expiry-heap'
-import { copyBytes, equalBytes, integerOptionProblem, keyProblem, refuseOptions, tenantProblem, ttlProblem, valueProblem } from './rules'
+import { copyBytes, equalBytes, integerOptionProblem, keyProblem, tenantProblem, valueProblem, writeOptionsProblem } from './rules'
 import { storeError } from './store-error'
+
+// note: The names of the options, which are all an options object may hold.
+const OPTIONS: readonly string[] = freeze(['maxValueBytes', 'maxEntries', 'sweepEveryMs'])
 
 /** One entry as the store keeps it. */
 interface Held {
@@ -31,7 +35,7 @@ const SPARE_EXPIRIES = 64
  * @param options - The bounds of the store; each one left out takes its default.
  * @param deps - The clock, which is `Date.now` when left out.
  * @returns The store, frozen.
- * @throws {TypeError} `Invalid memoryKeyValueStore options:` and one line per option outside its range.
+ * @throws {TypeError} `Invalid memoryKeyValueStore options:` and one line per option outside its range and per member that is no option.
  *
  * @example Writing an entry that lives one minute
  * ```typescript
@@ -54,12 +58,12 @@ const SPARE_EXPIRIES = 64
  * ```
  */
 export function memoryKeyValueStore(options: KeyValueMemoryOptions = {}, deps: StoreDeps = {}): KeyValueStore {
-  const { maxValueBytes = 262144, maxEntries = 100000, sweepEveryMs = 60000 } = options
-  refuseOptions('memoryKeyValueStore', [
-    integerOptionProblem('maxValueBytes', maxValueBytes, 1, 16777216),
-    integerOptionProblem('maxEntries', maxEntries, 1, 10000000),
-    integerOptionProblem('sweepEveryMs', sweepEveryMs, 1000, 86400000),
+  checkOptions('memoryKeyValueStore', options, OPTIONS, (given) => [
+    integerOptionProblem('maxValueBytes', given['maxValueBytes'], 1, 16777216),
+    integerOptionProblem('maxEntries', given['maxEntries'], 1, 10000000),
+    integerOptionProblem('sweepEveryMs', given['sweepEveryMs'], 1000, 86400000),
   ])
+  const { maxValueBytes = 262144, maxEntries = 100000, sweepEveryMs = 60000 } = options
   return keyValueMemory({ maxValueBytes, maxEntries, sweepEveryMs }, deps.now ?? dateNow, expiryHeap())
 }
 
@@ -160,7 +164,7 @@ export function keyValueMemory(bounds: Required<KeyValueMemoryOptions>, now: () 
       return held === null ? null : entryOf(tenant, key, held)
     },
     set: async (tenant: string, key: string, value: Uint8Array, writeOptions?: KeyValueWriteOptions) => {
-      refuse(tenantProblem(tenant), keyProblem(key), valueProblem(value, maxValueBytes), ttlProblem(writeOptions?.ttlMs))
+      refuse(tenantProblem(tenant), keyProblem(key), valueProblem(value, maxValueBytes), writeOptionsProblem(writeOptions))
       write(tenant, key, value, writeOptions?.ttlMs)
     },
     delete: async (tenant: string, key: string) => {
@@ -183,7 +187,7 @@ export function keyValueMemory(bounds: Required<KeyValueMemoryOptions>, now: () 
         keyProblem(key),
         expected === null ? null : valueProblem(expected, Infinity),
         next === null ? null : valueProblem(next, maxValueBytes),
-        ttlProblem(writeOptions?.ttlMs),
+        writeOptionsProblem(writeOptions),
         // why: a removal has no lifetime, so a lifetime beside one is a caller's mistake and not something to ignore
         next === null && writeOptions?.ttlMs !== undefined ? 'store-argument-invalid' : null
       )

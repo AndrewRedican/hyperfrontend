@@ -8,11 +8,15 @@ import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/er
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { checkOptions } from '../service/option-checks'
 import { auditFields, auditReading, auditRecord, entryProblem, queryProblem } from './audit-entry'
 import { auditFileIndex } from './audit-file-index'
 import { guarded, refuse, withDefaults } from './built-in-support'
-import { refuseOptions, sha256Hex, tenantProblem } from './rules'
+import { sha256Hex, tenantProblem } from './rules'
 import { storeError } from './store-error'
+
+// note: The names of the options, which are all an options object may hold.
+const OPTIONS: readonly string[] = freeze(['root', 'sync'])
 
 /** Writes bytes through an open file descriptor and answers how many of them the system took. */
 export type DescriptorWrite = (descriptor: number, bytes: Uint8Array) => number
@@ -95,7 +99,7 @@ export function defaultAuditFiles(write: DescriptorWrite = writeSync): AuditFile
  * @param options - The directory, and whether each append is flushed to the volume before it resolves.
  * @param deps - The clock and the file access; each function left out is the default one.
  * @returns The log, frozen.
- * @throws {TypeError} `Invalid fileAuditLog options:` and one line per problem: a root that is no absolute path, a `sync` that is no boolean.
+ * @throws {TypeError} `Invalid fileAuditLog options:` and one line per problem: a root that is no absolute path, a `sync` that is no boolean, a member that is no option.
  *
  * @example A durable audit log on Node.js 18
  * ```typescript
@@ -107,11 +111,11 @@ export function defaultAuditFiles(write: DescriptorWrite = writeSync): AuditFile
  * ```
  */
 export function fileAuditLog(options: AuditFileOptions, deps: AuditFileDeps = {}): AuditLog {
-  const { root, sync = false } = options
-  refuseOptions('fileAuditLog', [
-    typeof root === 'string' && isAbsolute(root) ? null : '"root" must be an absolute path.',
-    typeof sync === 'boolean' ? null : '"sync" must be a boolean.',
+  checkOptions('fileAuditLog', options, OPTIONS, (given) => [
+    typeof given['root'] === 'string' && isAbsolute(given['root']) ? null : '"root" must be an absolute path.',
+    given['sync'] === undefined || typeof given['sync'] === 'boolean' ? null : '"sync" must be a boolean.',
   ])
+  const { root, sync = false } = options
   const now = deps.now ?? dateNow
   const files = withDefaults(defaultAuditFiles(), deps.files)
   const indexes = createMap<string, AuditFileIndex>()

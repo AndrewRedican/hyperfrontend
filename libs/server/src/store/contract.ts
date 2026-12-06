@@ -22,13 +22,16 @@ export interface KeyValueEntry {
   readonly expiresAt: number | null
 }
 
-/** What a write of an entry may say beside its value. */
+/** What a write of an entry may say beside its value. A member that is not `ttlMs` rejects the write with `store-argument-invalid`. */
 export interface KeyValueWriteOptions {
   /** How long the entry lives from this write. No expiry when omitted. */
   readonly ttlMs?: number
 }
 
-/** Bytes under a key, per tenant, with an optional lifetime and an indivisible compare-and-set. */
+/**
+ * Bytes under a key, per tenant, with an optional lifetime and an indivisible compare-and-set.
+ * An argument outside its rule rejects with `store-argument-invalid`, and so does an options object with a member the operation does not know.
+ */
 export interface KeyValueStore {
   /** The entry under the key, or `null` when there is none or it has expired. */
   get(tenant: string, key: string): Promise<KeyValueEntry | null>
@@ -96,7 +99,7 @@ export interface AuditCredential {
 /** A few named facts of a record: short strings, finite numbers and booleans. */
 export type AuditDetail = Readonly<Record<string, string | number | boolean>>
 
-/** What a service appends. */
+/** What a service appends. A member that is none of the four rejects the append with `store-argument-invalid`; an actor may hold more than its six values, which is all a record keeps of it. */
 export interface AuditEntry {
   /** What happened, in the service's own vocabulary: `release.put`, `push`, `token.created`. */
   readonly action: string
@@ -148,7 +151,7 @@ export interface AuditRecord {
   readonly detail: AuditDetail
 }
 
-/** The pair a read matches an actor by, since a subject alone is no identity. */
+/** The pair a read matches an actor by, since a subject alone is no identity. A member beside the two rejects the read with `store-argument-invalid`, so a whole actor is no filter. */
 export interface AuditActorFilter {
   /** The issuer the actor must have. */
   readonly issuer: string
@@ -156,7 +159,7 @@ export interface AuditActorFilter {
   readonly subject: string
 }
 
-/** Which records a read returns. Filters are exact matches and combine with "and". */
+/** Which records a read returns. Filters are exact matches and combine with "and". A member that is none of these rejects the read with `store-argument-invalid`. */
 export interface AuditQuery {
   /** The most records to return: an integer from 1 to 200; 50 when omitted. */
   readonly limit?: number
@@ -189,7 +192,10 @@ export interface AuditPage {
   readonly before?: string
 }
 
-/** An append-only log per tenant, read newest first. */
+/**
+ * An append-only log per tenant, read newest first.
+ * An argument outside its rule rejects with `store-argument-invalid`, and so does an entry or a query with a member the log does not know.
+ */
 export interface AuditLog {
   /** Adds one record to the tenant's log and resolves with it as stored. */
   append(tenant: string, entry: AuditEntry): Promise<AuditRecord>
@@ -251,7 +257,7 @@ export interface StoredBlob extends BlobInfo {
   bytes(limitBytes: number): Promise<Uint8Array>
 }
 
-/** Which blobs a listing returns. */
+/** Which blobs a listing returns. A member that is none of the three rejects the listing with `store-argument-invalid`. */
 export interface BlobListQuery {
   /** Only digests that start with this text. */
   readonly prefix?: string
@@ -269,7 +275,10 @@ export interface BlobPage {
   readonly after?: string
 }
 
-/** Immutable bytes under their own SHA-256, per tenant. */
+/**
+ * Immutable bytes under their own SHA-256, per tenant.
+ * An argument outside its rule rejects with `store-argument-invalid`, and so does a query with a member the listing does not know.
+ */
 export interface BlobStore {
   /**
    * Stores the bytes under their digest, verified as they are written, even when the blob is already there. Always reads the body to its end or destroys it.
@@ -354,7 +363,7 @@ export interface MetadataDocument<Value extends JsonValue = JsonValue> {
   readonly value: Value
 }
 
-/** Which documents a listing returns. */
+/** Which documents a listing returns. A member that is none of the three rejects the listing with `store-argument-invalid`. */
 export interface MetadataListQuery {
   /** Only ids that start with this text. */
   readonly prefix?: string
@@ -372,7 +381,10 @@ export interface MetadataPage<Value extends JsonValue = JsonValue> {
   readonly after?: string
 }
 
-/** JSON documents under an id, per tenant and collection, written only against the version that was read. */
+/**
+ * JSON documents under an id, per tenant and collection, written only against the version that was read.
+ * An argument outside its rule rejects with `store-argument-invalid`, and so does a query with a member the listing does not know.
+ */
 export interface MetadataStore {
   /** The document, or `null` when there is none under the id. */
   get(tenant: string, collection: string, id: string): Promise<MetadataDocument | null>
@@ -409,7 +421,7 @@ export interface MetadataMemoryOptions {
   readonly maxDocuments?: number
 }
 
-/** What an `enqueue` may say beside the payload. */
+/** What an `enqueue` may say beside the payload. A member that is neither of the two rejects the `enqueue` with `store-argument-invalid`, as does a member of `retry` that is no field of a policy. */
 export interface EnqueueOptions {
   /** How long before the job is first due. 0 when omitted. */
   readonly delayMs?: number
@@ -431,7 +443,7 @@ export interface EnqueuedJob {
   readonly runAt: number
 }
 
-/** How a worker takes jobs. */
+/** How a worker takes jobs. A member that is neither of the two rejects the `lease` with `store-argument-invalid`. */
 export interface LeaseOptions {
   /** How long the worker has before the job is handed to another. */
   readonly leaseMs: number
@@ -464,7 +476,10 @@ export interface LeasedJob {
 /** What `retry` did with a job: it waits for its backoff, it spent its last attempt, or this delivery no longer held it. */
 export type RetryOutcome = 'retrying' | 'dead' | 'lost'
 
-/** Jobs delivered at least once, leased to one worker at a time and tried again by a policy fixed when they were enqueued. */
+/**
+ * Jobs delivered at least once, leased to one worker at a time and tried again by a policy fixed when they were enqueued.
+ * An argument outside its rule rejects with `store-argument-invalid`, and so does an options object with a member the operation does not know.
+ */
 export interface JobQueue {
   /** Adds a job for a tenant. What is stored of the payload is its JSON text: a member that is `undefined` is gone and `NaN` is `null` when it is read back. */
   enqueue(tenant: string, queue: string, payload: JsonValue, options?: EnqueueOptions): Promise<EnqueuedJob>

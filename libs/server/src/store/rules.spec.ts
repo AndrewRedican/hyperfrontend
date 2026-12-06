@@ -14,14 +14,12 @@ import {
   firstProblem,
   integerOptionProblem,
   isBytes,
-  isIntegerBetween,
   jsonText,
   keyPrefixProblem,
   keyProblem,
   leaseProblem,
   limitProblem,
   nameProblem,
-  refuseOptions,
   routeNameProblem,
   sequenceProblem,
   sha256Hex,
@@ -41,21 +39,6 @@ const VISIBLE = Array.from({ length: 94 }, (_unused, index) => String.fromCharCo
 const KEY_MARKS = ['.', '_', ':', '/', '@', '+', '=', '~', '-']
 
 const DIGEST = 'ab'.repeat(32)
-
-/**
- * Lists the lines of the error a construction check throws.
- *
- * @param problems - What each check of an option answered.
- * @returns The lines of the thrown error's message, or an empty list when nothing was thrown.
- */
-const refusedLines = (problems: readonly (string | null)[]): string[] => {
-  try {
-    refuseOptions('memoryKeyValueStore', problems)
-  } catch (error) {
-    return (error as Error).message.split(/\r?\n/)
-  }
-  return []
-}
 
 /**
  * Registers one case per value a rule accepts and one per value it refuses.
@@ -85,29 +68,6 @@ describe('the bounds', () => {
       LONGEST_LEASE_MS: 24 * 60 * 60 * 1000,
       DEFAULT_LIMIT: 50,
     })
-  })
-})
-
-describe('isIntegerBetween', () => {
-  it.each([
-    ['the lowest', 1],
-    ['the highest', 100],
-    ['one between', 50],
-  ])('accepts %s', (_label, value) => {
-    expect(isIntegerBetween(value, 1, 100)).toBe(true)
-  })
-
-  it.each([
-    ['one below the lowest', 0],
-    ['one above the highest', 101],
-    ['a fraction', 1.5],
-    ['NaN', Number.NaN],
-    ['Infinity', Number.POSITIVE_INFINITY],
-    ['a numeric string', '5'],
-    ['null', null],
-    ['undefined', undefined],
-  ])('refuses %s', (_label, value) => {
-    expect(isIntegerBetween(value, 1, 100)).toBe(false)
   })
 })
 
@@ -660,27 +620,5 @@ describe('integerOptionProblem', () => {
 
   it('keeps the offending value out of the sentence', () => {
     expect(integerOptionProblem('maxEntries', 'marker-7f3a9c', 1, 10)).not.toContain('marker-7f3a9c')
-  })
-})
-
-describe('refuseOptions', () => {
-  it('returns when there is no check', () => {
-    expect(refusedLines([])).toEqual([])
-  })
-
-  it('returns when every option is inside its rule', () => {
-    expect(refusedLines([null, null])).toEqual([])
-  })
-
-  it('names the factory and every problem, in the order given, passing over the options that are right', () => {
-    expect(refusedLines(['"maxValueBytes" must be an integer between 1 and 16777216.', null, '"root" must be an absolute path.'])).toEqual([
-      'Invalid memoryKeyValueStore options:',
-      '  - "maxValueBytes" must be an integer between 1 and 16777216.',
-      '  - "root" must be an absolute path.',
-    ])
-  })
-
-  it('throws a TypeError', () => {
-    expect(() => refuseOptions('memoryAuditLog', ['"maxTenants" must be an integer between 1 and 1000000.'])).toThrow(TypeError)
   })
 })

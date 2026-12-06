@@ -15,22 +15,23 @@ import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { round } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { MAX_SAFE_INTEGER } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { checkOptions, isIntegerBetween } from '../service/option-checks'
 import { collectBody, discardBody, readBody } from './blob-body'
 import { blobFiles } from './blob-files'
 import { fileFailure, guarded, refuse } from './built-in-support'
 import {
-  cursorProblem,
   DEFAULT_LIMIT,
   digestPrefixProblem,
   digestProblem,
   integerOptionProblem,
-  isIntegerBetween,
-  limitProblem,
-  refuseOptions,
+  listQueryProblem,
   sha256Hex,
   tenantProblem,
 } from './rules'
 import { storeError } from './store-error'
+
+// note: The names of the options, which are all an options object may hold.
+const OPTIONS: readonly string[] = freeze(['root', 'maxBytes'])
 
 // note: How long a temporary file may lie before the first `put` of a store takes it for one a killed process left: one day.
 const ABANDONED_AFTER_MS = 86400000
@@ -53,7 +54,7 @@ const SHARD = /^[0-9a-f]{2}$/
  * @param options - The directory, and the largest blob accepted.
  * @param deps - The clock and the file access; each function left out is the default one.
  * @returns The store, frozen.
- * @throws {TypeError} `Invalid directoryBlobStore options:` and one line per problem: a root that is no absolute path, a `maxBytes` that is no positive integer.
+ * @throws {TypeError} `Invalid directoryBlobStore options:` and one line per problem: a root that is no absolute path, a `maxBytes` that is no positive integer, a member that is no option.
  *
  * @example Storing an upload as it streams in
  * ```typescript
@@ -66,11 +67,11 @@ const SHARD = /^[0-9a-f]{2}$/
  * ```
  */
 export function directoryBlobStore(options: BlobDirectoryOptions, deps: BlobDirectoryDeps = {}): BlobStore {
-  const { root, maxBytes = 1073741824 } = options
-  refuseOptions('directoryBlobStore', [
-    typeof root === 'string' && isAbsolute(root) ? null : '"root" must be an absolute path.',
-    integerOptionProblem('maxBytes', maxBytes, 1, MAX_SAFE_INTEGER),
+  checkOptions('directoryBlobStore', options, OPTIONS, (given) => [
+    typeof given['root'] === 'string' && isAbsolute(given['root']) ? null : '"root" must be an absolute path.',
+    integerOptionProblem('maxBytes', given['maxBytes'], 1, MAX_SAFE_INTEGER),
   ])
+  const { root, maxBytes = 1073741824 } = options
   const now = deps.now ?? dateNow
   const files = blobFiles(deps.files)
   const incoming = join(root, '.incoming')
@@ -169,12 +170,7 @@ export function directoryBlobStore(options: BlobDirectoryOptions, deps: BlobDire
     },
     list: async (tenant: string, query: BlobListQuery = {}): Promise<BlobPage> => {
       const { prefix = '', after = '', limit = DEFAULT_LIMIT } = query
-      refuse(
-        tenantProblem(tenant),
-        digestPrefixProblem(query.prefix),
-        cursorProblem(query.after, digestProblem, query.prefix),
-        limitProblem(query.limit)
-      )
+      refuse(tenantProblem(tenant), listQueryProblem(query, digestPrefixProblem, digestProblem))
       return guarded(() => {
         const data: BlobInfo[] = []
         const shards = files

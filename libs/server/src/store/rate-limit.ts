@@ -4,19 +4,16 @@ import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createTypeError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { ceil, floor, max, min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
+import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { httpError } from '../service/http-error'
+import { checkOptions, integerProblems, isIntegerBetween } from '../service/option-checks'
 import { bytesText, storeProblem, textBytes } from './helper-support'
-import {
-  integerOptionProblem,
-  isIntegerBetween,
-  LONGEST_LIFETIME_MS,
-  refuseOptions,
-  routeNameProblem,
-  sha256Hex,
-  tenantProblem,
-} from './rules'
+import { integerOptionProblem, LONGEST_LIFETIME_MS, routeNameProblem, sha256Hex, tenantProblem } from './rules'
 import { isStoreError } from './store-error'
+
+// note: The names of the options, which are all an options object may hold.
+const OPTIONS: readonly string[] = freeze(['name', 'store', 'limit', 'perMs', 'burst', 'subject', 'whenUnavailable'])
 
 /** Who a request is counted against. */
 export interface RateLimitSubject {
@@ -158,6 +155,48 @@ async function decide(store: KeyValueStore, tenant: string, key: string, plan: B
 }
 
 /**
+ * Computes how long an empty bucket takes to fill, which is how long its entry lives.
+ *
+ * @param capacity - The most tokens the bucket holds.
+ * @param limit - How many tokens the bucket gains per `perMs`.
+ * @param perMs - The period, in milliseconds.
+ * @returns The time in whole milliseconds, rounded up.
+ */
+function fillMs(capacity: number, limit: number, perMs: number): number {
+  // why: the product first, so the time a bucket takes to fill is exact for every whole number of milliseconds
+  return ceil((capacity * perMs) / limit)
+}
+
+/**
+ * Lists what is wrong with the options of a rate limit, in the order they are documented.
+ *
+ * @param given - The options as given, which no compiler need have seen.
+ * @returns What each check answered; a `null` is an option inside its rule.
+ */
+function optionProblems(given: Record<string, unknown>): readonly (string | null)[] {
+  const { name, store, limit, perMs, burst, subject, whenUnavailable } = given
+  const capacity = burst ?? limit
+  const sound = isIntegerBetween(limit, 1, 1000000) && isIntegerBetween(perMs, 1, 86400000) && isIntegerBetween(capacity, 1, 1000000)
+  return [
+    routeNameProblem(name) === null
+      ? null
+      : '"name" must be 1 to 64 characters of letters, digits, ".", "_", ":" or "-", starting with a letter or digit.',
+    storeProblem(store, ['get', 'compareAndSet']),
+    ...integerProblems('limit', limit, 1, 1000000),
+    ...integerProblems('perMs', perMs, 1, 86400000),
+    integerOptionProblem('burst', burst, 1, 1000000),
+    typeof subject === 'function' ? null : '"subject" must be a function.',
+    whenUnavailable === undefined || whenUnavailable === 'refuse' || whenUnavailable === 'allow'
+      ? null
+      : '"whenUnavailable" must be "refuse" or "allow".',
+    // why: an entry lives as long as its bucket takes to fill, and a store keeps nothing longer than ten years
+    sound && fillMs(capacity, limit, perMs) > LONGEST_LIFETIME_MS
+      ? `A bucket of "burst" at "limit" per "perMs" must fill within ${LONGEST_LIFETIME_MS} milliseconds.`
+      : null,
+  ]
+}
+
+/**
  * Tells whether a value is a subject a request can be counted against.
  *
  * @param value - What the service's `subject` function returned, which the step has already found not to be `null`.
@@ -196,7 +235,7 @@ function isSubject(value: unknown): value is RateLimitSubject {
  * @param options - The limit's name, its store, its numbers and who a request is counted against.
  * @param deps - The clock of the bucket's arithmetic, which is `Date.now` when left out.
  * @returns The step. It throws a `TypeError`, which the kernel answers 500, when `subject` returns anything but `null` or a tenant and a key inside their rules.
- * @throws {TypeError} `Invalid rateLimit options:` and one line per problem, a bucket that would take more than ten years to fill among them.
+ * @throws {TypeError} `Invalid rateLimit options:` and one line per problem, a bucket that would take more than ten years to fill and a member that is no option among them.
  *
  * @example Ten requests a second per address, ahead of identity
  * ```typescript
@@ -232,27 +271,9 @@ function isSubject(value: unknown): value is RateLimitSubject {
  * ```
  */
 export function rateLimit<Needs extends object = NoContext>(options: RateLimitOptions<Needs>, deps: RateLimitDeps = {}): Step<Needs> {
-  const { name, store, limit, perMs, burst, subject: subjectOf, whenUnavailable = 'refuse' } = options
-  const capacity = burst ?? limit
-  const sound = isIntegerBetween(limit, 1, 1000000) && isIntegerBetween(perMs, 1, 86400000) && isIntegerBetween(capacity, 1, 1000000)
-  // why: the product first, so the time a bucket takes to fill is exact for every whole number of milliseconds
-  const ttlMs = ceil((capacity * perMs) / limit)
-  refuseOptions('rateLimit', [
-    routeNameProblem(name) === null
-      ? null
-      : '"name" must be 1 to 64 characters of letters, digits, ".", "_", ":" or "-", starting with a letter or digit.',
-    storeProblem(store, ['get', 'compareAndSet']),
-    integerOptionProblem('limit', limit ?? null, 1, 1000000),
-    integerOptionProblem('perMs', perMs ?? null, 1, 86400000),
-    integerOptionProblem('burst', burst, 1, 1000000),
-    typeof subjectOf === 'function' ? null : '"subject" must be a function.',
-    whenUnavailable === 'refuse' || whenUnavailable === 'allow' ? null : '"whenUnavailable" must be "refuse" or "allow".',
-    // why: an entry lives as long as its bucket takes to fill, and a store keeps nothing longer than ten years
-    sound && ttlMs > LONGEST_LIFETIME_MS
-      ? `A bucket of "burst" at "limit" per "perMs" must fill within ${LONGEST_LIFETIME_MS} milliseconds.`
-      : null,
-  ])
-  const plan: BucketPlan = { capacity, limit, perMs, ttlMs }
+  checkOptions('rateLimit', options, OPTIONS, optionProblems)
+  const { name, store, limit, perMs, burst = limit, subject: subjectOf, whenUnavailable = 'refuse' } = options
+  const plan: BucketPlan = { capacity: burst, limit, perMs, ttlMs: fillMs(burst, limit, perMs) }
   const now = deps.now ?? dateNow
   // note: Per bucket, the requests of this process that wait behind the one deciding; a bucket nobody is deciding has no entry.
   const lines = createMap<string, Waiter[]>()

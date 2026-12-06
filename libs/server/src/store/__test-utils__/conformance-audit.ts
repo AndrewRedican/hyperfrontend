@@ -4,6 +4,7 @@ import { isInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/numb
 import { keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { withStore } from './conformance-api'
 import { auditFilterCases } from './conformance-audit-filters'
+import { auditMemberCases } from './conformance-members'
 import { codeOf, SAMPLE_ACTOR } from './harness'
 
 /** One case of the run, given a log of its own. */
@@ -227,5 +228,6 @@ export function auditConformance(api: ConformanceApi, harness: Harness<AuditLog>
   api.describe(`AuditLog (${harness.label})`, () => {
     cursorCases(api, harness)
     auditFilterCases(api, harness)
+    auditMemberCases(api, harness)
   })
 }

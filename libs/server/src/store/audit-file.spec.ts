@@ -1,4 +1,4 @@
-import type { AuditFiles, AuditLog } from './contract'
+import type { AuditFileOptions, AuditFiles, AuditLog } from './contract'
 import { readFileSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from '@hyperfrontend/testing'
@@ -263,6 +263,13 @@ describe('fileAuditLog', () => {
     expect(refusedLines(() => fileAuditLog({ root: 7 as unknown as string }))).toEqual([
       'Invalid fileAuditLog options:',
       '  - "root" must be an absolute path.',
+    ])
+  })
+
+  it('refuses an option it does not know by its name', () => {
+    expect(refusedLines(() => fileAuditLog({ root: directory.path, fsync: true } as AuditFileOptions))).toEqual([
+      'Invalid fileAuditLog options:',
+      '  - "fsync" is not an option.',
     ])
   })
 

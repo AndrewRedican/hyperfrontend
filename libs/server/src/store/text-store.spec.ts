@@ -1,5 +1,5 @@
 import type { HandClock } from '../service/__test-utils__/hand-clock'
-import type { KeyValueStore, TextStore } from './contract'
+import type { KeyValueStore, KeyValueWriteOptions, TextStore } from './contract'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { handClock } from '../service/__test-utils__/hand-clock'
 import { bytesOf, codeOf, textOf } from './__test-utils__/harness'
@@ -257,6 +257,16 @@ describe('tenantTextStore, text outside the encoding', () => {
 
   it('passes the refusal of a key outside its rule on from the store', async () => {
     expect(await codeOf(bench().text.get('a key'))).toBe('store-argument-invalid')
+  })
+
+  it('passes on the refusal of write options with a member the store does not know, and writes nothing', async () => {
+    const { text } = bench()
+    const options = { ttl: 60000 } as KeyValueWriteOptions
+    expect([
+      await codeOf(text.set('revoked/7', '1', options)),
+      await codeOf(text.compareAndSet('revoked/7', null, '1', options)),
+      await text.get('revoked/7'),
+    ]).toEqual(['store-argument-invalid', 'store-argument-invalid', null])
   })
 
   for (const [label, bytes] of [

@@ -1,3 +1,4 @@
+import type { AuditMemoryOptions } from './contract'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { handClock } from '../service/__test-utils__/hand-clock'
 import { auditConformance } from './__test-utils__/conformance-audit'
@@ -53,6 +54,13 @@ describe('memoryAuditLog', () => {
       'Invalid memoryAuditLog options:',
       '  - "maxRecords" must be an integer between 1 and 1000000.',
       '  - "maxTenants" must be an integer between 1 and 1000000.',
+    ])
+  })
+
+  it('refuses an option it does not know by its name', () => {
+    expect(refusedLines(() => memoryAuditLog({ maxRecords: 3, maxRecord: 3 } as AuditMemoryOptions))).toEqual([
+      'Invalid memoryAuditLog options:',
+      '  - "maxRecord" is not an option.',
     ])
   })
 

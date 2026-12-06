@@ -1,8 +1,9 @@
 import type { JsonValue } from '../service/run'
 import type { Collection, MetadataDocument, MetadataListQuery, MetadataPage, MetadataStore } from './contract'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { refuseOptions } from '../service/option-checks'
 import { refuse } from './built-in-support'
-import { nameProblem, refuseOptions } from './rules'
+import { nameProblem } from './rules'
 
 /**
  * Binds a collection's name and a guard to a metadata store, so that a service reads and writes documents of one type.

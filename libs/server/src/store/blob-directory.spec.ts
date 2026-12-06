@@ -1,3 +1,4 @@
+import type { BlobDirectoryOptions } from './contract'
 import { readdirSync, readFileSync, utimesSync } from 'node:fs'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
@@ -121,6 +122,13 @@ describe('directoryBlobStore', () => {
     expect(refusedLines(() => directoryBlobStore({ root: undefined as unknown as string }))).toEqual([
       'Invalid directoryBlobStore options:',
       '  - "root" must be an absolute path.',
+    ])
+  })
+
+  it('refuses an option it does not know by its name', () => {
+    expect(refusedLines(() => directoryBlobStore({ root: directory.path, maxByte: 1024 } as BlobDirectoryOptions))).toEqual([
+      'Invalid directoryBlobStore options:',
+      '  - "maxByte" is not an option.',
     ])
   })
 

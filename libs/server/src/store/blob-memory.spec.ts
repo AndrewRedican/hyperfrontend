@@ -1,3 +1,4 @@
+import type { BlobMemoryOptions } from './contract'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { handClock } from '../service/__test-utils__/hand-clock'
 import { blobConformance } from './__test-utils__/conformance-blob'
@@ -31,6 +32,13 @@ describe('memoryBlobStore', () => {
       'Invalid memoryBlobStore options:',
       '  - "maxBytes" must be an integer between 1 and 9007199254740991.',
       '  - "maxTotalBytes" must be an integer between 1 and 9007199254740991.',
+    ])
+  })
+
+  it('refuses an option it does not know by its name', () => {
+    expect(refusedLines(() => memoryBlobStore({ maxTotalByte: 1024 } as BlobMemoryOptions))).toEqual([
+      'Invalid memoryBlobStore options:',
+      '  - "maxTotalByte" is not an option.',
     ])
   })
 

@@ -2,7 +2,7 @@ import type { KeyValueEntry, KeyValueStore, KeyValueWriteOptions } from '../cont
 import type { Database } from './database'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { refuse } from '../built-in-support'
-import { keyProblem, tenantProblem, ttlProblem, valueProblem } from '../rules'
+import { keyProblem, tenantProblem, valueProblem, writeOptionsProblem } from '../rules'
 
 /** What a statement reads of one entry. */
 interface EntryRow {
@@ -66,7 +66,7 @@ export function sqliteKeyValueStore(database: Database, maxValueBytes: number): 
       return row === undefined ? null : entryOf(tenant, key, row)
     },
     set: async (tenant: string, key: string, value: Uint8Array, writeOptions?: KeyValueWriteOptions) => {
-      refuse(tenantProblem(tenant), keyProblem(key), valueProblem(value, maxValueBytes), ttlProblem(writeOptions?.ttlMs))
+      refuse(tenantProblem(tenant), keyProblem(key), valueProblem(value, maxValueBytes), writeOptionsProblem(writeOptions))
       const at = database.now()
       database.run(UPSERT, tenant, key, value, at, expiry(at, writeOptions?.ttlMs))
     },
@@ -86,7 +86,7 @@ export function sqliteKeyValueStore(database: Database, maxValueBytes: number): 
         keyProblem(key),
         expected === null ? null : valueProblem(expected, Infinity),
         next === null ? null : valueProblem(next, maxValueBytes),
-        ttlProblem(writeOptions?.ttlMs),
+        writeOptionsProblem(writeOptions),
         // why: a removal has no lifetime, so a lifetime beside one is a caller's mistake and not something to ignore
         next === null && writeOptions?.ttlMs !== undefined ? 'store-argument-invalid' : null
       )

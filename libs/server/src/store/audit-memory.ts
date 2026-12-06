@@ -2,10 +2,14 @@ import type { AuditEntry, AuditLog, AuditMemoryOptions, AuditQuery, AuditRecord,
 import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { checkOptions } from '../service/option-checks'
 import { auditFields, auditPage, auditReading, auditRecord, entryProblem, queryProblem } from './audit-entry'
 import { refuse } from './built-in-support'
-import { integerOptionProblem, refuseOptions, tenantProblem } from './rules'
+import { integerOptionProblem, tenantProblem } from './rules'
 import { storeError } from './store-error'
+
+// note: The names of the options, which are all an options object may hold.
+const OPTIONS: readonly string[] = freeze(['maxRecords', 'maxTenants'])
 
 /** The log of one tenant. */
 interface TenantLog {
@@ -23,7 +27,7 @@ interface TenantLog {
  * @param options - The bounds of the log; each one left out takes its default.
  * @param deps - The clock, which is `Date.now` when left out.
  * @returns The log, frozen.
- * @throws {TypeError} `Invalid memoryAuditLog options:` and one line per option outside its range.
+ * @throws {TypeError} `Invalid memoryAuditLog options:` and one line per option outside its range and per member that is no option.
  *
  * @example Appending a record and reading the newest page
  * ```typescript
@@ -36,11 +40,11 @@ interface TenantLog {
  * ```
  */
 export function memoryAuditLog(options: AuditMemoryOptions = {}, deps: StoreDeps = {}): AuditLog {
-  const { maxRecords = 10000, maxTenants = 1000 } = options
-  refuseOptions('memoryAuditLog', [
-    integerOptionProblem('maxRecords', maxRecords, 1, 1000000),
-    integerOptionProblem('maxTenants', maxTenants, 1, 1000000),
+  checkOptions('memoryAuditLog', options, OPTIONS, (given) => [
+    integerOptionProblem('maxRecords', given['maxRecords'], 1, 1000000),
+    integerOptionProblem('maxTenants', given['maxTenants'], 1, 1000000),
   ])
+  const { maxRecords = 10000, maxTenants = 1000 } = options
   const now = deps.now ?? dateNow
   const tenants = createMap<string, TenantLog>()
   const logOf = (tenant: string): TenantLog => {

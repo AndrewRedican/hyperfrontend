@@ -3,22 +3,23 @@ import type { MetadataDocument, MetadataListQuery, MetadataMemoryOptions, Metada
 import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
-import { MAX_SAFE_INTEGER } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { checkOptions } from '../service/option-checks'
 import { refuse } from './built-in-support'
 import {
-  cursorProblem,
   DEFAULT_LIMIT,
   integerOptionProblem,
-  isIntegerBetween,
   jsonText,
   keyPrefixProblem,
   keyProblem,
-  limitProblem,
+  listQueryProblem,
   nameProblem,
-  refuseOptions,
   tenantProblem,
+  versionProblem,
 } from './rules'
+
+// note: The names of the options, which are all an options object may hold.
+const OPTIONS: readonly string[] = freeze(['maxDocumentBytes', 'maxDocuments'])
 
 /** One document as the store keeps it. */
 interface Held {
@@ -48,7 +49,7 @@ interface TenantDocuments {
  * @param options - The bounds of the store; each one left out takes its default.
  * @param deps - The clock, which is `Date.now` when left out.
  * @returns The store, frozen.
- * @throws {TypeError} `Invalid memoryMetadataStore options:` and one line per option outside its range.
+ * @throws {TypeError} `Invalid memoryMetadataStore options:` and one line per option outside its range and per member that is no option.
  *
  * @example Creating a document, then replacing it against the version that was read
  * ```typescript
@@ -61,16 +62,14 @@ interface TenantDocuments {
  * ```
  */
 export function memoryMetadataStore(options: MetadataMemoryOptions = {}, deps: StoreDeps = {}): MetadataStore {
-  const { maxDocumentBytes = 262144, maxDocuments = 100000 } = options
-  refuseOptions('memoryMetadataStore', [
-    integerOptionProblem('maxDocumentBytes', maxDocumentBytes, 1, 16777216),
-    integerOptionProblem('maxDocuments', maxDocuments, 1, 10000000),
+  checkOptions('memoryMetadataStore', options, OPTIONS, (given) => [
+    integerOptionProblem('maxDocumentBytes', given['maxDocumentBytes'], 1, 16777216),
+    integerOptionProblem('maxDocuments', given['maxDocuments'], 1, 10000000),
   ])
+  const { maxDocumentBytes = 262144, maxDocuments = 100000 } = options
   const now = deps.now ?? dateNow
   const tenants = createMap<string, TenantDocuments>()
   let total = 0
-  const versionProblem = (version: unknown): 'store-argument-invalid' | null =>
-    isIntegerBetween(version, 1, MAX_SAFE_INTEGER) ? null : 'store-argument-invalid'
   const documentOf = (tenant: string, collection: string, id: string, held: Held): MetadataDocument =>
     freeze({
       tenant,
@@ -127,13 +126,7 @@ export function memoryMetadataStore(options: MetadataMemoryOptions = {}, deps: S
     },
     list: async (tenant: string, collection: string, query: MetadataListQuery = {}): Promise<MetadataPage> => {
       const { prefix = '', after = '', limit = DEFAULT_LIMIT } = query
-      refuse(
-        tenantProblem(tenant),
-        nameProblem(collection),
-        keyPrefixProblem(query.prefix),
-        cursorProblem(query.after, keyProblem, query.prefix),
-        limitProblem(query.limit)
-      )
+      refuse(tenantProblem(tenant), nameProblem(collection), listQueryProblem(query, keyPrefixProblem, keyProblem))
       const documents = tenants.get(tenant)?.collections.get(collection) ?? createMap<string, Held>()
       // how: the default sort of strings compares by code unit, which is the order a page promises
       const ids = [...documents.keys()].filter((id) => id.startsWith(prefix) && id > after).sort()

@@ -1,9 +1,10 @@
 import type { StoreErrorCode } from './store-error'
 import { createHash } from 'node:crypto'
-import { createTypeError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
-import { isInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
+import { MAX_SAFE_INTEGER } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
+import { freeze, keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createUint8Array } from '@hyperfrontend/immutable-api-utils/built-in-copy/typed-arrays'
+import { integerProblems, isIntegerBetween } from '../service/option-checks'
 
 /** What a check of an argument answers: the code to reject with, or `null` for a value inside its rule. */
 export type ArgumentProblem = StoreErrorCode | null
@@ -30,6 +31,16 @@ export interface JsonTextRefused {
 /** What reading a value as JSON text gives: the text, or the code to reject with. */
 export type JsonTextReading = JsonTextRead | JsonTextRefused
 
+/** The query of a list of blobs or of documents as it is given, which no compiler need have seen. */
+export interface ListQueryGiven {
+  /** What was given as the prefix. */
+  readonly prefix?: unknown
+  /** What was given as the cursor. */
+  readonly after?: unknown
+  /** What was given as the limit. */
+  readonly limit?: unknown
+}
+
 /** The longest lifetime or delay an operation accepts, in milliseconds: ten years. */
 export const LONGEST_LIFETIME_MS = 315360000000
 
@@ -41,25 +52,6 @@ export const DEFAULT_LIMIT = 50
 
 // note: The one code of a value outside its rule; its message is the code, so it never holds the value.
 const INVALID: StoreErrorCode = 'store-argument-invalid'
-
-/**
- * Tells whether a value is a whole number inside a range.
- *
- * @param value - What an argument or an option was given as.
- * @param lowest - The smallest number accepted.
- * @param highest - The largest number accepted.
- * @returns `true` for an integer from `lowest` to `highest`, both included.
- *
- * @example Checking the limit of a job lease
- * ```typescript
- * isIntegerBetween(100, 1, 100) // true
- * isIntegerBetween(1.5, 1, 100) // false
- * isIntegerBetween('3', 1, 100) // false
- * ```
- */
-export function isIntegerBetween(value: unknown, lowest: number, highest: number): value is number {
-  return isInteger(value) && (value as number) >= lowest && (value as number) <= highest
-}
 
 /**
  * Builds the rule of an argument that is text of one shape.
@@ -120,6 +112,13 @@ export const delayProblem: ArgumentRule = integerRule(0, LONGEST_LIFETIME_MS, tr
 /** The rule of a job's lease, `leaseMs`, which may not be omitted: an integer from 1 to one day of milliseconds. */
 export const leaseProblem: ArgumentRule = integerRule(1, LONGEST_LEASE_MS, false)
 
+/** The rule of the version a document is written or deleted against, which may not be omitted: an integer from 1 to the largest a number holds exactly. */
+export const versionProblem: ArgumentRule = integerRule(1, MAX_SAFE_INTEGER, false)
+
+// note: The one member the options of a write may hold, and the three a query of a list may.
+const WRITE_OPTIONS: readonly string[] = freeze(['ttlMs'])
+const LIST_QUERY: readonly string[] = freeze(['prefix', 'after', 'limit'])
+
 /**
  * Picks the code an operation rejects with from the checks of its arguments, in the order the arguments are written.
  *
@@ -136,6 +135,71 @@ export const leaseProblem: ArgumentRule = integerRule(1, LONGEST_LEASE_MS, false
  */
 export function firstProblem(...problems: readonly ArgumentProblem[]): ArgumentProblem {
   return problems.find((problem) => problem !== null) ?? null
+}
+
+/**
+ * Checks that an options or a query object of an operation holds nothing but the members the operation knows.
+ * A mistyped member would otherwise leave the one it was meant for at its default without a word: an entry that never expires, a job that is due at once, a list that is not narrowed.
+ *
+ * @param value - The object as given. Anything that is no object has no member to judge and is left to the checks of the members.
+ * @param known - The names the object may hold.
+ * @returns `store-argument-invalid` for an object with an own enumerable name beyond the known ones, whatever it is set to, `undefined` included; else `null`.
+ *
+ * @example A lifetime under a name no write knows
+ * ```typescript
+ * unknownMemberProblem({ ttl: 60000 }, ['ttlMs']) // 'store-argument-invalid'
+ * unknownMemberProblem({ ttlMs: 60000 }, ['ttlMs']) // null
+ * unknownMemberProblem(undefined, ['ttlMs']) // null
+ * ```
+ */
+export function unknownMemberProblem(value: unknown, known: readonly string[]): ArgumentProblem {
+  return typeof value === 'object' && value !== null && keys(value).some((name) => !known.includes(name)) ? INVALID : null
+}
+
+/**
+ * Checks the options of a write of a key-value entry, which every key-value store judges alike.
+ *
+ * @param options - The value offered as options; `undefined` is a write with no lifetime.
+ * @returns `store-argument-invalid` for a member that is not `ttlMs` and for a `ttlMs` outside its rule, else `null`.
+ *
+ * @example A lifetime, and one under a name no write knows
+ * ```typescript
+ * writeOptionsProblem({ ttlMs: 60000 }) // null
+ * writeOptionsProblem({ ttl: 60000 }) // 'store-argument-invalid'
+ * writeOptionsProblem({ ttlMs: 0 }) // 'store-argument-invalid'
+ * ```
+ */
+export function writeOptionsProblem(options: unknown): ArgumentProblem {
+  return firstProblem(
+    unknownMemberProblem(options, WRITE_OPTIONS),
+    ttlProblem((options as Readonly<Record<string, unknown>> | null | undefined)?.['ttlMs'])
+  )
+}
+
+/**
+ * Checks the query of a list of blobs or of documents, which pages in ascending order of a digest or an id.
+ *
+ * @param query - The query as given, an object.
+ * @param prefixRule - The rule of the prefix this kind of list takes: `digestPrefixProblem` or `keyPrefixProblem`.
+ * @param cursorRule - The rule of the text this kind of list mints as a cursor: `digestProblem` or `keyProblem`.
+ * @returns `store-argument-invalid` for a member that is none of `prefix`, `after` and `limit` and for a prefix or a limit outside its rule,
+ * `store-cursor-invalid` for an `after` that is no cursor of this list, else `null`.
+ *
+ * @example The queries of a list of documents
+ * ```typescript
+ * listQueryProblem({ prefix: 'clock-', limit: 20 }, keyPrefixProblem, keyProblem) // null
+ * listQueryProblem({ perfix: 'clock-' }, keyPrefixProblem, keyProblem) // 'store-argument-invalid'
+ * listQueryProblem({ prefix: 'clock-', after: 'koi-1' }, keyPrefixProblem, keyProblem) // 'store-cursor-invalid'
+ * ```
+ */
+export function listQueryProblem(query: ListQueryGiven, prefixRule: ArgumentRule, cursorRule: ArgumentRule): ArgumentProblem {
+  const { prefix, after, limit } = query
+  return firstProblem(
+    unknownMemberProblem(query, LIST_QUERY),
+    prefixRule(prefix),
+    cursorProblem(after, cursorRule, prefix as string | undefined),
+    limitProblem(limit)
+  )
 }
 
 /**
@@ -284,7 +348,7 @@ export function sha256Hex(text: string): string {
 }
 
 /**
- * Checks one whole-number option of a factory.
+ * Checks one whole-number option of a factory that may be left out.
  *
  * @param name - The option as a caller writes it.
  * @param value - What the option was given as; `undefined` is an option left to its default.
@@ -299,33 +363,5 @@ export function sha256Hex(text: string): string {
  * ```
  */
 export function integerOptionProblem(name: string, value: unknown, lowest: number, highest: number): string | null {
-  return value === undefined || isIntegerBetween(value, lowest, highest)
-    ? null
-    : `"${name}" must be an integer between ${lowest} and ${highest}.`
-}
-
-/**
- * Throws the one error of a factory's construction check when the check found anything.
- *
- * @param factory - The factory whose options were checked, as a caller writes it.
- * @param problems - What each check answered, in the order the options are documented; a `null` is an option inside its rule.
- * @throws {TypeError} `Invalid <factory> options:` and one indented line per problem, when there is at least one.
- *
- * @example Refusing two options at once
- * ```typescript
- * refuseOptions('memoryKeyValueStore', [
- *   integerOptionProblem('maxValueBytes', 0, 1, 16777216),
- *   integerOptionProblem('maxEntries', 100000, 1, 10000000),
- *   integerOptionProblem('sweepEveryMs', 5, 1000, 86400000),
- * ])
- * // throws TypeError: Invalid memoryKeyValueStore options:
- * //   - "maxValueBytes" must be an integer between 1 and 16777216.
- * //   - "sweepEveryMs" must be an integer between 1000 and 86400000.
- * ```
- */
-export function refuseOptions(factory: string, problems: readonly (string | null)[]): void {
-  const found = problems.filter((problem) => problem !== null)
-  if (found.length > 0) {
-    throw createTypeError([`Invalid ${factory} options:`, ...found.map((problem) => `  - ${problem}`)].join('\n'))
-  }
+  return value === undefined ? null : (integerProblems(name, value, lowest, highest)[0] ?? null)
 }

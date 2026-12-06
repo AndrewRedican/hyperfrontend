@@ -136,6 +136,21 @@ describe('resolveSqliteOptions', () => {
     ])
   })
 
+  it('refuses an option it does not know by its name, after the options it knows', () => {
+    expect(refusedLines({ path: PATH, deadRetentionMs: -1, busyTimeoutMS: 2000 })).toEqual([
+      'Invalid openSqliteStores options:',
+      '  - "deadRetentionMs" must be an integer between 0 and 315360000000.',
+      '  - "busyTimeoutMS" is not an option.',
+    ])
+  })
+
+  it('refuses options that are no object', () => {
+    expect(refusedLines(null as unknown as Record<string, unknown>)).toEqual([
+      'Invalid openSqliteStores options:',
+      '  - "options" must be an object.',
+    ])
+  })
+
   it('never quotes a value it refuses', () => {
     expect(refusedLines({ path: 'secret/place.db', busyTimeoutMs: 123456789 }).join(' ')).not.toMatch(/secret|123456789/)
   })

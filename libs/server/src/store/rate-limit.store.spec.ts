@@ -341,6 +341,14 @@ describe('rateLimit, its options', () => {
     ])
   })
 
+  it('refuses an option it does not know by its name, after the options it knows', () => {
+    expect(refusedLines({ ...OPTIONS, store, burst: 0, whenUnavailble: 'allow' })).toEqual([
+      'Invalid rateLimit options:',
+      '  - "burst" must be an integer between 1 and 1000000.',
+      '  - "whenUnavailble" is not an option.',
+    ])
+  })
+
   it('names every required option that is missing', () => {
     expect(refusedLines({})).toEqual([
       'Invalid rateLimit options:',

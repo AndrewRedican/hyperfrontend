@@ -1,9 +1,9 @@
 import type { KeyValueStore, KeyValueWriteOptions, TextStore } from './contract'
 import type { ArgumentProblem } from './rules'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { refuseOptions } from '../service/option-checks'
 import { refuse } from './built-in-support'
 import { bytesText, storeProblem, tenantOptionProblem, textBytes } from './helper-support'
-import { refuseOptions } from './rules'
 
 // note: Every character from U+0020 to U+007E, which is one byte in every encoding a store may keep text in.
 const PLAIN_TEXT = /^[ -~]*$/
@@ -25,7 +25,7 @@ function textProblem(text: unknown): ArgumentProblem {
  * A value is text whose every character is from U+0020 to U+007E, one byte each, within the store's bound on a value. Any other value,
  * and any other text to compare with, rejects with `store-argument-invalid`, so that no text depends on how a store encodes a character outside that range.
  * Stored bytes outside the range reject the read that met them with `store-value-invalid`. Each of the three members is one operation of the store,
- * the options of a write are passed through as they are, and a rejection of the store is passed on as it is.
+ * the options of a write are passed through as they are, so a member the store does not know is the store's to reject, and a rejection of the store is passed on as it is.
  *
  * The tenant is the service's own constant: what the identity entry keeps (revocation markers, single-use marks) is the service's state and no tenant's.
  *
