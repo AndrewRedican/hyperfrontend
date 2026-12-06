@@ -1,7 +1,7 @@
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
-import { buildOutputOf, resolveFromEngine, resolveFromWorkspace } from './workspace'
+import { buildOutputOf, overridesOf, resolveFromEngine, resolveFromWorkspace } from './workspace'
 
 describe('resolveFromWorkspace', () => {
   const workspace = useTempDir({
@@ -64,5 +64,36 @@ describe('buildOutputOf', () => {
     ['builds without an output path', { root: 'libs/a', targets: { build: { options: {} } } }],
   ])('answers dist under the project root for a project that %s', (_, project) => {
     expect(buildOutputOf('/work', project)).toBe(join('/work', 'dist', 'libs', 'a'))
+  })
+})
+
+describe('overridesOf', () => {
+  const clone = useTempDir({
+    prefix: 'executors-overrides-',
+    tree: {
+      'product/hf.json': '{}',
+      'product/hf.local.json': '{ "sourceOverrides": { "alone": "../alone" } }',
+      'plain/hf.json': '{}',
+      'alone/package.json': '{ "name": "alone", "main": "./main.js" }',
+    },
+  })
+
+  it('answers the sources a clone overrides, with the hooks entry the workspace resolves', async () => {
+    expect(await overridesOf(clone.resolve('product'), {})).toEqual({
+      hook: resolve(import.meta.dirname, '..', '..', 'hooks', 'index.ts'),
+      linked: [{ root: clone.resolve('alone'), packages: ['alone'], aliases: { alone: ['main.ts', 'main.tsx', 'main.js'] } }],
+    })
+  })
+
+  it('answers null for a clone that overrides nothing', async () => {
+    expect(await overridesOf(clone.resolve('plain'), {})).toBeNull()
+  })
+
+  it('answers null in continuous integration', async () => {
+    expect(await overridesOf(clone.resolve('product'), { CI: 'true' })).toBeNull()
+  })
+
+  it('answers null where the workspace resolves no hooks entry', async () => {
+    expect(await overridesOf(clone.resolve('product'), {}, () => null)).toBeNull()
   })
 })

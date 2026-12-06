@@ -6,22 +6,29 @@
  */
 
 import type { ExecutorContext, ExecutorResult } from '../../runner/contract'
+import type { Compiler } from './linked'
 import type { TypecheckExecutorOptions } from './options'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { logger } from '../shared/logger'
-import { resolveFromEngine, resolveFromWorkspace } from '../shared/workspace'
+import { overridesOf, resolveFromEngine, resolveFromWorkspace } from '../shared/workspace'
+import { checkLinked } from './linked'
 
 /** The compiler's own entry script, as a module specifier. */
 const TSC_SCRIPT = 'typescript/bin/tsc'
+
+/** The compiler as a library, as a module specifier. */
+const TSC_LIBRARY = 'typescript'
 
 /**
  * Typecheck executor for the projects of a workspace.
  *
  * Runs the TypeScript compiler in --noEmit mode over the library config and,
  * when the project has one, the spec config. Specs run with their types
- * stripped, so this is the only step that type checks them.
+ * stripped, so this is the only step that type checks them. Where the clone
+ * overrides sources, the check reads an overridden package from those sources.
  *
  * @param options - Executor options including the tsconfig paths
  * @param context - The workspace, the project and the target the task runs on
@@ -85,20 +92,31 @@ export async function typecheckExecutor(options: TypecheckExecutorOptions, conte
 
   logger.info(`Type checking ${projectName}...`)
 
+  // why: a package the clone overrides is checked from its sources, which the compiler's command line cannot be told for the files of one directory alone, so the compiler runs in this process
+  const linked = (await overridesOf(workspaceRoot))?.linked ?? []
+  const library = linked.length === 0 ? null : (resolveFromEngine(TSC_LIBRARY) ?? resolveFromWorkspace(workspaceRoot, TSC_LIBRARY))
+  if (linked.length > 0 && library === null) {
+    logger.error(`TypeScript compiler not found: nothing resolves ${TSC_LIBRARY}, which checks the sources the clone overrides`)
+    return { success: false }
+  }
+  const compiler = library === null ? null : (createRequire(import.meta.url)(/* hf-graph: opaque */ library) as Compiler)
+  const passes = (configPath: string): boolean => {
+    if (compiler !== null) return checkLinked(compiler, configPath, linked, (text) => void process.stdout.write(text))
+    try {
+      execFileSync(process.execPath, [tscScript, '--noEmit', '-p', configPath], { cwd: workspaceRoot, stdio: 'inherit', encoding: 'utf-8' })
+      return true
+    } catch {
+      return false
+    }
+  }
+
   // why: every config is checked even after one fails, so a single run reports all of the project's errors
   let success = true
   for (const configPath of tsConfigPaths) {
     logger.info(`  Using config: ${configPath}`)
-    try {
-      execFileSync(process.execPath, [tscScript, '--noEmit', '-p', configPath], {
-        cwd: workspaceRoot,
-        stdio: 'inherit',
-        encoding: 'utf-8',
-      })
-    } catch {
-      logger.error(`  Type check failed for config: ${configPath}`)
-      success = false
-    }
+    if (passes(configPath)) continue
+    logger.error(`  Type check failed for config: ${configPath}`)
+    success = false
   }
 
   if (success) logger.info(`Type check passed for ${projectName}`)

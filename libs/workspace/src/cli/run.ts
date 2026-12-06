@@ -16,7 +16,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { findUpwardWhere } from '@hyperfrontend/project-scope/core'
-import { installAliases } from '../hooks/index'
+import { installAliases, installOverrides, LOCAL_FILE } from '../hooks/index'
 import { pathKey, searchPath } from '../runner/environment'
 import { asksForHelp } from '../runner/overrides'
 import { describeError } from '../runner/refusal'
@@ -87,6 +87,12 @@ export async function runWorkspaceCli(options: WorkspaceCliOptions, host: Handov
   }
   // why: the workspace's own executors, generators and configurations load from their TypeScript source
   installAliases(root)
+  // why: a local file that cannot be used stops the command, so that nothing runs on installed packages where the clone asked for sources
+  const { problems } = installOverrides(root)
+  if (problems.length > 0) {
+    for (const problem of problems) note(`${LOCAL_FILE}: ${problem}`)
+    return 1
+  }
   // why: every command reads its paths from the workspace root, wherever in the workspace it was typed
   process.chdir(root)
   const key = pathKey(process.env, process.platform)

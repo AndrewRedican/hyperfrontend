@@ -16,3 +16,5 @@ Runs a project's suites on Node's built-in test runner through [`@hyperfrontend/
 | `--coverageDirectory` | Where coverage is written; defaults to `coverage/<project root>` under the root |
 
 The runtime is resolved from the workspace that runs the task.
+
+Where the clone overrides packages in `hf.local.json`, the test processes preload the resolution hook of this package, so the suites run on those sources; see the [hooks](../../hooks/README.md) entry for the file.

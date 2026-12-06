@@ -7,13 +7,32 @@ import { pathToFileURL } from 'node:url'
 import { describe, expect, it, jest } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
 import { spawnSyncResult } from '@hyperfrontend/testing/process'
-import { resolveFromWorkspace } from '../shared/workspace'
-import { testExecutor } from './executor'
+import { overridesOf, resolveFromWorkspace } from '../shared/workspace'
+import { testExecutor, withSourcesPreload } from './executor'
 jest.mock('node:child_process', () => ({ spawnSync: jest.fn() }))
-jest.mock('../shared/workspace', () => ({ resolveFromWorkspace: jest.fn() }))
+jest.mock('../shared/workspace', () => ({ resolveFromWorkspace: jest.fn(), overridesOf: jest.fn() }))
 
 const mockSpawn = spawnSync as Mock
 const mockResolve = resolveFromWorkspace as Mock
+const mockOverrides = overridesOf as Mock
+
+/** What the clone of a workspace that overrides one package answers. */
+const OVERRIDING = {
+  hook: '/installed/workspace/hooks/index.mjs',
+  linked: [{ root: '/repos/acme', packages: ['@acme/data'], aliases: {} }],
+}
+
+/** The Node options these cases start with, restored after each changes them. */
+const NODE_OPTIONS = process.env['NODE_OPTIONS']
+
+/**
+ * The Node options the runner was started with.
+ *
+ * @returns The value of the variable in the environment of the first process started
+ */
+function startedWith(): unknown {
+  return (mockSpawn.mock.calls[0]?.[2] as { env: Record<string, string | undefined> }).env['NODE_OPTIONS']
+}
 
 /** Where the workspace of these cases resolves the test runtime's hooks and this package's runner. */
 const RESOLVED: Readonly<Record<string, string>> = {
@@ -24,6 +43,10 @@ const RESOLVED: Readonly<Record<string, string>> = {
 beforeEach(() => {
   mockSpawn.mockReset()
   mockResolve.mockReset()
+  mockOverrides.mockReset()
+  mockOverrides.mockResolvedValue(null)
+  if (NODE_OPTIONS === undefined) delete process.env['NODE_OPTIONS']
+  else process.env['NODE_OPTIONS'] = NODE_OPTIONS
   mockResolve.mockImplementation((_root: string, specifier: string) => RESOLVED[specifier] ?? null)
 })
 
@@ -102,4 +125,36 @@ describe('testExecutor', () => {
       expect(mockSpawn).not.toHaveBeenCalled()
     }
   )
+
+  it('leaves the Node options of the test processes as they are where the clone overrides nothing', async () => {
+    mockSpawn.mockReturnValueOnce(spawnSyncResult())
+    await testExecutor({}, context())
+    expect(startedWith()).toBe(NODE_OPTIONS)
+  })
+
+  it('preloads the hook that resolves overridden sources into every test process where the clone overrides some', async () => {
+    delete process.env['NODE_OPTIONS']
+    mockOverrides.mockResolvedValue(OVERRIDING)
+    mockSpawn.mockReturnValueOnce(spawnSyncResult())
+    await testExecutor({}, context())
+    expect(startedWith()).toBe(`--import=${pathToFileURL('/installed/workspace/hooks/index.mjs').href}`)
+  })
+
+  it('keeps the Node options already set ahead of that preload', async () => {
+    process.env['NODE_OPTIONS'] = '--no-warnings'
+    mockOverrides.mockResolvedValue(OVERRIDING)
+    mockSpawn.mockReturnValueOnce(spawnSyncResult())
+    await testExecutor({}, context())
+    expect(startedWith()).toBe(`--no-warnings --import=${pathToFileURL('/installed/workspace/hooks/index.mjs').href}`)
+  })
+})
+
+describe('withSourcesPreload', () => {
+  it('treats empty options as none', () => {
+    expect(withSourcesPreload('', join(workspace.path, 'hook.js'))).toBe(`--import=${pathToFileURL(join(workspace.path, 'hook.js')).href}`)
+  })
+
+  it('writes a path with a space as one option', () => {
+    expect(withSourcesPreload(undefined, join(workspace.path, 'my hooks', 'hook.js')).split(' ')).toHaveLength(1)
+  })
 })

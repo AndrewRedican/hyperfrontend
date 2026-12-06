@@ -54,6 +54,12 @@ export default defineHooks({
 /** The file listing what the repository does not track. */
 const GIT_IGNORE = '.gitignore'
 
+/** The file in which a clone overrides sources, as the resolution hook reads it; named here so that no generator carries the hook. */
+export const SOURCES_LOCAL_FILE = 'hf.local.json'
+
+/** The files that hold one clone's preferences, which no repository tracks: what it leaves out of the hooks, and the sources it overrides. */
+const LOCAL_FILES: readonly string[] = [LOCAL_HOOKS_CONFIG, SOURCES_LOCAL_FILE]
+
 /** The permissions of a stub: Git runs only a hook it may execute. */
 const EXECUTABLE = 0o755
 
@@ -63,7 +69,7 @@ const HERE = typeof __dirname === 'string' ? __dirname : import.meta.dirname
 
 /**
  * Writes what a workspace's hooks start from: the first configuration, unless the workspace has
- * one, and the line that keeps a clone's local file out of the repository.
+ * one, and the lines that keep a clone's local files out of the repository.
  *
  * @param tree - The tree, rooted at the workspace
  *
@@ -71,14 +77,16 @@ const HERE = typeof __dirname === 'string' ? __dirname : import.meta.dirname
  * ```typescript
  * import { writeHooksSetup } from '@hyperfrontend/workspace/generators/hooks'
  *
- * writeHooksSetup(tree) // writes hooks.config.ts when missing, and adds hooks.local.config.ts to .gitignore
+ * writeHooksSetup(tree) // writes hooks.config.ts when missing, and adds hooks.local.config.ts and hf.local.json to .gitignore
  * ```
  */
 export function writeHooksSetup(tree: Tree): void {
   if (!tree.exists(HOOKS_CONFIG)) tree.write(HOOKS_CONFIG, DEFAULT_CONFIG)
   const ignored = tree.read(GIT_IGNORE, 'utf-8') ?? ''
-  if (ignored.split(/\r?\n/).includes(LOCAL_HOOKS_CONFIG)) return
-  tree.write(GIT_IGNORE, `${ignored}${ignored === '' || ignored.endsWith('\n') ? '' : '\n'}${LOCAL_HOOKS_CONFIG}\n`)
+  const listed = ignored.split(/\r?\n/)
+  const missing = LOCAL_FILES.filter((file) => !listed.includes(file))
+  if (missing.length === 0) return
+  tree.write(GIT_IGNORE, `${ignored}${ignored === '' || ignored.endsWith('\n') ? '' : '\n'}${missing.join('\n')}\n`)
 }
 
 /**

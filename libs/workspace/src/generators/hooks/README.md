@@ -1,6 +1,6 @@
 # hooks
 
-Installs the Git hooks a workspace configures into the clone: one POSIX `sh` stub per hook that has steps in `hooks.config.ts`, written into the repository's hooks directory and starting `hf hooks run <hook>`. A workspace without a configuration gets a first one, with a format step before a commit and the affected checks before a push, and `.gitignore` gains the line that keeps a clone's `hooks.local.config.ts` out of the repository.
+Installs the Git hooks a workspace configures into the clone: one POSIX `sh` stub per hook that has steps in `hooks.config.ts`, written into the repository's hooks directory and starting `hf hooks run <hook>`. A workspace without a configuration gets a first one, with a format step before a commit and the affected checks before a push, and `.gitignore` gains the lines that keep a clone's `hooks.local.config.ts` and `hf.local.json` out of the repository.
 
 ```bash
 npx hf generate hooks

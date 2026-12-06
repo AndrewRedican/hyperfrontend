@@ -9,7 +9,7 @@ import type { Tree } from '../../runner/contract'
 import type { WorkspaceGeneratorOptions } from './options'
 import { join } from 'node:path'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
-import { DEFAULT_HOOKS, stubDirectory, writeHooksSetup, writeStubs } from '../hooks/generator'
+import { DEFAULT_HOOKS, SOURCES_LOCAL_FILE, stubDirectory, writeHooksSetup, writeStubs } from '../hooks/generator'
 import { formatFiles } from '../shared/format'
 import { generateFiles } from '../shared/templates'
 import { updateJson } from '../shared/tree'
@@ -39,8 +39,8 @@ interface RootManifestFields {
 /** What `.hfignore` lists: the files no project's inputs read. */
 const HF_IGNORE = 'CHANGELOG.md\n**/CHANGELOG.md\n'
 
-/** What `.gitignore` lists when the repository has none: the directories the engine, the builds and the test runs write. */
-const GIT_IGNORE = 'node_modules\ndist\ntmp\ncoverage\n.hf\n'
+/** What `.gitignore` lists when the repository has none: the directories the engine, the builds and the test runs write, and the file in which a clone overrides sources. */
+const GIT_IGNORE = `node_modules\ndist\ntmp\ncoverage\n.hf\n${SOURCES_LOCAL_FILE}\n`
 
 // why: the CommonJS build of this module has no import.meta.dirname, and the ES module, which the specs load, has no __dirname
 /* node:coverage ignore next 1 */

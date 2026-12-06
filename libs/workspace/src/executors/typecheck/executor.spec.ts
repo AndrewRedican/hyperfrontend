@@ -7,18 +7,25 @@ import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/er
 import { describe, expect, it, jest } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
 import { logger } from '../shared/logger'
-import { resolveFromEngine, resolveFromWorkspace } from '../shared/workspace'
+import { overridesOf, resolveFromEngine, resolveFromWorkspace } from '../shared/workspace'
 import { typecheckExecutor } from './executor'
+import { checkLinked } from './linked'
 
 jest.mock('node:child_process', () => ({ execFileSync: jest.fn() }))
-jest.mock('../shared/workspace', () => ({ resolveFromEngine: jest.fn(), resolveFromWorkspace: jest.fn() }))
+jest.mock('../shared/workspace', () => ({ resolveFromEngine: jest.fn(), resolveFromWorkspace: jest.fn(), overridesOf: jest.fn() }))
 jest.mock('../shared/logger', () => ({ logger: { info: jest.fn(), error: jest.fn() } }))
+jest.mock('./linked', () => ({ checkLinked: jest.fn() }))
 
 const mockExec = execFileSync as Mock
 const mockResolve = resolveFromWorkspace as Mock
 const mockEngine = resolveFromEngine as Mock
 const mockInfo = logger.info as Mock
 const mockError = logger.error as Mock
+const mockOverrides = overridesOf as Mock
+const mockLinked = checkLinked as Mock
+
+/** The sources the clone of these cases takes from outside the workspace, where it takes any. */
+const LINKED = [{ root: '/repos/acme', packages: ['@acme/data'], aliases: {} }]
 
 /** Where the workspace of these cases resolves the compiler. */
 const TSC = '/installed/typescript/bin/tsc'
@@ -32,8 +39,19 @@ const workspace = useTempDir({
     'libs/b/tsconfig.custom.json': '{}\n',
     'libs/b/tsconfig.custom-spec.json': '{}\n',
     'libs/none/keep.txt': '',
+    'compiler/index.cjs': "module.exports = { name: 'the compiler as a library' }\n",
   },
 })
+
+/**
+ * Makes the clone of the workspace override sources, with the compiler as a library where the workspace resolves it.
+ */
+function overriding(): void {
+  mockOverrides.mockResolvedValue({ hook: '/installed/workspace/hooks/index.mjs', linked: LINKED })
+  mockResolve.mockImplementation((_root: string, specifier: string) =>
+    specifier === 'typescript' ? workspace.resolve('compiler/index.cjs') : TSC
+  )
+}
 
 /**
  * The context of a typecheck task of a project of the temporary workspace.
@@ -77,8 +95,12 @@ beforeEach(() => {
   mockEngine.mockReset()
   mockInfo.mockReset()
   mockError.mockReset()
+  mockOverrides.mockReset()
+  mockLinked.mockReset()
   mockResolve.mockReturnValue(TSC)
   mockEngine.mockReturnValue(null)
+  mockOverrides.mockResolvedValue(null)
+  mockLinked.mockReturnValue(true)
 })
 
 describe('typecheckExecutor', () => {
@@ -209,6 +231,56 @@ describe('typecheckExecutor', () => {
         "Run npm install so the engine's typescript dependency is present, or install typescript 5 at the workspace root; TypeScript 7 ships no tsc script.",
       ],
       runs: 0,
+    })
+  })
+
+  it('checks in this process, with the compiler as a library, where the clone overrides sources', async () => {
+    overriding()
+    await typecheckExecutor({}, context('lib-b'))
+    expect(mockLinked.mock.calls.map((call) => call.slice(0, 3))).toEqual([
+      [{ name: 'the compiler as a library' }, join(workspace.path, 'libs/b/tsconfig.lib.json'), LINKED],
+    ])
+  })
+
+  it('starts no compiler process where the clone overrides sources', async () => {
+    overriding()
+    await typecheckExecutor({}, context())
+    expect(mockExec).not.toHaveBeenCalled()
+  })
+
+  it('takes the library of the compiler the engine depends on before the one the workspace installed', async () => {
+    overriding()
+    mockEngine.mockImplementation((specifier: string) => (specifier === 'typescript' ? workspace.resolve('compiler/index.cjs') : null))
+    await typecheckExecutor({}, context())
+    expect(mockResolve.mock.calls).toEqual([[workspace.path, 'typescript/bin/tsc']])
+  })
+
+  it('writes what the check of overridden sources finds to standard output', async () => {
+    overriding()
+    const written = jest.spyOn(process.stdout, 'write').mockReturnValue(true)
+    mockLinked.mockImplementation(
+      (_compiler: unknown, _config: string, _linked: unknown, write: (text: string) => void) => write('an error\n') ?? false
+    )
+    await typecheckExecutor({}, context('lib-b'))
+    const texts = written.mock.calls.map(([text]) => text)
+    written.mockRestore()
+    expect(texts).toEqual(['an error\n'])
+  })
+
+  it('answers failure when the check of overridden sources finds an error', async () => {
+    overriding()
+    mockLinked.mockReturnValueOnce(false)
+    await expect(typecheckExecutor({}, context())).resolves.toEqual({ success: false })
+  })
+
+  it('refuses to check overridden sources where nothing resolves the compiler as a library', async () => {
+    overriding()
+    mockResolve.mockImplementation((_root: string, specifier: string) => (specifier === 'typescript' ? null : TSC))
+    const result = await typecheckExecutor({}, context())
+    expect({ result, errors: errors(), checks: mockLinked.mock.calls.length }).toEqual({
+      result: { success: false },
+      errors: ['TypeScript compiler not found: nothing resolves typescript, which checks the sources the clone overrides'],
+      checks: 0,
     })
   })
 })
