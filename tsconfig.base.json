@@ -70,6 +70,7 @@
       "@hyperfrontend/forge/address": ["libs/forge/src/address/index.ts"],
       "@hyperfrontend/forge/hosts": ["libs/forge/src/hosts/index.ts"],
       "@hyperfrontend/forge/runs": ["libs/forge/src/runs/index.ts"],
+      "@hyperfrontend/forge/runs/client": ["libs/forge/src/runs/client/index.ts"],
       "@hyperfrontend/function-utils": ["libs/utils/function/src/index.ts"],
       "@hyperfrontend/immutable-api-utils": ["libs/utils/immutable-api/src/index.ts"],
       "@hyperfrontend/immutable-api-utils/built-in-copy/array": ["libs/utils/immutable-api/src/built-in-copy/array/index.ts"],
