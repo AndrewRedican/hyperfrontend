@@ -265,6 +265,39 @@ describe('rateLimit, refilling', () => {
     expect(await ask(step)).toEqual(expect.objectContaining({ status: 429, retryAfter: '1' }))
   })
 
+  it('keeps the time of a bucket when a clock behind the one that wrote it spends a token', async () => {
+    const { step, store, clock } = bench({ limit: 60, burst: 2 })
+    await ask(step)
+    clock.shift(-500)
+    await ask(step)
+    expect(await stateOf(store)).toBe('0 1700000000000')
+  })
+
+  it('refills from the stored time once a clock that was behind has passed it', async () => {
+    const { step, store, clock } = bench({ limit: 60, burst: 2 })
+    await ask(step)
+    clock.shift(-500)
+    await ask(step)
+    clock.shift(1500)
+    await ask(step)
+    expect(await stateOf(store)).toBe('0 1700000001000')
+  })
+
+  it('admits from two processes whose clocks are two seconds apart no more than the limit allows one', async () => {
+    const clock = handClock()
+    const store = memoryKeyValueStore({}, { now: clock.now })
+    const [behind, ahead] = [0, 2000].map((skew) =>
+      rateLimit({ name: 'runs.write', store, limit: 600, perMs: 60000, burst: 20, subject: byCaller }, { now: () => clock.now() + skew })
+    )
+    let admitted = 0
+    for (let sent = 0; sent < 1000; sent += 1) {
+      clock.shift(10)
+      admitted += (await ask((sent % 2 === 0 ? behind : ahead) as Step)).status === 200 ? 1 : 0
+    }
+    // note: A bucket of 20 and ten seconds at ten tokens a second.
+    expect(admitted).toBe(120)
+  })
+
   it('reads a fraction of a token written in exponent form', async () => {
     const { step, store, clock } = bench({ limit: 60, burst: 1 })
     await store.set('acme', `rate/runs.write/${sha256Hex('alice')}`, bytesOf('1e-7 1700000000000'))
