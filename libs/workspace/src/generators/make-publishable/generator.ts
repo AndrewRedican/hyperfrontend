@@ -29,6 +29,10 @@ const FORMATS: readonly BundleFormat[] = ['esm', 'cjs', 'iife', 'umd']
 /** The formats only a browser or a CDN consumer loads, which share the `browser` e2e suite. */
 const BROWSER_FORMATS: readonly BundleFormat[] = ['iife', 'umd']
 
+/** The package the test runtime builds a DOM from, and where a workspace that installed it states so. */
+const DOM_PACKAGE = 'jsdom'
+const INSTALLED_DOM = `node_modules/${DOM_PACKAGE}/package.json`
+
 /** The executor of the `build` target when none is chosen. */
 const DEFAULT_BUILD_EXECUTOR = '@hyperfrontend/workspace:build'
 
@@ -274,6 +278,26 @@ function updatePackageJson(tree: Tree, plan: PublishablePlan): void {
 }
 
 /**
+ * What a workspace still has to install for the browser suite of a package: the DOM package is
+ * the test runtime's optional peer, so a workspace that has never had such a suite lacks it.
+ *
+ * @param tree - The tree, rooted at the workspace
+ * @param formats - The formats the package is built in
+ * @returns The line to print, with the command that installs the package, or null when no browser format is chosen or the workspace has it
+ *
+ * @example A first package with a browser bundle
+ * ```typescript
+ * missingDom(tree, ['esm', 'umd'])
+ * // => 'the browser suite preloads a DOM, which needs jsdom beside @hyperfrontend/testing: npm install --save-dev jsdom'
+ * missingDom(tree, ['esm', 'cjs']) // => null, no suite needs a DOM
+ * ```
+ */
+export function missingDom(tree: Tree, formats: readonly BundleFormat[]): string | null {
+  if (!formats.some((format) => BROWSER_FORMATS.includes(format)) || tree.exists(INSTALLED_DOM)) return null
+  return `the browser suite preloads a DOM, which needs ${DOM_PACKAGE} beside @hyperfrontend/testing: npm install --save-dev ${DOM_PACKAGE}`
+}
+
+/**
  * Writes the e2e project: its manifests, the TypeScript configuration, and one suite per format
  * chosen; the suites of the formats not chosen are dropped. A project that already publishes,
  * or already has an e2e project, keeps every e2e file it has.
@@ -368,6 +392,8 @@ export async function makePublishableGenerator(tree: Tree, options: MakePublisha
     { keepExisting: plan.republishing || !(await hasCreatedReadme(tree, plan)) }
   )
   if (plan.createE2e) createE2eProject(tree, plan)
+  const missing = missingDom(tree, plan.formats)
+  if (missing !== null) process.stderr.write(`hf generate make-publishable: ${missing}\n`)
   if (!options.skipFormat) await formatFiles(tree)
 }
 
