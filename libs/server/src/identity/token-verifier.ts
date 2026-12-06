@@ -13,7 +13,7 @@ import { isIssuer, parseProviderUrl } from './issuer'
 import { keySource, signatureRefusal } from './jwks'
 import { readJws } from './jws'
 import { lookup } from './lookups'
-import { checkOptions, clockProblems, integerProblems, unknownOptionProblems } from './options'
+import { checkOptions, clockProblems, integerProblems, isDistinctListOf, unknownOptionProblems } from './options'
 import { checkPrincipal, isToken } from './principal'
 import { documentOptionProblems, resolveDocumentOptions } from './remote-document'
 
@@ -43,7 +43,7 @@ export interface TokenIssuer {
   readonly audience: string
   /** Where the issuer's key set is fetched: an `https` URL, or `http` on a loopback host, without credentials or fragment. */
   readonly jwksUri: string
-  /** The algorithms accepted from this issuer; both when omitted. */
+  /** The algorithms accepted from this issuer, each listed once; both when omitted. */
   readonly algorithms?: readonly TokenAlgorithm[]
   /** Turns the verified claims of a token into who its caller is. */
   readonly mapClaims: ClaimMapper
@@ -105,7 +105,6 @@ function issuerProblems(entry: unknown, index: number, earlier: readonly unknown
   const repeated = earlier.some(
     (other) => typeof other === 'object' && other !== null && (other as Record<string, unknown>)['issuer'] === issuer
   )
-  const listed = isArray(algorithms) && algorithms.length > 0 && algorithms.every((algorithm) => ALGORITHMS.includes(algorithm))
   return [
     ...(isIssuer(issuer)
       ? []
@@ -117,7 +116,9 @@ function issuerProblems(entry: unknown, index: number, earlier: readonly unknown
       : []),
     ...(isIssuer(issuer) && repeated ? [`"${at}.issuer" must not repeat the issuer of another entry.`] : []),
     ...(isToken(audience, LONGEST_AUDIENCE) ? [] : [`"${at}.audience" must be 1 to ${LONGEST_AUDIENCE} visible ASCII characters.`]),
-    ...(algorithms === undefined || listed ? [] : [`"${at}.algorithms" must be a non-empty array of "RS256" and "ES256".`]),
+    ...(algorithms === undefined || isDistinctListOf(algorithms, ALGORITHMS)
+      ? []
+      : [`"${at}.algorithms" must be a non-empty array of "RS256" and "ES256", each listed once.`]),
     ...(typeof mapClaims === 'function' ? [] : [`"${at}.mapClaims" must be a function.`]),
     ...unknownOptionProblems(entry as Record<string, unknown>, ISSUER_MEMBERS, at),
   ]

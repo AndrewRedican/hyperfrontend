@@ -29,7 +29,7 @@ import { createHttpFetch } from './http-fetch'
 import { readIdToken } from './id-token'
 import { isIssuer, parseProviderUrl } from './issuer'
 import { keyRingProblems } from './key-ring'
-import { checkOptions, clockProblems, integerProblems, isName } from './options'
+import { checkOptions, clockProblems, integerProblems, isDistinctListOf, isName } from './options'
 import { isToken } from './principal'
 import { documentOptionProblems, resolveDocumentOptions } from './remote-document'
 import { sealFlow } from './sealed'
@@ -53,7 +53,7 @@ export interface IdentityProviderOptions {
   readonly scopes?: readonly string[]
   /** The keys the flow cookie is sealed under. A ring built by hand is held to what `asKeyRing()` reads: under every id a secret of its own of 32 to 64 bytes. */
   readonly keys: KeyRing
-  /** The algorithms an id token may be signed with; both when omitted. */
+  /** The algorithms an id token may be signed with, each listed once; both when omitted. */
   readonly algorithms?: readonly TokenAlgorithm[]
   /** The flow cookie's name without its prefix: `[a-z][a-z0-9-]{0,31}`, `sign-in` when omitted. */
   readonly cookieName?: string
@@ -145,7 +145,6 @@ function clientProblems(given: Readonly<Record<string, unknown>>): string[] {
   const asked: readonly unknown[] = isArray(scopes) ? [...scopes] : []
   const scoped =
     asked.length >= 1 && asked.length <= MOST_SCOPES && asked.every((scope) => isToken(scope, LONGEST_SCOPE)) && asked.includes('openid')
-  const listed = isArray(algorithms) && algorithms.length > 0 && algorithms.every((algorithm) => ALGORITHMS.includes(algorithm))
   return [
     ...(isIssuer(issuer)
       ? []
@@ -165,7 +164,9 @@ function clientProblems(given: Readonly<Record<string, unknown>>): string[] {
           `"scopes" must be an array of 1 to ${MOST_SCOPES} scopes of 1 to ${LONGEST_SCOPE} visible ASCII characters, "openid" among them.`,
         ]),
     ...keyRingProblems('keys', keys),
-    ...(algorithms === undefined || listed ? [] : ['"algorithms" must be a non-empty array of "RS256" and "ES256".']),
+    ...(algorithms === undefined || isDistinctListOf(algorithms, ALGORITHMS)
+      ? []
+      : ['"algorithms" must be a non-empty array of "RS256" and "ES256", each listed once.']),
     ...(given['cookieName'] === undefined || isName(given['cookieName']) ? [] : [`"cookieName" ${NAME_RULE}`]),
   ]
 }

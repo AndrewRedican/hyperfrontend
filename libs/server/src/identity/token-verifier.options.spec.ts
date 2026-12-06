@@ -8,7 +8,7 @@ const NO_ISSUER =
   '"issuers[0].issuer" must be an https URL, or http on a loopback host, without credentials, query or fragment, spelled as its tokens spell it.'
 const NO_JWKS = '"issuers[0].jwksUri" must be an https URL, or http on a loopback host, without credentials or fragment.'
 const NO_AUDIENCE = '"issuers[0].audience" must be 1 to 255 visible ASCII characters.'
-const NO_ALGORITHMS = '"issuers[0].algorithms" must be a non-empty array of "RS256" and "ES256".'
+const NO_ALGORITHMS = '"issuers[0].algorithms" must be a non-empty array of "RS256" and "ES256", each listed once.'
 const NO_MAPPING = '"issuers[0].mapClaims" must be a function.'
 const NO_ISSUERS = '"issuers" must be an array of 1 to 16 issuers.'
 const NO_SKEW = '"clockSkewMs" must be an integer between 0 and 300000.'
@@ -193,6 +193,9 @@ describe('createTokenVerifier, its options', () => {
       ['an empty array', []],
       ['a keyed-hash algorithm', ['HS256']],
       ['none beside a sound one', ['RS256', 'none']],
+      ['an algorithm listed twice', ['RS256', 'RS256']],
+      ['an algorithm listed twice around the other', ['ES256', 'RS256', 'ES256']],
+      ['a hole before a sound one', Object.assign(new Array(2), { 1: 'RS256' })],
       ['a string', 'RS256'],
       ['null', null],
     ] as const) {

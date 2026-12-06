@@ -5,6 +5,7 @@ import {
   checkOptions,
   clockProblems,
   integerProblems,
+  isDistinctListOf,
   isIntegerBetween,
   isKeyId,
   isName,
@@ -234,6 +235,34 @@ describe('isKeyId', () => {
 
   it('refuses an upper-case letter, a leading hyphen, a colon, 17 characters, an empty text and a number', () => {
     expect(['K1', '-k', 'k:1', 'k'.repeat(17), '', 1].filter((id) => isKeyId(id))).toEqual([])
+  })
+})
+
+describe('isDistinctListOf', () => {
+  const CHOICES = ['RS256', 'ES256']
+
+  it.each([
+    ['one of the values', ['ES256']],
+    ['every value', ['RS256', 'ES256']],
+    ['every value in another order', ['ES256', 'RS256']],
+  ])('accepts %s', (_title, value) => {
+    expect(isDistinctListOf(value, CHOICES)).toBe(true)
+  })
+
+  it.each([
+    ['an empty array', []],
+    ['a value listed twice', ['RS256', 'RS256']],
+    ['a value listed twice around another', ['ES256', 'RS256', 'ES256']],
+    ['a value that is no choice', ['HS256']],
+    ['a value that is no choice beside one that is', ['RS256', 'none']],
+    ['a choice in another case', ['rs256']],
+    ['a hole', Object.assign(new Array(2), { 1: 'RS256' })],
+    ['a string', 'RS256'],
+    ['an object that looks like an array', { 0: 'RS256', length: 1 }],
+    ['undefined', undefined],
+    ['null', null],
+  ])('refuses %s', (_title, value) => {
+    expect(isDistinctListOf(value, CHOICES)).toBe(false)
   })
 })
 

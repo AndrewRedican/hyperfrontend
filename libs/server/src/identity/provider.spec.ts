@@ -17,7 +17,7 @@ const NO_SECRET = '"clientSecret" must be a secret of 1 to 1024 characters.'
 const NO_REDIRECT = '"redirectUri" must be an https URL, or http on a loopback host, without credentials, query or fragment.'
 const NO_SCOPES = '"scopes" must be an array of 1 to 16 scopes of 1 to 128 visible ASCII characters, "openid" among them.'
 const NO_KEYS = '"keys" must be a key ring, as asKeyRing() reads one: one to four ids, each with a secret of its own of 32 to 64 bytes.'
-const NO_ALGORITHMS = '"algorithms" must be a non-empty array of "RS256" and "ES256".'
+const NO_ALGORITHMS = '"algorithms" must be a non-empty array of "RS256" and "ES256", each listed once.'
 const NO_COOKIE_NAME = '"cookieName" must be a lower-case letter, then at most 31 lower-case letters, digits or hyphens.'
 const NO_PREFIX = '"storePrefix" must be a lower-case letter, then at most 31 lower-case letters, digits or hyphens.'
 const NO_CLOCK = '"clock.now()" must be Unix time in milliseconds.'
@@ -202,9 +202,17 @@ describe('createIdentityProvider, its options', () => {
     ['that are empty', []],
     ['with an algorithm the tier does not verify', ['RS256', 'HS256']],
     ['with none', ['none']],
+    ['with one listed twice', ['ES256', 'ES256']],
+    ['with a hole', Object.assign(new Array(2), { 1: 'ES256' })],
   ])('refuses algorithms %s', (_label, algorithms) => {
     expect(problems(sound({ algorithms }))).toEqual([NO_ALGORITHMS])
   })
+
+  for (const algorithms of [['RS256'], ['ES256'], ['ES256', 'RS256']]) {
+    it(`accepts the algorithms ${algorithms.join(' and ')}`, () => {
+      expect(problems(sound({ algorithms }))).toBeNull()
+    })
+  }
 
   it.each([
     ['cookieName', 'Sign-In', NO_COOKIE_NAME],

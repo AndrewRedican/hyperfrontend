@@ -196,6 +196,31 @@ export function isKeyId(value: unknown): value is string {
 }
 
 /**
+ * Tells whether a value picks from a fixed set of values: an array of at least one entry, each one of the values and none listed twice.
+ * The order is free. A repeat is refused because a list that names a value twice was most likely meant to name another.
+ *
+ * @param value - What an option was given as.
+ * @param choices - The values an entry may be.
+ * @returns `true` for a non-empty array of the values, each at most once; `false` for anything else, a hole included.
+ *
+ * @example Judging the algorithms an issuer accepts
+ * ```typescript
+ * isDistinctListOf(['ES256'], ['RS256', 'ES256']) // true
+ * isDistinctListOf(['RS256', 'RS256'], ['RS256', 'ES256']) // false
+ * isDistinctListOf(['HS256'], ['RS256', 'ES256']) // false
+ * isDistinctListOf([], ['RS256', 'ES256']) // false
+ * ```
+ */
+export function isDistinctListOf(value: unknown, choices: readonly unknown[]): boolean {
+  if (!isArray(value) || value.length < 1) {
+    return false
+  }
+  // how: spreading turns a hole into `undefined`, which is no choice, where a plain walk would skip it
+  const entries: readonly unknown[] = [...value]
+  return entries.every((entry, place) => choices.includes(entry) && entries.indexOf(entry) === place)
+}
+
+/**
  * Lists what is wrong with a list of origins: it must be an array of 1 to 32 entries, each an origin as a browser serialises it,
  * by the test the `cors` step uses, so the opaque origin `null` cannot be listed.
  *
