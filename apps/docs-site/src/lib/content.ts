@@ -279,6 +279,20 @@ export const LIBRARIES: LibraryInfo[] = [
     ],
     category: 'core',
   },
+  {
+    name: 'Forge',
+    packageName: '@hyperfrontend/forge',
+    slug: 'forge',
+    readmePath: 'libs/forge/README.md',
+    architecturePath: 'libs/forge/ARCHITECTURE.md',
+    entryPoints: [
+      'libs/forge/src/index.ts',
+      'libs/forge/src/address/index.ts',
+      'libs/forge/src/hosts/index.ts',
+      'libs/forge/src/runs/index.ts',
+    ],
+    category: 'supporting',
+  },
 ]
 
 /**

@@ -250,6 +250,17 @@ const coreLibraries: NavItem[] = [
  */
 const supportingLibraries: NavItem[] = [
   {
+    slug: 'forge',
+    packageName: '@hyperfrontend/forge',
+    href: '/docs/libraries/forge',
+    children: [
+      { slug: 'architecture', href: '/docs/libraries/forge/architecture' },
+      { slug: 'address', href: '/docs/libraries/forge/address' },
+      { slug: 'hosts', href: '/docs/libraries/forge/hosts' },
+      { slug: 'runs', href: '/docs/libraries/forge/runs' },
+    ],
+  },
+  {
     slug: 'linter',
     packageName: '@hyperfrontend/linter',
     href: '/docs/libraries/linter',
