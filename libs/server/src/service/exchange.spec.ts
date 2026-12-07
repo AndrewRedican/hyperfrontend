@@ -5,8 +5,11 @@ import type { Exchange } from './exchange'
 import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { describe, expect, it } from '@hyperfrontend/testing'
+import { SERVICE_BOUNDS } from './__test-utils__/service-bounds'
 import { createExchange } from './exchange'
 import { httpError } from './http-error'
+import { extendContext } from './pipeline'
+import { ROUTE_BOUNDS, sendRouteBounds } from './route-bounds'
 
 /** What one fake exchange is started with; everything has a default. */
 interface Setup {
@@ -69,7 +72,7 @@ const start = (setup: Setup = {}): Harness => {
   const exchange = createExchange(
     req as unknown as IncomingMessage,
     res as unknown as ServerResponse,
-    { bodyBytes: setup.bodyBytes ?? 65536, trustedProxyHops: setup.hops ?? 0 },
+    { bodyBytes: setup.bodyBytes ?? 65536, trustedProxyHops: setup.hops ?? 0, ...SERVICE_BOUNDS },
     { now: () => time.now, setTimeout: () => undefined, clearTimeout: () => undefined },
     setup.sink ?? ((event) => void events.push(event)),
     setup.expectsContinue ?? false
@@ -523,9 +526,15 @@ describe('createExchange report and failure', () => {
     expect(Object.keys(harness.events[0])).toEqual(['type', 'code', 'name', 'method', 'route', 'path'])
   })
 
-  it('carries no cause for a failure the kernel raises, although the value is an HttpError', () => {
+  it('carries the code of an HttpError the kernel met as the cause, so a failure after the head says which one', () => {
     const harness = start()
-    harness.exchange.failure('stream-failed', httpError(503, 'store-busy'))
+    harness.exchange.failure('stream-failed', httpError(413, 'body-too-large'))
+    expect(harness.events[0]).toEqual(expect.objectContaining({ code: 'stream-failed', name: 'HttpError', cause: 'body-too-large' }))
+  })
+
+  it('carries no cause for a failure the kernel met with any other value', () => {
+    const harness = start()
+    harness.exchange.failure('stream-failed', new Error('the child failed'))
     expect(Object.keys(harness.events[0])).toEqual(['type', 'code', 'name', 'method', 'route', 'path'])
   })
 
@@ -533,5 +542,71 @@ describe('createExchange report and failure', () => {
     const harness = start()
     harness.exchange.context.report('store-down', new Error('marker-in-the-message'))
     expect(JSON.stringify(harness.events)).not.toContain('marker-in-the-message')
+  })
+})
+
+describe('createExchange route bounds', () => {
+  it('carries the receiver on its frozen context under the registered symbol', () => {
+    const { context } = start().exchange
+    expect({ receiver: typeof (context as unknown as Record<symbol, unknown>)[ROUTE_BOUNDS], frozen: Object.isFrozen(context) }).toEqual({
+      receiver: 'function',
+      frozen: true,
+    })
+  })
+
+  it('holds the service bounds until a route replaces them', () => {
+    expect(start().exchange.bounds).toEqual({ requestTimeoutMs: 60000, readIdleTimeoutMs: 60000, streamIdleTimeoutMs: 60000 })
+  })
+
+  it('holds a route bound in place of the service one, keeping the others', () => {
+    const { exchange } = start()
+    sendRouteBounds(exchange.context, { streamIdleTimeoutMs: 30000 })
+    expect(exchange.bounds).toEqual({ requestTimeoutMs: 60000, readIdleTimeoutMs: 60000, streamIdleTimeoutMs: 30000 })
+  })
+
+  it('runs a bounds callback with the bounds that changed', () => {
+    const { exchange } = start()
+    const changes: unknown[] = []
+    exchange.onBounds((changed) => void changes.push(changed))
+    sendRouteBounds(exchange.context, { requestTimeoutMs: 900000, readIdleTimeoutMs: 60000 })
+    expect(changes).toEqual([{ requestTimeoutMs: 900000 }])
+  })
+
+  it('runs no bounds callback for a route that sets the bounds already in force', () => {
+    const { exchange } = start()
+    const changes: unknown[] = []
+    exchange.onBounds((changed) => void changes.push(changed))
+    sendRouteBounds(exchange.context, { readIdleTimeoutMs: 60000 })
+    expect(changes).toEqual([])
+  })
+
+  it('ignores a call of the receiver once the exchange has ended', () => {
+    const harness = start()
+    finish(harness)
+    sendRouteBounds(harness.exchange.context, { streamIdleTimeoutMs: 30000 })
+    expect(harness.exchange.bounds.streamIdleTimeoutMs).toBe(60000)
+  })
+
+  it('keeps the receiver through a context a step extended', () => {
+    const { exchange } = start()
+    sendRouteBounds(extendContext(exchange.context, { tenant: 'acme' }), { requestTimeoutMs: 1000 })
+    expect(exchange.bounds.requestTimeoutMs).toBe(1000)
+  })
+
+  it('measures the time since the request event on the injected clock', () => {
+    const harness = start()
+    harness.time.now += 1234
+    expect(harness.exchange.spentMs()).toBe(1234)
+  })
+
+  it('gives a refused target a body that is never taken and that ignores a discard', () => {
+    const { exchange } = start({ url: '/a/../b' })
+    exchange.reading.discard()
+    exchange.reading.watch(() => undefined)
+    expect({ request: exchange.request, waiting: exchange.reading.waiting, waits: exchange.reading.waits }).toEqual({
+      request: null,
+      waiting: false,
+      waits: 0,
+    })
   })
 })

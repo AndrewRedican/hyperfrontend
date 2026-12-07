@@ -40,13 +40,16 @@ const build = (headers: IncomingHttpHeaders = {}): Harness => {
     get ended(): boolean {
       return state.ended
     },
+    get outcome(): 'client-closed' | null {
+      return state.ended ? 'client-closed' : null
+    },
     onEnd: (callback: () => void): (() => void) => {
       callbacks.add(callback)
       return () => void callbacks.delete(callback)
     },
   }
   return {
-    body: createRequestBody(req as unknown as IncomingMessage, { headersSent: false } as unknown as ServerResponse, exchange, 65536),
+    body: createRequestBody(req as unknown as IncomingMessage, { headersSent: false } as unknown as ServerResponse, exchange, 65536).body,
     req,
     end: () => {
       state.ended = true
@@ -359,8 +362,12 @@ const queued = () => {
     socket: null,
     writeContinue: () => void (res.continued += 1),
   })
-  const exchange = { expectsContinue: true, ended: false, onEnd: () => () => undefined }
-  return { body: createRequestBody(req as unknown as IncomingMessage, res as unknown as ServerResponse, exchange, 65536), res, exchange }
+  const exchange = { expectsContinue: true, ended: false, outcome: null, onEnd: () => () => undefined }
+  return {
+    body: createRequestBody(req as unknown as IncomingMessage, res as unknown as ServerResponse, exchange, 65536).body,
+    res,
+    exchange,
+  }
 }
 
 describe('createRequestBody continue on a queued response', () => {

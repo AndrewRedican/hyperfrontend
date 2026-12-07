@@ -5,6 +5,7 @@ import type { Exchange } from './exchange'
 import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { describe, expect, flushPromises, it } from '@hyperfrontend/testing'
+import { SERVICE_BOUNDS } from './__test-utils__/service-bounds'
 import { createConnections } from './connections'
 import { createExchange } from './exchange'
 
@@ -111,7 +112,7 @@ const build = (sink?: (event: ServiceEvent) => void): Harness => {
       const exchange = createExchange(
         req as unknown as IncomingMessage,
         res as unknown as ServerResponse,
-        { bodyBytes: 65536, trustedProxyHops: 0 },
+        { bodyBytes: 65536, trustedProxyHops: 0, ...SERVICE_BOUNDS },
         clock,
         emit,
         false

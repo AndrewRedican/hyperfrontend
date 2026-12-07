@@ -5,6 +5,7 @@ import type { Exchange } from './exchange'
 import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { describe, expect, flushPromises, it } from '@hyperfrontend/testing'
+import { SERVICE_BOUNDS } from './__test-utils__/service-bounds'
 import { createExchange } from './exchange'
 import { writeResponse } from './response-writer'
 
@@ -126,7 +127,7 @@ const start = (queued = false): Harness => {
   const exchange = createExchange(
     req as unknown as IncomingMessage,
     res as unknown as ServerResponse,
-    { bodyBytes: SLICE, trustedProxyHops: 0 },
+    { bodyBytes: SLICE, trustedProxyHops: 0, ...SERVICE_BOUNDS },
     clock,
     (event) => void events.push(event),
     false
@@ -145,6 +146,14 @@ const start = (queued = false): Harness => {
     },
   }
 }
+
+/**
+ * Finds the write timer of a streamed response: the pump starts the stream's idle timer first, so the write timer is picked by its delay.
+ *
+ * @param timers - Every timer of a harness.
+ * @returns The first timer started with the write bound.
+ */
+const writeTimer = (timers: readonly Timer[]): Timer | undefined => timers.find((timer) => timer.ms === IDLE)
 
 /**
  * Lists the methods called on a fake response, without their arguments.
@@ -264,14 +273,14 @@ describe('writeResponse stall', () => {
 
   it('releases a stream body at a stall', async () => {
     const { body, timers, written } = await streaming()
-    timers[0]?.callback()
+    writeTimer(timers)?.callback()
     await written
     expect(body.destroyed).toBe(true)
   })
 
   it('reports no failure for the stream it released at a stall', async () => {
     const { events, timers, written } = await streaming()
-    timers[0]?.callback()
+    writeTimer(timers)?.callback()
     await written
     await flushPromises()
     expect(events).toEqual([])
@@ -279,7 +288,7 @@ describe('writeResponse stall', () => {
 
   it('leaves none of its listeners on a stream released at a stall', async () => {
     const { body, timers, written } = await streaming()
-    timers[0]?.callback()
+    writeTimer(timers)?.callback()
     await written
     expect(LISTENED.map((event) => body.listenerCount(event))).toEqual(KERNEL_ONLY)
   })

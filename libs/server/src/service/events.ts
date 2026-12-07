@@ -4,7 +4,7 @@ import { isFinite } from '@hyperfrontend/immutable-api-utils/built-in-copy/numbe
 import { create, entries, freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { isHttpError } from './http-error'
 
-/** How an exchange ended. Only `sent` means the client was given the whole response. */
+/** How an exchange ended. Only `sent` means the client was given the whole response. `request-timeout` is a request not received in time: its ceiling passed, its body fell silent past the body idle bound, or its head did not arrive in time. `write-failed` includes a stream that fell silent past the stream idle bound after its first byte. */
 export type RequestOutcome = 'sent' | 'client-closed' | 'request-timeout' | 'write-stalled' | 'write-failed' | 'shutdown'
 
 /** One per request that reached the listener, emitted when its response or its connection has closed, whichever comes first. */
@@ -64,7 +64,7 @@ export interface FailureEvent {
   readonly path: string | null
   /** The schedule a fault belongs to. Absent on a fault of a request, a connection or the server. */
   readonly schedule?: string
-  /** The code of the `HttpError` that was reported, when the reported value is one: which store code, which refusal. Absent otherwise. */
+  /** The code of the `HttpError` that was reported, when the reported value is one: which store code, which refusal, or which failure cut a stream after its head (`stream-failed` with `cause=body-too-large`). Absent otherwise. */
   readonly cause?: string
 }
 
@@ -283,6 +283,8 @@ function annotationFields(annotations: Readonly<Record<string, Annotation>>): st
  * // request method=GET route=hello status=200 outcome=sent ms=3
  * // request method=POST path="/a b" status=413 outcome=sent ms=2 failure=body-too-large
  * // failure code=step-failed name=TypeError method=GET route=hello
+ * // failure code=request-idle name=Error method=POST route=archives.upload
+ * // failure code=stream-failed name=HttpError method=POST route=archives.upload cause=body-too-large
  * ```
  *
  * @example The lines of a schedule: a turn, and a fault of its memory with the store's code as the cause

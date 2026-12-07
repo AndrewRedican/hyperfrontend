@@ -245,6 +245,14 @@ describe('a service on a real socket', () => {
       expect({ status: answer.status, body: answer.body.toString() }).toEqual({ status: 200, body: '{"asked":{"status":"open"}}' })
     })
 
+    it.each([
+      ['equal to', 900],
+      ['above', 600],
+    ])('binds and answers through Node own server with a header time %s the request time', async (_relation, requestTimeoutMs) => {
+      const { port } = await serve([() => ok()], { headersTimeoutMs: 900, requestTimeoutMs })
+      expect((await ask(port)).status).toBe(200)
+    })
+
     it('serves in silence on the URL of its handle when it is given no deps', async () => {
       const handle = await startService({ steps: [() => ok()], port: 0, host: '127.0.0.1' })
       cleanups.push(() => handle.close())
@@ -324,7 +332,7 @@ describe('a service on a real socket', () => {
       expect((await expecting(port, 4 * MIB)).statuses()).toBe('413')
     })
 
-    it('leaves another Expect value to Node, which answers 417', async () => {
+    it('answers another Expect value itself with 417', async () => {
       const { port } = await serve([read])
       expect((await expecting(port, 5, 'something-else')).statuses()).toBe('417')
     })

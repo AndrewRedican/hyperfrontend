@@ -20,6 +20,7 @@ export interface QueryView {
 /**
  * The request body: nothing is read, and no `100 Continue` is sent, until a method is called.
  * Every reader either returns its value or throws an `HttpError` (413, 415, 400) the listener turns into the response.
+ * A body still unread when the response's stream starts to be written is discarded, and a read asked for after that fails: a handler that returns a stream claims its body synchronously, before it returns.
  */
 export interface RequestBody {
   /** The declared `Content-Length`, or `null` for a chunked or absent body. */
@@ -63,14 +64,22 @@ export interface ServiceRequest<Params extends object = RouteParams> extends Sta
  *   if (request.method === 'HEAD') return { status: 200, headers, body: null }
  *   const child = spawn('tar', ['-c', 'data'], { stdio: ['ignore', 'pipe', 'ignore'] })
  *   const body = new PassThrough()
+ *   // until the kernel holds the stream, a failure of the child must not be an uncaught exception
+ *   body.on('error', () => undefined)
  *   child.stdout.pipe(body, { end: false })
  *   child.once('error', (error) => body.destroy(error))
  *   child.once('close', (code) => (code === 0 ? body.end() : body.destroy(new Error('the child failed'))))
- *   body.once('close', () => child.kill())
+ *   body.once('close', () => {
+ *     if (child.exitCode !== null || child.signalCode !== null) return
+ *     // a stopped or stuck child ignores the first signal, so a second one that cannot be ignored follows
+ *     child.kill('SIGTERM')
+ *     const kill = setTimeout(() => child.kill('SIGKILL'), 5000)
+ *     child.once('close', () => clearTimeout(kill))
+ *   })
  *   return { status: 200, headers, body }
  * })
  * // a child that fails before its first byte is a 500 and not a complete, empty 200, and whatever ends the stream ends the child
- * // awaiting the child's first byte in the handler proves nothing: a stream that was read from is refused as a body
+ * // a stream destroyed with an HttpError before its first byte is answered with that error: the 413 of a body reader piped into it, for one
  * ```
  */
 export interface ServiceResponse {
@@ -84,7 +93,8 @@ export interface ServiceResponse {
    * Whole bytes, a stream of bytes, or nothing. A stream must be unread when it is returned.
    * The kernel calls `destroy()` on a stream whenever the exchange ends without the stream having been written to its end. That releases the stream, not what feeds it:
    * a handler that returns a child process's output ends the child on the stream's `close` event, since a `HEAD` request, a 204 and a 304 destroy the stream without aborting `signal`.
-   * Nothing bounds a source that stops producing, since a route's deadline ends when the handler returns and the write timeout watches the client: a handler that streams keeps an idle timer on its source and destroys the stream when it fires.
+   * The source is bounded by `streamIdleTimeoutMs`, the route's or else the service's: a stream that gives no byte for that long, while the kernel waits neither on the client to take bytes nor on it to send its request body, is destroyed. The handler's duty is to end what feeds the stream on its `close`.
+   * A stream that something else can destroy with an error before the handler returns it, a child's failure to spawn for one, carries an error listener of its own from its creation: the kernel listens only once it holds the stream, and an error with no listener before then is an uncaught exception.
    */
   readonly body: Buffer | Readable | null
 }

@@ -499,3 +499,59 @@ describe('settle with a body behind a getter', () => {
     expect(reads()).toBe(2)
   })
 })
+
+describe('settle a stream failed with an HttpError', () => {
+  /**
+   * Builds a stream that has already failed.
+   *
+   * @param error - What it failed with.
+   * @returns The destroyed stream, with a listener so the failure is not uncaught.
+   */
+  const failed = (error: unknown): Readable => {
+    const body = quietStream()
+    body.on('error', () => undefined)
+    body.destroy(error as Error)
+    return body
+  }
+
+  it('answers the failure rendered, annotated with its code and unreported', async () => {
+    const body = failed(httpError(413, 'body-too-large'))
+    expect(await seen([() => ({ status: 200, headers: {}, body })])).toEqual({
+      status: 413,
+      body: 'Payload Too Large',
+      annotations: [['failure', 'body-too-large']],
+      reports: [],
+    })
+  })
+
+  it('renders its own headers over the defaults', async () => {
+    const body = failed(httpError(503, 'store-busy', { 'Retry-After': '5', 'cache-control': 'no-cache' }))
+    const response = await run([() => ({ status: 200, headers: { 'X-Dropped': '1' }, body })], createProbe())
+    expect(response.headers).toEqual({ 'Content-Type': 'text/plain; charset=utf-8', 'cache-control': 'no-cache', 'Retry-After': '5' })
+  })
+
+  it('hands an outer step the rendered failure as a response', async () => {
+    const statuses: number[] = []
+    const outer: Step = async (_request, _context, next) => {
+      const response = await next()
+      statuses.push(response.status)
+      return response
+    }
+    await run([outer, () => ({ status: 200, headers: {}, body: failed(httpError(413, 'body-too-large')) })], createProbe())
+    expect(statuses).toEqual([413])
+  })
+
+  it('answers the plain 500 and reports stream-failed for one that cannot be rendered', async () => {
+    const forged = Object.assign(new Error('forged'), { [BRAND]: true, status: 413, code: 'body-too-large', headers: { 'X-Count': 5 } })
+    const body = failed(forged)
+    expect(await seen([() => ({ status: 200, headers: {}, body })])).toEqual({ ...INTERNAL, reports: [['stream-failed', 'Error: forged']] })
+  })
+
+  it('answers the plain 500 and reports stream-failed for an Error whose cause is an HttpError', async () => {
+    const body = failed(new Error('the pipe failed', { cause: httpError(413, 'body-too-large') }))
+    expect(await seen([() => ({ status: 200, headers: {}, body })])).toEqual({
+      ...INTERNAL,
+      reports: [['stream-failed', 'Error: the pipe failed']],
+    })
+  })
+})

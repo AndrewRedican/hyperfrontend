@@ -19,14 +19,18 @@ export interface ServiceOptions {
   readonly host?: string
   /** Default cap of `body.bytes()` and `body.json()`, in bytes; 65536 when omitted. */
   readonly bodyBytes?: number
-  /** Time allowed for a complete header block, then 408; 10000 when omitted. Must be below `requestTimeoutMs`. */
+  /** Time allowed for a complete header block, then 408; 10000 when omitted. */
   readonly headersTimeoutMs?: number
-  /** Time allowed to receive one whole request, body included, then 408; 60000 when omitted. Server-wide, so a service with one long upload raises it. */
+  /** Time allowed to receive one whole request once its head has arrived, body included, then 408; 60000 when omitted. A route replaces it for its own requests with its `requestTimeoutMs`. */
   readonly requestTimeoutMs?: number
+  /** How long the kernel may wait on the client for the next byte of a request body it is reading; 60000 when omitted. Past it the client gets 408 and the connection is closed. It counts only while the kernel asks for the body: not before a read, or the discard of a body nobody read once a stream answers, not while the reader holds the body back, not before a client that waits for `100 Continue` was answered. A route replaces it with its `readIdleTimeoutMs`. */
+  readonly readIdleTimeoutMs?: number
   /** How long an idle kept-alive connection stays open; 5000 when omitted. */
   readonly keepAliveTimeoutMs?: number
-  /** How long a response write may wait for the client to take bytes before the connection is cut; 30000 when omitted. It does not bound a stream body that stops producing. */
+  /** How long a response write may wait for the client to take bytes before the connection is cut; 30000 when omitted. The source of a stream body is bounded by `streamIdleTimeoutMs`. */
   readonly writeIdleTimeoutMs?: number
+  /** How long a stream body may give no byte while the response waits for it, and the kernel waits neither for the client to take bytes nor for it to send its request body; 60000 when omitted. Before the first byte the client then gets 503, after it a transfer cut short. The stream is destroyed either way. A route replaces it with its `streamIdleTimeoutMs`. */
+  readonly streamIdleTimeoutMs?: number
   /** How long `close()` waits for requests in flight before cutting them; 10000 when omitted. */
   readonly graceMs?: number
   /** Proxies in front whose `X-Forwarded-For` entries are believed; 0, which believes none, when omitted. */
@@ -73,7 +77,8 @@ function urlHost(host: string | undefined): string {
 }
 
 /**
- * Binds and serves the steps. Rejects once, before binding, with a `TypeError` naming every invalid option and every member that is no option, and with the bind error when the port cannot be taken.
+ * Binds and serves the steps. The request ceiling, the body idle bound and the stream idle bound run on the injected clock, and each is replaced
+ * per route by a router's `route` options; Node.js keeps the head timeout and the idle kept-alive connection. Rejects once, before binding, with a `TypeError` naming every invalid option and every member that is no option, and with the bind error when the port cannot be taken.
  *
  * @param options - The pipeline, the address and the bounds of the service.
  * @param deps - The server factory, the clock and the event sink; Node's own server, the system clock and silence when omitted.
@@ -118,14 +123,17 @@ export async function startService(options: ServiceOptions, deps?: ServiceDeps):
   const server = (boundaries.createServer ?? createHttpServer)(
     {
       headersTimeout: resolved.headersTimeoutMs,
-      requestTimeout: resolved.requestTimeoutMs,
+      // why: the kernel bounds a request on its own clock, per route; Node's timer is server-wide, and on early 18 and 20 releases it cuts any request still arriving while the host is younger than the value
+      requestTimeout: 0,
       keepAliveTimeout: resolved.keepAliveTimeoutMs,
-      // why: Node checks its two timeouts on an interval, and a header time shorter than the interval would be noticed late
+      // why: Node checks the head timeout on an interval, and a header time shorter than the interval would be noticed late
       connectionsCheckingInterval: min(5000, resolved.headersTimeoutMs),
     },
     listener.request
   )
   server.on('checkContinue', listener.checkContinue)
+  // why: with Node's request timer off, the 417 Node writes itself would leave a connection whose announced body drips unbounded
+  server.on('checkExpectation', listener.checkExpectation)
   server.on('connection', listener.connection)
   server.on('clientError', listener.clientError)
   const port = await listen(server, resolved.port, resolved.host)

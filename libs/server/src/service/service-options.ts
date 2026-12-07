@@ -18,12 +18,16 @@ export interface ResolvedServiceOptions {
   readonly bodyBytes: number
   /** Time allowed for a complete header block, in milliseconds. */
   readonly headersTimeoutMs: number
-  /** Time allowed to receive one whole request, in milliseconds. */
+  /** Time allowed to receive one whole request once its head has arrived, in milliseconds. */
   readonly requestTimeoutMs: number
+  /** How long the kernel may wait on the client for the next byte of a body it is reading, in milliseconds. */
+  readonly readIdleTimeoutMs: number
   /** How long an idle kept-alive connection stays open, in milliseconds. */
   readonly keepAliveTimeoutMs: number
   /** How long a response write may wait for the client to take bytes, in milliseconds. */
   readonly writeIdleTimeoutMs: number
+  /** How long a stream body may give no byte while nothing else is waited on, in milliseconds. */
+  readonly streamIdleTimeoutMs: number
   /** How long a shutdown lets requests in flight run, in milliseconds. */
   readonly graceMs: number
   /** How many forwarding hops are believed when the client's address is read. */
@@ -38,14 +42,23 @@ const OPTIONS: readonly string[] = freeze([
   'bodyBytes',
   'headersTimeoutMs',
   'requestTimeoutMs',
+  'readIdleTimeoutMs',
   'keepAliveTimeoutMs',
   'writeIdleTimeoutMs',
+  'streamIdleTimeoutMs',
   'graceMs',
   'trustedProxyHops',
 ])
 
-// note: The four times a positive whole number of milliseconds is asked of, in the order their problems are listed.
-const TIMEOUTS = freeze(['headersTimeoutMs', 'requestTimeoutMs', 'keepAliveTimeoutMs', 'writeIdleTimeoutMs'] as const)
+// note: The six times a positive whole number of milliseconds is asked of, in the order their problems are listed.
+const TIMEOUTS = freeze([
+  'headersTimeoutMs',
+  'requestTimeoutMs',
+  'readIdleTimeoutMs',
+  'keepAliveTimeoutMs',
+  'writeIdleTimeoutMs',
+  'streamIdleTimeoutMs',
+] as const)
 
 /**
  * Reads each option once and fills in the default of every bound that was left `undefined`, judging nothing.
@@ -61,8 +74,10 @@ function fill(options: ServiceOptions): ResolvedServiceOptions {
     bodyBytes = 65536,
     headersTimeoutMs = 10000,
     requestTimeoutMs = 60000,
+    readIdleTimeoutMs = 60000,
     keepAliveTimeoutMs = 5000,
     writeIdleTimeoutMs = 30000,
+    streamIdleTimeoutMs = 60000,
     graceMs = 10000,
     trustedProxyHops = 0,
   } = options
@@ -73,8 +88,10 @@ function fill(options: ServiceOptions): ResolvedServiceOptions {
     bodyBytes,
     headersTimeoutMs,
     requestTimeoutMs,
+    readIdleTimeoutMs,
     keepAliveTimeoutMs,
     writeIdleTimeoutMs,
+    streamIdleTimeoutMs,
     graceMs,
     trustedProxyHops,
   }
@@ -87,7 +104,7 @@ function fill(options: ServiceOptions): ResolvedServiceOptions {
  * @returns One sentence per problem, in the order of the options.
  */
 function problemsOf(filled: ResolvedServiceOptions): string[] {
-  const { steps, host, bodyBytes, headersTimeoutMs, requestTimeoutMs } = filled
+  const { steps, host, bodyBytes } = filled
   const invalid = TIMEOUTS.filter((name) => !isIntegerBetween(filled[name], 1, LONGEST_TIMER_MS))
   return [
     ...(isArray(steps) && steps.every((step) => typeof step === 'function') ? [] : ['"steps" must be an array of functions.']),
@@ -96,10 +113,6 @@ function problemsOf(filled: ResolvedServiceOptions): string[] {
     // why: the body's readers take a safe integer as their limit, so a larger cap would fail every read that relies on it
     ...(isSafeInteger(bodyBytes) && bodyBytes >= 0 ? [] : ['"bodyBytes" must be a non-negative integer.']),
     ...invalid.map((name) => `"${name}" must be a positive integer.`),
-    // why: Node 18.0.0 throws from createServer for a header time that is not below the request time, and later versions accept equal values
-    ...(!invalid.includes('headersTimeoutMs') && !invalid.includes('requestTimeoutMs') && headersTimeoutMs >= requestTimeoutMs
-      ? ['"headersTimeoutMs" must be below "requestTimeoutMs".']
-      : []),
     ...(isIntegerBetween(filled.graceMs, 0, LONGEST_TIMER_MS) ? [] : ['"graceMs" must be a non-negative integer.']),
     ...integerProblems('trustedProxyHops', filled.trustedProxyHops, 0, 16),
   ]
@@ -118,6 +131,7 @@ function problemsOf(filled: ResolvedServiceOptions): string[] {
  * const resolved = resolveServiceOptions({ steps: [], port: 0 })
  * resolved.bodyBytes // 65536
  * resolved.requestTimeoutMs // 60000
+ * resolved.streamIdleTimeoutMs // 60000, so a stream that gives no byte for a minute is cut unless a route raises it
  * ```
  *
  * @example Every problem arrives in one error
