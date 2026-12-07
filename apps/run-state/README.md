@@ -62,4 +62,8 @@ That runs it from its sources on Node.js 24, with its store in `/tmp/run-state`.
 npx hf run service-run-state:test
 ```
 
-A built service starts with `node dist/apps/run-state/main.cjs`.
+A built service starts with `node dist/apps/run-state/main.cjs`. A build seals the issuers it trusts, so the end-to-end suite builds the same sources a second time, sealed with a stand-in issuer whose key set it serves on the loopback interface. It starts that build under Node.js, writes a whole main run through the published client, reads it back and through the badge, stops the service with `SIGTERM` and starts it again on the same data:
+
+```bash
+npx hf run service-run-state:e2e
+```

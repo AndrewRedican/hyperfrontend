@@ -32,19 +32,25 @@ export interface SpecClient {
 }
 
 /**
- * Builds a stand-in for the CI host a job runs on: its run, and a workload token signed by the spec's issuer.
+ * Builds a stand-in for the CI host a job runs on: its run, on the specs' commit, and how it asks for a workload token.
  *
- * @param service - The running service, whose issuer signs.
- * @param proof - Who writes.
- * @param asked - Where each audience a token is asked for is kept.
- * @returns The host, which runs the workload's run and try.
+ * @param run - The run's id.
+ * @param attempt - Which try of the run the job is.
+ * @param workloadToken - Asks for a token of an audience, or null for a host that issues none.
+ * @returns A host that triggers the run by a push, keeps no summary and starts no jobs.
+ *
+ * @example The host of a job whose tokens a stand-in issuer signs
+ * ```typescript
+ * declare const issuer: StandInIssuer
+ *
+ * const host = ciHostFor('1', 1, (audience) => promiseResolve(issuer.sign({ aud: audience })))
+ * ```
  */
-function ciHostOf(service: Running, proof: Exclude<Proof, null>, asked: string[]): CiHost {
-  const workload = proof === 'key' ? null : proof
+export function ciHostFor(run: string, attempt: number, workloadToken: CiHost['workloadToken']): CiHost {
   return {
     run: {
-      id: workload?.run ?? '1',
-      attempt: workload?.attempt ?? 1,
+      id: run,
+      attempt,
       sequence: null,
       url: null,
       commit: COMMIT,
@@ -58,16 +64,32 @@ function ciHostOf(service: Running, proof: Exclude<Proof, null>, asked: string[]
     fanOut: () => undefined,
     summary: null,
     startRun: null,
-    workloadToken:
-      workload === null
-        ? null
-        : (audience) => {
-            asked.push(audience)
-            return promiseResolve(service.token({ ...workload, claims: { aud: audience, ...workload.claims } }))
-          },
+    workloadToken,
     jobs: null,
     credentialVariables: [],
   }
+}
+
+/**
+ * Builds a stand-in for the CI host a job runs on: its run, and a workload token signed by the spec's issuer.
+ *
+ * @param service - The running service, whose issuer signs.
+ * @param proof - Who writes.
+ * @param asked - Where each audience a token is asked for is kept.
+ * @returns The host, which runs the workload's run and try.
+ */
+function ciHostOf(service: Running, proof: Exclude<Proof, null>, asked: string[]): CiHost {
+  const workload = proof === 'key' ? null : proof
+  return ciHostFor(
+    workload?.run ?? '1',
+    workload?.attempt ?? 1,
+    workload === null
+      ? null
+      : (audience) => {
+          asked.push(audience)
+          return promiseResolve(service.token({ ...workload, claims: { aud: audience, ...workload.claims } }))
+        }
+  )
 }
 
 /**

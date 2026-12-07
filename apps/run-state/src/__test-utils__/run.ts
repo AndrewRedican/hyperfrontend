@@ -327,6 +327,31 @@ async function bodyOf(response: Response): Promise<unknown> {
 }
 
 /**
+ * Writes the claims of a workload token of the issuer that numbers its tries, as the CI host of the specs' repository signs them.
+ *
+ * @param workload - Which workload the token is for; its host is not read.
+ * @param id - The token's own id.
+ * @returns The claims, with those the workload lays over them.
+ */
+export function ciClaims(workload: Workload, id: string): Record<string, unknown> {
+  const { kind, run, attempt = 1, change = '218', claims = {} } = workload
+  return {
+    aud: 'run-state',
+    jti: id,
+    repository_id: '42',
+    run_id: run,
+    run_attempt: `${attempt}`,
+    ref: kind === 'main' ? 'refs/heads/main' : `refs/pull/${change}/merge`,
+    workflow:
+      kind === 'main'
+        ? 'acme/app/.github/workflows/ci-main.yml@refs/heads/main'
+        : `acme/app/.github/workflows/ci-pr.yml@refs/pull/${change}/merge`,
+    sha: COMMIT,
+    ...claims,
+  }
+}
+
+/**
  * Runs the service until a spec stops it.
  *
  * @param options - What the spec changes about the run.
@@ -363,34 +388,21 @@ export async function runRunState(options: RunOptions = {}): Promise<Running> {
   }
   let signed = 0
   // why: every token carries an id of its own, as an issuer's do, so that each counts as a credential of its own
-  const token: Running['token'] = ({ kind, run: id, attempt = 1, change = '218', claims = {}, host = 'ci' }) =>
-    host === 'loose'
+  const token: Running['token'] = (workload) =>
+    workload.host === 'loose'
       ? run.issuers.loose.sign(
           {
             aud: 'run-state',
             jti: `token-${(signed += 1)}`,
             project_id: '42',
-            pipeline_id: id,
+            pipeline_id: workload.run,
             ref: 'main',
             config: 'acme/app/.ci.yml',
-            ...claims,
+            ...workload.claims,
           },
           60
         )
-      : run.issuers.ci.sign({
-          aud: 'run-state',
-          jti: `token-${(signed += 1)}`,
-          repository_id: '42',
-          run_id: id,
-          run_attempt: `${attempt}`,
-          ref: kind === 'main' ? 'refs/heads/main' : `refs/pull/${change}/merge`,
-          workflow:
-            kind === 'main'
-              ? 'acme/app/.github/workflows/ci-main.yml@refs/heads/main'
-              : `acme/app/.github/workflows/ci-pr.yml@refs/pull/${change}/merge`,
-          sha: COMMIT,
-          ...claims,
-        })
+      : run.issuers.ci.sign(ciClaims(workload, `token-${(signed += 1)}`))
   return {
     origin,
     clock: run.clock,
