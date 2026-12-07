@@ -67,3 +67,7 @@ A built service starts with `node dist/apps/run-state/main.cjs`. A build seals t
 ```bash
 npx hf run service-run-state:e2e
 ```
+
+## Deployment
+
+The service is declared in [`.railway/railway.ts`](../../.railway/railway.ts), with a volume mounted at `/data` that `RUN_STATE_DATA_DIR` names, and named by `metadata.deploy` in [`project.json`](project.json). On `main` the pipeline deploys it after its own tasks have passed, whenever a change can alter its build. Railway starts it with `node dist/apps/run-state/main.cjs`, so a terminate signal reaches the process, which finishes the requests in flight and closes its store before it exits. Railway's edge stands two forwarded hops in front of it, so `RUN_STATE_TRUSTED_PROXY_HOPS` is 2 there.

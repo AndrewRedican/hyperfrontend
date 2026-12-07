@@ -4,6 +4,14 @@
   "sourceRoot": "{projectRoot}/src",
   "projectType": "service",
   "tags": ["type:app", "scope:internal"],
+  "metadata": {
+    "deploy": {
+      "provider": "railway",
+      "service": "run-state",
+      "boundary": "cross-site",
+      "kind": "service"
+    }
+  },
   "targets": {
     "build": {
       "executor": "@hyperfrontend/workspace:service",
