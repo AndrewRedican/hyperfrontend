@@ -74,8 +74,8 @@ describe('ceilingOf', () => {
   ] as const
 
   for (const [operator, version, ceiling] of CASES) {
-    it(`ends the span of ${operator}${version.major}.${version.minor}.${version.patch} before ${ceiling.major}.${ceiling.minor}.${ceiling.patch}`, () => {
-      expect(ceilingOf(operator, createSemVer(version))).toEqual(expect.objectContaining({ ...ceiling, prerelease: [] }))
+    it(`ends the span of ${operator}${version.major}.${version.minor}.${version.patch} before ${ceiling.major}.${ceiling.minor}.${ceiling.patch}-0`, () => {
+      expect(ceilingOf(operator, createSemVer(version))).toEqual(expect.objectContaining({ ...ceiling, prerelease: ['0'] }))
     })
   }
 })

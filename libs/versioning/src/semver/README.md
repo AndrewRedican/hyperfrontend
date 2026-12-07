@@ -81,6 +81,9 @@ satisfies(parseVersionStrict('2.0.0'), range) // false
 
 // A partial version stands for every version it leaves open
 satisfies(parseVersionStrict('18.3.1'), parseRangeStrict('18 || 20')) // true
+
+// An upper bound admits no prerelease of the version it ends before
+satisfies(parseVersionStrict('2.0.0-x.7'), parseRangeStrict('1 <=2.0.0-x.7')) // false
 ```
 
 ### Incrementing Versions
