@@ -263,7 +263,12 @@ describe('a service on a real socket, its request bounds', () => {
     )
     const client = await open(service.port, Buffer.concat([Buffer.from(upload(MIB)), Buffer.alloc(MIB, 0x61)]))
     await settled(() => client.closedAt > 0 && service.requests().length === 1)
-    expect({ statuses: client.statuses(), failures: service.failures() }).toEqual({ statuses: '503', failures: ['stream-idle'] })
+    // why: most of the upload is still unread when the kernel answers and closes, so the close draws a reset, and Winsock throws away an answer the client has not read yet where Linux and macOS hand it over; what the kernel sent is read from its request event
+    expect({ sent: service.requests().map(([, status]) => status), seen: client.statuses(), failures: service.failures() }).toEqual({
+      sent: [503],
+      seen: expect.stringMatching(process.platform === 'win32' ? /^(503)?$/ : /^503$/),
+      failures: ['stream-idle'],
+    })
   })
 
   it('cuts neither idle bound for a slow, steady upload into a stream returned at once', async () => {
