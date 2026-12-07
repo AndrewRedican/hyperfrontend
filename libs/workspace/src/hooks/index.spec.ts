@@ -3,7 +3,7 @@ import { basename, join, resolve } from 'node:path'
 import { after } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
-import { describe, expect, it } from '@hyperfrontend/testing'
+import { describe, expect, it, jest } from '@hyperfrontend/testing'
 import { createTempDir } from '@hyperfrontend/testing/fs'
 import {
   aliasesOfManifest,
@@ -500,7 +500,13 @@ describe('installOverrides', () => {
 
 describe('installFrom', () => {
   it('installs the overrides of the workspace above the directory', async () => {
-    installFrom(join(product({ sourceOverrides: { alone: alone.path } }), 'libs', 'own'))
+    // why: installFrom reads the process's own environment, and a pipeline sets CI, under which the local file is left unread by design
+    jest.stubEnv('CI', undefined)
+    try {
+      installFrom(join(product({ sourceOverrides: { alone: alone.path } }), 'libs', 'own'))
+    } finally {
+      jest.restoreAllMocks()
+    }
     const module = (await import(import.meta.resolve('alone'))) as { alone: string }
     expect(module.alone).toBe('alone')
   })
