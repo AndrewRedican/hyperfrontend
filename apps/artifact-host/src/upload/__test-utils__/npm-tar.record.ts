@@ -1,13 +1,13 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
 import { dirname, join, relative, sep } from 'node:path'
 import { createDate } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { parse, stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { entries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createReleaseManifest, serializeReleaseManifest } from '@hyperfrontend/server/manifest'
+import { createTempDir } from '@hyperfrontend/testing/fs'
 import { differentialCases } from './tar-corpus'
 
 /** The part of pacote the recorder calls. */
@@ -57,9 +57,9 @@ const FIXED_FILES: Readonly<Record<string, string>> = {
 function listInstalled(root: string): Installed[] {
   const found: Installed[] = []
   const walk = (directory: string): void => {
-    for (const name of readdirSync(directory)) {
-      const path = join(directory, name)
-      if (statSync(path).isDirectory()) {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const path = join(directory, entry.name)
+      if (entry.isDirectory()) {
         walk(path)
       } else {
         const bytes = readFileSync(path)
@@ -118,7 +118,8 @@ async function record(): Promise<void> {
   const npmVersion = (parse(readFileSync(join(npmRoot, 'package.json'), 'utf8')) as Versioned).version
   const tarVersion = (parse(readFileSync(join(npmRoot, 'node_modules', 'tar', 'package.json'), 'utf8')) as Versioned).version
   const pacote = createRequire(join(npmRoot, 'package.json'))('pacote') as Pacote
-  const directory = join(tmpdir(), `npm-tar-record-${process.pid}`)
+  const temp = createTempDir({ prefix: 'npm-tar-record-' })
+  const directory = temp.path
   const cache = join(directory, 'cache')
   mkdirSync(cache, { recursive: true })
   const answers: string[] = []
@@ -173,7 +174,7 @@ async function record(): Promise<void> {
       stdio: 'ignore',
     })
   } finally {
-    rmSync(directory, { recursive: true, force: true })
+    temp.remove()
   }
 }
 
