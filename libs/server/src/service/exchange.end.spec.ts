@@ -4,6 +4,7 @@ import type { Exchange } from './exchange'
 import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { describe, expect, flushPromises, it } from '@hyperfrontend/testing'
+import { SERVICE_BOUNDS } from './__test-utils__/service-bounds'
 import { createExchange } from './exchange'
 
 /** What one fake exchange is started with; everything has a default. */
@@ -67,7 +68,7 @@ const start = (setup: Setup = {}): Harness => {
   const exchange = createExchange(
     req as unknown as IncomingMessage,
     res as unknown as ServerResponse,
-    { bodyBytes: setup.bodyBytes ?? 65536, trustedProxyHops: setup.hops ?? 0 },
+    { bodyBytes: setup.bodyBytes ?? 65536, trustedProxyHops: setup.hops ?? 0, ...SERVICE_BOUNDS },
     { now: () => time.now, setTimeout: () => undefined, clearTimeout: () => undefined },
     setup.sink ?? ((event) => void events.push(event)),
     setup.expectsContinue ?? false

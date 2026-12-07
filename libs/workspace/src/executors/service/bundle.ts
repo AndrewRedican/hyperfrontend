@@ -69,6 +69,7 @@ export function mainDescriptor(plan: ServicePlan, banner: string): RollupBuildDe
  *
  * @param descriptor - The job
  * @param label - The name the job is logged under
+ * @param execArgv - Arguments the worker starts with besides its own; none by default
  * @throws {Error} A refusal when the worker cannot be located beside the builder, and whatever the worker failed with
  *
  * @example Bundling the main of a service
@@ -77,14 +78,14 @@ export function mainDescriptor(plan: ServicePlan, banner: string): RollupBuildDe
  * // dist/apps/hello/main.cjs is written, executable
  * ```
  */
-export async function bundleMain(descriptor: RollupBuildDescriptor, label: string): Promise<void> {
+export async function bundleMain(descriptor: RollupBuildDescriptor, label: string, execArgv: readonly string[] = []): Promise<void> {
   const worker = resolveDefaultRollupWorkerPath()
   if (worker === undefined) {
     throw refusal(
       "the builder's rollup worker could not be located beside the builder module; the @hyperfrontend/workspace package appears incomplete."
     )
   }
-  await dispatchRollupWorker(descriptor, { workerPath: worker.path, execArgv: worker.execArgv, label })
+  await dispatchRollupWorker(descriptor, { workerPath: worker.path, execArgv: [...worker.execArgv, ...execArgv], label })
 }
 
 /**

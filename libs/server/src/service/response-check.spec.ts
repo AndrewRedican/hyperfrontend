@@ -1,6 +1,7 @@
 import { PassThrough, Readable } from 'node:stream'
 import { describe, expect, it } from '@hyperfrontend/testing'
-import { guardStream, isStale, releaseBody, responseProblem } from './response-check'
+import { httpError } from './http-error'
+import { guardStream, isStale, releaseBody, renderedFailure, responseProblem } from './response-check'
 
 /**
  * Builds a stream that produces nothing until the spec pushes into it.
@@ -276,5 +277,35 @@ describe('releaseBody', () => {
     ['a response whose body cannot be read', unreadable('body', { status: 200, headers: {} })],
   ])('ignores %s', (_label, value) => {
     expect(() => releaseBody(value)).not.toThrow()
+  })
+})
+
+describe('renderedFailure', () => {
+  const BRAND = Symbol.for('@hyperfrontend/server/http-error')
+
+  it('renders an HttpError that can be written', () => {
+    expect(renderedFailure(httpError(413, 'body-too-large'))).toEqual({
+      status: 413,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+      body: Buffer.from('Payload Too Large'),
+    })
+  })
+
+  it('answers null for any other value', () => {
+    expect(renderedFailure(new Error('body-too-large'))).toBeNull()
+  })
+
+  it('answers null for a marked failure whose rendering the response check refuses', () => {
+    expect(renderedFailure({ [BRAND]: true, status: 413, code: 'body-too-large', headers: { 'X-Count': 5 } })).toBeNull()
+  })
+
+  it('answers null for a marked failure whose headers throw when read', () => {
+    const headers = Object.defineProperty({}, 'X-Count', {
+      enumerable: true,
+      get: () => {
+        throw new Error('a getter that throws')
+      },
+    })
+    expect(renderedFailure({ [BRAND]: true, status: 413, code: 'body-too-large', headers })).toBeNull()
   })
 })

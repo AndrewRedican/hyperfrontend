@@ -1,16 +1,10 @@
 import type { PackageJson } from '../../models'
 import { parseRepositoryUrl } from '@hyperfrontend/versioning/repository/parse'
+import { createFileUrl } from '@hyperfrontend/versioning/repository/url'
 
 const extractRepositoryUrl = (repository: PackageJson['repository']): string | null => {
   if (typeof repository === 'string') return repository
   if (repository && typeof repository === 'object') return repository.url
-  return null
-}
-
-const formatLicenseUrl = (platform: string, baseUrl: string, fileName: string): string | null => {
-  if (platform === 'github') return `${baseUrl}/blob/HEAD/${fileName}`
-  if (platform === 'gitlab') return `${baseUrl}/-/blob/HEAD/${fileName}`
-  if (platform === 'bitbucket') return `${baseUrl}/src/HEAD/${fileName}`
   return null
 }
 
@@ -19,7 +13,7 @@ const formatLicenseUrl = (platform: string, baseUrl: string, fileName: string): 
  * `repository` field and the discovered LICENSE filename.
  *
  * Returns `null` for missing repository fields, unparseable URLs, and platforms
- * outside the supported set (GitHub, GitLab, Bitbucket).
+ * with no known page for a file on the default branch.
  *
  * @param repository - Source `package.json` `repository` field (string or object form).
  * @param licenseFileName - Filename of the LICENSE inside the upstream repo.
@@ -36,5 +30,5 @@ export const constructLicenseUrl = (repository: PackageJson['repository'], licen
   if (!url) return null
   const parsed = parseRepositoryUrl(url)
   if (!parsed) return null
-  return formatLicenseUrl(parsed.platform, parsed.baseUrl, licenseFileName)
+  return createFileUrl(parsed, { revision: { kind: 'default' }, path: licenseFileName })
 }

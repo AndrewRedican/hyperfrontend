@@ -154,7 +154,7 @@ describe('hf generate hooks', () => {
   })
 
   it('keeps the local file of a clone out of the repository', () => {
-    expect(readFileSync(join(consumer.path, '.gitignore'), 'utf8')).toBe('node_modules\n.hf\nhooks.local.config.ts\n')
+    expect(readFileSync(join(consumer.path, '.gitignore'), 'utf8')).toBe('node_modules\n.hf\nhooks.local.config.ts\nhf.local.json\n')
   })
 
   it('writes nothing under CI', () => {

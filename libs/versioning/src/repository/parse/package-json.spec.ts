@@ -43,6 +43,15 @@ describe('inferRepositoryFromPackageJson', () => {
       })
     })
 
+    it('parses gist shorthand as a repository on gist.github.com', () => {
+      const content = JSON.stringify({ repository: 'gist:11081aaa281' })
+      expect(inferRepositoryFromPackageJson(content)).toEqual({
+        platform: 'github',
+        baseUrl: 'https://gist.github.com/11081aaa281',
+        formatCompareUrl: undefined,
+      })
+    })
+
     it('returns null for unknown shorthand platform', () => {
       const content = JSON.stringify({ repository: 'unknown:owner/repo' })
       const config = inferRepositoryFromPackageJson(content)
@@ -199,6 +208,15 @@ describe('inferRepositoryFromPackageJson', () => {
       })
       const config = inferRepositoryFromPackageJson(content)
       expect(config?.platform).toBe('azure-devops')
+    })
+
+    it('handles Forgejo', () => {
+      const content = JSON.stringify({ repository: { type: 'git', url: 'git+https://codeberg.org/owner/repo.git' } })
+      expect(inferRepositoryFromPackageJson(content)).toEqual({
+        platform: 'forgejo',
+        baseUrl: 'https://codeberg.org/owner/repo',
+        formatCompareUrl: undefined,
+      })
     })
 
     it('handles self-hosted GitLab', () => {

@@ -338,6 +338,20 @@ describe('formatEvent', () => {
     expect(formatEvent(failureEvent())).toBe('failure code=step-failed name=TypeError method=GET route=hello')
   })
 
+  it('formats a body that fell silent, cut by the kernel, with its place', () => {
+    expect(formatEvent(failureEvent({ code: 'request-idle', name: 'Error', method: 'POST', route: 'archives.upload' }))).toBe(
+      'failure code=request-idle name=Error method=POST route=archives.upload'
+    )
+  })
+
+  it('formats a stream cut after its head by an HttpError, with its code as the cause', () => {
+    expect(
+      formatEvent(
+        failureEvent({ code: 'stream-failed', name: 'HttpError', method: 'POST', route: 'archives.upload', cause: 'body-too-large' })
+      )
+    ).toBe('failure code=stream-failed name=HttpError method=POST route=archives.upload cause=body-too-large')
+  })
+
   it('formats a failure of a connection without the fields it lacks', () => {
     expect(formatEvent(failureEvent({ code: 'request-timeout', name: 'Error', method: null, route: null }))).toBe(
       'failure code=request-timeout name=Error'

@@ -1,3 +1,4 @@
+import type { Tree } from '../../runner/contract'
 import { join } from 'node:path'
 import ts from 'typescript'
 import { createMemoryTree } from '@hyperfrontend/project-scope/vfs'
@@ -19,6 +20,12 @@ const BARE_FILES = {
 
 const ROOT_FILES = { ...BARE_FILES, [INSTALLED_KERNEL]: '{ "name": "@hyperfrontend/server", "version": "0.2.0" }' }
 
+/** A workspace whose installed kernel is the first release with the schedule. */
+const SCHEDULE_FILES = { ...BARE_FILES, [INSTALLED_KERNEL]: '{ "name": "@hyperfrontend/server", "version": "0.3.0" }' }
+
+/** The files of the `api` service a schedule adds or changes. */
+const SCHEDULED = ['apps/api/src/service.spec.ts', 'apps/api/src/service.ts', 'apps/api/src/turn.ts']
+
 /** What a workspace that provides no usable kernel is told. */
 const NO_KERNEL =
   'a service is written on @hyperfrontend/server 0.2.0 or later, which this workspace does not provide: npm install @hyperfrontend/server'
@@ -31,6 +38,21 @@ const NO_KERNEL =
  */
 function aliasing(entry: string): string {
   return `{ "compilerOptions": { "paths": { "@hyperfrontend/server": ["${entry}"] } } }`
+}
+
+/**
+ * The files a generator run wrote that a schedule leaves as they are.
+ *
+ * @param tree - The tree the `api` service was generated into
+ * @returns The text of each, by path
+ */
+function unscheduledFiles(tree: Tree): Record<string, string | undefined> {
+  return Object.fromEntries(
+    tree
+      .listChanges()
+      .filter((change) => !SCHEDULED.includes(change.path))
+      .map((change) => [change.path, change.content?.toString('utf8')])
+  )
 }
 
 /**
@@ -316,6 +338,140 @@ describe('serviceGenerator', () => {
     const tree = createMemoryTree({ ...ROOT_FILES, 'libs/web/project.json': '{ "name": "web", "projectType": "library" }' })
     await expect(serviceGenerator(tree, { name: 'web', skipFormat: true })).rejects.toThrow(
       "Project name already in use: 'web' is the project at libs/web"
+    )
+  })
+})
+
+describe('serviceGenerator, asked for a schedule', () => {
+  it('writes a turn beside the service when a schedule is asked for', async () => {
+    const tree = createMemoryTree(SCHEDULE_FILES)
+    await serviceGenerator(tree, { name: 'api', schedule: true, skipFormat: true })
+    expect(
+      tree
+        .listChanges()
+        .map((change) => change.path)
+        .sort()
+    ).toEqual([
+      'apps/api/lint.config.ts',
+      'apps/api/package.json',
+      'apps/api/project.json',
+      'apps/api/service.config.ts',
+      'apps/api/src/main.ts',
+      'apps/api/src/service.spec.ts',
+      'apps/api/src/service.ts',
+      'apps/api/src/turn.ts',
+      'apps/api/test.config.ts',
+      'apps/api/tsconfig.json',
+      'apps/api/tsconfig.lib.json',
+      'apps/api/tsconfig.spec.json',
+    ])
+  })
+
+  it('writes no turn without the option', async () => {
+    const tree = createMemoryTree(SCHEDULE_FILES)
+    await serviceGenerator(tree, { name: 'api', skipFormat: true })
+    expect(tree.exists('apps/api/src/turn.ts')).toBe(false)
+  })
+
+  it('writes the same configuration files with and without a schedule', async () => {
+    const plain = createMemoryTree(SCHEDULE_FILES)
+    const scheduled = createMemoryTree(SCHEDULE_FILES)
+    await serviceGenerator(plain, { name: 'api', skipFormat: true })
+    await serviceGenerator(scheduled, { name: 'api', schedule: true, skipFormat: true })
+    expect(unscheduledFiles(scheduled)).toEqual(unscheduledFiles(plain))
+  })
+
+  it('writes a service and a spec of its own for a schedule', async () => {
+    const plain = createMemoryTree(SCHEDULE_FILES)
+    const scheduled = createMemoryTree(SCHEDULE_FILES)
+    await serviceGenerator(plain, { name: 'api', skipFormat: true })
+    await serviceGenerator(scheduled, { name: 'api', schedule: true, skipFormat: true })
+    expect(SCHEDULED.filter((path) => plain.exists(path) && plain.read(path, 'utf-8') === scheduled.read(path, 'utf-8'))).toEqual([])
+  })
+
+  it('reads the interval from a variable named after the service', async () => {
+    const tree = createMemoryTree(SCHEDULE_FILES)
+    await serviceGenerator(tree, { name: 'my-api', schedule: true, skipFormat: true })
+    expect(tree.read('apps/my-api/src/service.ts', 'utf-8')).toContain(
+      'MY_API_EVERY: optional(asDuration({ minMs: 1, maxMs: 31_622_400_000 }), 60_000)'
+    )
+  })
+
+  it('hands the schedule the interval the variable holds', async () => {
+    const tree = createMemoryTree(SCHEDULE_FILES)
+    await serviceGenerator(tree, { name: 'my-api', schedule: true, skipFormat: true })
+    expect(tree.read('apps/my-api/src/service.ts', 'utf-8')).toContain("{ name: 'work', everyMs: values.schedule.MY_API_EVERY, turn: ")
+  })
+
+  it('starts the schedule after the listener and closes it first', async () => {
+    const tree = createMemoryTree(SCHEDULE_FILES)
+    await serviceGenerator(tree, { name: 'api', schedule: true, skipFormat: true })
+    expect(tree.read('apps/api/src/service.ts', 'utf-8')).toMatch(
+      /= await startService\([\s\S]*= startSchedule\([\s\S]*await schedule\.close\(\)\n\s*await handle\.close\(\)/
+    )
+  })
+
+  it('writes sources and a spec that parse', async () => {
+    const tree = createMemoryTree(SCHEDULE_FILES)
+    await serviceGenerator(tree, { name: 'api', schedule: true, skipFormat: true })
+    expect(SCHEDULED.flatMap((path) => syntaxErrors(tree.read(path, 'utf-8') as string))).toEqual([])
+  })
+
+  it('names the project in the scheduled spec', async () => {
+    const tree = createMemoryTree(SCHEDULE_FILES)
+    await serviceGenerator(tree, { name: 'api', projectName: 'service-api', schedule: true, skipFormat: true })
+    expect(tree.read('apps/api/src/service.spec.ts', 'utf-8')).toContain("describe('service-api', () => {")
+  })
+
+  it('names the project in the turn', async () => {
+    const tree = createMemoryTree(SCHEDULE_FILES)
+    await serviceGenerator(tree, { name: 'api', projectName: 'service-api', schedule: true, skipFormat: true })
+    expect(tree.read('apps/api/src/turn.ts', 'utf-8')).toContain(" * One turn of the service-api service's scheduled work.")
+  })
+
+  it("refuses a kernel below the schedule's floor when a schedule is asked for", async () => {
+    const tree = createMemoryTree(ROOT_FILES)
+    const refusal = await serviceGenerator(tree, { name: 'api', schedule: true, skipFormat: true }).catch((error: Error) => error.message)
+    expect({ refusal, changes: tree.listChanges() }).toEqual({
+      refusal:
+        'a scheduled service is written on @hyperfrontend/server 0.3.0 or later, which this workspace does not provide: npm install @hyperfrontend/server',
+      changes: [],
+    })
+  })
+
+  it('accepts that kernel without the option', async () => {
+    await expect(serviceGenerator(createMemoryTree(ROOT_FILES), { name: 'api', skipFormat: true })).resolves.toBeUndefined()
+  })
+
+  it("refuses a kernel below the schedule's floor behind an alias, and names the manifest that states it", async () => {
+    const tree = createMemoryTree({
+      ...SCHEDULE_FILES,
+      'tsconfig.base.json': aliasing('libs/server/src/index.ts'),
+      'libs/server/package.json': '{ "name": "@hyperfrontend/server", "version": "0.2.0" }',
+    })
+    await expect(serviceGenerator(tree, { name: 'api', schedule: true, skipFormat: true })).rejects.toThrow(
+      "a scheduled service is written on @hyperfrontend/server 0.3.0 or later, and libs/server/package.json, which the workspace's alias for it names, states an earlier version or none"
+    )
+  })
+
+  it('refuses a name that gives no variable name', async () => {
+    const tree = createMemoryTree(SCHEDULE_FILES)
+    const refusal = await serviceGenerator(tree, { name: '2fa', schedule: true, skipFormat: true }).catch((error: Error) => error.message)
+    expect({ refusal, changes: tree.listChanges() }).toEqual({
+      refusal: "the service's name gives no variable name for its interval: 2FA_EVERY must start with a letter",
+      changes: [],
+    })
+  })
+
+  it('accepts that name without the option', async () => {
+    await expect(serviceGenerator(createMemoryTree(SCHEDULE_FILES), { name: '2fa', skipFormat: true })).resolves.toBeUndefined()
+  })
+
+  it('formats the scheduled files unless asked not to', async () => {
+    const tree = createMemoryTree(SCHEDULE_FILES, { root: REPO_ROOT })
+    await serviceGenerator(tree, { name: 'a-service-that-keeps-the-time-of-every-other-service-there-is', schedule: true })
+    expect(tree.read('apps/a-service-that-keeps-the-time-of-every-other-service-there-is/src/service.ts', 'utf-8')).toContain(
+      "\n          name: 'work',\n          everyMs: values.schedule.A_SERVICE_THAT_KEEPS_THE_TIME_OF_EVERY_OTHER_SERVICE_THERE_IS_EVERY,\n"
     )
   })
 })

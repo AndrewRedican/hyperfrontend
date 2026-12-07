@@ -6,12 +6,31 @@
  * @module executors/shared/workspace
  */
 
+import type { LinkedSources, OverrideReading } from '../../hooks/index'
 import type { ProjectConfiguration } from '../../runner/contract'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 /** The target whose output a package is packed, tested and published from. */
 export const BUILD_TARGET = 'build'
+
+/** The entry of this package that resolves a workspace's sources, a clone's overrides among them. */
+export const HOOKS_ENTRY = '@hyperfrontend/workspace/hooks'
+
+/** What the hooks entry exports that the executors read. */
+interface HooksEntry {
+  /** Reads the source overrides of a workspace. */
+  readonly readOverrides: (root: string, env: Readonly<Record<string, string | undefined>>) => OverrideReading
+}
+
+/** The sources the clone of a workspace overrides, with the hook that resolves them. */
+export interface Overrides {
+  /** The file of the hooks entry, as the workspace resolves it. */
+  readonly hook: string
+  /** The sources taken from outside the workspace, by root. */
+  readonly linked: readonly LinkedSources[]
+}
 
 // why: the CommonJS build of this module has no import.meta.dirname, and the ES module, which the specs load, has no __dirname
 /* node:coverage ignore next 1 */
@@ -65,6 +84,35 @@ export function resolveFromWorkspace(root: string, specifier: string): string | 
   } catch {
     return null
   }
+}
+
+/**
+ * The sources the clone of a workspace overrides, read through the hooks entry the workspace
+ * resolves, so that an executor answers as the hook of its process resolves when code runs.
+ *
+ * @param root - The workspace root, absolute
+ * @param env - The environment, which says whether the process runs in continuous integration; the process's when omitted
+ * @param locate - Finds the hooks entry from the workspace root; the workspace's own resolution when omitted
+ * @returns The linked sources with the hook's file, or null when the clone overrides nothing or the workspace resolves no hooks entry
+ *
+ * @example An executor that tells its child processes to load overridden sources
+ * ```typescript
+ * const overrides = await overridesOf(context.root)
+ * const preload = overrides === null ? [] : ['--import', pathToFileURL(overrides.hook).href]
+ * // => [] in continuous integration and in a clone without hf.local.json
+ * ```
+ */
+export async function overridesOf(
+  root: string,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+  locate: (root: string, specifier: string) => string | null = resolveFromWorkspace
+): Promise<Overrides | null> {
+  const hook = locate(root, HOOKS_ENTRY)
+  if (hook === null) return null
+  // why: the entry is loaded from where the workspace resolves it, never bundled into an executor, so no executor's bundle carries a copy of the hook
+  const { readOverrides } = (await import(/* hf-graph: opaque */ pathToFileURL(hook).href)) as HooksEntry
+  const { linked } = readOverrides(root, env)
+  return linked.length === 0 ? null : { hook, linked }
 }
 
 /**

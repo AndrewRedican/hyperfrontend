@@ -212,7 +212,9 @@ export async function validateVersionState(options: ValidateVersionStateOptions)
   if (existsSync(changelogPath)) {
     try {
       const changelogContent = readFileSync(changelogPath, 'utf-8')
-      const actualChangelog = parseChangelog(changelogContent)
+      // why: the flow links the expected entry on the declared host's pages, and entries are compared link by link
+      const hosts = typeof flowConfig.repository === 'object' && 'hosts' in flowConfig.repository ? flowConfig.repository.hosts : undefined
+      const actualChangelog = parseChangelog(changelogContent, undefined, hosts)
       actualHasVersionEntry = hasVersion(actualChangelog, expected.version)
       actualChangelogEntry = getEntryByVersion(actualChangelog, expected.version) ?? undefined
     } catch {

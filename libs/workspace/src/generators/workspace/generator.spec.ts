@@ -37,10 +37,10 @@ describe('workspaceGenerator', () => {
     })
   })
 
-  it('ignores what the engine, the builds and the test runs write in a repository without a .gitignore', async () => {
+  it('ignores what the engine, the builds and the test runs write, and the local file of a clone, in a repository without a .gitignore', async () => {
     const tree = createMemoryTree({})
     await workspaceGenerator(tree, { skipFormat: true })
-    expect(tree.read('.gitignore', 'utf-8')).toBe('node_modules\ndist\ntmp\ncoverage\n.hf\n')
+    expect(tree.read('.gitignore', 'utf-8')).toBe('node_modules\ndist\ntmp\ncoverage\n.hf\nhf.local.json\n')
   })
 
   it('keeps a .gitignore the repository already has', async () => {
@@ -79,12 +79,12 @@ describe('workspaceGenerator', () => {
     expect(tree.exists('hooks.config.ts')).toBe(false)
   })
 
-  it('writes a first hook configuration and ignores the local file of a clone when asked for hooks', async () => {
+  it('writes a first hook configuration and ignores the local hooks file of a clone when asked for hooks', async () => {
     const tree = createMemoryTree()
     await workspaceGenerator(tree, { hooks: true, skipFormat: true }, {})
     expect([tree.exists('hooks.config.ts'), tree.read('.gitignore', 'utf-8')]).toEqual([
       true,
-      'node_modules\ndist\ntmp\ncoverage\n.hf\nhooks.local.config.ts\n',
+      'node_modules\ndist\ntmp\ncoverage\n.hf\nhf.local.json\nhooks.local.config.ts\n',
     ])
   })
 

@@ -23,6 +23,7 @@ import { gunzipSync } from 'node:zlib'
 import { describe, it, expect } from '@hyperfrontend/testing'
 import { createTempDir } from '@hyperfrontend/testing/fs'
 import { cleanSignalExit, sendSignal, shimCommand } from '@hyperfrontend/testing/process'
+import { builtWidget, recordedWidget } from './support/widget-digests'
 
 const require = createRequire(import.meta.url)
 
@@ -421,13 +422,12 @@ export default contract
       expect(rebuiltRelease).toBe(readFileSync(join(outDir, RELEASE_MANIFEST), 'utf8'))
     })
 
-    nodeIt('reports the release manifest digest in the diagnostic output', (t) => {
-      const bytes = readFileSync(join(outDir, RELEASE_MANIFEST))
-      const digest = createHash('sha256').update(bytes).digest('hex')
-      // why: The digest of each platform's run is printed so the three can be compared by eye, and the files beneath it say which one differs when they do not agree.
-      t.diagnostic(`${RELEASE_MANIFEST} sha256 on ${process.platform}: ${digest}`)
+    nodeIt('builds the fixed widget to the recorded file digests on every platform', (t) => {
+      const built = builtWidget(release?.files ?? [], outDir)
+      // why: The digest of each platform's run is printed with every file beneath it, so a leg that builds other bytes says which file differs and a deliberate change copies the new values from here.
+      t.diagnostic(`${RELEASE_MANIFEST} sha256 on ${process.platform}: ${built.digest}`)
       release?.files.forEach((file) => t.diagnostic(`  ${file.sha256}  ${file.path}`))
-      expect(digest).toMatch(/^[0-9a-f]{64}$/)
+      expect(built).toEqual(recordedWidget(outDir))
     })
 
     describe('installed into an isolated consumer', () => {

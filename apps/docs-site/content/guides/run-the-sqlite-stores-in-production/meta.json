@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "type": "how-to",
+  "title": "How to run the SQLite stores in production",
+  "problem": "My service keeps its state in one SQLite file through @hyperfrontend/server, and I do not know what a synchronous engine costs its event loop, how to back the file up without losing what is still in the write-ahead log, whether two processes may share it at a deploy, or how a schedule that keeps its memory and lease in it behaves when the service stops.",
+  "outcome": "A service that opens the stores first and closes them last, pauses between batches of bulk work, bounds its wait for another process's write, runs as two processes on one machine through a deploy, and takes a complete backup to a new file on a schedule whose memory and lease live in the same file, so that one process takes each backup and a restart takes none.",
+  "priority": "P1",
+  "packages": ["@hyperfrontend/server"],
+  "verification": {
+    "kind": "authored",
+    "verifiedAgainst": "@hyperfrontend/server@0.4.0",
+    "verifiedOn": "2026-12-06"
+  },
+  "complexity": "intermediate",
+  "estMinutes": 20,
+  "apis": [
+    { "package": "@hyperfrontend/server", "symbol": "openSqliteStores" },
+    { "package": "@hyperfrontend/server", "symbol": "SqliteOptions" },
+    { "package": "@hyperfrontend/server", "symbol": "SqliteDeps" },
+    { "package": "@hyperfrontend/server", "symbol": "SqliteStores" },
+    { "package": "@hyperfrontend/server", "symbol": "KeyValueStore" },
+    { "package": "@hyperfrontend/server", "symbol": "StoreError" },
+    { "package": "@hyperfrontend/server", "symbol": "storeMemory" },
+    { "package": "@hyperfrontend/server", "symbol": "storeLease" },
+    { "package": "@hyperfrontend/server", "symbol": "directoryBlobStore" },
+    { "package": "@hyperfrontend/server", "symbol": "fileAuditLog" },
+    { "package": "@hyperfrontend/server", "symbol": "startSchedule" },
+    { "package": "@hyperfrontend/server", "symbol": "ScheduleOptions" },
+    { "package": "@hyperfrontend/server", "symbol": "Schedule" },
+    { "package": "@hyperfrontend/server", "symbol": "defineService" },
+    { "package": "@hyperfrontend/server", "symbol": "startService" },
+    { "package": "@hyperfrontend/server", "symbol": "asDuration" }
+  ],
+  "prerequisites": {
+    "knowledge": [
+      "A service on @hyperfrontend/server defined with defineService and run through runService",
+      "Node.js 24 or later, where the node:sqlite engine ships with the runtime",
+      "A directory on a volume of the machine itself for the database, and another for its backups"
+    ]
+  },
+  "related": {
+    "guides": [
+      "run-scheduled-work-beside-a-service",
+      "run-a-node-service-under-a-supervisor-and-a-proxy",
+      "replace-a-session-key-without-signing-anybody-out"
+    ],
+    "reference": ["/docs/libraries/server/store/sqlite", "/docs/libraries/server/store", "/docs/libraries/server"],
+    "explanation": ["/docs/libraries/server/architecture"]
+  },
+  "keywords": [
+    "SQLite",
+    "node:sqlite",
+    "database file",
+    "event loop",
+    "blocking",
+    "synchronous",
+    "busy timeout",
+    "SQLITE_BUSY",
+    "database is locked",
+    "write-ahead log",
+    "WAL",
+    "backup",
+    "restore",
+    "two processes",
+    "rolling deploy",
+    "lease",
+    "scheduled job",
+    "key-value store",
+    "audit log"
+  ]
+}

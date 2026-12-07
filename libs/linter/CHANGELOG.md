@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.5](https://github.com/AndrewRedican/hyperfrontend/compare/92d4d378897da6165a87f5ae6334a0e60e9bc229...5b8d8ebab3942cc18d81a3f82fb4d722821425f2) - 2026-12-07
+
+### Dependency Updates
+
+- **lib-versioning:** end generated upper bounds on the lowest prerelease
+- **lib-versioning:** build host addresses on the forge model
+
 ## [0.3.4](https://github.com/AndrewRedican/hyperfrontend/compare/ec05257ef2e7854b22a608317abbeb8fd196f960...344550374035f097ad1bdbac4075c46c756e235d) - 2026-11-16
 
 ### Dependency Updates

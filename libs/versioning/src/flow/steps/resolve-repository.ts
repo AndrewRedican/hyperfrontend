@@ -1,3 +1,4 @@
+import type { DeclaredHosts } from '@hyperfrontend/forge/hosts'
 import type { RepositoryConfig } from '../../repository/models/repository-config'
 import type { RepositoryInferenceSource, RepositoryResolution } from '../../repository/models/resolution'
 import type { FlowStep } from '../models/step'
@@ -123,7 +124,7 @@ async function handleRepositoryResolution(
   projectRoot: string,
   logger: import('@hyperfrontend/logging').Logger
 ): Promise<import('../models/types').FlowStepResult> {
-  const { mode, repository, inferenceOrder } = resolution
+  const { mode, repository, inferenceOrder, hosts } = resolution
 
   if (mode === 'disabled') {
     logger.debug('Repository resolution explicitly disabled')
@@ -153,7 +154,7 @@ async function handleRepositoryResolution(
   }
 
   const order = inferenceOrder ?? DEFAULT_INFERENCE_ORDER
-  const resolved = await inferRepository(tree, git, projectRoot, order, logger)
+  const resolved = await inferRepository(tree, git, projectRoot, order, logger, hosts)
 
   if (resolved) {
     return {
@@ -180,6 +181,7 @@ async function handleRepositoryResolution(
  * @param projectRoot - Path to the project root
  * @param order - Inference source order
  * @param logger - Logger instance
+ * @param hosts - Hosts the configuration declares, which a name alone would not reveal
  * @returns Repository config or null if none found
  * @internal
  */
@@ -188,10 +190,11 @@ async function inferRepository(
   git: import('../../git/factory').GitClient,
   projectRoot: string,
   order: readonly RepositoryInferenceSource[],
-  logger: import('@hyperfrontend/logging').Logger
+  logger: import('@hyperfrontend/logging').Logger,
+  hosts?: DeclaredHosts
 ): Promise<RepositoryConfig | null> {
   for (const source of order) {
-    const config = await inferFromSource(tree, git, projectRoot, source, logger)
+    const config = await inferFromSource(tree, git, projectRoot, source, logger, hosts)
     if (config) {
       logger.debug(`Inferred repository from ${source}: ${config.platform}`)
       return config
@@ -209,6 +212,7 @@ async function inferRepository(
  * @param projectRoot - Path to the project root
  * @param source - Inference source type
  * @param logger - Logger instance
+ * @param hosts - Hosts the configuration declares, which a name alone would not reveal
  * @returns Repository config or null if not found
  * @internal
  */
@@ -217,14 +221,15 @@ async function inferFromSource(
   git: import('../../git/factory').GitClient,
   projectRoot: string,
   source: RepositoryInferenceSource,
-  logger: import('@hyperfrontend/logging').Logger
+  logger: import('@hyperfrontend/logging').Logger,
+  hosts: DeclaredHosts | undefined
 ): Promise<RepositoryConfig | null> {
   if (source === 'package-json') {
-    return inferFromPackageJson(tree, projectRoot, logger)
+    return inferFromPackageJson(tree, projectRoot, logger, hosts)
   }
 
   if (source === 'git-remote') {
-    return inferFromGitRemote(git, logger)
+    return inferFromGitRemote(git, logger, hosts)
   }
 
   logger.warn(`Unknown inference source: ${source}`)
@@ -237,13 +242,15 @@ async function inferFromSource(
  * @param tree - Virtual file system tree
  * @param projectRoot - Path to the project root
  * @param logger - Logger instance
+ * @param hosts - Hosts the configuration declares, which a name alone would not reveal
  * @returns Repository config or null if not found
  * @internal
  */
 function inferFromPackageJson(
   tree: import('@hyperfrontend/project-scope').Tree,
   projectRoot: string,
-  logger: import('@hyperfrontend/logging').Logger
+  logger: import('@hyperfrontend/logging').Logger,
+  hosts: DeclaredHosts | undefined
 ): RepositoryConfig | null {
   const packageJsonPath = join(projectRoot, 'package.json')
 
@@ -258,7 +265,7 @@ function inferFromPackageJson(
     return null
   }
 
-  const config = inferRepositoryFromPackageJson(content)
+  const config = inferRepositoryFromPackageJson(content, hosts)
   if (config) {
     logger.debug(`Found repository in package.json: ${config.baseUrl}`)
   }
@@ -271,12 +278,14 @@ function inferFromPackageJson(
  *
  * @param git - Git client instance
  * @param logger - Logger instance
+ * @param hosts - Hosts the configuration declares, which a name alone would not reveal
  * @returns Repository config or null if not found
  * @internal
  */
 async function inferFromGitRemote(
   git: import('../../git/factory').GitClient,
-  logger: import('@hyperfrontend/logging').Logger
+  logger: import('@hyperfrontend/logging').Logger,
+  hosts: DeclaredHosts | undefined
 ): Promise<RepositoryConfig | null> {
   const remoteUrl = await git.getRemoteUrl('origin')
 
@@ -285,7 +294,7 @@ async function inferFromGitRemote(
     return null
   }
 
-  const config = createRepositoryConfigFromUrl(remoteUrl)
+  const config = createRepositoryConfigFromUrl(remoteUrl, hosts)
   if (config) {
     logger.debug(`Inferred repository from git remote: ${config.baseUrl}`)
   }

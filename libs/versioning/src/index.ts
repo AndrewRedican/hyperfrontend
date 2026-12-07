@@ -110,7 +110,11 @@ export type {
   CompareUrlFormatter,
   CreateCompareUrlOptions,
   CreateRepositoryConfigOptions,
+  DeclaredHost,
+  DeclaredHosts,
+  FileTarget,
   KnownPlatform,
+  LineRange,
   PackageJsonForRepository,
   PackageJsonRepository,
   ParsedRepository,
@@ -119,6 +123,7 @@ export type {
   RepositoryPlatform,
   RepositoryResolution,
   RepositoryResolutionMode,
+  Revision,
 } from './repository'
 export type { Range, Comparator, ComparatorSet, RangeOperator } from './semver/models/range'
 export type { SemVer, BumpType } from './semver/models/version'
@@ -425,10 +430,13 @@ export { createCache } from './registry/npm/cache'
 export { classifyNpmError } from './registry/npm/classify-error'
 export { createNpmRegistry, escapePackageName, escapeVersion } from './registry/npm/client'
 export {
+  createCommitUrl,
   createCompareUrl,
   createDisabledResolution,
   createExplicitResolution,
+  createFileUrl,
   createInferredResolution,
+  createIssueUrl,
   createRepositoryConfig,
   createRepositoryConfigFromUrl,
   DEFAULT_INFERENCE_ORDER,

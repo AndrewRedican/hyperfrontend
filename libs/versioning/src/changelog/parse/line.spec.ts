@@ -290,6 +290,11 @@ describe('parseCommitRefs', () => {
     expect(refs[0]?.url).toBe('https://github.com/owner/repo/commit/abc1234')
   })
 
+  it("writes the commit link in the shape of the base URL's platform", () => {
+    const refs = parseCommitRefs('Fix (abc1234)', 'https://gitlab.com/group/project')
+    expect(refs[0]?.url).toBe('https://gitlab.com/group/project/-/commit/abc1234')
+  })
+
   it('rejects hash that is too short', () => {
     const refs = parseCommitRefs('Fix (abc12)')
     expect(refs).toHaveLength(0)
@@ -340,6 +345,11 @@ describe('parseIssueRefs', () => {
   it('includes URL if base URL provided', () => {
     const refs = parseIssueRefs('Fix #123', 'https://github.com/owner/repo')
     expect(refs[0]?.url).toBe('https://github.com/owner/repo/issues/123')
+  })
+
+  it('links a pull request to its own page where the platform counts it apart from issues', () => {
+    const refs = parseIssueRefs('Merged PR #123', 'https://gitlab.com/group/project')
+    expect(refs[0]?.url).toBe('https://gitlab.com/group/project/-/merge_requests/123')
   })
 
   it('handles no issue refs', () => {

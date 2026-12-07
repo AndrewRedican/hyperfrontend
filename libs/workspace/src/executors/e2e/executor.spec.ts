@@ -2,7 +2,7 @@ import { chmodSync, existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
-import { formatRun, libraryUnderTest, packPackage, testingAliases } from './executor'
+import { formatRun, libraryUnderTest, missingDom, packPackage, testingAliases } from './executor'
 
 describe('formatRun', () => {
   it.each([
@@ -123,5 +123,26 @@ describe('testingAliases', () => {
 
   it('answers none in a workspace that declares no aliases', () => {
     expect(testingAliases(join(workspace.path, 'installed'))).toEqual({})
+  })
+})
+
+describe('missingDom', () => {
+  it('says nothing in a workspace that resolves the DOM package', () => {
+    expect(missingDom('/repo', () => '/repo/node_modules/jsdom/lib/api.js')).toBeNull()
+  })
+
+  it('names the command that installs the DOM package where the workspace has none', () => {
+    expect(missingDom('/repo', () => null)).toBe(
+      'The browser suites preload a DOM, which needs jsdom beside @hyperfrontend/testing: npm install --save-dev jsdom'
+    )
+  })
+
+  it('looks the package up from the workspace root', () => {
+    const asked: string[][] = []
+    missingDom('/repo', (root, specifier) => {
+      asked.push([root, specifier])
+      return null
+    })
+    expect(asked).toEqual([['/repo', 'jsdom']])
   })
 })

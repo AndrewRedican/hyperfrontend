@@ -313,6 +313,29 @@
         }
       ]
     },
+    "@hyperfrontend/forge": {
+      "note": "The anvil: the one face every host's version of a thing is worked into the same shape on, with the piece on it filled.",
+      "hue": 28,
+      "mark": [
+        {
+          "as": "path",
+          "attrs": {
+            "d": "M4 11H28V15H23Q20 15 20 18V19Q20 23 25 23V27H9V23Q14 23 14 19V18Q14 15 10 15Z"
+          }
+        },
+        {
+          "as": "rect",
+          "attrs": {
+            "x": 12,
+            "y": 4,
+            "width": 10,
+            "height": 4,
+            "rx": 1.5
+          },
+          "solid": true
+        }
+      ]
+    },
     "@hyperfrontend/project-scope": {
       "note": "The scope: brackets around the part of a file tree a tool is allowed to see.",
       "hue": 44,

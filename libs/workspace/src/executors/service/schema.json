@@ -12,6 +12,10 @@
       "type": "string",
       "description": "Path to tsconfig, relative to the workspace root. Defaults to <project root>/tsconfig.lib.json."
     },
+    "config": {
+      "type": "string",
+      "description": "The settings the service is built with, a file inside the workspace, relative to the workspace root. Defaults to <project root>/service.config.ts."
+    },
     "assets": {
       "type": "array",
       "items": {

@@ -17,6 +17,7 @@ Builds a service written on [`@hyperfrontend/server`](https://www.hyperfrontend.
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--outputPath` | Where the service is written, relative to the root; defaults to `dist/<project root>`                                                                      |
 | `--tsConfig`   | The TypeScript configuration, relative to the root; defaults to `tsconfig.lib.json` in the project                                                         |
+| `--config`     | The settings the service is built with, a file inside the workspace, relative to the root; defaults to `service.config.ts` in the project                  |
 | `--assets`     | Globs relative to `src/`, the directory of the entry module; each match is copied to the same path beside the main. A list, so it is set in `project.json` |
 | `--verbose`    | Prints the build's diagnostics                                                                                                                             |
 
@@ -43,6 +44,14 @@ The output directory is emptied first when it is absent, empty or a previous bui
 ```typescript
 // service.config.ts
 export default { immutable: { greeting: 'Hello', limits: { names: 3 } } }
+```
+
+### Other settings
+
+`--config` builds the same sources with other settings, such as a stand-in issuer for a test or the values of another deployment. The build seals the named file, and the bundle reads it wherever a source imports the project's `service.config.ts`, by any spelling of that import, so the built service boots on what was sealed. The named file resolves its own imports from where it is. The project keeps its own `service.config.ts`, which the sources import.
+
+```bash
+npx hf run hello:build --config=configs/hello.staging.ts --outputPath=dist/hello-staging
 ```
 
 ## Assets

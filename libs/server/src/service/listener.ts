@@ -1,21 +1,25 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Socket } from 'node:net'
+import type { RequestCut } from './connections'
 import type { Step, StepResult } from './contract'
 import type { FailureEvent, RequestEvent } from './events'
 import type { ExchangeOptions } from './exchange'
 import type { WriteLimits } from './response-writer'
 import type { ServiceDeps } from './service'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { queueMicrotask } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { repeatsCredential } from '../repeated-credential'
+import { watchBody } from './body-idle'
 import { systemClock } from './clock'
 import { createConnections } from './connections'
 import { emitEvent, errorName } from './events'
 import { createExchange } from './exchange'
 import { httpError } from './http-error'
 import { runPipeline, settle } from './pipeline'
+import { watchRequest } from './request-ceiling'
 import { writeResponse } from './response-writer'
 
-/** The bounds of a service that one exchange reads: the body cap, the trusted hops and the write bound. */
+/** The bounds of a service that one exchange reads: the body cap, the trusted hops, the request and stream bounds, and the write bound. */
 export type ListenerOptions = ExchangeOptions & WriteLimits
 
 /** The injectable boundaries a listener reads: the clock and the event sink. */
@@ -37,6 +41,14 @@ export interface ServiceListener {
    * @param res - Node's response.
    */
   checkContinue(req: IncomingMessage, res: ServerResponse): void
+  /**
+   * Handles Node's `checkExpectation` event, which HTTP/1.1 requests with an `Expect` value other than `100-continue` arrive through:
+   * the exchange is started and answered 417 `expectation-failed` through the boundary and the writer, and no step runs.
+   *
+   * @param req - Node's request.
+   * @param res - Node's response.
+   */
+  checkExpectation(req: IncomingMessage, res: ServerResponse): void
   /**
    * Handles Node's `connection` event: tracks the socket until it closes.
    *
@@ -84,24 +96,41 @@ function refuseCredential(): never {
 }
 
 /**
+ * Stands in for the pipeline of a request whose expectation Node.js does not know, so that the refusal passes the same boundary and writer as any answer.
+ *
+ * @throws {HttpError} Always, the 417 of an unknown expectation.
+ */
+function refuseExpectation(): never {
+  throw httpError(417, 'expectation-failed')
+}
+
+/** How a request reached the listener: Node's plain event, `checkContinue`, or `checkExpectation`. */
+type Arrival = 'request' | 'continue' | 'expectation'
+
+/**
  * Builds the listeners of a service: the flow of one exchange from Node's event to the written response, and the
- * registry of connections behind the shutdown. Nothing is written inside Node's event: the answer of the pipeline,
- * the refusal of a malformed target included, goes out at least one microtask later, when Node knows whether the
- * request was received completely.
- * Two requests are refused with 400 before any step runs: one whose target is malformed, with the failure code `malformed-target`,
- * and one that carries `Authorization` or `Proxy-Authorization` more than once, with the failure code `repeated-credential`.
+ * registry of connections behind the shutdown. The exchange, its listeners and its bounds are made inside Node's event, and no step runs there:
+ * the pipeline starts one microtask later, so that the boundary holds a stream a handler returns before any failure scheduled through
+ * `process.nextTick`, a child's failure to spawn for one, can reach it. Nothing is written inside the event either: the answer goes out
+ * when Node knows whether the request was received completely.
+ * Each exchange is watched by the request ceiling and the body idle bound, on the injected clock; both cut through the registry with 408.
+ * Three requests are refused before any step runs: an HTTP/1.1 request with an `Expect` value Node.js does not know, with 417 and the failure code
+ * `expectation-failed`, whatever else is wrong with it; one whose target is malformed, with 400 `malformed-target`;
+ * and one that carries `Authorization` or `Proxy-Authorization` more than once, with 400 `repeated-credential`.
  * Node hands a step only the first of two such headers, so a step would judge one credential where a proxy in front may have judged the other.
  *
  * @param steps - The pipeline, outermost first. A request no step answers gets 404.
- * @param options - The body cap, the trusted hops and the write bound of the service.
+ * @param options - The body cap, the trusted hops, the request and stream bounds and the write bound of the service.
  * @param deps - The clock, the system one when omitted, and the event sink, silence when omitted.
  * @returns The listeners, frozen, each a closure that can be handed to `server.on` unbound.
  *
  * @example Wiring a server by hand
  * ```typescript
- * const listener = createServiceListener(steps, { bodyBytes: 65536, trustedProxyHops: 0, writeIdleTimeoutMs: 30000 }, {})
- * const server = createServer(listener.request)
+ * const bounds = { requestTimeoutMs: 60000, readIdleTimeoutMs: 60000, streamIdleTimeoutMs: 60000, writeIdleTimeoutMs: 30000 }
+ * const listener = createServiceListener(steps, { bodyBytes: 65536, trustedProxyHops: 0, ...bounds }, {})
+ * const server = createServer({ requestTimeout: 0 }, listener.request)
  * server.on('checkContinue', listener.checkContinue)
+ * server.on('checkExpectation', listener.checkExpectation)
  * server.on('connection', listener.connection)
  * server.on('clientError', listener.clientError)
  * server.listen(8080, () => server.on('error', listener.serverError))
@@ -116,26 +145,37 @@ export function createServiceListener(steps: readonly Step[], options: ListenerO
   const connections = createConnections(clock, emit)
 
   const handle =
-    (expectsContinue: boolean) =>
+    (arrival: Arrival) =>
     (req: IncomingMessage, res: ServerResponse): void => {
-      const exchange = createExchange(req, res, options, clock, emit, expectsContinue)
+      const exchange = createExchange(req, res, options, clock, emit, arrival === 'continue')
       connections.enter(exchange.socket, exchange)
+      const cut = (code: RequestCut): void => connections.requestTimeout(exchange.socket, exchange, code)
+      watchRequest(exchange, clock, cut)
+      watchBody(exchange, clock, cut)
       const { request, context } = exchange
       const admitted = (): (() => StepResult) => {
+        if (arrival === 'expectation') {
+          return refuseExpectation
+        }
         if (request === null) {
           return refuseTarget
         }
         return repeatsCredential(req.rawHeaders) ? refuseCredential : (): StepResult => runPipeline(steps, request, context)
       }
-      // why: inside Node's event the request never counts as complete, so an answer written here would close a connection it has no reason to close
-      void settle(admitted(), context).then((response) =>
-        writeResponse(exchange, response, options, clock, () => connections.closing(exchange.socket, exchange))
-      )
+      const run = admitted()
+      // why: a handler's synchronous part would run inside Node's event, where a spawn that fails reports through process.nextTick before the boundary holds the stream it fed
+      queueMicrotask(() => {
+        // why: inside Node's event the request never counts as complete, so an answer written there would close a connection it has no reason to close
+        void settle(run, context).then((response) =>
+          writeResponse(exchange, response, options, clock, () => connections.closing(exchange.socket, exchange))
+        )
+      })
     }
 
   return freeze({
-    request: handle(false),
-    checkContinue: handle(true),
+    request: handle('request'),
+    checkContinue: handle('continue'),
+    checkExpectation: handle('expectation'),
     connection: connections.connection,
     clientError: connections.clientError,
     serverError: (error: Error): void =>

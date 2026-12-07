@@ -90,6 +90,15 @@ describe('bundleMain', () => {
     ])
   })
 
+  it('starts the worker with the arguments it is given after its own', async () => {
+    await bundleMain(mainDescriptor(PLAN, BANNER), 'service:hello', ['--require', '/scratch/redirect.cjs'])
+    expect(mockDispatch.mock.calls[0]?.[1]).toEqual({
+      workerPath: '/builder/worker/index.cjs',
+      execArgv: ['--flag', '--require', '/scratch/redirect.cjs'],
+      label: 'service:hello',
+    })
+  })
+
   it("throws the worker's failure on", async () => {
     mockDispatch.mockReturnValue(promiseReject(createError('rollup worker exited with code 1')))
     expect(await refused()).toBe('rollup worker exited with code 1')

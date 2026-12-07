@@ -68,6 +68,18 @@ function library(version: string | undefined, markdown?: string): void {
   if (markdown !== undefined) workspace.write('libs/core/CHANGELOG.md', markdown)
 }
 
+/** A self-managed Forgejo whose hostname carries none of the words it is known by. */
+const DECLARED = { 'code.example.com': { kind: 'forgejo' } } as const
+
+/**
+ * Gives the library a changelog on the declared host and a flow that expects its entry, linked the way that host writes its pages.
+ */
+function flowOnDeclaredHost(): void {
+  const markdown = `# Changelog\n\n[Compare](https://code.example.com/team/app/compare/v1.0.0...v1.1.0)\n\n## [1.1.0] - 2026-01-01\n\n### Features\n\n- add a thing (abc1234)\n`
+  mockFlow.mockResolvedValue(bumped({ changelogEntry: getEntryByVersion(parseChangelog(markdown, undefined, DECLARED), '1.1.0') }))
+  library('1.1.0', markdown)
+}
+
 /**
  * Validates the library at `libs/core` of the temporary workspace.
  *
@@ -194,6 +206,16 @@ describe('validateVersionState comparison', () => {
     mockFlow.mockResolvedValue(bumped({ changelogEntry: entryOf(changelog('1.1.0', '2026-06-30'), '1.1.0') }))
     library('1.1.0', changelog('1.1.0', '2026-01-01'))
     expect((await validate()).status).toBe('valid')
+  })
+
+  it('reads the committed changelog on the declared host, as the flow linked the entry it expects', async () => {
+    flowOnDeclaredHost()
+    expect((await validate({ repository: { mode: 'inferred', hosts: DECLARED } })).status).toBe('valid')
+  })
+
+  it('fails the same changelog when no host is declared, since its links then read as no host', async () => {
+    flowOnDeclaredHost()
+    expect((await validate({ repository: 'inferred' })).status).toBe('invalid')
   })
 
   it('passes a release entry on the strength of its version when the flow generated none to compare', async () => {

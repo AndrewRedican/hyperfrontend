@@ -1,0 +1,76 @@
+{
+  "name": "service-run-state",
+  "description": "Holds the state of the pipeline's runs: written by the runs as they go, read by the pipeline, the docs site and the badges.",
+  "sourceRoot": "{projectRoot}/src",
+  "projectType": "service",
+  "tags": ["type:app", "scope:internal"],
+  "metadata": {
+    "deploy": {
+      "provider": "railway",
+      "service": "run-state",
+      "boundary": "cross-site",
+      "kind": "service"
+    }
+  },
+  "targets": {
+    "build": {
+      "executor": "@hyperfrontend/workspace:service",
+      "inputs": [
+        "production",
+        "^production",
+        {
+          "projects": "lib-workspace",
+          "input": "serviceExecutor"
+        },
+        {
+          "projects": "lib-workspace",
+          "input": "engine"
+        },
+        {
+          "projects": "lib-builder",
+          "input": "toolchain"
+        },
+        {
+          "projects": "lib-builder",
+          "input": "toolchainManifest"
+        }
+      ]
+    },
+    "dev": {
+      "command": "node --import ./libs/workspace/src/hooks/index.ts \"{projectRoot}/src/main.ts\""
+    },
+    "typecheck": {},
+    "test": {},
+    "e2e": {
+      "executor": "@hyperfrontend/workspace:test",
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "projects": "lib-workspace",
+          "input": "serviceExecutor"
+        },
+        {
+          "projects": "lib-workspace",
+          "input": "testExecutor"
+        },
+        {
+          "projects": "lib-workspace",
+          "input": "engine"
+        },
+        {
+          "projects": "lib-builder",
+          "input": "toolchain"
+        },
+        {
+          "projects": "lib-builder",
+          "input": "toolchainManifest"
+        }
+      ],
+      "options": {
+        "testConfig": "{projectRoot}/e2e/test.config.ts",
+        "coverageDirectory": "coverage/{projectRoot}/e2e"
+      }
+    }
+  }
+}

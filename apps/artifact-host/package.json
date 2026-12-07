@@ -1,0 +1,12 @@
+{
+  "name": "@hyperfrontend/artifact-host",
+  "version": "0.0.0",
+  "description": "Holds released packages by the digest of their manifests: published by CI, read by anyone a release is visible to, selected by range.",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@hyperfrontend/immutable-api-utils": "1.0.6",
+    "@hyperfrontend/server": "0.5.0",
+    "@hyperfrontend/versioning": "0.12.0"
+  }
+}

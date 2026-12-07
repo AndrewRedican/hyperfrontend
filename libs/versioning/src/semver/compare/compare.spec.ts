@@ -368,6 +368,16 @@ describe('satisfiesComparator - operators', () => {
     expect(satisfiesComparator(v1, comp)).toBe(false)
   })
 
+  it('rejects a prerelease of the next major for a caret comparator', () => {
+    const comp = createComparator('^', createSemVer({ major: 1, minor: 2, patch: 3 }))
+    expect(satisfiesComparator(createSemVer({ major: 2, minor: 0, patch: 0, prerelease: ['alpha'] }), comp)).toBe(false)
+  })
+
+  it('rejects a prerelease of the next minor for a tilde comparator', () => {
+    const comp = createComparator('~', createSemVer({ major: 1, minor: 2, patch: 3 }))
+    expect(satisfiesComparator(createSemVer({ major: 1, minor: 3, patch: 0, prerelease: ['rc', '1'] }), comp)).toBe(false)
+  })
+
   it('returns false for caret operator when version is lower', () => {
     const v1 = createSemVer({ major: 0, minor: 9, patch: 0 })
     const v2 = createSemVer({ major: 1, minor: 0, patch: 0 })
@@ -532,4 +542,28 @@ describe('satisfies - partial versions and wildcards', () => {
       expect(satisfies(parseVersionStrict(version), parseRangeStrict(range))).toBe(expected)
     })
   }
+})
+
+describe('satisfies - prereleases of the version an upper bound names', () => {
+  const CASES = [
+    ['a caret', '2.0.0-alpha', '^1.2.3 >=2.0.0-alpha'],
+    ['a caret below 1.0.0', '0.3.0-alpha', '^0.2.3 >=0.3.0-alpha'],
+    ['a caret below 0.1.0', '0.0.4-alpha', '^0.0.3 >=0.0.4-alpha'],
+    ['a tilde', '1.3.0-rc.1', '~1.2.3 <=1.3.0-rc.1'],
+    ['an x-range', '1.3.0-beta', '1.2.x >=1.3.0-alpha'],
+    ['a partial version', '2.0.0-x.7', '1 <=2.0.0-x.7'],
+    ['a partial version under <', '1.2.0-beta', '<1.2 >=1.2.0-alpha'],
+    ['a partial version under <=', '1.3.0-beta', '<=1.2 >=1.3.0-alpha'],
+  ] as const
+
+  for (const [what, version, range] of CASES) {
+    it(`rejects ${version} past the upper bound of ${what} in ${range}, as npm does`, () => {
+      expect(satisfies(parseVersionStrict(version), parseRangeStrict(range))).toBe(false)
+    })
+  }
+
+  it('selects the highest release below the bound over the prerelease the range names, as npm does', () => {
+    const candidates = ['1.3.3', '2.0.0-x.7'].map(parseVersionStrict)
+    expect(maxSatisfying(candidates, parseRangeStrict('1 <=2.0.0-x.7'))).toBe(candidates[0])
+  })
 })

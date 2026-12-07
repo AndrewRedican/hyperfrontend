@@ -65,7 +65,7 @@ const prepare = (steps: readonly Step[] = [pending], bindError?: Error): Harness
     listen: (...given: unknown[]) => {
       const bound = given.pop() as () => void
       calls.push(['listen', ...given])
-      for (const name of ['checkContinue', 'connection', 'clientError', 'error']) {
+      for (const name of ['checkContinue', 'checkExpectation', 'connection', 'clientError', 'error']) {
         listenersAtBind[name] = server.listenerCount(name)
       }
       queueMicrotask(() => (bindError === undefined ? bound() : void server.emit('error', bindError)))
@@ -135,19 +135,19 @@ const outcomeOf = (promise: Promise<unknown>): Promise<string> =>
 
 describe('startService', () => {
   describe('server', () => {
-    it('hands the three Node timeouts and the checking interval to createServer', async () => {
+    it('hands createServer the head and keep-alive timeouts, no request timeout of its own, and the checking interval', async () => {
       const harness = prepare()
       await harness.start()
       expect(harness.created.map(([options]) => options)).toEqual([
-        { headersTimeout: 10000, requestTimeout: 60000, keepAliveTimeout: 5000, connectionsCheckingInterval: 5000 },
+        { headersTimeout: 10000, requestTimeout: 0, keepAliveTimeout: 5000, connectionsCheckingInterval: 5000 },
       ])
     })
 
-    it('hands the timeouts a service set, and checks no more seldom than the header time', async () => {
+    it('hands the timeouts a service set, keeps the request timeout for its own clock, and checks no more seldom than the header time', async () => {
       const harness = prepare()
       await harness.start({ headersTimeoutMs: 300, requestTimeoutMs: 900, keepAliveTimeoutMs: 70 })
       expect(harness.created.map(([options]) => options)).toEqual([
-        { headersTimeout: 300, requestTimeout: 900, keepAliveTimeout: 70, connectionsCheckingInterval: 300 },
+        { headersTimeout: 300, requestTimeout: 0, keepAliveTimeout: 70, connectionsCheckingInterval: 300 },
       ])
     })
 
@@ -156,6 +156,7 @@ describe('startService', () => {
       const harness = prepare([(request) => (seen.push(request.path), never())])
       await harness.start()
       deliverRequest(harness.created[0]?.[1] as RequestListener, '/from-handler')
+      await flushPromises()
       expect(seen).toEqual(['/from-handler'])
     })
 
@@ -166,13 +167,14 @@ describe('startService', () => {
       await harness.start()
       steps.unshift(() => (seen.push('added later'), never()))
       deliverRequest(harness.created[0]?.[1] as RequestListener, '/')
+      await flushPromises()
       expect(seen).toEqual(['started with'])
     })
 
-    it('attaches the checkContinue, connection and clientError listeners before the bind', async () => {
+    it('attaches the checkContinue, checkExpectation, connection and clientError listeners before the bind', async () => {
       const harness = prepare()
       await harness.start()
-      expect(harness.server.listenersAtBind).toEqual({ checkContinue: 1, connection: 1, clientError: 1, error: 1 })
+      expect(harness.server.listenersAtBind).toEqual({ checkContinue: 1, checkExpectation: 1, connection: 1, clientError: 1, error: 1 })
     })
 
     it('attaches its own error listener once the bind has released its own', async () => {
@@ -191,13 +193,26 @@ describe('startService', () => {
     it('runs the steps for a request that arrives through checkContinue, answering 100 Continue at its first read', async () => {
       const harness = prepare([(request) => (void request.body.bytes(), never())])
       await harness.start()
-      expect(deliverRequest((req, res) => void harness.server.emit('checkContinue', req, res), '/upload')).toEqual(['writeContinue'])
+      const called = deliverRequest((req, res) => void harness.server.emit('checkContinue', req, res), '/upload')
+      await flushPromises()
+      expect(called).toEqual(['writeContinue'])
+    })
+
+    it('answers a request that arrives through checkExpectation with 417, running no step', async () => {
+      const seen: string[] = []
+      const harness = prepare([(request) => (seen.push(request.path), never())])
+      await harness.start()
+      deliverRequest((req, res) => void harness.server.emit('checkExpectation', req, res), '/upload')
+      await flushPromises()
+      expect(seen).toEqual([])
     })
 
     it('answers no 100 Continue for a request that arrives through request', async () => {
       const harness = prepare([(request) => (void request.body.bytes(), never())])
       await harness.start()
-      expect(deliverRequest(harness.created[0]?.[1] as RequestListener, '/upload')).toEqual([])
+      const called = deliverRequest(harness.created[0]?.[1] as RequestListener, '/upload')
+      await flushPromises()
+      expect(called).toEqual([])
     })
 
     it('answers a client error of the server on its socket', async () => {

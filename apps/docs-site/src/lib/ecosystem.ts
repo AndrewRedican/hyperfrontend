@@ -97,6 +97,7 @@ export const ECOSYSTEM_TIERS: readonly EcosystemTier[] = [
       '@hyperfrontend/testing',
       '@hyperfrontend/linter',
       '@hyperfrontend/workspace',
+      '@hyperfrontend/forge',
     ],
   },
   {

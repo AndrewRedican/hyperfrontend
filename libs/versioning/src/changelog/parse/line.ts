@@ -1,6 +1,8 @@
+import type { DeclaredHosts } from '@hyperfrontend/forge/hosts'
 import type { CommitRef, IssueRef } from '../models/commit-ref'
 import { max } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { parseInt } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
+import { referenceUrlsAt } from './reference-urls'
 
 /**
  * Parsed version-line metadata extracted from a CHANGELOG section heading.
@@ -261,8 +263,12 @@ function extractLink(str: string): LinkExtraction | null {
  * Parses commit references from a line.
  * Examples: (abc1234), [abc1234], commit abc1234
  *
+ * A commit link is written the way the platform of the base URL writes it:
+ * `/commit/` on GitHub, `/-/commit/` on GitLab, `/commits/` on Bitbucket.
+ *
  * @param text - The text to parse for commit references
  * @param baseUrl - Optional base URL for constructing commit links
+ * @param hosts - Hosts the caller knows, by hostname in lower case, which a name alone would not reveal
  * @returns An array of parsed CommitRef objects
  *
  * @example Parsing commit references from text
@@ -270,8 +276,15 @@ function extractLink(str: string): LinkExtraction | null {
  * parseCommitRefs('Fixed bug (abc1234)', 'https://github.com/org/repo')
  * // => [{ hash: 'abc1234', shortHash: 'abc1234', url: 'https://github.com/org/repo/commit/abc1234' }]
  * ```
+ *
+ * @example Linking commits on a Forge instance, which only a declaration names
+ * ```typescript
+ * parseCommitRefs('Fixed bug (abc1234)', 'https://git.example.com/org/repo', { 'git.example.com': { kind: 'forge' } })
+ * // => [{ hash: 'abc1234', shortHash: 'abc1234', url: 'https://git.example.com/org/repo/commit/abc1234' }]
+ * ```
  */
-export function parseCommitRefs(text: string, baseUrl?: string): CommitRef[] {
+export function parseCommitRefs(text: string, baseUrl?: string, hosts?: DeclaredHosts): CommitRef[] {
+  const urls = referenceUrlsAt(baseUrl, hosts)
   const refs: CommitRef[] = []
   let pos = 0
 
@@ -292,7 +305,7 @@ export function parseCommitRefs(text: string, baseUrl?: string): CommitRef[] {
         refs.push({
           hash,
           shortHash: hash.slice(0, 7),
-          url: baseUrl ? `${baseUrl}/commit/${hash}` : undefined,
+          url: urls.commit(hash),
         })
         pos++
         continue
@@ -309,8 +322,13 @@ export function parseCommitRefs(text: string, baseUrl?: string): CommitRef[] {
  * Parses issue/PR references from a line.
  * Examples: #123, GH-123, closes #123
  *
+ * A link is written the way the platform of the base URL writes it. Where issues and pull requests share
+ * one count, as on GitHub, both link to the issue page. Where each has its own count, as on GitLab, a
+ * reference worded as a pull request links to the merge request's page.
+ *
  * @param text - The text to parse for issue references
  * @param baseUrl - Optional base URL for constructing issue links
+ * @param hosts - Hosts the caller knows, by hostname in lower case, which a name alone would not reveal
  * @returns An array of parsed IssueRef objects
  *
  * @example Parsing issue references from text
@@ -318,8 +336,15 @@ export function parseCommitRefs(text: string, baseUrl?: string): CommitRef[] {
  * parseIssueRefs('Closes #42 and PR #123', 'https://github.com/org/repo')
  * // => [{ number: 42, type: 'issue', url: '...' }, { number: 123, type: 'pull-request', url: '...' }]
  * ```
+ *
+ * @example A Forge instance has no issues, so a declared one links none
+ * ```typescript
+ * parseIssueRefs('Closes #42', 'https://git.example.com/org/repo', { 'git.example.com': { kind: 'forge' } })
+ * // => [{ number: 42, type: 'issue', url: undefined }]
+ * ```
  */
-export function parseIssueRefs(text: string, baseUrl?: string): IssueRef[] {
+export function parseIssueRefs(text: string, baseUrl?: string, hosts?: DeclaredHosts): IssueRef[] {
+  const urls = referenceUrlsAt(baseUrl, hosts)
   const refs: IssueRef[] = []
   let pos = 0
 
@@ -343,7 +368,7 @@ export function parseIssueRefs(text: string, baseUrl?: string): IssueRef[] {
         refs.push({
           number,
           type,
-          url: baseUrl ? `${baseUrl}/issues/${number}` : undefined,
+          url: urls.reference(number, type),
         })
         continue
       }

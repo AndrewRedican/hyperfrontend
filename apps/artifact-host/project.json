@@ -1,0 +1,104 @@
+{
+  "name": "service-artifact-host",
+  "description": "Holds released packages by the digest of their manifests: published by CI, read by anyone a release is visible to, selected by range.",
+  "sourceRoot": "{projectRoot}/src",
+  "projectType": "service",
+  "tags": ["type:app", "scope:internal"],
+  "metadata": {
+    "deploy": {
+      "provider": "railway",
+      "service": "artifact-host",
+      "boundary": "cross-site",
+      "kind": "service"
+    }
+  },
+  "targets": {
+    "build": {
+      "executor": "@hyperfrontend/workspace:service",
+      "inputs": [
+        "production",
+        "^production",
+        {
+          "projects": "lib-workspace",
+          "input": "serviceExecutor"
+        },
+        {
+          "projects": "lib-workspace",
+          "input": "engine"
+        },
+        {
+          "projects": "lib-builder",
+          "input": "toolchain"
+        },
+        {
+          "projects": "lib-builder",
+          "input": "toolchainManifest"
+        }
+      ]
+    },
+    "build-ci": {
+      "executor": "@hyperfrontend/workspace:service",
+      "inputs": [
+        "production",
+        "^production",
+        {
+          "projects": "lib-workspace",
+          "input": "serviceExecutor"
+        },
+        {
+          "projects": "lib-workspace",
+          "input": "engine"
+        },
+        {
+          "projects": "lib-builder",
+          "input": "toolchain"
+        },
+        {
+          "projects": "lib-builder",
+          "input": "toolchainManifest"
+        }
+      ],
+      "options": {
+        "config": "{projectRoot}/service.ci.config.ts",
+        "outputPath": "dist/apps/artifact-host-ci"
+      }
+    },
+    "dev": {
+      "command": "node --import ./libs/workspace/src/hooks/index.ts \"{projectRoot}/src/main.ts\""
+    },
+    "typecheck": {},
+    "test": {},
+    "e2e": {
+      "executor": "@hyperfrontend/workspace:test",
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "projects": "lib-workspace",
+          "input": "serviceExecutor"
+        },
+        {
+          "projects": "lib-workspace",
+          "input": "testExecutor"
+        },
+        {
+          "projects": "lib-workspace",
+          "input": "engine"
+        },
+        {
+          "projects": "lib-builder",
+          "input": "toolchain"
+        },
+        {
+          "projects": "lib-builder",
+          "input": "toolchainManifest"
+        },
+        "{workspaceRoot}/apps/docs-site/vendor/*.tgz"
+      ],
+      "options": {
+        "testConfig": "{projectRoot}/e2e/test.config.ts",
+        "coverageDirectory": "coverage/{projectRoot}/e2e"
+      }
+    }
+  }
+}

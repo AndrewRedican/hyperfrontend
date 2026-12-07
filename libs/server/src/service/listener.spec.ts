@@ -1,219 +1,19 @@
-import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Socket } from 'node:net'
-import type { ServiceClock } from './clock'
 import type { ServiceResponse, Step } from './contract'
-import type { ServiceEvent } from './events'
-import type { ServiceListener } from './listener'
-import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { describe, expect, flushPromises, it } from '@hyperfrontend/testing'
+import { callsOf, ok, start } from './__test-utils__/listener-harness'
+import { SERVICE_BOUNDS } from './__test-utils__/service-bounds'
 import { httpError } from './http-error'
 import { createServiceListener } from './listener'
 
-/** The bounds of a service a spec may set on a listener. */
-interface Bounds {
-  /** The cap of a body read that gives none. */
-  readonly bodyBytes?: number
-  /** How many forwarding hops are believed. */
-  readonly trustedProxyHops?: number
-}
-
-/** A fake that records the calls made on it. */
-interface Recording {
-  /** Every call in order: the method, then its arguments. */
-  readonly calls: unknown[][]
-}
-
-/** One timer of the fake clock. */
-interface Timer {
-  /** What the timer runs when a spec fires it. */
-  readonly callback: () => void
-  /** The delay it was started with. */
-  readonly ms: number
-  /** Whether it was cancelled. */
-  cleared: boolean
-}
-
-/** The fake socket: it records what the kernel does to it. */
-interface FakeSocket extends EventEmitter {
-  /** The peer's address. */
-  readonly remoteAddress: string
-  /** Whether a bare answer could still be written. */
-  writable: boolean
-  /** How many bytes the peer has sent. */
-  bytesRead: number
-  /** Whether the socket was destroyed. */
-  destroyed: boolean
-  /** Every call in order: the method, then its arguments. */
-  readonly calls: unknown[][]
-}
-
-/** The fake response: it records every call and answers a write as a spec tells it to. */
-interface FakeResponse extends EventEmitter {
-  /** Whether the response has been flushed. */
-  writableFinished: boolean
-  /** Every call in order: the method, then its arguments. */
-  readonly calls: unknown[][]
-  /** What the next calls of `write` return; `true` once the list is empty. */
-  readonly accepts: boolean[]
-}
-
-/** What one fake request is sent with. */
-interface Sending {
-  /** The request method. */
-  readonly method?: string
-  /** The raw request target. */
-  readonly url?: string
-  /** The lower-cased request headers. */
-  readonly headers?: Record<string, string>
-  /** The header list as Node received it, names and values alternating; empty when omitted. */
-  readonly rawHeaders?: readonly string[]
-  /** Whether the request arrives through `checkContinue`. */
-  readonly expectsContinue?: boolean
-  /** Whether the request has been received completely once Node's event has returned; `true` when omitted. */
-  readonly complete?: boolean
-}
-
-/** One fake request in flight. */
-interface Sent {
-  /** The fake request. */
-  readonly req: PassThrough
-  /** The fake response. */
-  readonly res: FakeResponse
-  /** Flushes the fake response and closes it, as Node does after the last byte. */
-  finish(): void
-}
-
-/** A listener over fakes and everything around it a spec drives or reads. */
-interface Harness {
-  /** The listener under test. */
-  readonly listener: ServiceListener
-  /** The fake socket every request of this harness arrives on. */
-  readonly socket: FakeSocket
-  /** Every event the sink received. */
-  readonly events: ServiceEvent[]
-  /** Every timer the kernel started. */
-  readonly timers: Timer[]
-  /** Hands one fake request to the listener. */
-  send(sending?: Sending): Sent
-}
-
-const ok = (): ServiceResponse => ({ status: 200, headers: {}, body: Buffer.from('ok') })
-
-/**
- * Builds a socket that records what is done to it.
- *
- * @returns An emitter with the members the kernel reads from a socket, every call landing in its `calls` list.
- */
-const fakeSocket = (): FakeSocket => {
-  const calls: unknown[][] = []
-  const socket: FakeSocket = Object.assign(new EventEmitter(), {
-    remoteAddress: '192.0.2.7',
-    writable: true,
-    bytesRead: 12,
-    destroyed: false,
-    calls,
-    write: (text: string) => void calls.push(['write', text]),
-    destroySoon: () => void calls.push(['destroySoon']),
-    destroy: () => {
-      socket.destroyed = true
-      calls.push(['destroy'])
-    },
-  })
-  return socket
-}
-
-/**
- * Builds a clock that records timers and never fires one by itself.
- *
- * @param timers - Where every started timer is recorded.
- * @returns A time source that stands still at 0 and whose timers a spec fires by hand.
- */
-const fakeClock = (timers: Timer[]): ServiceClock => ({
-  now: () => 0,
-  setTimeout: (callback: () => void, ms: number) => {
-    const timer = { callback, ms, cleared: false }
-    timers.push(timer)
-    return timer
-  },
-  clearTimeout: (handle: unknown) => void ((handle as Timer).cleared = true),
-})
-
-/**
- * Builds a listener over the given steps, with a fake clock, a recording sink and one fake socket.
- *
- * @param steps - The pipeline the listener runs.
- * @param options - What differs from a body cap of 16 bytes, no trusted hop and a write bound of 1234 ms.
- * @returns The listener and its surroundings.
- */
-const start = (steps: readonly Step[], options: Bounds = {}): Harness => {
-  const events: ServiceEvent[] = []
-  const timers: Timer[] = []
-  const socket = fakeSocket()
-  const listener = createServiceListener(
-    steps,
-    { bodyBytes: 16, trustedProxyHops: 0, writeIdleTimeoutMs: 1234, ...options },
-    { clock: fakeClock(timers), report: (event) => void events.push(event) }
-  )
-  const send = (sending: Sending = {}): Sent => {
-    const req = Object.assign(new PassThrough(), {
-      method: sending.method ?? 'GET',
-      url: sending.url ?? '/',
-      headers: sending.headers ?? {},
-      rawHeaders: sending.rawHeaders ?? [],
-      // note: inside Node's event a request never counts as complete, not even a bodiless one
-      complete: false,
-      socket,
-    })
-    req.end()
-    const calls: unknown[][] = []
-    const accepts: boolean[] = []
-    const res: FakeResponse = Object.assign(new EventEmitter(), {
-      socket,
-      writableFinished: false,
-      headersSent: false,
-      calls,
-      accepts,
-      setHeader: (name: string, value: unknown) => void calls.push(['setHeader', name, value]),
-      writeHead: (status: number) => void calls.push(['writeHead', status]),
-      writeContinue: () => void calls.push(['writeContinue']),
-      write: (chunk: Uint8Array) => {
-        calls.push(['write', chunk.length])
-        return accepts.shift() ?? true
-      },
-      end: (...chunk: Uint8Array[]) => void calls.push(['end', ...chunk.map((bytes) => bytes.toString())]),
-    })
-    const handle = sending.expectsContinue === true ? listener.checkContinue : listener.request
-    handle(req as unknown as IncomingMessage, res as unknown as ServerResponse)
-    req.complete = sending.complete ?? true
-    return {
-      req,
-      res,
-      finish: () => {
-        res.writableFinished = true
-        res.emit('finish')
-        res.emit('close')
-      },
-    }
-  }
-  return { listener, socket, events, timers, send }
-}
-
-/**
- * Picks the calls of one method out of a fake's record.
- *
- * @param fake - The fake response or socket.
- * @param method - The method to keep.
- * @returns The recorded calls of that method, in order.
- */
-const callsOf = (fake: Recording, method: string): unknown[][] => fake.calls.filter(([name]) => name === method)
-
 describe('createServiceListener', () => {
   describe('flow', () => {
-    it('hands the request to the steps', () => {
+    it('hands the request to the steps', async () => {
       const seen: unknown[] = []
       const harness = start([(request) => (seen.push([request.method, request.path, request.query.get('q')]), ok())])
       harness.send({ method: 'POST', url: '/a%20b?q=1' })
+      await flushPromises()
       expect(seen).toEqual([['POST', '/a b', '1']])
     })
 
@@ -457,10 +257,11 @@ describe('createServiceListener', () => {
       expect(callsOf(res, 'writeHead')).toEqual([['writeHead', 200]])
     })
 
-    it('believes as many forwarding hops as the service trusts', () => {
+    it('believes as many forwarding hops as the service trusts', async () => {
       const seen: string[] = []
       const harness = start([(_request, context) => (seen.push(context.client.address), ok())], { trustedProxyHops: 2 })
       harness.send({ headers: { 'x-forwarded-for': '203.0.113.1, 198.51.100.2, 198.51.100.3' } })
+      await flushPromises()
       expect(seen).toEqual(['198.51.100.2'])
     })
 
@@ -560,7 +361,7 @@ describe('createServiceListener', () => {
     it('ignores a sink that throws', () => {
       const listener = createServiceListener(
         [ok],
-        { bodyBytes: 16, trustedProxyHops: 0, writeIdleTimeoutMs: 1234 },
+        { bodyBytes: 16, trustedProxyHops: 0, writeIdleTimeoutMs: 1234, ...SERVICE_BOUNDS },
         {
           report: () => {
             throw new Error('the sink is down')
@@ -571,7 +372,7 @@ describe('createServiceListener', () => {
     })
 
     it('stays silent without a sink', () => {
-      const listener = createServiceListener([ok], { bodyBytes: 16, trustedProxyHops: 0, writeIdleTimeoutMs: 1234 }, {})
+      const listener = createServiceListener([ok], { bodyBytes: 16, trustedProxyHops: 0, writeIdleTimeoutMs: 1234, ...SERVICE_BOUNDS }, {})
       expect(() => listener.serverError(new Error('accept EMFILE'))).not.toThrow()
     })
   })
@@ -618,7 +419,7 @@ describe('createServiceListener', () => {
     })
 
     it('runs on the system clock when none is injected', async () => {
-      const listener = createServiceListener([ok], { bodyBytes: 16, trustedProxyHops: 0, writeIdleTimeoutMs: 1234 }, {})
+      const listener = createServiceListener([ok], { bodyBytes: 16, trustedProxyHops: 0, writeIdleTimeoutMs: 1234, ...SERVICE_BOUNDS }, {})
       // why: one millisecond of real time is the longest this timer can stay pending, whatever the outcome of the test
       expect(await listener.drain(1).then(() => 'drained')).toBe('drained')
     })

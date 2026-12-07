@@ -88,7 +88,7 @@ The bin installs the resolution hook and calls the command line. The command lin
 | `src/graph/`          | Discovery of projects and files; imports and their cache; entries; the lock file's packages; roles; the graph and its canonical order       |
 | `src/graph/affected/` | The closure of a task, the rules that select it, the selection and its explanation                                                          |
 | `src/graph/store/`    | The persisted state: files, imports, graph, entries, meta; the lock; the incremental update plan; verification                              |
-| `src/hooks/`          | The resolution hook: aliases from `tsconfig.base.json`, extensionless relative imports, installed on import                                 |
+| `src/hooks/`          | The resolution hook: aliases from `tsconfig.base.json`, extensionless relative imports, a clone's source overrides, installed on import     |
 | `src/executors/`      | Build, service, typecheck, test, e2e, publish, version, version-batch and version-check, each an entry with its schema                      |
 | `src/generators/`     | The eight generators, each an entry with its schema and templates, and the tree helpers a local generator composes                          |
 | `src/lint/`           | The projects rule family and the readers a workspace's own rules share with it                                                              |
@@ -132,6 +132,18 @@ sequenceDiagram
 ```
 
 A single task takes the shorter path: the command line builds the executor context from the discovered projects, merges the target with the defaults, resolves the executor through its manifest, and calls it in the same process. A generator run is the same with a tree in place of the context; the tree records every change and writes them once the generator returns, or prints them under a dry run.
+
+### Source overrides
+
+A clone that keeps `hf.local.json` at the workspace root takes packages it installs from the sources of a repository checked out beside it. The graph never reads the file: its answers are a function of the checkout, so an overridden package stays the installed one to the affected analysis, the lint rules and the build. The file changes what three readers resolve:
+
+| Reader                 | What it resolves from the sources                                                                    |
+| ---------------------- | ---------------------------------------------------------------------------------------------------- |
+| The resolution hook    | An overridden package wherever the workspace imports it, in every process that loads the hook        |
+| The typecheck executor | The same, by running the compiler in its own process with a resolution per directory                 |
+| The test executor      | The same, by preloading the hook into the test runtime's processes, ahead of the runtime's own hooks |
+
+Two rules hold in all three. The aliases of the other repository apply only to files inside it, so a package of that repository the clone did not override stays the installed one everywhere else. And nothing is overridden where the CI variable is set: a run in continuous integration never depends on a checkout beside it.
 
 ## Core Interfaces
 

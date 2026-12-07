@@ -30,7 +30,14 @@ const problems = (fields: Record<string, unknown>): string[] => {
 }
 
 const HEAD = 'Invalid service options:'
-const POSITIVE = ['headersTimeoutMs', 'requestTimeoutMs', 'keepAliveTimeoutMs', 'writeIdleTimeoutMs']
+const POSITIVE = [
+  'headersTimeoutMs',
+  'requestTimeoutMs',
+  'readIdleTimeoutMs',
+  'keepAliveTimeoutMs',
+  'writeIdleTimeoutMs',
+  'streamIdleTimeoutMs',
+]
 
 describe('resolveServiceOptions', () => {
   describe('defaults', () => {
@@ -42,8 +49,10 @@ describe('resolveServiceOptions', () => {
         bodyBytes: 65536,
         headersTimeoutMs: 10000,
         requestTimeoutMs: 60000,
+        readIdleTimeoutMs: 60000,
         keepAliveTimeoutMs: 5000,
         writeIdleTimeoutMs: 30000,
+        streamIdleTimeoutMs: 60000,
         graceMs: 10000,
         trustedProxyHops: 0,
       })
@@ -57,8 +66,10 @@ describe('resolveServiceOptions', () => {
         bodyBytes: 0,
         headersTimeoutMs: 1,
         requestTimeoutMs: 2147483647,
+        readIdleTimeoutMs: 1,
         keepAliveTimeoutMs: 1,
         writeIdleTimeoutMs: 2147483647,
+        streamIdleTimeoutMs: 2147483647,
         graceMs: 0,
         trustedProxyHops: 16,
       }
@@ -146,34 +157,20 @@ describe('resolveServiceOptions', () => {
       expect(problems({ [name]: '1000' })).toContain(`  - "${name}" must be a positive integer.`)
     })
 
-    it('refuses a header time equal to the request time', () => {
-      expect(problems({ headersTimeoutMs: 500, requestTimeoutMs: 500 })).toEqual([
-        HEAD,
-        '  - "headersTimeoutMs" must be below "requestTimeoutMs".',
-      ])
+    it('accepts a header time equal to the request time, since Node.js is handed no request timeout of its own', () => {
+      expect(problems({ headersTimeoutMs: 500, requestTimeoutMs: 500 })).toEqual([])
     })
 
-    it('refuses a header time above the request time', () => {
-      expect(problems({ headersTimeoutMs: 501, requestTimeoutMs: 500 })).toEqual([
-        HEAD,
-        '  - "headersTimeoutMs" must be below "requestTimeoutMs".',
-      ])
+    it('accepts a header time above the request time', () => {
+      expect(problems({ headersTimeoutMs: 501, requestTimeoutMs: 500 })).toEqual([])
     })
 
-    it('compares a header time with the default request time', () => {
-      expect(problems({ headersTimeoutMs: 60000 })).toEqual([HEAD, '  - "headersTimeoutMs" must be below "requestTimeoutMs".'])
+    it('accepts a header time above the default request time', () => {
+      expect(problems({ headersTimeoutMs: 60000 })).toEqual([])
     })
 
-    it('compares a request time with the default header time', () => {
-      expect(problems({ requestTimeoutMs: 10000 })).toEqual([HEAD, '  - "headersTimeoutMs" must be below "requestTimeoutMs".'])
-    })
-
-    it.each([[0], [2147483648], ['900']])('does not compare the two times when the header time is given as %p', (headersTimeoutMs) => {
-      expect(problems({ headersTimeoutMs, requestTimeoutMs: 500 })).toEqual([HEAD, '  - "headersTimeoutMs" must be a positive integer.'])
-    })
-
-    it.each([[0], [Number.NaN], ['100']])('does not compare the two times when the request time is given as %p', (requestTimeoutMs) => {
-      expect(problems({ headersTimeoutMs: 500, requestTimeoutMs })).toEqual([HEAD, '  - "requestTimeoutMs" must be a positive integer.'])
+    it('accepts a request time below the default header time', () => {
+      expect(problems({ requestTimeoutMs: 10000 })).toEqual([])
     })
 
     it.each([[-1], [2147483648], [0.5], ['0']])('refuses a grace given as %p', (graceMs) => {
@@ -189,8 +186,10 @@ describe('resolveServiceOptions', () => {
         problems({
           trustedProxyHops: 17,
           graceMs: -1,
+          streamIdleTimeoutMs: 0,
           writeIdleTimeoutMs: 0,
           keepAliveTimeoutMs: 0,
+          readIdleTimeoutMs: 0,
           requestTimeoutMs: 0,
           headersTimeoutMs: 0,
           bodyBytes: -1,
@@ -206,19 +205,12 @@ describe('resolveServiceOptions', () => {
         '  - "bodyBytes" must be a non-negative integer.',
         '  - "headersTimeoutMs" must be a positive integer.',
         '  - "requestTimeoutMs" must be a positive integer.',
+        '  - "readIdleTimeoutMs" must be a positive integer.',
         '  - "keepAliveTimeoutMs" must be a positive integer.',
         '  - "writeIdleTimeoutMs" must be a positive integer.',
+        '  - "streamIdleTimeoutMs" must be a positive integer.',
         '  - "graceMs" must be a non-negative integer.',
         '  - "trustedProxyHops" must be an integer between 0 and 16.',
-      ])
-    })
-
-    it('puts the comparison of the two times after the four time lines', () => {
-      expect(problems({ headersTimeoutMs: 700, requestTimeoutMs: 600, keepAliveTimeoutMs: 0, graceMs: -1 })).toEqual([
-        HEAD,
-        '  - "keepAliveTimeoutMs" must be a positive integer.',
-        '  - "headersTimeoutMs" must be below "requestTimeoutMs".',
-        '  - "graceMs" must be a non-negative integer.',
       ])
     })
 

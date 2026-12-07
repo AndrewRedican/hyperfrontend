@@ -48,7 +48,11 @@
     ]
   },
   "related": {
-    "guides": ["put-routes-behind-an-identity-check", "run-a-node-service-under-a-supervisor-and-a-proxy"],
+    "guides": [
+      "put-routes-behind-an-identity-check",
+      "replace-a-session-key-without-signing-anybody-out",
+      "run-a-node-service-under-a-supervisor-and-a-proxy"
+    ],
     "reference": ["/docs/libraries/server/identity", "/docs/libraries/server/store", "/docs/libraries/server/store/sqlite"],
     "explanation": ["/docs/libraries/server/architecture"]
   },

@@ -822,17 +822,17 @@ describe('parseRange - prerelease and build identifiers', () => {
     ])
   })
 
-  it('keeps the prerelease on a caret lower bound and none on the upper bound', () => {
+  it('keeps the prerelease on a caret lower bound and writes the upper bound on the lowest prerelease', () => {
     expect(comparatorsOf('^1.0.0-alpha.1')).toEqual([
       version({ major: 1, minor: 0, patch: 0, prerelease: ['alpha', '1'] }),
-      version({ major: 2, minor: 0, patch: 0, prerelease: [] }),
+      version({ major: 2, minor: 0, patch: 0, prerelease: ['0'] }),
     ])
   })
 
-  it('keeps the prerelease on a tilde lower bound and none on the upper bound', () => {
+  it('keeps the prerelease on a tilde lower bound and writes the upper bound on the lowest prerelease', () => {
     expect(comparatorsOf('~1.0.0-alpha')).toEqual([
       version({ major: 1, minor: 0, patch: 0, prerelease: ['alpha'] }),
-      version({ major: 1, minor: 1, patch: 0, prerelease: [] }),
+      version({ major: 1, minor: 1, patch: 0, prerelease: ['0'] }),
     ])
   })
 
@@ -873,27 +873,27 @@ describe('parseRange - what a range means', () => {
       .join(' || ')
 
   const PARTIAL_VERSIONS = [
-    ['1', '>=1.0.0 <2.0.0'],
-    ['1.2', '>=1.2.0 <1.3.0'],
-    ['=1.2', '>=1.2.0 <1.3.0'],
-    ['v1', '>=1.0.0 <2.0.0'],
-    ['18 || 19', '>=18.0.0 <19.0.0 || >=19.0.0 <20.0.0'],
-    ['~1', '>=1.0.0 <2.0.0'],
-    ['~1.2', '>=1.2.0 <1.3.0'],
-    ['^1', '>=1.0.0 <2.0.0'],
-    ['^1.2', '>=1.2.0 <2.0.0'],
-    ['^0', '>=0.0.0 <1.0.0'],
-    ['^0.0', '>=0.0.0 <0.1.0'],
-    ['^0.2', '>=0.2.0 <0.3.0'],
+    ['1', '>=1.0.0 <2.0.0-0'],
+    ['1.2', '>=1.2.0 <1.3.0-0'],
+    ['=1.2', '>=1.2.0 <1.3.0-0'],
+    ['v1', '>=1.0.0 <2.0.0-0'],
+    ['18 || 19', '>=18.0.0 <19.0.0-0 || >=19.0.0 <20.0.0-0'],
+    ['~1', '>=1.0.0 <2.0.0-0'],
+    ['~1.2', '>=1.2.0 <1.3.0-0'],
+    ['^1', '>=1.0.0 <2.0.0-0'],
+    ['^1.2', '>=1.2.0 <2.0.0-0'],
+    ['^0', '>=0.0.0 <1.0.0-0'],
+    ['^0.0', '>=0.0.0 <0.1.0-0'],
+    ['^0.2', '>=0.2.0 <0.3.0-0'],
     ['>1', '>=2.0.0'],
     ['>1.2', '>=1.3.0'],
     ['>=1', '>=1.0.0'],
     ['>=1.2', '>=1.2.0'],
-    ['<1', '<1.0.0'],
-    ['<1.2', '<1.2.0'],
-    ['<=1', '<2.0.0'],
-    ['<=1.2', '<1.3.0'],
-    ['1.2+build', '>=1.2.0 <1.3.0'],
+    ['<1', '<1.0.0-0'],
+    ['<1.2', '<1.2.0-0'],
+    ['<=1', '<2.0.0-0'],
+    ['<=1.2', '<1.3.0-0'],
+    ['1.2+build', '>=1.2.0 <1.3.0-0'],
   ] as const
 
   for (const [input, expected] of PARTIAL_VERSIONS) {
@@ -903,11 +903,11 @@ describe('parseRange - what a range means', () => {
   }
 
   const HYPHEN_RANGES = [
-    ['1.0.0 - 1', '>=1.0.0 <2.0.0'],
-    ['1.0.0 - 1.2', '>=1.0.0 <1.3.0'],
-    ['1 - 2', '>=1.0.0 <3.0.0'],
+    ['1.0.0 - 1', '>=1.0.0 <2.0.0-0'],
+    ['1.0.0 - 1.2', '>=1.0.0 <1.3.0-0'],
+    ['1 - 2', '>=1.0.0 <3.0.0-0'],
     ['1.2 - 2.0.0', '>=1.2.0 <=2.0.0'],
-    ['1.0.0 - 2.x', '>=1.0.0 <3.0.0'],
+    ['1.0.0 - 2.x', '>=1.0.0 <3.0.0-0'],
     ['* - 2.0.0', '<=2.0.0'],
     ['1.0.0 - *', '>=1.0.0'],
     ['1.0.0\t-\t2.0.0', '>=1.0.0 <=2.0.0'],
@@ -922,14 +922,14 @@ describe('parseRange - what a range means', () => {
   const OPERATORS_ON_WILDCARDS = [
     ['>1.x', '>=2.0.0'],
     ['>=1.x', '>=1.0.0'],
-    ['<1.x', '<1.0.0'],
-    ['<=1.x', '<2.0.0'],
+    ['<1.x', '<1.0.0-0'],
+    ['<=1.x', '<2.0.0-0'],
     ['>1.2.x', '>=1.3.0'],
-    ['<=1.2.*', '<1.3.0'],
-    ['^1.2.x', '>=1.2.0 <2.0.0'],
-    ['^0.2.x', '>=0.2.0 <0.3.0'],
-    ['~1.x', '>=1.0.0 <2.0.0'],
-    ['1.x.3', '>=1.0.0 <2.0.0'],
+    ['<=1.2.*', '<1.3.0-0'],
+    ['^1.2.x', '>=1.2.0 <2.0.0-0'],
+    ['^0.2.x', '>=0.2.0 <0.3.0-0'],
+    ['~1.x', '>=1.0.0 <2.0.0-0'],
+    ['1.x.3', '>=1.0.0 <2.0.0-0'],
     ['>*', '<0.0.0-0'],
     ['<x', '<0.0.0-0'],
   ] as const
@@ -941,11 +941,11 @@ describe('parseRange - what a range means', () => {
   }
 
   const IDENTIFIERS_SPELLED_WITH_AN_X = [
-    ['^19.0.0-next.3', '>=19.0.0-next.3 <20.0.0'],
+    ['^19.0.0-next.3', '>=19.0.0-next.3 <20.0.0-0'],
     ['>=1.2.3-next.1', '>=1.2.3-next.1'],
     ['1.2.3-experimental', '1.2.3-experimental'],
     ['<2.0.0-next.0', '<2.0.0-next.0'],
-    ['~1.2.3-exp', '>=1.2.3-exp <1.3.0'],
+    ['~1.2.3-exp', '>=1.2.3-exp <1.3.0-0'],
     ['1.2.3+linux.x64', '1.2.3+linux.x64'],
     ['>=1.0.0+exp.sha.5114f85', '>=1.0.0+exp.sha.5114f85'],
   ] as const
@@ -959,17 +959,39 @@ describe('parseRange - what a range means', () => {
   const SPACED_OPERATORS = [
     ['>= 1.2.3', '>=1.2.3'],
     ['> 1.2', '>=1.3.0'],
-    ['^ 1.2.3', '>=1.2.3 <2.0.0'],
-    ['~ 1.2', '>=1.2.0 <1.3.0'],
+    ['^ 1.2.3', '>=1.2.3 <2.0.0-0'],
+    ['~ 1.2', '>=1.2.0 <1.3.0-0'],
     ['= 1.2.3', '1.2.3'],
     ['>=1.0.0 < 2.0.0', '>=1.0.0 <2.0.0'],
     ['>=\t1.2.3', '>=1.2.3'],
     ['>=1.0.0\n<2.0.0', '>=1.0.0 <2.0.0'],
-    ['\r\n^1.2.3\r\n', '>=1.2.3 <2.0.0'],
+    ['\r\n^1.2.3\r\n', '>=1.2.3 <2.0.0-0'],
   ] as const
 
   for (const [input, expected] of SPACED_OPERATORS) {
     it(`reads ${JSON.stringify(input)} as ${expected} whatever the spacing`, () => {
+      expect(reading(input)).toBe(expected)
+    })
+  }
+
+  const UPPER_BOUNDS = [
+    ['a caret', '^1.2.3', '>=1.2.3 <2.0.0-0'],
+    ['a caret below 1.0.0', '^0.2.3', '>=0.2.3 <0.3.0-0'],
+    ['a caret below 0.1.0', '^0.0.3', '>=0.0.3 <0.0.4-0'],
+    ['a caret on a prerelease', '^1.2.3-beta.2', '>=1.2.3-beta.2 <2.0.0-0'],
+    ['a tilde', '~1.2.3', '>=1.2.3 <1.3.0-0'],
+    ['a tilde below 0.1.0', '~0.0.3', '>=0.0.3 <0.1.0-0'],
+    ['an x-range on the minor', '1.x', '>=1.0.0 <2.0.0-0'],
+    ['an x-range on the patch', '1.2.x', '>=1.2.0 <1.3.0-0'],
+    ['a partial version', '1.2', '>=1.2.0 <1.3.0-0'],
+    ['a partial version under <', '<1.2', '<1.2.0-0'],
+    ['a partial version under <=', '<=1.2', '<1.3.0-0'],
+    ['a hyphen range with a partial right side', '1.0.0 - 2.3', '>=1.0.0 <2.4.0-0'],
+    ['a partial version beside a prerelease of its bound', '1 <=2.0.0-x.7', '>=1.0.0 <2.0.0-0 <=2.0.0-x.7'],
+  ] as const
+
+  for (const [what, input, expected] of UPPER_BOUNDS) {
+    it(`writes the upper bound of ${what}, ${input}, on the lowest prerelease: ${expected}`, () => {
       expect(reading(input)).toBe(expected)
     })
   }

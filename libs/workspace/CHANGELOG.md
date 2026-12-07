@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.9.0](https://github.com/AndrewRedican/hyperfrontend/compare/1de61db98e4fb143d671656221295fc1a281fde0...5b8d8ebab3942cc18d81a3f82fb4d722821425f2) - 2026-12-07
+
+### Features
+
+- name the settings file a service build seals
+- accept declared hosts in the version check
+- accept forgejo and forge in the version check
+- load packages a clone overrides from sibling sources
+- add a schedule option to the service generator
+
+### Bug Fixes
+
+- drop the jsdom peer and name its install line
+
+### Dependency Updates
+
+- **lib-versioning:** end generated upper bounds on the lowest prerelease
+- **lib-versioning:** accept declared hosts when inferring a repository
+- **lib-forge:** add a client of the run-state service
+- **lib-versioning:** build host addresses on the forge model
+- **lib-forge:** add host contracts and a model of host addresses
+
 ## [0.8.1](https://github.com/AndrewRedican/hyperfrontend/compare/4f4aeef15d17c8ea66551abbd46c443ce28bf255...f188790197958a895d2eb3ca80aed234de970f91) - 2026-12-06
 
 ### Bug Fixes

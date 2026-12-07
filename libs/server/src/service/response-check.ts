@@ -1,9 +1,11 @@
+import type { ServiceResponse } from './contract'
 import { validateHeaderValue } from 'node:http'
 import { Readable } from 'node:stream'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { isInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { createWeakSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/weak-set'
 import { headersProblem } from './headers'
+import { isHttpError, renderFailure } from './http-error'
 
 // note: The streams that already carry the kernel's error listener, so a response passing several boundaries gathers one listener, not one per boundary.
 const guarded = createWeakSet<Readable>()
@@ -143,5 +145,31 @@ export function releaseBody(value: unknown): void {
     }
   } catch {
     // why: the value may be nothing at all, or its body a getter that throws; either way there is nothing to release
+  }
+}
+
+/**
+ * Renders a value as the answer a client receives when it is an `HttpError` that can be written: one that passes `isHttpError`,
+ * renders without a throw, and whose rendering passes the response check. It never throws.
+ *
+ * @param value - Whatever a stream failed with or a step threw.
+ * @returns The rendered failure, or `null` for any other value and for a failure that cannot be written.
+ *
+ * @example Answering a body reader's 413 that failed a returned stream
+ * ```typescript
+ * renderedFailure(httpError(413, 'body-too-large')) // => { status: 413, headers: { 'Content-Type': ..., 'Cache-Control': 'no-store' }, body: <Payload Too Large> }
+ * renderedFailure(new Error('the child failed')) // => null, so the plain 500 answers it
+ * ```
+ */
+export function renderedFailure(value: unknown): ServiceResponse | null {
+  if (!isHttpError(value)) {
+    return null
+  }
+  try {
+    const rendered = renderFailure(value)
+    return responseProblem(rendered) === null ? rendered : null
+  } catch {
+    // why: a failure built by other code may carry headers that throw when read; it is then a response that cannot be written
+    return null
   }
 }

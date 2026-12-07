@@ -1,39 +1,27 @@
 import type { ServiceClock } from './clock'
 import type { ServiceResponse } from './contract'
 import type { Exchange } from './exchange'
+import type { HttpError } from './http-error'
+import type { WriteLimits, Writing } from './response-wait'
 import { Readable } from 'node:stream'
 import { createError, createRangeError, createTypeError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { parseInt } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { httpError, renderFailure } from './http-error'
-import { guardStream, isStale, releaseBody } from './response-check'
-
-/** The bound a response write is held to. */
-export interface WriteLimits {
-  /** How long one wait for the client to take bytes may last before the connection is cut, in milliseconds. */
-  readonly writeIdleTimeoutMs: number
-}
-
-/** One response on its way out, as the functions of this module hand it to each other. */
-interface Writing {
-  /** The exchange the response answers. */
-  readonly exchange: Exchange
-  /** The bound of each wait. */
-  readonly limits: WriteLimits
-  /** The clock the waits are timed on. */
-  readonly clock: ServiceClock
-  /** Whether the shutdown of the service closes the connection after this response, asked at the moment a head is written. */
-  readonly closing: () => boolean
-  /** Whether a head has been written, after which no other status can be sent. */
-  headSent: boolean
-}
+import { guardStream, isStale, releaseBody, renderedFailure } from './response-check'
+import { drained, flushed } from './response-wait'
+import { streamIdle } from './stream-idle'
 
 /** Why a stream body could not be written to its end. */
 interface StreamFailure {
-  /** What the stream failed with; only its name reaches an event. */
+  /** What the stream failed with; only its name, and the code of an `HttpError` as the cause, reach an event. */
   readonly error: unknown
+  /** The failure code: `stream-idle` when the source gave no byte in time, else `stream-failed`. */
+  readonly code: 'stream-failed' | 'stream-idle'
 }
+
+export type { WriteLimits } from './response-wait'
 
 // note: The largest single write of a buffer body, so a wait for the client covers at most this many bytes.
 const SLICE_BYTES = 65536
@@ -85,77 +73,10 @@ function writeHead(writing: Writing, response: ServiceResponse, length: string |
 }
 
 /**
- * Waits for the response to drain or to finish. The wait is bounded on the injected clock and is also ended by the end
- * of the exchange. When the bound passes on a response that held its socket throughout, the client has stopped taking bytes:
- * the outcome is `write-stalled` and the socket is destroyed. While the response is queued behind an earlier one, the bound starts again.
- * So a wait that ends without its event leaves the exchange with an outcome, and that is how its callers tell the two apart.
- *
- * @param writing - The response on its way out.
- * @param event - The event of the response that ends the wait.
- * @returns A promise that resolves when the wait is over: the event arrived, the bound passed, or the exchange ended.
- */
-function waitFor(writing: Writing, event: 'drain' | 'finish'): Promise<void> {
-  const { exchange, clock, limits } = writing
-  const { res } = exchange
-  return createPromise<void>((resolve) => {
-    let timer: unknown
-    let owned = false
-    const arm = (): void => {
-      owned = res.socket !== null
-      timer = clock.setTimeout(onStall, limits.writeIdleTimeoutMs)
-    }
-    const over = (): void => {
-      clock.clearTimeout(timer)
-      res.removeListener(event, onEvent)
-      resolve()
-    }
-    const onEvent = (): void => {
-      forget()
-      over()
-    }
-    const onStall = (): void => {
-      // why: a queued response waits for the server's own earlier handler, and cutting it would destroy the socket under that response; only a client that had the socket for the whole period has stalled
-      if (res.socket === null || !owned) {
-        arm()
-        return
-      }
-      exchange.settleOutcome('write-stalled')
-      exchange.socket.destroy()
-      forget()
-      over()
-    }
-    arm()
-    res.on(event, onEvent)
-    const forget = exchange.onEnd(over)
-  })
-}
-
-/**
- * Waits for the response to drain after a write it did not take.
- *
- * @param writing - The response on its way out.
- * @returns A promise for `true` when the next write may go out, and for `false` when the write is over.
- */
-async function drained(writing: Writing): Promise<boolean> {
-  await waitFor(writing, 'drain')
-  // why: the exchange can also get its outcome between the drain and this continuation, and nothing is written after that
-  return writing.exchange.outcome === null
-}
-
-/**
- * Waits for the response to be flushed after its end, and settles the outcome as `sent` when it was.
- *
- * @param writing - The response on its way out.
- */
-async function flushed(writing: Writing): Promise<void> {
-  await waitFor(writing, 'finish')
-  // note: a wait that ended without its finish left an outcome behind, and the first cause wins
-  writing.exchange.settleOutcome('sent')
-}
-
-/**
  * Takes a stream's chunks and writes them, the head with the first one, pausing the stream while the response does not drain.
- * It stops at the stream's end, at its failure, and when the exchange has an outcome.
+ * It stops at the stream's end, at its failure, and when the exchange has an outcome. The source's silence is bounded by the exchange's
+ * stream bound: a period starts with the pump and again after each chunk the response took, stops while the writer waits for the client,
+ * and is stopped wherever the pump lets go of the stream, a write that throws included.
  *
  * @param writing - The response on its way out.
  * @param response - The response, for the head.
@@ -168,7 +89,9 @@ function pump(writing: Writing, response: ServiceResponse, body: Readable, decla
   const limit = declared === null ? null : parseInt(declared, 10)
   return createPromise<StreamFailure | null>((resolve, reject) => {
     let sent = 0
+    const silence = streamIdle(exchange, writing.clock, () => settle({ error: createError('stream-idle'), code: 'stream-idle' }))
     const stop = (): void => {
+      silence.stop()
       body.removeListener('data', onData)
       body.removeListener('end', onEnd)
       body.removeListener('error', fail)
@@ -179,9 +102,9 @@ function pump(writing: Writing, response: ServiceResponse, body: Readable, decla
       forget()
       resolve(failure)
     }
-    const fail = (error: unknown): void => settle({ error })
+    const fail = (error: unknown): void => settle({ error, code: 'stream-failed' })
     const onEnd = (): void =>
-      settle(limit !== null && sent !== limit ? { error: createRangeError('the stream ended short of its declared length') } : null)
+      limit !== null && sent !== limit ? fail(createRangeError('the stream ended short of its declared length')) : settle(null)
     const onClose = (): void => fail(createError('the stream closed before its end'))
     const write = (bytes: Uint8Array): boolean => {
       if (!writing.headSent) {
@@ -201,6 +124,7 @@ function pump(writing: Writing, response: ServiceResponse, body: Readable, decla
       } else if (bytes.length > 0) {
         try {
           if (write(bytes)) {
+            silence.start()
             return
           }
         } catch (error) {
@@ -209,14 +133,24 @@ function pump(writing: Writing, response: ServiceResponse, body: Readable, decla
           reject(error)
           return
         }
+        // why: while the client is the one waited on, the write timeout is the bound and the source is not silent
+        silence.stop()
         body.pause()
-        void drained(writing).then((open) => (open ? void body.resume() : settle(null)))
+        void drained(writing).then((open) => {
+          if (!open) {
+            settle(null)
+            return
+          }
+          silence.start()
+          body.resume()
+        })
       }
     }
     body.on('data', onData)
     body.on('end', onEnd)
     body.on('error', fail)
     body.on('close', onClose)
+    silence.start()
     // why: a stream its handler paused would otherwise never yield the chunk the head waits for
     body.resume()
     const forget = exchange.onEnd(() => {
@@ -227,8 +161,12 @@ function pump(writing: Writing, response: ServiceResponse, body: Readable, decla
 }
 
 /**
- * Writes a response whose body is a stream. A stream that fails before its first byte is answered by the plain 500;
- * one that fails later leaves the client a cut transfer, never one that looks complete.
+ * Writes a response whose body is a stream. A request body still unread when the pump starts is discarded first, so the request completes
+ * whenever the client finishes sending. A stream that fails before its first byte with an `HttpError` that can be written is answered
+ * with that failure, annotated and not reported; with anything else, by the plain 500 and a `stream-failed` event. A source that gives no
+ * byte for the stream bound is answered 503 `stream-idle` before its first byte. After the first byte any failure leaves the client a
+ * transfer cut short: chunked framing without its last chunk, or fewer bytes than declared, though an HTTP/1.0 client reading to the close
+ * cannot tell. The stream is destroyed in every case.
  *
  * @param writing - The response on its way out.
  * @param response - The response to write.
@@ -239,9 +177,14 @@ async function sendStream(writing: Writing, response: ServiceResponse, body: Rea
   const { exchange } = writing
   // why: between the moment the pump lets go of a failed stream and its release, an error of the stream would have no listener
   guardStream(body)
+  const stale = isStale(body)
+  if (!stale) {
+    // why: until a body nobody reads completes, an unfinished request cannot be told from one still arriving, and how much of it Node buffers depends on the release
+    exchange.reading.discard()
+  }
   // why: a stale stream never emits the chunk or the end a pump would wait for
-  const failure = isStale(body)
-    ? { error: body.errored ?? createError('the stream body was already used') }
+  const failure: StreamFailure | null = stale
+    ? { error: body.errored ?? createError('the stream body was already used'), code: 'stream-failed' }
     : await pump(writing, response, body, declared)
   if (exchange.outcome !== null) {
     releaseBody(body)
@@ -256,14 +199,26 @@ async function sendStream(writing: Writing, response: ServiceResponse, body: Rea
     return
   }
   releaseBody(body)
-  exchange.failure('stream-failed', failure.error)
+  const idle = failure.code === 'stream-idle'
   if (writing.headSent) {
+    exchange.failure(failure.code, failure.error)
     exchange.settleOutcome('write-failed')
     exchange.socket.destroy()
     return
   }
-  exchange.context.annotate('failure', 'internal')
-  await send(writing, renderFailure(httpError(500, 'internal')))
+  const rendered = renderedFailure(idle ? httpError(503, 'stream-idle') : failure.error)
+  if (rendered === null) {
+    exchange.failure(failure.code, failure.error)
+    exchange.context.annotate('failure', 'internal')
+    await send(writing, renderFailure(httpError(500, 'internal')))
+    return
+  }
+  // why: an HttpError is a failure someone chose and is not reported, while the idle cut is a fault whose one report is the same before the head and after it
+  if (idle) {
+    exchange.failure(failure.code, failure.error)
+  }
+  exchange.context.annotate('failure', idle ? 'stream-idle' : (failure.error as HttpError).code)
+  await send(writing, rendered)
 }
 
 /**
@@ -331,7 +286,8 @@ async function lastResort(writing: Writing): Promise<void> {
  *
  * A response that arrives after the exchange got its outcome is released and nothing is written. A buffer goes out in slices;
  * a stream goes out chunk by chunk with its head held back until the first one; a `HEAD` request, a 204 and a 304 get no body bytes.
- * Every wait for the client is bounded by `writeIdleTimeoutMs`, and a stream that is not written to its end is destroyed.
+ * Every wait for the client is bounded by `writeIdleTimeoutMs`, a stream's source by the exchange's stream bound, and a stream that is not
+ * written to its end is destroyed. A request body still unread when a stream starts to be written is discarded.
  *
  * @param exchange - The exchange the response answers.
  * @param response - What the outermost boundary resolved with, so a value that has passed the response check.

@@ -1,4 +1,4 @@
-import { defineRailway, github, project, service } from 'railway/iac'
+import { defineRailway, github, project, service, volume } from 'railway/iac'
 
 export default defineRailway(() => {
   // why: the pipeline's provision task applies this file to production before any deploy of a main run (tools/pipeline/scripts/railway-provision.mjs); a destructive change is left to an apply by hand
@@ -186,7 +186,74 @@ export default defineRailway(() => {
     deploy: { drainingSeconds: 20, limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
     replicas: { 'europe-west4-drams3a': 1 },
   })
+  // why: the run state is one SQLite file that must outlive every deploy, and a built service refuses to boot beside files its build did not write, so the file lives on a volume of its own
+  const runStateData = volume('run-state-data')
+  const runState = service('run-state', {
+    source: hyperfrontend,
+    build: {
+      buildCommand: 'npm i && npx hf run-many -t build -p service-run-state',
+      buildEnvironment: 'V3',
+      builder: 'RAILPACK',
+      watchPatterns: pipelineOwned,
+    },
+    // why: a built service is started by node itself, so the platform's terminate signal reaches the process and it drains before it exits
+    start: 'node dist/apps/run-state/main.cjs',
+    // why: the readiness probe asks the store, so a deploy is not taken until the file on the volume is open, which takes a moment and waits on nothing outside
+    healthcheck: '/readyz',
+    env: {
+      RUN_STATE_DATA_DIR: '/data',
+      RUN_STATE_ALLOWED_ORIGINS: 'https://www.hyperfrontend.dev',
+      // why: the edge hands the service an X-Forwarded-For of exactly the client and the edge's own address, so reads are counted by the client only two hops back
+      RUN_STATE_TRUSTED_PROXY_HOPS: '2',
+    },
+    volumeMounts: { '/data': runStateData },
+    // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
+    deploy: { drainingSeconds: 20, limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
+    replicas: { 'europe-west4-drams3a': 1 },
+  })
+  // why: the releases are one SQLite file and a directory of blobs that must outlive every deploy, and a built service refuses to boot beside files its build did not write, so both live on a volume of their own
+  const artifactHostData = volume('artifact-host-data')
+  const artifactHost = service('artifact-host', {
+    source: hyperfrontend,
+    build: {
+      buildCommand: 'npm i && npx hf run-many -t build -p service-artifact-host',
+      buildEnvironment: 'V3',
+      builder: 'RAILPACK',
+      watchPatterns: pipelineOwned,
+    },
+    // why: a built service is started by node itself, so the platform's terminate signal reaches the process and it drains before it exits
+    start: 'node dist/apps/artifact-host/main.cjs',
+    // why: the readiness probe asks the store, so a deploy is not taken until the file on the volume is open, which takes a moment and waits on nothing outside
+    healthcheck: '/readyz',
+    env: {
+      ARTIFACT_HOST_DATA_DIR: '/data',
+      // why: the edge hands the service an X-Forwarded-For of exactly the client and the edge's own address, so requests are counted by the client only two hops back
+      ARTIFACT_HOST_TRUSTED_PROXY_HOPS: '2',
+    },
+    volumeMounts: { '/data': artifactHostData },
+    // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
+    deploy: { drainingSeconds: 20, limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
+    // why: one SQLite file, one blob directory and one publish slot belong to one process, so a second replica is never added
+    replicas: { 'europe-west4-drams3a': 1 },
+  })
   return project('hyperfrontend', {
-    resources: [koiVue, koiPond, heartbeat, koiAngular, koiSolid, koiLit, koiPreact, clock, koiSvelte, koiReact, koiVanilla, statistics],
+    resources: [
+      koiVue,
+      koiPond,
+      heartbeat,
+      koiAngular,
+      koiSolid,
+      koiLit,
+      koiPreact,
+      clock,
+      koiSvelte,
+      koiReact,
+      koiVanilla,
+      statistics,
+      runStateData,
+      runState,
+      artifactHostData,
+      artifactHost,
+    ],
   })
 })

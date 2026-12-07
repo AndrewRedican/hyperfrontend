@@ -1,0 +1,12 @@
+{
+  "name": "@hyperfrontend/run-state",
+  "version": "0.0.0",
+  "description": "Holds the state of the pipeline's runs: written by the runs as they go, read by the pipeline, the docs site and the badges.",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@hyperfrontend/forge": "0.1.0",
+    "@hyperfrontend/immutable-api-utils": "1.0.6",
+    "@hyperfrontend/server": "0.5.0"
+  }
+}

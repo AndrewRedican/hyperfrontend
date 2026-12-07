@@ -1,5 +1,6 @@
 import type { ClockDeps, ServiceClock } from './clock'
 import type { Handler, NoContext, ServiceRequest, ServiceResponse, Step, StepContext, StepResult } from './contract'
+import type { RouteBounds } from './route-bounds'
 import type { Method } from './route-methods'
 import type { ParsedPattern, PathParams } from './route-pattern'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
@@ -10,15 +11,22 @@ import { isPlainObject } from './headers'
 import { httpError } from './http-error'
 import { checkOptions, isIntegerBetween, unknownOptionProblems } from './option-checks'
 import { releaseBody } from './response-check'
+import { ROUTE_BOUND_NAMES, sendRouteBounds } from './route-bounds'
 import { ROUTE_METHODS, methodProblem } from './route-methods'
 import { comparePatterns, isStaticPattern, matchPattern, parsePattern } from './route-pattern'
 
 export type { Method } from './route-methods'
 
-/** Per-route options. A member that is none of them is refused by `route`. */
+/** Per-route options. A member that is none of them is refused by `route`. The three bounds take effect when the router dispatches to the route, and reach only a request a router of this package dispatched under a listener of a copy that knows them. */
 export interface RouteOptions {
   /** A deadline for this route's handler, in milliseconds. Off unless set: past it the client gets 503 and the handler's `signal` aborts. It covers the time to a returned response, not the writing of a stream body. */
   readonly timeoutMs?: number
+  /** The time allowed to receive this route's whole request once its head has arrived, in milliseconds, in place of the service's `requestTimeoutMs`: higher or lower. Past it the client gets 408 and the connection is closed. It counts from the arrival of the request, so the time steps took before the route was chosen is part of it. */
+  readonly requestTimeoutMs?: number
+  /** How long the kernel may wait on the client for the next byte of this route's request body, in milliseconds, in place of the service's `readIdleTimeoutMs`: higher or lower. */
+  readonly readIdleTimeoutMs?: number
+  /** How long a stream body that answers this route may give no byte, in milliseconds, in place of the service's `streamIdleTimeoutMs`: higher or lower. */
+  readonly streamIdleTimeoutMs?: number
 }
 
 /** One row of a route table; built by `route`. Its name is the key it sits under in the table. A router refuses a row with any other member. */
@@ -29,6 +37,12 @@ export interface Route<Needs extends object = NoContext> {
   readonly pattern: string
   /** The handler deadline, or `undefined` for none. */
   readonly timeoutMs: number | undefined
+  /** The request ceiling in place of the service's; `route` writes the member only when it is set. */
+  readonly requestTimeoutMs?: number | undefined
+  /** The body idle bound in place of the service's; `route` writes the member only when it is set. */
+  readonly readIdleTimeoutMs?: number | undefined
+  /** The stream idle bound in place of the service's; `route` writes the member only when it is set. */
+  readonly streamIdleTimeoutMs?: number | undefined
   /** The handler, with its params type erased; the params were checked where the route was declared. */
   readonly handler: Handler<Needs, never>
 }
@@ -54,6 +68,8 @@ interface Entry {
   readonly shape: string
   /** The handler deadline, or `undefined` for none. */
   readonly timeoutMs: number | undefined
+  /** The bounds the route sets, frozen, or `null` when it sets none. */
+  readonly bounds: RouteBounds | null
   /** The handler. */
   readonly handler: LooseHandler
 }
@@ -69,14 +85,14 @@ interface Match {
 // note: A route name reaches the log as the route of a request, so it is a short word a line can be searched for.
 const ROUTE_NAME = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/
 
-// note: The one option a route has.
-const ROUTE_OPTIONS: readonly string[] = ['timeoutMs']
+// note: The options a route has.
+const ROUTE_OPTIONS: readonly string[] = ['timeoutMs', ...ROUTE_BOUND_NAMES]
 
 // note: The one option a router has.
 const ROUTER_OPTIONS: readonly string[] = ['prefix']
 
 // note: The members of a route, as `route` builds one.
-const ROUTE_MEMBERS: readonly string[] = ['method', 'pattern', 'timeoutMs', 'handler']
+const ROUTE_MEMBERS: readonly string[] = ['method', 'pattern', 'timeoutMs', ...ROUTE_BOUND_NAMES, 'handler']
 
 // note: What stands for a param and for a wildcard in a shape. Static text never starts with either character, so a shape reads one way only.
 const NAMELESS = freeze({ param: ':', wildcard: '*' })
@@ -87,11 +103,12 @@ const NAMELESS = freeze({ param: ':', wildcard: '*' })
  * without the strict flags accepts it on a pattern that declares only some of them. A param joined onto a directory is checked first and the result still confined with `confineDecodedPath`.
  * The method, the pattern, the handler and the deadline are not judged here: those checks are the router's, which names the route in each of them.
  * Only what the route would not keep is refused here: options that are no object, and a member of them that is no option, which would otherwise leave the route without its deadline in silence.
+ * A bound the route does not set is not written on it, so a router of an earlier copy, which refuses a member it does not know, reads every route that sets none.
  *
  * @param method - The method the route answers; a `GET` route also answers `HEAD`, and a `QUERY` route reads its question from `request.body`.
  * @param pattern - `/`, or segments each led by a slash: static text, `:name` for one path segment, or `*name`, last, for the rest of the path.
  * @param handler - Answers the request; it never delegates.
- * @param options - A deadline for the handler; none when omitted.
+ * @param options - A deadline for the handler, and the request ceiling, body idle bound and stream idle bound in place of the service's; none when omitted.
  * @returns The frozen route, to put under its name in a router's table.
  * @throws {TypeError} `Invalid route options:` and one line per member of the options that is no option, or the one line `"options" must be an object.`
  *
@@ -115,6 +132,17 @@ const NAMELESS = freeze({ param: ':', wildcard: '*' })
  * // past five seconds the client gets 503 and context.signal aborts; the handler is told, not stopped
  * ```
  *
+ * @example Letting one upload route take fifteen minutes while every other route keeps the service's minute
+ * ```typescript
+ * import { route, router } from '@hyperfrontend/server'
+ *
+ * const api = router({
+ *   'archives.upload': route('POST', '/archives', storeArchive, { requestTimeoutMs: 900000, readIdleTimeoutMs: 30000, streamIdleTimeoutMs: 30000 }),
+ *   'archives.list': route('GET', '/archives', listArchives),
+ * })
+ * // an upload may take 900 seconds, but one that falls silent for 30 is answered 408; archives.list keeps the service's bounds
+ * ```
+ *
  * @example Answering a QUERY, whose question arrives in the body
  * ```typescript
  * import { jsonResponse, route } from '@hyperfrontend/server'
@@ -132,7 +160,13 @@ export function route<Path extends string, Needs extends object = NoContext>(
   if (options !== undefined) {
     checkOptions('route', options, ROUTE_OPTIONS, () => [])
   }
-  return freeze({ method, pattern, timeoutMs: options?.timeoutMs, handler })
+  const bounds: Record<string, number | undefined> = {}
+  for (const name of ROUTE_BOUND_NAMES) {
+    if (options?.[name] !== undefined) {
+      bounds[name] = options[name]
+    }
+  }
+  return freeze({ method, pattern, timeoutMs: options?.timeoutMs, ...bounds, handler })
 }
 
 /**
@@ -183,8 +217,14 @@ function checkRoute(name: string, value: unknown, prefix: ParsedPattern, problem
   if (typeof parsed === 'string') {
     problems.push(`${name}: ${parsed}`)
   }
-  if (timeoutMs !== undefined && !isIntegerBetween(timeoutMs, 1, LONGEST_TIMER_MS)) {
-    problems.push(`${name}: "timeoutMs" must be a positive integer.`)
+  const bounds: Record<string, number> = {}
+  for (const option of ['timeoutMs', ...ROUTE_BOUND_NAMES]) {
+    const bound = value[option]
+    if (bound !== undefined && !isIntegerBetween(bound, 1, LONGEST_TIMER_MS)) {
+      problems.push(`${name}: "${option}" must be a positive integer.`)
+    } else if (bound !== undefined && option !== 'timeoutMs') {
+      bounds[option] = bound as number
+    }
   }
   if (typeof handler !== 'function') {
     problems.push(`${name}: the handler must be a function.`)
@@ -199,6 +239,7 @@ function checkRoute(name: string, value: unknown, prefix: ParsedPattern, problem
     pattern: [...prefix, ...parsed],
     shape: parsed.map((segment) => (segment.kind === 'static' ? segment.text : NAMELESS[segment.kind])).join('/'),
     timeoutMs: timeoutMs as number | undefined,
+    bounds: keys(bounds).length === 0 ? null : freeze(bounds),
     handler: handler as LooseHandler,
   }
 }
@@ -341,6 +382,7 @@ function matchesOf(entries: readonly Entry[], requestPath: string): Match[] {
  * No path match delegates to `next()`; a path that matches under another method answers 405 with `Allow`.
  * The route's name, never its path, is what the request's event carries once a route knows the path.
  * Throws once at construction, naming every faulty or ambiguous route, every member of a route or of the options that is not one of theirs, and every route whose method the HTTP parser of the running Node.js does not know: that parser answers 400 itself, so the route could never be reached.
+ * A route that sets bounds has them sent to its exchange at dispatch, after the route is named and before its handler runs; under a listener of a copy that knows no such bounds they are dropped without a word.
  * Every route of one path belongs to one table: a router answers the 405 itself, which is what makes `Allow` list every method of the path, so a second router or `staticFiles` after it is never asked about a path it knows.
  * A route a step must precede takes `guard` in that table, where a second, chained router for the same path would never be reached.
  *
@@ -399,6 +441,9 @@ export function router<Needs extends object = NoContext>(
       throw httpError(405, 'method-not-allowed', { Allow: allowOf(matching) })
     }
     const { entry } = chosen
+    if (entry.bounds !== null) {
+      sendRouteBounds(context, entry.bounds)
+    }
     const dispatched = freeze({ ...request, params: freeze(chosen.params) }) as ServiceRequest<never>
     return entry.timeoutMs === undefined
       ? entry.handler(dispatched, context)

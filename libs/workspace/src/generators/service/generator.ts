@@ -13,20 +13,34 @@ import { join, posix, win32 } from 'node:path'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { format, lt, parseVersion, parseVersionStrict } from '@hyperfrontend/versioning/semver'
 import { formatFiles } from '../shared/format'
+import { names } from '../shared/names'
 import { joinPathFragments } from '../shared/paths'
 import { planRunnableProject, writeRunnableProject } from '../shared/runnable-project'
+import { generateFiles } from '../shared/templates'
 import { readJson, updateJson } from '../shared/tree'
 import { BASE_TSCONFIG } from '../shared/tsconfig-paths'
 
 // why: the CommonJS build of this module has no import.meta.dirname, and the ES module, which the specs load, has no __dirname
 /* node:coverage ignore next 1 */
-const TEMPLATES = join(typeof __dirname === 'string' ? __dirname : import.meta.dirname, 'files')
+const HERE = typeof __dirname === 'string' ? __dirname : import.meta.dirname
+
+/** The templates every service is written from. */
+const TEMPLATES = join(HERE, 'files')
+
+/** The templates written over the first for a service with a scheduled turn: the turn, the service and its spec. */
+const SCHEDULE_TEMPLATES = join(HERE, 'files-schedule')
 
 /** The package a service is written on. */
 const KERNEL = '@hyperfrontend/server'
 
 /** The first release of the kernel that has the runner a service is written on. */
 const KERNEL_FLOOR = parseVersionStrict('0.2.0')
+
+/** The first release of the kernel that has the schedule a scheduled service is written on. */
+const SCHEDULE_FLOOR = parseVersionStrict('0.3.0')
+
+/** What the name of an environment variable may be: capitals, digits and underscores after a first capital. */
+const VARIABLE_NAME = /^[A-Z][A-Z0-9_]*$/
 
 /** Where an installed kernel states its version. */
 const INSTALLED_KERNEL = `node_modules/${KERNEL}/package.json`
@@ -76,16 +90,18 @@ function aliasedManifests(tree: Tree): string[] {
  * package when there is one, else of the package installed at its root.
  *
  * @param tree - The tree the manifests are read from
+ * @param scheduled - Whether the service is written with a scheduled turn, which a later release of the kernel first has
  * @returns The version, as a new service depends on it
- * @throws {Error} When the workspace provides no kernel, or one older than the runner a service is written on
+ * @throws {Error} When the workspace provides no kernel, or one older than what the service is written on
  */
-function kernelVersion(tree: Tree): string {
+function kernelVersion(tree: Tree, scheduled: boolean): string {
   // why: a manifest above the aliased module that names another package, such as one a directory of libraries shares, is not the kernel's
   const aliased = aliasedManifests(tree).find((path) => tree.exists(path) && readJson<ServiceManifest>(tree, path).name === KERNEL)
   const manifest = aliased ?? (tree.exists(INSTALLED_KERNEL) ? INSTALLED_KERNEL : undefined)
   const version = parseVersion((manifest === undefined ? undefined : readJson<ServiceManifest>(tree, manifest).version) ?? '').version
-  if (version === undefined || lt(version, KERNEL_FLOOR)) {
-    const needed = `a service is written on ${KERNEL} ${format(KERNEL_FLOOR)} or later`
+  const floor = scheduled ? SCHEDULE_FLOOR : KERNEL_FLOOR
+  if (version === undefined || lt(version, floor)) {
+    const needed = `${scheduled ? 'a scheduled service' : 'a service'} is written on ${KERNEL} ${format(floor)} or later`
     // why: installing the package changes nothing while the workspace's alias names a project of its own
     throw createError(
       aliased === undefined
@@ -97,6 +113,19 @@ function kernelVersion(tree: Tree): string {
 }
 
 /**
+ * Refuses a service whose name gives no name for the variable its interval is read from.
+ *
+ * @param name - The service's name, as a file name
+ * @throws {Error} When the variable would not start with a letter
+ */
+function assertIntervalVariable(name: string): void {
+  const variable = `${names(name).constantName}_EVERY`
+  if (!VARIABLE_NAME.test(variable)) {
+    throw createError(`the service's name gives no variable name for its interval: ${variable} must start with a letter`)
+  }
+}
+
+/**
  * Creates a service on `@hyperfrontend/server`: a `project.json` that states
  * `projectType: 'service'` with the `build`, `dev`, `typecheck` and `test` targets, a private ES
  * module `package.json` that depends on the kernel at the version the workspace provides, the
@@ -105,10 +134,15 @@ function kernelVersion(tree: Tree): string {
  * so the new project's type check, lint and tests succeed as written. No alias is added to
  * `tsconfig.base.json`, since no project may import a service.
  *
+ * With `schedule` the service also runs a turn on an interval: `src/turn.ts` holds the turn,
+ * `src/service.ts` starts the schedule beside the listener, reads the interval from a variable
+ * named after the service and answers the readiness probe once a turn has completed, and the
+ * spec drives the turns on a clock it advances by hand.
+ *
  * @param tree - The tree, rooted at the workspace
  * @param options - What to create
  * @returns Resolves when the service is written
- * @throws {Error} When the workspace provides no `@hyperfrontend/server` of 0.2.0 or later, `tsconfig.base.json` is not strict JSON, the directory already exists, a project already has the name, or the project name cannot be written
+ * @throws {Error} When the workspace provides no `@hyperfrontend/server` of 0.2.0 or later, or of 0.3.0 or later for a scheduled service, the name of a scheduled service gives no variable name for its interval, `tsconfig.base.json` is not strict JSON, the directory already exists, a project already has the name, or the project name cannot be written
  *
  * @example A service under the default directory, tested, run from source and built
  * ```bash
@@ -121,6 +155,12 @@ function kernelVersion(tree: Tree): string {
  * @example Under a directory of its own, with the name tasks address it by
  * ```bash
  * npx hf generate service jobs --directory=services --projectName=service-jobs
+ * ```
+ *
+ * @example With a scheduled turn, whose interval a deployment sets
+ * ```bash
+ * npx hf generate service ticker --schedule
+ * TICKER_EVERY=5m npx hf run ticker:dev
  * ```
  *
  * @example From a workspace's own generator, formatting once at the end
@@ -139,8 +179,11 @@ function kernelVersion(tree: Tree): string {
 export async function serviceGenerator(tree: Tree, options: ServiceGeneratorOptions): Promise<void> {
   const plan = planRunnableProject(tree, options, 'service')
   // why: the version is settled before the first write, so a workspace without the kernel is refused with nothing written
-  const kernel = kernelVersion(tree)
+  const kernel = kernelVersion(tree, options.schedule === true)
+  if (options.schedule) assertIntervalVariable(plan.name)
   writeRunnableProject(tree, TEMPLATES, plan, TARGETS)
+  // why: the template engine has no conditional, so the three files a schedule changes are written over the plain ones from a directory of their own
+  if (options.schedule) generateFiles(tree, SCHEDULE_TEMPLATES, plan.projectRoot, { ...plan, names: names(plan.name) })
   updateJson<ServiceManifest>(tree, joinPathFragments(plan.projectRoot, 'package.json'), (manifest) => ({
     ...manifest,
     dependencies: { [KERNEL]: kernel },

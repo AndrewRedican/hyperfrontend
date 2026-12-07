@@ -13,7 +13,7 @@ import { promiseReject, promiseResolve } from '@hyperfrontend/immutable-api-util
 import { queueMicrotask } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { describe, expect, it, jest } from '@hyperfrontend/testing'
 import { createCapturedOutput, createFakeChildProcess } from '@hyperfrontend/testing/process'
-import { installAliases } from '../hooks/index'
+import { installAliases, installOverrides } from '../hooks/index'
 import { createRunnerWorkspace } from '../runner/__test-utils__/workspace'
 import { searchPath } from '../runner/environment'
 import { FILES_PER_RUN, FORMAT_USAGE } from '../runner/format'
@@ -30,11 +30,12 @@ jest.mock('node:child_process', () => ({
   ...jest.requireActual<typeof import('node:child_process')>('node:child_process'),
   spawn: jest.fn(),
 }))
-jest.mock('../hooks/index', () => ({ installAliases: jest.fn() }))
+jest.mock('../hooks/index', () => ({ installAliases: jest.fn(), installOverrides: jest.fn(), LOCAL_FILE: 'hf.local.json' }))
 jest.mock('./handover', () => ({ ...jest.requireActual<typeof import('./handover')>('./handover'), processHost: jest.fn() }))
 
 const mockSpawn = spawn as unknown as Mock
 const mockInstall = installAliases as Mock
+const mockOverrides = installOverrides as Mock
 const mockProcessHost = processHost as Mock
 
 /** The directory these cases start in, restored after each changes it. */
@@ -147,6 +148,8 @@ function formatted(): string[][] {
 
 beforeEach(() => {
   mockInstall.mockReset()
+  mockOverrides.mockReset()
+  mockOverrides.mockReturnValue({ linked: [], problems: [], ignored: false })
   mockSpawn.mockReset()
   childrenExit()
   workspace = createRunnerWorkspace(TREE)
@@ -235,6 +238,20 @@ describe('runWorkspaceCli workspace', () => {
   it('installs the aliases of the workspace above where it started', async () => {
     await hf(['show', 'projects'], { cwd: join(workspace.path, 'libs/alpha') })
     expect(mockInstall.mock.calls).toEqual([[workspace.path]])
+  })
+
+  it('installs the source overrides the clone of that workspace keeps', async () => {
+    await hf(['show', 'projects'], { cwd: join(workspace.path, 'libs/alpha') })
+    expect(mockOverrides.mock.calls).toEqual([[workspace.path]])
+  })
+
+  it('runs nothing where the local file of the clone has a problem, and names each', async () => {
+    mockOverrides.mockReturnValue({ linked: [], problems: ['the file must hold a JSON object', 'another'], ignored: false })
+    expect(await hf(['show', 'projects'])).toEqual({
+      code: 1,
+      stdout: '',
+      stderr: 'hf.local.json: the file must hold a JSON object\nhf.local.json: another\n',
+    })
   })
 
   it('moves to the workspace root', async () => {

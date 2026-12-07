@@ -1,0 +1,225 @@
+import type { ServiceClock } from '@hyperfrontend/server'
+import type { ServiceParts } from './service'
+import { EventEmitter, once } from 'node:events'
+import { after, before } from 'node:test'
+import { runService } from '@hyperfrontend/server'
+import { describe, expect, flushPromises, it, waitUntil } from '@hyperfrontend/testing'
+import { createService } from './service'
+
+/** A clock the spec moves by hand: its time stands still, and a timer runs once the spec has advanced past its delay. */
+interface HandClock extends ServiceClock {
+  /** Lets the milliseconds given pass, and runs every timer that has fallen due */
+  advance(ms: number): void
+}
+
+/** One run of the service, on a process and a clock that stand in for the real ones. */
+interface Run {
+  /** The address the running service answers on */
+  readonly origin: string
+  /** Everything the service wrote to its standard streams, one entry per write */
+  readonly written: readonly string[]
+  /** The clock the schedule keeps time on */
+  readonly clock: HandClock
+  /** The exit code of the run, settled once the service has stopped */
+  readonly exitCode: Promise<number>
+  /** Sends the stand-in process the signal that asks a service to stop */
+  terminate(): void
+}
+
+/**
+ * Makes a stand-in clock.
+ *
+ * @returns A clock on which nothing runs until the spec advances it
+ */
+function createClock(): HandClock {
+  let pending: { due: number; run: () => void }[] = []
+  let passed = 0
+  return {
+    // why: a clock that stands still measures every turn as 0 milliseconds, so a turn's line is the same on every machine
+    now: () => 0,
+    setTimeout: (callback, ms) => {
+      const timer = { due: passed + ms, run: callback }
+      pending.push(timer)
+      return timer
+    },
+    clearTimeout: (handle) => {
+      pending = pending.filter((timer) => timer !== handle)
+    },
+    advance: (ms) => {
+      passed += ms
+      const due = pending.filter((timer) => timer.due <= passed)
+      pending = pending.filter((timer) => timer.due > passed)
+      due.forEach((timer) => timer.run())
+    },
+  }
+}
+
+/**
+ * Starts the service through the runner, on a stand-in process and with its schedule on a stand-in clock.
+ *
+ * @param parts - What stands in for the turn of the service, when the test needs another
+ * @returns The run, once the service listens
+ */
+async function run(parts: ServiceParts = {}): Promise<Run> {
+  const written: string[] = []
+  const output = {
+    write: (text: string, done?: () => void): void => {
+      written.push(text)
+      done?.()
+    },
+  }
+  // why: the runner drives this process in place of the one the spec runs in, so its signals are emitted by hand and its exit ends nothing
+  const fake = Object.assign(new EventEmitter(), {
+    // why: port 0 lets the operating system pick a free port, and the loopback interface keeps the listener off the network
+    env: { PORT: '0', HOST: '127.0.0.1' },
+    platform: process.platform,
+    stdout: output,
+    stderr: output,
+    exit: () => undefined,
+  })
+  const clock = createClock()
+  // why: a null build says the service runs from its sources, so no release is looked for beside the spec; the runner itself stays on the system clock
+  const exitCode = runService(createService({ clock, ...parts }), { process: fake, build: null })
+  let ended: number | undefined
+  void exitCode.then((code) => {
+    ended = code
+  })
+  const started = await waitUntil(
+    () => {
+      // why: a service that refuses to boot has said why on its streams, and that is the failure worth reading
+      if (ended !== undefined) throw new Error(`the service exited with code ${ended} before it started:\n${written.join('')}`)
+      return written.find((line) => line.startsWith('started port='))
+    },
+    { timeout: 10000 }
+  )
+  return {
+    origin: `http://127.0.0.1:${started.slice('started port='.length).trim()}`,
+    written,
+    clock,
+    exitCode,
+    terminate: () => void fake.emit('SIGTERM'),
+  }
+}
+
+/**
+ * Lets time pass on the clock of a run, and waits for what the timers that fell due set off.
+ *
+ * @param running - The run
+ * @param ms - The milliseconds that pass
+ * @returns The lines of the turns reported so far, in order
+ */
+async function advance(running: Run, ms: number): Promise<string[]> {
+  running.clock.advance(ms)
+  // why: a turn's line is written a few promise callbacks after its timer has run, even for a turn that waits for nothing
+  await flushPromises()
+  return running.written.filter((line) => line.startsWith('turn '))
+}
+
+/**
+ * Asks a run to stop and waits until it has.
+ *
+ * @param running - The run, or nothing when the service never started
+ * @returns The exit code, or nothing when there was no run
+ */
+async function stop(running: Run | undefined): Promise<number | undefined> {
+  // why: the runner holds the process until the service is stopped, so a run that never reached its last test would not end; once the service has stopped nothing listens for the signal
+  running?.terminate()
+  return running?.exitCode
+}
+
+describe('<%= projectName %>', () => {
+  let running: Run
+
+  before(async () => {
+    running = await run()
+  })
+
+  after(() => stop(running))
+
+  it('runs its first turn once the clock is advanced, and reports it as one line', async () => {
+    expect((await advance(running, 0))[0]).toBe('turn schedule=work outcome=completed ms=0 failures=0 result=idle\n')
+  })
+
+  it('answers the readiness probe as ready once a turn has completed', async () => {
+    expect((await fetch(new URL('/readyz', running.origin))).status).toBe(200)
+  })
+
+  it('runs the next turn after the interval', async () => {
+    expect((await advance(running, 60_000))[1]).toMatch(/^turn schedule=work outcome=completed ms=0 failures=0 since=\d+ result=idle\n$/)
+  })
+
+  it('greets the name in the path', async () => {
+    const response = await fetch(new URL('/hello/world', running.origin))
+    expect({ status: response.status, body: await response.json() }).toEqual({ status: 200, body: { message: 'Hello, world' } })
+  })
+
+  it('answers the health probe', async () => {
+    const response = await fetch(new URL('/healthz', running.origin))
+    expect(await response.text()).toBe('ok')
+  })
+
+  it('exits with code 0 once it is asked to stop', async () => {
+    expect(await stop(running)).toBe(0)
+  })
+})
+
+describe('<%= projectName %>, when a turn fails', () => {
+  let running: Run
+  let turns = 0
+
+  before(async () => {
+    running = await run({
+      turn: () => {
+        turns += 1
+        if (turns === 1) throw new Error('the first turn fails')
+      },
+    })
+  })
+
+  after(() => stop(running))
+
+  it('reports a turn that throws as failed', async () => {
+    expect((await advance(running, 0))[0]).toBe('turn schedule=work outcome=failed ms=0 failures=1 failure=Error\n')
+  })
+
+  it('answers the readiness probe as not ready after a turn that failed', async () => {
+    expect((await fetch(new URL('/readyz', running.origin))).status).toBe(503)
+  })
+
+  it('runs the next turn all the same', async () => {
+    expect((await advance(running, 60_000))[1]).toBe('turn schedule=work outcome=completed ms=0 failures=0\n')
+  })
+
+  it('answers the readiness probe as ready once that turn has completed', async () => {
+    expect((await fetch(new URL('/readyz', running.origin))).status).toBe(200)
+  })
+})
+
+describe('<%= projectName %>, stopped during a turn', () => {
+  let running: Run
+
+  before(async () => {
+    running = await run({
+      // why: a turn that waits honours its signal, so this one rejects with the signal's reason once the stop has aborted it
+      turn: async ({ signal }) => {
+        await once(signal, 'abort')
+        throw signal.reason
+      },
+    })
+    await advance(running, 0)
+  })
+
+  after(() => stop(running))
+
+  it('answers the readiness probe as not ready while its first turn runs', async () => {
+    expect((await fetch(new URL('/readyz', running.origin))).status).toBe(503)
+  })
+
+  it('exits with code 0', async () => {
+    expect(await stop(running)).toBe(0)
+  })
+
+  it('reports the turn the stop cut short as stopped', () => {
+    expect(running.written.filter((line) => line.startsWith('turn '))).toEqual(['turn schedule=work outcome=stopped ms=0 failures=0\n'])
+  })
+})

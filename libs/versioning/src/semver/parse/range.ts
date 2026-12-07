@@ -1,4 +1,5 @@
 import type { Comparator, ComparatorSet, Range, RangeOperator } from '../models/range'
+import type { SemVer } from '../models/version'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { MAX_SAFE_INTEGER } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { ceilingOf, createComparator, createComparatorSet, createRange } from '../models/range'
@@ -44,6 +45,10 @@ const OPERATORS: readonly RangeOperator[] = ['>=', '<=', '>', '<', '=', '^', '~'
  * operator: `18` admits all of 18, `~1` admits all of 1, `>1.2` starts at 1.3.0, `<=1.2` ends
  * before 1.3.0 and `1.0.0 - 2` ends before 3.0.0. A range with an alternative that admits any
  * version, such as `* || 1.2.3`, is the wildcard.
+ *
+ * Every upper bound the parser writes, for a caret, a tilde, a wildcard, a partial version or the
+ * right side of a hyphen range, is the lowest prerelease of the version it ends before, as npm
+ * writes it: `^1.2.3` is `>=1.2.3 <2.0.0-0`, so `1 <=2.0.0-x.7` admits no prerelease of 2.0.0.
  *
  * @param input - The range string to parse
  * @returns A ParseRangeResult with the parsed range or error
@@ -267,7 +272,7 @@ interface PartialVersion {
  *
  * A version with all three parts is compared as written. A partial version stands for a span,
  * every version sharing its written parts, and the operator decides which edge of that span is
- * the bound: `>1.2` is past the whole span (`>=1.3.0`) and `<=1.2` is up to its end (`<1.3.0`).
+ * the bound: `>1.2` is past the whole span (`>=1.3.0`) and `<=1.2` is up to its end (`<1.3.0-0`).
  *
  * @param operator - How the comparator relates a version to its bound
  * @param partial - The comparator's version as written
@@ -290,25 +295,37 @@ function expandComparator(operator: RangeOperator, partial: PartialVersion): Com
       : [createComparator(operator, version)]
   }
 
-  const nextMajor = createSemVer({ major: major + 1, minor: 0, patch: 0 })
   const floor = createSemVer({ major, minor: minor ?? 0, patch: 0 })
-  const ceiling = minor === undefined ? nextMajor : createSemVer({ major, minor: minor + 1, patch: 0 })
+  const [pastMajor, pastMinor] = minor === undefined ? [major + 1, 0] : [major, minor + 1]
+  const ceiling = lowestPrereleaseOf(pastMajor, pastMinor)
 
   switch (operator) {
     case '>':
-      return [createComparator('>=', ceiling)]
+      return [createComparator('>=', createSemVer({ major: pastMajor, minor: pastMinor, patch: 0 }))]
     case '>=':
       return [createComparator('>=', floor)]
     case '<':
-      return [createComparator('<', floor)]
+      return [createComparator('<', lowestPrereleaseOf(major, minor ?? 0))]
     case '<=':
       return [createComparator('<', ceiling)]
     case '^':
       // why: a caret holds the leftmost non-zero part, so above 0.x a written minor still leaves the whole major open
-      return [createComparator('>=', floor), createComparator('<', major > 0 ? nextMajor : ceiling)]
+      return [createComparator('>=', floor), createComparator('<', major > 0 ? lowestPrereleaseOf(major + 1, 0) : ceiling)]
     default:
       return [createComparator('>=', floor), createComparator('<', ceiling)]
   }
+}
+
+/**
+ * Gives the version an upper bound is written on: the lowest prerelease of the version that ends
+ * the span, as npm writes it, so that the bound admits none of that version's prereleases.
+ *
+ * @param major - The major part of the version that ends the span
+ * @param minor - The minor part of the version that ends the span
+ * @returns The `-0` prerelease of that version, its patch part 0
+ */
+function lowestPrereleaseOf(major: number, minor: number): SemVer {
+  return createSemVer({ major, minor, patch: 0, prerelease: ['0'] })
 }
 
 /**

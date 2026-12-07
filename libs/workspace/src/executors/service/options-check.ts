@@ -28,7 +28,7 @@ export interface ServicePlan {
   readonly sourceRoot: string
   /** The entry module, `<project root>/src/main.ts`. */
   readonly entry: string
-  /** The project's `service.config.ts`. */
+  /** The settings the service is built with: the file the `config` option names, else the project's `service.config.ts`. */
   readonly configFile: string
   /** The TypeScript configuration the bundle is compiled with. */
   readonly tsConfigPath: string
@@ -47,7 +47,10 @@ export interface ServiceIdentity {
 }
 
 /** The members the options may hold. */
-const OPTION_NAMES: readonly string[] = ['outputPath', 'tsConfig', 'assets', 'verbose']
+const OPTION_NAMES: readonly string[] = ['outputPath', 'tsConfig', 'config', 'assets', 'verbose']
+
+/** The settings file of a project, in the project's directory. */
+const CONFIG_FILE = 'service.config.ts'
 
 /** A path that starts with a drive letter. */
 const DRIVE = /^[A-Za-z]:/
@@ -116,6 +119,21 @@ function outputOf(outputPath: unknown, workspaceRoot: string, projectRoot: strin
 }
 
 /**
+ * The settings file a project's sources import, which a build with the `config` option reads in place of the file it names.
+ *
+ * @param projectRoot - The project's directory, absolute
+ * @returns The project's `service.config.ts`, absolute
+ *
+ * @example The settings file of a service
+ * ```typescript
+ * projectConfigFile('/repo/apps/hello') // => '/repo/apps/hello/service.config.ts'
+ * ```
+ */
+export function projectConfigFile(projectRoot: string): string {
+  return join(projectRoot, CONFIG_FILE)
+}
+
+/**
  * A path as messages name it: from the workspace root, with `/` separators.
  *
  * @param workspaceRoot - The workspace root, absolute
@@ -144,13 +162,13 @@ export function workspacePath(workspaceRoot: string, path: string): string {
  * optionProblems({ outputPath: 'apps/hello/out', sourcemap: true }, '/repo', '/repo/apps/hello')
  * // => [
  * //   '"outputPath" must name a directory inside the workspace and outside the project.',
- * //   'the options have an unknown member "sourcemap": the service executor takes outputPath, tsConfig, assets and verbose.',
+ * //   'the options have an unknown member "sourcemap": the service executor takes outputPath, tsConfig, config, assets and verbose.',
  * // ]
  * ```
  */
 export function optionProblems(options: Readonly<Record<string, unknown>>, workspaceRoot: string, projectRoot: string): readonly string[] {
   const problems: string[] = []
-  const { outputPath, tsConfig, assets, verbose } = options
+  const { outputPath, tsConfig, config, assets, verbose } = options
   if (outputPath !== undefined && !isName(outputPath)) {
     problems.push('"outputPath" must be a non-empty string.')
   } else {
@@ -166,6 +184,12 @@ export function optionProblems(options: Readonly<Record<string, unknown>>, works
     }
   }
   if (tsConfig !== undefined && !isName(tsConfig)) problems.push('"tsConfig" must be a non-empty string.')
+  if (config !== undefined && !isName(config)) {
+    problems.push('"config" must be a non-empty string.')
+  } else if (isName(config) && !below(stored(workspaceRoot), stored(resolve(workspaceRoot, config)))) {
+    // why: the bundle compiles only the TypeScript inside the workspace, so settings outside it would reach the bundle uncompiled
+    problems.push('"config" must name a file inside the workspace.')
+  }
   if (isArray(assets)) {
     assets.forEach((glob: unknown, index) => {
       if (!isAssetGlob(glob)) {
@@ -178,7 +202,9 @@ export function optionProblems(options: Readonly<Record<string, unknown>>, works
   if (verbose !== undefined && typeof verbose !== 'boolean') problems.push('"verbose" must be a boolean.')
   for (const member of keys(options).sort()) {
     if (!OPTION_NAMES.includes(member)) {
-      problems.push(`the options have an unknown member "${member}": the service executor takes outputPath, tsConfig, assets and verbose.`)
+      problems.push(
+        `the options have an unknown member "${member}": the service executor takes outputPath, tsConfig, config, assets and verbose.`
+      )
     }
   }
   return problems
@@ -204,7 +230,7 @@ export function servicePlan(options: Readonly<Record<string, unknown>>, context:
   const task = `${project}:${context.targetName}`
   const problems = optionProblems(options, context.root, projectRoot)
   if (problems.length > 0) throw refusal([`Invalid options of ${task}:`, ...problems.map((problem) => `  - ${problem}`)].join('\n'))
-  const { outputPath, tsConfig, assets } = options as ServiceExecutorOptions
+  const { outputPath, tsConfig, config, assets } = options as ServiceExecutorOptions
   return {
     project,
     task,
@@ -212,7 +238,7 @@ export function servicePlan(options: Readonly<Record<string, unknown>>, context:
     projectRoot,
     sourceRoot: join(projectRoot, 'src'),
     entry: join(projectRoot, 'src', 'main.ts'),
-    configFile: join(projectRoot, 'service.config.ts'),
+    configFile: config === undefined ? projectConfigFile(projectRoot) : resolve(context.root, config),
     tsConfigPath: tsConfig === undefined ? join(projectRoot, 'tsconfig.lib.json') : resolve(context.root, tsConfig),
     outputPath: outputOf(outputPath, context.root, projectRoot),
     assets: assets ?? [],
@@ -260,7 +286,13 @@ export function requiredFiles(plan: ServicePlan): ServiceIdentity {
   const problems: string[] = []
   const label = (path: string): string => workspacePath(plan.workspaceRoot, path)
   if (!existsSync(plan.entry)) problems.push(`${label(plan.entry)} is missing.`)
-  if (!existsSync(plan.configFile)) problems.push(`${label(plan.configFile)} is missing: npx hf generate service writes one.`)
+  if (!existsSync(plan.configFile)) {
+    problems.push(
+      plan.configFile === projectConfigFile(plan.projectRoot)
+        ? `${label(plan.configFile)} is missing: npx hf generate service writes one.`
+        : `${label(plan.configFile)} is missing: the "config" option names it.`
+    )
+  }
   if (!existsSync(plan.tsConfigPath)) problems.push(`${label(plan.tsConfigPath)} is missing.`)
   const manifest = join(plan.projectRoot, 'package.json')
   let identity: ServiceIdentity = { name: '', version: '' }

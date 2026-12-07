@@ -202,6 +202,8 @@ keepAliveTimeoutMs: 65000,
 
 The other way round, the proxy sends a request down a connection the service is closing, and the client gets a 502 now and then. The default is 5 seconds and a load balancer commonly keeps a connection for 60, so the default is the wrong way round for most of them. Railway's edge retires an idle connection after 4 seconds, so there the default stands. Every response says what is in effect: with the option above, `curl -si` shows `Keep-Alive: timeout=65`.
 
+Make the proxy speak HTTP/1.1 to the service. A streamed response has no declared length, and over HTTP/1.0 its end is the end of the connection, so a stream the service cuts after its head reaches the client as a complete response. nginx speaks HTTP/1.0 upstream unless told otherwise, so set `proxy_http_version 1.1;` in the location that proxies to the service.
+
 ## 9. Count the proxies that write the forwarded address
 
 Set [`trustedProxyHops`](/docs/libraries/server#api-ServiceOptions-prop-trustedProxyHops) to the number of proxies in front that append to [`X-Forwarded-For`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Forwarded-For):

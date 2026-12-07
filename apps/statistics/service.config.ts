@@ -10,6 +10,7 @@ export default {
       '@hyperfrontend/cryptography',
       '@hyperfrontend/data-utils',
       '@hyperfrontend/features',
+      '@hyperfrontend/forge',
       '@hyperfrontend/function-utils',
       '@hyperfrontend/immutable-api-utils',
       '@hyperfrontend/json-utils',

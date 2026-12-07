@@ -29,6 +29,7 @@ import {
   RELEASE_MANIFEST_FILE,
   SERVICE_MANIFEST_FILE,
 } from './output'
+import { withSettingsRedirect } from './settings-redirect'
 import { importMetaProblems } from './sources'
 
 /**
@@ -55,7 +56,7 @@ function importFile(file: string): Promise<unknown> {
 /**
  * Builds a service: one CommonJS main, `service.manifest.json`, the assets and `hf-release.json`.
  *
- * @param options - The output directory, the TypeScript configuration and the assets
+ * @param options - The output directory, the TypeScript configuration, the settings and the assets
  * @param context - The workspace, the project and the target the task runs on
  * @returns Whether the build succeeded
  *
@@ -112,7 +113,7 @@ export const serviceExecutor: Executor<ServiceExecutorOptions> = async (options,
     written = [plan.outputPath, outputLabel]
     startOutput(plan.outputPath, identity.name)
     const banner = mainBanner(seal)
-    await bundleMain(mainDescriptor(plan, banner), `service:${project}`)
+    await withSettingsRedirect(plan, (execArgv) => bundleMain(mainDescriptor(plan, banner), `service:${project}`, execArgv))
     if (!runsThroughRunner(readFileSync(join(plan.outputPath, MAIN_FILE), 'utf8'), banner, seal.key)) {
       throw refusal(
         `${workspacePath(plan.workspaceRoot, plan.entry)} does not run the service through runService of @hyperfrontend/server, so the built service would start unchecked.`

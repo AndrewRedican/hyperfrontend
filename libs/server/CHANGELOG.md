@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.5.0](https://github.com/AndrewRedican/hyperfrontend/compare/1de61db98e4fb143d671656221295fc1a281fde0...5b8d8ebab3942cc18d81a3f82fb4d722821425f2) - 2026-12-07
+
+### Breaking Changes
+
+- **BREAKING** bound long requests per route and a silent body or stream
+
+### Features
+
+- **BREAKING** bound long requests per route and a silent body or stream
+
 ## [0.4.0](https://github.com/AndrewRedican/hyperfrontend/compare/ca32edfc57223a23d14efecdc9170a9b584606f7...573c883bbc8b1c86580e5820eb8a9655745bef5b) - 2026-12-06
 
 ### Breaking Changes

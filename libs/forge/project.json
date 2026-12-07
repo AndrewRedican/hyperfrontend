@@ -1,0 +1,47 @@
+{
+  "name": "lib-forge",
+  "description": "Host your own Git repositories, control who has access, and mirror them to GitHub or any other host.",
+  "sourceRoot": "{projectRoot}/src",
+  "projectType": "library",
+  "tags": ["type:util", "scope:public"],
+  "metadata": {
+    "compatibility": {
+      "environments": {
+        "node": "full",
+        "browser": "full",
+        "webWorker": "full"
+      },
+      "operatingSystems": {
+        "linux": "full",
+        "macos": "full",
+        "windows": "full"
+      }
+    }
+  },
+  "targets": {
+    "version": {},
+    "version-check": {},
+    "build": {
+      "executor": "@hyperfrontend/package:build",
+      "options": {
+        "esm": {
+          "bundleWorkspaceDeps": true
+        },
+        "cjs": {
+          "bundleWorkspaceDeps": true
+        },
+        "iife": {
+          "entry": ".",
+          "globalName": "HyperfrontendForge"
+        },
+        "umd": {
+          "entry": ".",
+          "globalName": "HyperfrontendForge"
+        }
+      }
+    },
+    "publish": {},
+    "typecheck": {},
+    "test": {}
+  }
+}

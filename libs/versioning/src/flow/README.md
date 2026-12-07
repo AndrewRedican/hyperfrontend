@@ -229,6 +229,17 @@ createVersionFlow('conventional', {
     inferenceOrder: ['git-remote', 'package-json'], // Try git first
   },
 })
+
+// Inferred on hosts whose names do not say what they run
+createVersionFlow('conventional', {
+  repository: {
+    mode: 'inferred',
+    hosts: {
+      'git.mycompany.com': { kind: 'forge' },
+      'code.mycompany.com': { kind: 'forgejo', origin: 'http://code.mycompany.com:3000' },
+    },
+  },
+})
 ```
 
 When repository is resolved, changelog entries include compare URLs:

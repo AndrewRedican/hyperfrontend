@@ -3,6 +3,7 @@ import type { ServiceClock } from './clock'
 import type { FailureEvent, RequestEvent } from './events'
 import type { Exchange } from './exchange'
 import { STATUS_CODES } from 'node:http'
+import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
@@ -11,7 +12,10 @@ import { createWeakSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/
 import { emitEvent, errorName } from './events'
 
 /** What the registry reads from an exchange in flight, and what it settles on one. */
-type TrackedExchange = Pick<Exchange, 'status' | 'settleOutcome' | 'noteStatus' | 'onEnd'>
+type TrackedExchange = Pick<Exchange, 'status' | 'outcome' | 'settleOutcome' | 'noteStatus' | 'failure' | 'onEnd'>
+
+/** The code of a request the kernel itself cut for its time: the whole request ran past its ceiling, or its body fell silent. */
+export type RequestCut = 'request-timeout' | 'request-idle'
 
 /** The sockets of one service and the exchanges in flight on each of them. */
 export interface Connections {
@@ -38,6 +42,17 @@ export interface Connections {
    * @param socket - The socket the error belongs to.
    */
   clientError(error: Error, socket: Socket): void
+  /**
+   * Cuts a request the kernel's own clock found late, by the routine of Node's request timeout: the bare 408 when no head is out on the
+   * connection and the socket can carry it, else a destroyed socket; the outcome `request-timeout` for every exchange on the connection
+   * that has none; one failure event per connection, which names the method and the route or path of the exchange that ran out.
+   * It does nothing to an exchange that already has an outcome, and reports nothing on a connection that already reported a fault.
+   *
+   * @param socket - The socket of the exchange's request.
+   * @param exchange - The exchange that ran out.
+   * @param code - The failure code: `request-timeout` for the ceiling, `request-idle` for a body that fell silent.
+   */
+  requestTimeout(socket: Socket, exchange: TrackedExchange, code: RequestCut): void
   /**
    * Reports whether the service is shutting down.
    *
@@ -127,6 +142,32 @@ export function createConnections(clock: ServiceClock, emit: (event: RequestEven
     }
   }
 
+  // why: a parser fed more of what it already refused reports the same connection again, and one connection is one failure, whichever bound found it
+  const reported = (socket: Socket): boolean => {
+    if (faulted.has(socket)) {
+      socket.destroy()
+      return true
+    }
+    faulted.add(socket)
+    return false
+  }
+
+  const answerFault = (socket: Socket, exchanges: readonly TrackedExchange[], fault: ProtocolFault): void => {
+    // why: a bare answer after a head would land inside that response, so a connection that carries one is cut instead
+    const answered = socket.writable && exchanges.every((exchange) => exchange.status === 0)
+    const outcome = fault === REQUEST_TIMEOUT ? 'request-timeout' : 'client-closed'
+    exchanges.forEach((exchange) => {
+      if (exchange.settleOutcome(outcome) && answered) {
+        exchange.noteStatus(fault.status)
+      }
+    })
+    if (answered) {
+      socket.write(`HTTP/1.1 ${fault.status} ${STATUS_CODES[fault.status] as string}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
+    }
+    // why: a socket left open to flush keeps feeding the parser what the client sent next, and Node warns about a second error on it
+    socket.destroy()
+  }
+
   const cutAtGrace = (): void => {
     busy.forEach((exchanges) => {
       exchanges.forEach((exchange) => void exchange.settleOutcome('shutdown'))
@@ -169,28 +210,18 @@ export function createConnections(clock: ServiceClock, emit: (event: RequestEven
         socket.destroy()
         return
       }
-      // why: a parser fed more of what it already refused reports the same connection again, and one connection is one failure
-      if (faulted.has(socket)) {
-        socket.destroy()
+      if (reported(socket)) {
         return
       }
-      faulted.add(socket)
       emitEvent(emit, freeze({ type: 'failure', code: fault.code, name: errorName(error), method: null, route: null, path: null }))
-      // why: a bare answer after a head would land inside that response, so a connection that carries one is cut instead
-      const answered = socket.writable && exchanges.every((exchange) => exchange.status === 0)
-      const outcome = fault === REQUEST_TIMEOUT ? 'request-timeout' : 'client-closed'
-      exchanges.forEach((exchange) => {
-        if (exchange.settleOutcome(outcome) && answered) {
-          exchange.noteStatus(fault.status)
-        }
-      })
-      if (!answered) {
-        socket.destroy()
+      answerFault(socket, exchanges, fault)
+    },
+    requestTimeout: (socket: Socket, exchange: TrackedExchange, code: RequestCut): void => {
+      if (exchange.outcome !== null || reported(socket)) {
         return
       }
-      socket.write(`HTTP/1.1 ${fault.status} ${STATUS_CODES[fault.status] as string}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
-      // why: a socket left open to flush keeps feeding the parser what the client sent next, and Node warns about a second error on it
-      socket.destroy()
+      exchange.failure(code, createError(code))
+      answerFault(socket, [...(busy.get(socket) ?? [exchange])], REQUEST_TIMEOUT)
     },
     draining: (): boolean => isDraining,
     closing: (socket: Socket, exchange: TrackedExchange): boolean => {

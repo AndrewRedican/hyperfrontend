@@ -146,6 +146,33 @@ export function testingAliases(workspaceRoot: string): Record<string, readonly s
   )
 }
 
+/** The package the test runtime builds a DOM from, which a workspace installs for itself when a suite needs one. */
+const DOM_PACKAGE = 'jsdom'
+
+/**
+ * What keeps a suite that preloads a DOM from running: the DOM package is the test runtime's
+ * optional peer, so a workspace that has never run such a suite has not installed it.
+ *
+ * @param workspaceRoot - The workspace root, absolute
+ * @param locate - Finds a module from the workspace root; the workspace's own resolution when omitted
+ * @returns The line to print, with the command that installs the package, or null when the workspace resolves it
+ *
+ * @example A workspace that runs its first browser suite
+ * ```typescript
+ * missingDom('/repo')
+ * // => 'The browser suites preload a DOM, which needs jsdom beside @hyperfrontend/testing: npm install --save-dev jsdom'
+ * // => null once jsdom is installed
+ * ```
+ */
+export function missingDom(
+  workspaceRoot: string,
+  locate: (root: string, specifier: string) => string | null = resolveFromWorkspace
+): string | null {
+  return locate(workspaceRoot, DOM_PACKAGE) === null
+    ? `The browser suites preload a DOM, which needs ${DOM_PACKAGE} beside ${TESTING_PACKAGE}: npm install --save-dev ${DOM_PACKAGE}`
+    : null
+}
+
 /**
  * How one format runs on the node test runner.
  */
@@ -232,6 +259,12 @@ function runNodeTests(testDir: string, format: E2eFormat, workspaceRoot: string,
   }
 
   logger.info(`Running ${run.name} tests...`)
+
+  const missing = run.dom ? missingDom(workspaceRoot) : null
+  if (missing !== null) {
+    logger.error(missing)
+    return false
+  }
 
   const preloads = ['hooks', ...(run.dom ? ['dom'] : [])].map((entry) => resolveFromWorkspace(workspaceRoot, `${TESTING_PACKAGE}/${entry}`))
   if (preloads.includes(null)) {

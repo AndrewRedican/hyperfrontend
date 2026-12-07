@@ -1,6 +1,7 @@
-import type { KnownPlatform } from '../models/platform'
+import type { Revision } from '@hyperfrontend/forge/address'
+import type { RepositoryPlatform } from '../models/platform'
 import type { RepositoryConfig } from '../models/repository-config'
-import { isKnownPlatform } from '../models/platform'
+import { addressesFor } from './addresses'
 
 /**
  * Options for creating a compare URL.
@@ -28,10 +29,12 @@ export interface CreateCompareUrlOptions {
  * Creates a platform-specific compare URL for viewing changes between two commits.
  *
  * Each platform has a different URL format:
- * - **GitHub**: `{baseUrl}/compare/{fromCommit}...{toCommit}` (three dots)
+ * - **GitHub**, **Forgejo**, **Forge**: `{baseUrl}/compare/{fromCommit}...{toCommit}` (three dots)
  * - **GitLab**: `{baseUrl}/-/compare/{fromCommit}...{toCommit}` (three dots, `/-/` prefix)
  * - **Bitbucket**: `{baseUrl}/compare/{toCommit}..{fromCommit}` (two dots, reversed order)
  * - **Azure DevOps**: `{baseUrl}/compare?version=GT{toCommit}&compareVersion=GT{fromCommit}` (query params)
+ *
+ * A character a URL cannot hold, such as a space or a `#`, is percent-encoded.
  *
  * For `custom` platforms, a `formatCompareUrl` function must be provided in the repository config.
  * For `unknown` platforms, returns `null`.
@@ -97,46 +100,24 @@ export function createCompareUrl(options: CreateCompareUrlOptions): string | nul
     return repository.formatCompareUrl(fromCommit, toCommit)
   }
 
-  const { platform, baseUrl } = repository
-
-  if (platform === 'unknown') {
+  const addresses = addressesFor(repository)
+  if (addresses === null) {
     return null
   }
 
-  if (platform === 'custom') {
-    return null
-  }
-
-  if (isKnownPlatform(platform)) {
-    return formatKnownPlatformCompareUrl(platform, baseUrl, fromCommit, toCommit)
-  }
-
-  return null
+  return addresses.compare(sideOf(repository.platform, fromCommit), sideOf(repository.platform, toCommit))
 }
 
 /**
- * Formats a compare URL for known platforms.
+ * Describes one side of a comparison to the address model.
  *
- * @param platform - Known platform type
- * @param baseUrl - Repository base URL
- * @param fromCommit - Source commit hash (older version)
- * @param toCommit - Target commit hash (newer version)
- * @returns Formatted compare URL
+ * @param platform - The platform the comparison is written for
+ * @param commit - The side, as the caller gave it
+ * @returns The side as a revision of the kind the platform's compare link is written with
  *
  * @internal
  */
-function formatKnownPlatformCompareUrl(platform: KnownPlatform, baseUrl: string, fromCommit: string, toCommit: string): string {
-  switch (platform) {
-    case 'github':
-      return `${baseUrl}/compare/${fromCommit}...${toCommit}`
-
-    case 'gitlab':
-      return `${baseUrl}/-/compare/${fromCommit}...${toCommit}`
-
-    case 'bitbucket':
-      return `${baseUrl}/compare/${toCommit}..${fromCommit}`
-
-    case 'azure-devops':
-      return `${baseUrl}/compare?version=GT${encodeURIComponent(toCommit)}&compareVersion=GT${encodeURIComponent(fromCommit)}`
-  }
+function sideOf(platform: RepositoryPlatform, commit: string): Revision {
+  // why: Azure DevOps marks each side of a compare link with its kind, and this function has always written the mark of a tag there
+  return platform === 'azure-devops' ? { kind: 'tag', name: commit } : { kind: 'commit', id: commit }
 }

@@ -274,6 +274,17 @@ describe('versionCheckExecutor validation', () => {
     })
   })
 
+  it('hands the hosts an inferred repository declares to the flow as the task gave them', async () => {
+    init()
+    commit('feat: start')
+    const declared: VersionCheckExecutorOptions['repository'] = {
+      mode: 'inferred',
+      hosts: { 'code.example.com': { kind: 'forgejo', origin: 'http://code.example.com:3000' }, 'git.example.com': { kind: 'forge' } },
+    }
+    await run({ repository: declared })
+    expect(mockValidate.mock.calls).toEqual([[expect.objectContaining({ repository: declared })]])
+  })
+
   it('passes a valid project, printing the verdict', async () => {
     init()
     commit('feat: start')

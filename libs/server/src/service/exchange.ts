@@ -3,15 +3,18 @@ import type { Socket } from 'node:net'
 import type { ServiceClock } from './clock'
 import type { BaseContext, RouteParams, ServiceRequest } from './contract'
 import type { Annotation, FailureEvent, RequestEvent, RequestOutcome } from './events'
+import type { BodyControl } from './request-body'
+import type { RouteBounds } from './route-bounds'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { createTypeError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
-import { create, entries, freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { create, entries, freeze, keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { checkAnnotation, copyAnnotations, duration, emitEvent, errorName, failureCause } from './events'
 import { isFailureCode } from './http-error'
 import { createRequestBody } from './request-body'
 import { canonicalTarget, queryView } from './request-target'
+import { ROUTE_BOUND_NAMES, ROUTE_BOUNDS, readRouteBounds } from './route-bounds'
 
 /** The service options one exchange reads. */
 export interface ExchangeOptions {
@@ -19,7 +22,16 @@ export interface ExchangeOptions {
   readonly bodyBytes: number
   /** How many forwarding hops are believed when the client's address is read. */
   readonly trustedProxyHops: number
+  /** The service's ceiling on receiving a whole request once its head has arrived, in milliseconds. */
+  readonly requestTimeoutMs: number
+  /** The service's bound on a silence of the client while the kernel reads a body, in milliseconds. */
+  readonly readIdleTimeoutMs: number
+  /** The service's bound on a silence of a stream body while nothing else is waited on, in milliseconds. */
+  readonly streamIdleTimeoutMs: number
 }
+
+/** The three bounds in force for one exchange: the service's, each replaced by its route's once a router dispatched. */
+export type ExchangeBounds = Readonly<Required<RouteBounds>>
 
 /** One request and its response, from Node's `request` event to the first `close` of the response or of its socket. */
 export interface Exchange {
@@ -41,6 +53,22 @@ export interface Exchange {
   readonly outcome: RequestOutcome | null
   /** The status that was noted, or 0 while no head was written. */
   readonly status: number
+  /** The bounds in force, read anew on each access, since a route replaces them at dispatch. */
+  readonly bounds: ExchangeBounds
+  /** The kernel's control of the request body: whether it waits on the client, and the discard. A refused target has a body that is never taken. */
+  readonly reading: BodyControl
+  /**
+   * Measures the time since the request event, on the injected clock.
+   *
+   * @returns Whole milliseconds, never negative.
+   */
+  spentMs(): number
+  /**
+   * Registers a callback for a route's bounds. It runs, with the bounds that changed, each time the receiver on the context replaces at least one bound by another value, and never once the exchange has ended. A callback must not throw.
+   *
+   * @param callback - What to run with the bounds that changed.
+   */
+  onBounds(callback: (changed: RouteBounds) => void): void
   /**
    * Decides how the exchange ended, once: the first cause wins and a later one changes nothing. Every cause but `sent` aborts the context's signal.
    *
@@ -80,6 +108,14 @@ export interface Exchange {
  */
 const ignoreError = (): undefined => undefined
 
+// note: The control of a body that is never read: a refused target's, since no step runs for it.
+const UNREAD: BodyControl = freeze({
+  waiting: false,
+  waits: 0,
+  discard: () => undefined,
+  watch: () => undefined,
+})
+
 /**
  * Copies Node's header object so that steps cannot pass state to each other through it.
  *
@@ -115,10 +151,11 @@ function clientAddress(req: IncomingMessage, hops: number): string {
  * gives the request and the response an error listener, and waits for the first `close` of the response or of its socket.
  * At that end, which is handled once, it removes both listeners, settles the outcome (`sent` when the response had finished,
  * else `client-closed`), runs the callbacks of `onEnd` and emits the one request event.
+ * The context carries, under a registered symbol, the receiver a router hands its route's bounds to; the exchange then holds those in place of the service's.
  *
  * @param req - Node's request, as the `request` or `checkContinue` event hands it over.
  * @param res - Node's response of the same event.
- * @param options - The body cap and the trusted hops of the service.
+ * @param options - The body cap, the trusted hops and the three request and stream bounds of the service.
  * @param clock - The clock the duration is measured on.
  * @param emit - Where the exchange's events go. It is called through a guard, so a sink that throws or rejects is ignored.
  * @param expectsContinue - Whether the request arrived through `checkContinue`.
@@ -126,7 +163,8 @@ function clientAddress(req: IncomingMessage, hops: number): string {
  *
  * @example Starting an exchange and answering it behind the boundary
  * ```typescript
- * const exchange = createExchange(req, res, { bodyBytes: 65536, trustedProxyHops: 0 }, systemClock, deps.report ?? (() => undefined), false)
+ * const bounds = { requestTimeoutMs: 60000, readIdleTimeoutMs: 60000, streamIdleTimeoutMs: 60000 }
+ * const exchange = createExchange(req, res, { bodyBytes: 65536, trustedProxyHops: 0, ...bounds }, systemClock, deps.report ?? (() => undefined), false)
  * const run = (): StepResult => {
  *   if (exchange.request === null) throw httpError(400, 'malformed-target')
  *   return runPipeline(steps, exchange.request, exchange.context)
@@ -155,6 +193,13 @@ export function createExchange(
   let ended = false
   let emitted = false
   let request: ServiceRequest | null = null
+  let reading = UNREAD
+  const bounds: { -readonly [Name in keyof ExchangeBounds]: number } = {
+    requestTimeoutMs: options.requestTimeoutMs,
+    readIdleTimeoutMs: options.readIdleTimeoutMs,
+    streamIdleTimeoutMs: options.streamIdleTimeoutMs,
+  }
+  const boundsCallbacks: ((changed: RouteBounds) => void)[] = []
 
   // how: the route name stands in for the path as soon as a route claimed the request, and a refused target has neither
   const place = (): Pick<RequestEvent, 'method' | 'route' | 'path'> => ({
@@ -169,7 +214,26 @@ export function createExchange(
   const failure = (code: string, error: unknown): void => {
     // why: once something decided how the exchange ended, what the kernel meets afterwards is a consequence of that end, not a fault to log
     if (outcome === null) {
-      emitFailure(code, error, {})
+      emitFailure(code, error, failureCause(error))
+    }
+  }
+
+  const receive = (value: unknown): void => {
+    if (ended) {
+      return
+    }
+    const given = readRouteBounds(value)
+    const changed: Record<string, number> = {}
+    for (const name of ROUTE_BOUND_NAMES) {
+      const bound = given[name]
+      if (bound !== undefined && bound !== bounds[name]) {
+        bounds[name] = bound
+        changed[name] = bound
+      }
+    }
+    if (keys(changed).length > 0) {
+      const frozen = freeze(changed)
+      boundsCallbacks.forEach((callback) => callback(frozen))
     }
   }
 
@@ -240,6 +304,7 @@ export function createExchange(
       // why: every HttpError carries one name, so a reported one says which code it is, and a fault the kernel met itself has none to say
       emitFailure(code, error, failureCause(error))
     },
+    [ROUTE_BOUNDS]: receive,
   })
 
   const exchange: Exchange = freeze({
@@ -253,6 +318,14 @@ export function createExchange(
     onEnd,
     noteStatus: (written: number): void => {
       status = written
+    },
+    spentMs: (): number => duration(started, clock.now()),
+    onBounds: (callback: (changed: RouteBounds) => void): void => void boundsCallbacks.push(callback),
+    get bounds(): ExchangeBounds {
+      return freeze({ ...bounds })
+    },
+    get reading(): BodyControl {
+      return reading
     },
     get request(): ServiceRequest | null {
       return request
@@ -269,6 +342,8 @@ export function createExchange(
   })
 
   if (target !== null) {
+    const parts = createRequestBody(req, res, exchange, options.bodyBytes)
+    reading = parts.control
     request = freeze({
       method,
       url: req.url as string,
@@ -276,7 +351,7 @@ export function createExchange(
       path: target.path,
       query: queryView(target.query),
       params: freeze(create(null) as RouteParams),
-      body: createRequestBody(req, res, exchange, options.bodyBytes),
+      body: parts.body,
     })
   }
 

@@ -50,13 +50,16 @@ const build = (setup: Setup = {}): Harness => {
     get ended(): boolean {
       return state.ended
     },
+    get outcome(): 'client-closed' | null {
+      return state.ended ? 'client-closed' : null
+    },
     onEnd: (callback: () => void): (() => void) => {
       callbacks.add(callback)
       return () => void callbacks.delete(callback)
     },
   }
   return {
-    body: createRequestBody(req as unknown as IncomingMessage, res as unknown as ServerResponse, exchange, setup.bodyBytes ?? 65536),
+    body: createRequestBody(req as unknown as IncomingMessage, res as unknown as ServerResponse, exchange, setup.bodyBytes ?? 65536).body,
     req,
     res,
     end: () => {

@@ -50,7 +50,8 @@ lint-output.txt
 
 _
 .claude/worktrees
-# One clone's preferences about the Git hooks
+# One clone's preferences: the hook steps it skips, and the sources it overrides
 hooks.local.config.ts
+hf.local.json
 # Owned graph and replay state
 .hf/

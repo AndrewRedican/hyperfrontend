@@ -18,6 +18,14 @@ describe('isKnownPlatform', () => {
     expect(isKnownPlatform('azure-devops')).toBe(true)
   })
 
+  it('returns true for forgejo', () => {
+    expect(isKnownPlatform('forgejo')).toBe(true)
+  })
+
+  it('returns true for forge', () => {
+    expect(isKnownPlatform('forge')).toBe(true)
+  })
+
   it('returns false for custom', () => {
     expect(isKnownPlatform('custom')).toBe(false)
   })
@@ -48,6 +56,10 @@ describe('PLATFORM_HOSTNAMES', () => {
     expect(PLATFORM_HOSTNAMES.get('visualstudio.com')).toBe('azure-devops')
   })
 
+  it('maps codeberg.org to forgejo', () => {
+    expect(PLATFORM_HOSTNAMES.get('codeberg.org')).toBe('forgejo')
+  })
+
   it('returns undefined for unknown hostnames', () => {
     expect(PLATFORM_HOSTNAMES.get('unknown.com')).toBeUndefined()
   })
@@ -55,6 +67,10 @@ describe('PLATFORM_HOSTNAMES', () => {
 
 describe('detectPlatformFromHostname', () => {
   describe('exact matches', () => {
+    it('detects codeberg.org', () => {
+      expect(detectPlatformFromHostname('codeberg.org')).toBe('forgejo')
+    })
+
     it('detects github.com', () => {
       expect(detectPlatformFromHostname('github.com')).toBe('github')
     })
@@ -122,6 +138,14 @@ describe('detectPlatformFromHostname', () => {
     it('detects Bitbucket Data Center (bitbucket.internal.com)', () => {
       expect(detectPlatformFromHostname('bitbucket.internal.com')).toBe('bitbucket')
     })
+
+    it('detects self-hosted Forgejo (forgejo.company.com)', () => {
+      expect(detectPlatformFromHostname('forgejo.company.com')).toBe('forgejo')
+    })
+
+    it('detects self-hosted Gitea as Forgejo, which writes the same addresses (gitea.company.com)', () => {
+      expect(detectPlatformFromHostname('gitea.company.com')).toBe('forgejo')
+    })
   })
 
   describe('unknown hosts', () => {
@@ -131,10 +155,6 @@ describe('detectPlatformFromHostname', () => {
 
     it('returns unknown for custom domain', () => {
       expect(detectPlatformFromHostname('code.internal.net')).toBe('unknown')
-    })
-
-    it('returns unknown for self-hosted Gitea', () => {
-      expect(detectPlatformFromHostname('gitea.company.com')).toBe('unknown')
     })
   })
 })

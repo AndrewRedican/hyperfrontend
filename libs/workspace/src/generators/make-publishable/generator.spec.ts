@@ -1,10 +1,10 @@
 import { join } from 'node:path'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { createMemoryTree } from '@hyperfrontend/project-scope/vfs'
-import { describe, expect, it } from '@hyperfrontend/testing'
+import { describe, expect, it, jest } from '@hyperfrontend/testing'
 import { libraryGenerator } from '../library/generator'
 import { readJson } from '../shared/tree'
-import { makePublishableGenerator, planPublishable } from './generator'
+import { makePublishableGenerator, missingDom, planPublishable } from './generator'
 
 /** This repository's root, where prettier resolves from. */
 const REPO_ROOT = join(import.meta.dirname, '..', '..', '..', '..', '..')
@@ -370,5 +370,30 @@ describe('makePublishableGenerator', () => {
     const tree = createMemoryTree(FILES, { root: REPO_ROOT })
     await makePublishableGenerator(tree, { project: 'lib-a' })
     expect(tree.read('e2e/a/src/esm.spec.ts', 'utf-8')).toContain("describe('@acme/a ESM'")
+  })
+})
+
+describe('missingDom', () => {
+  /** What the generator prints for a workspace that has yet to install the DOM package. */
+  const NOTE = 'the browser suite preloads a DOM, which needs jsdom beside @hyperfrontend/testing: npm install --save-dev jsdom'
+
+  it.each(['iife', 'umd'] as const)('names the command that installs the DOM package for a %s bundle', (format) => {
+    expect(missingDom(treeWith(), ['esm', format])).toBe(NOTE)
+  })
+
+  it('says nothing for a package no browser loads', () => {
+    expect(missingDom(treeWith(), ['esm', 'cjs'])).toBeNull()
+  })
+
+  it('says nothing in a workspace that has the DOM package', () => {
+    expect(missingDom(treeWith({ 'node_modules/jsdom/package.json': '{ "name": "jsdom" }' }), ['umd'])).toBeNull()
+  })
+
+  it('is printed by the generator, under its name', async () => {
+    const written = jest.spyOn(process.stderr, 'write').mockReturnValue(true)
+    await makePublishableGenerator(treeWith(), { project: 'lib-a', formats: ['esm', 'umd'], skipFormat: true })
+    const lines = written.mock.calls.map(([line]) => line)
+    written.mockRestore()
+    expect(lines).toEqual([`hf generate make-publishable: ${NOTE}\n`])
   })
 })

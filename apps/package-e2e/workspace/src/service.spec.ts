@@ -5,7 +5,8 @@
  * built on the kernel the consumer installs from the registry. The built directory is then run as a process of its
  * own under plain Node: it boots with the digest the build printed, answers, stops, and refuses to boot beside bytes
  * the build did not write. The same service also runs from source, and the build refuses the sources and the main a
- * built service could not run as written.
+ * built service could not run as written. A second service is generated with a scheduled turn: it is built, reports
+ * its first turn, stops, and passes the tests it was generated with.
  */
 
 import type { ChildProcess } from 'node:child_process'
@@ -48,13 +49,16 @@ interface ReleaseFile {
 const WAIT_MS = 30000
 
 /** The variables the generated service declares, which the machine running the suite may not hand to it. */
-const DECLARED_VARIABLES = ['PORT', 'HOST']
+const DECLARED_VARIABLES = ['PORT', 'HOST', 'TICKER_EVERY']
 
 /** The immutable section the service is built with. */
 const SECTION = { greeting: 'Hello', limits: { names: 3 } }
 
 /** The directory the build writes, relative to the consumer. */
 const OUTPUT = 'dist/apps/hello'
+
+/** The directory the build of the scheduled service writes, relative to the consumer. */
+const SCHEDULED_OUTPUT = 'dist/apps/ticker'
 
 // note: Windows delivers no signal to a child and keeps no executable bit on a file, so the cases that read either run elsewhere.
 const itOffWindows = process.platform !== 'win32' ? it : it.skip
@@ -67,7 +71,7 @@ const consumer = usePackedConsumer({
     '@hyperfrontend/testing@0.5.1',
     '@hyperfrontend/linter@0.3.1',
     'prettier@3.8.0',
-    '@hyperfrontend/server@0.2.0',
+    '@hyperfrontend/server@0.3.0',
   ],
 })
 
@@ -76,6 +80,12 @@ const started: Service[] = []
 
 /** What the first build of the service reported. */
 let built: ConsumerRun
+
+/** What the tests the plain service was generated with reported, run before the suite adds to its sources. */
+let tested: ConsumerRun
+
+/** What the build of the scheduled service reported. */
+let builtScheduled: ConsumerRun
 
 /**
  * Runs the installed executable in the consumer.
@@ -296,6 +306,8 @@ before(() => {
   execFileSync('git', ['init', '-q'], { cwd: consumer.path })
   hf(['generate', 'workspace'])
   hf(['generate', 'service', 'hello'])
+  // why: the generated gate measures every source, and the module the next step adds is loaded by no spec, so the generated tests run on the service as it was generated
+  tested = hf(['run', 'hello:test'])
   writeFileSync(
     join(consumer.path, 'apps', 'hello', 'src', 'assets.ts'),
     "export const assetsUrl = new URL('./assets/', import.meta.url)\n"
@@ -306,6 +318,8 @@ before(() => {
   consumer.write(join('apps', 'hello', 'project.json'), project)
   consumer.write(join('apps', 'hello', 'service.config.ts'), `export default { immutable: ${JSON.stringify(SECTION)} }\n`)
   built = hf(['run', 'hello:build'])
+  hf(['generate', 'service', 'ticker', '--schedule'])
+  builtScheduled = hf(['run', 'ticker:build'])
 })
 
 /**
@@ -382,6 +396,11 @@ describe('hf run <service>:build', () => {
     // why: Windows, the one platform where a signal does not arrive, is also the one whose file system keeps no executable bit
     expect(statSync(join(consumer.path, OUTPUT, 'main.cjs')).mode & 0o111).toBe(0o111)
   })
+
+  it('passes the generated tests of a plain service', () => {
+    // why: when the scheduled service's tests fail, this says whether running a generated spec from the packed tarball is what failed
+    expect({ status: tested.status, output: tested.stdout + tested.stderr }).toEqual({ status: 0, output: expect.any(String) })
+  })
 })
 
 describe('a built service', () => {
@@ -456,6 +475,42 @@ describe('a built service', () => {
       stderr: expect.stringMatching(/^fatal cause=environment\r?\n/),
       printed: false,
     })
+  })
+})
+
+describe('a scheduled service', () => {
+  after(endStarted)
+
+  it('builds', () => {
+    expect({ status: builtScheduled.status, output: builtScheduled.stdout + builtScheduled.stderr }).toEqual({
+      status: 0,
+      output: expect.any(String),
+    })
+  })
+
+  it('reports its first turn as one line once it has started', async () => {
+    const service = startMain(SCHEDULED_OUTPUT)
+    const line = await observed(service, 'the line of a turn', () =>
+      service
+        .stdout()
+        .split(/\r?\n/)
+        .slice(0, -1)
+        .find((written) => written.startsWith('turn '))
+    )
+    await disconnected(service)
+    expect(line).toMatch(/^turn schedule=work outcome=completed ms=\d+ failures=0 result=idle$/)
+  })
+
+  it('stops with exit code 0 when its channel closes, having printed the stopped line', async () => {
+    const service = startMain(SCHEDULED_OUTPUT)
+    await startedLine(service)
+    expect(await disconnected(service)).toEqual({ exit: { code: 0, signal: null }, stopped: true })
+  })
+
+  it('passes its own tests', () => {
+    // why: the generated spec holds three runs of the service, a failing turn among them, under a gate of full coverage
+    const run = hf(['run', 'ticker:test'])
+    expect({ status: run.status, output: run.stdout + run.stderr }).toEqual({ status: 0, output: expect.any(String) })
   })
 })
 

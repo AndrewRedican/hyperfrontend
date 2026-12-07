@@ -1,3 +1,4 @@
+import type { DeclaredHosts } from '@hyperfrontend/forge/hosts'
 import type { RepositoryConfig } from './repository-config'
 
 /**
@@ -39,6 +40,12 @@ export type RepositoryInferenceSource = 'package-json' | 'git-remote'
  *   inferenceOrder: ['git-remote', 'package-json']  // Try git first
  * }
  *
+ * // Auto-detection on a host whose name does not say which software it runs
+ * const declared: RepositoryResolution = {
+ *   mode: 'inferred',
+ *   hosts: { 'code.example.com': { kind: 'forgejo' } }
+ * }
+ *
  * // Disabled
  * const disabled: RepositoryResolution = {
  *   mode: 'disabled'
@@ -66,6 +73,16 @@ export interface RepositoryResolution {
    * Default: `['package-json', 'git-remote']`
    */
   readonly inferenceOrder?: readonly RepositoryInferenceSource[]
+
+  /**
+   * Hosts the inference cannot tell from their names, by hostname in lower case: the software each runs,
+   * and its web origin where that is not `https` on the default port.
+   *
+   * A Forge instance claims no hostname, and a self-managed Forgejo is known by name only when its
+   * hostname carries forgejo, gitea or codeberg, so neither is inferred unless declared here.
+   * Read when `mode` is `'inferred'`, and by the changelog parser whenever given.
+   */
+  readonly hosts?: DeclaredHosts
 }
 
 /**

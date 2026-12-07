@@ -1,0 +1,46 @@
+{
+  "name": "@hyperfrontend/forge",
+  "version": "0.1.0",
+  "description": "Host your own Git repositories, control who has access, and mirror them to GitHub or any other host.",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@hyperfrontend/immutable-api-utils": "1.0.6"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./address": "./src/address/index.js",
+    "./hosts": "./src/hosts/index.js",
+    "./runs": "./src/runs/index.js",
+    "./runs/client": "./src/runs/client/index.js",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=8.0.0"
+  },
+  "keywords": [
+    "forge",
+    "git-host",
+    "repository-url",
+    "git-remote",
+    "github",
+    "gitlab",
+    "forgejo",
+    "codeberg",
+    "bitbucket",
+    "azure-devops",
+    "pull-request",
+    "merge-request",
+    "ci",
+    "pipeline",
+    "hyperfrontend",
+    "typescript",
+    "isomorphic"
+  ],
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/AndrewRedican"
+  }
+}
