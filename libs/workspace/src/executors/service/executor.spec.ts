@@ -2,7 +2,7 @@ import type { RollupBuildDescriptor } from '@hyperfrontend/builder/bundle/rollup
 import type { Mock } from '@hyperfrontend/testing'
 import type { ExecutorContext } from '../../runner/contract'
 import type { ServiceExecutorOptions } from './options'
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach } from 'node:test'
 import { dispatchRollupWorker, resolveDefaultRollupWorkerPath } from '@hyperfrontend/builder/bundle/rollup'
@@ -204,6 +204,44 @@ describe('serviceExecutor', () => {
     expect(mockCopy.mock.calls).toEqual([
       [[{ from: workspace.resolve('apps/hello/src'), files: ['assets/notice.txt'] }], workspace.resolve('dist/apps/hello'), {}],
     ])
+  })
+
+  it('seals the settings the config option names', async () => {
+    workspace.write('configs/hello.ts', "export default { immutable: { greeting: 'Hi' } }\n")
+    await run({ config: 'configs/hello.ts' })
+    expect(workspace.readJson('dist/apps/hello/service.manifest.json')).toEqual({
+      schema: 1,
+      immutable: { digest: DIGEST, value: { greeting: 'Hi' } },
+    })
+  })
+
+  it("starts the worker with the redirect of the project's settings while it bundles, and removes the redirect after", async () => {
+    workspace.write('configs/hello.ts', "export default { immutable: { greeting: 'Hi' } }\n")
+    let during: { argv: readonly string[]; present: boolean } | undefined
+    mockDispatch.mockImplementation((descriptor: RollupBuildDescriptor, options: { execArgv: readonly string[] }) => {
+      during = { argv: options.execArgv, present: existsSync(options.execArgv[1] ?? '') }
+      writeFileSync(join(descriptor.outputDir, 'main.cjs'), `${descriptor.bin?.banner}\nconst stamp = Symbol.for('RUNNER-KEY')\n`)
+      return promiseResolve({})
+    })
+    await run({ config: 'configs/hello.ts' })
+    expect({ during, after: existsSync(during?.argv[1] ?? '') }).toEqual({
+      during: { argv: ['--require', expect.stringMatching(/redirect\.cjs$/)], present: true },
+      after: false,
+    })
+  })
+
+  it("starts the worker with no argument of its own for the project's settings", async () => {
+    await run()
+    expect(mockDispatch.mock.calls[0]?.[1]).toEqual({ workerPath: '/builder/worker/index.cjs', execArgv: [], label: 'service:hello' })
+  })
+
+  it('fails on settings the config option names that are missing, before anything is written', async () => {
+    await run({ config: 'configs/missing.ts' })
+    expect({ output: output(), calls, logged: mockError.mock.calls }).toEqual({
+      output: null,
+      calls: [],
+      logged: [['hello cannot be built:\n  - configs/missing.ts is missing: the "config" option names it.']],
+    })
   })
 
   it('seals an empty section when the configuration states none', async () => {

@@ -3,7 +3,7 @@ import { rmSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
-import { optionProblems, requiredFiles, servicePlan, workspacePath } from './options-check'
+import { optionProblems, projectConfigFile, requiredFiles, servicePlan, workspacePath } from './options-check'
 
 const OUTPUT_PLACE = '"outputPath" must name a directory inside the workspace and outside the project.'
 const ASSET_GLOB = (index: number): string =>
@@ -67,13 +67,27 @@ describe('workspacePath', () => {
   })
 })
 
+describe('projectConfigFile', () => {
+  it("names the settings file in the project's directory", () => {
+    expect(projectConfigFile(join(workspace.path, 'apps', 'hello'))).toBe(join(workspace.path, 'apps', 'hello', 'service.config.ts'))
+  })
+})
+
 describe('optionProblems', () => {
   it('finds no problem in options that set nothing', () => {
     expect(problems({})).toEqual([])
   })
 
   it('finds no problem in options that set every member', () => {
-    expect(problems({ outputPath: 'dist/out', tsConfig: 'apps/hello/tsconfig.json', assets: ['assets/**'], verbose: true })).toEqual([])
+    expect(
+      problems({
+        outputPath: 'dist/out',
+        tsConfig: 'apps/hello/tsconfig.json',
+        config: 'configs/hello.ts',
+        assets: ['assets/**'],
+        verbose: true,
+      })
+    ).toEqual([])
   })
 
   it.each([
@@ -114,6 +128,27 @@ describe('optionProblems', () => {
     expect(problems({ tsConfig: '' })).toEqual(['"tsConfig" must be a non-empty string.'])
   })
 
+  it.each([
+    ['an empty text', ''],
+    ['a number', 3],
+  ])('refuses settings named by %s', (_, config) => {
+    expect(problems({ config })).toEqual(['"config" must be a non-empty string.'])
+  })
+
+  it('refuses settings above the workspace', () => {
+    expect(problems({ config: '../hello.config.ts' })).toEqual(['"config" must name a file inside the workspace.'])
+  })
+
+  it('refuses settings named by an absolute path outside the workspace', () => {
+    expect(problems({ config: join(workspace.path, '..', 'hello.config.ts') })).toEqual(['"config" must name a file inside the workspace.'])
+  })
+
+  it('refuses settings that leave the workspace through a link', () => {
+    // why: a junction links a directory on Windows without the symlink privilege, and the type is ignored elsewhere
+    symlinkSync(join(workspace.path, '..'), workspace.resolve('outside'), 'junction')
+    expect(problems({ config: 'outside/hello.config.ts' })).toEqual(['"config" must name a file inside the workspace.'])
+  })
+
   it('refuses assets that are not an array', () => {
     expect(problems({ assets: 'assets/**' })).toEqual(['"assets" must be an array.'])
   })
@@ -135,8 +170,8 @@ describe('optionProblems', () => {
 
   it('names every unknown member once, in code-unit order', () => {
     expect(problems({ sourcemap: true, external: [] })).toEqual([
-      'the options have an unknown member "external": the service executor takes outputPath, tsConfig, assets and verbose.',
-      'the options have an unknown member "sourcemap": the service executor takes outputPath, tsConfig, assets and verbose.',
+      'the options have an unknown member "external": the service executor takes outputPath, tsConfig, config, assets and verbose.',
+      'the options have an unknown member "sourcemap": the service executor takes outputPath, tsConfig, config, assets and verbose.',
     ])
   })
 
@@ -164,9 +199,15 @@ describe('servicePlan', () => {
   })
 
   it('plans the paths the options state', () => {
-    expect(servicePlan({ outputPath: 'dist/out', tsConfig: 'tsconfig.service.json', assets: ['assets/**'] }, context())).toEqual(
+    expect(
+      servicePlan(
+        { outputPath: 'dist/out', tsConfig: 'tsconfig.service.json', config: 'configs/hello.ts', assets: ['assets/**'] },
+        context()
+      )
+    ).toEqual(
       expect.objectContaining({
         tsConfigPath: join(workspace.path, 'tsconfig.service.json'),
+        configFile: join(workspace.path, 'configs/hello.ts'),
         outputPath: join(workspace.path, 'dist/out'),
         assets: ['assets/**'],
       })
@@ -179,7 +220,7 @@ describe('servicePlan', () => {
         'Invalid options of hello:build:',
         '  - "outputPath" must be a non-empty string.',
         `  - ${ASSET_GLOB(1)}`,
-        '  - the options have an unknown member "sourcemap": the service executor takes outputPath, tsConfig, assets and verbose.',
+        '  - the options have an unknown member "sourcemap": the service executor takes outputPath, tsConfig, config, assets and verbose.',
       ].join('\n')
     )
   })
@@ -202,6 +243,18 @@ describe('requiredFiles', () => {
   ])('refuses a service without %s', (_, file, line) => {
     rmSync(join(workspace.path, file))
     expect(thrown(() => requiredFiles(servicePlan({}, context())))).toBe(`hello cannot be built:\n  - ${line}`)
+  })
+
+  it('refuses settings the config option names that are missing', () => {
+    expect(thrown(() => requiredFiles(servicePlan({ config: 'configs/hello.ts' }, context())))).toBe(
+      'hello cannot be built:\n  - configs/hello.ts is missing: the "config" option names it.'
+    )
+  })
+
+  it('builds with the settings the config option names, the project having none of its own', () => {
+    workspace.write('configs/hello.ts', 'export default {}\n')
+    rmSync(join(workspace.path, 'apps/hello/service.config.ts'))
+    expect(requiredFiles(servicePlan({ config: 'configs/hello.ts' }, context()))).toEqual({ name: '@fixture/hello', version: '0.0.0' })
   })
 
   it('lists every missing file in one error', () => {
