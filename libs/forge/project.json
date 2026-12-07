@@ -1,6 +1,6 @@
 {
   "name": "lib-forge",
-  "description": "One interface to Git hosts: the addresses they serve and a contract for each thing they do, so tooling depends on no single provider.",
+  "description": "Host your own Git repositories, control who has access, and mirror them to GitHub or any other host.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "library",
   "tags": ["type:util", "scope:public"],

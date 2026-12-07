@@ -39,7 +39,7 @@
   </a>
 </p>
 
-One interface to Git hosts: the addresses they serve and a contract for each thing they do, so tooling depends on no single provider.
+Host your own Git repositories, control who has access, and mirror them to GitHub or any other host.
 
 • 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/forge/)
 
@@ -47,7 +47,7 @@ One interface to Git hosts: the addresses they serve and a contract for each thi
 
 ## What is @hyperfrontend/forge?
 
-[`@hyperfrontend/forge`](https://www.hyperfrontend.dev/docs/libraries/forge/) lets a tool work with whichever Git host a repository lives on, be it GitHub, GitLab, Bitbucket, Azure DevOps, Codeberg or a server you run yourself, without the tool's code naming any of them.
+[`@hyperfrontend/forge`](https://www.hyperfrontend.dev/docs/libraries/forge/) is becoming a Git host of your own: one that holds your repositories, decides who may read and push them, and keeps a mirror on GitHub or any other host. It starts with what such a host and every tool around it have to agree on, so a tool works with whichever host a repository lives on, be it GitHub, GitLab, Bitbucket, Azure DevOps, Codeberg or a server you run yourself, without its code naming any of them.
 
 Today it does one job in full: links. Give it a Git remote and it tells you which repository that is, then writes the correct link to a commit, a comparison of two versions, a file at a line, an issue or a pull request, in the form that host uses.
 
