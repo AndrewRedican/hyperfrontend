@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.12.0](https://github.com/AndrewRedican/hyperfrontend/compare/a4177536ceb498d803d2dd3039ee691ed342cdea...37bcaa7c1655106988e5317ef6cd43f86afd2c8a) - 2026-12-07
+
+### Features
+
+- accept declared hosts when inferring a repository
+- build host addresses on the forge model
+
+### Bug Fixes
+
+- end generated upper bounds on the lowest prerelease
+
+### Dependency Updates
+
+- **lib-forge:** add a client of the run-state service
+- **lib-forge:** add host contracts and a model of host addresses
+
 ## [0.11.0](https://github.com/AndrewRedican/hyperfrontend/compare/92d4d378897da6165a87f5ae6334a0e60e9bc229...10275f0f99c6dd64b9f56158790585b2b5627863) - 2026-11-21
 
 ### Features

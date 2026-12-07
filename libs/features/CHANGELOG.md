@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.14.3](https://github.com/AndrewRedican/hyperfrontend/compare/1de61db98e4fb143d671656221295fc1a281fde0...37bcaa7c1655106988e5317ef6cd43f86afd2c8a) - 2026-12-07
+
+### Breaking Changes
+
+- **BREAKING** **lib-server:** bound long requests per route and a silent body or stream
+
+### Dependency Updates
+
+- **lib-versioning:** end generated upper bounds on the lowest prerelease
+- **BREAKING** **lib-server:** bound long requests per route and a silent body or stream
+- **lib-versioning:** accept declared hosts when inferring a repository
+- **lib-forge:** add a client of the run-state service
+- **lib-versioning:** build host addresses on the forge model
+- **lib-forge:** add host contracts and a model of host addresses
+
 ## [0.14.2](https://github.com/AndrewRedican/hyperfrontend/compare/ca32edfc57223a23d14efecdc9170a9b584606f7...573c883bbc8b1c86580e5820eb8a9655745bef5b) - 2026-12-06
 
 ### Breaking Changes
