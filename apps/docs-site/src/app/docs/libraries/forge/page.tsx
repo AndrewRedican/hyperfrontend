@@ -13,7 +13,7 @@ export default function ForgePage() {
       packageName="@hyperfrontend/forge"
       slug="forge"
       category="supporting"
-      fallbackDescription="One interface to Git hosts: the addresses they serve and a contract for each thing they do, so tooling depends on no single provider."
+      fallbackDescription="Host your own Git repositories, control who has access, and mirror them to GitHub or any other host."
     />
   )
 }
