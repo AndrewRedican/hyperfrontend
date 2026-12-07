@@ -75,11 +75,15 @@ describe('bundling a service through the builder worker', () => {
   let named: unknown
   let own: unknown
 
-  before(async () => {
-    workspace = createTempDir({ prefix: 'service-settings-bundle-', tree: TREE })
-    named = await bundledSettings(planOf(workspace.path, 'configs/hello.ts', 'dist/named'))
-    own = await bundledSettings(planOf(workspace.path, 'apps/hello/service.config.ts', 'dist/own'))
-  })
+  // why: two real bundles through the builder worker took 22 s on a Linux runner and past 30 s on a Windows one, so the hook gets a bound of its own above the per-test default
+  before(
+    async () => {
+      workspace = createTempDir({ prefix: 'service-settings-bundle-', tree: TREE })
+      named = await bundledSettings(planOf(workspace.path, 'configs/hello.ts', 'dist/named'))
+      own = await bundledSettings(planOf(workspace.path, 'apps/hello/service.config.ts', 'dist/own'))
+    },
+    { timeout: 120_000 }
+  )
 
   after(() => workspace?.remove())
 
