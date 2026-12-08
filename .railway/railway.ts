@@ -1,4 +1,4 @@
-import { defineRailway, github, project, service, volume } from 'railway/iac'
+import { defineRailway, github, preserve, project, service, volume } from 'railway/iac'
 
 export default defineRailway(() => {
   // why: the pipeline's provision task applies this file to production before any deploy of a main run (tools/pipeline/scripts/railway-provision.mjs); a destructive change is left to an apply by hand
@@ -188,6 +188,8 @@ export default defineRailway(() => {
       STATISTICS_ALLOWED_ORIGINS: 'https://www.hyperfrontend.dev',
       // why: the edge hands the service an X-Forwarded-For of exactly the client and the edge's own address, so reads are counted by the client only two hops back
       STATISTICS_TRUSTED_PROXY_HOPS: '2',
+      // why: the token is set in the dashboard and never written here, and a variable this file does not name would be planned for removal, which the provision step refuses
+      STATISTICS_REPOSITORY_TOKEN: preserve(),
     },
     volumeMounts: { '/data': statisticsData },
     // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
