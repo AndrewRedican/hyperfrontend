@@ -1,9 +1,12 @@
+import type { StatisticsStores } from '../statistics'
 import type { FakeNpm } from './fake-npm'
 import { EventEmitter } from 'node:events'
 import { dateParse } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { assign } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { promiseResolve } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { runService } from '@hyperfrontend/server'
+import { memoryMetadataStore } from '@hyperfrontend/server/store'
 import { waitUntil } from '@hyperfrontend/testing'
 import { defineStatistics } from '../statistics'
 
@@ -16,6 +19,24 @@ export interface RunOptions {
   env?: Record<string, string | undefined>
   /** The clock the service reads; a fixed instant when omitted */
   now?: () => number
+  /** The stores the service runs on; fresh memory stores when omitted, so a spec that hands the same ones to two runs reads back what the first wrote */
+  stores?: StatisticsStores
+}
+
+/**
+ * Fresh memory stores, as a volume that holds nothing yet.
+ *
+ * @returns The stores, whose close does nothing so that a later run may reopen them.
+ *
+ * @example Two runs on one volume
+ * ```typescript
+ * const stores = memoryStores()
+ * await whileRunning(npm, { stores }, collectOnce)
+ * await whileRunning(npm, { stores }, readBack)
+ * ```
+ */
+export function memoryStores(): StatisticsStores {
+  return { metadata: memoryMetadataStore(), close: () => promiseResolve() }
 }
 
 /** A statistics service running against a fake npm, with a stand-in for its process. */
@@ -78,6 +99,7 @@ function launch(npm: FakeNpm, options: RunOptions): Launched {
       PORT: '0',
       HOST: '127.0.0.1',
       STATISTICS_ALLOWED_ORIGINS: SITE,
+      STATISTICS_DATA_DIR: '/nowhere',
       STATISTICS_COLLECT_EVERY: '20ms',
       STATISTICS_REQUEST_GAP: '0ms',
       STATISTICS_LOG_LEVEL: 'info',
@@ -88,7 +110,12 @@ function launch(npm: FakeNpm, options: RunOptions): Launched {
     stderr: errorOutput,
     exit: () => undefined,
   })
-  const service = defineStatistics({ fetch: npm.fetch, now: options.now ?? (() => dateParse('2026-09-12T12:00:00.000Z')) })
+  const stores = options.stores ?? memoryStores()
+  const service = defineStatistics({
+    fetch: npm.fetch,
+    now: options.now ?? (() => dateParse('2026-09-12T12:00:00.000Z')),
+    openStores: () => stores,
+  })
   // why: a null build says the service runs from its sources, so no release is looked for beside the spec
   return { exitCode: runService(service, { process: fake, build: null }), written, standardError, emit: (signal) => fake.emit(signal) }
 }

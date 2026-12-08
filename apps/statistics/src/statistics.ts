@@ -1,14 +1,19 @@
-import type { Schedule, ServiceDefinition } from '@hyperfrontend/server'
+import type { RunContext, ServiceDefinition } from '@hyperfrontend/server'
+import type { MetadataStore } from '@hyperfrontend/server/store'
 import type { History } from './collector/collect'
+import type { environmentShape } from './environment'
+import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { cors, defineService, health, readiness, route, router, startSchedule, startService } from '@hyperfrontend/server'
-import { asDuration, asList, asOrigin, asPort, asText, defineEnvironment, optional, required } from '@hyperfrontend/server/environment'
 import { sleep } from '@hyperfrontend/time-utils'
 import config from '../service.config'
 import { createNpmClient } from './collector/client'
 import { collect } from './collector/collect'
-import { MIN_REQUEST_GAP_MS, NpmStatsError } from './collector/model'
+import { NpmStatsError } from './collector/model'
 import { answerDownloads } from './downloads'
-import { asLogLevel, worthALine } from './log-level'
+import { environment } from './environment'
+import { worthALine } from './log-level'
+import { TENANT } from './state/documents'
+import { bounded, readHistory, storeHistory } from './state/history'
 
 /** Time one request to npm may take before it is given up as unanswered, in milliseconds. */
 const REQUEST_TIMEOUT_MS = 30_000
@@ -22,39 +27,26 @@ export interface TransportInit {
   signal: AbortSignal
 }
 
+/** The stores the service keeps what it collects in, and how they are closed. */
+export interface StatisticsStores {
+  /** Every document the service holds. */
+  readonly metadata: MetadataStore
+  /** Closes the stores, after the listener and the schedules have closed. */
+  close(): Promise<void>
+}
+
 /** What the service takes from the process it runs in, so a spec can stand in for each. */
 export interface StatisticsDeps {
   /** The transport requests to npm go through */
   fetch: (url: string, init: TransportInit) => Promise<Response>
   /** The current time in milliseconds since the epoch, as the collector reads it */
   now: () => number
+  /** Opens the stores in the directory the environment names, handed the runner's report function for what they report themselves */
+  openStores: (directory: string, report: RunContext['report']) => StatisticsStores
 }
 
-/** The variables the service reads, by group. */
-const shape = {
-  http: {
-    // why: port 0 is allowed so that a spec can let the operating system pick a free port
-    PORT: optional(asPort({ allowZero: true }), 8080),
-    HOST: optional(asText(), '0.0.0.0'),
-  },
-  site: {
-    STATISTICS_ALLOWED_ORIGINS: required(asList(asOrigin())),
-  },
-  collector: {
-    // why: npm counts a day once, some hours after the UTC midnight that ends it, so an hourly probe of one request finds the new day within the hour it appears
-    // why: the bounds are those of the schedule's interval, 1 millisecond to 366 days, so an interval the schedule would refuse is refused with the environment
-    STATISTICS_COLLECT_EVERY: optional(asDuration({ minMs: 1, maxMs: 31_622_400_000 }), 3_600_000),
-    // why: the gap is a courtesy of seconds inside a collection that is given thirty minutes, so one past an hour is a slip of the unit, refused with the environment
-    STATISTICS_REQUEST_GAP: optional(asDuration({ maxMs: 3_600_000 }), MIN_REQUEST_GAP_MS),
-  },
-  log: {
-    // why: at `log` a collection that brought something new and one that failed are written, and the hourly turn that found nothing new, an `info` line, is not
-    STATISTICS_LOG_LEVEL: optional(asLogLevel(), 'log'),
-  },
-}
-
-/** The environment the service reads: where it listens, which sites may read it from a browser, and how it paces itself against npm. */
-export const environment = defineEnvironment(shape)
+// note: the id the readiness probe asks the store for: a name of the service's own, which holds nothing
+const READY_PROBE = 'ready'
 
 /**
  * What a failed collection is called in its line.
@@ -67,43 +59,50 @@ function failureKind(error: unknown): string {
 }
 
 /**
- * Define the statistics service: the history of npm downloads of the tracked packages, collected on a schedule and served to the site.
+ * Define the statistics service: the history of npm downloads of the tracked packages, collected on a schedule, kept on a volume and served to the site.
  *
- * The service listens at once and collects in the background, so the
- * platform's health probe is answered from the first moment while the
- * readiness probe and the history route wait for the first collection. A
- * collection is a turn of the kernel's schedule: one runs at a time, on the
- * interval the environment sets, and is given thirty minutes. Each is reported
- * as the turn's event, with what it found as the event's fields, and the
- * level the environment sets decides which of them are written. A failed one
- * leaves the held history as it was; the next turn tries again. Asked to
- * stop, the service ends its schedule, lets the collection in flight unwind,
- * and only then closes its listener.
+ * The service opens its stores and reads every document they hold into
+ * memory before it listens, so it is ready as soon as it answers and asks
+ * nothing outside to become so; the history route waits only where the store
+ * held no history and the first collection has not finished. A collection is
+ * a turn of the kernel's schedule: one runs at a time, on the interval the
+ * environment sets, and is given thirty minutes. Each is reported as the
+ * turn's event, with what it found as the event's fields, and the level the
+ * environment sets decides which of them are written. A collection that
+ * changed a package's history writes that package's document before the
+ * service holds the change; a failed one leaves the held history as it was,
+ * and the next turn tries again. Asked to stop, the service ends its
+ * schedule, lets the collection in flight unwind, closes its listener, and
+ * only then closes its stores.
  *
  * @param deps - See {@link StatisticsDeps}
  * @returns The service as the runner runs it
  *
  * @example
  * ```typescript
- * void runService(defineStatistics({ fetch: (url, init) => fetch(url, init), now: dateNow }))
+ * void runService(defineStatistics({ fetch: (url, init) => fetch(url, init), now: dateNow, openStores }))
  * ```
  */
-export function defineStatistics(deps: StatisticsDeps): ServiceDefinition<typeof shape> {
+export function defineStatistics(deps: StatisticsDeps): ServiceDefinition<typeof environmentShape> {
   return defineService({
     environment,
     // why: a built service refuses to boot unless the section it runs with is the one it was built with, so the section of the configuration is handed over whole
     immutable: config.immutable,
     start: async (values, context) => {
-      let held: History | null = null
-      // why: the listener starts first, so its readiness check is written before the schedule it reads exists
-      let collecting: Schedule | null = null
+      const stores = deps.openStores(values.data.STATISTICS_DATA_DIR, context.report)
+      const { metadata } = stores
+      const stored = createMap<string, string>()
+      let held: History | null = await readHistory(metadata, config.immutable.packages, stored).catch(async (error: unknown) => {
+        await stores.close()
+        throw error
+      })
       const handle = await startService(
         {
           port: values.http.PORT,
           host: values.http.HOST,
           steps: [
             health(),
-            readiness({ checks: { collected: () => collecting !== null && collecting.completed() } }),
+            readiness({ checks: { store: async () => (await metadata.get(TENANT, 'service', READY_PROBE)) === null } }),
             cors({ origins: values.site.STATISTICS_ALLOWED_ORIGINS }),
             router({
               downloads: route('GET', '/v1/downloads', (request) => answerDownloads(held, request.query.get('since'))),
@@ -111,7 +110,10 @@ export function defineStatistics(deps: StatisticsDeps): ServiceDefinition<typeof
           ],
         },
         { report: context.report }
-      )
+      ).catch(async (error: unknown) => {
+        await stores.close()
+        throw error
+      })
       const schedule = startSchedule(
         {
           name: 'collect',
@@ -129,7 +131,10 @@ export function defineStatistics(deps: StatisticsDeps): ServiceDefinition<typeof
             signal.addEventListener('abort', countRequests, { once: true })
             try {
               const collection = await collect({ packages: config.immutable.packages, client, now: deps.now(), held })
-              held = collection.history
+              const kept = bounded(collection.history)
+              // why: the documents are written before the change is held, so a write that fails leaves both as they were and the next turn collects again
+              await storeHistory(metadata, kept, stored)
+              held = kept
               annotate('result', collection.outcome)
               annotate('frontier', held.frontier)
               annotate('packages', held.packages.size)
@@ -151,12 +156,12 @@ export function defineStatistics(deps: StatisticsDeps): ServiceDefinition<typeof
           },
         }
       )
-      collecting = schedule
       return {
         port: handle.port,
         close: async (): Promise<void> => {
           await schedule.close()
           await handle.close()
+          await stores.close()
         },
       }
     },

@@ -2,10 +2,11 @@ import type { RunningStatistics } from './__test-utils__/run-statistics'
 import type { DownloadsAnswer } from './downloads'
 import { after, before } from 'node:test'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
+import { promiseReject, promiseResolve } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { describe, expect, it, waitUntil } from '@hyperfrontend/testing'
 import config from '../service.config'
 import { createFakeNpm } from './__test-utils__/fake-npm'
-import { refuseStatistics, runStatistics, SITE, whileRunning } from './__test-utils__/run-statistics'
+import { memoryStores, refuseStatistics, runStatistics, SITE, whileRunning } from './__test-utils__/run-statistics'
 
 /** How many packages the service is built to track. */
 const TRACKED = config.immutable.packages.length
@@ -188,8 +189,8 @@ describe('service-statistics, before its first collection has finished', () => {
     expect({ status: response.status, retryAfter: response.headers.get('retry-after') }).toEqual({ status: 503, retryAfter: '30' })
   })
 
-  it('answers the readiness probe as not ready', async () => {
-    expect((await fetch(new URL('/readyz', running.origin))).status).toBe(503)
+  it('answers the readiness probe as ready, since its store is open and read', async () => {
+    expect((await fetch(new URL('/readyz', running.origin))).status).toBe(200)
   })
 
   it('answers the health probe all the same', async () => {
@@ -204,6 +205,59 @@ describe('service-statistics, before its first collection has finished', () => {
     expect(running.lines.map(timeless)).toEqual([
       expect.stringMatching(/^turn schedule=collect outcome=stopped ms=N failures=0 requests=\d+\n$/),
     ])
+  })
+})
+
+describe('service-statistics, on a volume that holds what an earlier run collected', () => {
+  it('answers the history it read at boot before it has collected anything', async () => {
+    const stores = memoryStores()
+    const npm = createFakeNpm('2026-09-11')
+    await whileRunning(npm, { stores }, (running) => lineOf(running, COLLECTED))
+    npm.mode = 'silent'
+    const answer = await whileRunning(npm, { stores }, async (running) => {
+      const response = await fetch(new URL('/v1/downloads', running.origin))
+      return ((await response.json()) as DownloadsAnswer).frontier
+    })
+    expect(answer).toBe('2026-09-11')
+  })
+
+  it('finds on its first turn that npm has counted no new day, with one request', async () => {
+    const stores = memoryStores()
+    const npm = createFakeNpm('2026-09-11')
+    await whileRunning(npm, { stores }, (running) => lineOf(running, COLLECTED))
+    expect(await whileRunning(npm, { stores }, (running) => lineOf(running, UNCHANGED))).toBe(
+      `${UNCHANGED} frontier=2026-09-11 packages=${TRACKED} pending=0 requests=1\n`
+    )
+  })
+})
+
+describe('service-statistics, on a store that fails', () => {
+  it('exits with code 1 when the store cannot be read at boot', async () => {
+    const stores = memoryStores()
+    const failing = {
+      ...stores,
+      metadata: { ...stores.metadata, list: () => promiseReject(createError('the volume is gone')) as Promise<never> },
+    }
+    const refused = await refuseStatistics(createFakeNpm('2026-09-11'), { stores: failing })
+    expect(refused.exitCode).toBe(1)
+  })
+
+  it('exits with code 1 when it cannot listen, having closed its store', async () => {
+    let closed = 0
+    const stores = { ...memoryStores(), close: () => promiseResolve(void (closed += 1)) }
+    const npm = createFakeNpm('2026-09-11')
+    const exitCode = await whileRunning(npm, {}, async (running) => {
+      const refused = await refuseStatistics(npm, { stores, env: { PORT: new URL(running.origin).port } })
+      return refused.exitCode
+    })
+    expect({ exitCode, closed }).toEqual({ exitCode: 1, closed: 1 })
+  })
+
+  it('writes a collection whose documents it could not write as a failed turn of kind fault', async () => {
+    const stores = memoryStores()
+    const losing = { ...stores, metadata: { ...stores.metadata, put: () => promiseResolve(null) } }
+    const line = await whileRunning(createFakeNpm('2026-09-11'), { stores: losing }, (running) => lineOf(running, FAILED))
+    expect(line).toContain('outcome=failed ms=N failures=1 kind=fault')
   })
 })
 
@@ -222,6 +276,16 @@ describe('service-statistics, allowed to more than one site', () => {
 })
 
 describe('service-statistics, started with an environment it cannot run in', () => {
+  it('names the data directory it is missing', async () => {
+    const refused = await refuseStatistics(createFakeNpm('2026-09-11'), { env: { STATISTICS_DATA_DIR: undefined } })
+    expect(refused.output).toContain('STATISTICS_DATA_DIR (data) is missing; expected the absolute path of a directory')
+  })
+
+  it('refuses a data directory that is no absolute path', async () => {
+    const refused = await refuseStatistics(createFakeNpm('2026-09-11'), { env: { STATISTICS_DATA_DIR: 'data' } })
+    expect(refused.exitCode).toBe(78)
+  })
+
   it('exits with code 78 when no site is allowed to read it', async () => {
     const refused = await refuseStatistics(createFakeNpm('2026-09-11'), { env: { STATISTICS_ALLOWED_ORIGINS: undefined } })
     expect(refused.exitCode).toBe(78)
