@@ -600,7 +600,9 @@ jobs:
 
             for tag in "${TAGS[@]}"; do
               echo "Dispatching ${workflow} for tag ${tag}"
+              # why: the job checks nothing out, and gh reads the repository from a checkout unless it is named
               gh workflow run "${workflow}" \
+                --repo "$GITHUB_REPOSITORY" \
                 --ref main \
                 -f release-tag="${tag}"
             done
