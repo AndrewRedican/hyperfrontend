@@ -100,7 +100,7 @@ export function failureLine(reason: 'bound-exceeded' | 'analyser-error' | 'trans
  * @returns What npm says of it, or null where npm does not know it in time.
  */
 async function npmVersion(options: SizeTaskOptions, deps: SizeTaskDeps): Promise<NpmVersion | null> {
-  const address = `${options.registry}/${options.name.replace('/', '%2f')}/${options.version}`
+  const address = `${options.registry}/${options.name.replaceAll('/', '%2f')}/${options.version}`
   let answer = await deps.fetch(address)
   for (let waited = 0; answer.status === 404 && options.afterPublish && waited < PUBLISH_PATIENCE_MS; waited += ASK_EVERY_MS) {
     await deps.sleep(ASK_EVERY_MS)
