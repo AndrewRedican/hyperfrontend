@@ -3,6 +3,7 @@ import { CodeBlock } from '@/components/code-block'
 import { DocsContentWrapper } from '@/components/docs-content-wrapper'
 import { H1, H2, H3 } from '@/components/heading-with-anchor'
 import { getPageMetadata } from '@/lib/metadata'
+import { filePage } from '@/lib/repository'
 import Link from 'next/link'
 
 export const metadata = getPageMetadata({
@@ -389,10 +390,7 @@ export default function SecurityModelPage() {
         </div>
         <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">
           Found a vulnerability? Report it privately; see the{' '}
-          <a
-            href="https://github.com/AndrewRedican/hyperfrontend/blob/main/SECURITY.md"
-            className="text-primary-600 hover:underline dark:text-primary-400"
-          >
+          <a href={filePage('SECURITY.md')} className="text-primary-600 hover:underline dark:text-primary-400">
             security policy
           </a>{' '}
           for the disclosure process and response timeline.

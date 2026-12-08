@@ -3,6 +3,7 @@ import { CodeBlock } from '@/components/code-block'
 import { CyclingCodeBlock } from '@/components/cycling-code-block'
 import { StepMarker } from '@/components/step-marker'
 import { getPageMetadata } from '@/lib/metadata'
+import { ADDRESSES, filePage, forkClone } from '@/lib/repository'
 import { SUPPORT_ROUTE } from '@/lib/support'
 import Link from 'next/link'
 
@@ -39,7 +40,7 @@ export default function ContributingPage() {
       {/* Quick Links */}
       <div className="mt-8 grid gap-4 sm:grid-cols-2">
         <a
-          href="https://github.com/AndrewRedican/hyperfrontend"
+          href={ADDRESSES.repository.base}
           target="_blank"
           rel="noopener noreferrer"
           className="group flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-4 transition-colors hover:border-primary-300 hover:bg-primary-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-primary-700 dark:hover:bg-primary-950/30"
@@ -53,7 +54,7 @@ export default function ContributingPage() {
           </div>
         </a>
         <a
-          href="https://github.com/AndrewRedican/hyperfrontend/blob/main/CONTRIBUTING.md"
+          href={filePage('CONTRIBUTING.md')}
           target="_blank"
           rel="noopener noreferrer"
           className="group flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-4 transition-colors hover:border-primary-300 hover:bg-primary-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-primary-700 dark:hover:bg-primary-950/30"
@@ -79,7 +80,7 @@ export default function ContributingPage() {
               <strong className="text-slate-900 dark:text-white">Fork the repository</strong>
               <p className="mt-1">
                 Create your own fork of{' '}
-                <a href="https://github.com/AndrewRedican/hyperfrontend" className="text-primary-600 hover:underline dark:text-primary-400">
+                <a href={ADDRESSES.repository.base} className="text-primary-600 hover:underline dark:text-primary-400">
                   hyperfrontend
                 </a>{' '}
                 on GitHub.
@@ -90,7 +91,7 @@ export default function ContributingPage() {
             <StepMarker number={2} />
             <div className="min-w-0 flex-1">
               <strong className="text-slate-900 dark:text-white">Clone and install</strong>
-              <CodeBlock code={'git clone https://github.com/YOUR_USERNAME/hyperfrontend.git\ncd hyperfrontend\nnpm install'} />
+              <CodeBlock code={`git clone ${forkClone('YOUR_USERNAME')}\ncd hyperfrontend\nnpm install`} />
             </div>
           </li>
           <li className="flex items-baseline gap-3">
@@ -181,12 +182,7 @@ export default function ContributingPage() {
         <h2 className="text-lg font-bold text-amber-900 dark:text-amber-200">Contributor License Agreement</h2>
         <p className="mt-2 text-sm text-amber-800 dark:text-amber-300">
           By contributing to HyperFrontend, you agree to our{' '}
-          <a
-            href="https://github.com/AndrewRedican/hyperfrontend/blob/main/CLA.md"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-medium underline"
-          >
+          <a href={filePage('CLA.md')} target="_blank" rel="noopener noreferrer" className="font-medium underline">
             Contributor License Agreement
           </a>
           . This ensures we can continue to distribute the project under its license.

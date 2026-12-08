@@ -1,3 +1,5 @@
+import { directoryPage, filePage } from './repository'
+
 /** Where the feature's origin sits relative to the docs-site host. */
 export type DemoBoundary = 'same-origin' | 'cross-origin-same-site' | 'cross-site'
 
@@ -5,7 +7,7 @@ export type DemoBoundary = 'same-origin' | 'cross-origin-same-site' | 'cross-sit
 export interface DemoSourceLink {
   /** Short label naming what the link shows. */
   label: string
-  /** Absolute GitHub URL of the file or directory. */
+  /** Absolute address of the file or directory on the repository's host. */
   href: string
 }
 
@@ -32,9 +34,6 @@ export interface DemoManifestEntry {
   /** High-value source locations for the demo's host and hostee implementations. */
   sourceLinks?: readonly DemoSourceLink[]
 }
-
-/** Root of the repository every source link points into. */
-const REPO = 'https://github.com/AndrewRedican/hyperfrontend'
 
 /**
  * Resolves the clock feature's URL: the deployed origin by default, overridable
@@ -83,10 +82,10 @@ export const DEMO_MANIFEST: readonly DemoManifestEntry[] = [
     featureUrl: clockFeatureUrl(),
     stack: 'Vue 3 feature · React host',
     sourceLinks: [
-      { label: 'Feature app (Vue)', href: `${REPO}/tree/main/apps/demos/clock` },
-      { label: 'Contract', href: `${REPO}/blob/main/apps/demos/clock/clock.contract.ts` },
-      { label: 'Host embed (React)', href: `${REPO}/blob/main/apps/docs-site/src/components/demos/demo-embed.tsx` },
-      { label: 'Host console', href: `${REPO}/blob/main/apps/docs-site/src/components/demos/demo-host-console.tsx` },
+      { label: 'Feature app (Vue)', href: directoryPage('apps/demos/clock') },
+      { label: 'Contract', href: filePage('apps/demos/clock/clock.contract.ts') },
+      { label: 'Host embed (React)', href: filePage('apps/docs-site/src/components/demos/demo-embed.tsx') },
+      { label: 'Host console', href: filePage('apps/docs-site/src/components/demos/demo-host-console.tsx') },
     ],
   },
   {
@@ -98,10 +97,10 @@ export const DEMO_MANIFEST: readonly DemoManifestEntry[] = [
     featureUrl: heartbeatFeatureUrl(),
     stack: 'React 19 feature · vanilla-TS host',
     sourceLinks: [
-      { label: 'Feature app (React)', href: `${REPO}/tree/main/apps/demos/heartbeat` },
-      { label: 'Contract', href: `${REPO}/blob/main/apps/demos/heartbeat/heartbeat.contract.ts` },
-      { label: 'Rhythm engine', href: `${REPO}/blob/main/apps/demos/heartbeat/src/rhythm/rhythm-engine.ts` },
-      { label: 'Host page (vanilla TS)', href: `${REPO}/blob/main/apps/demos/heartbeat/src/host/main.ts` },
+      { label: 'Feature app (React)', href: directoryPage('apps/demos/heartbeat') },
+      { label: 'Contract', href: filePage('apps/demos/heartbeat/heartbeat.contract.ts') },
+      { label: 'Rhythm engine', href: filePage('apps/demos/heartbeat/src/rhythm/rhythm-engine.ts') },
+      { label: 'Host page (vanilla TS)', href: filePage('apps/demos/heartbeat/src/host/main.ts') },
     ],
   },
   {
@@ -115,10 +114,10 @@ export const DEMO_MANIFEST: readonly DemoManifestEntry[] = [
     reopensOnExpand: true,
     stack: 'Eight feature apps · vanilla-TS pond host',
     sourceLinks: [
-      { label: 'Pond host (vanilla TS)', href: `${REPO}/tree/main/apps/demos/koi-pond/host` },
-      { label: 'Koi contract', href: `${REPO}/blob/main/apps/demos/koi-pond/lib/src/contract/koi-fish.contract.ts` },
-      { label: 'Shared koi model', href: `${REPO}/tree/main/apps/demos/koi-pond/lib` },
-      { label: 'The eight fish apps', href: `${REPO}/tree/main/apps/demos/koi-pond` },
+      { label: 'Pond host (vanilla TS)', href: directoryPage('apps/demos/koi-pond/host') },
+      { label: 'Koi contract', href: filePage('apps/demos/koi-pond/lib/src/contract/koi-fish.contract.ts') },
+      { label: 'Shared koi model', href: directoryPage('apps/demos/koi-pond/lib') },
+      { label: 'The eight fish apps', href: directoryPage('apps/demos/koi-pond') },
     ],
   },
   {

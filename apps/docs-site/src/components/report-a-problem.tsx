@@ -1,5 +1,4 @@
-import { REPO_URL } from '@/lib/site'
-import { createURLSearchParams } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
+import { newIssuePage } from '@/lib/repository'
 
 /** Props for {@link ReportAProblem}. */
 export interface ReportAProblemProps {
@@ -51,8 +50,7 @@ export function buildReportUrl({ subject, route, context = [] }: Pick<ReportAPro
     '**What did you expect instead?**',
     '',
   ].join('\n')
-  const params = createURLSearchParams({ title: `Docs: ${subject}`, body, labels: 'documentation' })
-  return `${REPO_URL}/issues/new?${params.toString()}`
+  return newIssuePage({ title: `Docs: ${subject}`, body, labels: ['documentation'] })
 }
 
 /**

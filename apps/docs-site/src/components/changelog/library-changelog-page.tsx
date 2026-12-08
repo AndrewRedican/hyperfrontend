@@ -14,7 +14,7 @@ import { changelogRouteFor, changelogTitleFor, getPackageChangelog } from '@/lib
 import { releaseAnchor } from '@/lib/changelog-view'
 import { documentSubject } from '@/lib/document-model'
 import { npmPackageUrl } from '@/lib/npm-url'
-import { REPO_URL } from '@/lib/site'
+import { filePage } from '@/lib/repository'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
@@ -66,7 +66,7 @@ export async function LibraryChangelogPage({ packageRoute, packageName }: Librar
         kind: 'changelog',
       }}
     >
-      <a href={`${REPO_URL}/blob/main/${changelog.sourcePath}`} target="_blank" rel="noopener noreferrer" className={ACTION_CLASSES}>
+      <a href={filePage(changelog.sourcePath)} target="_blank" rel="noopener noreferrer" className={ACTION_CLASSES}>
         <DestinationIcon id="github" className="h-4 w-4" />
         Open in GitHub
       </a>

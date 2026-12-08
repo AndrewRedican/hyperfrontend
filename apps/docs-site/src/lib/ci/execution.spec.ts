@@ -1,20 +1,8 @@
+import { fromLive, jobsAsChecks, outcomeOfConclusion, planCheckFor, workflowOf } from '@/host/github/live'
 import { describe, expect, it } from 'vitest'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { T0, checkRun, githubRun, sampleCheckRuns, samplePlan, sampleRecord } from './__test-utils__/fixtures'
-import {
-  allTasks,
-  branchOf,
-  conclusionOf,
-  countStates,
-  epochOf,
-  fromLive,
-  fromRecord,
-  jobsAsChecks,
-  outcomeOfConclusion,
-  planCheckFor,
-  spanOf,
-  workflowOf,
-} from './execution'
+import { allTasks, branchOf, conclusionOf, countStates, epochOf, fromRecord, spanOf } from './execution'
 
 describe('fromRecord', () => {
   it('identifies the run with its branch and the ci workflow', () => {

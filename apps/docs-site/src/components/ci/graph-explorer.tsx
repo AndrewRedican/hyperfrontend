@@ -3,7 +3,7 @@
 import type { CanvasEdge, CanvasGraph, GraphFilters, ResourceKind } from '@/lib/ci/graph-view'
 import type { EdgeKind, ExplorerDocument, ExplorerLink, ExplorerProject, Role } from '@/lib/ci/model'
 import type { Pending } from './placeholder'
-import { fetchJson } from '@/lib/ci/fetch'
+import { readGraph } from '@/host/github/graph'
 import {
   ALL_KINDS,
   ALL_ROLES,
@@ -17,7 +17,7 @@ import {
   targetResolver,
 } from '@/lib/ci/graph-view'
 import { formatWhen, shortSha } from '@/lib/ci/pipeline-view'
-import { RECORDS_URL, sourceUrl } from '@/lib/ci/sources'
+import { sourcePage } from '@/lib/repository'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
@@ -61,8 +61,8 @@ export function GraphExplorer() {
   useEffect(() => {
     const controller = new AbortController()
     setPending({ state: 'loading', detail: null })
-    fetchJson<ExplorerDocument>(`${RECORDS_URL}/graph/latest.json`, { signal: controller.signal })
-      .then(({ value }) => {
+    readGraph(controller.signal)
+      .then((value) => {
         if (value.schema !== 1) throw createError('the graph document has a schema this page does not read')
         setDocument(value)
         setPending(null)
@@ -485,7 +485,7 @@ function LinkList({ document, links }: LinkListProps) {
             {link.files.map((file) => (
               <li key={`${file.file}:${file.line ?? ''}`} className="font-mono text-xs">
                 <a
-                  href={sourceUrl(document.sha, file.file, file.line)}
+                  href={sourcePage(document.sha, file.file, file.line)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-primary-600 hover:underline dark:text-primary-400"

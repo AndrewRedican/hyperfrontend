@@ -16,7 +16,7 @@ import { generateGuides } from './generate-guides'
 import { generateMachineReadableDocs } from './generate-machine-readable'
 import { generateSearchIndex } from './generate-search-index'
 import { readPackageFacts } from './package-facts'
-import { REPO_BLOB_BASE } from './repo'
+import { SOURCE_LINK_TEMPLATE, repoDirectory, repoFile } from './repo'
 import { ruleCatalogue } from './rule-catalogue'
 
 logger.setLogLevel('log')
@@ -355,10 +355,10 @@ function transformLinkUrl(url: string, sourceContext: 'root' | 'library', librar
     'MANIFESTO.md': '/docs/manifesto',
     'ACKNOWLEDGMENTS.md': '/docs/acknowledgments',
     'REGARDING_AI.md': '/docs/regarding-ai',
-    'CODE_OF_CONDUCT.md': 'https://github.com/AndrewRedican/hyperfrontend/blob/main/CODE_OF_CONDUCT.md',
-    'LICENSE.md': 'https://github.com/AndrewRedican/hyperfrontend/blob/main/LICENSE.md',
-    'SECURITY.md': 'https://github.com/AndrewRedican/hyperfrontend/blob/main/SECURITY.md',
-    'FUNDING.md': 'https://github.com/AndrewRedican/hyperfrontend/blob/main/FUNDING.md',
+    'CODE_OF_CONDUCT.md': repoFile('CODE_OF_CONDUCT.md'),
+    'LICENSE.md': repoFile('LICENSE.md'),
+    'SECURITY.md': repoFile('SECURITY.md'),
+    'FUNDING.md': repoFile('FUNDING.md'),
   }
 
   if (rootDocMappings[normalized]) {
@@ -366,7 +366,7 @@ function transformLinkUrl(url: string, sourceContext: 'root' | 'library', librar
   }
 
   if (normalized.startsWith('roadmap/') && normalized.endsWith('.md')) {
-    return { url: `https://github.com/AndrewRedican/hyperfrontend/blob/main/${normalized}`, keepAsText: false }
+    return { url: repoFile(normalized), keepAsText: false }
   }
 
   if (normalized.startsWith(ARTICLES_CONTENT_DIR) && normalized.endsWith('.md')) {
@@ -374,9 +374,9 @@ function transformLinkUrl(url: string, sourceContext: 'root' | 'library', librar
     return { url: `/articles/${slug}${anchor}`, keepAsText: false }
   }
 
-  if (normalized.startsWith('.github/')) {
-    const githubPath = normalized.slice(8)
-    return { url: `https://github.com/AndrewRedican/hyperfrontend/tree/main/.github/${githubPath}`, keepAsText: false }
+  // why: a hidden directory, the host's own among them, is not published on the site, so a link into one goes to its page on the host
+  if (normalized.startsWith('.') && !normalized.startsWith('..')) {
+    return { url: repoDirectory(normalized), keepAsText: false }
   }
 
   if (normalized.startsWith('libs/') && normalized.endsWith('/ARCHITECTURE.md')) {
@@ -407,7 +407,7 @@ function transformLinkUrl(url: string, sourceContext: 'root' | 'library', librar
  * - Root document links (README.md, LICENSE.md, etc.) → docs site pages
  * - Library architecture links (libs/X/ARCHITECTURE.md) → library architecture pages
  * - Internal src/ links → removes or transforms
- * - GitHub URLs → preserves as external links
+ * - Addresses on the repository's host → preserves as external links
  *
  * @param content - Markdown content to transform
  * @param sourceContext - Where this content came from ('root' | 'library')
@@ -585,7 +585,7 @@ function generateTypeDoc(lib: LibraryConfig): void {
       '--displayBasePath',
       WORKSPACE_ROOT,
       '--sourceLinkTemplate',
-      `${REPO_BLOB_BASE}/{path}#L{line}`,
+      SOURCE_LINK_TEMPLATE,
     ]
 
     if (hasTsconfig) {

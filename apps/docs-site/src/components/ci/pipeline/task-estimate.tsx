@@ -1,8 +1,7 @@
 'use client'
 
-import type { RunEstimate, TaskEstimate } from '@/lib/ci/estimate'
+import type { HistoryState, RunEstimate, TaskEstimate } from '@/lib/ci/estimate'
 import type { Execution, ExecutionTask } from '@/lib/ci/execution'
-import type { HistoryState } from './use-history'
 import { taskKey } from '@/lib/ci/estimate'
 import { formatClock, formatDuration, formatRough, formatRoughRange } from '@/lib/ci/pipeline-view'
 import { ENVIRONMENT_LABEL } from '@/lib/ci/vocabulary'

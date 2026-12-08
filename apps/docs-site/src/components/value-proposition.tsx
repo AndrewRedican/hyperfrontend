@@ -6,6 +6,7 @@ import type { Timer } from '@hyperfrontend/time-utils'
 import { TrackedLink } from '@/components/analytics/tracked-link'
 import { DownloadsMark } from '@/components/package/package-metadata'
 import { buildDownloadsHref, formatCompactCount, formatExactCount } from '@/lib/downloads-route'
+import { ADDRESSES, filePage } from '@/lib/repository'
 import Link from 'next/link'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
@@ -439,7 +440,7 @@ export function ValueProposition({ downloads }: ValuePropositionProps) {
           Get Started
         </TrackedLink>
         <TrackedLink
-          href="https://github.com/AndrewRedican/hyperfrontend"
+          href={ADDRESSES.repository.base}
           event={{ kind: 'repo', location: 'value-proposition' }}
           external
           className="btn-secondary"
@@ -465,7 +466,7 @@ export function ValueProposition({ downloads }: ValuePropositionProps) {
           TypeScript
         </span>
         <a
-          href="https://github.com/AndrewRedican/hyperfrontend/blob/main/LICENSE.md"
+          href={filePage('LICENSE.md')}
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center gap-1.5 hover:text-slate-900 dark:hover:text-white"
@@ -482,7 +483,7 @@ export function ValueProposition({ downloads }: ValuePropositionProps) {
       {/* GitHub Badges */}
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <TrackedLink
-          href="https://github.com/AndrewRedican/hyperfrontend"
+          href={ADDRESSES.repository.base}
           event={{ kind: 'repo', location: 'value-proposition' }}
           external
           className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"

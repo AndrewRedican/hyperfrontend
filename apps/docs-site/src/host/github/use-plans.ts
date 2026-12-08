@@ -1,13 +1,14 @@
 'use client'
 
-import type { CheckRunsPage, GitHubRun } from '@/lib/ci/model'
 import type { Observation, PlanSummary, RunSummary } from '@/lib/ci/run-browser'
-import { rateLimit, readCached } from '@/lib/ci/cache'
-import { epochOf, planCheckFor, planOfCheck } from '@/lib/ci/execution'
-import { observeAttempt } from '@/lib/ci/run-browser'
-import { API_URL, planChecksUrl } from '@/lib/ci/sources'
+import type { CheckRunsPage, GitHubRun } from './model'
+import { epochOf } from '@/lib/ci/execution'
 import { useEffect, useMemo } from 'react'
 import { parseInt } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
+import { rateLimit, readCached } from './cache'
+import { planCheckFor, planOfCheck } from './live'
+import { observeAttempt } from './runs'
+import { API_URL, planChecksUrl } from './sources'
 import { COMPLETED_MAX_AGE_MS } from './use-execution'
 
 /** How many of the hour's requests must be left before a plan is read for a row nobody opened: the followed run comes first. */

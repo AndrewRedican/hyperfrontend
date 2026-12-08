@@ -1,23 +1,20 @@
 import type { RunIndex } from './model'
 import type { Observation } from './run-browser'
+import { fromLive } from '@/host/github/live'
+import { WORKFLOW_ACTOR, kindOf, mergeRuns, observeAttempt, pullOfTitle } from '@/host/github/runs'
 import { describe, expect, it } from 'vitest'
 import { githubRun, sampleCheckRuns, sampleRecord } from './__test-utils__/fixtures'
-import { fromLive, fromRecord } from './execution'
+import { fromRecord } from './execution'
 import {
   DEFAULT_QUERY,
   PAGE_SIZE,
-  WORKFLOW_ACTOR,
   attemptKey,
   durationOf,
-  kindOf,
   matchesText,
-  mergeRuns,
   newestRun,
   observe,
-  observeAttempt,
   outcomeRank,
   passesFilter,
-  pullOfTitle,
   queryRuns,
   runRef,
 } from './run-browser'

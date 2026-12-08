@@ -1,8 +1,7 @@
 'use client'
 
-import type { RunEstimate } from '@/lib/ci/estimate'
+import type { HistoryState, RunEstimate } from '@/lib/ci/estimate'
 import type { Execution, ExecutionChain, ExecutionTask } from '@/lib/ci/execution'
-import type { HistoryState } from './use-history'
 import { formatClock, formatDuration } from '@/lib/ci/pipeline-view'
 import { CATEGORY_LABEL, ENVIRONMENT_LABEL, STATE_LABEL, categoryOf } from '@/lib/ci/vocabulary'
 import { ExternalLink, OsIcon, StateMark, TargetIcon } from './marks'

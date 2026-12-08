@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { FetchFailure } from '@/lib/ci/fetch'
+import { FetchFailure } from '@/host/github/fetch'
 
 /** What the placeholder stands in for: data on its way, data that does not exist yet, or data that failed. */
 export type PlaceholderState = 'loading' | 'empty' | 'error'

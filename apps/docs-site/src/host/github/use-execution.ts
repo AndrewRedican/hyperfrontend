@@ -1,20 +1,22 @@
 'use client'
 
+import type { Pending } from '@/components/ci/placeholder'
 import type { Execution } from '@/lib/ci/execution'
-import type { CheckRunsPage, GitHubCheckRun, GitHubRun, JobsPage, RunRecord } from '@/lib/ci/model'
-import type { PollPace } from '@/lib/ci/poll'
+import type { RunRecord } from '@/lib/ci/model'
 import type { AttemptSummary, RunSummary } from '@/lib/ci/run-browser'
-import type { Pending } from '../placeholder'
-import { rateLimit, readCached } from '@/lib/ci/cache'
-import { PLAN_CHECK_NAME, epochOf, fromLive, fromRecord, jobsAsChecks, planCheckFor } from '@/lib/ci/execution'
-import { CHECK_RUNS_PER_PAGE, laterPages, pollPace } from '@/lib/ci/poll'
-import { API_URL, RECORDS_URL, planChecksUrl } from '@/lib/ci/sources'
+import type { CheckRunsPage, GitHubCheckRun, GitHubRun, JobsPage } from './model'
+import type { PollPace } from './poll'
+import { describeFailure, pendingOf } from '@/components/ci/placeholder'
+import { epochOf, fromRecord } from '@/lib/ci/execution'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { promiseAll } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { clearTimeout, setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
-import { describeFailure, pendingOf } from '../placeholder'
+import { rateLimit, readCached } from './cache'
+import { PLAN_CHECK_NAME, fromLive, jobsAsChecks, planCheckFor } from './live'
+import { CHECK_RUNS_PER_PAGE, laterPages, pollPace } from './poll'
+import { API_URL, planChecksUrl, recordUrl } from './sources'
 
 /** How old a completed attempt's check runs or its record may be: they never change, so a copy lasts the visit. */
 export const COMPLETED_MAX_AGE_MS = 86_400_000
@@ -37,15 +39,6 @@ export interface FollowedExecution {
   pace: PollPace | null
   /** Reads the execution again now */
   refresh: () => void
-}
-
-/**
- * The address of a record.
- * @param path - Its path on the records branch
- * @returns The address
- */
-export function recordUrl(path: string): string {
-  return `${RECORDS_URL}/${path}`
 }
 
 /** One read of an attempt from GitHub. */

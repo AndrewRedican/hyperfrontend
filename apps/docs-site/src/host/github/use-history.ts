@@ -1,16 +1,14 @@
 'use client'
 
-import type { DurationHistory } from '@/lib/ci/estimate'
+import type { DurationHistory, HistoryState } from '@/lib/ci/estimate'
 import type { RunRecord } from '@/lib/ci/model'
 import type { RunSummary } from '@/lib/ci/run-browser'
-import { readCached } from '@/lib/ci/cache'
 import { historyOf, historyRunsFor } from '@/lib/ci/estimate'
 import { useEffect, useMemo, useState } from 'react'
 import { promiseAll } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
-import { COMPLETED_MAX_AGE_MS, recordUrl } from './use-execution'
-
-/** Where the history a run is estimated from stands: not asked for, being read, read, or unreadable. */
-export type HistoryState = 'idle' | 'loading' | 'ready' | 'error'
+import { readCached } from './cache'
+import { recordUrl } from './sources'
+import { COMPLETED_MAX_AGE_MS } from './use-execution'
 
 /** The history a run is estimated from. */
 export interface FollowedHistory {

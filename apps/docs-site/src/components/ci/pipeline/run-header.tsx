@@ -3,9 +3,9 @@
 import type { Execution } from '@/lib/ci/execution'
 import type { AttemptSummary, RunSummary } from '@/lib/ci/run-browser'
 import { formatAgo, formatDuration, formatRough, formatWhen, shortSha } from '@/lib/ci/pipeline-view'
-import { WORKFLOW_ACTOR, durationOf, runRef } from '@/lib/ci/run-browser'
+import { durationOf, runRef } from '@/lib/ci/run-browser'
 import { ENDED_STATES, ENVIRONMENT_LABEL } from '@/lib/ci/vocabulary'
-import { REPO_URL } from '@/lib/site'
+import { commitPage } from '@/lib/repository'
 import { min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { ExternalLink, KIND_LABEL, KindIcon, OsIcon, StateMark, kindTitle, stateOfRun } from './marks'
 
@@ -84,9 +84,9 @@ function wording(attempt: AttemptSummary, finishing: boolean, now: number): stri
  * @returns `opened by a pull request`, `the weekly schedule`, `started by hand by x`, and so on
  */
 function trigger(summary: RunSummary): string {
-  const by = summary.actor === null || summary.actor === WORKFLOW_ACTOR ? '' : ` by ${summary.actor}`
+  const by = summary.actor === null || summary.scheduled ? '' : ` by ${summary.actor}`
   if (summary.kind === 'pull-request') return `a push to the pull request${by}`
-  if (summary.event === 'workflow_dispatch') return summary.actor === WORKFLOW_ACTOR ? 'the weekly schedule' : `started by hand${by}`
+  if (summary.event === 'workflow_dispatch') return summary.scheduled ? 'the weekly schedule' : `started by hand${by}`
   return `a push to ${summary.branch ?? 'main'}${by}`
 }
 
@@ -205,7 +205,7 @@ export function RunHeader({ summary, attempt, execution, now, onAttempt, success
       </div>
       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
         <span className="font-mono">
-          <ExternalLink href={`${REPO_URL}/commit/${summary.sha}`} title={`Commit ${summary.sha}`}>
+          <ExternalLink href={commitPage(summary.sha)} title={`Commit ${summary.sha}`}>
             {shortSha(summary.sha)}
           </ExternalLink>
         </span>

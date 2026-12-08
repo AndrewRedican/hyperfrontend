@@ -3,9 +3,9 @@
 import type { AttemptSummary, BrowserQuery, RunFilter, RunSummary, SortKey } from '@/lib/ci/run-browser'
 import type { Pending } from '../placeholder'
 import { formatAgo, formatDuration, formatRough, formatWhen, shortSha } from '@/lib/ci/pipeline-view'
-import { PAGE_SIZE, WORKFLOW_ACTOR, durationOf, queryRuns, runRef } from '@/lib/ci/run-browser'
+import { PAGE_SIZE, durationOf, queryRuns, runRef } from '@/lib/ci/run-browser'
 import { ENVIRONMENT_LABEL } from '@/lib/ci/vocabulary'
-import { REPO_URL } from '@/lib/site'
+import { commitPage } from '@/lib/repository'
 import { Fragment, useMemo, useState } from 'react'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { Placeholder } from '../placeholder'
@@ -354,7 +354,7 @@ export function RunBrowser({
               const last = run.attempts[run.attempts.length - 1] as AttemptSummary
               const several = run.attempts.length > 1
               const open = several && (toggled.get(run.id) ?? isSelected)
-              const trigger = run.kind !== 'full' || run.actor === null ? null : run.actor === WORKFLOW_ACTOR ? 'weekly' : `by ${run.actor}`
+              const trigger = run.kind !== 'full' || run.actor === null ? null : run.scheduled ? 'weekly' : `by ${run.actor}`
               return (
                 <Fragment key={run.id}>
                   <tr
@@ -440,7 +440,7 @@ export function RunBrowser({
                             run
                           </ExternalLink>
                         )}
-                        <ExternalLink href={`${REPO_URL}/commit/${run.sha}`} title={`Commit ${run.sha}`}>
+                        <ExternalLink href={commitPage(run.sha)} title={`Commit ${run.sha}`}>
                           {shortSha(run.sha)}
                         </ExternalLink>
                       </span>

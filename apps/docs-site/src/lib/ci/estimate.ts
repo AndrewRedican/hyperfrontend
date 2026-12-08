@@ -7,6 +7,9 @@ import { values } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { ENDED_STATES } from './vocabulary'
 
+/** Where the history a run is estimated from stands: not asked for, being read, read, or unreadable. */
+export type HistoryState = 'idle' | 'loading' | 'ready' | 'error'
+
 /** How many of a task's most recent runs its expected duration is drawn from. */
 export const TASK_SAMPLES = 5
 

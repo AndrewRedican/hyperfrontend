@@ -10,6 +10,7 @@ import { min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { logger } from '@hyperfrontend/logging'
 import { extractMarkdownSections } from '../src/lib/slug'
+import { repoFile } from './repo'
 
 // why: cwd-anchored like the src/ loaders (all entry points run from apps/docs-site), which also keeps this module importable by the vitest harness where __dirname does not exist
 const WORKSPACE_ROOT = resolve(process.cwd(), '../..')
@@ -20,7 +21,6 @@ const GUIDES_OUTPUT = join(OUTPUT_DIR, 'guides')
 const API_OUTPUT = join(OUTPUT_DIR, 'api')
 const PUBLIC_INDEX = resolve(process.cwd(), 'public/guides/index.json')
 const APP_DIR = resolve(process.cwd(), 'src/app')
-const GITHUB_BLOB_BASE = 'https://github.com/AndrewRedican/hyperfrontend/blob/main'
 
 const GUIDE_TYPES = ['tutorial', 'how-to', 'troubleshooting', 'recipe']
 const GUIDE_PRIORITIES = ['P0', 'P1', 'P2']
@@ -293,7 +293,7 @@ function resolveSnippets(unit: GuideUnit, meta: GuideMeta, errors: string[]): st
     }
     used.add(name)
     const lineRange = `#L${region.startLine}-L${region.endLine}`
-    const url = `${GITHUB_BLOB_BASE}/${region.sourcePath}${lineRange}`
+    const url = repoFile(region.sourcePath, { from: region.startLine, to: region.endLine })
     const fence = `\`\`\`${fenceLanguage(region.sourcePath)}\n${region.code}\n\`\`\``
     return `${fence}\n\n<sub>e.g. [${region.sourcePath}${lineRange}](${url})</sub>`
   })

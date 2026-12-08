@@ -2,8 +2,8 @@ import type { NavItem } from './navigation'
 import { max, min, round } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { createRegExp } from '@hyperfrontend/immutable-api-utils/built-in-copy/regexp'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
-import { createURLSearchParams } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
 import { docsNavigation, mainNavLinks } from './navigation'
+import { newIssuePage } from './repository'
 
 /**
  * A link suggestion for a 404 page.
@@ -292,15 +292,13 @@ export function suggestRelatedLinks(requestedPath: string, count = 3): LinkSugge
 }
 
 /**
- * Generates a GitHub issue URL with pre-filled content for reporting a broken link.
+ * Generates a new-issue URL on the repository's host with pre-filled content for reporting a broken link.
  *
  * @param brokenPath - The path that was not found
  * @param referrer - Optional referrer URL
- * @returns GitHub new issue URL with query params
+ * @returns The new-issue URL with its form filled in
  */
 export function generateBugReportUrl(brokenPath: string, referrer?: string): string {
-  const baseUrl = 'https://github.com/AndrewRedican/hyperfrontend/issues/new'
-
   const title = `[Broken Link] 404 error at ${brokenPath}`
 
   const body = `## Broken Link Report
@@ -318,13 +316,5 @@ ${referrer ? `**Referrer (where you came from):**\n\`${referrer}\`\n` : ''}
 ---
 *This issue was auto-generated from the 404 page.*`
 
-  const labels = 'bug,documentation'
-
-  const params = createURLSearchParams({
-    title,
-    body,
-    labels,
-  })
-
-  return `${baseUrl}?${params.toString()}`
+  return newIssuePage({ title, body, labels: ['bug', 'documentation'] })
 }
