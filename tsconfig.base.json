@@ -29,6 +29,7 @@
     "ignoreDeprecations": "5.0",
     "paths": {
       "@hyperfrontend/app": ["tools/app/src/index.ts"],
+      "@hyperfrontend/badges": ["libs/badges/src/index.ts"],
       "@hyperfrontend/builder": ["libs/builder/src/index.ts"],
       "@hyperfrontend/builder/bin": ["libs/builder/src/bin/index.ts"],
       "@hyperfrontend/builder/bin/native": ["libs/builder/src/bin/native/index.ts"],

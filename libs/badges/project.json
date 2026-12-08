@@ -1,0 +1,11 @@
+{
+  "name": "lib-badges",
+  "description": "Draws this repository's flat-square badges for the services that serve them, and holds the size report's format.",
+  "sourceRoot": "{projectRoot}/src",
+  "projectType": "library",
+  "tags": ["type:util", "scope:internal"],
+  "targets": {
+    "typecheck": {},
+    "test": {}
+  }
+}

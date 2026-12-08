@@ -1,0 +1,28 @@
+# @hyperfrontend/badges
+
+Draws this repository's flat-square badges for the services that serve them, and holds the size report's format.
+
+The library is never published. The run-state and statistics services bundle it to draw every README badge from values they already hold, so a badge answers from memory and never draws text taken from a request.
+
+## What it draws
+
+- **Badges**: build, coverage, version, monthly downloads, licence, Node.js floor, tree-shakeable, size, stars and contributors, each in a library README's look and in the root README's dark one.
+- **One look**: 20 units high, two flat parts, Verdana at 11 units measured from the font's own advance widths, and the marks of GitHub, npm and Node.js where the badges carried them before.
+- **Values checked before drawing**: a version, licence, Node.js range or count from outside is drawn only in its expected shape, escaped, and shown as `invalid` otherwise.
+
+## Usage
+
+```typescript
+import { coverageBadge } from '@hyperfrontend/badges'
+
+const image = coverageBadge({ covered: 9839, total: 10000 }, 'plain')
+// an SVG reading "coverage: 98.3%" on yellow-green
+```
+
+## Part of hyperfrontend
+
+This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
+
+## License
+
+[MIT](https://github.com/AndrewRedican/hyperfrontend/blob/main/LICENSE.md)
