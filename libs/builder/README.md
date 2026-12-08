@@ -1,36 +1,38 @@
 # @hyperfrontend/builder
 
 <p align="center">
-  <a href="https://github.com/AndrewRedican/hyperfrontend/actions/workflows/ci-lib-builder.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/AndrewRedican/hyperfrontend/ci-lib-builder.yml?style=flat-square&logo=github&label=build" alt="Build">
+  <a href="https://www.hyperfrontend.dev/docs/contributing/pipeline/">
+    <img src="https://runs.hyperfrontend.dev/v1/hyperfrontend/badge.svg?project=lib-builder" alt="Build">
   </a>
-  <a href="https://codecov.io/gh/AndrewRedican/hyperfrontend/flags?flags%5B0%5D=builder">
-    <img src="https://codecov.io/gh/AndrewRedican/hyperfrontend/graph/badge.svg?flag=builder" alt="Coverage">
+  <a href="https://www.hyperfrontend.dev/docs/contributing/pipeline/">
+    <img src="https://runs.hyperfrontend.dev/v1/hyperfrontend/coverage.svg?project=lib-builder" alt="Coverage">
   </a>
   <a href="https://www.npmjs.com/package/@hyperfrontend/builder">
-    <img src="https://img.shields.io/npm/v/@hyperfrontend/builder?style=flat-square" alt="npm version">
+    <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/builder/version.svg" alt="npm version">
   </a>
-  <a href="https://bundlephobia.com/package/@hyperfrontend/builder">
-    <img src="https://img.shields.io/bundlephobia/min/%40hyperfrontend%2Fbuilder?style=flat-square" alt="npm bundle size">
+  <a href="https://www.hyperfrontend.dev/docs/sizes/builder/">
+    <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/builder/size.svg" alt="Size">
   </a>
 </p>
 <p align="center">
   <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
   <a href="#contributors">
-    <img src="https://img.shields.io/github/all-contributors/AndrewRedican/hyperfrontend?color=ee8449&style=flat-square" alt="All Contributors">
+    <img src="https://stats.hyperfrontend.dev/v1/repository/badges/contributors.svg" alt="All Contributors">
   </a>
   <!-- ALL-CONTRIBUTORS-BADGE:END -->
   <a href="https://github.com/AndrewRedican/hyperfrontend/blob/main/LICENSE.md">
-    <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License">
+    <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/builder/license.svg" alt="License">
   </a>
   <a href="https://www.npmjs.com/package/@hyperfrontend/builder">
-    <img src="https://img.shields.io/npm/dm/@hyperfrontend/builder?style=flat-square" alt="npm downloads">
+    <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/builder/downloads.svg" alt="npm downloads">
   </a>
   <a href="https://github.com/AndrewRedican/hyperfrontend">
-    <img src="https://img.shields.io/github/stars/AndrewRedican/hyperfrontend?style=flat-square" alt="GitHub stars">
+    <img src="https://stats.hyperfrontend.dev/v1/repository/badges/stars.svg" alt="GitHub stars">
   </a>
-  <img src="https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen?style=flat-square&logo=node.js" alt="Node Version">
-  <img src="https://img.shields.io/badge/tree%20shakeable-%E2%9C%93-success?style=flat-square" alt="Tree Shakeable">
+  <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/builder/node.svg" alt="Node Version">
+  <a href="https://www.hyperfrontend.dev/docs/sizes/builder/#exports">
+    <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/builder/tree-shaking.svg" alt="Tree Shakeable">
+  </a>
 </p>
 
 <p align="center">
