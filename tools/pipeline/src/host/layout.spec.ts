@@ -37,6 +37,15 @@ describe('HOST_LAYOUT', () => {
     })
   })
 
+  it('names the run-state service a main run writes to at the origin the badges are read from', () => {
+    expect(HOST_LAYOUT.runState).toEqual({
+      service: 'https://runs.hyperfrontend.dev',
+      tenant: 'hyperfrontend',
+      host: 'github',
+      audience: 'hyperfrontend-run-state',
+    })
+  })
+
   it('lists the badges a README carries, in the order their absence is reported', () => {
     expect(HOST_LAYOUT.badges.map((badge) => badge.name)).toEqual([
       'Build badge',

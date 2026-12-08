@@ -237,7 +237,8 @@ function runOf(env: GitHubEnvironment): CiRun | string {
 export function hostJobOf(job: ListedJob): HostJob {
   const leg = job.name in RUNNERS ? job.name : null
   if (job.status !== 'completed') return { name: job.name, leg, state: job.status === 'in_progress' ? 'running' : 'waiting', outcome: null }
-  const outcome = job.conclusion === 'success' || job.conclusion === 'cancelled' ? job.conclusion : 'failure'
+  const { conclusion } = job
+  const outcome = conclusion === 'success' || conclusion === 'cancelled' || conclusion === 'skipped' ? conclusion : 'failure'
   return { name: job.name, leg, state: 'ended', outcome }
 }
 

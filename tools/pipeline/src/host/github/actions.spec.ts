@@ -354,7 +354,11 @@ describe('hostJobOf', () => {
     ],
     [
       { name: 'macos', status: 'completed', conclusion: 'skipped' },
-      { name: 'macos', leg: 'macos', state: 'ended', outcome: 'failure' },
+      { name: 'macos', leg: 'macos', state: 'ended', outcome: 'skipped' },
+    ],
+    [
+      { name: 'records', status: 'completed', conclusion: 'neutral' },
+      { name: 'records', leg: null, state: 'ended', outcome: 'failure' },
     ],
     [
       { name: 'plan', status: 'completed', conclusion: 'timed_out' },

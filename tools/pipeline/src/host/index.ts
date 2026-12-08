@@ -3,7 +3,16 @@
  *
  * @module @hyperfrontend/pipeline/host
  */
-export type { BadgeHost, BadgeMark, BuildBadge, DefinitionFiles, LibraryFile, ReadmeBadge, RepositoryHostLayout } from './layout'
+export type {
+  BadgeHost,
+  BadgeMark,
+  BuildBadge,
+  DefinitionFiles,
+  LibraryFile,
+  ReadmeBadge,
+  RepositoryHostLayout,
+  RunStateService,
+} from './layout'
 export type { HostVocabulary } from './vocabulary'
 export { HOST_LAYOUT } from './layout'
 export { HOST_VOCABULARY } from './vocabulary'

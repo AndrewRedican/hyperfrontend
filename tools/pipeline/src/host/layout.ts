@@ -1,8 +1,9 @@
 /**
  * The one description of what this repository keeps on its host beyond Git: where the repository
  * is, which pipeline definitions decide how a leg runs, the files and the coverage entry every
- * publishable library must have there, and the badges a library's README carries. The only module
- * of the tooling that names files under the host's own directory.
+ * publishable library must have there, the badges a library's README carries, and the run-state
+ * service a main run writes to. The only module of the tooling that names files under the host's
+ * own directory.
  *
  * @module host/layout
  */
@@ -43,6 +44,18 @@ export interface BuildBadge {
   readonly page: string
   /** The image of the library's status. */
   readonly image: string
+}
+
+/** The run-state service a main run writes its state to, and how it names this repository and its host. */
+export interface RunStateService {
+  /** The service's origin. */
+  readonly service: string
+  /** The service's name for this repository. */
+  readonly tenant: string
+  /** The service's name for the host. */
+  readonly host: string
+  /** The audience a workload token for the service is asked for. */
+  readonly audience: string
 }
 
 /** The pipeline definitions a change to which reaches past every task. */
@@ -86,6 +99,8 @@ export interface RepositoryHostLayout {
    * @returns The page and the image
    */
   buildBadge(project: string): BuildBadge
+  /** The run-state service a main run writes to. */
+  readonly runState: RunStateService
 }
 
 /** The directory the host reads its own configuration from. */
@@ -177,4 +192,10 @@ export const HOST_LAYOUT: RepositoryHostLayout = freeze({
       image: `https://img.shields.io/github/actions/workflow/status/${REPOSITORY.path}/${workflow}?style=flat-square&logo=github&label=build`,
     }
   },
+  runState: freeze({
+    service: 'https://runs.hyperfrontend.dev',
+    tenant: 'hyperfrontend',
+    host: 'github',
+    audience: 'hyperfrontend-run-state',
+  }),
 })
