@@ -7,6 +7,7 @@
  * @module pipeline/environment
  */
 
+import type { CiLog } from '@hyperfrontend/forge'
 import type { ChainChecks } from './checks'
 import type { RunOutcome } from './execute'
 import type { LocalTask } from './local'
@@ -17,7 +18,7 @@ import { promiseAll } from '@hyperfrontend/immutable-api-utils/built-in-copy/pro
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { replayLines } from './execute'
 import { scheduledNeeds } from './inherit'
-import { errorAnnotation, inheritedResults, taskResult } from './report'
+import { inheritedResults, taskResult } from './report'
 import { runSchedule } from './schedule'
 
 /** What the run of an environment needs. */
@@ -40,8 +41,8 @@ export interface EnvironmentRunOptions {
   readonly say: (line: string) => void
   /** Writes the results file: before anything runs when tasks inherit, and after every task that ends. */
   readonly write: (results: RunResults) => void
-  /** Whether the log folds each task's output and lists a failure as an annotation, as a workflow's does. */
-  readonly grouped: boolean
+  /** How the CI host marks a log, which folds each task's output and lists a failure apart; null off a host. */
+  readonly log: CiLog | null
   /** The workflow run the results are written by, or null. */
   readonly identity: RunIdentity | null
   /** The Node.js release the tasks run on, as `process.version` names it. */
@@ -115,9 +116,10 @@ export async function runEnvironmentPlan(options: EnvironmentRunOptions): Promis
       const finished = taskResult(task, result, readLog)
       settled.set(task.id, finished)
       const heading = `${task.id} (${result.outcome}${result.detail === null ? '' : `, ${result.detail}`}, ${round(result.durationMs / 1000)}s)`
-      for (const line of replayLines(heading, result.log === null ? '' : readLog(result.log), options.grouped)) say(line)
+      for (const line of replayLines(heading, result.log === null ? '' : readLog(result.log), options.log)) say(line)
+      const annotate = options.log?.annotation ?? null
       // why: the replayed log is folded among hundreds of others, so a failure also raises an annotation the run page lists with its excerpt
-      if (options.grouped && finished.excerpt !== undefined) say(errorAnnotation(task.id, finished.excerpt))
+      if (annotate !== null && finished.excerpt !== undefined) say(annotate('error', finished.excerpt, `${task.id} failed`))
       // why: the file is rewritten after every task, so a job killed by its time limit still leaves what had ended
       options.write(snapshot(false))
       if (checks === null) return

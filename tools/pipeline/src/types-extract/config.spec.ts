@@ -1,10 +1,10 @@
 import type { TypesExtractConfig } from './config'
 import { describe, expect, it } from '@hyperfrontend/testing'
-import { validateConfig } from './config'
+import { sourceRepository, validateConfig } from './config'
 
 const VALID: TypesExtractConfig = {
   lockFile: 'lock.json',
-  sources: { nx: { repo: 'nrwl/nx', ref: '23.3.0', include: ['packages/nx/src/'] } },
+  sources: { nx: { remote: 'https://github.com/nrwl/nx', ref: '23.3.0', include: ['packages/nx/src/'] } },
   requests: [{ source: 'nx', root: 'packages/nx/src/a.ts', symbols: ['A'], depth: 1, output: 'out/a.ts' }],
   boundary: { default: 'unknown', overrides: {} },
   header: { tool: 't', regenerate: 'r', check: 'c' },
@@ -24,8 +24,8 @@ describe('validateConfig', () => {
   })
 
   it('reports a malformed source', () => {
-    expect(validateConfig({ ...VALID, sources: { nx: { repo: 'nrwl', ref: '', include: [] } }, requests: [] })).toEqual([
-      'source nx: repo must be owner/name, not nrwl',
+    expect(validateConfig({ ...VALID, sources: { nx: { remote: 'nrwl', ref: '', include: [] } }, requests: [] })).toEqual([
+      'source nx: remote nrwl names no repository on a known host',
       'source nx: ref is empty',
       'source nx: include lists no directory',
       'no requests are configured',
@@ -52,5 +52,15 @@ describe('validateConfig', () => {
     expect(validateConfig({ ...VALID, requests: [request, { ...request, symbols: ['B'] }] })).toEqual([
       'request for out/a.ts: output is written by an earlier request',
     ])
+  })
+})
+
+describe('sourceRepository', () => {
+  it('names the repository of a remote on a known host', () => {
+    expect(sourceRepository({ remote: 'git@github.com:nrwl/nx.git', ref: 'main', include: [] }).path).toBe('nrwl/nx')
+  })
+
+  it('refuses a remote no known host claims', () => {
+    expect(() => sourceRepository({ remote: 'nrwl', ref: 'main', include: [] })).toThrow('nrwl names no repository on a known host')
   })
 })

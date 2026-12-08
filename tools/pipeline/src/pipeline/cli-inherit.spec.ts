@@ -13,7 +13,7 @@ import { gitIn, LIBRARIES, runPipeline, startPipeline } from './__test-utils__/c
 const HEAD_SHA = 'a'.repeat(40)
 
 /** The environment of a workflow run of the fixture's repository. */
-const WORKFLOW = { GITHUB_REPOSITORY: 'o/r', GITHUB_RUN_ATTEMPT: '1' }
+const WORKFLOW = { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'o/r', GITHUB_RUN_ATTEMPT: '1', GITHUB_SHA: HEAD_SHA }
 
 /** A check-run request as the stand-in for the API saw it. */
 type CheckRequest = readonly [method: string, name: string, status: string, conclusion: string | null, title: string | null]
@@ -141,8 +141,20 @@ describe('pipeline plan', () => {
       gitIn(merged.path, 'checkout', '-q', 'main')
       gitIn(merged.path, 'merge', '-q', '--no-ff', '-m', 'merge', 'topic')
       const commits = { head, base, merge: gitIn(merged.path, 'rev-parse', 'HEAD') }
-      const tested = ['pull_request', 'push'].map((event) => {
-        runPipeline(merged.path, ['plan', '--base', base], { GITHUB_EVENT_NAME: event })
+      const event = merged.write('.hf/event.json', {
+        pull_request: {
+          number: 1,
+          head: { sha: head, ref: 'topic', repo: { full_name: 'o/r' } },
+          base: { ref: 'main', repo: { full_name: 'o/r' } },
+        },
+      })
+      const tested = ['pull_request', 'push'].map((name) => {
+        runPipeline(merged.path, ['plan', '--base', base], {
+          ...WORKFLOW,
+          GITHUB_RUN_ID: '9',
+          GITHUB_EVENT_NAME: name,
+          GITHUB_EVENT_PATH: event,
+        })
         return merged.readJson<Plan>('.hf/pipeline/plan.json').tested
       })
       expect(tested).toEqual([

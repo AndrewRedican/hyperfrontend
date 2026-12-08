@@ -7,6 +7,7 @@
  */
 
 import type { ChildProcess, SpawnOptions } from 'node:child_process'
+import type { CiLog } from '@hyperfrontend/forge'
 import type { Outcome as OutcomeKind, PlanTask } from './model'
 import { spawn } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -237,15 +238,15 @@ export async function executeTask(task: PlanTask, options: ExecuteOptions): Prom
 }
 
 /**
- * The lines replaying a task's log as one block: a heading, the log, and the closing marker,
- * with the workflow commands that fold the block when the lines reach a GitHub job log.
+ * The lines replaying a task's log as one block: a heading and the log, as a block the CI host's
+ * log folds when there is a host.
  *
  * @param heading - The block's heading
  * @param log - The log text
- * @param grouped - Whether to wrap the block in `::group::` and `::endgroup::`
- * @returns The heading, the log lines and the closing marker
+ * @param host - How the CI host marks a log, or null off a host
+ * @returns The lines of the block
  */
-export function replayLines(heading: string, log: string, grouped: boolean): string[] {
+export function replayLines(heading: string, log: string, host: CiLog | null): string[] {
   const body = log === '' ? [] : log.replace(/\n$/, '').split(/\r?\n/)
-  return grouped ? [`::group::${heading}`, ...body, '::endgroup::'] : [`── ${heading}`, ...body]
+  return host?.group(heading, body) ?? [`── ${heading}`, ...body]
 }

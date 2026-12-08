@@ -1,9 +1,16 @@
+import type { CiLog } from '@hyperfrontend/forge'
 import type { ChainChecks } from './checks'
 import type { EnvironmentRunOptions } from './environment'
 import type { RunOutcome } from './execute'
 import type { Origin, Plan, PlanTask, RunResults } from './model'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { runEnvironmentPlan } from './environment'
+
+/** How a CI host the specs stand for marks a log. */
+const HOST_LOG: CiLog = {
+  group: (heading, body) => [`[ ${heading}`, ...body, ']'],
+  annotation: (level, message, title) => `${level} (${title ?? ''}) ${message}`,
+}
 
 /** Where the inherited tasks of a case ran. */
 const ORIGIN: Origin = { run: 7, attempt: 1, sha: 'abcdef0123456789', url: null, tree: '0123456789abcdef', node: 'v24.18.0', endedAt: 1000 }
@@ -107,7 +114,7 @@ async function ran(
     say: (line) => lines.push(line),
     write: (written) =>
       events.push(`write ${written.complete ? 'complete' : 'incomplete'}: ${written.tasks.map((item) => item.id).join(', ')}`),
-    grouped: false,
+    log: null,
     identity: { id: 8, attempt: 1, sha: 'abc', url: null },
     node: 'v24.18.0',
     now: () => 5000,
@@ -166,20 +173,29 @@ describe('runEnvironmentPlan', () => {
     ])
   })
 
-  it('folds each log and raises an annotation with the excerpt of a failure in a workflow', async () => {
-    const { lines } = await ran(PLAN, { 'lib-b:test': { outcome: 'failure', exitCode: 1, log: 'logs/test.log' } }, { grouped: true })
+  it('folds each log and raises an annotation with the excerpt of a failure on a CI host', async () => {
+    const { lines } = await ran(PLAN, { 'lib-b:test': { outcome: 'failure', exitCode: 1, log: 'logs/test.log' } }, { log: HOST_LOG })
     expect(lines.slice(-5)).toEqual([
-      '::group::lib-b:test (failure, 0s)',
+      '[ lib-b:test (failure, 0s)',
       'first line of logs/test.log',
       'last line',
-      '::endgroup::',
-      '::error title=lib-b%3Atest failed::first line of logs/test.log%0Alast line',
+      ']',
+      'error (lib-b:test failed) first line of logs/test.log\nlast line',
     ])
   })
 
   it('raises no annotation for a failure that printed nothing', async () => {
-    const { lines } = await ran(PLAN, { 'lib-b:test': { outcome: 'failure', exitCode: 1 } }, { grouped: true })
-    expect(lines.slice(-2)).toEqual(['::group::lib-b:test (failure, 0s)', '::endgroup::'])
+    const { lines } = await ran(PLAN, { 'lib-b:test': { outcome: 'failure', exitCode: 1 } }, { log: HOST_LOG })
+    expect(lines.slice(-2)).toEqual(['[ lib-b:test (failure, 0s)', ']'])
+  })
+
+  it('folds the log and raises nothing on a CI host that lists no annotations', async () => {
+    const { lines } = await ran(
+      PLAN,
+      { 'lib-b:test': { outcome: 'failure', exitCode: 1, log: 'logs/test.log' } },
+      { log: { ...HOST_LOG, annotation: null } }
+    )
+    expect(lines.slice(-4)).toEqual(['[ lib-b:test (failure, 0s)', 'first line of logs/test.log', 'last line', ']'])
   })
 
   it('opens and concludes the check run of a chain none of whose tasks started', async () => {

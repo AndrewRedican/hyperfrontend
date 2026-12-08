@@ -5,6 +5,7 @@
   "private": true,
   "exports": {
     ".": "./src/index.js",
+    "./host": "./src/host/index.js",
     "./package.json": "./package.json"
   },
   "executors": "./executors.json"

@@ -1,3 +1,4 @@
+import type { CiRun } from '@hyperfrontend/forge'
 import { execFileSync } from 'node:child_process'
 import { utimesSync } from 'node:fs'
 import { after as afterAll } from 'node:test'
@@ -285,24 +286,28 @@ describe('changesBetween across what .hfignore leaves out', () => {
 })
 
 describe('runIdentity', () => {
-  it('answers null where the environment names no run', () => {
-    expect([runIdentity({}, 'abc'), runIdentity({ GITHUB_RUN_ID: '' }, 'abc')]).toEqual([null, null])
+  /** A run of a CI host. */
+  const RUN: CiRun = {
+    id: '7',
+    attempt: 2,
+    sequence: 3,
+    url: 'https://ci.example/runs/7',
+    commit: 'def',
+    ref: 'refs/heads/main',
+    trigger: 'push',
+    actor: null,
+    change: null,
+  }
+
+  it('answers null off a CI host', () => {
+    expect(runIdentity(null, 'abc')).toBeNull()
   })
 
   it('answers null without a head commit', () => {
-    expect(runIdentity({ GITHUB_RUN_ID: '7' }, undefined)).toBeNull()
+    expect(runIdentity(RUN, undefined)).toBeNull()
   })
 
   it('names the run, its attempt, the commit and the page', () => {
-    expect(runIdentity({ GITHUB_RUN_ID: '7', GITHUB_RUN_ATTEMPT: '2', GITHUB_REPOSITORY: 'o/r' }, 'abc')).toEqual({
-      id: 7,
-      attempt: 2,
-      sha: 'abc',
-      url: 'https://github.com/o/r/actions/runs/7',
-    })
-  })
-
-  it('counts a run that names no attempt as its first, and links nothing without a repository', () => {
-    expect(runIdentity({ GITHUB_RUN_ID: '7' }, 'abc')).toEqual({ id: 7, attempt: 1, sha: 'abc', url: null })
+    expect(runIdentity(RUN, 'abc')).toEqual({ id: 7, attempt: 2, sha: 'abc', url: 'https://ci.example/runs/7' })
   })
 })

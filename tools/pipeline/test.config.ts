@@ -14,6 +14,8 @@ const config: TestConfig = {
     'src/compatibility-matrix/collect.ts',
     'src/compatibility-matrix/render.ts',
     'src/compatibility-matrix/refresh.ts',
+    'src/host/layout.ts',
+    'src/host/github/**/*.ts',
     'src/pipeline/**/*.ts',
     'src/types-extract/**/*.ts',
     'src/artifact-drift/{tar,pack,compare}.ts',

@@ -87,29 +87,6 @@ export function inheritedResults(tasks: readonly PlanTask[]): TaskResult[] {
 }
 
 /**
- * Text as a workflow command carries it on one line.
- *
- * @param text - Any text
- * @param property - Whether it is a property value, which also escapes `:` and `,`
- * @returns The escaped text
- */
-function commandText(text: string, property: boolean): string {
-  const escaped = text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')
-  return property ? escaped.replace(/:/g, '%3A').replace(/,/g, '%2C') : escaped
-}
-
-/**
- * The error annotation of a failed task, which the run page lists with the excerpt.
- *
- * @param id - The task id
- * @param excerpt - What the task printed that explains the failure
- * @returns The workflow command
- */
-export function errorAnnotation(id: string, excerpt: string): string {
-  return `::error title=${commandText(`${id} failed`, true)}::${commandText(excerpt, false)}`
-}
-
-/**
  * The failed tasks with the excerpt of each, folded open, for a summary or a check run.
  *
  * @param results - The tasks

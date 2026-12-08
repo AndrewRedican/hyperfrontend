@@ -6,6 +6,7 @@
  * @module bin/types-extract
  */
 
+import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -22,7 +23,8 @@ if (root === null) throw createError('run from inside the workspace: no hf.json 
 void runTypesExtract(config, values.check ? 'check' : values.update ? 'update' : 'write', {
   readFile: (path) => readFileIfExists(join(root, path)),
   writeFile: (path, text) => writeFileContent(join(root, path), text),
-  fetchText: createFetch(process.env['GITHUB_TOKEN']),
+  fetchText: createFetch(),
+  listRemote: (remote, refs) => execFileSync('git', ['ls-remote', remote, ...refs], { encoding: 'utf8' }),
   log: (line) => process.stdout.write(`${line}\n`),
 }).then((code) => {
   process.exitCode = code

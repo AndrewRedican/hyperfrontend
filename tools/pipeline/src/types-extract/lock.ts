@@ -10,6 +10,7 @@ import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { parse, stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { entries, fromEntries, keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { sourceRepository } from './config'
 
 /** One source as locked. */
 export interface LockedSource {
@@ -92,9 +93,10 @@ export function serializeLock(lock: LockFile): string {
  * @returns The names of the sources that need resolving
  */
 export function staleSources(lock: LockFile | null, config: TypesExtractConfig): string[] {
-  return keys(config.sources).filter((name) => {
-    const configured = config.sources[name]
-    const locked = lock?.sources[name]
-    return locked === undefined || locked.repo !== configured?.repo || locked.ref !== configured.ref
-  })
+  return entries(config.sources)
+    .filter(([name, configured]) => {
+      const locked = lock?.sources[name]
+      return locked === undefined || locked.repo !== sourceRepository(configured).path || locked.ref !== configured.ref
+    })
+    .map(([name]) => name)
 }

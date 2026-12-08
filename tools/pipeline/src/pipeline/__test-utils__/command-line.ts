@@ -10,6 +10,7 @@ import type { FileTree } from '@hyperfrontend/testing/fs'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 
 /** The workspace these sources belong to. */
@@ -44,19 +45,11 @@ export const LIBRARIES: FileTree = {
   'libs/b/src/index.ts': 'export const b = 1\n',
 }
 
-/** What a workflow or a hook around the specs tells a pipeline about itself, which a pipeline started by a spec must not hear. */
-const SURROUNDINGS = [
-  'GITHUB_ACTIONS',
-  'GITHUB_EVENT_NAME',
-  'GITHUB_OUTPUT',
-  'GITHUB_REPOSITORY',
-  'GITHUB_RUN_ATTEMPT',
-  'GITHUB_RUN_ID',
-  'GITHUB_SHA',
-  'GITHUB_STEP_SUMMARY',
-  'GITHUB_TOKEN',
-  'HF_PIPELINE_INHERIT',
-] as const
+/** The prefixes of what a CI host around the specs tells a pipeline about itself, which a pipeline started by a spec must not hear. */
+const SURROUNDING_PREFIXES = ['GITHUB_', 'ACTIONS_', 'RUNNER_'] as const
+
+/** What a hook around the specs tells a pipeline. */
+const SURROUNDINGS = ['HF_PIPELINE_INHERIT'] as const
 
 /** What a command line answered. */
 export interface Answer {
@@ -88,6 +81,7 @@ export function gitIn(cwd: string, ...args: string[]): string {
  */
 function environmentFor(env: Readonly<Record<string, string>>): NodeJS.ProcessEnv {
   const inherited = { ...process.env }
+  for (const name of keys(inherited)) if (SURROUNDING_PREFIXES.some((prefix) => name.startsWith(prefix))) delete inherited[name]
   for (const name of SURROUNDINGS) delete inherited[name]
   return { ...inherited, ...env }
 }

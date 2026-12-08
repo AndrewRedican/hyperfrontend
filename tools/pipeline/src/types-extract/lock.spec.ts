@@ -4,8 +4,8 @@ import { parseLock, serializeLock, staleSources } from './lock'
 
 const CONFIG = {
   sources: {
-    nx: { repo: 'nrwl/nx', ref: '23.3.0', include: ['packages/nx/src/'] },
-    other: { repo: 'o/r', ref: 'main', include: ['src/'] },
+    nx: { remote: 'https://github.com/nrwl/nx', ref: '23.3.0', include: ['packages/nx/src/'] },
+    other: { remote: 'git@gitlab.com:o/r.git', ref: 'main', include: ['src/'] },
   },
 } as unknown as TypesExtractConfig
 

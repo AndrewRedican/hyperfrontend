@@ -8,6 +8,7 @@
  */
 
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { HOST_LAYOUT } from '../host/layout'
 
 /** The targets the pipeline runs itself rather than as a target of a project. */
 export const PipelineTarget = freeze({
@@ -51,7 +52,7 @@ export const PROVISION_SCRIPT = 'tools/pipeline/scripts/railway-provision.mjs'
 export const RAILWAY_CONFIG = '.railway/railway.ts'
 
 /** The files that define the environment jobs, whose own steps run outside any task, workspace-relative; one ending in a slash is a directory. */
-export const ENVIRONMENT_JOB_FILES = freeze(['.github/workflows/ci-pr.yml', '.github/workflows/ci-main.yml', '.github/actions/'] as const)
+export const ENVIRONMENT_JOB_FILES: readonly string[] = HOST_LAYOUT.definitionFiles.everyLeg
 
 /** The position of each target inside a chain, prerequisites first. */
 const TARGET_RANK: Readonly<Record<string, number>> = freeze({

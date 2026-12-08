@@ -1,90 +1,72 @@
 /**
- * One check run per chain on the pull request: created when the chain's first task starts,
- * updated with its ended tasks as each one ends, and completed with the chain's conclusion, a
- * table of its tasks and the output of each failed one. A chain's requests go out one after
- * another, the completion always last. Best-effort: a refusal, such as a token without the
- * permission, disables the check runs after one notice; a request that got no answer or a server
- * error is retried when it is an update, and otherwise costs only that request, or that chain's
- * check run when it was the create. Nothing else depends on them. The ids are reported as they
- * are created and completed, so a run that is killed can still settle them. A check run whose
- * outcome is known the moment it exists, such as the plan, is created complete in one request, so
- * no cancel or lost answer between a create and its completion can leave it in progress; that
- * request is retried like an update, since a duplicate completed check run costs nothing. The
- * check run of a chain every task of which keeps an earlier outcome is created the same way,
- * those of all such chains one after another.
+ * One item per chain on the run sink: shown running when the chain's first task starts, shown
+ * again with its ended tasks as each one ends, and shown ended with the chain's outcome, a table of
+ * its tasks and the output of each failed one. A chain's requests go out one after another, the
+ * ending always last. Best-effort: a refusal, such as a token without the permission, switches the
+ * sink off after one notice; any other failure costs only that request, or that chain's item when
+ * it was the first. Nothing else depends on them. The handles are reported as the items are shown
+ * and ended, so a run that is killed can still settle them. The item of a chain every task of
+ * which keeps an earlier outcome is shown ended at once, those of all such chains one after another.
  *
  * @module pipeline/checks
  */
 
+import type { RunSink, SinkItem } from '@hyperfrontend/forge/runs'
 import type { Chain, TaskResult } from './model'
-import type { FetchLike, GitHubEnvironment } from './siblings'
-import { createDate } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
-import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
-import { parse, stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
+import { isForgeError } from '@hyperfrontend/forge'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { promiseResolve } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { inheritedFrom } from './inherit'
-import { chainState, clip } from './live'
+import { chainState } from './live'
 import { Outcome } from './model'
 import { chainTable, failureLines } from './report'
-import { githubHeaders, pause } from './siblings'
+import { pause } from './siblings'
 
-/** What a check run shows. */
-export interface CheckOutput {
+/** What an item shows. */
+export interface ItemView {
   /** The title. */
   readonly title: string
-  /** The Markdown summary. */
-  readonly summary: string
-  /** The machine-readable text, when there is one. */
+  /** The Markdown body. */
+  readonly body: string
+  /** The chain's state as JSON. */
+  readonly text: string
+}
+
+/**
+ * An item of the run sink with the live state a page reads beside it while the run state has no
+ * store of its own: the plan, or a chain's ended tasks, as JSON.
+ */
+export interface LiveItem extends SinkItem {
+  /** The live state, as JSON. */
   readonly text?: string
 }
 
-/** How many times an update or completion is sent before it is given up. */
-export const CHECK_ATTEMPTS = 3
+/** The run sink the pipeline shows its plan and its chains on, with the live state beside each item. */
+export interface LiveSink extends RunSink {
+  /** The most UTF-8 bytes an item's body or live state may hold. */
+  readonly textLimit: number
+  /**
+   * Shows or rewrites an item.
+   *
+   * @param item - The item, with its handle when it was shown before
+   * @returns The handle that finds it again
+   */
+  show(item: LiveItem): Promise<string>
+}
 
-/** How long the queue of wholly inherited chains rests after each check run it creates: GitHub asks for a second between requests that create content. */
+/** How long the queue of wholly inherited chains rests after each item it shows: a host asks for a second between requests that create content. */
 export const INHERITED_GAP_MS = 1000
 
-/** A check-run request GitHub answered with a refusal, which no retry changes. */
-export class CheckRefusal extends Error {
-  /** The status GitHub answered. */
-  readonly status: number
-
-  /**
-   * A refusal named after the request.
-   *
-   * @param method - The HTTP method of the refused request
-   * @param url - The address it was sent to
-   * @param status - The status GitHub answered
-   */
-  constructor(method: string, url: string, status: number) {
-    super(`${method} ${url} answered ${status}`)
-    this.status = status
-  }
-}
-
-/** The check-run endpoints the chains use. */
-export interface CheckApi {
-  /** Creates a check run in progress and returns its id. */
-  create(name: string, headSha: string): Promise<number>
-  /** Rewrites what a check run in progress shows. */
-  update(id: number, output: CheckOutput): Promise<void>
-  /** Completes a check run. */
-  complete(id: number, conclusion: string, output: CheckOutput): Promise<void>
-  /** Creates a check run already completed, in one request. */
-  publish(name: string, headSha: string, conclusion: string, output: CheckOutput): Promise<void>
-}
-
-/** One check run the run created. */
+/** One item the run showed. */
 export interface CheckRecord {
-  /** The id. */
-  readonly id: number
-  /** Whether the run completed it. */
+  /** What the sink answered, which finds the item again. */
+  readonly handle: string
+  /** Whether the run showed it ended. */
   readonly completed: boolean
 }
 
-/** The check runs of a run, by name. */
+/** The items of a run, by name. */
 export type CheckRecords = Readonly<Record<string, CheckRecord>>
 
 /** The hooks a run calls for its chains. */
@@ -99,110 +81,35 @@ export interface ChainChecks {
   onInherited(chain: Chain, results: readonly TaskResult[]): Promise<void>
 }
 
-/** The requests of one chain's check run, sent one after another. */
+/** The requests of one chain's item, sent one after another. */
 interface ChainQueue {
-  /** The last request queued; it answers the check run's id once it and every request before it are done. */
-  tail: Promise<number>
-  /** The state the queued update sends, or null when no update waits or the completion dropped it. */
-  latest: CheckOutput | null
+  /** The last request queued; it answers the item's handle once it and every request before it are done. */
+  tail: Promise<string>
+  /** The view the queued update sends, or null when no update waits or the completion dropped it. */
+  latest: ItemView | null
   /** What the hook of the queued update answered, until the update is sent. */
   queued: Promise<void> | null
   /** Whether the completion is queued. */
   ending: boolean
-  /** Whether the create failed, which leaves the chain without a check run. */
+  /** Whether the first show failed, which leaves the chain without an item. */
   dead: boolean
 }
 
-/** The id a created check run answers with. */
-interface Created {
-  /** The id. */
-  readonly id: number
-}
-
 /**
- * The check-run API of a repository.
+ * Whether a sink refused a request, which no retry changes and which switches the sink off for the run.
  *
- * @param env - The GitHub environment
- * @param request - The request function
- * @param wait - Waits before a retry
- * @returns The API, or null when the environment lacks the token or repository
+ * @param error - What a show rejected with
+ * @returns True for a forge error of kind `refused`
  */
-export function githubChecks(env: GitHubEnvironment, request: FetchLike, wait: (ms: number) => Promise<void> = pause): CheckApi | null {
-  const { GITHUB_TOKEN: token, GITHUB_REPOSITORY: repository } = env
-  if (token === undefined || repository === undefined) return null
-  const base = `${env.GITHUB_API_URL ?? 'https://api.github.com'}/repos/${repository}/check-runs`
-  // why: a check run is filed under the commit, in a suite every run and attempt on that commit shares, so only this says which run and attempt wrote it
-  const origin = externalIdOf(env)
-  const owned = origin === null ? {} : { external_id: origin }
-  // why: a create sent twice can leave a second check run in progress that nothing completes, so an open create is sent once; a completed create and the idempotent PATCH are retried
-  const send = async (url: string, method: string, body: unknown, retry: boolean, attempt = 1): Promise<string> => {
-    try {
-      const response = await request(url, { method, headers: githubHeaders(token), body: stringify(body) })
-      if (response.ok) return response.text()
-      if (response.status < 500) throw new CheckRefusal(method, url, response.status)
-      throw createError(`${method} ${url} answered ${response.status}`)
-    } catch (error) {
-      if (error instanceof CheckRefusal || attempt >= (retry ? CHECK_ATTEMPTS : 1)) throw error
-    }
-    await wait(attempt * 1000)
-    return send(url, method, body, retry, attempt + 1)
-  }
-  return {
-    create: async (name, headSha) =>
-      (
-        parse(
-          await send(
-            base,
-            'POST',
-            { name, head_sha: headSha, ...owned, status: 'in_progress', started_at: createDate().toISOString() },
-            false
-          )
-        ) as Created
-      ).id,
-    update: async (id, output) => {
-      await send(`${base}/${id}`, 'PATCH', { status: 'in_progress', output }, true)
-    },
-    complete: async (id, conclusion, output) => {
-      await send(`${base}/${id}`, 'PATCH', { status: 'completed', conclusion, completed_at: createDate().toISOString(), output }, true)
-    },
-    publish: async (name, headSha, conclusion, output) => {
-      const now = createDate().toISOString()
-      await send(
-        base,
-        'POST',
-        { name, head_sha: headSha, ...owned, status: 'completed', conclusion, started_at: now, completed_at: now, output },
-        true
-      )
-    },
-  }
+export function isRefusal(error: unknown): boolean {
+  return isForgeError(error) && error.kind === 'refused'
 }
 
-/**
- * The workflow run and attempt a check run is written by, as its `external_id`.
- *
- * @param env - The GitHub environment
- * @returns `<run id>/<attempt>`, or null when the environment names no run
- */
-export function externalIdOf(env: GitHubEnvironment): string | null {
-  const { GITHUB_RUN_ID: run } = env
-  if (run === undefined || run === '') return null
-  return `${run}/${env.GITHUB_RUN_ATTEMPT ?? '1'}`
-}
+/** What a chain ended as. */
+export type ChainOutcome = 'success' | 'failure' | 'cancelled'
 
 /**
- * The address of the workflow run, which a chain's check run links as the place to retry from.
- *
- * @param env - The GitHub environment
- * @returns The run's page, or null when the environment lacks the repository or run id
- */
-export function runUrlOf(env: GitHubEnvironment): string | null {
-  const { GITHUB_REPOSITORY: repository, GITHUB_RUN_ID: run } = env
-  if (repository === undefined || repository === '' || run === undefined || run === '') return null
-  return `${env.GITHUB_SERVER_URL ?? 'https://github.com'}/${repository}/actions/runs/${run}`
-}
-
-/**
- * The name of a chain's check run.
+ * The name of a chain's item.
  *
  * @param chain - The chain the check run is for
  * @returns `<project> (<environment>)`
@@ -218,52 +125,52 @@ export function checkName(chain: Chain): string {
  * @param results - What every task of the chain ended as
  * @returns `failure`, `cancelled` or `success`
  */
-export function chainConclusion(results: readonly TaskResult[]): string {
+export function chainConclusion(results: readonly TaskResult[]): ChainOutcome {
   if (results.some((result) => result.outcome === Outcome.Failure || result.outcome === Outcome.Skipped)) return 'failure'
   if (results.some((result) => result.outcome === Outcome.Cancelled)) return 'cancelled'
   return 'success'
 }
 
 /**
- * What a chain's check run shows for the tasks that ended.
+ * What a chain's item shows for the tasks that ended.
  *
- * @param chain - The chain the check run is of
+ * @param chain - The chain the item is of
  * @param results - Its ended tasks
- * @param title - What the check run is headed
- * @param runUrl - The workflow run's page, linked under the table of a chain that did not succeed as the place to retry from; null links nothing
- * @returns The output, its text the chain's state as JSON
+ * @param title - What the item is headed
+ * @param runUrl - The run's page, linked under the table of a chain that did not succeed as the place to retry from; null links nothing
+ * @returns The view, its text the chain's state as JSON
  */
-export function chainOutput(chain: Chain, results: readonly TaskResult[], title: string, runUrl: string | null = null): CheckOutput {
+export function chainOutput(chain: Chain, results: readonly TaskResult[], title: string, runUrl: string | null = null): ItemView {
   const failures = failureLines(results)
-  // why: GitHub files a check run created with the workflow token under the first workflow run on the commit, often another workflow, so the check's own re-run button can rerun that workflow and run no task; the line sits above the failures so clipping never cuts it
+  // why: a sink may file an item under another run of the same commit, whose own re-run button then reruns that run and no task; the line sits above the failures so clipping never cuts it
   const retry =
     runUrl === null || chainConclusion(results) === 'success'
       ? []
       : ['', `> Retry from [the workflow run](${runUrl}) that ran this chain, not with this check's re-run button.`]
   const lines = [...chainTable(chain, results), ...retry, ...(failures.length === 0 ? [] : ['', ...failures])]
-  return { title, summary: clip(lines.join('\n')), text: chainState(chain, results) }
+  return { title, body: lines.join('\n'), text: chainState(chain, results) }
 }
 
 /**
- * The hooks that keep one check run per chain. Each chain's requests wait for the one before
- * them, starting with the create: a hook called before the create has answered waits for it,
- * in-progress updates waiting behind a request collapse into the latest state, and an update
- * still waiting when the completion is queued is dropped, so the completion is the chain's last
- * request. Every hook answers once its request (or the request it collapsed into) is done. The
- * check runs of wholly inherited chains share one queue of their own, one request in flight and a
- * rest after each, since a plan can hold over a hundred of them and each is a single request.
+ * The hooks that keep one item per chain. Each chain's requests wait for the one before them,
+ * starting with the first show: a hook called before it has answered waits for it, updates
+ * waiting behind a request collapse into the latest state, and an update still waiting when the
+ * ending is queued is dropped, so the ending is the chain's last request. Every hook answers once
+ * its request (or the request it collapsed into) is done. The items of wholly inherited chains
+ * share one queue of their own, one request in flight and a rest after each, since a plan can hold
+ * over a hundred of them and each is a single request.
  *
- * @param api - The check-run API
- * @param headSha - The commit the check runs are attached to
- * @param notice - Where the one notice goes when the API refuses
- * @param onRecords - Told the check runs by name whenever one is created or completed
- * @param runUrl - The workflow run's page, which the check run of a chain that did not succeed links to retry from
- * @param wait - Waits between the check runs of wholly inherited chains
+ * @param sink - The run sink
+ * @param commit - The commit the items are shown beside
+ * @param notice - Where the one notice goes when the sink refuses
+ * @param onRecords - Told the items by name whenever one is shown first or ended
+ * @param runUrl - The run's page, which the item of a chain that did not succeed links to retry from
+ * @param wait - Waits between the items of wholly inherited chains
  * @returns The hooks; after a refusal they do nothing
  */
 export function chainChecks(
-  api: CheckApi,
-  headSha: string,
+  sink: LiveSink,
+  commit: string,
   notice: (message: string) => void,
   onRecords: (records: CheckRecords) => void = () => undefined,
   runUrl: string | null = null,
@@ -277,30 +184,34 @@ export function chainChecks(
   const report = (error: unknown, name: string): void => {
     const message = error instanceof Error ? error.message : String(error)
     // why: several chains start at once, so the first refusal speaks and switches the rest off; anything else costs only its own request
-    if (error instanceof CheckRefusal) {
+    if (isRefusal(error)) {
       if (!enabled) return
       enabled = false
       notice(`check runs are off for this run: ${message}`)
     } else if (enabled) notice(`the check run of ${name} missed a request: ${message}`)
   }
+  const item = (chain: Chain, state: SinkItem['state'], view: ItemView, handle?: string): LiveItem => {
+    const shown = { commit, name: checkName(chain), state, title: view.title, body: view.body, url: runUrl, text: view.text }
+    return handle === undefined ? shown : { ...shown, handle }
+  }
   const open = (chain: Chain): ChainQueue | null => {
     const queue = queues.get(checkName(chain))
     return queue === undefined || queue.ending || queue.dead || !enabled ? null : queue
   }
-  const enqueue = (queue: ChainQueue, name: string, request: (id: number) => Promise<void>): Promise<void> => {
+  const enqueue = (queue: ChainQueue, name: string, request: (handle: string) => Promise<void>): Promise<void> => {
     const previous = queue.tail
-    const sent = previous.then(async (id) => {
-      await request(id)
-      return id
+    const sent = previous.then(async (handle) => {
+      await request(handle)
+      return handle
     })
-    // why: a failed update must not hold back the chain's later requests, so the queue moves on from the id whatever the request did
+    // why: a failed update must not hold back the chain's later requests, so the queue moves on from the handle whatever the request did
     queue.tail = sent.catch(() => previous)
-    // why: after a failed create the tail rejects with it, which the create already reported, so a tail nothing follows must not surface as unhandled
+    // why: after a failed first show the tail rejects with it, which the show already reported, so a tail nothing follows must not surface as unhandled
     queue.tail.catch(() => undefined)
     return sent.then(
       () => undefined,
       (error: unknown) => {
-        // why: requests queued behind a create that failed fail with it, and the create already spoke
+        // why: requests queued behind a first show that failed fail with it, and that show already spoke
         if (!queue.dead) report(error, name)
       }
     )
@@ -309,10 +220,10 @@ export function chainChecks(
     onStart: async (chain) => {
       if (!enabled) return
       const name = checkName(chain)
-      const created = api.create(name, headSha).then((id) => {
-        records.set(name, { id, completed: false })
+      const created = sink.show({ commit, name, state: 'running', title: name, body: '', url: runUrl }).then((handle) => {
+        records.set(name, { handle, completed: false })
         publish()
-        return id
+        return handle
       })
       const queue: ChainQueue = { tail: created, latest: null, queued: null, ending: false, dead: false }
       queues.set(name, queue)
@@ -329,11 +240,11 @@ export function chainChecks(
       if (queue === null) return
       queue.latest = chainOutput(chain, results, `${results.length} of ${chain.tasks.length} tasks ended`, runUrl)
       if (queue.queued !== null) return queue.queued
-      queue.queued = enqueue(queue, checkName(chain), async (id) => {
-        const output = queue.latest
+      queue.queued = enqueue(queue, checkName(chain), async (handle) => {
+        const view = queue.latest
         queue.latest = null
         queue.queued = null
-        if (output !== null && enabled) await api.update(id, output)
+        if (view !== null && enabled) await sink.show(item(chain, 'running', view, handle))
       })
       return queue.queued
     },
@@ -342,26 +253,26 @@ export function chainChecks(
       if (queue === null) return
       queue.ending = true
       queue.latest = null
-      const conclusion = chainConclusion(results)
-      return enqueue(queue, checkName(chain), async (id) => {
+      const outcome = chainConclusion(results)
+      return enqueue(queue, checkName(chain), async (handle) => {
         if (!enabled) return
-        await api.complete(id, conclusion, chainOutput(chain, results, `${results.length} tasks, ${conclusion}`, runUrl))
-        records.set(checkName(chain), { id, completed: true })
+        await sink.show(item(chain, outcome, chainOutput(chain, results, `${results.length} tasks, ${outcome}`, runUrl), handle))
+        records.set(checkName(chain), { handle, completed: true })
         publish()
       })
     },
     onInherited: (chain, results) => {
       const origins = results.flatMap((result) => (result.inherited === undefined ? [] : [result.inherited]))
       const title = `${results.length} tasks inherited from ${inheritedFrom(origins)}`
-      // why: created complete, the check run leaves nothing to record or settle; a refusal on one switches the rest off like any other
+      // why: shown ended at once, the item leaves nothing to record or settle; a refusal on one switches the rest off like any other
       inheritedTail = inheritedTail.then(async () => {
         if (!enabled) return
         try {
-          await api.publish(checkName(chain), headSha, chainConclusion(results), chainOutput(chain, results, title, runUrl))
+          await sink.show(item(chain, chainConclusion(results), chainOutput(chain, results, title, runUrl)))
         } catch (error) {
           report(error, checkName(chain))
         }
-        // why: a plan can hold over a hundred such chains on three environments at once, and a burst of creates is what the API refuses
+        // why: a plan can hold over a hundred such chains on three environments at once, and a burst of creates is what a host refuses
         await wait(INHERITED_GAP_MS)
       })
       return inheritedTail

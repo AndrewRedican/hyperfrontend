@@ -48,9 +48,9 @@
  * explicit base that is not a commit, or a failing git command.
  */
 import { execFileSync } from 'node:child_process'
-import { appendFileSync } from 'node:fs'
 import { posix } from 'node:path'
 import { parseArgs } from 'node:util'
+import { stepSummary } from '../src/host/github/step-summary.mjs'
 
 /** The most one file may add, in bytes, whatever its type: the media recorder's own ceiling for a GIF. */
 const MAX_FILE_BYTES = 2_000_000
@@ -261,9 +261,9 @@ const check = () => {
     )
   }
 
-  if (process.env.GITHUB_STEP_SUMMARY) {
-    appendFileSync(
-      process.env.GITHUB_STEP_SUMMARY,
+  const summary = stepSummary(process.env)
+  if (summary !== null) {
+    summary(
       [
         '### Binary budget',
         '',

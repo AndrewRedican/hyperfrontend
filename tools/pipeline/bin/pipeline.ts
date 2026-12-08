@@ -18,7 +18,7 @@ import type { Environment, Plan, RunResults } from '../src/pipeline/model'
 import type { PreviousSource } from '../src/pipeline/previous'
 import type { RunIndex, RunRecord } from '../src/pipeline/records'
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism, totalmem } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -30,7 +30,11 @@ import { promiseAll } from '@hyperfrontend/immutable-api-utils/built-in-copy/pro
 import { findUpwardWhere } from '@hyperfrontend/project-scope/core'
 import { baseRecords, buildState, changeSet, formatAffected, selectAffected } from '@hyperfrontend/workspace/graph'
 import { createTerminal } from '@hyperfrontend/workspace/progress'
-import { chainChecks, githubChecks, runUrlOf } from '../src/pipeline/checks'
+import { githubActions } from '../src/host/github/actions'
+import { githubCheckRuns } from '../src/host/github/check-runs'
+import { githubPlanned } from '../src/host/github/planned'
+import { chainChecks } from '../src/pipeline/checks'
+import { PipelineTarget } from '../src/pipeline/commands'
 import { runEnvironmentPlan } from '../src/pipeline/environment'
 import { executeTask, runCommand } from '../src/pipeline/execute'
 import { explorerDocument } from '../src/pipeline/explorer'
@@ -45,17 +49,15 @@ import { inheritFrom, previousSources, sourceAt } from '../src/pipeline/previous
 import { runLabels, writeRunRecord } from '../src/pipeline/records'
 import { npmProbe, registryDrift } from '../src/pipeline/registry'
 import { planSummary, runSummary } from '../src/pipeline/report'
-import { githubJobs, siblingGate } from '../src/pipeline/siblings'
+import { siblingGate } from '../src/pipeline/siblings'
 import { runIdentity, testedOrNull } from '../src/pipeline/tested'
+import { PIPELINE_OPTIONS } from './pipeline-options'
 
 /** The usage line. */
 const USAGE = 'expected plan, run, finalize, record, affected or summary, with the flags the header of this file lists'
 
 /** Where the pipeline keeps its files, workspace-relative. */
 const PIPELINE_DIRECTORY = '.hf/pipeline'
-
-/** The runner image of each environment. */
-const RUNNERS: Readonly<Record<Environment, string>> = { linux: 'ubuntu-latest', windows: 'windows-latest', macos: 'macos-latest' }
 
 /** How long the Linux environment waits for each sibling environment before publishing: the sibling jobs' own time limit in `ci-main.yml`. */
 const SIBLING_TIMEOUT_MS = 120 * 60 * 1000
@@ -66,53 +68,18 @@ const SIBLING_INTERVAL_MS = 30 * 1000
 /** The value of `HF_PIPELINE_INHERIT` that makes a local run prove everything the branch reaches again. */
 const INHERIT_OFF = '0'
 
+/** Why the run's state has nowhere to be shown when the sink is there. */
+const NO_COMMIT = 'no commit'
+
 /** Below this much memory only one heavy task runs at a time. */
 const HEAVY_MEMORY_BYTES = 12 * 1024 * 1024 * 1024
 
-const { values, positionals } = parseArgs({
-  options: {
-    base: { type: 'string' },
-    'planned-base': { type: 'boolean', default: false },
-    head: { type: 'string' },
-    all: { type: 'boolean', default: false },
-    'fallback-all': { type: 'boolean', default: false },
-    main: { type: 'boolean', default: false },
-    'catch-up': { type: 'boolean', default: false },
-    'inherit-from': { type: 'string' },
-    'no-inherit': { type: 'boolean', default: false },
-    out: { type: 'string' },
-    summary: { type: 'boolean', default: false },
-    'github-output': { type: 'boolean', default: false },
-    force: { type: 'boolean', default: false },
-    plan: { type: 'string' },
-    environment: { type: 'string' },
-    parallel: { type: 'string' },
-    heavy: { type: 'string' },
-    local: { type: 'boolean', default: false },
-    results: { type: 'string' },
-    checks: { type: 'boolean', default: false },
-    'wait-for': { type: 'string' },
-    'head-sha': { type: 'string' },
-    target: { type: 'string' },
-    'run-id': { type: 'string' },
-    'run-number': { type: 'string' },
-    attempt: { type: 'string', default: '1' },
-    sha: { type: 'string' },
-    ref: { type: 'string' },
-    event: { type: 'string' },
-    url: { type: 'string' },
-    actor: { type: 'string' },
-    title: { type: 'string' },
-    json: { type: 'boolean', default: false },
-    explain: { type: 'boolean', default: false },
-    projects: { type: 'boolean', default: false },
-  },
-  allowPositionals: true,
-})
+const { values, positionals } = parseArgs({ options: PIPELINE_OPTIONS, allowPositionals: true })
 const root = findUpwardWhere(process.cwd(), (directory) => existsSync(join(directory, 'hf.json')))
 if (root === null) throw createError('run from inside the workspace: no hf.json above the working directory')
 const [command] = positionals
-const grouped = process.env['GITHUB_ACTIONS'] === 'true'
+// context: the composition root: the CI host the process runs on, or null on a developer's machine
+const { value: host } = githubActions(process.env, fetch)
 
 /**
  * Writes a line to standard output.
@@ -124,13 +91,21 @@ function say(line: string): void {
 }
 
 /**
- * Appends lines to the job summary when one is open.
+ * Writes a notice: an annotation the CI host lists apart, or a plain line off a host.
+ *
+ * @param message - What the notice says
+ */
+function notice(message: string): void {
+  say(host?.log.annotation?.('notice', message) ?? message)
+}
+
+/**
+ * Appends lines to the run's summary when asked for and the CI host shows one.
  *
  * @param lines - The Markdown lines
  */
 function summarise(lines: readonly string[]): void {
-  const file = process.env['GITHUB_STEP_SUMMARY']
-  if (values.summary && file !== undefined) appendFileSync(file, `${lines.join('\n')}\n\n`)
+  if (values.summary) host?.summary?.(`${lines.join('\n')}\n\n`)
 }
 
 /**
@@ -178,7 +153,7 @@ function isAncestor(revision: string): boolean {
 async function changesOf(local: boolean): Promise<ChangeSet | null> {
   if (values.all) return null
   const base = values['planned-base']
-    ? await resolvePlannedBase({ root: root as string, env: process.env, request: fetch, report: say })
+    ? await resolvePlannedBase({ root: root as string, planned: githubPlanned(process.env, fetch), report: say, notice })
     : (values.base ?? (local ? 'origin/main' : 'main'))
   if (base === null) return null
   if (values['fallback-all'] && !isAncestor(base)) {
@@ -261,7 +236,7 @@ async function plan(local: boolean): Promise<Plan> {
       ? await registryDrift(graph.projects.values(), npmProbe({ cwd: root as string, run: runCommand }))
       : []
   const created = createPlan({ graph, changes, main: values.main, drift, ...baseRecords(root as string, changes) })
-  const tested = testedOrNull(root as string, process.env['GITHUB_EVENT_NAME'] === 'pull_request', say)
+  const tested = testedOrNull(root as string, host?.run.change?.checkout === 'merged', say)
   const previous = previousOf(local)
   if (tested === null) return created
   if (previous === null) return { ...created, tested }
@@ -271,24 +246,25 @@ async function plan(local: boolean): Promise<Plan> {
 }
 
 /**
- * Publishes the plan as the `pipeline plan` check run when asked for and possible. The check run
- * is created complete in one request, so a cancel or a lost answer never leaves it in progress.
+ * Shows the plan as the `pipeline plan` item when asked for and possible. The item is shown
+ * ended at once, so a cancel or a lost answer never leaves it running.
  *
  * @param planned - The plan published
- * @returns Resolves when the check run exists, or at once when it cannot be created
+ * @returns Resolves when the item is shown, or at once when it cannot be
  */
 async function publishPlan(planned: Plan): Promise<void> {
   if (!values.checks) return
-  const api = githubChecks(process.env, fetch)
-  const headSha = headShaOf()
-  if (api === null || headSha === undefined) {
-    say('::notice::the plan check run is off: no GitHub token, repository or head sha')
+  const { value: sink, reason } = githubCheckRuns(process.env, fetch)
+  const commit = commitOf()
+  if (sink === null || commit === undefined) {
+    notice(`the plan check run is off: ${reason ?? NO_COMMIT}`)
     return
   }
   try {
-    await api.publish(PLAN_CHECK_NAME, headSha, 'success', planCheckOutput(planned))
+    const view = planCheckOutput(planned, sink.textLimit)
+    await sink.show({ commit, name: PLAN_CHECK_NAME, state: 'success', url: host?.run.url ?? null, ...view })
   } catch (error) {
-    say(`::notice::the plan check run is off: ${error instanceof Error ? error.message : String(error)}`)
+    notice(`the plan check run is off: ${error instanceof Error ? error.message : String(error)}`)
   }
 }
 
@@ -303,10 +279,9 @@ function emitPlan(planned: Plan, out: string): void {
   const lines = planSummary(planned)
   for (const line of lines) say(line)
   summarise(lines)
-  const output = process.env['GITHUB_OUTPUT']
-  if (values['github-output'] && output !== undefined) {
-    const include = planned.environments.map((environment) => ({ os: environment, runner: RUNNERS[environment] }))
-    appendFileSync(output, `environments=${stringify({ include })}\nhas-work=${planned.chains.length > 0 ? 'true' : 'false'}\n`)
+  if (values['github-output'] && host !== null) {
+    host.fanOut(planned.environments)
+    host.handOff({ 'has-work': planned.chains.length > 0 ? 'true' : 'false' })
   }
 }
 
@@ -331,12 +306,23 @@ function readJsonIfPresent<Value>(path: string): Value | null {
 }
 
 /**
- * The commit the check runs attach to.
+ * The commit the run's state belongs to.
  *
- * @returns The `--head-sha` of the command line, else the sha of the workflow
+ * @returns The `--head-sha` of the command line, else the CI host's commit of the run
  */
-function headShaOf(): string | undefined {
-  return values['head-sha'] ?? process.env['GITHUB_SHA']
+function commitOf(): string | undefined {
+  return values['head-sha'] ?? host?.run.commit
+}
+
+/**
+ * What a deploy task is told of the commit it deploys: the CI host's commit of the run, which the
+ * deploy builds rather than whatever the branch holds by then.
+ *
+ * @param target - The task's target
+ * @returns The variable for a deploy task on a CI host, else nothing
+ */
+function deployCommitOf(target: string): Readonly<Record<string, string>> {
+  return target === PipelineTarget.Deploy && host !== null ? { HF_DEPLOY_COMMIT: host.run.commit } : {}
 }
 
 /**
@@ -358,19 +344,13 @@ function checksPath(environment: Environment): string {
  */
 function checksOf(environment: Environment): ChainChecks | null {
   if (!values.checks) return null
-  const api = githubChecks(process.env, fetch)
-  const headSha = headShaOf()
-  if (api === null || headSha === undefined) {
-    say('::notice::check runs are off: no GitHub token, repository or head sha')
+  const { value: sink, reason } = githubCheckRuns(process.env, fetch)
+  const commit = commitOf()
+  if (sink === null || commit === undefined) {
+    notice(`check runs are off: ${reason ?? NO_COMMIT}`)
     return null
   }
-  return chainChecks(
-    api,
-    headSha,
-    (message) => say(`::notice::${message}`),
-    (records) => writeJson(checksPath(environment), records),
-    runUrlOf(process.env)
-  )
+  return chainChecks(sink, commit, notice, (records) => writeJson(checksPath(environment), records), host?.run.url ?? null)
 }
 
 /**
@@ -399,9 +379,7 @@ async function runEnvironment(
   const gates = (values['wait-for'] ?? '')
     .split(',')
     .filter((name) => planned.environments.includes(name as Environment))
-    .map((name) =>
-      siblingGate({ name, fetchJobs: githubJobs(process.env, fetch), timeoutMs: SIBLING_TIMEOUT_MS, intervalMs: SIBLING_INTERVAL_MS })
-    )
+    .map((name) => siblingGate({ name, fetchJobs: host?.jobs ?? null, timeoutMs: SIBLING_TIMEOUT_MS, intervalMs: SIBLING_INTERVAL_MS }))
   const gate = async (): Promise<string | null> => (await promiseAll(gates.map((open) => open()))).find((closed) => closed !== null) ?? null
   const results = await runEnvironmentPlan({
     plan: planned,
@@ -416,7 +394,7 @@ async function runEnvironment(
       return executeTask(task, {
         root: root as string,
         logDirectory: `${PIPELINE_DIRECTORY}/logs`,
-        env: { CI: '1' },
+        env: { CI: '1', ...deployCommitOf(task.target) },
         signal: controller.signal,
       })
     },
@@ -424,8 +402,8 @@ async function runEnvironment(
     checks: checksOf(environment),
     say,
     write: (snapshot) => writeJson(resultsPath, snapshot),
-    grouped,
-    identity: runIdentity(process.env, headShaOf()),
+    log: host?.log ?? null,
+    identity: runIdentity(host?.run ?? null, commitOf()),
     node: process.version,
     now: dateNow,
     signal: controller.signal,
@@ -499,16 +477,17 @@ async function finalize(): Promise<void> {
     summarise(lines)
   }
   if (open.length === 0) return
-  const api = githubChecks(process.env, fetch)
-  if (api === null) {
-    say(`::notice::${open.length} check runs stay in progress: no GitHub token or repository to settle them with`)
+  const { value: sink, reason } = githubCheckRuns(process.env, fetch)
+  const commit = commitOf()
+  if (sink === null || commit === undefined) {
+    notice(`${open.length} check runs stay in progress: ${reason ?? NO_COMMIT} to settle them with`)
     return
   }
-  const settlement = await settleChecks({ records, plan: planned, results, api })
+  const settlement = await settleChecks({ records, plan: planned, results, sink, commit })
   writeJson(checksPath(environment), settlement.records)
   for (const { name, conclusion } of settlement.settled) say(`settled ${name} as ${conclusion}`)
   // why: check runs are best-effort, so one the API will not complete is said and never fails the job, whose result is its tasks'
-  if (settlement.unsettled.length > 0) say(`::notice::${settlement.unsettled.length} check runs stay in progress: ${settlement.reason}`)
+  if (settlement.unsettled.length > 0) notice(`${settlement.unsettled.length} check runs stay in progress: ${settlement.reason}`)
 }
 
 /**

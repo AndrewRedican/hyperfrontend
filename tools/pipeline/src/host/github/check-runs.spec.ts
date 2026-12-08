@@ -1,8 +1,57 @@
-import type { FetchInit, FetchResponse } from './siblings'
+import type { LiveSink } from '../../pipeline/checks'
+import type { FetchInit, FetchLike, FetchResponse, GitHubEnvironment } from './api'
+import { isForgeError } from '@hyperfrontend/forge'
 import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { parse, stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { describe, expect, it } from '@hyperfrontend/testing'
-import { CHECK_ATTEMPTS, CheckRefusal, githubChecks } from './checks'
+import { CHECK_ATTEMPTS, CHECK_TEXT_LIMIT, clip, externalIdOf, githubCheckRuns } from './check-runs'
+
+/** What a check run shows, as the calls below take it. */
+interface Output {
+  /** The title. */
+  readonly title: string
+  /** The summary. */
+  readonly summary: string
+  /** The live state. */
+  readonly text?: string
+}
+
+/** The four requests of a check run, each one show of the sink. */
+interface Calls {
+  /** Shows an item running for the first time. */
+  create(name: string, commit: string): Promise<string>
+  /** Shows an item running again. */
+  update(id: number, output: Output): Promise<string>
+  /** Shows an item ended after it ran. */
+  complete(id: number, conclusion: 'success' | 'failure' | 'cancelled', output: Output): Promise<string>
+  /** Shows an item ended the first time. */
+  publish(name: string, commit: string, conclusion: 'success' | 'failure' | 'cancelled', output: Output): Promise<string>
+}
+
+/**
+ * The requests of the sink of an environment, as shows.
+ *
+ * @param env - The workflow environment
+ * @param request - The request function
+ * @param wait - Waits before a retry
+ * @returns The four requests, or null when there is no sink
+ */
+function githubChecks(env: GitHubEnvironment, request: FetchLike, wait?: (ms: number) => Promise<void>): Calls | null {
+  const { value: sink } = githubCheckRuns(env, request, wait)
+  if (sink === null) return null
+  const shown = (output: Output): { title: string; body: string; text?: string } =>
+    output.text === undefined
+      ? { title: output.title, body: output.summary }
+      : { title: output.title, body: output.summary, text: output.text }
+  const show = (item: Parameters<LiveSink['show']>[0]): Promise<string> => sink.show(item)
+  return {
+    create: (name, commit) => show({ commit, name, state: 'running', title: name, body: '', url: null }),
+    update: (id, output) => show({ commit: 'abc', name: 'n', state: 'running', url: null, handle: String(id), ...shown(output) }),
+    complete: (id, conclusion, output) =>
+      show({ commit: 'abc', name: 'n', state: conclusion, url: null, handle: String(id), ...shown(output) }),
+    publish: (name, commit, conclusion, output) => show({ commit, name, state: conclusion, url: null, ...shown(output) }),
+  }
+}
 
 /**
  * A response.
@@ -15,9 +64,18 @@ function respond(status: number, body: unknown): FetchResponse {
   return { ok: status < 300, status, text: async () => stringify(body) }
 }
 
-describe('githubChecks', () => {
-  it('answers null without the token or the repository', () => {
-    expect(githubChecks({ GITHUB_TOKEN: 't' }, async () => respond(200, {}))).toBeNull()
+describe('githubCheckRuns', () => {
+  it('answers why there is no sink without the token or the repository', () => {
+    expect(githubCheckRuns({ GITHUB_TOKEN: 't' }, async () => respond(200, {}))).toEqual({
+      value: null,
+      reason: 'no GitHub token or repository',
+    })
+  })
+
+  it('says how much an item may hold', () => {
+    expect(githubCheckRuns({ GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'o/r' }, async () => respond(200, {})).value?.textLimit).toBe(
+      CHECK_TEXT_LIMIT
+    )
   })
 
   it('creates a check run in progress on the head', async () => {
@@ -29,7 +87,7 @@ describe('githubChecks', () => {
     const id = await api?.create('lib-a (linux)', 'abc')
     const [url, init] = seen[0] as [string, FetchInit]
     expect({ id, url, method: init.method, body: parse(init.body ?? '') }).toEqual({
-      id: 7,
+      id: '7',
       url: 'https://api.github.com/repos/o/r/check-runs',
       method: 'POST',
       body: expect.objectContaining({ name: 'lib-a (linux)', head_sha: 'abc', status: 'in_progress' }),
@@ -150,9 +208,13 @@ describe('githubChecks', () => {
       () => null,
       (error: unknown) => error
     )
-    expect({ refusal: failure instanceof CheckRefusal, status: (failure as CheckRefusal).status, waits }).toEqual({
+    expect({
+      refusal: isForgeError(failure) && failure.kind === 'refused',
+      status: isForgeError(failure) ? failure.detail : null,
+      waits,
+    }).toEqual({
       refusal: true,
-      status: 422,
+      status: '422',
       waits: [],
     })
   })
@@ -192,10 +254,10 @@ describe('githubChecks', () => {
       () => null,
       (error: unknown) => error
     )
-    expect({ calls, waits, refusal: failure instanceof CheckRefusal, message: (failure as Error).message }).toEqual({
+    expect({ calls, waits, kind: isForgeError(failure) ? failure.kind : null, message: (failure as Error).message }).toEqual({
       calls: CHECK_ATTEMPTS,
       waits: [1000, 2000],
-      refusal: false,
+      kind: 'unavailable',
       message: 'PATCH https://api.github.com/repos/o/r/check-runs/7 answered 503',
     })
   })
@@ -214,7 +276,11 @@ describe('githubChecks', () => {
       () => null,
       (error: unknown) => error
     )
-    expect({ message: (failure as Error).message, calls }).toEqual({ message: 'fetch failed', calls: 1 })
+    expect({ message: (failure as Error).message, kind: isForgeError(failure) ? failure.kind : null, calls }).toEqual({
+      message: 'fetch failed',
+      kind: 'unavailable',
+      calls: 1,
+    })
   })
 
   it('waits a second before retrying by default', async () => {
@@ -226,5 +292,104 @@ describe('githubChecks', () => {
     const started = dateNow()
     await api?.update(7, { title: 't', summary: 's' })
     expect(dateNow() - started).toBeGreaterThanOrEqual(900)
+  })
+
+  it('answers the id of a check run created complete as its handle', async () => {
+    const api = githubChecks({ GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'o/r' }, async () => respond(201, { id: 8 }))
+    expect(await api?.publish('pipeline plan', 'abc', 'success', { title: 't', summary: 's' })).toBe('8')
+  })
+
+  it.each([
+    ['text that is not JSON', 'created'],
+    ['an answer without an id', stringify({ name: 'x' })],
+  ])('answers an empty handle for %s', async (_case, text) => {
+    const api = githubChecks({ GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'o/r' }, async () => ({
+      ok: true,
+      status: 201,
+      text: async () => text,
+    }))
+    expect(await api?.create('lib-a (linux)', 'abc')).toBe('')
+  })
+
+  it('answers the handle it was given for a rewrite', async () => {
+    const api = githubChecks({ GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'o/r' }, async () => respond(200, {}))
+    expect(await api?.update(7, { title: 't', summary: 's' })).toBe('7')
+  })
+
+  it('clips a summary longer than a check run holds', async () => {
+    const bodies: { output: Output }[] = []
+    const api = githubChecks({ GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'o/r' }, async (_url: string, init: FetchInit) => {
+      bodies.push(parse(init.body ?? '') as { output: Output })
+      return respond(200, {})
+    })
+    await api?.update(7, { title: 't', summary: 'x'.repeat(CHECK_TEXT_LIMIT + 1) })
+    expect(bodies[0]?.output.summary.endsWith('… truncated; the pipeline-plan artifact holds the whole plan.')).toBe(true)
+  })
+
+  it('retries a request the host asks to send later, as no refusal', async () => {
+    let calls = 0
+    const api = githubChecks(
+      { GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'o/r' },
+      async () => {
+        calls += 1
+        return calls === 1 ? respond(429, {}) : respond(200, {})
+      },
+      async () => undefined
+    )
+    await api?.update(7, { title: 't', summary: 's' })
+    expect(calls).toBe(2)
+  })
+
+  it('gives up a request that failed with something other than an error, as unavailable', async () => {
+    const api = githubChecks(
+      { GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'o/r' },
+      async () => Promise.reject('offline'),
+      async () => undefined
+    )
+    const failure = await api?.create('lib-a (linux)', 'abc').then(
+      () => null,
+      (error: unknown) => error
+    )
+    expect({ kind: isForgeError(failure) ? failure.kind : null, message: (failure as Error).message }).toEqual({
+      kind: 'unavailable',
+      message: 'offline',
+    })
+  })
+})
+
+describe('externalIdOf', () => {
+  it.each([
+    [{ GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '3' }, '42/3'],
+    [{ GITHUB_RUN_ID: '42' }, '42/1'],
+    [{ GITHUB_RUN_ID: '' }, null],
+    [{}, null],
+  ])('names the run and attempt of %j as %s', (env, expected) => {
+    expect(externalIdOf(env)).toBe(expected)
+  })
+})
+
+describe('clip', () => {
+  it('leaves short text alone', () => {
+    expect(clip('short', 10)).toBe('short')
+  })
+
+  it('cuts long text to the limit and says so', () => {
+    const cut = clip('x'.repeat(200), 100)
+    expect({
+      bytes: new TextEncoder().encode(cut).length,
+      note: cut.endsWith('\n\n… truncated; the pipeline-plan artifact holds the whole plan.'),
+    }).toEqual({
+      bytes: 100,
+      note: true,
+    })
+  })
+
+  it('counts the limit in UTF-8 bytes and never splits a character', () => {
+    const cut = clip('a → b\n'.repeat(50), 100)
+    expect({ bytes: new TextEncoder().encode(cut).length <= 100, whole: !cut.includes('�'), clipped: cut.startsWith('a → b\n') }).toEqual({
+      bytes: true,
+      whole: true,
+      clipped: true,
+    })
   })
 })
