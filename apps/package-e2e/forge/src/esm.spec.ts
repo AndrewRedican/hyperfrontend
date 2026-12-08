@@ -129,6 +129,40 @@ describe('@hyperfrontend/forge ESM', () => {
     })
   })
 
+  it("checks an ended test task's coverage and writes the coverage badges' addresses from the runs entry", () => {
+    const checked = consumer.run(async () => {
+      const { badgeAddress, checkWire, runStatePaths } = await import('@hyperfrontend/forge/runs')
+      const ended = {
+        id: 'lib-app:test',
+        state: 'ended',
+        outcome: 'success',
+        exitCode: 0,
+        detail: null,
+        startedAt: 1765000000000,
+        endedAt: 1765000001000,
+        inherited: null,
+      }
+      const count = { covered: 9, total: 10 }
+      return {
+        holds: checkWire('tasks', { schema: 1, tasks: [{ ...ended, coverage: { lines: count, branches: count, functions: count } }] }),
+        fails: checkWire('tasks', {
+          schema: 1,
+          tasks: [{ ...ended, coverage: { lines: { covered: 11, total: 10 }, branches: count, functions: count } }],
+        }),
+        path: runStatePaths('acme-app').coverageBadge,
+        project: badgeAddress('https://runs.example.com', 'acme-app', 'lib-app', { kind: 'coverage' }),
+        repository: badgeAddress('https://runs.example.com', 'acme-app', null, { theme: 'dark' }),
+      }
+    })
+    expect(checked).toEqual({
+      holds: null,
+      fails: { code: 'invalid', member: 'tasks[0].coverage.lines.covered' },
+      path: '/v1/acme-app/coverage.svg',
+      project: 'https://runs.example.com/v1/acme-app/coverage.svg?project=lib-app',
+      repository: 'https://runs.example.com/v1/acme-app/badge.svg?theme=dark',
+    })
+  })
+
   it('reads through the global fetch from the runs client entry, a missing document as null', () => {
     const read = consumer.run(async () => {
       const { createServer } = await import('node:http')
