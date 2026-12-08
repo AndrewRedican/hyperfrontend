@@ -46,6 +46,14 @@ export interface BuildBadge {
   readonly image: string
 }
 
+/** The statistics service a main run uploads each size report to. */
+export interface StatisticsService {
+  /** The service's origin. */
+  readonly service: string
+  /** The audience a workload token for the service is asked for. */
+  readonly audience: string
+}
+
 /** The run-state service a main run writes its state to, and how it names this repository and its host. */
 export interface RunStateService {
   /** The service's origin. */
@@ -101,6 +109,8 @@ export interface RepositoryHostLayout {
   buildBadge(project: string): BuildBadge
   /** The run-state service a main run writes to. */
   readonly runState: RunStateService
+  /** The statistics service a main run uploads size reports to. */
+  readonly statistics: StatisticsService
   /** The phase each job that is no leg is reported as, by the job's name on the host. A job that is not listed sends no phase. */
   readonly phases: Readonly<Record<string, string>>
   /** The jobs that are neither a leg nor a phase whose failure still fails the run, by their names on the host. */
@@ -204,6 +214,7 @@ export const HOST_LAYOUT: RepositoryHostLayout = freeze({
     host: 'github',
     audience: 'hyperfrontend-run-state',
   }),
+  statistics: freeze({ service: 'https://stats.hyperfrontend.dev', audience: 'hyperfrontend-statistics' }),
   phases: freeze({
     plan: 'plan',
     'binary-budget': 'binary-budget',

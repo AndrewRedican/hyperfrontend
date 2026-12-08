@@ -75,9 +75,9 @@ describe('majorOf', () => {
 describe('targetRank', () => {
   it('orders the pipeline targets prerequisites first and the rest last', () => {
     expect(
-      ['publish', 'typecheck', 'serve', 'deploy', 'provision', 'build', 'install'].sort(
+      ['publish', 'typecheck', 'serve', 'deploy', 'provision', 'size', 'build', 'install'].sort(
         (left, right) => targetRank(left) - targetRank(right)
       )
-    ).toEqual(['install', 'typecheck', 'build', 'publish', 'provision', 'deploy', 'serve'])
+    ).toEqual(['install', 'typecheck', 'build', 'publish', 'size', 'provision', 'deploy', 'serve'])
   })
 })

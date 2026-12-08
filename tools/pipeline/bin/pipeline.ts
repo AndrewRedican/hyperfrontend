@@ -4,8 +4,7 @@
  * `npx hf run tool-pipeline:pipeline <command>`, where the command is
  * `plan [--base <ref> | --planned-base] [--head <ref>] [--all] [--fallback-all] [--main] [--catch-up] [--inherit-from <dir>] [--no-inherit] [--out <file>] [--summary] [--github-output] [--checks] [--head-sha <sha>] [--force]`,
  * `run [--plan <file>] [--environment linux|windows|macos] [--parallel <n>] [--heavy <n>] [--local] [--no-inherit] [--results <file>] [--summary] [--checks] [--wait-for <job>[,<job>]] [--head-sha <sha>]`,
- * `finalize [--environment linux|windows|macos] [--summary]`,
- * `open [--main]`, `close [--main]`,
+ * `finalize [--environment linux|windows|macos] [--summary]`, `open [--main]`, `close [--main]`,
  * `record --out <dir> --run-id <id> --run-number <n> --attempt <n> --sha <sha> --ref <ref> --event <event> --url <url> [--actor <login>] [--title <text>]`,
  * `affected --target <target> [--base <ref>] [--head <ref>] [--json|--explain|--projects]` or
  * `summary --results <file> [--plan <file>] [--summary]`.
@@ -54,6 +53,7 @@ import { siblingGate } from '../src/pipeline/siblings'
 import { runIdentity, testedOrNull } from '../src/pipeline/tested'
 import { PIPELINE_OPTIONS } from './pipeline-options'
 import { runStateCommands } from './run-state'
+import { measuredOf, sizeTasks } from './size-tasks'
 
 /** The usage line. */
 const USAGE = 'expected plan, run, finalize, open, close, record, affected or summary, with the flags the header of this file lists'
@@ -240,7 +240,8 @@ async function plan(local: boolean): Promise<Plan> {
     values.main && values['catch-up']
       ? await registryDrift(graph.projects.values(), npmProbe({ cwd: root as string, run: runCommand }))
       : []
-  const created = createPlan({ graph, changes, main: values.main, drift, ...baseRecords(root as string, changes) })
+  const measured = await measuredOf(graph, { main: values.main, local }, summarise)
+  const created = createPlan({ graph, changes, main: values.main, drift, measured, ...baseRecords(root as string, changes) })
   const tested = testedOrNull(root as string, host?.run.change?.checkout === 'merged', say)
   const previous = previousOf(local)
   if (tested === null) return created
@@ -387,6 +388,7 @@ async function runEnvironment(
     .map((name) => siblingGate({ name, fetchJobs: host?.jobs ?? null, timeoutMs: SIBLING_TIMEOUT_MS, intervalMs: SIBLING_INTERVAL_MS }))
   const gate = async (): Promise<string | null> => (await promiseAll(gates.map((open) => open()))).find((closed) => closed !== null) ?? null
   const leg = runState.legOf(planned)
+  const sizes = sizeTasks(planned, leg.projectRootOf, { host, say, readText, summarise })
   const results = await runEnvironmentPlan({
     plan: planned,
     environment,
@@ -398,15 +400,10 @@ async function runEnvironment(
         if (closed !== null) return { outcome: Outcome.Skipped, exitCode: null, log: null, detail: closed }
       }
       const env = { CI: '1', ...deployCommitOf(task.target) }
-      const ended = await executeTask(task, {
-        root,
-        logDirectory: `${PIPELINE_DIRECTORY}/logs`,
-        env,
-        withhold: leg.withheldOf(task),
-        signal: controller.signal,
-      })
+      const options = { root, logDirectory: `${PIPELINE_DIRECTORY}/logs`, env, withhold: leg.withheldOf(task), signal: controller.signal }
+      const ended = await executeTask(task, options)
       // why: read as the process exits and before the slot starts another task, so no later task of the slot changes the file first
-      return leg.measured(task, ended)
+      return sizes.settle(task, leg.measured(task, ended), ended.log === null ? '' : (readText(ended.log) ?? ''))
     },
     readLog: (path) => readFileSync(join(root as string, path), 'utf8'),
     checks: checksOf(environment),
@@ -422,6 +419,7 @@ async function runEnvironment(
   process.off('SIGINT', stop)
   process.off('SIGTERM', stop)
   await leg.end(results)
+  sizes.end()
   return results
 }
 

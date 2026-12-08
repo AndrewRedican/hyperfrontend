@@ -12,6 +12,7 @@ export type {
   ReadmeBadge,
   RepositoryHostLayout,
   RunStateService,
+  StatisticsService,
 } from './layout'
 export type { HostVocabulary } from './vocabulary'
 export { HOST_LAYOUT } from './layout'

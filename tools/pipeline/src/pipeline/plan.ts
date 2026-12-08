@@ -16,6 +16,7 @@ import type {
   WorkspaceFile,
   WorkspaceGraph,
 } from '@hyperfrontend/workspace/graph'
+import type { Measured } from './fold'
 import type { Environment, Plan, PlanReason, SkippedTask } from './model'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
@@ -58,6 +59,8 @@ export interface PlanOptions {
   readonly previousWorkspace?: WorkspaceFile
   /** The `tsconfig.base.json` at the base, which lets a change to its path aliases alone select only the tasks reading a file that imports through an alias that differs. */
   readonly previousBaseTsconfig?: BaseTsconfig
+  /** Which libraries the plan measures the size of; none when left out. */
+  readonly measured?: Measured
 }
 
 /** The selected tasks and the skipped decisions of one plan. */
@@ -211,7 +214,7 @@ export function createPlan(options: PlanOptions): Plan {
   selectDrift(options.graph, selection, targets, drift)
   selectEnvironmentJobs(options.graph, selection, options.changes)
   const railwayChanged = (options.changes?.changes ?? []).some((change) => change.path === RAILWAY_CONFIG)
-  const linux = linuxTasks(options.graph, selection.selected, options.main, railwayChanged, shippedBuilds(options))
+  const linux = linuxTasks(options.graph, selection.selected, options.main, railwayChanged, shippedBuilds(options), options.measured)
   const siblings = [Environments.Windows, Environments.MacOS].flatMap((environment) => siblingTasks(options.graph, linux, environment))
   const tasks = withNeeds(options.graph, [...linux, ...siblings])
   const chains = rankChains(options.graph, buildChains(tasks))

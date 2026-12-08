@@ -157,6 +157,19 @@ node tools/pipeline/scripts/audit.mjs --root apps/docs-site --level high
 
 It is plain JavaScript with no dependencies, so the CI job runs it without installing the workspace. It exits 0 when nothing is left outside the exceptions, 1 on a failure of the table above, and 2 on bad arguments, an unreadable exceptions file, or an audit that could not be run.
 
+## Size analysis
+
+`src/size/` measures a package the way a consumer meets it and writes a size report in the format `@hyperfrontend/badges/size-report` defines: every file of the tarball with its raw, gzip and brotli sizes, its role and format; every file a consumer loads minified alone with terser; each `exports` entry bundled by rollup with every export kept, and each export alone, with the files each retains; the headline the size badge shows, the root entry's bundle minified or, without one, the packed size.
+
+```bash
+node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/size.ts lib-nexus
+node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/size.ts lib-nexus --local
+```
+
+The first measures the tarball npm holds for the version the library's manifest names, after checking it against npm's integrity, and with `--after-publish` waits up to five minutes for npm to know the version. `--local` measures the library's build under `dist/`, packed as `npm pack` packs it. Either writes `dist/size/<projectRoot>/report.json` and ends with one line the pipeline reads: `size-report <sha256 of the file>`, `size-held` (statistics already holds a measurement of the version) or `size-failure <reason> <base64 detail>`, with `bound-exceeded`, `analyser-error` or `transient`. It exits zero after any of the three.
+
+The `size` target runs the command, Linux only and heavy. A main plan asks the statistics service the layout names which publishable libraries' current version it holds no verified report or failure of the analyser's format for, and measures those, each after its publish where one is planned; when statistics does not answer, nothing is measured and the plan's summary says so. A pull request measures, with `--local`, each publishable library whose build it plans, after that build, and its run summary compares each with the newest verified report on statistics: the headline, the packed size and each entry's bundle minified and min+gzip. The pre-push hook measures nothing. As a `size` task's process exits, before its slot starts another task, the pipeline reads the last line whatever the exit: a main run uploads the report whose SHA-256 equals the line's digest with a workload token of the statistics audience, sending it again after 1, 2 and 3 seconds and then every 10 for two minutes; records `bound-exceeded` and `analyser-error` as a failure of the version; and turns anything else, a non-zero exit or a missing line included, into a warning with nothing recorded, so the next main run measures it again. A `size` task always ends as a success: a size never turns a library's build red.
+
 ## Pipeline
 
 `src/pipeline/` plans and runs the continuous integration: what the pull-request and main workflows execute and what the pre-push hook executes locally. `bin/pipeline.ts` runs on the workspace Node.js with the alias hook, like the lint CLI.

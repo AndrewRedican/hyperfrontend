@@ -46,6 +46,10 @@ describe('HOST_LAYOUT', () => {
     })
   })
 
+  it('names the statistics service a main run uploads size reports to', () => {
+    expect(HOST_LAYOUT.statistics).toEqual({ service: 'https://stats.hyperfrontend.dev', audience: 'hyperfrontend-statistics' })
+  })
+
   it("maps each job that is no leg to run-state's phase, and watches the records job", () => {
     expect({ phases: HOST_LAYOUT.phases, watched: HOST_LAYOUT.watchedJobs }).toEqual({
       phases: {

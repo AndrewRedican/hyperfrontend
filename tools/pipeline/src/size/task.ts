@@ -9,10 +9,10 @@
 import type { SizeReport } from '@hyperfrontend/badges/size-report'
 import { createHash } from 'node:crypto'
 import { posix } from 'node:path'
-import { ANALYSER_FORMAT, checkSizeReport } from '@hyperfrontend/badges/size-report'
-import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
+import { checkSizeReport } from '@hyperfrontend/badges/size-report'
 import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { analyseTarball, writeReport } from './analyse'
+import { isMeasured } from './held'
 
 /** The answer of one HTTP request, as the task reads it. */
 export interface Fetched {
@@ -46,16 +46,6 @@ export interface SizeTaskOptions {
   readonly registry: string
   /** Whether a `publish` of the library precedes the task, so npm is given five minutes to know the version. */
   readonly afterPublish: boolean
-}
-
-/** One entry of a version statistics lists. */
-interface ListedVersion {
-  /** The version. */
-  readonly version?: unknown
-  /** The analyser's format of the entry. */
-  readonly format?: unknown
-  /** `verified`, `unverified`, `refused` or `failed`. */
-  readonly state?: unknown
 }
 
 /** Where npm serves a version's tarball, and its integrity. */
@@ -103,24 +93,6 @@ export function failureLine(reason: 'bound-exceeded' | 'analyser-error' | 'trans
 }
 
 /**
- * Tells whether statistics holds the version as measured by this format: a verified report of it or newer, or a failure of it.
- *
- * @param body - The answer of `GET /v1/sizes/{scope}/{name}`: `{ schema: 1, versions: [...] }`.
- * @param version - The version the manifest holds.
- * @returns Whether the task has nothing to measure.
- */
-function isHeld(body: unknown, version: string): boolean {
-  const versions = typeof body === 'object' && body !== null ? (body as Readonly<Record<string, unknown>>)['versions'] : undefined
-  const listed = isArray(versions) ? (versions as readonly ListedVersion[]) : []
-  return listed.some(
-    (entry) =>
-      entry.version === version &&
-      typeof entry.format === 'number' &&
-      ((entry.state === 'verified' && entry.format >= ANALYSER_FORMAT) || (entry.state === 'failed' && entry.format === ANALYSER_FORMAT))
-  )
-}
-
-/**
  * Asks npm for a version, patiently after a publish: every 15 seconds for five minutes while npm does not know it, once otherwise.
  *
  * @param options - The version and the registry.
@@ -159,7 +131,7 @@ export async function runSizeTask(options: SizeTaskOptions, deps: SizeTaskDeps):
   try {
     const held = await deps.fetch(`${options.statistics}/v1/sizes/${options.name}`)
     if (held.status !== 200 && held.status !== 404) return failureLine('transient', `statistics answered ${held.status}`)
-    if (held.status === 200 && isHeld(parse(held.body.toString('utf8')), options.version)) return 'size-held'
+    if (held.status === 200 && isMeasured(parse(held.body.toString('utf8')), options.version)) return 'size-held'
   } catch (error) {
     return failureLine('transient', `statistics did not answer: ${String(error)}`)
   }
@@ -175,6 +147,25 @@ export async function runSizeTask(options: SizeTaskOptions, deps: SizeTaskDeps):
   } catch (error) {
     return failureLine('transient', `npm did not answer: ${String(error)}`)
   }
+  return measureTarball(tarball, options.projectRoot, deps.write)
+}
+
+/**
+ * Analyses a tarball, checks the report against its bounds and writes it under `dist/size/`, answering the task's last line: what a
+ * main run does with npm's tarball, and a pull request with its packed build.
+ *
+ * @param tarball - The package's bytes, as `npm pack` writes them.
+ * @param projectRoot - The project's root, workspace-relative: the report goes to `dist/size/<projectRoot>/report.json`.
+ * @param write - Writes the report's text to a workspace-relative path.
+ * @returns `size-report <sha256>`, or `size-failure` with `analyser-error` or `bound-exceeded`.
+ *
+ * @example A packed build the analyser cannot read
+ * ```typescript
+ * await measureTarball(Buffer.from('not a tarball'), 'libs/a', () => undefined)
+ * // => 'size-failure analyser-error ...'
+ * ```
+ */
+export async function measureTarball(tarball: Buffer, projectRoot: string, write: (path: string, text: string) => void): Promise<string> {
   let report: SizeReport
   try {
     report = await analyseTarball(tarball)
@@ -185,6 +176,6 @@ export async function runSizeTask(options: SizeTaskOptions, deps: SizeTaskDeps):
   const text = writeReport(report)
   const problem = checkSizeReport(parse(text), Buffer.byteLength(text))
   if (problem !== null) return failureLine('bound-exceeded', `${problem.code} ${problem.member ?? ''}`.trim())
-  deps.write(posix.join('dist', 'size', options.projectRoot, 'report.json'), text)
+  write(posix.join('dist', 'size', projectRoot, 'report.json'), text)
   return `size-report ${createHash('sha256').update(text).digest('hex')}`
 }

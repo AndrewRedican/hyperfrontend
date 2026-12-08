@@ -51,6 +51,8 @@ interface LegReportOption {
 
 /** What a leg's run asks of the run-state commands. */
 export interface LegRunState {
+  /** A project's root, from the graph the plan job hands every leg, or null. */
+  projectRootOf(project: string): string | null
   /** The names a task's environment leaves out. */
   withheldOf(task: PlanTask): readonly string[]
   /** A task's outcome with the coverage it measured, read as its process exits. */
@@ -148,6 +150,7 @@ export function runStateCommands(context: RunStateContext): RunStateCommands {
       const target = writerOf(planned.main)
       if (target !== null) openAttempt(target, headerOf(runOf()), runPlanOf(planned, target.ref.host))
       return {
+        projectRootOf,
         withheldOf: (task) => {
           const projectRoot = projectRootOf(task.project)
           return withheldVariables({
