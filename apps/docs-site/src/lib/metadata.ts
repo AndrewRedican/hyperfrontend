@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { getLibraryArchitecture, getLibraryRules, getManifest, getSubmoduleReadme } from './docs-loader'
 import { markdownPathFor } from './document-model'
 import { getGuideIndex } from './guides'
+import { SIZES_ROUTE, sizeSlugs } from './size/slugs'
 
 /** Longest description surfaced to search and social snippets before truncation. */
 const DESCRIPTION_MAX_LENGTH = 160
@@ -347,6 +348,29 @@ export function getGuideMetadata(slug: string): Metadata {
       { modifiedTime: guide.verification.verifiedOn },
       true
     ),
+  }
+}
+
+/**
+ * Generate metadata for a package's size analysis page, addressed by the
+ * package name without its scope.
+ *
+ * @param slug - The package name without its scope, from the URL
+ * @returns Metadata object with title, description, canonical, and social cards
+ */
+export function getSizeMetadata(slug: string): Metadata {
+  const entry = sizeSlugs().find((candidate) => candidate.slug === slug)
+
+  if (!entry) {
+    return { title: 'Size Not Found' }
+  }
+
+  const title = `Size of ${entry.packageName}`
+  const description = `What ${entry.packageName} ships and what a bundle pays for it: every file, each entry and each export alone, minified and compressed, version by version.`
+  return {
+    title,
+    description,
+    ...buildSocialMetadata(title, description, `${SIZES_ROUTE}/${slug}/`),
   }
 }
 
