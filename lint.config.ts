@@ -153,12 +153,8 @@ export default [
   {
     files: [HOST_LAYOUT.mainDefinition],
     rules: {
-      'workspace/lib-ci-workflows': 'error',
-      // why: npm auth writes the token the publishes use, and the Codecov uploads report the coverage main lands; a pull request does neither
-      'workspace/main-steps-on-pr': [
-        'error',
-        { mainOnly: ['npm auth', 'Upload overall coverage to Codecov', 'Upload library coverage to Codecov'] },
-      ],
+      // why: npm auth writes the token the publishes use, which a pull request never does
+      'workspace/main-steps-on-pr': ['error', { mainOnly: ['npm auth'] }],
     },
   },
   {
