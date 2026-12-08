@@ -15,6 +15,8 @@ export type {
   AttemptSummary,
   ChangeLink,
   ConflictMark,
+  CoverageCount,
+  CoverageTotals,
   EndedLegReport,
   EndedLegState,
   EndedPhaseReport,
@@ -31,6 +33,7 @@ export type {
   PlannedCommits,
   PlannedSummary,
   PlanReason,
+  ProjectCoverage,
   ProjectStatus,
   RunChain,
   RunHeader,
@@ -54,7 +57,7 @@ export type {
   WriteRefusalCode,
 } from './model'
 export type { RunStateName } from './names'
-export type { RunStatePaths } from './paths'
+export type { BadgeOptions, RunStatePaths } from './paths'
 export { RUN_BOUNDS } from './bounds'
 export { canonicalJson } from './canonical-json'
 export { checkWire } from './check'

@@ -88,6 +88,18 @@ describe('runStateClient reads', () => {
     expect(calls.map((call) => call.path)).toEqual(['/v1/acme-app/status?project=%40acme%2Fapp'])
   })
 
+  it("answers a project's coverage as the service holds it", async () => {
+    const coverage = {
+      leg: 'linux',
+      totals: { lines: { covered: 9, total: 10 }, branches: { covered: 0, total: 0 }, functions: { covered: 3, total: 3 } },
+      ref: { host: 'ci', run: '8127', attempt: 1 },
+      commit: COMMIT,
+      endedAt: 1765000000000,
+    }
+    const { client } = reader([{ status: 200, body: { schema: 1, project: 'lib-app', status: 'passing', coverage } }])
+    expect((await client.project('lib-app')).coverage).toEqual(coverage)
+  })
+
   it('answers a status nothing is known of where the service answers none', async () => {
     expect(await reader([404]).client.project('@acme/app')).toEqual({
       schema: 1,

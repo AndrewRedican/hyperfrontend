@@ -47,10 +47,11 @@ export interface HostJob {
   /** How far the job is. */
   readonly state: 'waiting' | 'running' | 'ended'
   /**
-   * `success` only for a job that ran to its end and succeeded. A job the host skipped, timed out, marked neutral
-   * or ended in any way it has another word for is `failure`. `cancelled` only for one that was cancelled. Null until it ended.
+   * `success` only for a job that ran to its end and succeeded. `skipped` only for a job the host did not start because a condition left it
+   * out. A job that timed out, was marked neutral or ended in any way the host has another word for is `failure`. `cancelled` only for one
+   * that was cancelled. Null until it ended.
    */
-  readonly outcome: 'success' | 'failure' | 'cancelled' | null
+  readonly outcome: 'success' | 'failure' | 'cancelled' | 'skipped' | null
 }
 
 /** How a host marks a log. */

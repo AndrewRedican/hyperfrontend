@@ -218,6 +218,40 @@ export interface EndedTaskReport {
   readonly endedAt: number | null
   /** Where the task really ran, when its result is an earlier run's; null for a task that ran here. */
   readonly inherited: Origin | null
+  /** What a test task measured of its project, from the merged report its runner wrote; absent or null for any other task. */
+  readonly coverage?: CoverageTotals | null
+}
+
+/** Lines, branches or functions: how many a run executed of how many there are. */
+export interface CoverageCount {
+  /** How many the run executed. */
+  readonly covered: number
+  /** How many there are. */
+  readonly total: number
+}
+
+/** What a test task measured of its project, from the merged report its runner wrote. */
+export interface CoverageTotals {
+  /** The lines. */
+  readonly lines: CoverageCount
+  /** The branches. */
+  readonly branches: CoverageCount
+  /** The functions. */
+  readonly functions: CoverageCount
+}
+
+/** A project's newest coverage on one leg, and the main attempt it is from. */
+export interface ProjectCoverage {
+  /** The leg the coverage was measured on. */
+  readonly leg: string
+  /** What the test task measured. */
+  readonly totals: CoverageTotals
+  /** The main attempt the test task ran in. */
+  readonly ref: AttemptRef
+  /** The commit that attempt was for. */
+  readonly commit: string
+  /** When the test task ended. */
+  readonly endedAt: number
 }
 
 /** What is said of one task: that it started, or how it ended. */
@@ -437,6 +471,8 @@ export interface ProjectStatus extends Wire {
   readonly commit: string | null
   /** When that attempt ended, or null. */
   readonly endedAt: number | null
+  /** The project's newest coverage on the repository's coverage leg; absent or null where none is held. */
+  readonly coverage?: ProjectCoverage | null
 }
 
 /** The graph a main run planned from. The body is its producer's and its reader's; this package does not look inside. */

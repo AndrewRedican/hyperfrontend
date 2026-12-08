@@ -21,6 +21,7 @@ describe('runStatePaths', () => {
       planned: paths.planned,
       status: paths.status,
       badge: paths.badge,
+      coverageBadge: paths.coverageBadge,
       graph: paths.graph,
     }).toEqual({
       runs: '/v1/acme-app/runs',
@@ -36,6 +37,7 @@ describe('runStatePaths', () => {
       planned: '/v1/acme-app/planned',
       status: '/v1/acme-app/status',
       badge: '/v1/acme-app/badge.svg',
+      coverageBadge: '/v1/acme-app/coverage.svg',
       graph: '/v1/acme-app/graph',
     })
   })
@@ -66,5 +68,29 @@ describe('badgeAddress', () => {
     expect(badgeAddress('https://runs.example.com/', 'acme-app', 'lib-forge')).toBe(
       'https://runs.example.com/v1/acme-app/badge.svg?project=lib-forge'
     )
+  })
+
+  it("answers the address of a project's coverage badge", () => {
+    expect(badgeAddress('https://runs.example.com', 'acme-app', 'lib-forge', { kind: 'coverage' })).toBe(
+      'https://runs.example.com/v1/acme-app/coverage.svg?project=lib-forge'
+    )
+  })
+
+  it("answers the address of a project's build badge in the dark look", () => {
+    expect(badgeAddress('https://runs.example.com', 'acme-app', 'lib-forge', { kind: 'build', theme: 'dark' })).toBe(
+      'https://runs.example.com/v1/acme-app/badge.svg?project=lib-forge&theme=dark'
+    )
+  })
+
+  it("answers the address of the repository's own badges where no project is named", () => {
+    expect([
+      badgeAddress('https://runs.example.com', 'acme-app', null),
+      badgeAddress('https://runs.example.com', 'acme-app', null, { theme: 'dark' }),
+      badgeAddress('https://runs.example.com', 'acme-app', null, { kind: 'coverage', theme: 'dark' }),
+    ]).toEqual([
+      'https://runs.example.com/v1/acme-app/badge.svg',
+      'https://runs.example.com/v1/acme-app/badge.svg?theme=dark',
+      'https://runs.example.com/v1/acme-app/coverage.svg?theme=dark',
+    ])
   })
 })

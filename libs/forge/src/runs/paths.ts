@@ -27,8 +27,10 @@ export interface RunStatePaths {
   readonly planned: string
   /** A project's status. */
   readonly status: string
-  /** A project's badge. */
+  /** A project's build badge, or the repository's. */
   readonly badge: string
+  /** A project's coverage badge, or the repository's. */
+  readonly coverageBadge: string
   /** The graph the newest main run planned from. */
   readonly graph: string
 }
@@ -71,16 +73,26 @@ export function runStatePaths(tenant: string): RunStatePaths {
     planned: `${root}/planned`,
     status: `${root}/status`,
     badge: `${root}/badge.svg`,
+    coverageBadge: `${root}/coverage.svg`,
     graph: `${root}/graph`,
   })
 }
 
+/** Which badge an address names, and in which look. */
+export interface BadgeOptions {
+  /** `build`, whether the newest main run passed, by default; or `coverage`, the lines its test task covered. */
+  readonly kind?: 'build' | 'coverage'
+  /** `dark` for the look of a page with a dark label ground; left out, the plain look. */
+  readonly theme?: 'dark'
+}
+
 /**
- * Answers the address of a library's badge on a run-state service: an image that says whether the project's newest main run passed.
+ * Answers the address of a badge on a run-state service: a project's, or the repository's where no project is named.
  *
  * @param service - The origin of the run-state service.
  * @param tenant - The service's name for the repository.
- * @param project - The project's name, which may hold a slash.
+ * @param project - The project's name, which may hold a slash; null for the repository's own badge.
+ * @param options - Which badge, and its look.
  * @returns The address of the image.
  *
  * @example Linking the badge of a project whose name holds a slash
@@ -90,8 +102,21 @@ export function runStatePaths(tenant: string): RunStatePaths {
  * badgeAddress('https://runs.example.com', 'acme-app', '@acme/app-core')
  * // => 'https://runs.example.com/v1/acme-app/badge.svg?project=%40acme%2Fapp-core'
  * ```
+ *
+ * @example Linking the repository's coverage in the dark look
+ * ```typescript
+ * import { badgeAddress } from '@hyperfrontend/forge/runs'
+ *
+ * badgeAddress('https://runs.example.com', 'acme-app', null, { kind: 'coverage', theme: 'dark' })
+ * // => 'https://runs.example.com/v1/acme-app/coverage.svg?theme=dark'
+ * ```
  */
-export function badgeAddress(service: string, tenant: string, project: string): string {
+export function badgeAddress(service: string, tenant: string, project: string | null, options: BadgeOptions = {}): string {
   const origin = service.endsWith('/') ? service.slice(0, -1) : service
-  return `${origin}${runStatePaths(tenant).badge}?project=${encodeURIComponent(project)}`
+  const paths = runStatePaths(tenant)
+  const query = [
+    ...(project === null ? [] : [`project=${encodeURIComponent(project)}`]),
+    ...(options.theme === undefined ? [] : [`theme=${options.theme}`]),
+  ]
+  return `${origin}${options.kind === 'coverage' ? paths.coverageBadge : paths.badge}${query.length === 0 ? '' : `?${query.join('&')}`}`
 }

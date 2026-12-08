@@ -34,6 +34,14 @@ describe('runStateClient writer', () => {
     expect(calls[0]?.body).toEqual(HEADER)
   })
 
+  it("carries an ended test task's coverage as it was given", async () => {
+    const { writer, calls } = harness()
+    const coverage = { lines: { covered: 9, total: 10 }, branches: { covered: 0, total: 0 }, functions: { covered: 3, total: 3 } }
+    await writer.tasks(REF, 'linux', [{ ...ENDED_TASK, coverage }])
+    await writer.settle()
+    expect(calls[0]?.body).toEqual({ schema: 1, tasks: [{ ...ENDED_TASK, coverage }] })
+  })
+
   it('proves the writer with a bearer token and says the body is JSON', async () => {
     const { writer, calls } = harness()
     await writer.open(REF, HEADER)
