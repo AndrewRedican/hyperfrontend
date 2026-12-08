@@ -44,8 +44,6 @@ function warnRename(currentWorkflowPath: string, newWorkflowPath: string): void 
   logger.warn('Please manually update the CI workflow:')
   logger.warn(`  1. Rename ${currentWorkflowPath} to ${newWorkflowPath}`)
   logger.warn(`  2. Update workflow name and project-name inside ${newWorkflowPath}`)
-  logger.warn(
-    `  3. Update the coverage entry in ${HOST_LAYOUT.mainDefinition} and library-path in ${newWorkflowPath} when the project root changed`
-  )
+  logger.warn(`  3. Update library-path inside ${newWorkflowPath} when the project root changed`)
   logger.warn('')
 }

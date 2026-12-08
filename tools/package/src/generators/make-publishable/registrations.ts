@@ -1,10 +1,8 @@
 import type { Tree } from '@hyperfrontend/workspace/runner'
 import type { DocsCategory, EcosystemTierId, LibraryFacts } from './lib/library-facts'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
-import { HOST_LAYOUT } from '@hyperfrontend/pipeline/host'
 import { joinPathFragments, readJson, readProjectConfiguration } from '@hyperfrontend/workspace/generators'
 import { logger } from '../../lib/logger'
-import { registerLibraryCoverageUpload } from './lib/ci-main-workflow'
 import { registerLibraryInContent } from './lib/docs-content'
 import { placeLibraryInEcosystem } from './lib/docs-ecosystem'
 import { registerLibraryInGenerateDocs } from './lib/docs-generate-config'
@@ -12,9 +10,6 @@ import { registerLibraryInNavigation } from './lib/docs-navigation'
 import { docsPageFiles } from './lib/docs-pages'
 import { deriveLibraryFacts } from './lib/library-facts'
 import { registerPackageRow } from './lib/root-readme'
-
-/** The pipeline definition that uploads every library's coverage from main. */
-export const CI_MAIN_WORKFLOW = HOST_LAYOUT.mainDefinition
 
 /** The README whose packages table lists every published package. */
 export const ROOT_README = 'README.md'
@@ -49,8 +44,6 @@ export interface RegistrationProject {
  * How the registrations are applied.
  */
 export interface RegistrationOptions {
-  /** Leave the main CI workflow alone */
-  skipCI: boolean
   /** The level of the ecosystem hierarchy the package is placed on */
   ecosystemTier: EcosystemTierId
 }
@@ -117,8 +110,8 @@ export function collectLibraryFacts(tree: Tree, project: RegistrationProject): L
 
 /**
  * Register a publishable library everywhere the workspace lists its packages:
- * the main CI workflow's coverage uploads, the root README's packages table,
- * and the docs site's generator, content model, navigation, hierarchy and pages.
+ * the root README's packages table, and the docs site's generator, content
+ * model, navigation, hierarchy and pages.
  *
  * Every registration is written only when it is missing, so running this for
  * a library the workspace already knows changes nothing.
@@ -128,10 +121,6 @@ export function collectLibraryFacts(tree: Tree, project: RegistrationProject): L
  * @param options - How the registrations are applied
  */
 export function registerLibrary(tree: Tree, facts: LibraryFacts, options: RegistrationOptions): void {
-  if (!options.skipCI) {
-    rewrite(tree, CI_MAIN_WORKFLOW, (content) => registerLibraryCoverageUpload(content, facts))
-  }
-
   const placement = placeLibraryInEcosystem(readText(tree, DOCS_ECOSYSTEM), facts.packageName, options.ecosystemTier)
   rewrite(tree, DOCS_ECOSYSTEM, () => placement.content)
   rewrite(tree, ROOT_README, (content) => registerPackageRow(content, facts, placement.precededBy))

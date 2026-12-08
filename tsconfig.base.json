@@ -132,6 +132,7 @@
       "@hyperfrontend/network-protocol/security": ["libs/network-protocol/src/lib/security/index.ts"],
       "@hyperfrontend/network-protocol/topic": ["libs/network-protocol/src/lib/topic/index.ts"],
       "@hyperfrontend/nexus": ["libs/nexus/src/index.ts"],
+      "@hyperfrontend/package/readme/badges": ["tools/package/src/readme/badges.ts"],
       "@hyperfrontend/package/readme/markers": ["tools/package/src/readme/markers.ts"],
       "@hyperfrontend/package/readme/transform": ["tools/package/src/readme/transform.ts"],
       "@hyperfrontend/pipeline": ["tools/pipeline/src/index.ts"],

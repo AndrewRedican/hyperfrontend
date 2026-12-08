@@ -42,8 +42,6 @@ export interface MakePublishableGeneratorSchema {
   ecosystemTier?: EcosystemTierOption
   /** Skip creating E2E project */
   skipE2E?: boolean
-  /** Skip creating CI workflow files */
-  skipCI?: boolean
   /** Skip formatting the generated files */
   skipFormat?: boolean
 }

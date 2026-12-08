@@ -29,6 +29,7 @@ import {
 import { makePublishableGenerator as publish, planPublishable } from '@hyperfrontend/workspace/generators/make-publishable'
 import { E2E_DIRECTORY } from '../../lib/e2e-helpers'
 import { logger } from '../../lib/logger'
+import { libraryBadgeBlock } from '../../readme/badges'
 import { defaultEcosystemTier } from './lib/library-facts'
 import { collectLibraryFacts, registerLibrary } from './registrations'
 
@@ -243,42 +244,27 @@ function generatePublishableReadme(tree: Tree, options: NormalizedOptions): void
   const addresses = addressesOf(HOST_LAYOUT.repository)
   const templateOptions = {
     ...options,
-    buildBadge: HOST_LAYOUT.buildBadge(options.projectName),
+    // why: a project the generator makes publishable is published by its next main run, so its README carries the published block
+    badgeBlock: libraryBadgeBlock({ project: options.projectName, packageName: options.packageName }, true),
     licenseUrl: addresses.file({ revision: MAIN, path: 'LICENSE.md' }),
-    repositoryUrl: addresses.repository.base,
     compatibilityGlyphs: {
       node: SUPPORT_GLYPHS[options.compatibility.node],
       browser: SUPPORT_GLYPHS[options.compatibility.browser],
       webWorker: SUPPORT_GLYPHS[options.compatibility.webWorker],
     },
-    nodeFloorEncoded: encodeURIComponent(`>=${nodeFloor}`),
     nodeFloorLabel: compactVersion(nodeFloor),
   }
   generateFiles(tree, join(tree.root, TEMPLATES), options.projectRoot, templateOptions, { keepExisting: options.republishing })
 }
 
 /**
- * Create the files the host description asks of a library, its status workflow among them.
+ * Register the library everywhere the workspace lists its packages: the root
+ * README's packages table and the docs site.
  *
  * @param tree - Virtual file system tree
  * @param options - Normalized options
  */
-function createCIWorkflow(tree: Tree, options: NormalizedOptions): void {
-  for (const file of HOST_LAYOUT.libraryFiles(options.projectName, options.projectRoot)) {
-    tree.write(file.path, file.content)
-    logger.info(`Created CI workflow: ${file.path}`)
-  }
-}
-
-/**
- * Register the library everywhere the workspace lists its packages: the main
- * CI workflow, the root README's packages table and the docs site.
- *
- * @param tree - Virtual file system tree
- * @param options - Normalized options
- * @param skipCI - Whether the main CI workflow is left alone
- */
-function registerAcrossWorkspace(tree: Tree, options: NormalizedOptions, skipCI: boolean): void {
+function registerAcrossWorkspace(tree: Tree, options: NormalizedOptions): void {
   const facts = collectLibraryFacts(tree, {
     projectName: options.projectName,
     projectRoot: options.projectRoot,
@@ -286,7 +272,6 @@ function registerAcrossWorkspace(tree: Tree, options: NormalizedOptions, skipCI:
     docsCategory: options.docsCategory,
   })
   registerLibrary(tree, facts, {
-    skipCI,
     ecosystemTier: options.ecosystemTier ?? defaultEcosystemTier(facts.docsCategory),
   })
 }
@@ -299,12 +284,10 @@ function registerAcrossWorkspace(tree: Tree, options: NormalizedOptions, skipCI:
  * 2. Declares metadata.compatibility from the chosen runtime profile
  * 3. Changes scope:internal tag to scope:public
  * 4. Gives the e2e project its tags and its audit target
- * 5. Generates the publishable README with required structure, its Node.js badge reading the declared floor
- * 6. Creates the CI workflow status file
- * 7. Adds the coverage upload to the main CI workflow
- * 8. Lists the package in the root README's packages table, in the order the docs-site index presents the packages
- * 9. Registers the package with the docs site: generator, content model, navigation, ecosystem hierarchy and page routes
- * 10. Names the one step left for a human: recording the readme media
+ * 5. Generates the publishable README with required structure, its badges drawn by the repository's own services
+ * 6. Lists the package in the root README's packages table, in the order the docs-site index presents the packages
+ * 7. Registers the package with the docs site: generator, content model, navigation, ecosystem hierarchy and page routes
+ * 8. Names the one step left for a human: recording the readme media
  *
  * @param tree - The virtual file system tree
  * @param options - Configuration options
@@ -343,8 +326,7 @@ export async function makePublishableGenerator(tree: Tree, options: MakePublisha
   updateProjectJson(tree, normalized)
   if (options.skipE2E !== true) updateE2eProjectJson(tree, normalized)
   generatePublishableReadme(tree, normalized)
-  if (options.skipCI !== true) createCIWorkflow(tree, normalized)
-  registerAcrossWorkspace(tree, normalized, options.skipCI === true)
+  registerAcrossWorkspace(tree, normalized)
   logger.info('')
   logger.info('=== Manual Steps Required ===')
   // why: the banner and the runtime strip the distribution readme embeds are read from the committed media tree, so no generator can write them; lint reports the readme until they are recorded
