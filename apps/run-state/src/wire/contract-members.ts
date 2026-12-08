@@ -1,6 +1,8 @@
 import type {
   AttemptEnd,
   ChangeLink,
+  CoverageCount,
+  CoverageTotals,
   GraphDocument,
   LegReport,
   Origin,
@@ -172,8 +174,21 @@ export function taskReportOf(report: TaskReport): TaskReport {
   if (report.state === 'running') {
     return { id: report.id, state: 'running', startedAt: report.startedAt }
   }
-  const { id, outcome, exitCode, detail, startedAt, endedAt } = report
-  return { id, state: 'ended', outcome, exitCode, detail, startedAt, endedAt, inherited: originOf(report.inherited) }
+  const { id, outcome, exitCode, detail, startedAt, endedAt, coverage } = report
+  const ended = { id, state: 'ended', outcome, exitCode, detail, startedAt, endedAt, inherited: originOf(report.inherited) } as const
+  // why: a resend is compared with what is held by its canonical text, so an absent member and a null one are kept apart, as they were sent
+  return coverage === undefined ? ended : { ...ended, coverage: coverage === null ? null : coverageOf(coverage) }
+}
+
+/**
+ * Copies a test task's coverage with the members the contract names and no other.
+ *
+ * @param coverage - Coverage that passed the check of task reports.
+ * @returns The three counts, each with its two members alone.
+ */
+function coverageOf(coverage: CoverageTotals): CoverageTotals {
+  const count = ({ covered, total }: CoverageCount): CoverageCount => ({ covered, total })
+  return { lines: count(coverage.lines), branches: count(coverage.branches), functions: count(coverage.functions) }
 }
 
 /**

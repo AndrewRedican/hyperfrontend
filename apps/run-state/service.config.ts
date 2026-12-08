@@ -4,7 +4,7 @@ import type { RunStateSettings } from './src/settings'
  * The configuration the service-run-state service is built with: the immutable section holds the structural settings that are fixed when the service is built.
  *
  * `issuers` is who may write: each CI host whose workload tokens the service verifies, under the service's own name for it, with the repositories its workloads may write. A repository is found by the issuer's immutable id of it, never by a name that can be given to another, and each grant pins one role to a ref and to the pipeline definition a job was read from.
- * `keys` is for a CI host that issues no workload token; none is in use. `publicTenants` is which repositories anyone may read.
+ * `coverageLeg` is the leg whose test tasks' coverage the coverage badges read: Linux, so a figure never moves with the platform a run happened to finish on. `keys` is for a CI host that issues no workload token; none is in use. `publicTenants` is which repositories anyone may read.
  * `writeLimits` is how many writes one credential, and one run, may make: both are part of what makes a contradicting report arrive, so they are fixed here and are no variable of a deployment.
  */
 const immutable: RunStateSettings = {
@@ -24,6 +24,7 @@ const immutable: RunStateSettings = {
           tenant: 'hyperfrontend',
           runPagePrefix: 'https://github.com/AndrewRedican/hyperfrontend/actions/runs/',
           phases: ['plan', 'binary-budget', 'version-check', 'push-tags', 'release', 'native-builds'],
+          coverageLeg: 'linux',
           grants: [
             {
               name: 'main',

@@ -132,7 +132,15 @@ describe('the published client, writing a whole main run and reading it back', (
   })
 
   it('reads the status of a project the run passed', async () => {
-    expect(await reader.project('lib-a')).toEqual({ schema: 1, project: 'lib-a', status: 'passing', ref, commit: COMMIT, endedAt: NOW })
+    expect(await reader.project('lib-a')).toEqual({
+      schema: 1,
+      project: 'lib-a',
+      status: 'passing',
+      ref,
+      commit: COMMIT,
+      endedAt: NOW,
+      coverage: null,
+    })
   })
 
   it('reads the results of a leg', async () => {

@@ -4,6 +4,7 @@ import type {
   LegReport,
   PhaseReport,
   PlannedSummary,
+  ProjectCoverage,
   ProjectStatus,
   RunHeader,
   TaskReport,
@@ -21,6 +22,7 @@ export type CollectionName =
   | 'by-change'
   | 'planned'
   | 'status'
+  | 'coverage'
   | 'graph'
 
 /** A run: when the service first heard of it, which kind of writer opened it, and the attempts it was told of. */
@@ -138,5 +140,13 @@ export interface StoredGraph {
   /** The document as a reader is answered it. */
   readonly document: GraphDocument
   /** The attempt that wrote it. */
+  readonly origin: StoredOrigin
+}
+
+/** A project's newest coverage on one leg, under `<leg>/<project>`. */
+export interface StoredCoverage {
+  /** The coverage as a reader is answered it. */
+  readonly coverage: ProjectCoverage
+  /** The attempt the coverage is from. */
   readonly origin: StoredOrigin
 }

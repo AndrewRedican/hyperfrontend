@@ -14,6 +14,9 @@ import { bearerToken, createTokenVerifier, requireIdentity, requireRole, service
 import { environmentShape } from './environment'
 import { createTrust } from './identity/trust'
 import { createLimits } from './limits'
+import { badgeCache } from './reads/badge-cache'
+import { badgeRoutes } from './reads/badges'
+import { heldNames } from './reads/held'
 import { readRoutes } from './reads/routes'
 import { settingsProblems } from './settings'
 import { openAttempt } from './writes/attempt'
@@ -46,6 +49,10 @@ export interface RunStateDeps {
   /** The clock and the HTTP function of the token verifier; the system clock and the kernel's own client when omitted. */
   readonly identity?: IdentityDeps
 }
+
+// note: How long a badge drawn from the store stands before it is drawn again, and the most badges kept: four a held name and four of each repository, bounded
+const BADGE_REDRAW_MS = 30_000
+const BADGE_CACHE_SIZE = 4096
 
 // note: The tenant the readiness probe asks the store under: a name of the service's own, which holds nothing.
 const SERVICE_TENANT = 'run-state'
@@ -133,8 +140,13 @@ export function defineRunState(deps: RunStateDeps): ServiceDefinition<RunStateEn
       }
       const trust = createTrust(settings)
       const stores = deps.openStores(values.data.RUN_STATE_DATA_DIR, context.report)
+      const held = heldNames(trust)
+      await held.load(stores.metadata, settings.publicTenants).catch(async (error: unknown) => {
+        await stores.close()
+        throw error
+      })
       const service: WriteService = {
-        metadata: stores.metadata,
+        metadata: held.watch(stores.metadata),
         audit: stores.audit,
         trust,
         now: deps.now,
@@ -169,6 +181,8 @@ export function defineRunState(deps: RunStateDeps): ServiceDefinition<RunStateEn
         })
       )
       const reads = readRoutes({ ...service, abandonedAfterMs: values.state.RUN_STATE_ABANDONED_AFTER })
+      const cache = badgeCache({ now: deps.now, redrawMs: BADGE_REDRAW_MS, most: BADGE_CACHE_SIZE })
+      const badges = badgeRoutes({ ...service, held, cache, abandonedAfterMs: values.state.RUN_STATE_ABANDONED_AFTER })
       const handle = await startService(
         {
           port: values.http.PORT,
@@ -179,7 +193,7 @@ export function defineRunState(deps: RunStateDeps): ServiceDefinition<RunStateEn
             readiness({ checks: { store: async () => (await stores.metadata.get(SERVICE_TENANT, 'runs', 'ready')) === null } }),
             cors({ origins: values.site.RUN_STATE_ALLOWED_ORIGINS, headers: ['If-None-Match'] }),
             service.limits.reads,
-            router({ ...reads, ...writes }),
+            router({ ...reads, ...badges, ...writes }),
           ],
         },
         { report: context.report }

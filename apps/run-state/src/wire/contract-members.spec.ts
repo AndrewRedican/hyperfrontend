@@ -88,6 +88,19 @@ describe('the members of the contract', () => {
     expect(taskReportOf(extra(report))).toStrictEqual(report)
   })
 
+  it("copies a test task's coverage with its counts' members alone", () => {
+    const count = { covered: 9, total: 10 }
+    const report = { ...endedTask('forge:test'), coverage: { lines: count, branches: count, functions: count } }
+    expect(taskReportOf(extra({ ...report, coverage: extra({ ...report.coverage, lines: extra(count) }) }))).toStrictEqual(report)
+  })
+
+  it('keeps a coverage of null apart from none', () => {
+    expect([taskReportOf({ ...endedTask('forge:test'), coverage: null }), taskReportOf(endedTask('forge:test'))]).toStrictEqual([
+      { ...endedTask('forge:test'), coverage: null },
+      endedTask('forge:test'),
+    ])
+  })
+
   it("copies an end with the host's word for each leg", () => {
     expect(endOf(extra(END))).toStrictEqual(END)
   })

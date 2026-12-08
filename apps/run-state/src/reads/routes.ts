@@ -3,7 +3,7 @@ import type { Route, ServiceRequest } from '@hyperfrontend/server'
 import type { MetadataStore } from '@hyperfrontend/server/store'
 import type { Place, Trust } from '../identity/trust'
 import type { Numbered, Reckoning } from '../state/derive'
-import type { StoredGraph, StoredOrigin, StoredStatus } from '../state/documents'
+import type { StoredCoverage, StoredGraph, StoredOrigin, StoredStatus } from '../state/documents'
 import type { StateStore } from '../state/store'
 import type { Family, ListQuery } from './views'
 import { isRunStateName } from '@hyperfrontend/forge/runs'
@@ -11,8 +11,7 @@ import { parseInt } from '@hyperfrontend/immutable-api-utils/built-in-copy/numbe
 import { httpError, route } from '@hyperfrontend/server'
 import { runSummary } from '../state/derive'
 import { stateStore } from '../state/store'
-import { badge } from './badge'
-import { answerJson, answerText } from './cache'
+import { answerJson } from './cache'
 import { attemptView, legsView, listView, loadFamily, resultsView } from './views'
 
 /** What every read of the service is made with. */
@@ -68,10 +67,10 @@ function shaped(holds: boolean): void {
 }
 
 /**
- * Builds the routes of every read: a list of runs, one run, one attempt with its plan, its legs and the results of a leg, which commits a main
- * run published a plan for, a project's status and its badge, and the graph. No read needs a credential. A tenant the settings do not mark
- * public answers 404 to every read, as one that does not exist does, and a name that fails its shape answers 400. Every JSON answer carries
- * a weak entity tag and says how long it may be kept.
+ * Builds the routes of every JSON read: a list of runs, one run, one attempt with its plan, its legs and the results of a leg, which commits a
+ * main run published a plan for, a project's status with its coverage, and the graph; the badges are drawn by `badgeRoutes`. No read needs a
+ * credential. A tenant the settings do not mark public answers 404 to every read, as one that does not exist does, and a name that fails its
+ * shape answers 400. Every JSON answer carries a weak entity tag and says how long it may be kept.
  *
  * @param service - What every read is made with.
  * @returns The routes, by name, for the kernel's router.
@@ -148,8 +147,13 @@ export function readRoutes(service: ReadService): Record<string, Route> {
   }
   const status = async (request: ServiceRequest<ReadParams>): Promise<ProjectStatus> => {
     const name = project(request)
-    const held = await open(request).read<StoredStatus>('status', name)
-    return held === null ? { schema: 1, project: name, status: 'unknown', ref: null, commit: null, endedAt: null } : held.value.status
+    const state = open(request)
+    const held = await state.read<StoredStatus>('status', name)
+    const covered = await state.read<StoredCoverage>('coverage', `${service.trust.coverageLeg(request.params['tenant'] as string)}/${name}`)
+    const coverage = covered === null ? null : covered.value.coverage
+    return held === null
+      ? { schema: 1, project: name, status: 'unknown', ref: null, commit: null, endedAt: null, coverage }
+      : { ...held.value.status, coverage }
   }
   return {
     runs: route('GET', '/v1/:tenant/runs', async (request) =>
@@ -205,9 +209,6 @@ export function readRoutes(service: ReadService): Record<string, Route> {
       return answerJson(request, answer, null)
     }),
     status: route('GET', '/v1/:tenant/status', async (request) => answerJson(request, await status(request), 60)),
-    badge: route('GET', '/v1/:tenant/badge.svg', async (request) =>
-      answerText(request, badge((await status(request)).status), 'image/svg+xml; charset=utf-8', 300)
-    ),
     graph: route('GET', '/v1/:tenant/graph', async (request) => {
       const held = await open(request).read<StoredGraph>('graph', 'latest')
       if (held === null) {

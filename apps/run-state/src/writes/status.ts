@@ -1,5 +1,5 @@
-import type { AttemptRef, RunPlan } from '@hyperfrontend/forge/runs'
-import type { StoredAttempt, StoredOrigin, StoredStatus, StoredTasks } from '../state/documents'
+import type { AttemptRef, EndedTaskReport, RunPlan } from '@hyperfrontend/forge/runs'
+import type { StoredAttempt, StoredCoverage, StoredOrigin, StoredStatus, StoredTasks } from '../state/documents'
 import type { WriteCall } from './support'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
@@ -75,6 +75,55 @@ async function writeStatuses(call: WriteCall, attempt: StoredAttempt, projects: 
 export async function failProjects(call: WriteCall, attempt: StoredAttempt, projects: readonly string[]): Promise<void> {
   if (counts(call, attempt)) {
     await writeStatuses(call, attempt, createMap(projects.map((project) => [project, 'failing'])))
+  }
+}
+
+/**
+ * Writes the coverage a main attempt's test tasks measured, for each task's project on the leg it ran on: only where the task succeeded
+ * here rather than being inherited, and only where the attempt's run is not older than the one the held coverage is from.
+ *
+ * @param call - The write that stored the ends.
+ * @param attempt - The attempt as it stands after that write.
+ * @param ended - The ends this write stored that succeeded, ran here and carry coverage.
+ * @param projectOf - The project of each task of the leg.
+ * @returns A promise that resolves once every coverage is written.
+ *
+ * @example A test task's coverage, read back with its project's status
+ * ```typescript
+ * declare const call: WriteCall
+ * declare const attempt: StoredAttempt
+ * declare const ended: readonly EndedTaskReport[]
+ *
+ * await writeCoverage(call, attempt, ended, new Map([['lib-forge:test', 'lib-forge']]))
+ * // GET /v1/acme-app/status?project=lib-forge now carries that coverage, where the leg is the tenant's coverage leg
+ * ```
+ */
+export async function writeCoverage(
+  call: WriteCall,
+  attempt: StoredAttempt,
+  ended: readonly EndedTaskReport[],
+  projectOf: ReadonlyMap<string, string>
+): Promise<void> {
+  if (!counts(call, attempt)) {
+    return
+  }
+  const ref: AttemptRef = { host: call.ref.host, run: call.ref.run, attempt: call.ref.attempt }
+  const origin: StoredOrigin = { ...ref, runReceivedAt: attempt.runReceivedAt }
+  for (const report of ended) {
+    const project = projectOf.get(report.id) as string
+    await call.state.change<StoredCoverage, null>('coverage', `${call.part}/${project}`, (held) => {
+      if (held !== null && isOlder(held.origin, origin)) {
+        return { result: null }
+      }
+      const coverage = {
+        leg: call.part,
+        totals: report.coverage as NonNullable<EndedTaskReport['coverage']>,
+        ref,
+        commit: attempt.header.commit,
+        endedAt: report.endedAt as number,
+      }
+      return { next: { coverage, origin }, result: null }
+    })
   }
 }
 

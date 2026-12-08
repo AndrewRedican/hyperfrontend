@@ -12,27 +12,32 @@ A writer is a job of a CI host, proved by a workload token of the host's issuer.
 
 Every path in the table follows `/v1/{tenant}`, where the tenant is the service's name for a repository; `{attempt}` stands for `/runs/{host}/{run}/attempts/{attempt}`.
 
-| Request                                         | What it does                                                        |
-| ----------------------------------------------- | ------------------------------------------------------------------- |
-| `PUT {attempt}`                                 | Opens the attempt: `201` the first time, `200` for the same header  |
-| `PUT {attempt}/plan`                            | Writes its plan                                                     |
-| `PUT {attempt}/legs/{leg}`                      | Reports a leg that started or ended                                 |
-| `POST {attempt}/legs/{leg}/tasks`               | Reports 1 to 500 tasks of the leg                                   |
-| `PUT {attempt}/phases/{phase}`                  | Reports a phase that started or ended                               |
-| `PUT {attempt}/end`                             | Ends the attempt                                                    |
-| `PUT /graph?host=&run=&attempt=`                | Writes the project graph a main run planned from                    |
-| `GET {attempt}`                                 | The attempt: its legs, tasks and phases, its status and its outcome |
-| `GET {attempt}/plan`                            | Its plan                                                            |
-| `GET {attempt}/legs`                            | Its legs, its own and those carried from an earlier attempt         |
-| `GET {attempt}/legs/{leg}/results`              | The results of a leg that ended                                     |
-| `GET /runs/{host}/{run}`                        | One run: its newest attempt and a line for each attempt             |
-| `GET /runs?commit=&change=&kind=&after=&limit=` | A page of runs, newest first                                        |
-| `GET /planned?commit=`                          | Which of 1 to 64 commits a main run planned                         |
-| `GET /status?project=`                          | A project's status: `passing`, `failing` or `unknown`               |
-| `GET /badge.svg?project=`                       | The project's build badge                                           |
-| `GET /graph`                                    | The newest graph                                                    |
+| Request                                         | What it does                                                         |
+| ----------------------------------------------- | -------------------------------------------------------------------- |
+| `PUT {attempt}`                                 | Opens the attempt: `201` the first time, `200` for the same header   |
+| `PUT {attempt}/plan`                            | Writes its plan                                                      |
+| `PUT {attempt}/legs/{leg}`                      | Reports a leg that started or ended                                  |
+| `POST {attempt}/legs/{leg}/tasks`               | Reports 1 to 500 tasks of the leg                                    |
+| `PUT {attempt}/phases/{phase}`                  | Reports a phase that started or ended                                |
+| `PUT {attempt}/end`                             | Ends the attempt                                                     |
+| `PUT /graph?host=&run=&attempt=`                | Writes the project graph a main run planned from                     |
+| `GET {attempt}`                                 | The attempt: its legs, tasks and phases, its status and its outcome  |
+| `GET {attempt}/plan`                            | Its plan                                                             |
+| `GET {attempt}/legs`                            | Its legs, its own and those carried from an earlier attempt          |
+| `GET {attempt}/legs/{leg}/results`              | The results of a leg that ended                                      |
+| `GET /runs/{host}/{run}`                        | One run: its newest attempt and a line for each attempt              |
+| `GET /runs?commit=&change=&kind=&after=&limit=` | A page of runs, newest first                                         |
+| `GET /planned?commit=`                          | Which of 1 to 64 commits a main run planned                          |
+| `GET /status?project=`                          | A project's status: `passing`, `failing` or `unknown`, and coverage  |
+| `GET /badge.svg?project=&theme=`                | The project's build badge                                            |
+| `GET /coverage.svg?project=&theme=`             | The project's line coverage on the coverage leg                      |
+| `GET /badge.svg?theme=`                         | The repository's build: its newest main attempt that ended           |
+| `GET /coverage.svg?theme=`                      | The repository's lines, summed over the projects of the newest graph |
+| `GET /graph`                                    | The newest graph                                                     |
 
 Reads need no credential, and a tenant the settings do not mark public answers `404` to every read. Every read carries a weak entity tag and answers `304` to a reader that holds it. `GET /healthz` and `GET /readyz` answer the platform.
+
+A badge's query takes `project` and `theme` (`dark`, for the root README's look) at most once each, and nothing else; any other query answers `400` with no image. The service keeps in memory the names of the projects it holds a status or a coverage of, and answers any other name with an image made at boot, without reading its store. A held name's image is drawn again at most every 30 seconds, and at most 4,096 images are kept. A test task of a main run carries its coverage in its ended report; the leg whose coverage a tenant's badges read is the repository's `coverageLeg` in the settings. No badge read is counted against a client's address.
 
 ## Environment
 

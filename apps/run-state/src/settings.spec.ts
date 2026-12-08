@@ -118,6 +118,14 @@ describe('settingsProblems', () => {
           withIssuer({ repositories: [REPOSITORY, { ...REPOSITORY, tenant: 'acme-other' }] }),
           'An issuer must list each repository id once.',
         ],
+        [withRepository({ coverageLeg: 'Linux', tenant: 'acme-solo' }), '"issuers[0].repositories[0].coverageLeg" must be a leg\'s name.'],
+        [
+          {
+            ...SETTINGS,
+            issuers: [ISSUER, { ...(SETTINGS.issuers[1] as IssuerSettings), repositories: [{ ...REPOSITORY, coverageLeg: 'macos' }] }],
+          },
+          'Every repository of one tenant must name the same "coverageLeg".',
+        ],
         [withKey({ name: 'Keyed' }), '"keys[0].name" must be 1 to 32 lowercase letters, digits and hyphens.'],
         [withKey({ variable: 'run_state_key' }), '"keys[0].variable" must be the name of an environment variable.'],
         [withKey({ host: 'Keyed' }), '"keys[0].host" must be a host\'s name.'],

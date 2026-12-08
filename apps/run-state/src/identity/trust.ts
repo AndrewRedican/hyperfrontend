@@ -43,6 +43,8 @@ export interface Trust {
   place(tenant: string, host: string): Place | null
   /** Tells whether anyone may read a tenant. */
   isPublic(tenant: string): boolean
+  /** The leg whose coverage a tenant's badges and statuses read, or null for a tenant no repository's settings name. */
+  coverageLeg(tenant: string): string | null
   /** Reads who is writing off a caller the kernel verified. */
   writerOf(principal: Principal): Writer
 }
@@ -106,8 +108,10 @@ export function createTrust(settings: RunStateSettings): Trust {
   const places = createMap<string, Place>()
   const grants = createMap<string, Granted>()
   const keys = createMap<string, Granted>()
+  const coverageLegs = createMap<string, string>()
   for (const issuer of settings.issuers) {
-    for (const { tenant, runPagePrefix, phases, repositoryId, grants: granted } of issuer.repositories) {
+    for (const { tenant, runPagePrefix, phases, repositoryId, grants: granted, coverageLeg } of issuer.repositories) {
+      coverageLegs.set(tenant, coverageLeg)
       const place: Place = freeze({ tenant, host: issuer.host, runPagePrefix, phases, numbered: issuer.attemptClaim !== null })
       places.set(`${tenant} ${issuer.host}`, place)
       for (const grant of granted) {
@@ -130,6 +134,7 @@ export function createTrust(settings: RunStateSettings): Trust {
     })),
     place: (tenant: string, host: string) => places.get(`${tenant} ${host}`) ?? null,
     isPublic: (tenant: string) => settings.publicTenants.includes(tenant),
+    coverageLeg: (tenant: string) => coverageLegs.get(tenant) ?? null,
     writerOf: (principal: Principal): Writer => {
       const { scopes } = principal.credential
       // why: a caller reaches here only through this service's own claim mapping or its own keys, so its grant is one the maps hold; a caller of any other making fails the request

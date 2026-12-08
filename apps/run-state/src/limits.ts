@@ -7,7 +7,7 @@ import { rateLimit } from '@hyperfrontend/server/store'
 
 /** The three counts the service holds requests to. */
 export interface Limits {
-  /** Counts every read against the client's address. A request that is no read passes uncounted. */
+  /** Counts every read against the client's address. A request that is no read, and a badge's, passes uncounted. */
   readonly reads: Step
   /** Counts every write against the credential that made it: one token, or one key. */
   readonly perCredential: Step<Identified>
@@ -25,6 +25,19 @@ export interface LimitOptions {
   readonly readsPerMinute: number
   /** The clock the counts are kept on. */
   readonly now: () => number
+}
+
+// note: The path of a badge: a tenant's build or coverage image.
+const BADGE = /^\/v1\/[^/]+\/(?:badge|coverage)\.svg$/
+
+/**
+ * Tells whether a path is a badge's, which no read limit counts.
+ *
+ * @param path - The request's decoded path.
+ * @returns `true` for a build or coverage badge of a tenant.
+ */
+function isBadge(path: string): boolean {
+  return BADGE.test(path)
 }
 
 // note: The tenant the count of an address is kept under: a read has no caller, so the service uses a name of its own.
@@ -85,8 +98,9 @@ export function createLimits(options: LimitOptions): Limits {
         store,
         limit: options.readsPerMinute,
         perMs: 60000,
+        // why: behind an image proxy every reader of a badge shares a few addresses, and a badge answers from memory, so counting it would only break images
         subject: (request, context) =>
-          request.method === 'GET' || request.method === 'HEAD'
+          (request.method === 'GET' || request.method === 'HEAD') && !isBadge(request.path)
             ? { tenant: SERVICE_TENANT, key: addressKey(context.client.address) }
             : null,
       },

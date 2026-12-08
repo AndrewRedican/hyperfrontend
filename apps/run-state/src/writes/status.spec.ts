@@ -81,6 +81,7 @@ describe('the status of a project', () => {
       ref: null,
       commit: null,
       endedAt: null,
+      coverage: null,
     })
   })
 
@@ -100,6 +101,7 @@ describe('the status of a project', () => {
       ref: session.ref,
       commit: COMMIT,
       endedAt: service.clock.now,
+      coverage: null,
     })
   })
 
@@ -251,7 +253,12 @@ describe('the badge of a project (R9)', () => {
       type: answer.headers.get('content-type'),
       cache: answer.headers.get('cache-control'),
       title: (answer.body as string).includes('<title>build: no status</title>'),
-    }).toEqual({ status: 200, type: 'image/svg+xml; charset=utf-8', cache: 'public, max-age=300', title: true })
+    }).toEqual({
+      status: 200,
+      type: 'image/svg+xml; charset=utf-8',
+      cache: 'public, max-age=300, stale-while-revalidate=600, stale-if-error=604800',
+      title: true,
+    })
   })
 
   it('draws failing for a project whose task failed', async () => {
