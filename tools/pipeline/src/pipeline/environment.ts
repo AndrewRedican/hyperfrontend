@@ -7,6 +7,7 @@
  * @module pipeline/environment
  */
 
+import type { CiLog } from '@hyperfrontend/forge'
 import type { ChainChecks } from './checks'
 import type { RunOutcome } from './execute'
 import type { LocalTask } from './local'
@@ -17,8 +18,18 @@ import { promiseAll } from '@hyperfrontend/immutable-api-utils/built-in-copy/pro
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { replayLines } from './execute'
 import { scheduledNeeds } from './inherit'
-import { errorAnnotation, inheritedResults, taskResult } from './report'
+import { inheritedResults, taskResult } from './report'
 import { runSchedule } from './schedule'
+
+/** What a run says of itself as it goes, for a service that keeps the run's state. */
+export interface RunReport {
+  /** The leg started: the results before any task ran, which carry its start. */
+  legStarted(results: RunResults): void
+  /** A task started. */
+  taskStarted(id: string, startedAt: number): void
+  /** A task ended, was inherited, skipped or cancelled: its entry of the results file. */
+  taskEnded(result: TaskResult): void
+}
 
 /** What the run of an environment needs. */
 export interface EnvironmentRunOptions {
@@ -40,8 +51,8 @@ export interface EnvironmentRunOptions {
   readonly say: (line: string) => void
   /** Writes the results file: before anything runs when tasks inherit, and after every task that ends. */
   readonly write: (results: RunResults) => void
-  /** Whether the log folds each task's output and lists a failure as an annotation, as a workflow's does. */
-  readonly grouped: boolean
+  /** How the CI host marks a log, which folds each task's output and lists a failure apart; null off a host. */
+  readonly log: CiLog | null
   /** The workflow run the results are written by, or null. */
   readonly identity: RunIdentity | null
   /** The Node.js release the tasks run on, as `process.version` names it. */
@@ -50,6 +61,8 @@ export interface EnvironmentRunOptions {
   readonly now: () => number
   /** Cancels what has not started. */
   readonly signal?: AbortSignal
+  /** Where the run says what it does as it goes; nothing is said when left out. */
+  readonly report?: RunReport
 }
 
 /**
@@ -93,6 +106,8 @@ export async function runEnvironmentPlan(options: EnvironmentRunOptions): Promis
       node: options.node,
     }
   }
+  options.report?.legStarted(snapshot(false))
+  for (const result of inherited) options.report?.taskEnded(result)
   if (inherited.length > 0) {
     // why: written before anything runs, so a run cancelled early still hands its inherited outcomes on to the next
     options.write(snapshot(false))
@@ -108,16 +123,19 @@ export async function runEnvironmentPlan(options: EnvironmentRunOptions): Promis
     signal: options.signal,
     now,
     onStart: (task) => {
+      options.report?.taskStarted(task.id, now())
       say(`▶ ${task.id}`)
       open(chainOf.get(task.id) as Chain)
     },
     onEnd: (task, result) => {
       const finished = taskResult(task, result, readLog)
       settled.set(task.id, finished)
+      options.report?.taskEnded(finished)
       const heading = `${task.id} (${result.outcome}${result.detail === null ? '' : `, ${result.detail}`}, ${round(result.durationMs / 1000)}s)`
-      for (const line of replayLines(heading, result.log === null ? '' : readLog(result.log), options.grouped)) say(line)
+      for (const line of replayLines(heading, result.log === null ? '' : readLog(result.log), options.log)) say(line)
+      const annotate = options.log?.annotation ?? null
       // why: the replayed log is folded among hundreds of others, so a failure also raises an annotation the run page lists with its excerpt
-      if (options.grouped && finished.excerpt !== undefined) say(errorAnnotation(task.id, finished.excerpt))
+      if (annotate !== null && finished.excerpt !== undefined) say(annotate('error', finished.excerpt, `${task.id} failed`))
       // why: the file is rewritten after every task, so a job killed by its time limit still leaves what had ended
       options.write(snapshot(false))
       if (checks === null) return

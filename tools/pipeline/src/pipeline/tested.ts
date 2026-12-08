@@ -7,9 +7,9 @@
  * @module pipeline/tested
  */
 
+import type { CiRun } from '@hyperfrontend/forge'
 import type { ChangeSet, FileChange } from '@hyperfrontend/workspace/graph'
 import type { RunIdentity, Tested } from './model'
-import type { GitHubEnvironment } from './siblings'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdtempSync, rmSync, statSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -17,7 +17,6 @@ import { join, resolve } from 'node:path'
 import { floor } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { matchesAny } from '@hyperfrontend/linter/helpers'
 import { compareText, ignoredPatterns, parseNameStatus } from '@hyperfrontend/workspace/graph'
-import { runUrlOf } from './checks'
 
 /** The largest output git may answer with. */
 const LIST_BUFFER = 64 * 1024 * 1024
@@ -94,16 +93,16 @@ export function testedTree(root: string): string {
 }
 
 /**
- * What a plan is made on: the tree of the working tree and, on a pull request, the commits
- * GitHub's checkout was merged from.
+ * What a plan is made on: the tree of the working tree and, on a change request, the commits the
+ * CI host's checkout was merged from.
  *
  * @param root - The workspace root, absolute
- * @param pullRequest - Whether the checkout is a pull request's, which is GitHub's merge of the head into the base
+ * @param merged - Whether the checkout is the CI host's merge of a change request's head into its base
  * @returns The tree, with the head, base and merge commits when the head commit is such a merge and null otherwise
  */
-export function testedOf(root: string, pullRequest: boolean): Tested {
+export function testedOf(root: string, merged: boolean): Tested {
   const tree = testedTree(root)
-  const [merge, base, head, ...more] = pullRequest ? git(root, ['rev-list', '--parents', '-n', '1', 'HEAD']).split(' ') : []
+  const [merge, base, head, ...more] = merged ? git(root, ['rev-list', '--parents', '-n', '1', 'HEAD']).split(' ') : []
   // why: only a commit with exactly two parents is a merge of a head into a base
   if (merge === undefined || base === undefined || head === undefined || more.length > 0)
     return { tree, head: null, base: null, merge: null }
@@ -115,13 +114,13 @@ export function testedOf(root: string, pullRequest: boolean): Tested {
  * from this one, so a tree that cannot be written costs the inheritance and never the plan.
  *
  * @param root - The workspace root, absolute
- * @param pullRequest - Whether the checkout is a pull request's
+ * @param merged - Whether the checkout is a merge of a change request into its base
  * @param report - Receives one line when the tree cannot be written
  * @returns What the plan is made on, or null when git could not write the tree, as with an untracked file it cannot read
  */
-export function testedOrNull(root: string, pullRequest: boolean, report: (line: string) => void): Tested | null {
+export function testedOrNull(root: string, merged: boolean, report: (line: string) => void): Tested | null {
   try {
-    return testedOf(root, pullRequest)
+    return testedOf(root, merged)
   } catch (error) {
     report(`nothing is inherited by this run or from it: the tree of the working tree could not be written (${reasonOf(error)})`)
     return null
@@ -181,14 +180,14 @@ export function changesBetween(root: string, from: string, to: string): ChangeSe
 }
 
 /**
- * The workflow run a results file is written by.
+ * The run a results file is written by.
  *
- * @param env - The GitHub environment
+ * @param run - The CI host's run, or null off a CI host
  * @param sha - The head commit the run is for
- * @returns The run, or null when the environment names no run or no commit, as on this machine
+ * @returns The run, or null when there is no run or no commit, as on this machine
  */
-export function runIdentity(env: GitHubEnvironment, sha: string | undefined): RunIdentity | null {
-  const { GITHUB_RUN_ID: id } = env
-  if (id === undefined || id === '' || sha === undefined) return null
-  return { id: Number(id), attempt: Number(env.GITHUB_RUN_ATTEMPT ?? '1'), sha, url: runUrlOf(env) }
+export function runIdentity(run: CiRun | null, sha: string | undefined): RunIdentity | null {
+  if (run === null || sha === undefined) return null
+  // why: the results file and the records written before it hold the run's id as a number, and every reader of them reads it so
+  return { id: Number(run.id), attempt: run.attempt, sha, url: run.url }
 }

@@ -36,6 +36,7 @@ import {
 } from '@/lib/package-readme'
 import { readSection, readSectionLink } from '@/lib/readme-sections'
 import { buildRelatedReading } from '@/lib/related-reading'
+import { sizeRouteOf } from '@/lib/size/slugs'
 import { extractMarkdownSections } from '@/lib/slug'
 import Link from 'next/link'
 import { ReadmeContent } from './readme-content'
@@ -83,6 +84,8 @@ export async function LibraryDocPage({ title, packageName, slug, category, fallb
     const changelogHref =
       facts.isPrivate || changelogPathFor(packageName) === null ? null : changelogRouteFor(libraryDocRoute(slug, category))
     const downloads = facts.isPrivate ? null : (getPackageDownloads(packageName)?.total ?? null)
+    // why: a size page exists only for a package npm has, so a private one offers no pill
+    const sizeHref = sizeRouteOf(packageName)
     const related = buildRelatedReading({ packageName, slug, readme: processed })
 
     // why: the run is drawn only for a section the parser could read, so a README stating its features some other way keeps the rendering it already had
@@ -130,6 +133,7 @@ export async function LibraryDocPage({ title, packageName, slug, category, fallb
             facts={facts}
             licenseHref={licenseHref}
             changelogHref={changelogHref}
+            sizeHref={sizeHref}
             downloads={downloads}
           />
 

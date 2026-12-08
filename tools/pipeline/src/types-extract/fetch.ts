@@ -1,12 +1,13 @@
 /**
- * Reads files and API answers from GitHub over the global `fetch`, behind a boundary a test can
- * replace: the engine never touches the network itself.
+ * Reads the files of a repository over the global `fetch`, behind a boundary a test can replace:
+ * the engine never touches the network itself.
  *
  * @module types-extract/fetch
  */
 
+import type { RepositoryAddress } from '@hyperfrontend/forge/address'
+import { addressesOf } from '@hyperfrontend/forge/hosts'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
-import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 
 /** What a fetch answered. */
 export interface FetchResponse {
@@ -20,15 +21,12 @@ export interface FetchResponse {
 export type FetchText = (url: string) => Promise<FetchResponse>
 
 /**
- * A fetcher over the global `fetch`, identifying itself to GitHub and authenticating when a token
- * is given so the API rate limit is the authenticated one.
+ * A fetcher over the global `fetch`, which names the tool to the host it reads.
  *
- * @param token - A GitHub token, or undefined for anonymous requests
  * @returns The fetcher
  */
-export function createFetch(token: string | undefined): FetchText {
-  const headers: Record<string, string> = { 'user-agent': 'hyperfrontend-types-extract', accept: 'application/vnd.github+json' }
-  if (token !== undefined && token !== '') headers['authorization'] = `Bearer ${token}`
+export function createFetch(): FetchText {
+  const headers: Record<string, string> = { 'user-agent': 'hyperfrontend-types-extract' }
   return async (url) => {
     const response = await fetch(url, { headers })
     return { status: response.status, text: await response.text() }
@@ -36,61 +34,39 @@ export function createFetch(token: string | undefined): FetchText {
 }
 
 /**
- * The URL of a file's raw content at a commit.
+ * The address of a file's bytes at a commit.
  *
- * @param repo - The repository, as `owner/name`
- * @param sha - The commit
+ * @param repository - The repository the file is in
+ * @param sha - The commit the bytes are read at
  * @param path - The file's path within the repository
- * @returns The raw-content URL
+ * @returns The address
+ * @throws {Error} When the repository's host serves no file's bytes at an address
  */
-export function rawFileUrl(repo: string, sha: string, path: string): string {
-  return `https://raw.githubusercontent.com/${repo}/${sha}/${path}`
-}
-
-/**
- * The URL of a repository API resource.
- *
- * @param repo - The repository, as `owner/name`
- * @param resource - The resource under the repository, such as `git/ref/tags/1.0.0`
- * @returns The address of the resource on GitHub's REST interface
- */
-export function apiUrl(repo: string, resource: string): string {
-  return `https://api.github.com/repos/${repo}/${resource}`
+export function rawFileUrl(repository: RepositoryAddress, sha: string, path: string): string {
+  const url = addressesOf(repository).raw({ revision: { kind: 'commit', id: sha }, path })
+  if (url === null) throw createError(`${repository.base}: the host serves no file's bytes at an address`)
+  return url
 }
 
 /**
  * Reads a file at a commit.
  *
  * @param fetchText - The fetcher
- * @param repo - The repository, as `owner/name`
- * @param sha - The commit
+ * @param repository - The repository the file is in
+ * @param sha - The commit the file is read at
  * @param path - The file's path within the repository
  * @returns The file's text, or null when the repository has no such file at that commit
  * @throws {Error} When the answer is neither the file nor a 404
  */
-export async function readRemoteFile(fetchText: FetchText, repo: string, sha: string, path: string): Promise<string | null> {
-  const url = rawFileUrl(repo, sha, path)
+export async function readRemoteFile(
+  fetchText: FetchText,
+  repository: RepositoryAddress,
+  sha: string,
+  path: string
+): Promise<string | null> {
+  const url = rawFileUrl(repository, sha, path)
   const response = await fetchText(url)
   if (response.status === 404) return null
   if (response.status !== 200) throw createError(`GET ${url} answered ${response.status}`)
   return response.text
-}
-
-/**
- * Reads a JSON API resource.
- *
- * @param fetchText - The fetcher
- * @param url - The resource's URL
- * @returns The parsed answer, or null for a 404
- * @throws {Error} When the answer is neither JSON nor a 404
- */
-export async function readRemoteJson(fetchText: FetchText, url: string): Promise<unknown> {
-  const response = await fetchText(url)
-  if (response.status === 404) return null
-  if (response.status !== 200) throw createError(`GET ${url} answered ${response.status}`)
-  try {
-    return parse(response.text)
-  } catch {
-    throw createError(`GET ${url} did not answer JSON`)
-  }
 }

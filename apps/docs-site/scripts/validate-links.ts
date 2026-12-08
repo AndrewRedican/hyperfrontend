@@ -9,7 +9,7 @@ import { values } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { logger } from '@hyperfrontend/logging'
 import { LIBRARIES } from '../src/lib/content'
-import { REPO_URL } from './repo'
+import { REPO_ADDRESSES } from './repo'
 
 logger.setLogLevel('log')
 
@@ -32,30 +32,20 @@ function workspaceRelativePath(file: string): string {
 }
 
 /**
- * Extracts the workspace-relative path a repository URL points at.
- *
- * Matched by prefix rather than by pattern so the repository coordinates stay
- * derived from the workspace manifest. Any branch name is accepted, and the
- * line-number fragment is dropped so the result names a file on disk.
+ * Extracts the workspace-relative path an address of the repository points at, as the
+ * repository's host reads it back. Any revision is accepted, and the line-number fragment is
+ * dropped so the result names a file on disk.
  *
  * @param link - The URL to inspect
- * @param kind - `blob` for a file link, `tree` for a directory link
+ * @param kind - `file` for a file link alone; any file or directory link when left out
  * @returns The workspace-relative path, or undefined if the URL is not one of ours
  */
-function repoUrlPath(link: string, kind: 'blob' | 'tree'): string | undefined {
-  const prefix = `${REPO_URL}/${kind}/`
-
-  if (!link.startsWith(prefix)) {
+function repoUrlPath(link: string, kind?: 'file'): string | undefined {
+  const target = REPO_ADDRESSES.read(link)
+  if (target === null || target.path === '' || (kind !== undefined && target.kind !== kind)) {
     return undefined
   }
-
-  const segments = link.slice(prefix.length).split('/')
-
-  if (segments.length < 2) {
-    return undefined
-  }
-
-  return segments.slice(1).join('/').split('#')[0]
+  return target.path
 }
 
 /**
@@ -196,7 +186,7 @@ interface TransformResult {
  * @returns Object with transformed flag, original URL, and optional docs site path
  */
 function transformGitHubUrl(link: string): TransformResult {
-  const repoTarget = repoUrlPath(link, 'blob') ?? repoUrlPath(link, 'tree')
+  const repoTarget = repoUrlPath(link)
 
   if (repoTarget !== undefined && repoTarget.startsWith('libs/')) {
     const libPath = repoTarget.replace(/^libs\//, '').split('/')[0]
@@ -632,7 +622,7 @@ function validateApiSources(): LinkValidationResult[] {
 
       if (typeof url === 'string' && typeof record['fileName'] === 'string' && !seen.has(url)) {
         seen.add(url)
-        const targetPath = repoUrlPath(url, 'blob')
+        const targetPath = repoUrlPath(url, 'file')
 
         if (targetPath !== undefined && !existsSync(join(WORKSPACE_ROOT, targetPath))) {
           results.push({

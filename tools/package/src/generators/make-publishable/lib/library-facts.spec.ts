@@ -133,7 +133,6 @@ describe('deriveLibraryFacts', () => {
       packageName: '@hyperfrontend/testing',
       libName: 'testing',
       description: 'Jest-style testing on node:test.',
-      coverageFlag: 'testing',
       routeSlug: 'testing',
       manifestSlug: 'testing',
       pageSlug: 'testing',
@@ -160,7 +159,6 @@ describe('deriveLibraryFacts', () => {
     ).toEqual(
       expect.objectContaining({
         libName: 'json-utils',
-        coverageFlag: 'json-utils',
         routeSlug: 'utils/json',
         manifestSlug: 'json-utils',
         pageSlug: 'json',

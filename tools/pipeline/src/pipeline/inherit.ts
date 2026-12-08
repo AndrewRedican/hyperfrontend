@@ -12,6 +12,7 @@ import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { isFinite, isSafeInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { compareText } from '@hyperfrontend/workspace/graph'
+import { HOST_LAYOUT } from '../host/layout'
 import { HF_ENTRY, PROBE_SCRIPT } from './commands'
 import { Outcome } from './model'
 
@@ -25,13 +26,13 @@ const PIPELINE_SOURCES = 'tools/pipeline/src/pipeline/'
 const PIPELINE_TEST_UTILITIES = `${PIPELINE_SOURCES}__test-utils__/`
 
 /** The files a task is started through: the command line that plans, runs and records, the workspace's own command line every project task starts, and the floor probe. */
-const TASK_ENTRIES: readonly string[] = ['tools/pipeline/bin/pipeline.ts', HF_ENTRY, PROBE_SCRIPT]
+const TASK_ENTRIES: readonly string[] = ['tools/pipeline/bin/pipeline.ts', 'tools/pipeline/bin/pipeline-options.ts', HF_ENTRY, PROBE_SCRIPT]
 
 /** The directories of the code right behind those entries, each ending in a slash; their specs are left out. */
-const TASK_SOURCES: readonly string[] = [PIPELINE_SOURCES, 'libs/workspace/src/bin/']
+const TASK_SOURCES: readonly string[] = [PIPELINE_SOURCES, 'tools/pipeline/src/host/', 'libs/workspace/src/bin/']
 
 /** The files that decide how an environment is checked out, installed and started on a pull request; one ending in a slash is a directory. */
-const ENVIRONMENT_FILES: readonly string[] = ['.github/workflows/ci-pr.yml', '.github/actions/', '.npmrc', '.nvmrc', '.gitattributes']
+const ENVIRONMENT_FILES: readonly string[] = [...HOST_LAYOUT.definitionFiles.inheritance, '.npmrc', '.nvmrc', '.gitattributes']
 
 /** What an object id looks like; nothing else read from a results file is handed to git or printed as one. */
 const OBJECT_ID = /^[0-9a-f]{40,64}$/

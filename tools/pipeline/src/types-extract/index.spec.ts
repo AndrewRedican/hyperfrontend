@@ -8,7 +8,7 @@ const SHA = 'c'.repeat(40)
 
 const CONFIG: TypesExtractConfig = {
   lockFile: 'lock.json',
-  sources: { nx: { repo: 'o/r', ref: 'v1', include: ['src/'] } },
+  sources: { nx: { remote: 'https://github.com/o/r', ref: 'v1', include: ['src/'] } },
   requests: [{ source: 'nx', root: 'src/root.ts', symbols: ['Root'], depth: 1, output: 'out/root.ts' }],
   boundary: { default: 'unknown', overrides: {} },
   header: { tool: 'tool', regenerate: 'regen', check: 'check' },
@@ -36,6 +36,8 @@ interface World {
   readonly log: string[]
   /** The URLs fetched. */
   readonly fetched: string[]
+  /** The remotes whose refs were listed. */
+  readonly listed: string[]
 }
 
 /**
@@ -43,37 +45,42 @@ interface World {
  *
  * @param disk - The files on disk
  * @param upstream - The upstream files at the commit, by path
- * @param refs - API answers by URL
- * @returns The io with its disk, log and fetched URLs
+ * @param refs - What listing the refs of each remote prints
+ * @returns The io with its disk, log, fetched URLs and listed remotes
  */
-function worldOf(
-  disk: Record<string, string> = {},
-  upstream: Record<string, string> = UPSTREAM,
-  refs: Record<string, unknown> = {}
-): World {
+function worldOf(disk: Record<string, string> = {}, upstream: Record<string, string> = UPSTREAM, refs: Record<string, string> = {}): World {
   const files = createMap(Object.entries(disk))
   const log: string[] = []
   const fetched: string[] = []
+  const listed: string[] = []
   return {
     disk: files,
     log,
     fetched,
+    listed,
     io: {
       readFile: (path) => files.get(path) ?? null,
       writeFile: (path, text) => void files.set(path, text),
       fetchText: async (url) => {
         fetched.push(url)
-        if (url in refs) return { status: 200, text: JSON.stringify(refs[url]) }
         const prefix = `https://raw.githubusercontent.com/o/r/${SHA}/`
         const path = url.startsWith(prefix) ? url.slice(prefix.length) : null
         return path !== null && path in upstream ? { status: 200, text: upstream[path] as string } : { status: 404, text: '' }
+      },
+      listRemote: (remote) => {
+        listed.push(remote)
+        return refs[remote] ?? ''
       },
       log: (line) => void log.push(line),
     },
   }
 }
 
-const TAG_URL = 'https://api.github.com/repos/o/r/git/ref/tags/v1'
+/** The remote of the source, as the refs are listed from it. */
+const REMOTE = 'https://github.com/o/r.git'
+
+/** What listing the tag of the source prints. */
+const TAG_LISTED = `${SHA}\trefs/tags/v1\n`
 
 describe('extract', () => {
   it('reads files until nothing is pending and generates every output', async () => {
@@ -127,7 +134,7 @@ describe('runTypesExtract', () => {
   })
 
   it('resolves the ref, writes every file and the lock when there is no lock', async () => {
-    const world = worldOf({}, UPSTREAM, { [TAG_URL]: { object: { sha: SHA, type: 'commit' } } })
+    const world = worldOf({}, UPSTREAM, { [REMOTE]: TAG_LISTED })
     const code = await runTypesExtract(CONFIG, 'write', world.io)
     expect({ code, files: [...world.disk.keys()], lock: world.disk.get('lock.json'), log: world.log }).toEqual({
       code: 0,
@@ -140,7 +147,7 @@ describe('runTypesExtract', () => {
   it('uses the locked commit without resolving when the lock is current', async () => {
     const world = worldOf({ 'lock.json': LOCK_TEXT })
     await runTypesExtract(CONFIG, 'write', world.io)
-    expect(world.fetched).not.toContain(TAG_URL)
+    expect(world.listed).toEqual([])
   })
 
   it('writes only the files that changed', async () => {
@@ -157,9 +164,9 @@ describe('runTypesExtract', () => {
   })
 
   it('re-resolves every source in update mode', async () => {
-    const world = worldOf({ 'lock.json': LOCK_TEXT }, UPSTREAM, { [TAG_URL]: { object: { sha: SHA, type: 'commit' } } })
+    const world = worldOf({ 'lock.json': LOCK_TEXT }, UPSTREAM, { [REMOTE]: TAG_LISTED })
     await runTypesExtract(CONFIG, 'update', world.io)
-    expect(world.fetched).toContain(TAG_URL)
+    expect(world.listed).toEqual([REMOTE])
   })
 
   it('fails a check when the lock is missing', async () => {

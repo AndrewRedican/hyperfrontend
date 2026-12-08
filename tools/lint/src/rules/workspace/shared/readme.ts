@@ -5,7 +5,8 @@
  * @module rules/workspace/shared/readme
  */
 
-import { parseURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
+import type { ReadBadge, ReadmeBadge } from '@hyperfrontend/package/readme/badges'
+import { LIBRARY_BADGES, readBadge } from '@hyperfrontend/package/readme/badges'
 
 /** A run of centred paragraphs. */
 export interface CentredBlock {
@@ -25,43 +26,31 @@ export interface ReadmeLine {
   readonly line: number
 }
 
-/** The host a badge is served from. */
-export interface BadgeHost {
-  /** The hostname, matched exactly. */
-  readonly host: string
-}
-
-/** A badge's mark: a fragment of its URL, or the host serving it. */
-export type BadgeMark = RegExp | BadgeHost
-
-/** What marks a badge, wherever it sits in the block. */
-export const BADGE_MARKS: readonly BadgeMark[] = [
-  /\/github\/actions\/workflow\/status/i,
-  { host: 'codecov.io' },
-  /\/npm\/v\//i,
-  { host: 'bundlephobia.com' },
-  /\/all-contributors/i,
-  /\/license-MIT/i,
-  /\/npm\/dm\//i,
-  /\/github\/stars/i,
-  /[/=]node-%3E%3D/i,
-  /[/=]tree%20shakeable/i,
-]
-
-/** A URL written out in full, wherever it sits in the text. */
-const ABSOLUTE_URL = /https?:\/\/[^\s"'<>()]+/gi
+/** An image of a text: a Markdown image's target, or an HTML `src` or the first candidate of a `srcset`. */
+const IMAGE_SOURCES = /!\[[^\]]*\]\(([^)\s]+)[^)]*\)|(?:src|srcset)=["']([^"']+)["']/g
 
 /**
- * Whether a text carries a badge: a URL fragment anywhere in it, or a URL served from the host.
+ * The images a text shows, as their addresses are written.
+ *
+ * @param text - The text read for images
+ * @returns Each image's address, in order
+ */
+export function imageSources(text: string): string[] {
+  return [...text.matchAll(IMAGE_SOURCES)].map((match) => (match[1] ?? match[2] ?? '').trim().split(/[\s,]/)[0] ?? '')
+}
+
+/**
+ * The badges a text shows: each of its images that is one of the library badges, with what it names.
  *
  * @param text - The text read for badges
- * @param mark - What marks the badge
- * @returns True when the text carries the mark
+ * @returns The badges, in order
  */
-export function carriesBadge(text: string, mark: BadgeMark): boolean {
-  if (mark instanceof RegExp) return mark.test(text)
-  return [...text.matchAll(ABSOLUTE_URL)].some(([written]) => parseURL(written)?.hostname === mark.host)
+export function shownBadges(text: string): ReadBadge[] {
+  return imageSources(text).flatMap((source) => readBadge(source) ?? [])
 }
+
+/** The badges a library README carries, in the order their absence is reported. */
+export const REQUIRED_BADGES: readonly ReadmeBadge[] = LIBRARY_BADGES
 
 /**
  * Whether a line opens a centred paragraph.
@@ -107,7 +96,7 @@ export function centredBlocks(content: string): CentredBlock[] {
  */
 export function badgeBlock(content: string): CentredBlock | null {
   const blocks = centredBlocks(content)
-  return blocks.find((block) => BADGE_MARKS.some((mark) => carriesBadge(block.text, mark))) ?? blocks[0] ?? null
+  return blocks.find((block) => shownBadges(block.text).length > 0) ?? blocks[0] ?? null
 }
 
 /**

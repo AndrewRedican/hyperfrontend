@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { testRule } from '@hyperfrontend/linter/testing'
+import { badgeImage, LIBRARY_BADGES } from '@hyperfrontend/package/readme/badges'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { createMarkdownWorkspace } from './__test-utils__/markdown-workspace.ts'
 import rule from './lib-readme-structure.ts'
@@ -41,18 +42,7 @@ workspace.write(
 )
 const README = workspace.libraryFile('README.md')
 
-const BADGE_URLS = [
-  'https://img.shields.io/github/actions/workflow/status/o/r/ci.yml',
-  'https://codecov.io/gh/o/r/badge.svg',
-  'https://img.shields.io/npm/v/x',
-  'https://bundlephobia.com/x',
-  'https://img.shields.io/all-contributors',
-  'https://img.shields.io/license-MIT',
-  'https://img.shields.io/npm/dm/x',
-  'https://img.shields.io/github/stars/o/r',
-  'https://img.shields.io/badge/node-%3E%3D18',
-  'https://img.shields.io/badge/tree%20shakeable-yes',
-]
+const BADGE_URLS = LIBRARY_BADGES.map((badge) => badgeImage(badge, { project: 'lib-pub', packageName: '@s/pub' }))
 const badges = (urls: readonly string[] = BADGE_URLS): string =>
   `<p align="center">\n${urls.map((url) => `  <img src="${url}">`).join('\n')}\n</p>\n`
 const LINKS =
@@ -94,9 +84,13 @@ const at = (text: string, needle: string, message: string): LineError => ({
 const COMPLETE = readme()
 const NOTHING = 'Just words.\n'
 const OTHER_TITLE = readme(FEATURES, SECTIONS, `# Other\n\n${badges(BADGE_URLS.slice(0, 7))}\n## Heading first\n\n${LINKS}`)
-const LOOKALIKE = COMPLETE.replace('https://codecov.io/', 'https://codecov.io.example/').replace(
-  'https://bundlephobia.com/x',
-  'https://[bundlephobia.com]/x'
+const LOOKALIKE = COMPLETE.replace(
+  'https://runs.hyperfrontend.dev/v1/hyperfrontend/coverage.svg',
+  'https://runs.hyperfrontend.dev.example/v1/hyperfrontend/coverage.svg'
+).replace('https://stats.hyperfrontend.dev/v1/badges/@s/pub/size.svg', 'https://[stats.hyperfrontend.dev]/v1/badges/@s/pub/size.svg')
+const COPIED = COMPLETE.replace('badge.svg?project=lib-pub', 'badge.svg?project=lib-other').replace(
+  '/v1/badges/@s/pub/version.svg',
+  '/v1/badges/@s/other/version.svg'
 )
 const ELSEWHERE = COMPLETE.replace('https://www.hyperfrontend.dev/docs/libraries/pub/', 'https://example.com/docs/').replace(
   'package=%40s%2Fpub',
@@ -139,7 +133,7 @@ testRule(rule, {
     {
       name: 'a package without a manifest name, which needs no guides link',
       path: join(workspace.root, 'libs', 'unnamed', 'README.md'),
-      text: COMPLETE.replace(/• 👉 See \[\*\*guides.*\n/, ''),
+      text: COMPLETE.replace(/• 👉 See \[\*\*guides.*\n/, '').replace(/project=lib-pub/g, 'project=lib-unnamed'),
     },
     { name: 'a markdown file that is no readme', path: workspace.libraryFile('ARCHITECTURE.md'), text: '# Nothing\n' },
     { name: 'a readme outside a publishable library', path: workspace.internalFile('README.md'), text: '# Nothing\n' },
@@ -187,9 +181,16 @@ testRule(rule, {
       name: 'badges from a lookalike host or behind an unparsable URL',
       path: README,
       text: LOOKALIKE,
-      errors: ['Missing required badge: Coverage badge', 'Missing required badge: Bundle size badge'].map((message) =>
-        whole(LOOKALIKE, message)
-      ),
+      errors: ['Missing required badge: Coverage badge', 'Missing required badge: Size badge'].map((message) => whole(LOOKALIKE, message)),
+    },
+    {
+      name: "badges copied from another project's README",
+      path: README,
+      text: COPIED,
+      errors: [
+        "The Build badge names lib-other; this README's project is lib-pub",
+        "The npm version badge names @s/other; this README's package is @s/pub",
+      ].map((message) => whole(COPIED, message)),
     },
     {
       name: 'links that point elsewhere',

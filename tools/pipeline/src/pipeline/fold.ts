@@ -19,6 +19,7 @@ import { keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { compareText, hasTarget, libraryOfE2e, prerequisitesOf, projectOfFile } from '@hyperfrontend/workspace/graph'
 import {
+  ALIAS_HOOK,
   declaredFloor,
   DEPLOY_SCRIPT,
   majorOf,
@@ -27,6 +28,7 @@ import {
   PROBE_SCRIPT,
   PROVISION_SCRIPT,
   RAILWAY_CONFIG,
+  SIZE_SCRIPT,
   SMOKE_SCRIPT,
   targetRank,
   taskCommand,
@@ -72,6 +74,9 @@ const AFTER_BUILD = createSet<string>([
 /** The targets that run after every other task of their chain. */
 // why: the provision runs after the workspace's lint, which checks the file it applies
 const CHAIN_LAST = createSet<string>(['publish', PipelineTarget.Provision, PipelineTarget.Deploy])
+
+// why: a size task follows its library's publish, so no task that ends a chain waits for it
+const LAST_OF_ALL = createSet<string>([...CHAIN_LAST, PipelineTarget.Size])
 
 /** What a task is made of before its needs are known. */
 type TaskFields = Omit<PlanTask, 'needs' | 'env'> & Partial<Pick<PlanTask, 'env'>>
@@ -208,6 +213,30 @@ function afterBuild(graph: WorkspaceGraph, library: ProjectRecord, environment: 
 }
 
 /**
+ * The size analysis of a publishable library: on a main run of the package npm holds for the version its manifest names, after its
+ * publish where one is planned; on a pull request of its build, packed. Heavy, since terser and rollup run over every entry.
+ *
+ * @param project - The library
+ * @param environment - Where the task runs
+ * @param main - Whether the run publishes, which measures npm's tarball rather than the build
+ * @param afterPublish - Whether a publish of the library precedes it, so npm is given time to know the version
+ * @returns The task, without needs
+ */
+function sizeTask(project: ProjectRecord, environment: Environment, main: boolean, afterPublish: boolean): PlanTask {
+  const flags = main ? (afterPublish ? ['--after-publish'] : []) : ['--local']
+  const what = main ? `the package npm holds for ${project.manifest?.name}@${project.manifest?.version}` : 'the packed build'
+  return task({
+    id: `${project.name}:${PipelineTarget.Size}`,
+    project: project.name,
+    target: PipelineTarget.Size,
+    environment,
+    weight: Weight.Heavy,
+    reasons: [planReason(PipelineRule.PipelineTask, `measures ${what}`, main ? [] : [`${project.name}:build`])],
+    command: ['node', '--import', ALIAS_HOOK, SIZE_SCRIPT, project.name, ...flags],
+  })
+}
+
+/**
  * The deploy after the build of a demo or a service: the commit the run is of goes to the Railway
  * service the project declares, once the chain's other tasks have passed. Railway builds that commit
  * with the build command its configuration states, so a demo served as files and a service started
@@ -330,6 +359,14 @@ function addPrerequisites(graph: WorkspaceGraph, tasks: Map<string, PlanTask>, e
   }
 }
 
+/** Which libraries a plan measures the size of. */
+export interface Measured {
+  /** Off a main run: whether each planned build of a publishable library is packed and measured. */
+  readonly builds: boolean
+  /** On a main run: the publishable libraries whose current version has no measurement of the analyser's format. */
+  readonly versions: readonly string[]
+}
+
 /**
  * The Linux tasks of a selection: one per selected task, e2e tasks folded into their library's
  * chain, then every task they need first, then the probes and smokes after the library builds
@@ -342,6 +379,7 @@ function addPrerequisites(graph: WorkspaceGraph, tasks: Map<string, PlanTask>, e
  * @param main - Whether publish, provision and deploy tasks are kept
  * @param railwayChanged - Whether the change reaches the Railway configuration
  * @param shipped - The builds whose output the change can alter, by task id; a project deploys only after one of them
+ * @param measured - Which libraries the plan measures the size of
  * @returns The tasks, without needs
  */
 export function linuxTasks(
@@ -349,7 +387,8 @@ export function linuxTasks(
   selected: ReadonlyMap<string, readonly PlanReason[]>,
   main: boolean,
   railwayChanged = false,
-  shipped: ReadonlySet<string> = createSet()
+  shipped: ReadonlySet<string> = createSet(),
+  measured: Measured = { builds: false, versions: [] }
 ): PlanTask[] {
   const tasks = createMap<string, PlanTask>()
   for (const [id, reasons] of selected) {
@@ -364,8 +403,15 @@ export function linuxTasks(
     if (item.target !== 'build') continue
     const project = graph.projects.get(item.project) as ProjectRecord
     for (const added of afterBuild(graph, project, Environments.Linux, false)) tasks.set(added.id, added)
+    if (!main && measured.builds && isPublishable(project))
+      tasks.set(`${project.name}:${PipelineTarget.Size}`, sizeTask(project, Environments.Linux, false, false))
     const deploy = main && shipped.has(item.id) ? deployTask(project, Environments.Linux) : null
     if (deploy !== null) tasks.set(deploy.id, deploy)
+  }
+  for (const name of main ? measured.versions : []) {
+    const project = graph.projects.get(name)
+    if (project === undefined || !isPublishable(project)) continue
+    tasks.set(`${name}:${PipelineTarget.Size}`, sizeTask(project, Environments.Linux, true, tasks.has(`${name}:publish`)))
   }
   const deploys = [...tasks.values()].some((item) => item.target === PipelineTarget.Deploy)
   const provision = main && (deploys || railwayChanged) ? provisionTask(graph, Environments.Linux) : null
@@ -416,9 +462,11 @@ export function withNeeds(graph: WorkspaceGraph, tasks: readonly PlanTask[]): Pl
     const own = (target: string): string => `${item.project}:${target}`
     if (item.target === 'build' && has(item.environment, own('typecheck'))) needs.add(own('typecheck'))
     if (AFTER_BUILD.has(item.target) && has(item.environment, own('build'))) needs.add(own('build'))
+    const measuredAfter = has(item.environment, own('publish')) ? own('publish') : own('build')
+    if (item.target === PipelineTarget.Size && has(item.environment, measuredAfter)) needs.add(measuredAfter)
     if (CHAIN_LAST.has(item.target)) {
       for (const other of tasks) {
-        if (other.environment === item.environment && other.project === item.project && !CHAIN_LAST.has(other.target)) needs.add(other.id)
+        if (other.environment === item.environment && other.project === item.project && !LAST_OF_ALL.has(other.target)) needs.add(other.id)
       }
     }
     if (item.target === 'publish') {

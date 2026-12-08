@@ -6,6 +6,7 @@
  * @module pipeline/schedule
  */
 
+import type { CoverageTotals } from '@hyperfrontend/forge/runs'
 import type { RunOutcome } from './execute'
 import type { Outcome as OutcomeKind, Weight } from './model'
 import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
@@ -46,6 +47,8 @@ export interface ScheduleResult {
   readonly durationMs: number
   /** The log file, or null. */
   readonly log: string | null
+  /** What a test task that succeeded measured of its project; absent for any other task. */
+  readonly coverage?: CoverageTotals
 }
 
 /** What a schedule needs. */
@@ -149,7 +152,7 @@ export async function runSchedule<Task extends ScheduleTask>(options: ScheduleOp
         slots[task.weight] -= 1
         running.delete(task.id)
         const endedAt = now()
-        finish(task, {
+        const result: ScheduleResult = {
           id: task.id,
           outcome: outcome.outcome,
           exitCode: outcome.exitCode,
@@ -158,7 +161,8 @@ export async function runSchedule<Task extends ScheduleTask>(options: ScheduleOp
           endedAt,
           durationMs: endedAt - startedAt,
           log: outcome.log,
-        })
+        }
+        finish(task, outcome.coverage === undefined ? result : { ...result, coverage: outcome.coverage })
       })
     )
   }

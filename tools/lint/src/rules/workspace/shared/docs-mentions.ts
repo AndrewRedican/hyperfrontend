@@ -11,9 +11,13 @@ import type { LinkOrigins } from './docs-anchors.ts'
 import type { DocsSymbol } from './docs-api.ts'
 import type { DocsEntry, DocsIndex, DocsPackage, MemberHit, SymbolHit } from './docs-catalog.ts'
 import { posix, relative, sep } from 'node:path'
+import { addressesOf, repositoryAt } from '@hyperfrontend/forge/hosts'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { declarationsOf, entryOfFile, packageOfFile, routeExists } from './docs-catalog.ts'
+
+/** The branch a declaration is linked on. */
+const MAIN = { kind: 'branch', name: 'main' } as const
 
 /** A mention of code that needs no link. */
 export interface ExemptMention {
@@ -259,8 +263,14 @@ export function resolveMention(index: DocsIndex, origins: LinkOrigins, text: str
     return { kind: 'resolved', target: 'global', url: `${site}${(home as DocsPackage).route}${global === '' ? '' : `${global}/`}` }
   const candidates = elsewhere(index, home, head, keys, narrow, site)
   if (candidates.length > 0) return { kind: 'elsewhere', candidates }
-  const declared = home === null || origins.repoUrl === '' ? [] : [...(declarationsOf(home).get(head) ?? [])].sort()
-  const urls = declared.map((path) => `${origins.repoUrl}/blob/main/${relative(index.root, path).split(sep).join(posix.sep)}`)
+  const repository = origins.repoUrl === '' ? null : repositoryAt(origins.repoUrl)
+  const declared =
+    home === null || repository === null
+      ? []
+      : [...(declarationsOf(home).get(head) ?? [])]
+          .sort()
+          .map((path) => addressesOf(repository).file({ revision: MAIN, path: relative(index.root, path).split(sep).join(posix.sep) }))
+  const urls = declared.filter((url): url is string => url !== null)
   if (urls.length === 1) return { kind: 'resolved', target: 'declaration', url: urls[0] as string }
   return urls.length > 1 ? { kind: 'ambiguous', candidates: urls } : { kind: 'unknown' }
 }

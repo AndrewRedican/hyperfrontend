@@ -1,18 +1,26 @@
-import type { FetchText } from './fetch'
+import type { ListRemote } from './resolve-ref'
+import { repositoryAt } from '@hyperfrontend/forge/hosts'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { isCommitSha, resolveRef } from './resolve-ref'
 
 const SHA = 'a'.repeat(40)
 const TAG_SHA = 'b'.repeat(40)
 
+/** The repository the refs are read from. */
+const REPOSITORY = repositoryAt('https://github.com/o/r') as NonNullable<ReturnType<typeof repositoryAt>>
+
 /**
- * A fetcher answering from a table of URLs.
+ * A lister printing the given lines for any remote, and remembering what it was asked.
  *
- * @param answers - URL to JSON body; absent URLs answer 404
- * @returns A fetcher answering from the table
+ * @param lines - What `git ls-remote` prints
+ * @param asked - Receives the remote and the refs of each call
+ * @returns The lister
  */
-function fetcherOf(answers: Record<string, unknown>): FetchText {
-  return async (url) => (url in answers ? { status: 200, text: JSON.stringify(answers[url]) } : { status: 404, text: '' })
+function listing(lines: readonly string[], asked: unknown[] = []): ListRemote {
+  return (remote, refs) => {
+    asked.push([remote, refs])
+    return lines.map((line) => `${line}\n`).join('')
+  }
 }
 
 describe('isCommitSha', () => {
@@ -27,39 +35,39 @@ describe('isCommitSha', () => {
 })
 
 describe('resolveRef', () => {
-  it('returns a commit sha as is without fetching', async () => {
-    expect(await resolveRef(fetcherOf({}), 'o/r', SHA)).toBe(SHA)
+  it('returns a commit sha as is without asking the remote', () => {
+    const asked: unknown[] = []
+    expect({ sha: resolveRef(listing([], asked), REPOSITORY, SHA), asked }).toEqual({ sha: SHA, asked: [] })
   })
 
-  it('resolves a lightweight tag to its commit', async () => {
-    const fetchText = fetcherOf({ 'https://api.github.com/repos/o/r/git/ref/tags/v1': { object: { sha: SHA, type: 'commit' } } })
-    expect(await resolveRef(fetchText, 'o/r', 'v1')).toBe(SHA)
+  it('asks the clone address for the tag, its peeled commit and the branch of the name', () => {
+    const asked: unknown[] = []
+    resolveRef(listing([`${SHA}\trefs/tags/v1`], asked), REPOSITORY, 'v1')
+    expect(asked).toEqual([['https://github.com/o/r.git', ['refs/tags/v1', 'refs/tags/v1^{}', 'refs/heads/v1']]])
   })
 
-  it('follows an annotated tag to the commit it points at', async () => {
-    const fetchText = fetcherOf({
-      'https://api.github.com/repos/o/r/git/ref/tags/v1': { object: { sha: TAG_SHA, type: 'tag' } },
-      [`https://api.github.com/repos/o/r/git/tags/${TAG_SHA}`]: { object: { sha: SHA, type: 'commit' } },
-    })
-    expect(await resolveRef(fetchText, 'o/r', 'v1')).toBe(SHA)
+  it('resolves a lightweight tag', () => {
+    expect(resolveRef(listing([`${SHA}\trefs/tags/v1`]), REPOSITORY, 'v1')).toBe(SHA)
   })
 
-  it('throws when an annotated tag points at nothing', async () => {
-    const fetchText = fetcherOf({ 'https://api.github.com/repos/o/r/git/ref/tags/v1': { object: { sha: TAG_SHA, type: 'tag' } } })
-    await expect(resolveRef(fetchText, 'o/r', 'v1')).rejects.toThrow('o/r: annotated tag v1 does not point at an object')
+  it('follows an annotated tag to its commit', () => {
+    expect(resolveRef(listing([`${TAG_SHA}\trefs/tags/v1`, `${SHA}\trefs/tags/v1^{}`]), REPOSITORY, 'v1')).toBe(SHA)
   })
 
-  it('falls back to a branch head', async () => {
-    const fetchText = fetcherOf({ 'https://api.github.com/repos/o/r/git/ref/heads/main': { object: { sha: SHA, type: 'commit' } } })
-    expect(await resolveRef(fetchText, 'o/r', 'main')).toBe(SHA)
+  it('resolves a branch head', () => {
+    expect(resolveRef(listing([`${SHA}\trefs/heads/main`]), REPOSITORY, 'main')).toBe(SHA)
   })
 
-  it('throws when neither a tag nor a branch has the name', async () => {
-    await expect(resolveRef(fetcherOf({}), 'o/r', 'nope')).rejects.toThrow('o/r: nope is neither a tag nor a branch')
+  it('prefers a tag to a branch of the same name', () => {
+    expect(resolveRef(listing([`${TAG_SHA}\trefs/heads/v1`, `${SHA}\trefs/tags/v1`]), REPOSITORY, 'v1')).toBe(SHA)
   })
 
-  it('ignores an answer without an object', async () => {
-    const fetchText = fetcherOf({ 'https://api.github.com/repos/o/r/git/ref/tags/v1': { message: 'odd' } })
-    await expect(resolveRef(fetchText, 'o/r', 'v1')).rejects.toThrow('neither a tag nor a branch')
+  it('throws when neither a tag nor a branch has the name', () => {
+    expect(() => resolveRef(listing(['noise']), REPOSITORY, 'nope')).toThrow('o/r: nope is neither a tag nor a branch')
+  })
+
+  it('throws when the host gives no address to clone from', () => {
+    const elsewhere = { ...REPOSITORY, host: { ...REPOSITORY.host, kind: 'custom' } }
+    expect(() => resolveRef(listing([]), elsewhere, 'v1')).toThrow('o/r: the host gives no address to clone from')
   })
 })

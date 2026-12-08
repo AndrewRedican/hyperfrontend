@@ -2,6 +2,7 @@ import { Breadcrumb } from '@/components/breadcrumb'
 import { DocsChrome } from '@/components/docs-chrome'
 import { buildGuideRequestUrl } from '@/lib/guide-request'
 import { getPageMetadata } from '@/lib/metadata'
+import { newIssuePage } from '@/lib/repository'
 import { REPO_URL, SUPPORT_EMAIL } from '@/lib/site'
 import { buildSupportMailto, SUPPORT_ROUTE } from '@/lib/support'
 import Link from 'next/link'
@@ -117,7 +118,7 @@ export default function SupportPage() {
               on GitHub, which is how other people find it.
             </li>
             <li>
-              <a href={`${REPO_URL}/issues/new/choose`} target="_blank" rel="noopener noreferrer" className={HELP_LINK}>
+              <a href={newIssuePage()} target="_blank" rel="noopener noreferrer" className={HELP_LINK}>
                 Open an issue
               </a>{' '}
               for a bug or a feature; the templates ask for exactly what a fix needs.

@@ -30,6 +30,10 @@ export interface NpmClientOptions {
   rateLimitPauseMs?: number
   /** Times a transient failure is retried; defaults to {@link MAX_RETRIES} */
   maxRetries?: number
+  /** Where npm serves download counts from; defaults to {@link DOWNLOADS_API} */
+  downloads?: string
+  /** Where npm serves package metadata from; defaults to {@link REGISTRY_API} */
+  registry?: string
 }
 
 /** The three things the collector asks npm. */
@@ -124,6 +128,8 @@ export function createNpmClient(options: NpmClientOptions): NpmClient {
   const minGapMs = options.minGapMs ?? MIN_REQUEST_GAP_MS
   const rateLimitPauseMs = options.rateLimitPauseMs ?? RATE_LIMIT_PAUSE_MS
   const maxRetries = options.maxRetries ?? MAX_RETRIES
+  const downloads = options.downloads ?? DOWNLOADS_API
+  const registry = options.registry ?? REGISTRY_API
   let requestCount = 0
   let paced = false
 
@@ -167,15 +173,15 @@ export function createNpmClient(options: NpmClientOptions): NpmClient {
 
   return {
     async fetchRange(request) {
-      const url = `${DOWNLOADS_API}/range/${request.start}:${request.end}/${encodePackage(request.package)}`
+      const url = `${downloads}/range/${request.start}:${request.end}/${encodePackage(request.package)}`
       return validateRangeResponse(await withRetries(url, request.package), request)
     },
     async fetchLastDay(packageName) {
-      const url = `${DOWNLOADS_API}/point/last-day/${encodePackage(packageName)}`
+      const url = `${downloads}/point/last-day/${encodePackage(packageName)}`
       return validateLastDayResponse(await withRetries(url, packageName), packageName)
     },
     async fetchCreated(packageName) {
-      const url = `${REGISTRY_API}/${encodePackage(packageName)}`
+      const url = `${registry}/${encodePackage(packageName)}`
       return validateCreatedResponse(await withRetries(url, packageName), packageName)
     },
     get requestCount() {

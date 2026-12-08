@@ -16,7 +16,7 @@
  *
  *   HF_DEPLOY_SERVICE  the service, as `metadata.deploy.service` names it (required)
  *   RAILWAY_TOKEN      a project token of the production environment (required)
- *   HF_DEPLOY_COMMIT   the commit to deploy; `GITHUB_SHA`, then `git rev-parse HEAD`, by default
+ *   HF_DEPLOY_COMMIT   the commit to deploy, which the pipeline sets from its run; `git rev-parse HEAD` by default
  *   HF_DEPLOY_TIMEOUT  how long to wait for the deployments, both attempts together, in minutes (default 30)
  *
  * Usage, from the workspace root:
@@ -92,10 +92,10 @@ const railway = async (args) => {
 /**
  * The commit to deploy.
  *
- * @returns `HF_DEPLOY_COMMIT`, else `GITHUB_SHA`, else the checked-out head.
+ * @returns `HF_DEPLOY_COMMIT`, else the checked-out head.
  */
 const commitOf = async () => {
-  const given = process.env.HF_DEPLOY_COMMIT ?? process.env.GITHUB_SHA
+  const given = process.env.HF_DEPLOY_COMMIT
   if (given !== undefined && given !== '') return given
   const head = await run('git', ['rev-parse', 'HEAD'])
   if (head.code !== 0) throw new Error(`git rev-parse HEAD exited ${head.code}\n${head.stderr.trim()}`)

@@ -57,8 +57,6 @@ export interface LibraryFacts {
   libName: string
   /** The package's one-line description */
   description: string
-  /** Codecov flag and CI filter name, `data-utils` */
-  coverageFlag: string
   /** Docs-site route under `/docs/libraries/`, `utils/data` */
   routeSlug: string
   /** Slug the docs manifest knows the package by, `data-utils` */
@@ -222,7 +220,6 @@ export function entryPointsOf(projectRoot: string, exports: Record<string, unkno
  *   exports: { '.': './src/index.js', './package.json': './package.json' },
  *   hasArchitecture: false,
  * })
- * facts.coverageFlag // 'json-utils'
  * facts.routeSlug // 'utils/json'
  * ```
  */
@@ -236,7 +233,6 @@ export function deriveLibraryFacts(input: LibraryFactsInput): LibraryFacts {
     packageName: input.packageName,
     libName,
     description: input.description,
-    coverageFlag: locationName(input.projectRoot),
     routeSlug: routeSlugFor(input.projectRoot),
     manifestSlug: locationName(input.projectRoot),
     pageSlug: parts[parts.length - 1] as string,

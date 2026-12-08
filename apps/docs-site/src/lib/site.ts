@@ -21,7 +21,14 @@ export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.hyperfr
  *
  * Read with dot access for the same reason as {@link SITE_URL}.
  */
-export const STATISTICS_ORIGIN = process.env.NEXT_PUBLIC_STATISTICS_ORIGIN || 'https://hyperfrontend-statistics-production.up.railway.app'
+export const STATISTICS_ORIGIN = process.env.NEXT_PUBLIC_STATISTICS_ORIGIN || 'https://stats.hyperfrontend.dev'
+
+/**
+ * Origin of the run-state service, which keeps the state of the pipeline's
+ * main runs and draws the build and coverage badges, without a trailing slash.
+ * Overridable via `NEXT_PUBLIC_RUN_STATE_ORIGIN`; an empty value counts as unset.
+ */
+export const RUN_STATE_ORIGIN = process.env.NEXT_PUBLIC_RUN_STATE_ORIGIN || 'https://runs.hyperfrontend.dev'
 
 /**
  * Canonical GitHub repository URL, without a trailing slash. Issue, discussion,

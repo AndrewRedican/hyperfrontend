@@ -1,4 +1,4 @@
-import type { RunPlan, RunTrigger } from './model'
+import type { CoverageCount, RunPlan, RunTrigger } from './model'
 import type { RunStateName } from './names'
 import type { Rule } from './rules'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
@@ -14,6 +14,7 @@ import {
   matching,
   nullable,
   oneOf,
+  optional,
   originTime,
   pageAddress,
   present,
@@ -142,6 +143,16 @@ const plan = both(
   planTotals
 )
 
+// magic: the largest count a coverage figure may hold, the largest 32-bit signed integer
+const COVERAGE_MAX = 2147483647
+
+const coverageCount = both(shape({ covered: integer(0, COVERAGE_MAX), total: integer(0, COVERAGE_MAX) }), (value) => {
+  const { covered, total } = value as CoverageCount
+  return covered <= total ? null : 'covered'
+})
+
+const coverage = optional(nullable(shape({ lines: coverageCount, branches: coverageCount, functions: coverageCount })))
+
 const leg = variants('state', {
   running: shape({ leg: named('leg'), startedAt: time, node: nodeRelease, tested: nullable(tested) }),
   ended: shape({ leg: named('leg'), startedAt: time, endedAt: time, complete: flag, node: nodeRelease, tested: nullable(tested) }),
@@ -157,6 +168,7 @@ const taskReport = variants('state', {
     startedAt: nullable(time),
     endedAt: nullable(time),
     inherited: nullable(origin),
+    coverage,
   }),
 })
 

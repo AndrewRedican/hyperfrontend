@@ -36,10 +36,11 @@ const TAGS: Readonly<Record<OutcomeKind, string>> = { success: 'done', failure: 
  */
 export function taskResult(task: PlanTask, result: ScheduleResult, readLog: (path: string) => string): TaskResult {
   const { id, project, target, environment, reasons } = task
-  const { outcome, exitCode, detail, startedAt, endedAt, durationMs, log } = result
+  const { outcome, exitCode, detail, startedAt, endedAt, durationMs, log, coverage } = result
   const ended: TaskResult = { id, project, target, environment, reasons, outcome, exitCode, detail, startedAt, endedAt, durationMs, log }
   const excerpt = outcome === Outcome.Failure && log !== null ? failureExcerpt(readLog(log)) : null
-  return excerpt === null ? ended : { ...ended, excerpt }
+  const explained = excerpt === null ? ended : { ...ended, excerpt }
+  return coverage === undefined ? explained : { ...explained, coverage }
 }
 
 /**
@@ -84,29 +85,6 @@ export function inheritedResults(tasks: readonly PlanTask[]): TaskResult[] {
       },
     ]
   })
-}
-
-/**
- * Text as a workflow command carries it on one line.
- *
- * @param text - Any text
- * @param property - Whether it is a property value, which also escapes `:` and `,`
- * @returns The escaped text
- */
-function commandText(text: string, property: boolean): string {
-  const escaped = text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')
-  return property ? escaped.replace(/:/g, '%3A').replace(/,/g, '%2C') : escaped
-}
-
-/**
- * The error annotation of a failed task, which the run page lists with the excerpt.
- *
- * @param id - The task id
- * @param excerpt - What the task printed that explains the failure
- * @returns The workflow command
- */
-export function errorAnnotation(id: string, excerpt: string): string {
-  return `::error title=${commandText(`${id} failed`, true)}::${commandText(excerpt, false)}`
 }
 
 /**

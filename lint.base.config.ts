@@ -72,6 +72,34 @@ export default [
   { files: ['**/index.ts'], rules: on('workspace/no-unwanted-barrel-files workspace/no-barrel-star-export') },
   { files: TYPESCRIPT, ignores: ['**/test.setup.ts'], rules: { 'workspace/no-unsafe-builtin-methods': 'error' } },
   {
+    // why: the repository's host is reached through an adapter alone; the exceptions are the adapter directories and the declarations that must name the host: the Railway source and the services' trusted issuers.
+    files: CODE,
+    ignores: ['**/*.spec.*', '**/__test-utils__/**', '**/test.setup.ts'],
+    rules: {
+      'workspace/no-host-outside-adapter': [
+        'error',
+        {
+          exceptions: [
+            'tools/pipeline/src/host/',
+            'apps/docs-site/src/host/',
+            'apps/statistics/src/host/',
+            'libs/forge/src/hosts/',
+            'libs/forge/src/github/',
+            'libs/forge/src/gitlab/',
+            'libs/forge/src/bitbucket/',
+            'libs/forge/src/azure-devops/',
+            'libs/forge/src/forgejo/',
+            'libs/forge/src/forge/',
+            '.railway/railway.ts',
+            'apps/run-state/service.config.ts',
+            'apps/artifact-host/service.config.ts',
+            'apps/statistics/service.config.ts',
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: TYPESCRIPT,
     ignores: ['**/test.setup.ts'],
     rules: {
@@ -164,6 +192,7 @@ export default [
         no-ascii-art-diagrams codeblock-line-width workspace/lib-inline-code-links
       `),
       'workspace/readme-media-asset': ['error', { baseUrl: 'https://www.hyperfrontend.dev/media/', assetRoot: 'assets/media' }],
+      'workspace/readme-badge-origins': 'error',
     },
   },
   { files: ['LIBRARY_COMPATIBILITY.md'], rules: { 'workspace/lib-compatibility-matrix': 'error' } },

@@ -1,4 +1,4 @@
-import type { RunPlan, TaskReport, TaskReports } from '@hyperfrontend/forge/runs'
+import type { EndedTaskReport, RunPlan, TaskReport, TaskReports } from '@hyperfrontend/forge/runs'
 import type { StoredAttempt, StoredLeg, StoredTask, StoredTasks, Tally } from '../state/documents'
 import type { WriteCall, WriteOutcome } from './support'
 import { canonicalJson } from '@hyperfrontend/forge/runs'
@@ -8,7 +8,7 @@ import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { isStoreError } from '@hyperfrontend/server/store'
 import { own } from '../state/derive'
 import { taskReportOf } from '../wire/contract-members'
-import { failEveryProject, failProjects } from './status'
+import { failEveryProject, failProjects, writeCoverage } from './status'
 import { attemptId, checkBody, contradicted, judge, refused, taken } from './support'
 
 /** What one write of task reports made of a leg's tasks. */
@@ -23,6 +23,8 @@ interface Applied {
   readonly late: TaskReport | null
   /** The ids of the tasks whose end, other than a success, this write stored. */
   readonly failed: readonly string[]
+  /** The ends this write stored that succeeded, ran here and carry coverage. */
+  readonly covered: readonly EndedTaskReport[]
 }
 
 /**
@@ -62,6 +64,7 @@ function apply(held: readonly StoredTask[], reports: readonly TaskReport[], clos
   const at = createMap(tasks.map(({ report }, index) => [report.id, index]))
   const conflicts: string[] = []
   const failed: string[] = []
+  const covered: EndedTaskReport[] = []
   let late: TaskReport | null = null
   let applied = false
   for (const report of reports) {
@@ -83,9 +86,12 @@ function apply(held: readonly StoredTask[], reports: readonly TaskReport[], clos
       if (report.state === 'ended' && report.outcome !== 'success') {
         failed.push(report.id)
       }
+      if (report.state === 'ended' && report.outcome === 'success' && report.inherited === null && report.coverage) {
+        covered.push(report)
+      }
     }
   }
-  return { tasks, applied, conflicts, late, failed }
+  return { tasks, applied, conflicts, late, failed, covered }
 }
 
 /**
@@ -179,6 +185,7 @@ export async function reportTasks(call: WriteCall): Promise<WriteOutcome> {
     await failEveryProject(call, after)
   } else {
     await failProjects(call, after, [...createSet(made.failed.map((task) => projectOf.get(task) as string))])
+    await writeCoverage(call, after, made.covered, projectOf)
   }
   return taken(made.applied, conflicts)
 }

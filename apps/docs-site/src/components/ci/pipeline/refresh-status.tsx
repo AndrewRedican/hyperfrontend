@@ -1,7 +1,7 @@
 'use client'
 
-import type { PollPace } from '@/lib/ci/poll'
-import { readToken } from '@/lib/ci/fetch'
+import type { PollPace } from '@/host/github/poll'
+import { readToken } from '@/host/github/fetch'
 import { formatClock, formatCountdown } from '@/lib/ci/pipeline-view'
 import { useEffect } from 'react'
 import { max, min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'

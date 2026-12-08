@@ -1,13 +1,25 @@
 import type { LibraryFacts } from './library-facts'
+import { addressesOf } from '@hyperfrontend/forge/hosts'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { max } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
+import { HOST_LAYOUT } from '@hyperfrontend/pipeline/host'
 import { findLine, joinLines, splitLines } from '@hyperfrontend/workspace/generators'
 
 /** The level-two heading of the section that tables every package. */
 export const PACKAGES_SECTION = 'Packages'
 
-/** Where a package's source is linked to. */
-const BLOB_BASE = 'https://github.com/AndrewRedican/hyperfrontend/blob/main/'
+/** The addresses of the repository a package's source is linked in. */
+const ADDRESSES = addressesOf(HOST_LAYOUT.repository)
+
+/**
+ * Where a package's source is linked to.
+ *
+ * @param projectRoot - Workspace-relative project root
+ * @returns The address of the project's directory on the main branch, as the table links it
+ */
+function sourceUrl(projectRoot: string): string | null {
+  return ADDRESSES.file({ revision: { kind: 'branch', name: 'main' }, path: projectRoot })
+}
 
 /** Where a package's documentation is linked to. */
 const DOCS_BASE = 'https://www.hyperfrontend.dev/docs/libraries/'
@@ -64,7 +76,7 @@ for (let count = 0; count < 100; count++) COUNT_WORDS.push(numberWord(count))
  * @returns True when a row links the project's source
  */
 export function hasPackageRow(content: string, projectRoot: string): boolean {
-  return content.includes(`${BLOB_BASE}${projectRoot})`)
+  return content.includes(`${sourceUrl(projectRoot)})`)
 }
 
 /**
@@ -76,7 +88,7 @@ export function hasPackageRow(content: string, projectRoot: string): boolean {
  */
 export function packageRow(facts: LibraryFacts): string[] {
   const description = facts.description.endsWith('.') ? facts.description.slice(0, -1) : facts.description
-  return [`[${facts.packageName}](${BLOB_BASE}${facts.projectRoot})`, `${description} · [docs](${DOCS_BASE}${facts.routeSlug}/)`]
+  return [`[${facts.packageName}](${sourceUrl(facts.projectRoot)})`, `${description} · [docs](${DOCS_BASE}${facts.routeSlug}/)`]
 }
 
 /**

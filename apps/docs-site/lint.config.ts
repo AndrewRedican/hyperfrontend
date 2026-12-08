@@ -116,6 +116,7 @@ export default [
             // They should not be subject to monorepo version synchronization rules
             '@hyperfrontend/cryptography',
             '@hyperfrontend/data-utils',
+            '@hyperfrontend/forge',
             '@hyperfrontend/function-utils',
             '@hyperfrontend/immutable-api-utils',
             '@hyperfrontend/json-utils',

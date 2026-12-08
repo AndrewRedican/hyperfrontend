@@ -1,0 +1,13 @@
+{
+  "name": "@hyperfrontend/badges",
+  "version": "0.0.0",
+  "description": "Draws this repository's flat-square badges for the services that serve them, and holds the size report's format.",
+  "license": "MIT",
+  "private": true,
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.js",
+    "./size-report": "./src/size-report/index.js",
+    "./package.json": "./package.json"
+  }
+}

@@ -1,5 +1,6 @@
 import { TrackedLink } from '@/components/analytics/tracked-link'
 import { SearchControl } from '@/components/search/search-dialog'
+import { ADDRESSES } from '@/lib/repository'
 import Link from 'next/link'
 import { docLayout } from '../lib/doc-layout'
 import { navVisibility } from '../lib/nav-visibility'
@@ -54,7 +55,7 @@ export function Header({ width = docLayout.bar, staged = false }: HeaderProps = 
             <ThemeToggle />
           </div>
           <TrackedLink
-            href="https://github.com/AndrewRedican/hyperfrontend"
+            href={ADDRESSES.repository.base}
             event={{ kind: 'repo', location: 'header' }}
             external
             ariaLabel="HyperFrontend on GitHub"

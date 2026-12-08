@@ -13,6 +13,8 @@ const config: TestConfig = {
     'src/service.ts',
     // why: scaffolding the specs import, a fake npm and a stand-in process, with no behaviour of the service in it
     'src/**/__test-utils__/**',
+    // why: src/settings.ts declares the settings' types alone, and a module of types is never loaded at run time
+    'src/settings.ts',
   ],
   coverageThresholds: { lines: 100, branches: 100, functions: 100 },
 }

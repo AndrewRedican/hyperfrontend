@@ -138,6 +138,16 @@ export function nullable(rule: Rule): Rule {
 }
 
 /**
+ * Builds the rule of a member that may be left out.
+ *
+ * @param rule - What the member is held to when it is there.
+ * @returns The rule.
+ */
+export function optional(rule: Rule): Rule {
+  return (value, context) => (value === undefined ? null : rule(value, context))
+}
+
+/**
  * Builds the rule of a list.
  *
  * @param rule - What every item is held to.

@@ -39,7 +39,7 @@ The entry computes no digest: a hash is not available everywhere this entry runs
 
 ### Address a resource
 
-[`runStatePaths`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-runStatePaths) answers the path of every resource a service holds for one repository, and [`badgeAddress`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-badgeAddress) the address of a project's badge. [`isRunStateName`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-isRunStateName) tells whether a text is a well-formed name of its kind before it goes into a path.
+[`runStatePaths`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-runStatePaths) answers the path of every resource a service holds for one repository, and [`badgeAddress`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-badgeAddress) the address of a project's build or coverage badge, or the repository's where no project is named. [`isRunStateName`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-isRunStateName) tells whether a text is a well-formed name of its kind before it goes into a path.
 
 ```typescript
 import { badgeAddress, runStatePaths } from '@hyperfrontend/forge/runs'
@@ -49,6 +49,9 @@ runStatePaths('acme-app').plan({ host: 'ci', run: '8127', attempt: 1 })
 
 badgeAddress('https://runs.example.com', 'acme-app', '@acme/app-core')
 // => 'https://runs.example.com/v1/acme-app/badge.svg?project=%40acme%2Fapp-core'
+
+badgeAddress('https://runs.example.com', 'acme-app', null, { kind: 'coverage', theme: 'dark' })
+// => 'https://runs.example.com/v1/acme-app/coverage.svg?theme=dark'
 ```
 
 ## The contracts

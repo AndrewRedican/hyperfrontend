@@ -6,13 +6,16 @@
  * @module types-extract/config
  */
 
+import type { RepositoryAddress } from '@hyperfrontend/forge/address'
+import { repositoryAt } from '@hyperfrontend/forge/hosts'
+import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { entries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 
-/** A repository on GitHub whose files at one commit are the source of declarations. */
+/** A repository whose files at one commit are the source of declarations. */
 export interface SourceConfig {
-  /** The repository, as `owner/name`. */
-  readonly repo: string
+  /** The repository's Git remote, on a host the address model knows. */
+  readonly remote: string
   /** The tag, branch or commit the declarations are read at. */
   readonly ref: string
   /** Directory prefixes, each with a trailing slash, within which imports are followed; a module outside them is a boundary. */
@@ -85,7 +88,7 @@ export function validateConfig(config: TypesExtractConfig): string[] {
   const problems: string[] = []
   if (entries(config.sources).length === 0) problems.push('no sources are configured')
   for (const [name, source] of entries(config.sources)) {
-    if (!/^[^/\s]+\/[^/\s]+$/.test(source.repo)) problems.push(`source ${name}: repo must be owner/name, not ${source.repo}`)
+    if (repositoryAt(source.remote) === null) problems.push(`source ${name}: remote ${source.remote} names no repository on a known host`)
     if (source.ref === '') problems.push(`source ${name}: ref is empty`)
     if (source.include.length === 0) problems.push(`source ${name}: include lists no directory`)
     for (const prefix of source.include) {
@@ -103,4 +106,17 @@ export function validateConfig(config: TypesExtractConfig): string[] {
   }
   if (config.requests.length === 0) problems.push('no requests are configured')
   return problems
+}
+
+/**
+ * The repository a source is read from.
+ *
+ * @param source - The configured source
+ * @returns The repository its remote names
+ * @throws {Error} When the remote names no repository on a known host, which a validated configuration rules out
+ */
+export function sourceRepository(source: SourceConfig): RepositoryAddress {
+  const repository = repositoryAt(source.remote)
+  if (repository === null) throw createError(`${source.remote} names no repository on a known host`)
+  return repository
 }

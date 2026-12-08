@@ -1,10 +1,9 @@
 'use client'
 
-import type { RunEstimate } from '@/lib/ci/estimate'
+import type { HistoryState, RunEstimate } from '@/lib/ci/estimate'
 import type { Execution, StateCounts, TaskState } from '@/lib/ci/execution'
 import type { ProjectGroup } from '@/lib/ci/projects'
 import type { TaskRef } from './task-detail'
-import type { HistoryState } from './use-history'
 import { formatDuration } from '@/lib/ci/pipeline-view'
 import { groupProjects } from '@/lib/ci/projects'
 import { CHAIN_STATUS_LABEL, ENVIRONMENT_LABEL, STATE_COLOUR, STATE_LABEL } from '@/lib/ci/vocabulary'

@@ -1,9 +1,8 @@
 'use client'
 
-import type { RunEstimate } from '@/lib/ci/estimate'
+import type { HistoryState, RunEstimate } from '@/lib/ci/estimate'
 import type { Execution } from '@/lib/ci/execution'
 import type { Environment } from '@/lib/ci/model'
-import type { HistoryState } from './use-history'
 import { progressAt } from '@/lib/ci/estimate'
 import { allTasks, countStates } from '@/lib/ci/execution'
 import { formatClock, formatClockShort, formatDuration, formatRough, formatRoughRange } from '@/lib/ci/pipeline-view'

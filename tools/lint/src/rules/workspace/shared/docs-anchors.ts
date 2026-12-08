@@ -9,6 +9,7 @@
 import type { DocsIndex } from './docs-catalog.ts'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, posix, relative, sep } from 'node:path'
+import { addressesOf, repositoryAt } from '@hyperfrontend/forge/hosts'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
@@ -156,19 +157,22 @@ function siteProblem(index: DocsIndex, url: URL): string | null {
 }
 
 /**
- * Checks a `blob` or `tree` link into the repository against the workspace.
+ * Checks a link to a file or a directory of the repository against the workspace.
  *
  * @param index - The catalogue
- * @param rest - The link's path after the repository's
- * @returns The reason it misses, or null
+ * @param repoUrl - The repository's address
+ * @param href - The link
+ * @returns The reason it misses, or null when it resolves or is no link to a file or directory of the repository
  */
-function repositoryProblem(index: DocsIndex, rest: string): string | null {
-  const [view, , ...parts] = rest.split('/').slice(1)
-  if ((view !== 'blob' && view !== 'tree') || parts.length === 0) return null
-  const path = parts.join('/')
-  const target = join(index.root, path)
-  if (!existsSync(target)) return `the repository has no file at ${path}`
-  return view === 'blob' && statSync(target).isDirectory() ? `${path} is a directory; link it with /tree/ rather than /blob/` : null
+function repositoryProblem(index: DocsIndex, repoUrl: string, href: string): string | null {
+  const repository = repositoryAt(repoUrl)
+  const read = repository === null ? null : addressesOf(repository).read(href)
+  if (read === null) return null
+  const target = join(index.root, read.path)
+  if (!existsSync(target)) return `the repository has no file at ${read.path}`
+  return read.kind === 'file' && statSync(target).isDirectory()
+    ? `${read.path} is a directory; link it as a directory rather than as a file`
+    : null
 }
 
 /**
@@ -194,11 +198,7 @@ export function linkProblem(index: DocsIndex, origins: LinkOrigins, href: string
     }
     const bare = (host: string): string => host.replace(/^www\./, '')
     if (bare(url.host) === bare(createURL(origins.siteUrl).host)) return siteProblem(index, url)
-    if (origins.repoUrl === '') return null
-    const repository = createURL(origins.repoUrl)
-    const base = repository.pathname.replace(/(?<!\/)\/+$/, '')
-    if (url.host !== repository.host || (url.pathname !== base && !url.pathname.startsWith(`${base}/`))) return null
-    return repositoryProblem(index, url.pathname.slice(base.length))
+    return origins.repoUrl === '' ? null : repositoryProblem(index, origins.repoUrl, href)
   }
   const hash = href.indexOf('#')
   const target = join(dirname(file), hash === -1 ? href : href.slice(0, hash))

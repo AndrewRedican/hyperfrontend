@@ -36,6 +36,8 @@ export type RepositorySettings = {
   readonly phases: readonly string[]
   /** The grants, tried in order: the first whose ref and definition patterns match decides. */
   readonly grants: readonly GrantSettings[]
+  /** The leg whose test tasks' coverage the coverage badges and a project's status read; every repository of one tenant names the same. */
+  readonly coverageLeg: string
 }
 
 /** One issuer of workload tokens: a CI host. */
@@ -201,6 +203,7 @@ function issuerProblems(at: string, issuer: IssuerSettings): string[] {
       return [
         ...unless(/^[!-~]{1,64}$/.test(repository.repositoryId), `"${here}.repositoryId" must be 1 to 64 visible ASCII characters.`),
         ...placeProblems(here, repository),
+        ...unless(isRunStateName('leg', repository.coverageLeg), `"${here}.coverageLeg" must be a leg's name.`),
         ...unless(
           createSet(repository.grants.map((grant) => grant.name)).size === repository.grants.length,
           `"${here}.grants" must name each grant once.`
@@ -219,6 +222,7 @@ function issuerProblems(at: string, issuer: IssuerSettings): string[] {
  */
 function wholeProblems(settings: RunStateSettings): string[] {
   const hosts = [...settings.issuers.map((issuer) => issuer.host), ...settings.keys.map((key) => key.host)]
+  const repositories = settings.issuers.flatMap((issuer) => issuer.repositories)
   const { perCredential, perRun } = settings.writeLimits
   return [
     ...unless(createSet(hosts).size === hosts.length, 'Each issuer and each key must have a host name of its own.'),
@@ -235,6 +239,11 @@ function wholeProblems(settings: RunStateSettings): string[] {
       'An issuer must list each repository id once.'
     ),
     ...unless(createSet(settings.keys.map((key) => key.name)).size === settings.keys.length, 'Each key must have a name of its own.'),
+    ...unless(
+      createSet(repositories.map(({ tenant, coverageLeg }) => `${tenant} ${coverageLeg}`)).size ===
+        createSet(repositories.map(({ tenant }) => tenant)).size,
+      'Every repository of one tenant must name the same "coverageLeg".'
+    ),
     ...unless(
       settings.publicTenants.every((tenant) => isRunStateName('tenant', tenant)),
       '"publicTenants" must hold tenants\' names.'

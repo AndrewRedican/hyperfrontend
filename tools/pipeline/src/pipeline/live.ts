@@ -1,26 +1,21 @@
 /**
- * The state a run publishes while it runs, carried by its check runs: a compact plan in the
- * `pipeline plan` check run, and each chain's ended tasks in the chain's own check run, both
- * as JSON a page can read through the GitHub API without a token.
+ * The state a run publishes while it runs, carried beside the items of its run sink: a compact
+ * plan beside the `pipeline plan` item, and each chain's ended tasks beside the chain's own item,
+ * both as JSON a page can read without a token.
  *
  * @module pipeline/live
  */
 
-import type { CheckOutput } from './checks'
+import type { ItemView } from './checks'
 import type { Chain, Environment, Origin, Plan, PlanMode, PlanTask, TaskResult, Weight } from './model'
-import { createTextEncoder } from '@hyperfrontend/immutable-api-utils/built-in-copy/encoding'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
-import { createUint8Array } from '@hyperfrontend/immutable-api-utils/built-in-copy/typed-arrays'
 import { planSummary } from './report'
 
-/** The schema of the state the check runs carry. */
+/** The schema of the state the items carry. */
 export const LIVE_SCHEMA = 1
 
-/** The most UTF-8 bytes a check run's summary or text may hold. */
-export const CHECK_TEXT_LIMIT = 65535
-
-/** The name of the check run carrying the plan. */
+/** The name of the item carrying the plan. */
 export const PLAN_CHECK_NAME = 'pipeline plan'
 
 /** A run inherited tasks come from, as the compact plan lists it: an origin without the end of any one task. */
@@ -76,7 +71,7 @@ export interface CompactPlan {
   readonly origins?: readonly CompactOrigin[]
 }
 
-/** One ended task as the chain's check run carries it. */
+/** One ended task as the chain's item carries it. */
 export interface ChainTaskState {
   /** The task id. */
   readonly id: string
@@ -94,7 +89,7 @@ export interface ChainTaskState {
   readonly inherited?: number | null
 }
 
-/** A chain's state as its check run carries it. */
+/** A chain's state as its item carries it. */
 export interface ChainState {
   /** The schema. */
   readonly schema: typeof LIVE_SCHEMA
@@ -109,29 +104,13 @@ export interface ChainState {
 }
 
 /**
- * Text cut to the check-run limit, with a line saying so when it was. GitHub counts the limit
- * in UTF-8 bytes, so the cut never splits a character and the note's own bytes are reserved.
- *
- * @param text - Any text
- * @param limit - The most UTF-8 bytes allowed
- * @returns The text, or its head and a note
- */
-export function clip(text: string, limit: number = CHECK_TEXT_LIMIT): string {
-  const encoder = createTextEncoder()
-  if (encoder.encode(text).length <= limit) return text
-  const note = '\n\n… truncated; the pipeline-plan artifact holds the whole plan.'
-  const { read } = encoder.encodeInto(text, createUint8Array(limit - encoder.encode(note).length))
-  return `${text.slice(0, read)}${note}`
-}
-
-/**
  * The plan without its reasons.
  *
  * @param plan - The plan published
  * @param limit - The most characters its JSON may take
  * @returns The compact plan; the needs are dropped when the JSON would not fit
  */
-export function compactPlan(plan: Plan, limit: number = CHECK_TEXT_LIMIT): CompactPlan {
+export function compactPlan(plan: Plan, limit: number): CompactPlan {
   const origins: CompactOrigin[] = []
   const positions = createMap<PlanTask, number>()
   // why: a run id on each of several hundred inherited tasks would cost the text limit, so each run is listed once and a task names it by position
@@ -168,17 +147,18 @@ export function compactPlan(plan: Plan, limit: number = CHECK_TEXT_LIMIT): Compa
 }
 
 /**
- * What the `pipeline plan` check run shows: the plan summary and the compact plan.
+ * What the `pipeline plan` item shows: the plan summary and the compact plan.
  *
  * @param plan - The plan published
- * @returns The title, the summary and the text
+ * @param limit - The most characters the compact plan's JSON may take
+ * @returns The title, the body and the text
  */
-export function planCheckOutput(plan: Plan): CheckOutput {
+export function planCheckOutput(plan: Plan, limit: number): ItemView {
   const tasks = plan.chains.reduce((count, chain) => count + chain.tasks.length, 0)
   return {
     title: `${plan.chains.length} chains, ${tasks} tasks`,
-    summary: clip(planSummary(plan).join('\n')),
-    text: stringify(compactPlan(plan)),
+    body: planSummary(plan).join('\n'),
+    text: stringify(compactPlan(plan, limit)),
   }
 }
 

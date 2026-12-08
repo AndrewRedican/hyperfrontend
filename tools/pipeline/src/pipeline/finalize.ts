@@ -1,34 +1,36 @@
 /**
- * Settles what a run left behind: every check run it created and never completed is completed,
+ * Settles what a run left behind: every item it showed running and never ended is shown ended,
  * as cancelled with the tasks that had ended by then when the run stopped short of the chain, and
- * with the chain's own conclusion when every task of it has a result.
+ * with the chain's own outcome when every task of it has a result.
  *
  * @module pipeline/finalize
  */
 
-import type { CheckApi, CheckRecords } from './checks'
+import type { ChainOutcome, CheckRecords, LiveSink } from './checks'
 import type { Plan, RunResults } from './model'
 import { entries, fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { chainConclusion, chainOutput, checkName } from './checks'
 
 /** What settling needs. */
 export interface SettleOptions {
-  /** The check runs the run created, by name. */
+  /** The items the run showed, by name. */
   readonly records: CheckRecords
   /** The plan the run executed, or null when it is not at hand. */
   readonly plan: Plan | null
   /** The results the run wrote so far, or null when it wrote none. */
   readonly results: RunResults | null
-  /** Completes check runs. */
-  readonly api: Pick<CheckApi, 'complete'>
+  /** The sink they are shown on. */
+  readonly sink: LiveSink
+  /** The commit they are shown beside. */
+  readonly commit: string
 }
 
 /** One check run settling completed. */
 export interface Settled {
   /** The name of the check run. */
   readonly name: string
-  /** What it was completed as. */
-  readonly conclusion: string
+  /** What it was ended as. */
+  readonly conclusion: ChainOutcome
 }
 
 /** What settling did. */
@@ -52,7 +54,7 @@ const TITLE = 'the run ended before the chain finished'
  * otherwise. Check runs are best-effort, so a completion the API will not take leaves that check
  * run open and is reported, never thrown.
  *
- * @param options - The records, the plan, the partial results and the API
+ * @param options - The records, the plan, the partial results, the sink and the commit
  * @returns The records, the check runs settled with their conclusions, and the ones left open with the first reason
  */
 export async function settleChecks(options: SettleOptions): Promise<Settlement> {
@@ -68,17 +70,17 @@ export async function settleChecks(options: SettleOptions): Promise<Settlement> 
     const conclusion = whole ? chainConclusion(ended) : 'cancelled'
     const partial =
       ended.length === 0 ? `${TITLE}; no task of it had ended` : `${TITLE}; ${ended.length} of ${chain?.tasks.length} tasks had ended`
-    const output =
+    const view =
       chain === undefined
-        ? { title: TITLE, summary: 'The plan the chain belongs to is not at hand.' }
+        ? { title: TITLE, body: 'The plan the chain belongs to is not at hand.' }
         : chainOutput(chain, ended, whole ? `${ended.length} tasks, ${conclusion}` : partial)
     try {
-      await options.api.complete(record.id, conclusion, output)
-      records[name] = { id: record.id, completed: true }
+      await options.sink.show({ commit: options.commit, name, state: conclusion, url: null, handle: record.handle, ...view })
+      records[name] = { handle: record.handle, completed: true }
       settled.push({ name, conclusion })
     } catch (error) {
       unsettled.push(name)
-      reason ??= String(error)
+      reason ??= error instanceof Error ? error.message : String(error)
     }
   }
   return { records: fromEntries(entries(records)), settled, unsettled, reason }

@@ -1,4 +1,5 @@
-import type { ChainState, CompactPlan, Environment, GitHubCheckRun, GitHubRun, RunRecord, TaskResult } from '../model'
+import type { GitHubCheckRun, GitHubRun } from '@/host/github/model'
+import type { ChainState, CompactPlan, Environment, RunRecord, TaskResult } from '../model'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 
 /** The epoch the fixtures count from. */

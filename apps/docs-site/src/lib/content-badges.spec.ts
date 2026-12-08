@@ -3,7 +3,8 @@ import { removeBadges } from './content'
 
 const BADGES = [
   '<p align="center">',
-  '  <a href="https://codecov.io/gh/AndrewRedican/hyperfrontend"><img src="https://codecov.io/gh/AndrewRedican/hyperfrontend/graph/badge.svg" alt="Coverage"></a>',
+  '  <a href="https://www.hyperfrontend.dev/docs/contributing/pipeline/"><img src="https://runs.hyperfrontend.dev/v1/hyperfrontend/coverage.svg?project=lib-nexus" alt="Coverage"></a>',
+  '  <a href="https://www.hyperfrontend.dev/docs/sizes/nexus/"><img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/nexus/size.svg" alt="Size"></a>',
   '</p>',
 ].join('\n')
 
@@ -15,7 +16,7 @@ const HERO = [
 
 describe('removeBadges', () => {
   it('strips a centered paragraph of badges', () => {
-    expect(removeBadges(`# Title\n\n${BADGES}\n\nProse.`)).not.toContain('codecov.io')
+    expect(removeBadges(`# Title\n\n${BADGES}\n\nProse.`)).not.toContain('hyperfrontend.dev/v1')
   })
 
   it('keeps a centered paragraph that carries a demo capture', () => {

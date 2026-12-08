@@ -7,6 +7,8 @@
  */
 
 import type { ChildProcess, SpawnOptions } from 'node:child_process'
+import type { CiLog } from '@hyperfrontend/forge'
+import type { CoverageTotals } from '@hyperfrontend/forge/runs'
 import type { Outcome as OutcomeKind, PlanTask } from './model'
 import { spawn } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -15,6 +17,7 @@ import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/
 import { clearTimeout, setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { shimCommand } from '@hyperfrontend/project-scope/core/process'
 import { taskLogPath } from '@hyperfrontend/workspace/progress'
+import { childEnvironment } from '../run-state/credentials'
 import { Outcome } from './model'
 
 /** What a child process ended as. */
@@ -47,6 +50,8 @@ export interface CommandOptions {
   readonly cwd: string
   /** Environment entries set on top of the process environment. */
   readonly env?: Readonly<Record<string, string>>
+  /** Names left out of the environment, the process's own entries and those set on top alike. */
+  readonly withhold?: readonly string[]
   /** Ends the process when aborted. */
   readonly signal?: AbortSignal
   /** Ends the process after this long, in milliseconds. */
@@ -69,6 +74,8 @@ export interface RunOutcome {
   readonly log: string | null
   /** What kept the task from running to an exit, or null. */
   readonly detail: string | null
+  /** What a test task that succeeded measured of its project, read as its process exited; absent for any other task. */
+  readonly coverage?: CoverageTotals
 }
 
 /** How a task executes. */
@@ -79,6 +86,8 @@ export interface ExecuteOptions {
   readonly logDirectory: string
   /** Environment entries every task gets. */
   readonly env?: Readonly<Record<string, string>>
+  /** Names the task's environment leaves out. */
+  readonly withhold?: readonly string[]
   /** Ends the running task when aborted. */
   readonly signal?: AbortSignal
   /** The process boundary. */
@@ -153,7 +162,7 @@ export function runCommand(command: readonly string[], options: CommandOptions):
     let settled = false
     const child = start(file, args, {
       cwd: options.cwd,
-      env: { ...process.env, ...options.env },
+      env: childEnvironment(process.env, options.env ?? {}, options.withhold ?? []),
       stdio: ['ignore', 'pipe', 'pipe'],
       shell,
       // why: on POSIX the command leads its own process group so stopping it reaches every process it started; Windows keeps the shared console, whose Ctrl-C reaches them all
@@ -223,6 +232,7 @@ export async function executeTask(task: PlanTask, options: ExecuteOptions): Prom
   const result = await runCommand(task.command, {
     cwd: options.root,
     env: { ...options.env, ...task.env },
+    withhold: options.withhold,
     signal: options.signal,
     spawn: options.spawn,
     platform: options.platform,
@@ -237,15 +247,15 @@ export async function executeTask(task: PlanTask, options: ExecuteOptions): Prom
 }
 
 /**
- * The lines replaying a task's log as one block: a heading, the log, and the closing marker,
- * with the workflow commands that fold the block when the lines reach a GitHub job log.
+ * The lines replaying a task's log as one block: a heading and the log, as a block the CI host's
+ * log folds when there is a host.
  *
  * @param heading - The block's heading
  * @param log - The log text
- * @param grouped - Whether to wrap the block in `::group::` and `::endgroup::`
- * @returns The heading, the log lines and the closing marker
+ * @param host - How the CI host marks a log, or null off a host
+ * @returns The lines of the block
  */
-export function replayLines(heading: string, log: string, grouped: boolean): string[] {
+export function replayLines(heading: string, log: string, host: CiLog | null): string[] {
   const body = log === '' ? [] : log.replace(/\n$/, '').split(/\r?\n/)
-  return grouped ? [`::group::${heading}`, ...body, '::endgroup::'] : [`── ${heading}`, ...body]
+  return host?.group(heading, body) ?? [`── ${heading}`, ...body]
 }

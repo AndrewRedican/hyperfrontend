@@ -3,7 +3,7 @@
 import type { CanvasEdge, CanvasNode } from '@/lib/ci/graph-view'
 import type { EdgeKind, ExplorerFile, Role } from '@/lib/ci/model'
 import { presentNode } from '@/lib/ci/labels'
-import { sourceUrl } from '@/lib/ci/sources'
+import { sourcePage } from '@/lib/repository'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
@@ -231,7 +231,7 @@ export function ConnectionView({ edge, source, target, sha, onClose }: Connectio
             {contacts.map((row) => (
               <a
                 key={`file ${row.file.file}:${row.file.line ?? ''}:${row.target}`}
-                href={sourceUrl(sha, row.file.file, row.file.line)}
+                href={sourcePage(sha, row.file.file, row.file.line)}
                 target="_blank"
                 rel="noopener noreferrer"
               >

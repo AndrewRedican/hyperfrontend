@@ -1,6 +1,7 @@
 import { TrackedLink } from '@/components/analytics/tracked-link'
 import { ConsentSettingsButton } from '@/components/consent/consent-settings-button'
 import { DevHuntBadge } from '@/components/devhunt-badge'
+import { ADDRESSES, filePage } from '@/lib/repository'
 import Link from 'next/link'
 import { createDate } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { docLayout } from '../lib/doc-layout'
@@ -26,7 +27,7 @@ export function Footer({ width = docLayout.bar }: FooterProps = {}) {
             <p className="text-sm text-slate-500 dark:text-slate-400">
               &copy; {createDate().getFullYear()} HyperFrontend.{' '}
               <a
-                href="https://github.com/AndrewRedican/hyperfrontend/blob/main/LICENSE.md"
+                href={filePage('LICENSE.md')}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hover:text-slate-900 hover:underline dark:hover:text-white"
@@ -39,7 +40,7 @@ export function Footer({ width = docLayout.bar }: FooterProps = {}) {
           </div>
           <div className="flex flex-wrap items-center justify-center gap-6">
             <TrackedLink
-              href="https://github.com/AndrewRedican/hyperfrontend"
+              href={ADDRESSES.repository.base}
               event={{ kind: 'repo', location: 'footer' }}
               external
               className={FOOTER_LINK_CLASSES}

@@ -1,35 +1,17 @@
 /**
- * Resolves a tag, branch or commit of a GitHub repository to the commit it names, so every file
- * is read at one immutable revision.
+ * Resolves a tag, branch or commit of a repository to the commit it names, so every file is read
+ * at one immutable revision. The remote is asked with Git, which needs no host's interface.
  *
  * @module types-extract/resolve-ref
  */
 
-import type { FetchText } from './fetch'
+import type { RepositoryAddress } from '@hyperfrontend/forge/address'
+import { addressesOf } from '@hyperfrontend/forge/hosts'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
-import { apiUrl, readRemoteJson } from './fetch'
+import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 
-/** The fields of a Git object as the API writes them, before they are checked. */
-interface GitObjectFields {
-  /** The object's sha. */
-  readonly sha?: unknown
-  /** `commit`, or `tag` for an annotated tag. */
-  readonly type?: unknown
-}
-
-/** The part of a Git reference answer that is read. */
-interface RefAnswer {
-  /** The object the reference points at. */
-  readonly object?: GitObjectFields
-}
-
-/** A Git object once checked. */
-interface GitObject {
-  /** The object's sha. */
-  readonly sha: string
-  /** `commit`, or `tag` for an annotated tag. */
-  readonly type: string
-}
+/** Lists the refs of a remote that match the names given, as `git ls-remote` prints them. */
+export type ListRemote = (remote: string, refs: readonly string[]) => string
 
 /**
  * Whether a ref is already a full commit sha.
@@ -42,35 +24,31 @@ export function isCommitSha(ref: string): boolean {
 }
 
 /**
- * The object a reference answer points at.
- *
- * @param answer - The API's answer, or null for a missing reference
- * @returns The sha and type, or null when the answer carries none
- */
-function objectOf(answer: unknown): GitObject | null {
-  const object = (answer as RefAnswer | null)?.object
-  return typeof object?.sha === 'string' && typeof object.type === 'string' ? { sha: object.sha, type: object.type } : null
-}
-
-/**
- * Resolves a ref to a commit: a sha as is, a tag (annotated tags followed to their commit), or a
+ * Resolves a ref to a commit: a sha as is, a tag (an annotated tag followed to its commit), or a
  * branch head.
  *
- * @param fetchText - The fetcher
- * @param repo - The repository, as `owner/name`
+ * @param listRemote - Lists the refs of a remote
+ * @param repository - The repository whose remote is asked
  * @param ref - The tag, branch or commit
  * @returns The commit sha
- * @throws {Error} When neither a tag nor a branch has the name
+ * @throws {Error} When neither a tag nor a branch has the name, or the host gives no address to clone from
  */
-export async function resolveRef(fetchText: FetchText, repo: string, ref: string): Promise<string> {
+export function resolveRef(listRemote: ListRemote, repository: RepositoryAddress, ref: string): string {
   if (isCommitSha(ref)) return ref
-  for (const kind of ['tags', 'heads']) {
-    const found = objectOf(await readRemoteJson(fetchText, apiUrl(repo, `git/ref/${kind}/${ref}`)))
-    if (found === null) continue
-    if (found.type !== 'tag') return found.sha
-    const tag = objectOf(await readRemoteJson(fetchText, apiUrl(repo, `git/tags/${found.sha}`)))
-    if (tag === null) throw createError(`${repo}: annotated tag ${ref} does not point at an object`)
-    return tag.sha
-  }
-  throw createError(`${repo}: ${ref} is neither a tag nor a branch`)
+  const remote = addressesOf(repository).clone()
+  if (remote === null) throw createError(`${repository.path}: the host gives no address to clone from`)
+  const tag = `refs/tags/${ref}`
+  const peeled = `${tag}^{}`
+  const head = `refs/heads/${ref}`
+  const listed = createMap<string, string>(
+    listRemote(remote, [tag, peeled, head])
+      .split(/\r?\n/)
+      .flatMap((line) => {
+        const [sha, name] = line.split('\t')
+        return sha === undefined || name === undefined ? [] : [[name, sha] as const]
+      })
+  )
+  const found = listed.get(peeled) ?? listed.get(tag) ?? listed.get(head)
+  if (found === undefined) throw createError(`${repository.path}: ${ref} is neither a tag nor a branch`)
+  return found
 }

@@ -31,7 +31,7 @@ testRule(rule, {
     {
       name: 'a status badge',
       path: README,
-      text: '<img src="https://img.shields.io/npm/v/x.png">\n![c](https://codecov.io/gh/x/badge.svg)\n',
+      text: '<img src="https://img.shields.io/npm/v/x.png">\n![c](https://badgen.net/npm/v/x.png)\n',
       options: OPTIONS,
     },
     { name: 'a reference that is not media', path: README, text: '![doc](./ARCHITECTURE.md) <a href="x.gif">\n', options: OPTIONS },

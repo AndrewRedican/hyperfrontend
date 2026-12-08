@@ -5,7 +5,7 @@ import { getDownloadsSnapshot } from '@/lib/downloads'
 import { DOWNLOADS_ROUTE } from '@/lib/downloads-route'
 import { getPageMetadata } from '@/lib/metadata'
 import { REVALIDATION_DAYS } from '@/lib/npm-downloads/model'
-import { REPO_URL } from '@/lib/site'
+import { directoryPage } from '@/lib/repository'
 import Link from 'next/link'
 
 export const metadata = getPageMetadata({
@@ -16,10 +16,10 @@ export const metadata = getPageMetadata({
 })
 
 /** Where the persisted history and the collector live, for readers who want to audit either. */
-const DATASET_URL = `${REPO_URL}/tree/main/apps/docs-site/data/npm-downloads`
+const DATASET_URL = directoryPage('apps/docs-site/data/npm-downloads')
 
 /** @see {@link DATASET_URL} */
-const COLLECTOR_URL = `${REPO_URL}/tree/main/apps/statistics/src/collector`
+const COLLECTOR_URL = directoryPage('apps/statistics/src/collector')
 
 /** The write-up this approach owes most of its pitfalls to. */
 const TANSTACK_ARTICLE_URL = 'https://tanstack.com/blog/npm-stats-the-right-way'

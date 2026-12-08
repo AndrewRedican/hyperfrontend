@@ -2,7 +2,10 @@ import type { Chain, Origin, Plan, PlanTask, TaskResult } from './model'
 import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { taskCommand } from './commands'
-import { chainState, CHECK_TEXT_LIMIT, clip, compactPlan, planCheckOutput } from './live'
+import { chainState, compactPlan, planCheckOutput } from './live'
+
+/** The most characters the compact plan's JSON may take on the sink the specs stand for. */
+const CHECK_TEXT_LIMIT = 65535
 
 /**
  * A task.
@@ -63,7 +66,7 @@ function wide(count: number): Plan {
 
 describe('compactPlan', () => {
   it('keeps the chains, tasks and needs and drops the reasons', () => {
-    expect(compactPlan(PLAN)).toEqual({
+    expect(compactPlan(PLAN, CHECK_TEXT_LIMIT)).toEqual({
       schema: 1,
       base: 'abcdef0123456789',
       head: '0123456789abcdef',
@@ -125,14 +128,16 @@ describe('compactPlan of a plan with inherited tasks', () => {
   }
 
   it('lists each run the inherited tasks come from once, without the end of any one task', () => {
-    expect(compactPlan(inheriting).origins).toEqual([
+    expect(compactPlan(inheriting, CHECK_TEXT_LIMIT).origins).toEqual([
       { run: 7, attempt: 1, sha: 'abcdef0123456789', url: null, tree: '0123456789abcdef', node: 'v24.18.0' },
       { run: 8, attempt: 1, sha: 'abcdef0123456789', url: null, tree: '0123456789abcdef', node: 'v24.18.0' },
     ])
   })
 
   it('names the run of an inherited task by its position, and gives a task that runs none', () => {
-    expect(compactPlan(inheriting).chains.flatMap((chain) => chain.tasks.map((item) => [item.target, item.from ?? null]))).toEqual([
+    expect(
+      compactPlan(inheriting, CHECK_TEXT_LIMIT).chains.flatMap((chain) => chain.tasks.map((item) => [item.target, item.from ?? null]))
+    ).toEqual([
       ['typecheck', 0],
       ['lint', 1],
       ['test', 0],
@@ -141,7 +146,7 @@ describe('compactPlan of a plan with inherited tasks', () => {
   })
 
   it('lists no origins for a plan no task of which inherits', () => {
-    expect('origins' in compactPlan(PLAN)).toBe(false)
+    expect('origins' in compactPlan(PLAN, CHECK_TEXT_LIMIT)).toBe(false)
   })
 })
 
@@ -179,46 +184,19 @@ describe('chainState', () => {
 
 describe('planCheckOutput', () => {
   it('titles the counts, summarises the plan and carries the compact plan', () => {
-    const output = planCheckOutput(PLAN)
-    expect({ title: output.title, summary: output.summary.split(/\r?\n/)[0], text: parse(output.text ?? '') }).toEqual({
+    const output = planCheckOutput(PLAN, CHECK_TEXT_LIMIT)
+    expect({ title: output.title, summary: output.body.split(/\r?\n/)[0], text: parse(output.text) }).toEqual({
       title: '1 chains, 2 tasks',
       summary: '## Pipeline plan',
-      text: compactPlan(PLAN),
+      text: compactPlan(PLAN, CHECK_TEXT_LIMIT),
     })
   })
 
-  it('keeps the summary and the text within the limit of a plan twice as wide as this workspace can plan', () => {
-    const output = planCheckOutput(wide(150))
-    expect([
-      new TextEncoder().encode(output.summary).length <= CHECK_TEXT_LIMIT,
-      (output.text ?? '').length <= CHECK_TEXT_LIMIT,
-      parse(output.text ?? '').truncated,
-    ]).toEqual([true, true, false])
-  })
-})
-
-describe('clip', () => {
-  it('leaves short text alone', () => {
-    expect(clip('short', 10)).toBe('short')
-  })
-
-  it('cuts long text to the limit and says so', () => {
-    const cut = clip('x'.repeat(200), 100)
-    expect({
-      bytes: new TextEncoder().encode(cut).length,
-      note: cut.endsWith('\n\n… truncated; the pipeline-plan artifact holds the whole plan.'),
-    }).toEqual({
-      bytes: 100,
-      note: true,
-    })
-  })
-
-  it('counts the limit in UTF-8 bytes and never splits a character', () => {
-    const cut = clip('a → b\n'.repeat(50), 100)
-    expect({ bytes: new TextEncoder().encode(cut).length <= 100, whole: !cut.includes('�'), clipped: cut.startsWith('a → b\n') }).toEqual({
-      bytes: true,
-      whole: true,
-      clipped: true,
+  it('keeps the text within the limit, needs and all, for a plan twice as wide as this workspace can plan', () => {
+    const output = planCheckOutput(wide(150), CHECK_TEXT_LIMIT)
+    expect({ fits: output.text.length <= CHECK_TEXT_LIMIT, truncated: parse(output.text).truncated }).toEqual({
+      fits: true,
+      truncated: false,
     })
   })
 })

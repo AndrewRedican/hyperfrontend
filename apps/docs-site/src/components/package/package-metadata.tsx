@@ -14,6 +14,8 @@ export interface PackageMetadataProps {
   licenseHref: string | null
   /** Route of the package's changelog page, or null for a package without one */
   changelogHref: string | null
+  /** Route of the package's size analysis, or null for a package without one */
+  sizeHref: string | null
   /** The package's tracked npm downloads, or null when none have been collected */
   downloads: number | null
 }
@@ -56,10 +58,11 @@ function isStableVersion(version: string): boolean {
  * @param props.facts - What the package states about itself
  * @param props.licenseHref - Where the package's README points its licence
  * @param props.changelogHref - Route of the package's changelog page
+ * @param props.sizeHref - Route of the package's size analysis
  * @param props.downloads - The package's tracked npm downloads
  * @returns The metadata strip, or nothing when the package states no fact at all.
  */
-export function PackageMetadata({ packageName, facts, licenseHref, changelogHref, downloads }: PackageMetadataProps) {
+export function PackageMetadata({ packageName, facts, licenseHref, changelogHref, sizeHref, downloads }: PackageMetadataProps) {
   const npmUrl = npmVersionUrl(facts, packageName)
   const hasLicense = facts.license !== ''
   const hasVersion = facts.version !== '' && !facts.isPrivate
@@ -102,6 +105,18 @@ export function PackageMetadata({ packageName, facts, licenseHref, changelogHref
             icon={<ChangelogMark />}
           >
             Changelog
+          </MetadataPill>
+        </li>
+      )}
+
+      {sizeHref !== null && (
+        <li>
+          <MetadataPill
+            href={sizeHref}
+            label={`${packageName} size: what npm ships and what a bundle pays, version by version`}
+            tone="neutral"
+          >
+            Size
           </MetadataPill>
         </li>
       )}

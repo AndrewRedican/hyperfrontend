@@ -96,7 +96,7 @@ Thank you to all our sponsors and backers! 🙏
 
 <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
 
-[![All Contributors](https://img.shields.io/github/all-contributors/AndrewRedican/hyperfrontend?color=ee8449&style=flat-square)](#contributors)
+[![All Contributors](https://stats.hyperfrontend.dev/v1/repository/badges/contributors.svg)](#contributors)
 
 <!-- ALL-CONTRIBUTORS-BADGE:END -->
 

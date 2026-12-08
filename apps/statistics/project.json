@@ -1,6 +1,6 @@
 {
   "name": "service-statistics",
-  "description": "Serves the npm download history of the published packages, collected from npm on a schedule.",
+  "description": "Serves the npm download history and the badges of the published packages, collected from npm and the repository's host on schedules.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "service",
   "tags": ["type:app", "scope:internal"],
@@ -16,7 +16,7 @@
     "deploy": {
       "provider": "railway",
       "service": "statistics",
-      "origin": "https://hyperfrontend-statistics-production.up.railway.app",
+      "origin": "https://stats.hyperfrontend.dev",
       "boundary": "cross-site",
       "kind": "service"
     }
@@ -49,6 +49,37 @@
       "command": "node --import ./libs/workspace/src/hooks/index.ts \"{projectRoot}/src/main.ts\""
     },
     "typecheck": {},
-    "test": {}
+    "test": {},
+    "e2e": {
+      "executor": "@hyperfrontend/workspace:test",
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "projects": "lib-workspace",
+          "input": "serviceExecutor"
+        },
+        {
+          "projects": "lib-workspace",
+          "input": "testExecutor"
+        },
+        {
+          "projects": "lib-workspace",
+          "input": "engine"
+        },
+        {
+          "projects": "lib-builder",
+          "input": "toolchain"
+        },
+        {
+          "projects": "lib-builder",
+          "input": "toolchainManifest"
+        }
+      ],
+      "options": {
+        "testConfig": "{projectRoot}/e2e/test.config.ts",
+        "coverageDirectory": "coverage/{projectRoot}/e2e"
+      }
+    }
   }
 }

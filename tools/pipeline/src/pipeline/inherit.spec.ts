@@ -152,6 +152,8 @@ describe('blocksInheritance', () => {
     expect(
       [
         'tools/pipeline/bin/pipeline.ts',
+        'tools/pipeline/bin/pipeline-options.ts',
+        'tools/pipeline/src/host/github/actions.ts',
         'tools/pipeline/scripts/probe-node-floor.mjs',
         'tools/pipeline/src/pipeline/report.ts',
         'tools/pipeline/src/pipeline/deep/module.ts',
@@ -179,6 +181,7 @@ describe('blocksInheritance', () => {
       [
         'tools/pipeline/src/pipeline/report.spec.ts',
         'tools/pipeline/src/pipeline/__test-utils__/workspace.ts',
+        'tools/pipeline/src/host/github/actions.spec.ts',
         'libs/workspace/src/bin/hf.spec.ts',
         'tools/pipeline/bin/types-extract.ts',
         'tools/pipeline/scripts/audit.mjs',

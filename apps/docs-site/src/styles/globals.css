@@ -4649,3 +4649,53 @@
     }
   }
 }
+
+/* The size treemap's roles: the validated categorical slots of the data-visualisation palette, each stepped for its surface. */
+.size-role-own {
+  --size-role: #257de0;
+}
+.size-role-shared {
+  --size-role: #f47230;
+}
+.size-role-workspace {
+  --size-role: #00b894;
+}
+.size-role-npm {
+  --size-role: #f2a600;
+}
+.size-role-types {
+  --size-role: #ee7fac;
+}
+.size-role-docs {
+  --size-role: #008a17;
+}
+.size-role-binary {
+  --size-role: #6a4ce2;
+}
+.size-role-other {
+  --size-role: #8f8f8f;
+}
+.dark .size-role-own {
+  --size-role: #338ced;
+}
+.dark .size-role-shared {
+  --size-role: #e76624;
+}
+.dark .size-role-workspace {
+  --size-role: #00a888;
+}
+.dark .size-role-npm {
+  --size-role: #d28e05;
+}
+.dark .size-role-types {
+  --size-role: #e24d8b;
+}
+.dark .size-role-docs {
+  --size-role: #0aac23;
+}
+.dark .size-role-binary {
+  --size-role: #9887ef;
+}
+.dark .size-role-other {
+  --size-role: #6f6f6f;
+}

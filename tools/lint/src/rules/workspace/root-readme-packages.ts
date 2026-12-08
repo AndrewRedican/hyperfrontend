@@ -8,6 +8,7 @@
 
 import type { MarkdownNode, RuleContext } from '@hyperfrontend/linter'
 import { basename, dirname, posix } from 'node:path'
+import { addressesOf, repositoryOfPage } from '@hyperfrontend/forge/hosts'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { defineRule } from '@hyperfrontend/linter'
@@ -23,8 +24,8 @@ interface Options {
 /** The sections looked for when the options name none. */
 const DEFAULT_SECTIONS = ['Main Packages', 'Internal Packages']
 
-/** The marker a repository link carries before the path. */
-const BLOB_MAIN = '/blob/main/'
+/** The target of a Markdown link, written out to its closing parenthesis. */
+const LINK_TARGET = /\]\(([^)\s]+)\)/g
 
 /**
  * The content under each level-two heading.
@@ -48,7 +49,8 @@ function sectionsOf(lines: readonly string[]): Map<string, string> {
 }
 
 /**
- * The library paths a section links to the repository.
+ * The library paths a section links to the repository, by any link a known host reads as a file
+ * or a directory of a repository.
  *
  * @param content - The section's content
  * @returns The paths under `libs/` or `plugins/`
@@ -57,13 +59,11 @@ function mentionedPaths(content: string): string[] {
   const paths: string[] = []
   for (const line of content.split(/\r?\n/)) {
     if (line.startsWith('|--') || line.startsWith('| --') || line.includes('Package') || line.includes('Description')) continue
-    const at = line.indexOf(BLOB_MAIN)
-    if (at === -1) continue
-    const after = line.slice(at + BLOB_MAIN.length)
-    const end = after.indexOf(')')
-    if (end === -1) continue
-    const path = after.slice(0, end)
-    if (path.startsWith(`libs${posix.sep}`) || path.startsWith(`plugins${posix.sep}`)) paths.push(path)
+    for (const [, target] of line.matchAll(LINK_TARGET)) {
+      const repository = repositoryOfPage(target as string)
+      const path = repository === null ? undefined : addressesOf(repository).read(target as string)?.path
+      if (path?.startsWith(`libs${posix.sep}`) === true || path?.startsWith(`plugins${posix.sep}`) === true) paths.push(path)
+    }
   }
   return paths
 }

@@ -1,4 +1,4 @@
-import { defineRailway, github, project, service, volume } from 'railway/iac'
+import { defineRailway, github, preserve, project, service, volume } from 'railway/iac'
 
 export default defineRailway(() => {
   // why: the pipeline's provision task applies this file to production before any deploy of a main run (tools/pipeline/scripts/railway-provision.mjs); a destructive change is left to an apply by hand
@@ -169,6 +169,8 @@ export default defineRailway(() => {
     replicas: { 'europe-west4-drams3a': 1 },
   })
 
+  // why: the download history, the facts and the size reports are one SQLite file and a directory of blobs that must outlive every deploy, and a built service refuses to boot beside files its build did not write, so both live on a volume of their own
+  const statisticsData = volume('statistics-data')
   const statistics = service('statistics', {
     source: hyperfrontend,
     build: {
@@ -179,11 +181,20 @@ export default defineRailway(() => {
     },
     // why: a built service is started by node itself, so the platform's terminate signal reaches the process and it drains before it exits
     start: 'node dist/apps/statistics/main.cjs',
-    // why: the liveness probe answers from the first moment, while the first collection from npm takes a minute or two; a probe of readiness would hold every deploy for that long and fail one whenever npm is slow
-    healthcheck: '/healthz',
-    env: { STATISTICS_ALLOWED_ORIGINS: 'https://www.hyperfrontend.dev' },
+    // why: the readiness probe asks the store, so a deploy is not taken until the file on the volume is open and read, which takes a moment and waits on nothing outside
+    healthcheck: '/readyz',
+    env: {
+      STATISTICS_DATA_DIR: '/data',
+      STATISTICS_ALLOWED_ORIGINS: 'https://www.hyperfrontend.dev',
+      // why: the edge hands the service an X-Forwarded-For of exactly the client and the edge's own address, so reads are counted by the client only two hops back
+      STATISTICS_TRUSTED_PROXY_HOPS: '2',
+      // why: the token is set in the dashboard and never written here, and a variable this file does not name would be planned for removal, which the provision step refuses
+      STATISTICS_REPOSITORY_TOKEN: preserve(),
+    },
+    volumeMounts: { '/data': statisticsData },
     // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
     deploy: { drainingSeconds: 20, limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
+    // why: a volume belongs to one deployment at a time, so a second replica is never added
     replicas: { 'europe-west4-drams3a': 1 },
   })
   // why: the run state is one SQLite file that must outlive every deploy, and a built service refuses to boot beside files its build did not write, so the file lives on a volume of its own
@@ -249,6 +260,7 @@ export default defineRailway(() => {
       koiSvelte,
       koiReact,
       koiVanilla,
+      statisticsData,
       statistics,
       runStateData,
       runState,

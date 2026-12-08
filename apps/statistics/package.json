@@ -1,10 +1,11 @@
 {
   "name": "@hyperfrontend/statistics",
   "version": "0.0.0",
-  "description": "Serves the npm download history of the published packages, collected from npm on a schedule.",
+  "description": "Serves the npm download history and the badges of the published packages, collected from npm and the repository's host on schedules.",
   "type": "module",
   "private": true,
   "dependencies": {
+    "@hyperfrontend/forge": "0.2.0",
     "@hyperfrontend/immutable-api-utils": "1.0.6",
     "@hyperfrontend/json-utils": "1.1.5",
     "@hyperfrontend/logging": "1.0.4",

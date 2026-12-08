@@ -349,7 +349,6 @@ Do not add branches that cannot be reached, and avoid defensive branching that a
 - [ ] `tsconfig.base.json` → path alias per export, grouped by package
 - [ ] `README.md` → title, badges block, description, all required sections in order
 - [ ] Root `README.md` → library listed in **Main Packages** or **Internal Packages**
-- [ ] CI workflow file added
 - [ ] E2E project created alongside the library
 - [ ] `index.ts` barrel only at declared export paths
 

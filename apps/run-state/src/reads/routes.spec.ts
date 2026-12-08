@@ -60,7 +60,7 @@ describe('the reads', () => {
       ['R6', '/v1/acme-app/runs/ci/1/attempts/1/legs', 'no-store'],
       ['R7', '/v1/acme-app/runs/ci/1/attempts/1/legs/windows/results', 'public, max-age=300'],
       ['R8', '/v1/acme-app/status?project=lib-server', 'public, max-age=60'],
-      ['R9', '/v1/acme-app/badge.svg?project=lib-server', 'public, max-age=300'],
+      ['R9', '/v1/acme-app/badge.svg?project=lib-server', 'public, max-age=300, stale-while-revalidate=600, stale-if-error=604800'],
       ['R10', '/v1/acme-app/graph', 'public, max-age=60'],
     ])('%s says how long it may be kept, and answers 304 to a reader that holds it', async (_name, path, cache) => {
       const first = await service.send('GET', path)

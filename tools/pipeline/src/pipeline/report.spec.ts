@@ -2,17 +2,7 @@ import type { Chain, Plan, PlanTask, RunResults, TaskResult } from './model'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { taskCommand } from './commands'
 import { planReason } from './model'
-import {
-  chainTable,
-  describePlanReason,
-  errorAnnotation,
-  failureLines,
-  planSummary,
-  runSummary,
-  taskResult,
-  timelineLines,
-  totalsLine,
-} from './report'
+import { chainTable, describePlanReason, failureLines, planSummary, runSummary, taskResult, timelineLines, totalsLine } from './report'
 
 /**
  * A task.
@@ -247,16 +237,6 @@ describe('runSummary', () => {
     const run = { ...RUN, tasks: RUN.tasks.map((task, index) => (index === 0 ? { ...task, excerpt: 'error TS2322' } : task)) }
     const lines = runSummary(run, PLAN)
     expect(lines.indexOf('### Failures') < lines.indexOf('```mermaid') && lines.includes('error TS2322')).toBe(true)
-  })
-})
-
-describe('errorAnnotation', () => {
-  it('carries the excerpt on one line, escaping what a workflow command reads', () => {
-    expect(errorAnnotation('lib-a:test', '100% broke,\r\nhere')).toBe('::error title=lib-a%3Atest failed::100%25 broke,%0D%0Ahere')
-  })
-
-  it('escapes the commas of the title', () => {
-    expect(errorAnnotation('a,b', 'x')).toBe('::error title=a%2Cb failed::x')
   })
 })
 

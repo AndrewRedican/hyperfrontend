@@ -53,6 +53,7 @@ export const SETTINGS: RunStateSettings = {
           tenant: TENANT,
           runPagePrefix: RUN_PAGES,
           phases: ['plan', 'release'],
+          coverageLeg: 'linux',
           grants: [
             {
               name: 'main',
@@ -79,6 +80,7 @@ export const SETTINGS: RunStateSettings = {
           tenant: 'acme-private',
           runPagePrefix: RUN_PAGES,
           phases: [],
+          coverageLeg: 'linux',
           grants: [
             {
               name: 'main',
@@ -108,6 +110,7 @@ export const SETTINGS: RunStateSettings = {
           tenant: TENANT,
           runPagePrefix: RUN_PAGES,
           phases: ['plan'],
+          coverageLeg: 'linux',
           grants: [
             {
               name: 'main',

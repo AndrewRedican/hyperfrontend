@@ -8,7 +8,7 @@ import type { TypesExtractConfig } from './src/types-extract/config'
 const config: TypesExtractConfig = {
   lockFile: 'tools/pipeline/types-extract.lock.json',
   sources: {
-    nx: { repo: 'nrwl/nx', ref: '23.3.0', include: ['packages/nx/src/'] },
+    nx: { remote: 'https://github.com/nrwl/nx', ref: '23.3.0', include: ['packages/nx/src/'] },
   },
   requests: [
     {

@@ -5,18 +5,19 @@
  * @module types-extract
  */
 
-import type { TypesExtractConfig } from './config'
+import type { SourceConfig, TypesExtractConfig } from './config'
 import type { Provenance } from './emit'
 import type { FetchText } from './fetch'
 import type { LockedSource, LockFile } from './lock'
 import type { ResolutionContext } from './resolve-name'
+import type { ListRemote } from './resolve-ref'
 import type { SourceFiles } from './sources'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { entries, keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { promiseAll } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { compareGenerated } from './check'
-import { validateConfig } from './config'
+import { sourceRepository, validateConfig } from './config'
 import { emit } from './emit'
 import { readRemoteFile } from './fetch'
 import { parseLock, serializeLock, staleSources } from './lock'
@@ -28,6 +29,7 @@ import { walk } from './walk'
 export type { BoundaryConfig, HeaderConfig, RequestConfig, SourceConfig, TypesExtractConfig } from './config'
 export type { FetchText } from './fetch'
 export type { LockedSource, LockFile } from './lock'
+export type { ListRemote } from './resolve-ref'
 export { compareGenerated } from './check'
 export { validateConfig } from './config'
 export { createFetch } from './fetch'
@@ -42,6 +44,8 @@ export interface ExtractIo {
   readonly writeFile: (path: string, text: string) => void
   /** Fetches a URL. */
   readonly fetchText: FetchText
+  /** Lists the refs of a remote. */
+  readonly listRemote: ListRemote
   /** Reports progress, one line at a time. */
   readonly log: (line: string) => void
 }
@@ -68,8 +72,12 @@ export async function extract(config: TypesExtractConfig, lock: LockFile, io: Ex
   }
   const read = async (prefixed: string): Promise<string | null> => {
     const name = prefixed.slice(0, prefixed.indexOf('/'))
-    const source = locked(name)
-    return readRemoteFile(io.fetchText, source.repo, source.sha, prefixed.slice(name.length + 1))
+    return readRemoteFile(
+      io.fetchText,
+      sourceRepository(config.sources[name] as SourceConfig),
+      locked(name).sha,
+      prefixed.slice(name.length + 1)
+    )
   }
   const licenses = createMap<string, string>()
   for (const [name, source] of entries(config.sources)) {
@@ -126,9 +134,10 @@ export async function runTypesExtract(config: TypesExtractConfig, mode: ExtractM
   const sources: Record<string, LockedSource> = { ...lock?.sources }
   for (const name of stale) {
     const source = config.sources[name] as TypesExtractConfig['sources'][string]
-    const sha = await resolveRef(io.fetchText, source.repo, source.ref)
-    io.log(`${name}: ${source.repo}@${source.ref} is ${sha}`)
-    sources[name] = { repo: source.repo, ref: source.ref, sha }
+    const repository = sourceRepository(source)
+    const sha = resolveRef(io.listRemote, repository, source.ref)
+    io.log(`${name}: ${repository.path}@${source.ref} is ${sha}`)
+    sources[name] = { repo: repository.path, ref: source.ref, sha }
   }
   const resolved: LockFile = { sources }
   const generated = await extract(config, resolved, io)

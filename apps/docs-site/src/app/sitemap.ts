@@ -6,6 +6,7 @@ import { DOWNLOADS_ROUTE } from '@/lib/downloads-route'
 import { getGuideIndex } from '@/lib/guides'
 import { docsNavigation, mainNavLinks } from '@/lib/navigation'
 import { SITE_URL } from '@/lib/site'
+import { getSizeRoutes } from '@/lib/size/slugs'
 import { createDate } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
@@ -50,6 +51,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     DOWNLOADS_ROUTE,
     // why: the changelog pages are reached from their package's metadata strip rather than from the navigation, one per published package
     ...getChangelogRoutes(),
+    // why: the size pages are reached from their package's metadata strip and its size badge, one per published package
+    ...getSizeRoutes(),
     '/docs/libraries/network-protocol/channel',
     '/docs/libraries/network-protocol/data',
     '/docs/libraries/network-protocol/packet',

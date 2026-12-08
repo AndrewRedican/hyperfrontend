@@ -1,4 +1,5 @@
 import { TrackedLink } from '@/components/analytics/tracked-link'
+import { ADDRESSES } from '@/lib/repository'
 
 export function Hero() {
   return (
@@ -17,12 +18,7 @@ export function Hero() {
             <TrackedLink href="/docs" event={{ kind: 'docs-cta', cta: 'hero-get-started' }} className="btn-primary">
               Get started
             </TrackedLink>
-            <TrackedLink
-              href="https://github.com/AndrewRedican/hyperfrontend"
-              event={{ kind: 'repo', location: 'hero' }}
-              external
-              className="btn-secondary"
-            >
+            <TrackedLink href={ADDRESSES.repository.base} event={{ kind: 'repo', location: 'hero' }} external className="btn-secondary">
               View on GitHub
             </TrackedLink>
           </div>

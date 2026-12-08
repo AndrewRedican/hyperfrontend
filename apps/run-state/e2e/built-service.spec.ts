@@ -60,6 +60,9 @@ const REF: AttemptRef = { host: 'ci', run: '1', attempt: 1 }
 /** The project of the plan whose every task the run passes. */
 const PROJECT = '@acme/forge'
 
+/** What the project's test task measured on Linux. */
+const COVERAGE = { lines: { covered: 983, total: 1000 }, branches: { covered: 40, total: 50 }, functions: { covered: 12, total: 12 } }
+
 /** The members of a sample document that hold a time. */
 const TIMES = ['startedAt', 'endedAt', 'generatedAt']
 
@@ -141,7 +144,7 @@ async function writeMainRun(client: RunStateClient): Promise<readonly Undelivere
   await write.tasks(
     REF,
     'linux',
-    ids.map((id) => moved(endedTask(id)))
+    ids.map((id) => moved(id === 'forge:test' ? { ...endedTask(id), coverage: COVERAGE } : endedTask(id)))
   )
   await write.tasks(REF, 'windows', [moved(endedTask('forge:test'))])
   await write.leg(REF, moved(endedLeg('linux')))
@@ -253,17 +256,30 @@ describe('the built run-state service, sealed with a stand-in issuer', () => {
       expect((await reader.project(PROJECT)).status).toBe('passing')
     })
 
-    it('draws the project badge as passing', async () => {
+    it("draws the project badge as passing, on shields' bright green", async () => {
       const response = await fetch(badgeAddress(first.origin, TENANT, PROJECT))
+      const image = await response.text()
       expect({
         status: response.status,
         type: response.headers.get('content-type'),
-        passing: (await response.text()).includes('build: passing'),
+        passing: image.includes('build: passing'),
+        ground: image.includes('fill="#4b0"'),
       }).toEqual({
         status: 200,
         type: expect.stringContaining('image/svg+xml'),
         passing: true,
+        ground: true,
       })
+    })
+
+    it("reads the project's coverage from its test task on the coverage leg", async () => {
+      expect((await reader.project(PROJECT)).coverage).toEqual(expect.objectContaining({ leg: 'linux', totals: COVERAGE, ref: REF }))
+    })
+
+    it("draws the project's coverage badge", async () => {
+      expect(await (await fetch(badgeAddress(first.origin, TENANT, PROJECT, { kind: 'coverage' }))).text()).toEqual(
+        expect.stringContaining('<title>coverage: 98.3%</title>')
+      )
     })
 
     it('refuses a write whose token a key outside the served set signed', async () => {
@@ -297,16 +313,23 @@ describe('the built run-state service, sealed with a stand-in issuer', () => {
 
   describe('started again on the same data directory', () => {
     let reread: AttemptState | null
+    let coverage: string
 
     before(async () => {
       again = startService(built.directory, { RUN_STATE_DATA_DIR: data, RUN_STATE_ALLOWED_ORIGINS: SITE })
-      reread = await clientOf((await started(again)).origin, null).attempt(REF)
+      const origin = (await started(again)).origin
+      reread = await clientOf(origin, null).attempt(REF)
+      coverage = await (await fetch(badgeAddress(origin, TENANT, PROJECT, { kind: 'coverage', theme: 'dark' }))).text()
       await sendSignal(again.child, 'SIGTERM')
       await ended(again)
     })
 
     it('reads the attempt as it held it before it stopped', () => {
       expect(reread).toEqual(held)
+    })
+
+    it('draws the coverage it held, the project named again at boot', () => {
+      expect(coverage).toEqual(expect.stringContaining('<title>coverage: 98.3%</title>'))
     })
   })
 })

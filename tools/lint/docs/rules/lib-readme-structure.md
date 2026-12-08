@@ -14,18 +14,20 @@ This rule validates that README.md files in publishable libraries follow the sta
 
 Must include the following badges in a centered paragraph block:
 
-| Badge          | Pattern                        |
-| -------------- | ------------------------------ |
-| Build          | GitHub Actions workflow status |
-| Coverage       | Codecov badge                  |
-| npm version    | npm version badge              |
-| Bundle size    | Bundlephobia badge             |
-| Contributors   | All-contributors badge         |
-| License        | MIT license badge              |
-| npm downloads  | npm downloads badge            |
-| GitHub stars   | GitHub stars badge             |
-| Node version   | Node.js version badge          |
-| Tree-shakeable | Tree-shakeable indicator       |
+| Badge          | Image                                                                            |
+| -------------- | -------------------------------------------------------------------------------- |
+| Build          | `https://runs.hyperfrontend.dev/v1/hyperfrontend/badge.svg?project=<project>`    |
+| Coverage       | `https://runs.hyperfrontend.dev/v1/hyperfrontend/coverage.svg?project=<project>` |
+| npm version    | `https://stats.hyperfrontend.dev/v1/badges/<package>/version.svg`                |
+| Size           | `https://stats.hyperfrontend.dev/v1/badges/<package>/size.svg`                   |
+| Contributors   | `https://stats.hyperfrontend.dev/v1/repository/badges/contributors.svg`          |
+| License        | `https://stats.hyperfrontend.dev/v1/badges/<package>/license.svg`                |
+| npm downloads  | `https://stats.hyperfrontend.dev/v1/badges/<package>/downloads.svg`              |
+| GitHub stars   | `https://stats.hyperfrontend.dev/v1/repository/badges/stars.svg`                 |
+| Node version   | `https://stats.hyperfrontend.dev/v1/badges/<package>/node.svg`                   |
+| Tree-shakeable | `https://stats.hyperfrontend.dev/v1/badges/<package>/tree-shaking.svg`           |
+
+The badges are the ones `tools/package/src/readme/badges.ts` describes, which the generator writes. A build or coverage badge must name the README's own project, and a package badge the README's own package, so a block copied from another README, or a rename that missed a badge, is reported: `The npm version badge names @hyperfrontend/other; this README's package is @hyperfrontend/utils`.
 
 ### Short Description
 
@@ -197,34 +199,36 @@ sentence as its label, and the detail hanging off it is nested.
 # @hyperfrontend/utils
 
 <p align="center">
-  <a href="...">
-    <img src="https://img.shields.io/github/actions/workflow/status/..." alt="Build">
+  <a href="https://www.hyperfrontend.dev/docs/contributing/pipeline/">
+    <img src="https://runs.hyperfrontend.dev/v1/hyperfrontend/badge.svg?project=lib-utils" alt="Build">
   </a>
-  <a href="https://codecov.io/gh/...">
-    <img src="https://codecov.io/gh/.../badge.svg" alt="Coverage">
+  <a href="https://www.hyperfrontend.dev/docs/contributing/pipeline/">
+    <img src="https://runs.hyperfrontend.dev/v1/hyperfrontend/coverage.svg?project=lib-utils" alt="Coverage">
   </a>
   <a href="https://www.npmjs.com/package/@hyperfrontend/utils">
-    <img src="https://img.shields.io/npm/v/@hyperfrontend/utils" alt="npm version">
+    <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/utils/version.svg" alt="npm version">
   </a>
-  <a href="https://bundlephobia.com/package/@hyperfrontend/utils">
-    <img src="https://img.shields.io/bundlephobia/min/%40hyperfrontend%2Futils" alt="npm bundle size">
+  <a href="https://www.hyperfrontend.dev/docs/sizes/utils/">
+    <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/utils/size.svg" alt="Size">
   </a>
 </p>
 <p align="center">
   <a href="#contributors">
-    <img src="https://img.shields.io/github/all-contributors/..." alt="All Contributors">
+    <img src="https://stats.hyperfrontend.dev/v1/repository/badges/contributors.svg" alt="All Contributors">
   </a>
   <a href="LICENSE">
-    <img src="https://img.shields.io/badge/license-MIT-blue" alt="License">
+    <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/utils/license.svg" alt="License">
   </a>
   <a href="https://www.npmjs.com/package/@hyperfrontend/utils">
-    <img src="https://img.shields.io/npm/dm/@hyperfrontend/utils" alt="npm downloads">
+    <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/utils/downloads.svg" alt="npm downloads">
   </a>
   <a href="https://github.com/...">
-    <img src="https://img.shields.io/github/stars/..." alt="GitHub stars">
+    <img src="https://stats.hyperfrontend.dev/v1/repository/badges/stars.svg" alt="GitHub stars">
   </a>
-  <img src="https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen" alt="Node Version">
-  <img src="https://img.shields.io/badge/tree%20shakeable-%E2%9C%93-success" alt="Tree Shakeable">
+  <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/utils/node.svg" alt="Node Version">
+  <a href="https://www.hyperfrontend.dev/docs/sizes/utils/#exports">
+    <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/utils/tree-shaking.svg" alt="Tree Shakeable">
+  </a>
 </p>
 
 Utility functions for common operations.

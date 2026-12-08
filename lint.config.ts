@@ -1,3 +1,4 @@
+import { HOST_LAYOUT } from '@hyperfrontend/pipeline/host'
 import baseConfig from './lint.base.config.ts'
 
 /**
@@ -143,6 +144,19 @@ export default [
     },
   },
   {
+    // why: the award DevHunt grants and serves, and the logo the all-contributors bot writes into its list, are the root README's only images from elsewhere; the docs site's list of badge hosts is held to the services here
+    files: ['README.md', 'FUNDING.md'],
+    rules: {
+      'workspace/readme-badge-origins': [
+        'error',
+        {
+          exceptions: ['https://devhunt.org/badge/', 'https://raw.githubusercontent.com/all-contributors/all-contributors-cli/'],
+          badgeHostsFile: 'apps/docs-site/src/lib/content.ts',
+        },
+      ],
+    },
+  },
+  {
     files: ['README.md'],
     rules: {
       // why: the root readme is a landing page that lists every package under one heading, flagship first, rather than sorting them into main and internal
@@ -150,14 +164,10 @@ export default [
     },
   },
   {
-    files: ['.github/workflows/ci-main.yml'],
+    files: [HOST_LAYOUT.mainDefinition],
     rules: {
-      'workspace/lib-ci-workflows': 'error',
-      // why: npm auth writes the token the publishes use, and the Codecov uploads report the coverage main lands; a pull request does neither
-      'workspace/main-steps-on-pr': [
-        'error',
-        { mainOnly: ['npm auth', 'Upload overall coverage to Codecov', 'Upload library coverage to Codecov'] },
-      ],
+      // why: npm auth writes the token the publishes use, which a pull request never does
+      'workspace/main-steps-on-pr': ['error', { mainOnly: ['npm auth'] }],
     },
   },
   {

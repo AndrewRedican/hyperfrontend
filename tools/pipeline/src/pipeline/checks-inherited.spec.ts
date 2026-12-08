@@ -1,7 +1,8 @@
-import type { CheckApi } from './checks'
+import type { FakeCheckApi as CheckApi } from './__test-utils__/sink'
 import type { Chain, Origin, PlanTask, TaskResult } from './model'
 import { createDeferred, describe, expect, flushPromises, it } from '@hyperfrontend/testing'
-import { CheckRefusal, chainChecks } from './checks'
+import { refusal, sinkOf } from './__test-utils__/sink'
+import { chainChecks } from './checks'
 import { inheritedResults } from './report'
 
 /** Where the inherited tasks of the fixture ran. */
@@ -93,7 +94,7 @@ describe('chainChecks onInherited', () => {
   it('creates the check run of a chain inherited whole already completed, titled by how many tasks it inherits and from which run', async () => {
     const { api, sent, settle } = publishing()
     const done = chainChecks(
-      api,
+      sinkOf(api),
       'abc',
       () => undefined,
       () => undefined,
@@ -113,7 +114,7 @@ describe('chainChecks onInherited', () => {
       summaries.push(output.summary)
     }
     await chainChecks(
-      { ...api, publish },
+      sinkOf({ ...api, publish }),
       'abc',
       () => undefined,
       () => undefined,
@@ -129,7 +130,7 @@ describe('chainChecks onInherited', () => {
     const seen: unknown[] = []
     const { api, settle } = publishing()
     const hooks = chainChecks(
-      api,
+      sinkOf(api),
       'abc',
       () => undefined,
       (records) => seen.push(records),
@@ -146,7 +147,7 @@ describe('chainChecks onInherited', () => {
   it('sends the check runs of several chains one at a time', async () => {
     const { api, sent, settle } = publishing()
     const hooks = chainChecks(
-      api,
+      sinkOf(api),
       'abc',
       () => undefined,
       () => undefined,
@@ -168,7 +169,7 @@ describe('chainChecks onInherited', () => {
     const { api, settle } = publishing()
     const wait = async (ms: number): Promise<void> => void waits.push(ms)
     const hooks = chainChecks(
-      api,
+      sinkOf(api),
       'abc',
       () => undefined,
       () => undefined,
@@ -187,7 +188,7 @@ describe('chainChecks onInherited', () => {
     const notices: string[] = []
     const { api, sent, settle } = publishing()
     const hooks = chainChecks(
-      api,
+      sinkOf(api),
       'abc',
       (message) => notices.push(message),
       () => undefined,
@@ -196,7 +197,7 @@ describe('chainChecks onInherited', () => {
     )
     const all = ['lib-a', 'lib-b'].map((project) => hooks.onInherited(chainOf(project), resultsOf(chainOf(project))))
     await flushPromises()
-    await settle(new CheckRefusal('POST', 'check-runs', 403))
+    await settle(refusal('POST check-runs answered 403'))
     await all[1]
     expect({ notices, sent: sent.map(([name]) => name) }).toEqual({
       notices: ['check runs are off for this run: POST check-runs answered 403'],
@@ -208,7 +209,7 @@ describe('chainChecks onInherited', () => {
     const notices: string[] = []
     const { api, sent, settle } = publishing()
     const hooks = chainChecks(
-      api,
+      sinkOf(api),
       'abc',
       (message) => notices.push(message),
       () => undefined,

@@ -2,12 +2,14 @@
  * The commands a plan task runs: a target of a project through the workspace's own command line,
  * which runs that one task and none of the tasks it needs (the plan lists those as tasks of their
  * own), and the pipeline's own tasks: the floor probe and the consumer smoke through the Node.js
- * release they are meant for, the Railway provision of the workspace and the Railway deploy of a demo or a service.
+ * release they are meant for, the size analysis of a library's package, the Railway provision of the workspace and the Railway
+ * deploy of a demo or a service.
  *
  * @module pipeline/commands
  */
 
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { HOST_LAYOUT } from '../host/layout'
 
 /** The targets the pipeline runs itself rather than as a target of a project. */
 export const PipelineTarget = freeze({
@@ -17,6 +19,8 @@ export const PipelineTarget = freeze({
   SmokeFloor: 'smoke-floor',
   /** Drives the packed package from a consumer on the newest release of the floor's major. */
   SmokeMajor: 'smoke-major',
+  /** Measures a library's package: the tarball npm holds on a main run, the packed build on a pull request. */
+  Size: 'size',
   /** Applies the Railway configuration the workspace declares to the production environment. */
   Provision: 'provision',
   /** Deploys the commit to the Railway service a demo or a service declares. */
@@ -41,6 +45,9 @@ export const PROBE_SCRIPT = 'tools/pipeline/scripts/probe-node-floor.mjs'
 /** The consumer smoke an e2e project may ship, relative to the project root. */
 export const SMOKE_SCRIPT = 'scripts/consumer-smoke.mjs'
 
+/** The size task, workspace-relative. */
+export const SIZE_SCRIPT = 'tools/pipeline/bin/size.ts'
+
 /** The Railway deploy, workspace-relative. */
 export const DEPLOY_SCRIPT = 'tools/pipeline/scripts/railway-deploy.mjs'
 
@@ -51,7 +58,7 @@ export const PROVISION_SCRIPT = 'tools/pipeline/scripts/railway-provision.mjs'
 export const RAILWAY_CONFIG = '.railway/railway.ts'
 
 /** The files that define the environment jobs, whose own steps run outside any task, workspace-relative; one ending in a slash is a directory. */
-export const ENVIRONMENT_JOB_FILES = freeze(['.github/workflows/ci-pr.yml', '.github/workflows/ci-main.yml', '.github/actions/'] as const)
+export const ENVIRONMENT_JOB_FILES: readonly string[] = HOST_LAYOUT.definitionFiles.everyLeg
 
 /** The position of each target inside a chain, prerequisites first. */
 const TARGET_RANK: Readonly<Record<string, number>> = freeze({
@@ -65,8 +72,9 @@ const TARGET_RANK: Readonly<Record<string, number>> = freeze({
   [PipelineTarget.SmokeFloor]: 7,
   [PipelineTarget.SmokeMajor]: 8,
   publish: 9,
-  [PipelineTarget.Provision]: 10,
-  [PipelineTarget.Deploy]: 11,
+  [PipelineTarget.Size]: 10,
+  [PipelineTarget.Provision]: 11,
+  [PipelineTarget.Deploy]: 12,
 })
 
 /**
@@ -123,5 +131,5 @@ export function majorOf(floor: string): string {
  * @returns Lower for a prerequisite; targets the pipeline does not order come last
  */
 export function targetRank(target: string): number {
-  return TARGET_RANK[target] ?? 12
+  return TARGET_RANK[target] ?? 13
 }

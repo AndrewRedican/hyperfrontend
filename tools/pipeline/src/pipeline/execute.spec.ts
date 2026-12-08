@@ -272,6 +272,16 @@ describe('logPathOf', () => {
 })
 
 describe('executeTask', () => {
+  it("leaves the withheld names out of the task's environment, those set on top included", async () => {
+    await executeTask(nodeTask('process.stdout.write(String(process.env.HF_KEEP) + " " + String(process.env.HF_SECRET))'), {
+      root: directory.path,
+      logDirectory: 'logs',
+      env: { HF_KEEP: 'kept', HF_SECRET: 'held' },
+      withhold: ['HF_SECRET'],
+    })
+    expect(readFileSync(join(directory.path, 'logs/lib-a__build.log'), 'utf8')).toBe('kept undefined')
+  })
+
   it('writes the log and reports success', async () => {
     const outcome = await executeTask(nodeTask('process.stdout.write("built")'), { root: directory.path, logDirectory: 'logs' })
     expect({ outcome, log: readFileSync(join(directory.path, 'logs/lib-a__build.log'), 'utf8') }).toEqual({
@@ -323,20 +333,18 @@ describe('executeTask', () => {
 })
 
 describe('replayLines', () => {
-  it('folds the log into a group on GitHub', () => {
-    expect(replayLines('lib-a:build (success, 3s)', 'one\ntwo\n', true)).toEqual([
-      '::group::lib-a:build (success, 3s)',
-      'one',
-      'two',
-      '::endgroup::',
-    ])
+  /** How a CI host the specs stand for folds a block. */
+  const host = { group: (heading: string, body: readonly string[]) => [`[ ${heading}`, ...body, ']'], annotation: null }
+
+  it("folds the log as the CI host's log folds a block", () => {
+    expect(replayLines('lib-a:build (success, 3s)', 'one\ntwo\n', host)).toEqual(['[ lib-a:build (success, 3s)', 'one', 'two', ']'])
   })
 
-  it('heads the log plainly elsewhere', () => {
-    expect(replayLines('lib-a:build (success, 3s)', 'one', false)).toEqual(['── lib-a:build (success, 3s)', 'one'])
+  it('heads the log plainly off a host', () => {
+    expect(replayLines('lib-a:build (success, 3s)', 'one', null)).toEqual(['── lib-a:build (success, 3s)', 'one'])
   })
 
-  it('prints only the heading for an empty log', () => {
-    expect(replayLines('lib-a:build (skipped)', '', true)).toEqual(['::group::lib-a:build (skipped)', '::endgroup::'])
+  it('folds only the heading for an empty log', () => {
+    expect(replayLines('lib-a:build (skipped)', '', host)).toEqual(['[ lib-a:build (skipped)', ']'])
   })
 })

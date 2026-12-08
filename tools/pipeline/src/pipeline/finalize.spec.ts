@@ -1,4 +1,4 @@
-import type { CheckOutput } from './checks'
+import type { LiveSink } from './checks'
 import type { Plan, RunResults, TaskResult } from './model'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { settleChecks } from './finalize'
@@ -98,13 +98,15 @@ const RESULTS: RunResults = {
  *
  * @returns The API and the calls
  */
-function recording(): { api: { complete(id: number, conclusion: string, output: CheckOutput): Promise<void> }; calls: unknown[] } {
+function recording(): { sink: LiveSink; calls: unknown[] } {
   const calls: unknown[] = []
   return {
     calls,
-    api: {
-      complete: async (id, conclusion, output) => {
-        calls.push([id, conclusion, output.title, output.summary.split(/\r?\n/).length])
+    sink: {
+      textLimit: 65535,
+      show: async (item) => {
+        calls.push([item.handle, item.state, item.title, item.body.split(/\r?\n/).length])
+        return item.handle ?? ''
       },
     },
   }
@@ -112,27 +114,28 @@ function recording(): { api: { complete(id: number, conclusion: string, output: 
 
 describe('settleChecks', () => {
   it('completes the open check runs as cancelled with the tasks that had ended, and leaves the completed ones', async () => {
-    const { api, calls } = recording()
+    const { sink, calls } = recording()
     const settlement = await settleChecks({
       records: {
-        'lib-a (linux)': { id: 1, completed: false },
-        'lib-b (linux)': { id: 2, completed: false },
-        'lib-c (linux)': { id: 3, completed: true },
+        'lib-a (linux)': { handle: '1', completed: false },
+        'lib-b (linux)': { handle: '2', completed: false },
+        'lib-c (linux)': { handle: '3', completed: true },
       },
       plan: PLAN,
       results: RESULTS,
-      api,
+      sink,
+      commit: 'abc',
     })
     expect({ calls, settlement }).toEqual({
       calls: [
-        [1, 'cancelled', 'the run ended before the chain finished; 1 of 2 tasks had ended', 5],
-        [2, 'cancelled', 'the run ended before the chain finished; no task of it had ended', 4],
+        ['1', 'cancelled', 'the run ended before the chain finished; 1 of 2 tasks had ended', 5],
+        ['2', 'cancelled', 'the run ended before the chain finished; no task of it had ended', 4],
       ],
       settlement: {
         records: {
-          'lib-a (linux)': { id: 1, completed: true },
-          'lib-b (linux)': { id: 2, completed: true },
-          'lib-c (linux)': { id: 3, completed: true },
+          'lib-a (linux)': { handle: '1', completed: true },
+          'lib-b (linux)': { handle: '2', completed: true },
+          'lib-c (linux)': { handle: '3', completed: true },
         },
         settled: [
           { name: 'lib-a (linux)', conclusion: 'cancelled' },
@@ -145,17 +148,23 @@ describe('settleChecks', () => {
   })
 
   it('settles a check run whose plan is not at hand', async () => {
-    const { api, calls } = recording()
-    await settleChecks({ records: { 'lib-a (linux)': { id: 1, completed: false } }, plan: null, results: null, api })
-    expect(calls).toEqual([[1, 'cancelled', 'the run ended before the chain finished', 1]])
+    const { sink, calls } = recording()
+    await settleChecks({ records: { 'lib-a (linux)': { handle: '1', completed: false } }, plan: null, results: null, sink, commit: 'abc' })
+    expect(calls).toEqual([['1', 'cancelled', 'the run ended before the chain finished', 1]])
   })
 
   it("completes with the chain's own conclusion a check run whose chain has a result for every task", async () => {
-    const { api, calls } = recording()
+    const { sink, calls } = recording()
     const results = { ...RESULTS, complete: true, tasks: [ENDED, { ...ENDED, id: 'lib-a:build', target: 'build' }] }
-    const settlement = await settleChecks({ records: { 'lib-a (linux)': { id: 1, completed: false } }, plan: PLAN, results, api })
+    const settlement = await settleChecks({
+      records: { 'lib-a (linux)': { handle: '1', completed: false } },
+      plan: PLAN,
+      results,
+      sink,
+      commit: 'abc',
+    })
     expect({ calls, settled: settlement.settled }).toEqual({
-      calls: [[1, 'success', '2 tasks, success', 6]],
+      calls: [['1', 'success', '2 tasks, success', 6]],
       settled: [{ name: 'lib-a (linux)', conclusion: 'success' }],
     })
   })
@@ -163,22 +172,29 @@ describe('settleChecks', () => {
   it('leaves open the check runs the API will not complete, and answers the first reason in place of throwing', async () => {
     const refused = ['PATCH check-runs/1 answered 403', 'PATCH check-runs/2 answered 429']
     const settlement = await settleChecks({
-      records: { 'lib-a (linux)': { id: 1, completed: false }, 'lib-b (linux)': { id: 2, completed: false } },
+      records: { 'lib-a (linux)': { handle: '1', completed: false }, 'lib-b (linux)': { handle: '2', completed: false } },
       plan: PLAN,
       results: RESULTS,
-      api: { complete: async (id) => Promise.reject(new Error(refused[id - 1])) },
+      sink: { textLimit: 65535, show: async (item) => Promise.reject(new Error(refused[Number(item.handle) - 1])) },
+      commit: 'abc',
     })
     expect(settlement).toEqual({
-      records: { 'lib-a (linux)': { id: 1, completed: false }, 'lib-b (linux)': { id: 2, completed: false } },
+      records: { 'lib-a (linux)': { handle: '1', completed: false }, 'lib-b (linux)': { handle: '2', completed: false } },
       settled: [],
       unsettled: ['lib-a (linux)', 'lib-b (linux)'],
-      reason: 'Error: PATCH check-runs/1 answered 403',
+      reason: 'PATCH check-runs/1 answered 403',
     })
   })
 
   it('does nothing when every check run was completed', async () => {
-    const { api, calls } = recording()
-    const settlement = await settleChecks({ records: { 'lib-a (linux)': { id: 1, completed: true } }, plan: PLAN, results: null, api })
+    const { sink, calls } = recording()
+    const settlement = await settleChecks({
+      records: { 'lib-a (linux)': { handle: '1', completed: true } },
+      plan: PLAN,
+      results: null,
+      sink,
+      commit: 'abc',
+    })
     expect({ calls, settled: settlement.settled }).toEqual({ calls: [], settled: [] })
   })
 })

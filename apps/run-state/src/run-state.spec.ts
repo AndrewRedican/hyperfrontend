@@ -55,6 +55,13 @@ describe('the service', () => {
     expect({ exitCode, closed: closed() }).toEqual({ exitCode: 1, closed: 1 })
   })
 
+  it('closes its stores when it cannot read the names it holds', async () => {
+    const { stores, closed } = countedStores()
+    const failing = { ...stores, metadata: { ...stores.metadata, list: () => Promise.reject(new Error('the disk is gone')) } }
+    const { exitCode } = await refuseRunState({ stores: failing })
+    expect({ exitCode, closed: closed() }).toEqual({ exitCode: 1, closed: 1 })
+  })
+
   it('closes its stores once when it stops', async () => {
     const { stores, closed } = countedStores()
     const running = await runRunState({ stores })

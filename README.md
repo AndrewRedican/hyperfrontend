@@ -21,17 +21,17 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AndrewRedican/hyperfrontend/actions/workflows/ci-main.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/AndrewRedican/hyperfrontend/ci-main.yml?style=flat-square&labelColor=161b26&logo=github&logoColor=white&label=build" alt="Build status of the main branch">
+  <a href="https://www.hyperfrontend.dev/docs/contributing/pipeline/">
+    <img src="https://runs.hyperfrontend.dev/v1/hyperfrontend/badge.svg?theme=dark" alt="Build status of the main branch">
   </a>
-  <a href="https://codecov.io/gh/AndrewRedican/hyperfrontend">
-    <img src="https://img.shields.io/codecov/c/github/AndrewRedican/hyperfrontend?style=flat-square&labelColor=161b26&logo=codecov&logoColor=white" alt="Test coverage">
+  <a href="https://www.hyperfrontend.dev/docs/contributing/pipeline/">
+    <img src="https://runs.hyperfrontend.dev/v1/hyperfrontend/coverage.svg?theme=dark" alt="Test coverage">
   </a>
   <a href="https://www.npmjs.com/package/@hyperfrontend/features">
-    <img src="https://img.shields.io/npm/v/@hyperfrontend/features?style=flat-square&labelColor=161b26&color=7db8ff&logo=npm&logoColor=white&label=%40hyperfrontend%2Ffeatures" alt="Latest version of @hyperfrontend/features on npm">
+    <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/features/version.svg?theme=dark" alt="Latest version of @hyperfrontend/features on npm">
   </a>
   <a href="LICENSE.md">
-    <img src="https://img.shields.io/badge/license-MIT-7db8ff?style=flat-square&labelColor=161b26" alt="MIT license">
+    <img src="https://stats.hyperfrontend.dev/v1/repository/badges/license.svg?theme=dark" alt="MIT license">
   </a>
 </p>
 
@@ -171,7 +171,7 @@ Star the repository, [write to the project](https://www.hyperfrontend.dev/suppor
 
 <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
 
-[![All Contributors](https://img.shields.io/github/all-contributors/AndrewRedican/hyperfrontend?color=ee8449&style=flat-square&labelColor=161b26)](#contributors)
+[![All Contributors](https://stats.hyperfrontend.dev/v1/repository/badges/contributors.svg?theme=dark)](#contributors)
 
 <!-- ALL-CONTRIBUTORS-BADGE:END -->
 

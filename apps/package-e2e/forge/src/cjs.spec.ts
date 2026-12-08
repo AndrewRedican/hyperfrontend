@@ -115,6 +115,35 @@ describe('@hyperfrontend/forge CJS', () => {
     })
   })
 
+  it("checks an ended test task's coverage and writes the coverage badges' addresses from the runs entry", () => {
+    const checked = consumer.run(
+      () => {
+        const { badgeAddress, checkWire } = require('@hyperfrontend/forge/runs')
+        const ended = {
+          id: 'lib-app:test',
+          state: 'ended',
+          outcome: 'success',
+          exitCode: 0,
+          detail: null,
+          startedAt: 1765000000000,
+          endedAt: 1765000001000,
+          inherited: null,
+        }
+        return {
+          holds: checkWire('tasks', { schema: 1, tasks: [{ ...ended, coverage: null }] }),
+          fails: checkWire('tasks', { schema: 1, tasks: [{ ...ended, coverage: { lines: { covered: 1, total: 1 } } }] }),
+          address: badgeAddress('https://runs.example.com', 'acme-app', null, { kind: 'coverage', theme: 'dark' }),
+        }
+      },
+      { kind: 'require' }
+    )
+    expect(checked).toEqual({
+      holds: null,
+      fails: { code: 'invalid', member: 'tasks[0].coverage.branches' },
+      address: 'https://runs.example.com/v1/acme-app/coverage.svg?theme=dark',
+    })
+  })
+
   it('reads a document and loses a refused write from the runs client entry', () => {
     const seen = consumer.run(
       async () => {
