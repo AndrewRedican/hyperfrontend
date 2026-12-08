@@ -1,3 +1,4 @@
+import { HOST_LAYOUT } from '@hyperfrontend/pipeline/host'
 import baseConfig from './lint.base.config.ts'
 
 /**
@@ -150,7 +151,7 @@ export default [
     },
   },
   {
-    files: ['.github/workflows/ci-main.yml'],
+    files: [HOST_LAYOUT.mainDefinition],
     rules: {
       'workspace/lib-ci-workflows': 'error',
       // why: npm auth writes the token the publishes use, and the Codecov uploads report the coverage main lands; a pull request does neither
