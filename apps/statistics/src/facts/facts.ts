@@ -90,7 +90,7 @@ function textOf(value: unknown): string {
  */
 async function askNpm(options: FactsOptions, name: string, path: string): Promise<Readonly<Record<string, unknown>> | null> {
   const what = `npm's ${name}${path}`
-  const response = await options.paced.request(`${options.registry}/${name.replace('/', '%2F')}${path}`, { Accept: 'application/json' })
+  const response = await options.paced.request(`${options.registry}/${name.replaceAll('/', '%2F')}${path}`, { Accept: 'application/json' })
   if (response.status === 404) return null
   if (response.status !== 200) throw new UpstreamError('unavailable', `${what} answered ${response.status}`)
   const body = await jsonOf(response, what)

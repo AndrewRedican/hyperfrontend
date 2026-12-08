@@ -43,7 +43,7 @@ function json(body: unknown): Response {
  * @returns The package name, decoded
  */
 function packageOf(url: string): string {
-  return url.slice(url.lastIndexOf('@')).replace('%2F', '/').replace('/latest', '')
+  return url.slice(url.lastIndexOf('@')).replaceAll('%2F', '/').replace('/latest', '')
 }
 
 /**

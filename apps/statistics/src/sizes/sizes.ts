@@ -108,7 +108,7 @@ function figureOf(value: unknown): number | null {
  */
 export async function npmVersion(ask: NpmAsk, registry: string, name: string, version: string): Promise<NpmVersion> {
   try {
-    const response = await ask(`${registry}/${name.replace('/', '%2F')}/${version}`)
+    const response = await ask(`${registry}/${name.replaceAll('/', '%2F')}/${version}`)
     if (response.status === 404) return { kind: 'unknown' }
     if (response.status !== 200) return { kind: 'unreachable' }
     const dist = memberOf(await response.json(), 'dist')
