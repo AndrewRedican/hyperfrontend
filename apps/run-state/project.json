@@ -8,6 +8,7 @@
     "deploy": {
       "provider": "railway",
       "service": "run-state",
+      "origin": "https://runs.hyperfrontend.dev",
       "boundary": "cross-site",
       "kind": "service"
     }
