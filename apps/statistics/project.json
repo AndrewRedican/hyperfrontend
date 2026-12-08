@@ -16,7 +16,7 @@
     "deploy": {
       "provider": "railway",
       "service": "statistics",
-      "origin": "https://hyperfrontend-statistics-production.up.railway.app",
+      "origin": "https://stats.hyperfrontend.dev",
       "boundary": "cross-site",
       "kind": "service"
     }
