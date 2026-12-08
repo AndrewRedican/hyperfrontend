@@ -49,4 +49,4 @@ say(host?.log.annotation?.('error', message) ?? message)
 
 ## Related Rules
 
-- [lib-ci-workflows](./lib-ci-workflows.md) - Wires every publishable library into the main workflow, from the same description of the host
+- [readme-badge-origins](./readme-badge-origins.md) - Holds every README badge to the repository's own services

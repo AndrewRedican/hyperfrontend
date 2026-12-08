@@ -75,7 +75,3 @@ environment:
 ## When Not To Use It
 
 - If the main workflow has no pull-request counterpart, or the two do not share an `environment` job
-
-## Related Rules
-
-- [lib-ci-workflows](./lib-ci-workflows.md) - Wires every publishable library into the main workflow

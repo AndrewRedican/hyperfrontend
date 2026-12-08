@@ -37,7 +37,7 @@ interface Reference {
 const MEDIA_EXTENSIONS = ['.gif', '.png', '.webp', '.jpg', '.jpeg', '.avif', '.mp4', '.webm']
 
 /** The hosts that serve status badges, which are not project media. */
-const BADGE_HOSTS = ['img.shields.io', 'shields.io', 'codecov.io', 'badgen.net']
+const BADGE_HOSTS = ['img.shields.io', 'shields.io', 'badgen.net']
 
 /**
  * Whether a URL names a theme-specific variant, such as `hero.dark.gif`.

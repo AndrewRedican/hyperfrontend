@@ -10,9 +10,9 @@ import type { MarkdownNode, RuleContext } from '@hyperfrontend/linter'
 import { basename, dirname } from 'node:path'
 import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
 import { defineRule } from '@hyperfrontend/linter'
-import { isPublishableLibrary, readPackageFile } from '@hyperfrontend/workspace/lint'
+import { isPublishableLibrary, readPackageFile, readProjectFile } from '@hyperfrontend/workspace/lint'
 import { keyFeatureFindings } from './shared/key-features.ts'
-import { BADGE_MARKS, BADGE_NAMES, badgeBlock, carriesBadge, shortDescription } from './shared/readme.ts'
+import { badgeBlock, REQUIRED_BADGES, shortDescription, shownBadges } from './shared/readme.ts'
 
 /** A heading and the content under it. */
 interface Section {
@@ -153,8 +153,19 @@ export default defineRule<undefined, MarkdownNode>({
         }
         const badges = badgeBlock(content)
         if (badges === null) report('README must have a badges block with centered paragraphs (<p align="center">)')
-        else
-          BADGE_MARKS.forEach((mark, index) => carriesBadge(badges.text, mark) || report(`Missing required badge: ${BADGE_NAMES[index]}`))
+        else {
+          const shown = shownBadges(badges.text)
+          const own = { project: readProjectFile(root)?.name ?? null, package: readPackageFile(root)?.name ?? null }
+          for (const badge of REQUIRED_BADGES) {
+            const found = shown.filter((entry) => entry.badge === badge)
+            if (found.length === 0) report(`Missing required badge: ${badge.name}`)
+            const expected = badge.scope === 'project' ? own.project : badge.scope === 'package' ? own.package : null
+            for (const { subject } of found) {
+              if (expected !== null && subject !== expected)
+                report(`The ${badge.name} names ${String(subject)}; this README's ${badge.scope} is ${expected}`)
+            }
+          }
+        }
         if (shortDescription(content, badges?.endLine ?? 0) === null)
           report('README must have a short description paragraph after the badges block')
         if (

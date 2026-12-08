@@ -16,7 +16,7 @@ One absolute URL under the site's own origin is the only form that works on all 
 
 Applies to every `README.md` **except** the workspace root README. The root README is never ingested by the documentation site, so its media has only two surfaces to satisfy and it is free to use whichever form suits it, including the `github.com/.../blob/main/...?raw=true` form the repository logo already uses.
 
-Status badges are ignored: `img.shields.io`, `shields.io`, `codecov.io` and `badgen.net` are served by third parties and are not project media.
+Status badges are ignored: `img.shields.io`, `shields.io` and `badgen.net` are served by third parties and are not project media.
 
 References inside fenced code blocks are ignored, so a README can show markup as an example.
 
