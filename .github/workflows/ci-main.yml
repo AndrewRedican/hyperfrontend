@@ -27,6 +27,7 @@ jobs:
     permissions:
       contents: read
       checks: write # why: the plan is published as the `pipeline plan` check run, which a page reads without a token
+      id-token: write # why: the attempt is opened and the plan written to the run-state service with a workload token
     outputs:
       environments: ${{ steps.plan.outputs.environments }}
       has-work: ${{ steps.plan.outputs.has-work }}
@@ -39,6 +40,10 @@ jobs:
 
       - name: Setup
         uses: ./.github/actions/setup-monorepo
+
+      - name: Open run state
+        # why: the first write is the first thing the run does after the installation it needs, before anything else that can fail
+        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts open --main
 
       - name: Graph state
         id: graph-state
@@ -286,10 +291,36 @@ jobs:
   ci-status:
     name: status
     runs-on: ubuntu-latest
-    needs: [plan, environment]
+    # why: the job that ends the attempt in the run-state service runs after every other job, so it reads how each ended
+    needs: [plan, environment, records, push-tags, create-github-release, dispatch-native-builds]
     if: always()
+    permissions:
+      contents: read
+      actions: read # why: the run's jobs are listed to end the attempt
+      id-token: write # why: the attempt is ended in the run-state service with a workload token
     steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Setup
+        uses: ./.github/actions/setup-monorepo
+
+      - name: Download plan and results
+        # why: a plan that failed uploaded nothing, and the attempt is ended all the same
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: pipeline-*
+          path: .hf/pipeline
+          merge-multiple: true
+
+      - name: Close run state
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts close --main
+
       - name: Status
+        if: always()
         run: |
           if [ "${{ needs.plan.result }}" != "success" ]; then
             echo "❌ The plan did not complete on main branch"

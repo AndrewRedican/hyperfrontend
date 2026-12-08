@@ -65,6 +65,7 @@ The main run after the merge never inherits. It plans from the last planned main
 3. Codecov uploads, the `dist` artifact and the results come from the Linux environment.
 4. `records` writes the plan and results of this attempt of the run, the run index and the graph's explorer document to the `ci-records` branch whenever the plan had work, whatever the environments concluded; the docs-site's dependency and pipeline explorers read that branch. A rerun is recorded as another attempt beside the earlier ones, with who started it and which environments it executed again. The branch is a data store, never merged: each record replaces it with one parentless commit, it keeps the records of the 50 runs the index lists, and each task keeps its first 5 reasons (the `pipeline-plan` artifact has them all). It is created once by hand with a `vercel.json` that turns Vercel deployments off for it; the job fails if it is missing.
 5. Tags, releases and native builds follow the publishes, not the run's overall result, since a deploy or any other task can fail beside a publish that went out. `push-tags` runs whenever the plan had work and the run was not cancelled; it reads `results-linux.json` and tags `<project>@<version>` at the pushed head for each project whose `publish` task succeeded, never moving a tag that exists, and passes the tags it created on. `github-release` then makes a release for each of the newest version tags that lacks one, and `dispatch-native-builds` starts the native binary workflow for a `lib-builder` tag this run created. A version on npm therefore always gets its tag, release and binaries, and a version that is not on npm gets none.
+6. The run's state goes to the run-state service, which draws the build and coverage badges. `plan` opens the attempt (`pipeline open --main`) right after the installation and writes the plan, each environment its tasks as they start and end, and `status`, which needs every other job and always runs, ends the attempt (`pipeline close --main`): it sends each environment's results again, a phase for each job that ran, and the end, a failure when any job failed, a tolerated tag or release job included, or a planned environment was skipped. `plan`, the environments and `status` ask for a workload token (`id-token: write`); no task's environment holds it.
 
 **Features**:
 
@@ -77,7 +78,7 @@ The main run after the merge never inherits. It plans from the last planned main
 - `plan`: Graph state, format check, the plan with publishes and registry drift
 - `linux`, `windows`, `macos`: Run the plan; the Linux one publishes
 - `records`: Pushes the run's record and the graph to `ci-records` (`contents: write`)
-- `status`: Aggregates results and provides final status
+- `status`: Ends the attempt in the run-state service after every other job (`actions: read`, `id-token: write`), then aggregates results and provides final status
 - `push-tags`: Tags the version of each project whose publish succeeded in this run and pushes the new tags
 - `create-github-release`: Creates GitHub releases with changelog for the newest version tags of each project, three unless the `RELEASE_LOOKBACK` repository variable says otherwise
 - `dispatch-native-builds`: Dispatches the native binary workflows for the tags `push-tags` created
