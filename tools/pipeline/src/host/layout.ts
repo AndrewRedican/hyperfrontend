@@ -1,9 +1,8 @@
 /**
  * The one description of what this repository keeps on its host beyond Git: where the repository
- * is, which pipeline definitions decide how a leg runs, the files and the coverage entry every
- * publishable library must have there, the badges a library's README carries, the run-state
- * service a main run writes to and how the run's jobs are reported there. The only module of the
- * tooling that names files under the host's own directory.
+ * is, which pipeline definitions decide how a leg runs, the files every publishable library must
+ * have there, the services a main run writes to and how the run's jobs are reported there. The
+ * only module of the tooling that names files under the host's own directory.
  *
  * @module host/layout
  */
@@ -19,31 +18,6 @@ export interface LibraryFile {
   readonly path: string
   /** The content the generator writes. */
   readonly content: string
-}
-
-/** The host a badge is served from. */
-export interface BadgeHost {
-  /** The hostname, matched exactly. */
-  readonly host: string
-}
-
-/** A badge's mark: a fragment of its URL, or the host serving it. */
-export type BadgeMark = RegExp | BadgeHost
-
-/** A badge a library's README must carry. */
-export interface ReadmeBadge {
-  /** How its absence is reported. */
-  readonly name: string
-  /** What finds it in the README's badge block. */
-  readonly mark: BadgeMark
-}
-
-/** The build badge of a library: the page it links to and the image it shows. */
-export interface BuildBadge {
-  /** The page of the library's status. */
-  readonly page: string
-  /** The image of the library's status. */
-  readonly image: string
 }
 
 /** The statistics service a main run uploads each size report to. */
@@ -88,25 +62,8 @@ export interface RepositoryHostLayout {
    * @returns The files
    */
   libraryFiles(project: string, libraryPath: string): readonly LibraryFile[]
-  /** The pipeline definition of a push to the main branch, which registers every library's coverage, workspace-relative. */
+  /** The pipeline definition of a push to the main branch, workspace-relative. */
   readonly mainDefinition: string
-  /**
-   * How a library's coverage is registered, as the text the main definition must hold.
-   *
-   * @param flag - The coverage flag
-   * @param libraryPath - The library's workspace-relative root
-   * @returns The entry
-   */
-  coverageEntry(flag: string, libraryPath: string): string
-  /** The badges a library's README must carry, in the order their absence is reported. */
-  readonly badges: readonly ReadmeBadge[]
-  /**
-   * The build badge of a library.
-   *
-   * @param project - The library's project name
-   * @returns The page and the image
-   */
-  buildBadge(project: string): BuildBadge
   /** The run-state service a main run writes to. */
   readonly runState: RunStateService
   /** The statistics service a main run uploads size reports to. */
@@ -188,26 +145,6 @@ export const HOST_LAYOUT: RepositoryHostLayout = freeze({
   libraryFiles: (project: string, libraryPath: string) =>
     freeze([{ path: `${HOST_DIRECTORY}/workflows/ci-${project}.yml`, content: statusWorkflow(project, libraryPath) }]),
   mainDefinition: MAIN_DEFINITION,
-  coverageEntry: (flag: string, libraryPath: string) => `"${flag}:${libraryPath}"`,
-  badges: freeze([
-    { name: 'Build badge', mark: /\/github\/actions\/workflow\/status/i },
-    { name: 'Coverage badge', mark: { host: 'codecov.io' } },
-    { name: 'npm version badge', mark: /\/npm\/v\//i },
-    { name: 'Bundle size badge', mark: { host: 'bundlephobia.com' } },
-    { name: 'Contributors badge', mark: /\/all-contributors/i },
-    { name: 'License badge', mark: /\/license-MIT/i },
-    { name: 'npm downloads badge', mark: /\/npm\/dm\//i },
-    { name: 'GitHub stars badge', mark: /\/github\/stars/i },
-    { name: 'Node version badge', mark: /[/=]node-%3E%3D/i },
-    { name: 'Tree-shakeable badge', mark: /[/=]tree%20shakeable/i },
-  ]),
-  buildBadge: (project: string) => {
-    const workflow = `ci-${project}.yml`
-    return {
-      page: `${REPOSITORY.base}/actions/workflows/${workflow}`,
-      image: `https://img.shields.io/github/actions/workflow/status/${REPOSITORY.path}/${workflow}?style=flat-square&logo=github&label=build`,
-    }
-  },
   runState: freeze({
     service: 'https://runs.hyperfrontend.dev',
     tenant: 'hyperfrontend',

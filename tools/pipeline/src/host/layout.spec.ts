@@ -22,19 +22,8 @@ describe('HOST_LAYOUT', () => {
     ])
   })
 
-  it("registers a library's coverage by its flag and its root", () => {
-    expect({ definition: HOST_LAYOUT.mainDefinition, entry: HOST_LAYOUT.coverageEntry('a', 'libs/a') }).toEqual({
-      definition: '.github/workflows/ci-main.yml',
-      entry: '"a:libs/a"',
-    })
-  })
-
-  it('links the build badge of a library to its status workflow', () => {
-    expect(HOST_LAYOUT.buildBadge('lib-a')).toEqual({
-      page: 'https://github.com/AndrewRedican/hyperfrontend/actions/workflows/ci-lib-a.yml',
-      image:
-        'https://img.shields.io/github/actions/workflow/status/AndrewRedican/hyperfrontend/ci-lib-a.yml?style=flat-square&logo=github&label=build',
-    })
+  it('names the definition of a push to the main branch', () => {
+    expect(HOST_LAYOUT.mainDefinition).toBe('.github/workflows/ci-main.yml')
   })
 
   it('names the run-state service a main run writes to at the origin the badges are read from', () => {
@@ -66,21 +55,6 @@ describe('HOST_LAYOUT', () => {
 
   it('keeps only the variables a workload token is asked with for a publishing task', () => {
     expect(HOST_LAYOUT.provenanceVariables).toEqual(['ACTIONS_ID_TOKEN_REQUEST_URL', 'ACTIONS_ID_TOKEN_REQUEST_TOKEN'])
-  })
-
-  it('lists the badges a README carries, in the order their absence is reported', () => {
-    expect(HOST_LAYOUT.badges.map((badge) => badge.name)).toEqual([
-      'Build badge',
-      'Coverage badge',
-      'npm version badge',
-      'Bundle size badge',
-      'Contributors badge',
-      'License badge',
-      'npm downloads badge',
-      'GitHub stars badge',
-      'Node version badge',
-      'Tree-shakeable badge',
-    ])
   })
 })
 
