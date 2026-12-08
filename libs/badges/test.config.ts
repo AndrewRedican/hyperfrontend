@@ -11,6 +11,8 @@ const config: TestConfig = {
     'src/**/index.ts',
     // why: the expected images a spec compares with are test scaffolding, asserted by the specs that use them.
     'src/**/__test-utils__/**',
+    // why: a declaration-only module erases to nothing at run time, so no test can load it.
+    'src/size-report/types.ts',
   ],
   coverageThresholds: { lines: 100, branches: 100, functions: 100 },
 }
