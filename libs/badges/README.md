@@ -1,5 +1,14 @@
 # @hyperfrontend/badges
 
+<p align="center">
+  <a href="https://www.hyperfrontend.dev/docs/contributing/pipeline/">
+    <img src="https://runs.hyperfrontend.dev/v1/hyperfrontend/badge.svg?project=lib-badges" alt="Build">
+  </a>
+  <a href="https://www.hyperfrontend.dev/docs/contributing/pipeline/">
+    <img src="https://runs.hyperfrontend.dev/v1/hyperfrontend/coverage.svg?project=lib-badges" alt="Coverage">
+  </a>
+</p>
+
 Draws this repository's flat-square badges for the services that serve them, and holds the size report's format.
 
 The library is never published. The run-state and statistics services bundle it to draw every README badge from values they already hold, so a badge answers from memory and never draws text taken from a request.
