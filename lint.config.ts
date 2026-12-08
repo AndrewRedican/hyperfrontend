@@ -144,6 +144,19 @@ export default [
     },
   },
   {
+    // why: the award DevHunt grants and serves, and the logo the all-contributors bot writes into its list, are the root README's only images from elsewhere; the docs site's list of badge hosts is held to the services here
+    files: ['README.md', 'FUNDING.md'],
+    rules: {
+      'workspace/readme-badge-origins': [
+        'error',
+        {
+          exceptions: ['https://devhunt.org/badge/', 'https://raw.githubusercontent.com/all-contributors/all-contributors-cli/'],
+          badgeHostsFile: 'apps/docs-site/src/lib/content.ts',
+        },
+      ],
+    },
+  },
+  {
     files: ['README.md'],
     rules: {
       // why: the root readme is a landing page that lists every package under one heading, flagship first, rather than sorting them into main and internal

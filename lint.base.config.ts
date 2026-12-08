@@ -192,6 +192,7 @@ export default [
         no-ascii-art-diagrams codeblock-line-width workspace/lib-inline-code-links
       `),
       'workspace/readme-media-asset': ['error', { baseUrl: 'https://www.hyperfrontend.dev/media/', assetRoot: 'assets/media' }],
+      'workspace/readme-badge-origins': 'error',
     },
   },
   { files: ['LIBRARY_COMPATIBILITY.md'], rules: { 'workspace/lib-compatibility-matrix': 'error' } },

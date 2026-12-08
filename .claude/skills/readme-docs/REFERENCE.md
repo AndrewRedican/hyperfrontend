@@ -58,7 +58,7 @@ Depth follows the package: a protocol earns more words than a string helper. A s
 In order:
 
 1. `# @hyperfrontend/testing` (the build replaces it with the banner GIF in the dist README)
-2. Badges block: two `<p align="center">` paragraphs of shields, copied from a sibling README
+2. Badges block: two `<p align="center">` paragraphs of the repository's own badges, as `libraryBadgeBlock` writes them
 3. Optional hero: a centred `<a><img width="640" height="360" ...></a>` linking to the docs page
 4. The description line
 5. The two links:
@@ -84,7 +84,7 @@ A utility package's page sits one level down: `https://www.hyperfrontend.dev/doc
 
 ### Badges
 
-`lib-readme-structure` requires ten, matched by URL: build (`/github/actions/workflow/status`), coverage (`codecov.io`), npm version (`/npm/v/`), bundle size (`bundlephobia.com`), contributors (`/all-contributors`, inside the `ALL-CONTRIBUTORS-BADGE` markers), license (`/license-MIT`), downloads (`/npm/dm/`), stars (`/github/stars`), node version (`node-%3E%3D`), tree shakeable (`tree%20shakeable`). Copy the block from a sibling and change the package name, workflow file and coverage flag.
+`lib-readme-structure` requires ten, all drawn by the repository's own services and described once in `tools/package/src/readme/badges.ts`, which the generator writes the block from: build and coverage from `runs.hyperfrontend.dev`, naming the project (`?project=lib-nexus`); npm version, size, licence, downloads, Node floor and tree shakeable from `stats.hyperfrontend.dev`, naming the package (`/v1/badges/@hyperfrontend/nexus/version.svg`); contributors (inside the `ALL-CONTRIBUTORS-BADGE` markers) and stars from `stats.hyperfrontend.dev` for the repository. A badge naming another project or package is reported, and `readme-badge-origins` reports a badge from any other service. A package npm does not have (web-worker, badges) carries the build and coverage alone. Write the block with `libraryBadgeBlock` rather than by hand.
 
 ### Description line
 

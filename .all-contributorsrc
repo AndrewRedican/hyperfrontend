@@ -40,5 +40,5 @@
   ],
   "contributorsPerLine": 7,
   "linkToUsage": true,
-  "badgeTemplate": "[![All Contributors](https://img.shields.io/github/all-contributors/AndrewRedican/hyperfrontend?color=ee8449&style=flat-square&labelColor=161b26)](#contributors)"
+  "badgeTemplate": "[![All Contributors](https://stats.hyperfrontend.dev/v1/repository/badges/contributors.svg?theme=dark)](#contributors)"
 }
