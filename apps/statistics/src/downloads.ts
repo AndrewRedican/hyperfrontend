@@ -88,3 +88,25 @@ export function answerDownloads(held: History | null, since: string | null): Ser
   }
   return jsonResponse(200, answer, { 'Cache-Control': `public, max-age=${MAX_AGE_SECONDS}` })
 }
+
+/** How many of the newest counted days a month of downloads sums. */
+const MONTH_DAYS = 30
+
+/**
+ * Sums a package's downloads over the last 30 days npm has counted, as the downloads badge and the package list show them.
+ *
+ * @param held - The collected history, or null before the first collection.
+ * @param packageName - The package's full name.
+ * @returns The sum, or null where the history holds no day of the package.
+ *
+ * @example
+ * ```typescript
+ * lastMonth(held, '@hyperfrontend/nexus') // => 1204
+ * lastMonth(null, '@hyperfrontend/nexus') // => null
+ * ```
+ */
+export function lastMonth(held: History | null, packageName: string): number | null {
+  const days = held?.packages.get(packageName)?.days
+  if (days === undefined) return null
+  return days.slice(-MONTH_DAYS).reduce((sum, record) => sum + record.downloads, 0)
+}

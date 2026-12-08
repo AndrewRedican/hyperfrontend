@@ -1,4 +1,4 @@
-import type { Reader } from '@hyperfrontend/server/environment'
+import type { Reader, Secret } from '@hyperfrontend/server/environment'
 import { isAbsolute } from 'node:path'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { asDuration, asList, asOrigin, asPort, asText, defineEnvironment, optional, required } from '@hyperfrontend/server/environment'
@@ -25,12 +25,62 @@ export function asDirectory(): Reader<string> {
   })
 }
 
+// note: a whole number as a variable writes it: digits alone, no sign, no padding
+const DIGITS = /^(?:0|[1-9][0-9]{0,8})$/
+
+/**
+ * Reads a whole number between two bounds, both included, written in digits alone.
+ *
+ * @param least - The least it may be.
+ * @param most - The most it may be.
+ * @returns A frozen reader that yields the number.
+ *
+ * @example Reading how many reads an address may make
+ * ```typescript
+ * asCount(1, 1000000).read('600') // => 600
+ * asCount(1, 1000000).read('0') // => undefined
+ * asCount(1, 1000000).read('6e2') // => undefined
+ * ```
+ */
+export function asCount(least: number, most: number): Reader<number> {
+  return freeze({
+    expected: `a whole number between ${least} and ${most}`,
+    secret: false,
+    read: (raw: string): number | undefined => {
+      const count = DIGITS.test(raw) ? Number(raw) : -1
+      return count >= least && count <= most ? count : undefined
+    },
+  })
+}
+
+/**
+ * Reads the token the repository's host is asked with. The service works without one, so the variable is optional, and the kernel refuses
+ * a secret with a fallback: this reader is declared no secret and keeps the text out of reach instead, behind `reveal`, as a secret is.
+ * No text is refused, so the kernel never names the value as malformed.
+ *
+ * @returns A frozen reader that yields the token.
+ *
+ * @example
+ * ```typescript
+ * asToken().read('github_pat_...')?.reveal() // => 'github_pat_...'
+ * ```
+ */
+export function asToken(): Reader<Secret> {
+  return freeze({
+    expected: 'a token that reads public repositories',
+    secret: false,
+    read: (raw: string): Secret => freeze({ reveal: () => raw }),
+  })
+}
+
 /** The variables the service reads, by group. */
 export const environmentShape = {
   http: {
     // why: port 0 is allowed so that a spec can let the operating system pick a free port
     PORT: optional(asPort({ allowZero: true }), 8080),
     HOST: optional(asText(), '0.0.0.0'),
+    // why: reads are counted by client address, which behind a platform's proxies is the address the kernel takes once it believes this many forwarded entries
+    STATISTICS_TRUSTED_PROXY_HOPS: optional(asCount(0, 16), 0),
   },
   site: {
     STATISTICS_ALLOWED_ORIGINS: required(asList(asOrigin())),
@@ -44,6 +94,13 @@ export const environmentShape = {
     STATISTICS_COLLECT_EVERY: optional(asDuration({ minMs: 1, maxMs: 31_622_400_000 }), 3_600_000),
     // why: the gap is a courtesy of seconds inside a collection that is given thirty minutes, so one past an hour is a slip of the unit, refused with the environment
     STATISTICS_REQUEST_GAP: optional(asDuration({ maxMs: 3_600_000 }), MIN_REQUEST_GAP_MS),
+  },
+  reads: {
+    STATISTICS_READS_PER_MINUTE: optional(asCount(1, 1000000), 600),
+  },
+  repository: {
+    // why: without a token the host is asked on the allowance it shares among every client of the service's address
+    STATISTICS_REPOSITORY_TOKEN: optional<Secret | null>(asToken(), null),
   },
   log: {
     // why: at `log` a collection that brought something new and one that failed are written, and the hourly turn that found nothing new, an `info` line, is not

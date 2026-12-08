@@ -1,5 +1,5 @@
 /**
- * Serves the npm download history of the published packages, collected from npm on a schedule.
+ * Serves the npm download history and the badges of the published packages, collected from npm and the repository's host on schedules.
  *
  * @module service-statistics
  */

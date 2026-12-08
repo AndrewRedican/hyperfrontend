@@ -1,6 +1,6 @@
 {
   "name": "service-statistics",
-  "description": "Serves the npm download history of the published packages, collected from npm on a schedule.",
+  "description": "Serves the npm download history and the badges of the published packages, collected from npm and the repository's host on schedules.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "service",
   "tags": ["type:app", "scope:internal"],

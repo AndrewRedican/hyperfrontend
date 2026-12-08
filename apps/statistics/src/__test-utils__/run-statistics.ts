@@ -1,4 +1,6 @@
+import type { StatisticsSettings } from '../settings'
 import type { StatisticsStores } from '../statistics'
+import type { FakeGithub } from './fake-github'
 import type { FakeNpm } from './fake-npm'
 import { EventEmitter } from 'node:events'
 import { dateParse } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
@@ -6,12 +8,21 @@ import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/er
 import { assign } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { promiseResolve } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { runService } from '@hyperfrontend/server'
-import { memoryMetadataStore } from '@hyperfrontend/server/store'
+import { memoryKeyValueStore, memoryMetadataStore } from '@hyperfrontend/server/store'
 import { waitUntil } from '@hyperfrontend/testing'
+import config from '../../service.config'
 import { defineStatistics } from '../statistics'
+import { createFakeGithub, GITHUB_API } from './fake-github'
 
 /** The one site the running service lets read it from a browser. */
 export const SITE = 'https://site.example'
+
+/** The settings a spec's service is built with: the tracked packages of the real ones, read from the fakes' addresses. */
+export const SETTINGS: StatisticsSettings = {
+  packages: config.immutable.packages,
+  repository: 'https://github.com/acme/app',
+  upstream: { npmRegistry: 'https://registry.test', npmDownloads: 'https://downloads.test', repositoryApi: GITHUB_API },
+}
 
 /** What a spec may change about a run. */
 export interface RunOptions {
@@ -21,6 +32,10 @@ export interface RunOptions {
   now?: () => number
   /** The stores the service runs on; fresh memory stores when omitted, so a spec that hands the same ones to two runs reads back what the first wrote */
   stores?: StatisticsStores
+  /** The GitHub the repository's facts are read from; one that answers when omitted */
+  github?: FakeGithub
+  /** The settings the service is built with; {@link SETTINGS} when omitted */
+  settings?: StatisticsSettings
 }
 
 /**
@@ -36,15 +51,17 @@ export interface RunOptions {
  * ```
  */
 export function memoryStores(): StatisticsStores {
-  return { metadata: memoryMetadataStore(), close: () => promiseResolve() }
+  return { metadata: memoryMetadataStore(), limits: memoryKeyValueStore(), close: () => promiseResolve() }
 }
 
 /** A statistics service running against a fake npm, with a stand-in for its process. */
 export interface RunningStatistics {
   /** The address the service answers on */
   readonly origin: string
-  /** The line of every collection reported so far, in order: each entry the runner wrote that starts with `turn ` */
+  /** The line of every collection reported so far, in order: each entry the runner wrote that starts with `turn schedule=collect ` */
   readonly lines: string[]
+  /** The line of every turn of any schedule reported so far, in order */
+  readonly turns: string[]
   /** Everything written to standard error so far, one entry per write */
   readonly standardError: string[]
   /** Asks the service to stop, as its platform would, and resolves with its exit code */
@@ -111,8 +128,10 @@ function launch(npm: FakeNpm, options: RunOptions): Launched {
     exit: () => undefined,
   })
   const stores = options.stores ?? memoryStores()
+  const github = options.github ?? createFakeGithub()
   const service = defineStatistics({
-    fetch: npm.fetch,
+    settings: options.settings ?? SETTINGS,
+    fetch: (url, init) => (url.startsWith(GITHUB_API) ? github.fetch(url, init) : npm.fetch(url, init)),
     now: options.now ?? (() => dateParse('2026-09-12T12:00:00.000Z')),
     openStores: () => stores,
   })
@@ -152,6 +171,9 @@ export async function runStatistics(npm: FakeNpm, options: RunOptions = {}): Pro
   return {
     origin: `http://127.0.0.1:${started.slice('started port='.length).trim()}`,
     get lines(): string[] {
+      return run.written.filter((entry) => entry.startsWith('turn schedule=collect '))
+    },
+    get turns(): string[] {
       return run.written.filter((entry) => entry.startsWith('turn '))
     },
     standardError: run.standardError,

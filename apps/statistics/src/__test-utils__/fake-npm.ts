@@ -1,6 +1,7 @@
 import type { Day } from '../collector/dates'
 import type { StatisticsDeps } from '../statistics'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
+import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { addDays, daysBetween } from '../collector/dates'
 
@@ -17,6 +18,10 @@ export interface FakeNpm {
   mode: FakeNpmMode
   /** Every URL it was asked for, in order */
   readonly urls: string[]
+  /** The version `latest` names for every package */
+  version: string
+  /** Manifests of `latest` that stand in for the one it writes, by package */
+  readonly manifests: Map<string, unknown>
 }
 
 /**
@@ -36,11 +41,12 @@ function json(body: unknown): Response {
  * @returns The package name, decoded
  */
 function packageOf(url: string): string {
-  return url.slice(url.lastIndexOf('@')).replace('%2F', '/')
+  return url.slice(url.lastIndexOf('@')).replace('%2F', '/').replace('/latest', '')
 }
 
 /**
- * Build a fake npm in which every package was first published two days before the frontier it starts with.
+ * Build a fake npm in which every package was first published two days before the frontier it starts with, and its newest version, MIT
+ * licensed for Node.js 18 with no side effects, on the frontier itself.
  *
  * Each day's count is the day of the month, so an answer can be checked by eye.
  *
@@ -59,6 +65,8 @@ export function createFakeNpm(frontier: Day): FakeNpm {
     frontier,
     mode: 'answering',
     urls: [],
+    version: '1.0.0',
+    manifests: createMap(),
     fetch: async (url, init) => {
       npm.urls.push(url)
       if (npm.mode === 'silent') {
@@ -80,7 +88,12 @@ export function createFakeNpm(frontier: Day): FakeNpm {
           downloads: daysBetween(start, end).map((day) => ({ day, downloads: Number(day.slice(8, 10)) })),
         })
       }
-      return json({ name: packageName, time: { created: `${created}T08:00:00.000Z` } })
+      if (url.endsWith('/latest')) {
+        const manifest = npm.manifests.get(packageName)
+        if (manifest !== undefined) return json(manifest)
+        return json({ name: packageName, version: npm.version, license: 'MIT', engines: { node: '>=18.0.0' }, sideEffects: false })
+      }
+      return json({ name: packageName, time: { created: `${created}T08:00:00.000Z`, [npm.version]: `${npm.frontier}T09:00:00.000Z` } })
     },
   }
   return npm
