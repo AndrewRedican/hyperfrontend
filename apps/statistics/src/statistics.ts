@@ -1,15 +1,21 @@
 import type { RunContext, ServiceDefinition } from '@hyperfrontend/server'
-import type { KeyValueStore, MetadataStore } from '@hyperfrontend/server/store'
+import type { IdentityDeps } from '@hyperfrontend/server/identity'
+import type { AuditLog, KeyValueStore, MetadataStore } from '@hyperfrontend/server/store'
 import type { environmentShape } from './environment'
 import type { StatisticsSettings } from './settings'
-import { cors, defineService, health, readiness, route, router, startService } from '@hyperfrontend/server'
+import type { ReportBlobs } from './state/blobs'
+import { chain, cors, defineService, health, readiness, route, router, startService } from '@hyperfrontend/server'
+import { bearerToken, createTokenVerifier, requireIdentity, requireRole } from '@hyperfrontend/server/identity'
 import { badgeRoutes } from './badges/routes'
 import { answerDownloads } from './downloads'
 import { environment } from './environment'
-import { readLimit } from './limits'
+import { tokenIssuers } from './identity/claims'
+import { readLimits } from './limits'
 import { answerPackages } from './packages'
 import { repositoryFactsFor } from './repository/turn'
 import { startTurns } from './schedules'
+import { sizeRoutes } from './sizes/routes'
+import { createSizes } from './sizes/sizes'
 import { TENANT } from './state/documents'
 import { readHeld } from './state/held'
 
@@ -27,6 +33,10 @@ export interface StatisticsStores {
   readonly metadata: MetadataStore
   /** The counts of the read limits. */
   readonly limits: KeyValueStore
+  /** The record of every write of a size entry. */
+  readonly audit: AuditLog
+  /** The bytes of the size reports. */
+  readonly blobs: ReportBlobs
   /** Closes the stores, after the listener and the schedules have closed. */
   close(): Promise<void>
 }
@@ -41,14 +51,19 @@ export interface StatisticsDeps {
   now: () => number
   /** Opens the stores in the directory the environment names, handed the runner's report function for what they report themselves */
   openStores: (directory: string, report: RunContext['report']) => StatisticsStores
+  /** The clock and the HTTP function of the token verifier; the system clock and the kernel's own client when omitted */
+  identity?: IdentityDeps
 }
+
+/** Time a request to npm a write makes may take before it is given up as unanswered, in milliseconds. */
+const NPM_TIMEOUT_MS = 30_000
 
 // note: the id the readiness probe asks the store for: a name of the service's own, which holds nothing
 const READY_PROBE = 'ready'
 
 /**
- * Define the statistics service: the download history, the facts and the badges of the tracked packages and of their repository,
- * collected on schedules, kept on a volume and served to the site and to the READMEs.
+ * Define the statistics service: the download history, the facts, the size reports and the badges of the tracked packages and of their
+ * repository, collected on schedules or uploaded by the pipeline, kept on a volume and served to the site and to the READMEs.
  *
  * The service opens its stores and reads every document they hold into
  * memory before it listens, so it is ready as soon as it answers and asks
@@ -59,9 +74,12 @@ const READY_PROBE = 'ready'
  * and the repository's stars, licence and contributors from its host. Each
  * turn writes what it found before the service holds it, and a failed one
  * leaves what is held as it was; each is reported as its event, and the level
- * the environment sets decides which are written. Every badge is drawn from
- * memory and counted against no one; the JSON routes are counted per client
- * address. Asked to stop, the service ends its schedules, lets the turns in
+ * the environment sets decides which are written. A size report or a failure
+ * record is written only by a workload the settings grant `sizes:write`,
+ * proved by a token of its CI host's issuer and refused before a byte of its
+ * body is read; a report is served once npm's tarball confirms it. Every badge
+ * is drawn from memory and counted against no one; the JSON routes and the
+ * reports are counted per client address. Asked to stop, the service ends its schedules, lets the turns in
  * flight unwind, closes its listener, and only then closes its stores.
  *
  * @param deps - See {@link StatisticsDeps}
@@ -90,6 +108,17 @@ export function defineStatistics(deps: StatisticsDeps): ServiceDefinition<typeof
         await stores.close()
         throw error
       })
+      const sizes = createSizes({
+        metadata,
+        blobs: stores.blobs,
+        audit: stores.audit,
+        held: held.sizes,
+        registry: settings.upstream.npmRegistry,
+        now: deps.now,
+      })
+      const callers = requireIdentity([bearerToken(createTokenVerifier({ issuers: tokenIssuers(settings.issuers) }, deps.identity))], {
+        challenge: 'Bearer',
+      })
       const handle = await startService(
         {
           port: values.http.PORT,
@@ -99,11 +128,24 @@ export function defineStatistics(deps: StatisticsDeps): ServiceDefinition<typeof
             health(),
             readiness({ checks: { store: async () => (await metadata.get(TENANT, 'service', READY_PROBE)) === null } }),
             cors({ origins: values.site.STATISTICS_ALLOWED_ORIGINS }),
-            readLimit({ store: stores.limits, readsPerMinute: values.reads.STATISTICS_READS_PER_MINUTE, now: deps.now }),
+            ...readLimits({
+              store: stores.limits,
+              readsPerMinute: values.reads.STATISTICS_READS_PER_MINUTE,
+              reportReadsPerMinute: values.reads.STATISTICS_REPORT_READS_PER_MINUTE,
+              now: deps.now,
+            }),
             router({
               downloads: route('GET', '/v1/downloads', (request) => answerDownloads(held.history, request.query.get('since'))),
               packages: route('GET', '/v1/packages', () => answerPackages(settings.packages, held)),
               ...badgeRoutes({ packages: settings.packages, held }),
+              ...sizeRoutes({
+                packages: settings.packages,
+                held,
+                sizes,
+                blobs: stores.blobs,
+                ask: (url) => deps.fetch(url, { signal: AbortSignal.timeout(NPM_TIMEOUT_MS), headers: { Accept: 'application/json' } }),
+                writers: chain(callers.step, requireRole('sizes:write')),
+              }),
             }),
           ],
         },
@@ -117,6 +159,8 @@ export function defineStatistics(deps: StatisticsDeps): ServiceDefinition<typeof
         values,
         metadata,
         held,
+        sizes,
+        blobs: stores.blobs,
         fetch: deps.fetch,
         now: deps.now,
         repositoryFacts,

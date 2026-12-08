@@ -1,18 +1,23 @@
 import type { StatisticsSettings } from '../settings'
 import type { StatisticsStores } from '../statistics'
+import type { MemoryBlobs } from './blobs'
 import type { FakeGithub } from './fake-github'
 import type { FakeNpm } from './fake-npm'
+import type { StandInIssuer } from './issuer'
 import { EventEmitter } from 'node:events'
 import { dateParse } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { assign } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { promiseResolve } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
+import { clearTimeout, setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { runService } from '@hyperfrontend/server'
-import { memoryKeyValueStore, memoryMetadataStore } from '@hyperfrontend/server/store'
+import { memoryAuditLog, memoryKeyValueStore, memoryMetadataStore } from '@hyperfrontend/server/store'
 import { waitUntil } from '@hyperfrontend/testing'
 import config from '../../service.config'
 import { defineStatistics } from '../statistics'
+import { memoryReportBlobs } from './blobs'
 import { createFakeGithub, GITHUB_API } from './fake-github'
+import { standInIssuers } from './issuer'
 
 /** The one site the running service lets read it from a browser. */
 export const SITE = 'https://site.example'
@@ -22,6 +27,57 @@ export const SETTINGS: StatisticsSettings = {
   packages: config.immutable.packages,
   repository: 'https://github.com/acme/app',
   upstream: { npmRegistry: 'https://registry.test', npmDownloads: 'https://downloads.test', repositoryApi: GITHUB_API },
+  issuers: [
+    {
+      host: 'ci',
+      issuer: 'https://issuer.test',
+      audience: 'statistics',
+      jwksUri: 'https://issuer.test/keys',
+      repositoryClaim: 'repository_id',
+      repositories: [
+        {
+          repositoryId: '42',
+          grants: [
+            {
+              name: 'main',
+              role: 'sizes:write',
+              refClaim: 'ref',
+              refPattern: 'refs/heads/main',
+              definitionClaim: 'job_workflow_ref',
+              definitionPattern: 'acme/app/.github/workflows/ci-main.yml@refs/heads/main',
+            },
+          ],
+        },
+      ],
+    },
+  ],
+}
+
+/** The stores of a spec's service: memory ones, the blobs with the digests they hold. */
+export interface MemoryStores extends StatisticsStores {
+  /** The blobs, in memory. */
+  readonly blobs: MemoryBlobs
+}
+
+/**
+ * The claims of a token of the main run's job of the specs' repository, as the stand-in issuer signs them.
+ *
+ * @param claims - Claims laid over the job's own.
+ * @returns The job's claims, without the times the issuer adds.
+ *
+ * @example
+ * ```typescript
+ * mainClaims({ ref: 'refs/heads/other' })
+ * ```
+ */
+export function mainClaims(claims: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
+  return {
+    aud: 'statistics',
+    repository_id: '42',
+    ref: 'refs/heads/main',
+    job_workflow_ref: 'acme/app/.github/workflows/ci-main.yml@refs/heads/main',
+    ...claims,
+  }
 }
 
 /** What a spec may change about a run. */
@@ -31,7 +87,7 @@ export interface RunOptions {
   /** The clock the service reads; a fixed instant when omitted */
   now?: () => number
   /** The stores the service runs on; fresh memory stores when omitted, so a spec that hands the same ones to two runs reads back what the first wrote */
-  stores?: StatisticsStores
+  stores?: MemoryStores
   /** The GitHub the repository's facts are read from; one that answers when omitted */
   github?: FakeGithub
   /** The settings the service is built with; {@link SETTINGS} when omitted */
@@ -50,8 +106,14 @@ export interface RunOptions {
  * await whileRunning(npm, { stores }, readBack)
  * ```
  */
-export function memoryStores(): StatisticsStores {
-  return { metadata: memoryMetadataStore(), limits: memoryKeyValueStore(), close: () => promiseResolve() }
+export function memoryStores(): MemoryStores {
+  return {
+    metadata: memoryMetadataStore(),
+    limits: memoryKeyValueStore(),
+    audit: memoryAuditLog(),
+    blobs: memoryReportBlobs(),
+    close: () => promiseResolve(),
+  }
 }
 
 /** A statistics service running against a fake npm, with a stand-in for its process. */
@@ -64,6 +126,10 @@ export interface RunningStatistics {
   readonly turns: string[]
   /** Everything written to standard error so far, one entry per write */
   readonly standardError: string[]
+  /** The stores it runs on */
+  readonly stores: MemoryStores
+  /** Signs a token of the main run's job, with claims laid over the job's own */
+  token(claims?: Readonly<Record<string, unknown>>): string
   /** Asks the service to stop, as its platform would, and resolves with its exit code */
   stop(): Promise<number>
 }
@@ -86,6 +152,10 @@ interface Launched {
   standardError: string[]
   /** Sends the stand-in process a signal */
   emit: (signal: string) => void
+  /** The stores the run uses */
+  stores: MemoryStores
+  /** The issuer whose tokens the run verifies */
+  issuer: StandInIssuer
 }
 
 /**
@@ -129,14 +199,34 @@ function launch(npm: FakeNpm, options: RunOptions): Launched {
   })
   const stores = options.stores ?? memoryStores()
   const github = options.github ?? createFakeGithub()
+  // why: the issuer and the token verifier keep a clock of their own, so a spec's clock that fails stops the service's turns and not its boot
+  const tokenNow = (): number => dateParse('2026-09-12T12:00:00.000Z')
+  const now = options.now ?? tokenNow
+  const issuers = standInIssuers(tokenNow)
+  const issuer = issuers.create('https://issuer.test')
   const service = defineStatistics({
     settings: options.settings ?? SETTINGS,
     fetch: (url, init) => (url.startsWith(GITHUB_API) ? github.fetch(url, init) : npm.fetch(url, init)),
-    now: options.now ?? (() => dateParse('2026-09-12T12:00:00.000Z')),
+    now,
     openStores: () => stores,
+    identity: {
+      http: issuers.http,
+      clock: {
+        now: tokenNow,
+        setTimeout: (callback, ms) => setTimeout(callback, ms),
+        clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+      },
+    },
   })
   // why: a null build says the service runs from its sources, so no release is looked for beside the spec
-  return { exitCode: runService(service, { process: fake, build: null }), written, standardError, emit: (signal) => fake.emit(signal) }
+  return {
+    exitCode: runService(service, { process: fake, build: null }),
+    written,
+    standardError,
+    emit: (signal) => fake.emit(signal),
+    stores,
+    issuer,
+  }
 }
 
 /**
@@ -160,6 +250,7 @@ export async function runStatistics(npm: FakeNpm, options: RunOptions = {}): Pro
   void run.exitCode.then((code) => {
     ended = code
   })
+  let signed = 0
   const started = await waitUntil(
     () => {
       // why: a service that refuses to boot has said why on its streams, and that is the failure worth reading
@@ -177,6 +268,8 @@ export async function runStatistics(npm: FakeNpm, options: RunOptions = {}): Pro
       return run.written.filter((entry) => entry.startsWith('turn '))
     },
     standardError: run.standardError,
+    stores: run.stores,
+    token: (claims) => run.issuer.sign(mainClaims({ jti: `token-${(signed += 1)}`, ...claims })),
     stop: () => {
       // why: the runner holds the process until the service is stopped; once it has stopped nothing listens for the signal
       run.emit('SIGTERM')

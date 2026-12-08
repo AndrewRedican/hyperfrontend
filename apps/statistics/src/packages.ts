@@ -1,7 +1,9 @@
 import type { ServiceResponse } from '@hyperfrontend/server'
+import type { NewestSize } from './sizes/model'
 import type { Held } from './state/held'
 import { jsonResponse } from '@hyperfrontend/server'
 import { lastMonth } from './downloads'
+import { newestVerified } from './sizes/model'
 
 /** One tracked package as `GET /v1/packages` lists it; every member null while nothing is known of it. */
 export interface PackageEntry {
@@ -20,7 +22,7 @@ export interface PackageEntry {
   /** Downloads over the last 30 counted days. */
   readonly downloads30: number | null
   /** The newest verified size report's version, analyser format and headline. */
-  readonly size: null
+  readonly size: NewestSize | null
   /** When its facts were last read from npm, as an ISO timestamp. */
   readonly checkedAt: string | null
 }
@@ -76,7 +78,7 @@ export function answerPackages(packages: readonly string[], held: Held): Service
         sideEffects: facts?.sideEffects ?? null,
         publishedAt: facts?.published[facts.version] ?? null,
         downloads30: lastMonth(held.history, name),
-        size: null,
+        size: newestVerified(held.sizes.get(name)),
         checkedAt: facts?.checkedAt ?? null,
       }
     }),

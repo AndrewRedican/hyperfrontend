@@ -148,7 +148,7 @@ describe('the lines of the facts and repository turns', () => {
     const line = await whileRunning(npm, {}, (running) => turnLine(() => running.turns, 'turn schedule=facts outcome=completed'))
     const tracked = config.immutable.packages.length
     expect(line).toBe(
-      `turn schedule=facts outcome=completed ms=N failures=0 requests=${2 * tracked} result=changed packages=${tracked} unknown=0\n`
+      `turn schedule=facts outcome=completed ms=N failures=0 requests=${2 * tracked} result=changed packages=${tracked} unknown=0 verified=0 blobs=0\n`
     )
   })
 
@@ -156,7 +156,7 @@ describe('the lines of the facts and repository turns', () => {
     const npm = createFakeNpm('2026-09-11')
     npm.mode = 'failing'
     const line = await whileRunning(npm, {}, (running) => turnLine(() => running.turns, 'turn schedule=facts outcome=failed'))
-    expect(line).toContain('result=unchanged packages=0 unknown=0 kind=unavailable')
+    expect(line).toContain('result=unchanged packages=0 unknown=0 verified=0 blobs=0 kind=unavailable')
   })
 
   it('writes a repository turn with what it found', async () => {

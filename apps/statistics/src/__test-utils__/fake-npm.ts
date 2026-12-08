@@ -22,6 +22,8 @@ export interface FakeNpm {
   version: string
   /** Manifests of `latest` that stand in for the one it writes, by package */
   readonly manifests: Map<string, unknown>
+  /** The documents of versions it knows, by `<package>@<version>`; any other version it does not know */
+  readonly versions: Map<string, unknown>
 }
 
 /**
@@ -67,6 +69,7 @@ export function createFakeNpm(frontier: Day): FakeNpm {
     urls: [],
     version: '1.0.0',
     manifests: createMap(),
+    versions: createMap(),
     fetch: async (url, init) => {
       npm.urls.push(url)
       if (npm.mode === 'silent') {
@@ -87,6 +90,11 @@ export function createFakeNpm(frontier: Day): FakeNpm {
           package: packageName,
           downloads: daysBetween(start, end).map((day) => ({ day, downloads: Number(day.slice(8, 10)) })),
         })
+      }
+      const named = /^(@[^/]+\/[^/]+)\/(\d[^/]*)$/.exec(packageName)
+      if (named !== null) {
+        const document = npm.versions.get(`${named[1]}@${named[2]}`)
+        return document === undefined ? new Response('{}', { status: 404 }) : json(document)
       }
       if (url.endsWith('/latest')) {
         const manifest = npm.manifests.get(packageName)

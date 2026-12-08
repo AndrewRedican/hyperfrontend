@@ -97,6 +97,8 @@ export const environmentShape = {
   },
   reads: {
     STATISTICS_READS_PER_MINUTE: optional(asCount(1, 1000000), 600),
+    // why: a report is a blob of up to 8 MiB, so it is read at a tenth of the rate of the other JSON routes
+    STATISTICS_REPORT_READS_PER_MINUTE: optional(asCount(1, 1000000), 60),
   },
   repository: {
     // why: without a token the host is asked on the allowance it shares among every client of the service's address

@@ -49,6 +49,37 @@
       "command": "node --import ./libs/workspace/src/hooks/index.ts \"{projectRoot}/src/main.ts\""
     },
     "typecheck": {},
-    "test": {}
+    "test": {},
+    "e2e": {
+      "executor": "@hyperfrontend/workspace:test",
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "projects": "lib-workspace",
+          "input": "serviceExecutor"
+        },
+        {
+          "projects": "lib-workspace",
+          "input": "testExecutor"
+        },
+        {
+          "projects": "lib-workspace",
+          "input": "engine"
+        },
+        {
+          "projects": "lib-builder",
+          "input": "toolchain"
+        },
+        {
+          "projects": "lib-builder",
+          "input": "toolchainManifest"
+        }
+      ],
+      "options": {
+        "testConfig": "{projectRoot}/e2e/test.config.ts",
+        "coverageDirectory": "coverage/{projectRoot}/e2e"
+      }
+    }
   }
 }

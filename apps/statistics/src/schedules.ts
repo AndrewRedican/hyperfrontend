@@ -4,6 +4,8 @@ import type { MetadataStore } from '@hyperfrontend/server/store'
 import type { environmentShape } from './environment'
 import type { RepositoryFacts } from './repository/facts'
 import type { StatisticsSettings } from './settings'
+import type { Sizes } from './sizes/sizes'
+import type { ReportBlobs } from './state/blobs'
 import type { Held } from './state/held'
 import type { TransportInit } from './statistics'
 import type { Paced, Transport } from './upstream/paced'
@@ -45,6 +47,10 @@ export interface TurnsOptions {
   readonly fetch: (url: string, init: TransportInit) => Promise<Response>
   /** The clock. */
   readonly now: () => number
+  /** The size entries, whose unverified reports the facts turn verifies. */
+  readonly sizes: Sizes
+  /** Where the reports' bytes are kept, whose size the facts turn writes. */
+  readonly blobs: ReportBlobs
   /** The adapter of the repository's host, on a turn's sender. */
   readonly repositoryFacts: (paced: Paced) => RepositoryFacts
   /** The runner's stop and its report function. */
@@ -127,25 +133,37 @@ function collectTurn(options: TurnsOptions): (turn: TurnContext) => Promise<void
 }
 
 /**
- * The facts of every package from npm: one turn reads each package's newest manifest and writes its document. A turn in which a package
- * could not be read fails, naming the first failure's kind, once every other package's facts are written.
+ * The facts of every package from npm: one turn reads each package's newest manifest and writes its document, then asks npm whether each
+ * unverified size report measured npm's tarball, and writes how many bytes the reports take on the volume. A turn in which a package
+ * could not be read fails, naming the first failure's kind, once everything else is done.
  *
  * @param options - The settings, the store, what is held and the transport.
  * @returns The turn, for the kernel's schedule.
  */
 function factsTurn(options: TurnsOptions): (turn: TurnContext) => Promise<void> {
   return async (turn) => {
+    const paced = turnRequests(options, turn)
     const { changed, unknown, failed } = await refreshFacts({
       packages: options.settings.packages,
       registry: options.settings.upstream.npmRegistry,
-      paced: turnRequests(options, turn),
+      paced,
       metadata: options.metadata,
       held: options.held.facts,
       now: options.now(),
     })
+    let verified = 0
+    for (const [name, versions] of options.held.sizes) {
+      for (const [version, entry] of versions) {
+        if (entry.state !== 'unverified') continue
+        const next = await options.sizes.verify(name, version, (url) => paced.request(url, { Accept: 'application/json' }))
+        if (next?.state !== 'unverified') verified += 1
+      }
+    }
     turn.annotate('result', changed > 0 ? 'changed' : 'unchanged')
     turn.annotate('packages', options.held.facts.size)
     turn.annotate('unknown', unknown)
+    turn.annotate('verified', verified)
+    turn.annotate('blobs', options.blobs.held())
     const first = failed[0]
     if (first === undefined) return
     turn.annotate('kind', first.kind)

@@ -16,6 +16,7 @@ import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json
 import { hasOwn } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { httpError, route } from '@hyperfrontend/server'
 import { lastMonth } from '../downloads'
+import { newestVerified } from '../sizes/model'
 import { answerBadge, badgeDrawings, themeOf } from './answer'
 
 /** What the badge routes draw from. */
@@ -73,7 +74,11 @@ export function badgeRoutes(sources: BadgeSources): Record<string, Route> {
       const free = facts === undefined ? null : !facts.sideEffects
       return { values: [free], draw: (theme) => treeShakingBadge(free, theme) }
     },
-    'size.svg': () => ({ values: [null], draw: (theme) => sizeBadge(null, theme) }),
+    'size.svg': (name) => {
+      const newest = newestVerified(held.sizes.get(name))
+      const headline = newest === null ? null : { kind: newest.headline.kind, bytes: newest.headline.bytes }
+      return { values: [headline], draw: (theme) => sizeBadge(headline, theme) }
+    },
   }
   const repositoryBadges: Readonly<Record<string, () => Shown>> = {
     'stars.svg': () => {
