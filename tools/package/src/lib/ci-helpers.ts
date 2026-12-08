@@ -1,4 +1,6 @@
+import type { LibraryFile } from '@hyperfrontend/pipeline/host'
 import type { Tree } from '@hyperfrontend/workspace/runner'
+import { HOST_LAYOUT } from '@hyperfrontend/pipeline/host'
 import { logger } from './logger'
 
 /**
@@ -23,14 +25,19 @@ export function checkCIWorkflow(tree: Tree, options: CICheckOptions): void {
     return
   }
 
-  const currentWorkflowPath = `.github/workflows/ci-${options.currentProjectName}.yml`
+  const renamed = HOST_LAYOUT.libraryFiles(options.newProjectName, '')
+  HOST_LAYOUT.libraryFiles(options.currentProjectName, '').forEach((current, index) => {
+    if (tree.exists(current.path)) warnRename(current.path, (renamed[index] as LibraryFile).path)
+  })
+}
 
-  if (!tree.exists(currentWorkflowPath)) {
-    return
-  }
-
-  const newWorkflowPath = `.github/workflows/ci-${options.newProjectName}.yml`
-
+/**
+ * Warns that a library's file on the host must be renamed by hand.
+ *
+ * @param currentWorkflowPath - Where the file is
+ * @param newWorkflowPath - Where it must go
+ */
+function warnRename(currentWorkflowPath: string, newWorkflowPath: string): void {
   logger.warn('')
   logger.warn('=== CI Workflow Update Required ===')
   logger.warn(`CI workflow found at: ${currentWorkflowPath}`)
@@ -38,7 +45,7 @@ export function checkCIWorkflow(tree: Tree, options: CICheckOptions): void {
   logger.warn(`  1. Rename ${currentWorkflowPath} to ${newWorkflowPath}`)
   logger.warn(`  2. Update workflow name and project-name inside ${newWorkflowPath}`)
   logger.warn(
-    `  3. Update the coverage entry in .github/workflows/ci-main.yml and library-path in ${newWorkflowPath} when the project root changed`
+    `  3. Update the coverage entry in ${HOST_LAYOUT.mainDefinition} and library-path in ${newWorkflowPath} when the project root changed`
   )
   logger.warn('')
 }

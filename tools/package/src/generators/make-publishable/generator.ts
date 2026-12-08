@@ -10,8 +10,10 @@ import type { Tree } from '@hyperfrontend/workspace/runner'
 import type { DocsCategory, EcosystemTierId } from './lib/library-facts'
 import type { CompatibilityProfile, MakePublishableGeneratorSchema } from './schema'
 import { join } from 'node:path'
+import { addressesOf } from '@hyperfrontend/forge/hosts'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { HOST_LAYOUT } from '@hyperfrontend/pipeline/host'
 import {
   compactVersion,
   formatFiles,
@@ -32,6 +34,9 @@ import { collectLibraryFacts, registerLibrary } from './registrations'
 
 /** The generator's templates, relative to the workspace root. */
 const TEMPLATES = 'tools/package/src/generators/make-publishable/files'
+
+/** The branch the README's links point at. */
+const MAIN = { kind: 'branch', name: 'main' } as const
 
 /** The build executor of this repository: the packaged build, then the registry README. */
 const BUILD_EXECUTOR = '@hyperfrontend/package:build'
@@ -235,8 +240,12 @@ function updateE2eProjectJson(tree: Tree, options: NormalizedOptions): void {
 function generatePublishableReadme(tree: Tree, options: NormalizedOptions): void {
   const engines = readJson<PublishedPackageJson>(tree, joinPathFragments(options.projectRoot, 'package.json')).engines ?? {}
   const nodeFloor = nodeFloorOf(engines['node'] ?? '')
+  const addresses = addressesOf(HOST_LAYOUT.repository)
   const templateOptions = {
     ...options,
+    buildBadge: HOST_LAYOUT.buildBadge(options.projectName),
+    licenseUrl: addresses.file({ revision: MAIN, path: 'LICENSE.md' }),
+    repositoryUrl: addresses.repository.base,
     compatibilityGlyphs: {
       node: SUPPORT_GLYPHS[options.compatibility.node],
       browser: SUPPORT_GLYPHS[options.compatibility.browser],
@@ -249,35 +258,16 @@ function generatePublishableReadme(tree: Tree, options: NormalizedOptions): void
 }
 
 /**
- * Create CI workflow status file for the library.
+ * Create the files the host description asks of a library, its status workflow among them.
  *
  * @param tree - Virtual file system tree
  * @param options - Normalized options
  */
 function createCIWorkflow(tree: Tree, options: NormalizedOptions): void {
-  const workflowPath = `.github/workflows/ci-${options.projectName}.yml`
-
-  const workflowContent = `name: ${options.projectName}
-
-on:
-  workflow_run:
-    workflows: [ci]
-    types: [completed]
-    branches: [main]
-
-permissions:
-  actions: read
-
-jobs:
-  status:
-    uses: ./.github/workflows/_lib-status.yml
-    with:
-      project-name: ${options.projectName}
-      library-path: ${options.projectRoot}
-`
-
-  tree.write(workflowPath, workflowContent)
-  logger.info(`Created CI workflow: ${workflowPath}`)
+  for (const file of HOST_LAYOUT.libraryFiles(options.projectName, options.projectRoot)) {
+    tree.write(file.path, file.content)
+    logger.info(`Created CI workflow: ${file.path}`)
+  }
 }
 
 /**

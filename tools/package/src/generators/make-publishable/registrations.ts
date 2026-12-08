@@ -1,6 +1,7 @@
 import type { Tree } from '@hyperfrontend/workspace/runner'
 import type { DocsCategory, EcosystemTierId, LibraryFacts } from './lib/library-facts'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
+import { HOST_LAYOUT } from '@hyperfrontend/pipeline/host'
 import { joinPathFragments, readJson, readProjectConfiguration } from '@hyperfrontend/workspace/generators'
 import { logger } from '../../lib/logger'
 import { registerLibraryCoverageUpload } from './lib/ci-main-workflow'
@@ -12,8 +13,8 @@ import { docsPageFiles } from './lib/docs-pages'
 import { deriveLibraryFacts } from './lib/library-facts'
 import { registerPackageRow } from './lib/root-readme'
 
-/** The workflow that uploads every library's coverage from main. */
-export const CI_MAIN_WORKFLOW = '.github/workflows/ci-main.yml'
+/** The pipeline definition that uploads every library's coverage from main. */
+export const CI_MAIN_WORKFLOW = HOST_LAYOUT.mainDefinition
 
 /** The README whose packages table lists every published package. */
 export const ROOT_README = 'README.md'
