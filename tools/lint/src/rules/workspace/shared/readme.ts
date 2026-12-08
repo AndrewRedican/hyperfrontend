@@ -5,7 +5,9 @@
  * @module rules/workspace/shared/readme
  */
 
+import type { BadgeMark } from '@hyperfrontend/pipeline/host'
 import { parseURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
+import { HOST_LAYOUT } from '@hyperfrontend/pipeline/host'
 
 /** A run of centred paragraphs. */
 export interface CentredBlock {
@@ -25,28 +27,11 @@ export interface ReadmeLine {
   readonly line: number
 }
 
-/** The host a badge is served from. */
-export interface BadgeHost {
-  /** The hostname, matched exactly. */
-  readonly host: string
-}
+/** What marks a badge, wherever it sits in the block, in the order the host description lists the badges. */
+export const BADGE_MARKS: readonly BadgeMark[] = HOST_LAYOUT.badges.map((badge) => badge.mark)
 
-/** A badge's mark: a fragment of its URL, or the host serving it. */
-export type BadgeMark = RegExp | BadgeHost
-
-/** What marks a badge, wherever it sits in the block. */
-export const BADGE_MARKS: readonly BadgeMark[] = [
-  /\/github\/actions\/workflow\/status/i,
-  { host: 'codecov.io' },
-  /\/npm\/v\//i,
-  { host: 'bundlephobia.com' },
-  /\/all-contributors/i,
-  /\/license-MIT/i,
-  /\/npm\/dm\//i,
-  /\/github\/stars/i,
-  /[/=]node-%3E%3D/i,
-  /[/=]tree%20shakeable/i,
-]
+/** The name of each badge, in the same order. */
+export const BADGE_NAMES: readonly string[] = HOST_LAYOUT.badges.map((badge) => badge.name)
 
 /** A URL written out in full, wherever it sits in the text. */
 const ABSOLUTE_URL = /https?:\/\/[^\s"'<>()]+/gi

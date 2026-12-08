@@ -29,6 +29,12 @@ testRule(rule, {
   valid: [
     { name: 'every library listed under the configured section', path: README, text: `# Root\n\n${COMPLETE}`, options: OPTIONS },
     {
+      name: 'links that name no library of the repository beside the ones that do',
+      path: README,
+      text: `# Root\n\n${COMPLETE}| [elsewhere](https://example.com/libs/pub) | words |\n| [issues](https://github.com/o/r/issues/1) | words |\n`,
+      options: OPTIONS,
+    },
+    {
       name: 'libraries spread over the two default sections',
       path: README,
       text: `${section('Main Packages', row('libs/pub'))}\n${section('Internal Packages', row('libs/utils/json'), row('plugins/anon'))}`,

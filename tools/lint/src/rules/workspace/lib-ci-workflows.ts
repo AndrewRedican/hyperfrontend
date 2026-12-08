@@ -1,15 +1,17 @@
 /**
- * Every publishable library is wired into continuous integration: a status workflow of its own
- * and a coverage entry in the main workflow. Read from the main workflow's raw text.
+ * Every publishable library is wired into continuous integration: the files the host description
+ * asks of a library, and a coverage entry in the main pipeline definition. Read from the main
+ * definition's raw text.
  *
  * @module rules/workspace/lib-ci-workflows
  */
 
 import type { RuleContext, TextDocument } from '@hyperfrontend/linter'
 import { existsSync } from 'node:fs'
-import { basename, dirname, join, posix } from 'node:path'
+import { basename, dirname, join, posix, relative, sep } from 'node:path'
 import { defineRule } from '@hyperfrontend/linter'
 import { positionAt } from '@hyperfrontend/linter/helpers'
+import { HOST_LAYOUT } from '@hyperfrontend/pipeline/host'
 import { readProjectFile, workspaceRootOf } from '@hyperfrontend/workspace/lint'
 import { publishableLibraries } from './shared/libraries.ts'
 
@@ -30,9 +32,9 @@ export default defineRule<undefined, TextDocument>({
   fixable: false,
   create(context: RuleContext<undefined, TextDocument>) {
     const path = context.file.path
-    const workflows = dirname(path)
-    const workspaceRoot = workspaceRootOf(workflows)
-    if (basename(path) !== 'ci-main.yml' || workspaceRoot === null || workflows !== join(workspaceRoot, '.github', 'workflows')) return {}
+    const workspaceRoot = workspaceRootOf(dirname(path))
+    if (workspaceRoot === null || relative(workspaceRoot, path).split(sep).join(posix.sep) !== HOST_LAYOUT.mainDefinition) return {}
+    const definition = basename(HOST_LAYOUT.mainDefinition)
     return {
       document(node) {
         const endPosition = positionAt(context.file.lines, node.end)
@@ -46,14 +48,13 @@ export default defineRule<undefined, TextDocument>({
           const projectName = readProjectFile(library.directory)?.name
           const name = typeof projectName === 'string' ? projectName : `lib-${basename(library.directory)}`
           const flag = coverageFlag(library.path)
-          if (!existsSync(join(workflows, `ci-${name}.yml`))) {
-            report(`Publishable library '${name}' (${library.path}) is missing status workflow. Create: .github/workflows/ci-${name}.yml`)
+          for (const file of HOST_LAYOUT.libraryFiles(name, library.path)) {
+            if (!existsSync(join(workspaceRoot, file.path)))
+              report(`Publishable library '${name}' (${library.path}) is missing status workflow. Create: ${file.path}`)
           }
-          if (!context.file.text.includes(`"${flag}:${library.path}"`)) {
-            report(
-              `Publishable library '${name}' (${library.path}) is missing coverage entry in ci-main.yml. Add: "${flag}:${library.path}"`
-            )
-          }
+          const entry = HOST_LAYOUT.coverageEntry(flag, library.path)
+          if (!context.file.text.includes(entry))
+            report(`Publishable library '${name}' (${library.path}) is missing coverage entry in ${definition}. Add: ${entry}`)
         }
       },
     }

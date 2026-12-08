@@ -12,7 +12,7 @@ import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
 import { defineRule } from '@hyperfrontend/linter'
 import { isPublishableLibrary, readPackageFile } from '@hyperfrontend/workspace/lint'
 import { keyFeatureFindings } from './shared/key-features.ts'
-import { BADGE_MARKS, badgeBlock, carriesBadge, shortDescription } from './shared/readme.ts'
+import { BADGE_MARKS, BADGE_NAMES, badgeBlock, carriesBadge, shortDescription } from './shared/readme.ts'
 
 /** A heading and the content under it. */
 interface Section {
@@ -58,20 +58,6 @@ const SCOPE = '@hyperfrontend/'
 const DOCS_ORIGIN = 'https://www.hyperfrontend.dev'
 const DOCS_PATH = '/docs/'
 const GUIDES_PATH = '/docs/guides/'
-
-/** The badges a README carries, in the order their absence is reported. */
-const BADGE_NAMES = [
-  'Build badge',
-  'Coverage badge',
-  'npm version badge',
-  'Bundle size badge',
-  'Contributors badge',
-  'License badge',
-  'npm downloads badge',
-  'GitHub stars badge',
-  'Node version badge',
-  'Tree-shakeable badge',
-]
 
 /** The level-two sections, in order. */
 const REQUIRED_SECTIONS: readonly Required[] = [

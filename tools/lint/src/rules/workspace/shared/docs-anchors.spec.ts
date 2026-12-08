@@ -101,10 +101,12 @@ describe('linkProblem', () => {
       verdict('https://github.com/other/x'),
       verdict(`${REPO}/blob/main/missing.md`, ''),
       verdict('https://example.com/x'),
+      verdict('https://git.example/org/repo/blob/main/missing.md', 'https://git.example/org/repo'),
     ]).toEqual([
       'ok',
       'the repository has no file at missing.md',
-      'libs is a directory; link it with /tree/ rather than /blob/',
+      'libs is a directory; link it as a directory rather than as a file',
+      'ok',
       'ok',
       'ok',
       'ok',
