@@ -1,6 +1,6 @@
 {
   "name": "@hyperfrontend/forge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Host your own Git repositories, control who has access, and mirror them to GitHub or any other host.",
   "license": "MIT",
   "type": "module",
