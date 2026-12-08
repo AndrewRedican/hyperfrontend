@@ -1,9 +1,9 @@
 /**
  * The one description of what this repository keeps on its host beyond Git: where the repository
  * is, which pipeline definitions decide how a leg runs, the files and the coverage entry every
- * publishable library must have there, the badges a library's README carries, and the run-state
- * service a main run writes to. The only module of the tooling that names files under the host's
- * own directory.
+ * publishable library must have there, the badges a library's README carries, the run-state
+ * service a main run writes to and how the run's jobs are reported there. The only module of the
+ * tooling that names files under the host's own directory.
  *
  * @module host/layout
  */
@@ -101,6 +101,12 @@ export interface RepositoryHostLayout {
   buildBadge(project: string): BuildBadge
   /** The run-state service a main run writes to. */
   readonly runState: RunStateService
+  /** The phase each job that is no leg is reported as, by the job's name on the host. A job that is not listed sends no phase. */
+  readonly phases: Readonly<Record<string, string>>
+  /** The jobs that are neither a leg nor a phase whose failure still fails the run, by their names on the host. */
+  readonly watchedJobs: readonly string[]
+  /** The few of the host's credential variables a publishing task keeps, because the registry's client asks the host with them. */
+  readonly provenanceVariables: readonly string[]
 }
 
 /** The directory the host reads its own configuration from. */
@@ -198,4 +204,14 @@ export const HOST_LAYOUT: RepositoryHostLayout = freeze({
     host: 'github',
     audience: 'hyperfrontend-run-state',
   }),
+  phases: freeze({
+    plan: 'plan',
+    'binary-budget': 'binary-budget',
+    'version-check': 'version-check',
+    'push-tags': 'push-tags',
+    'github-release': 'release',
+    'dispatch-native-builds': 'native-builds',
+  }),
+  watchedJobs: freeze(['records']),
+  provenanceVariables: freeze(['ACTIONS_ID_TOKEN_REQUEST_URL', 'ACTIONS_ID_TOKEN_REQUEST_TOKEN']),
 })

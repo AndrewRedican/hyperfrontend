@@ -272,6 +272,16 @@ describe('logPathOf', () => {
 })
 
 describe('executeTask', () => {
+  it("leaves the withheld names out of the task's environment, those set on top included", async () => {
+    await executeTask(nodeTask('process.stdout.write(String(process.env.HF_KEEP) + " " + String(process.env.HF_SECRET))'), {
+      root: directory.path,
+      logDirectory: 'logs',
+      env: { HF_KEEP: 'kept', HF_SECRET: 'held' },
+      withhold: ['HF_SECRET'],
+    })
+    expect(readFileSync(join(directory.path, 'logs/lib-a__build.log'), 'utf8')).toBe('kept undefined')
+  })
+
   it('writes the log and reports success', async () => {
     const outcome = await executeTask(nodeTask('process.stdout.write("built")'), { root: directory.path, logDirectory: 'logs' })
     expect({ outcome, log: readFileSync(join(directory.path, 'logs/lib-a__build.log'), 'utf8') }).toEqual({

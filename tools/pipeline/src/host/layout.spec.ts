@@ -46,6 +46,24 @@ describe('HOST_LAYOUT', () => {
     })
   })
 
+  it("maps each job that is no leg to run-state's phase, and watches the records job", () => {
+    expect({ phases: HOST_LAYOUT.phases, watched: HOST_LAYOUT.watchedJobs }).toEqual({
+      phases: {
+        plan: 'plan',
+        'binary-budget': 'binary-budget',
+        'version-check': 'version-check',
+        'push-tags': 'push-tags',
+        'github-release': 'release',
+        'dispatch-native-builds': 'native-builds',
+      },
+      watched: ['records'],
+    })
+  })
+
+  it('keeps only the variables a workload token is asked with for a publishing task', () => {
+    expect(HOST_LAYOUT.provenanceVariables).toEqual(['ACTIONS_ID_TOKEN_REQUEST_URL', 'ACTIONS_ID_TOKEN_REQUEST_TOKEN'])
+  })
+
   it('lists the badges a README carries, in the order their absence is reported', () => {
     expect(HOST_LAYOUT.badges.map((badge) => badge.name)).toEqual([
       'Build badge',

@@ -6,6 +6,7 @@
  * @module pipeline/model
  */
 
+import type { CoverageTotals } from '@hyperfrontend/forge/runs'
 import type { ReasonRule } from '@hyperfrontend/workspace/graph'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 
@@ -235,6 +236,8 @@ export interface TaskResult {
   readonly excerpt?: string
   /** Where the task really ran, when the outcome is an earlier run's and the task did not run here. */
   readonly inherited?: Origin
+  /** What a test task that succeeded measured of its project; absent for any other task. */
+  readonly coverage?: CoverageTotals
 }
 
 /** The results of one environment's run. */

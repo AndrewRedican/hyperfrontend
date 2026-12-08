@@ -253,3 +253,55 @@ describe('runEnvironmentPlan with inherited tasks', () => {
     ])
   })
 })
+
+describe('runEnvironmentPlan with a report', () => {
+  /**
+   * Runs a plan with a report that records what it is told.
+   *
+   * @param plan - The plan run
+   * @param outcomes - What a task ends as, by id
+   * @returns What the report was told, in order
+   */
+  async function reported(plan: Plan, outcomes: Readonly<Record<string, Partial<RunOutcome>>> = {}): Promise<string[]> {
+    const told: string[] = []
+    await ran(plan, outcomes, {
+      checks: null,
+      report: {
+        legStarted: (results) => told.push(`leg ${results.environment} ${results.startedAt} ${results.tasks.length}`),
+        taskStarted: (id, startedAt) => told.push(`started ${id} ${startedAt}`),
+        taskEnded: (result) => told.push(`ended ${result.id} ${result.outcome}${result.coverage === undefined ? '' : ' with coverage'}`),
+      },
+    })
+    return told
+  }
+
+  it('says the leg started, each task as it starts and each as it ends', async () => {
+    expect(await reported(PLAN)).toEqual([
+      'leg linux 5000 0',
+      'started lib-a:typecheck 5000',
+      'ended lib-a:typecheck success',
+      'started lib-a:build 5000',
+      'ended lib-a:build success',
+      'started lib-b:test 5000',
+      'ended lib-b:test success',
+    ])
+  })
+
+  it('says each inherited task ended before anything runs', async () => {
+    expect(await reported(INHERITING)).toEqual([
+      'leg linux 5000 2',
+      'ended lib-a:typecheck success',
+      'ended lib-b:test success',
+      'started lib-a:build 5000',
+      'ended lib-a:build success',
+    ])
+  })
+
+  it("carries a task's coverage into its result", async () => {
+    const lines = { covered: 1, total: 2 }
+    const coverage = { lines, branches: lines, functions: lines }
+    expect(
+      (await ran(PLAN, { 'lib-b:test': { coverage } }, { checks: null })).results.tasks.find((item) => item.id === 'lib-b:test')
+    ).toEqual(expect.objectContaining({ coverage }))
+  })
+})

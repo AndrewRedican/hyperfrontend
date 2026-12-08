@@ -1,0 +1,200 @@
+/**
+ * What the pipeline's commands write to the run-state service on a main run: `open` opens the
+ * attempt, `plan` writes the plan and the graph, each leg its reports as its tasks start and end and
+ * `finalize` again from the file a stopped leg left, and `close` ends the attempt. Off a CI host,
+ * off a main run, or in a job that may not ask for a workload token, nothing is written.
+ *
+ * @module bin/run-state
+ */
+
+import type { CiHost, HostJob } from '@hyperfrontend/forge'
+import type { AttemptRef, GraphDocument, RunHeader } from '@hyperfrontend/forge/runs'
+import type { Envelope, GraphBody } from '@hyperfrontend/workspace/graph'
+import type { RunReport } from '../src/pipeline/environment'
+import type { RunOutcome } from '../src/pipeline/execute'
+import type { Environment, Plan, PlanTask, RunResults } from '../src/pipeline/model'
+import type { AttemptWriter } from '../src/run-state/writer'
+import { execFileSync } from 'node:child_process'
+import { runStateClient } from '@hyperfrontend/forge/runs/client'
+import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
+import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
+import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
+import { HOST_LAYOUT } from '../src/host/layout'
+import { withCoverage } from '../src/run-state/coverage'
+import { withheldVariables } from '../src/run-state/credentials'
+import { targetSettingsOf } from '../src/run-state/targets'
+import { attemptRefOf, graphDocumentOf, runHeaderOf, runPlanOf } from '../src/run-state/wire'
+import { closeAttempt, endLeg, legReport, openAttempt, sendLeg, undeliveredLines } from '../src/run-state/writer'
+
+/** Where the pipeline keeps its files, workspace-relative. */
+const PIPELINE_DIRECTORY = '.hf/pipeline'
+
+/** What the commands share with the pipeline's command line. */
+export interface RunStateContext {
+  /** The workspace root, absolute. */
+  readonly root: string
+  /** The CI host the process runs on, or null. */
+  readonly host: CiHost | null
+  /** Writes a line of the job's log. */
+  readonly say: (line: string) => void
+  /** Writes a notice. */
+  readonly notice: (message: string) => void
+  /** Reads a workspace-relative file, or answers null where it is absent. */
+  readonly readText: (path: string) => string | null
+}
+
+/** The run's report as an option of the environment's run: absent where nothing is written. */
+interface LegReportOption {
+  /** What the run says as it goes. */
+  readonly report?: RunReport
+}
+
+/** What a leg's run asks of the run-state commands. */
+export interface LegRunState {
+  /** The names a task's environment leaves out. */
+  withheldOf(task: PlanTask): readonly string[]
+  /** A task's outcome with the coverage it measured, read as its process exits. */
+  measured(task: PlanTask, outcome: RunOutcome): RunOutcome
+  /** The report the run makes as it goes, none where nothing is written. */
+  reportOf(environment: Environment): LegReportOption
+  /** Says how the leg ended and waits for every write. */
+  end(results: RunResults): Promise<void>
+}
+
+/** The run-state writer of a main run's job, with the write of the graph the plan was made from. */
+interface MainWriter extends AttemptWriter {
+  /** Writes the graph, or null where the client may not write. */
+  readonly putGraph: ((ref: AttemptRef, document: GraphDocument) => Promise<void>) | null
+}
+
+/** The run-state commands of the pipeline's command line. */
+export interface RunStateCommands {
+  /** Opens the attempt of a main run. */
+  open(main: boolean): Promise<void>
+  /** Writes a main plan, and the graph it was made from where the service takes its size. */
+  writePlan(planned: Plan): Promise<void>
+  /** What a leg's run of a plan needs. */
+  legOf(planned: Plan): LegRunState
+  /** Sends a stopped leg's reports again from its file. */
+  resendLeg(results: RunResults): Promise<void>
+  /** Ends the attempt of a main run. */
+  close(main: boolean, planPath: string): Promise<void>
+}
+
+/**
+ * The run-state commands, on the pipeline's host and workspace.
+ *
+ * @param context - The workspace, the host and where lines go
+ * @returns What `open`, `plan`, `run`, `finalize` and `close` call
+ */
+export function runStateCommands(context: RunStateContext): RunStateCommands {
+  const { root, host, say, notice, readText } = context
+  const readJson = <Value>(path: string): Value | null => {
+    const text = readText(path)
+    return text === null ? null : (parse(text) as Value)
+  }
+
+  const writerOf = (main: boolean): MainWriter | null => {
+    if (!main || host === null) return null
+    const { service, tenant, host: name, audience } = HOST_LAYOUT.runState
+    const client = runStateClient({ service, tenant, host: name, audience, ciHost: host, notice })
+    if (client.write === null) {
+      notice('the run state is not written: this job may not ask for a workload token')
+      return null
+    }
+    return { writer: client.write, ref: attemptRefOf(name, host.run), putGraph: client.putGraph }
+  }
+
+  const headerOf = (run: CiHost['run']): RunHeader => {
+    let title: string | null = null
+    try {
+      title = execFileSync('git', ['log', '-1', '--format=%s', run.commit], { cwd: root, encoding: 'utf8' }).trim() || null
+    } catch {
+      // why: a checkout without the commit still opens the attempt, with no title
+    }
+    return runHeaderOf(run, title, dateNow())
+  }
+
+  const settle = async (target: AttemptWriter | null): Promise<void> => {
+    if (target === null) return
+    for (const line of undeliveredLines(await target.writer.settle())) say(host?.log.annotation?.('warning', line) ?? line)
+  }
+
+  const runOf = (): CiHost['run'] => (host as CiHost).run
+
+  return {
+    open: async (main) => {
+      const target = writerOf(main)
+      if (target === null) return
+      openAttempt(target, headerOf(runOf()), null)
+      await settle(target)
+    },
+    writePlan: async (planned) => {
+      const target = writerOf(planned.main)
+      if (target === null) return
+      openAttempt(target, headerOf(runOf()), runPlanOf(planned, target.ref.host))
+      const envelope = readJson<Envelope<GraphBody>>('.hf/graph/graph.json')
+      const graph = envelope === null ? null : graphDocumentOf(envelope.body, runOf().commit, dateNow())
+      if (graph === null) notice('the graph is not written: it is absent or heavier than the run-state service takes')
+      else void target.putGraph?.(target.ref, graph)
+      await settle(target)
+    },
+    legOf: (planned) => {
+      const envelope = readJson<Envelope<GraphBody>>(`${PIPELINE_DIRECTORY}/graph.json`)
+      const roots = createMap((envelope?.body.projects ?? []).map((project) => [project.name, project.root] as const))
+      const projectRootOf = (project: string): string | null => roots.get(project) ?? null
+      const settingsOf = (projectRoot: string, target: string): ReturnType<typeof targetSettingsOf> =>
+        targetSettingsOf(readText, projectRoot, target)
+      const target = writerOf(planned.main)
+      if (target !== null) openAttempt(target, headerOf(runOf()), runPlanOf(planned, target.ref.host))
+      return {
+        withheldOf: (task) => {
+          const projectRoot = projectRootOf(task.project)
+          return withheldVariables({
+            credentialVariables: host?.credentialVariables ?? [],
+            provenanceVariables: HOST_LAYOUT.provenanceVariables,
+            executor: projectRoot === null ? null : settingsOf(projectRoot, task.target).executor,
+            main: planned.main,
+          })
+        },
+        measured: (task, outcome) => withCoverage(task, outcome, { root, projectRootOf, settingsOf }),
+        reportOf: (environment) => (target === null ? {} : { report: legReport(target, environment, process.version) }),
+        end: async (results) => {
+          if (target !== null) endLeg(target, results, process.version)
+          await settle(target)
+        },
+      }
+    },
+    resendLeg: async (results) => {
+      const target = writerOf(true)
+      if (target !== null) sendLeg(target, results, process.version)
+      await settle(target)
+    },
+    close: async (main, planPath) => {
+      const target = writerOf(main)
+      if (target === null) return
+      const planned = readJson<Plan>(planPath)
+      const results = (planned?.environments ?? []).flatMap((environment) => {
+        const found = readJson<RunResults>(`${PIPELINE_DIRECTORY}/results-${environment}.json`)
+        return found === null ? [] : [found]
+      })
+      let jobs: readonly HostJob[] | null = null
+      try {
+        jobs = (await host?.jobs?.()) ?? null
+      } catch (error) {
+        notice(`the run's jobs could not be listed: ${error instanceof Error ? error.message : String(error)}`)
+      }
+      const end = closeAttempt(target, {
+        header: headerOf(runOf()),
+        plan: planned === null ? null : runPlanOf(planned, target.ref.host),
+        results,
+        jobs,
+        layout: { phases: HOST_LAYOUT.phases, watched: HOST_LAYOUT.watchedJobs },
+        node: process.version,
+        readAt: dateNow(),
+      })
+      say(`run state: the attempt ended ${end.outcome}`)
+      await settle(target)
+    },
+  }
+}

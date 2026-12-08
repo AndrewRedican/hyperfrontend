@@ -21,6 +21,16 @@ import { scheduledNeeds } from './inherit'
 import { inheritedResults, taskResult } from './report'
 import { runSchedule } from './schedule'
 
+/** What a run says of itself as it goes, for a service that keeps the run's state. */
+export interface RunReport {
+  /** The leg started: the results before any task ran, which carry its start. */
+  legStarted(results: RunResults): void
+  /** A task started. */
+  taskStarted(id: string, startedAt: number): void
+  /** A task ended, was inherited, skipped or cancelled: its entry of the results file. */
+  taskEnded(result: TaskResult): void
+}
+
 /** What the run of an environment needs. */
 export interface EnvironmentRunOptions {
   /** The plan, marked or not. */
@@ -51,6 +61,8 @@ export interface EnvironmentRunOptions {
   readonly now: () => number
   /** Cancels what has not started. */
   readonly signal?: AbortSignal
+  /** Where the run says what it does as it goes; nothing is said when left out. */
+  readonly report?: RunReport
 }
 
 /**
@@ -94,6 +106,8 @@ export async function runEnvironmentPlan(options: EnvironmentRunOptions): Promis
       node: options.node,
     }
   }
+  options.report?.legStarted(snapshot(false))
+  for (const result of inherited) options.report?.taskEnded(result)
   if (inherited.length > 0) {
     // why: written before anything runs, so a run cancelled early still hands its inherited outcomes on to the next
     options.write(snapshot(false))
@@ -109,12 +123,14 @@ export async function runEnvironmentPlan(options: EnvironmentRunOptions): Promis
     signal: options.signal,
     now,
     onStart: (task) => {
+      options.report?.taskStarted(task.id, now())
       say(`▶ ${task.id}`)
       open(chainOf.get(task.id) as Chain)
     },
     onEnd: (task, result) => {
       const finished = taskResult(task, result, readLog)
       settled.set(task.id, finished)
+      options.report?.taskEnded(finished)
       const heading = `${task.id} (${result.outcome}${result.detail === null ? '' : `, ${result.detail}`}, ${round(result.durationMs / 1000)}s)`
       for (const line of replayLines(heading, result.log === null ? '' : readLog(result.log), options.log)) say(line)
       const annotate = options.log?.annotation ?? null
