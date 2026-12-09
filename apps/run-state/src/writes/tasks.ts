@@ -51,6 +51,35 @@ export function tallyOf(tasks: readonly StoredTask[]): Tally {
 }
 
 /**
+ * Tells whether a report only adds coverage to an end that has none: every other member equal. Such a report fills the end in rather than
+ * contradicting it, before the leg ends or after: a writer reports an end at once and again when the run closes, and a service that was
+ * replaced between the two may have stored the first without the coverage its writer sent.
+ *
+ * @param held - The task's report as stored.
+ * @param report - The report that arrived.
+ * @returns `true` for an end that differs from the stored end only by carrying coverage.
+ *
+ * @example
+ * ```typescript
+ * fillsCoverage(ended, { ...ended, coverage }) // => true, where `ended` has no coverage
+ * fillsCoverage(ended, { ...ended, outcome: 'failure', coverage }) // => false
+ * ```
+ */
+export function fillsCoverage(held: TaskReport, report: TaskReport): boolean {
+  if (
+    held.state !== 'ended' ||
+    report.state !== 'ended' ||
+    'coverage' in held ||
+    report.coverage === undefined ||
+    report.coverage === null
+  ) {
+    return false
+  }
+  // how: a member that is undefined is left out of the canonical text, as an absent one is
+  return canonicalJson(held) === canonicalJson({ ...report, coverage: undefined })
+}
+
+/**
  * Applies each report of a write to a leg's tasks, by itself, under the rule that a task holds one end.
  *
  * @param held - The leg's tasks as stored.
@@ -70,6 +99,14 @@ function apply(held: readonly StoredTask[], reports: readonly TaskReport[], clos
   for (const report of reports) {
     const index = at.get(report.id)
     const stored = index === undefined ? undefined : tasks[index]
+    if (stored !== undefined && fillsCoverage(stored.report, report)) {
+      tasks[index as number] = { ...stored, report }
+      applied = true
+      if ((report as EndedTaskReport).outcome === 'success' && (report as EndedTaskReport).inherited === null) {
+        covered.push(report as EndedTaskReport)
+      }
+      continue
+    }
     const verdict = judge(stored, report)
     if (verdict === 'conflict') {
       const task = stored as StoredTask

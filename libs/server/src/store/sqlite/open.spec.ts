@@ -62,13 +62,13 @@ describe('openFile, the order of the open', () => {
     const seen: string[] = []
     const handle = openFile(
       standInEngine((sql, phase) => void (phase === 'prepare' ? undefined : seen.push(sql))),
-      settings(250, 'full'),
+      settings(6000, 'full'),
       () => 0,
       () => void seen.push('migrate')
     )
     handle.close()
     expect(seen).toEqual([
-      'PRAGMA busy_timeout = 250',
+      'PRAGMA busy_timeout = 6000',
       'BEGIN',
       'SELECT 1 AS present FROM sqlite_schema LIMIT 1',
       'PRAGMA application_id',
@@ -76,7 +76,7 @@ describe('openFile, the order of the open', () => {
       'PRAGMA journal_mode = WAL',
       'PRAGMA synchronous = FULL',
       'migrate',
-      'PRAGMA busy_timeout = 250',
+      'PRAGMA busy_timeout = 6000',
       'close',
     ])
   })
@@ -105,7 +105,7 @@ describe('openFile, the order of the open', () => {
     expect(withHandle(file(), (plain) => plain.prepare('PRAGMA journal_mode').get())).toEqual({ journal_mode: 'wal' })
   })
 
-  it('N8 waits for another process for a tenth of a second while it opens with a busy timeout of 0, and not at all afterwards', () => {
+  it('N8 waits for another process for five seconds while it opens with a busy timeout of 0, and not at all afterwards', () => {
     const seen: string[] = []
     const handle = openFile(
       standInEngine((sql, phase) => void (phase === 'exec' && sql.includes('busy_timeout') ? seen.push(sql) : undefined)),
@@ -115,18 +115,18 @@ describe('openFile, the order of the open', () => {
     )
     const after = handle.prepare('PRAGMA busy_timeout').get()
     handle.close()
-    expect({ seen, after }).toEqual({ seen: ['PRAGMA busy_timeout = 100', 'PRAGMA busy_timeout = 0'], after: { timeout: 0 } })
+    expect({ seen, after }).toEqual({ seen: ['PRAGMA busy_timeout = 5000', 'PRAGMA busy_timeout = 0'], after: { timeout: 0 } })
   })
 
   it('keeps a busy timeout above the floor as it is while it opens', () => {
     const seen: string[] = []
     openFile(
       standInEngine((sql, phase) => void (phase === 'exec' && sql.includes('busy_timeout') ? seen.push(sql) : undefined)),
-      settings(2000),
+      settings(8000),
       () => 0,
       () => undefined
     ).close()
-    expect(seen).toEqual(['PRAGMA busy_timeout = 2000', 'PRAGMA busy_timeout = 2000'])
+    expect(seen).toEqual(['PRAGMA busy_timeout = 8000', 'PRAGMA busy_timeout = 8000'])
   })
 })
 
@@ -159,7 +159,7 @@ describe('openFile, the journal statement', () => {
       )
     )
     expect({ tries, failure }).toEqual({
-      tries: 50,
+      tries: 500,
       failure: {
         code: 'ERR_STORE_SQLITE_OPEN_FAILED',
         message: `The database is held by another process: ${file()}. (SQLite result 5)`,
@@ -167,7 +167,7 @@ describe('openFile, the journal statement', () => {
     })
   })
 
-  it('N8 repeats the journal statement for a tenth of a second with a busy timeout of 0', () => {
+  it('N8 repeats the journal statement for five seconds with a busy timeout of 0', () => {
     let tries = 0
     let now = 0
     thrownBy(() =>
@@ -183,7 +183,7 @@ describe('openFile, the journal statement', () => {
         () => undefined
       )
     )
-    expect(tries).toBe(10)
+    expect(tries).toBe(500)
   })
 
   it('SQ-36 gives up after 100,000 tries on a clock that stands still', () => {
