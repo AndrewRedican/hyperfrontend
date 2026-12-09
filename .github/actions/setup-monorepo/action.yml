@@ -23,4 +23,5 @@ runs:
 
     - name: Install dependencies
       shell: bash
-      run: npm ci
+      # why: install scripts are third-party code, so they run without the variables a job with id-token asks a workload token with
+      run: env -u ACTIONS_ID_TOKEN_REQUEST_URL -u ACTIONS_ID_TOKEN_REQUEST_TOKEN npm ci
