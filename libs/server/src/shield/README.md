@@ -7,16 +7,13 @@ import { health, readiness, route, router, startService, jsonResponse } from '@h
 import { defineReasons, excludedClients, localShield, tripwire } from '@hyperfrontend/server/shield'
 
 const shield = localShield({ service: 'hello', catalog: defineReasons() })
+const hello = route('GET', '/hello', () => jsonResponse(200, { ok: true }))
+const front = [health(), readiness(), excludedClients(shield)]
 
 await startService({
   port: 8080,
-  steps: [
-    health(),
-    readiness(),
-    excludedClients(shield),
-    router({ hello: route('GET', '/hello', () => jsonResponse(200, { hello: 'world' })) }),
-    tripwire(shield),
-  ],
+  // the tripwire comes after the router, so it only sees paths no route knows
+  steps: [...front, router({ hello }), tripwire(shield)],
 })
 // GET /wp-login.php answers 404 like any unknown path, and every later request from that address answers a bare 403
 ```
