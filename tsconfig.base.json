@@ -175,6 +175,7 @@
       "@hyperfrontend/server/identity": ["libs/server/src/identity/index.ts"],
       "@hyperfrontend/server/manifest": ["libs/server/src/manifest/index.ts"],
       "@hyperfrontend/server/policy": ["libs/server/src/policy/index.ts"],
+      "@hyperfrontend/server/shield": ["libs/server/src/shield/index.ts"],
       "@hyperfrontend/server/store": ["libs/server/src/store/index.ts"],
       "@hyperfrontend/server/store/sqlite": ["libs/server/src/store/sqlite/index.ts"],
       "@hyperfrontend/state-machine": ["libs/state-machine/src/index.ts"],
