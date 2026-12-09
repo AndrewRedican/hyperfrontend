@@ -273,6 +273,32 @@ describe('service-statistics, allowed to more than one site', () => {
     )
     expect(granted).toBe('https://other.example')
   })
+
+  it('lets a site a pattern matches read it', async () => {
+    const preview = 'https://docs-4f2a9c1de-team.host.example'
+    const granted = await whileRunning(
+      createFakeNpm('2026-09-11'),
+      { env: { STATISTICS_ALLOWED_ORIGINS: `${SITE},https://docs-*-team.host.example` } },
+      async (running) => {
+        const response = await fetch(new URL('/v1/downloads', running.origin), { headers: { Origin: preview } })
+        return response.headers.get('access-control-allow-origin')
+      }
+    )
+    expect(granted).toBe(preview)
+  })
+
+  it('grants no site that differs from a pattern only after its suffix', async () => {
+    const granted = await whileRunning(
+      createFakeNpm('2026-09-11'),
+      { env: { STATISTICS_ALLOWED_ORIGINS: `${SITE},https://docs-*-team.host.example` } },
+      async (running) => {
+        const headers = { Origin: 'https://docs-4f2a9c1de-team.host.example.attacker.example' }
+        const response = await fetch(new URL('/v1/downloads', running.origin), { headers })
+        return response.headers.get('access-control-allow-origin')
+      }
+    )
+    expect(granted).toBeNull()
+  })
 })
 
 describe('service-statistics, started with an environment it cannot run in', () => {
@@ -294,7 +320,7 @@ describe('service-statistics, started with an environment it cannot run in', () 
   it('names the variable it is missing', async () => {
     const refused = await refuseStatistics(createFakeNpm('2026-09-11'), { env: { STATISTICS_ALLOWED_ORIGINS: undefined } })
     expect(refused.output).toContain(
-      'STATISTICS_ALLOWED_ORIGINS (site) is missing; expected a comma-separated list, each entry an https origin (scheme, host and optional port)'
+      'STATISTICS_ALLOWED_ORIGINS (site) is missing; expected a comma-separated list, each entry an https origin (scheme, host and optional port), or one whose host holds one "*" in its first label'
     )
   })
 

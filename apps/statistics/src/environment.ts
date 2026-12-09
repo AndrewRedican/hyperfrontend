@@ -1,7 +1,7 @@
 import type { Reader, Secret } from '@hyperfrontend/server/environment'
 import { isAbsolute } from 'node:path'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
-import { asDuration, asList, asOrigin, asPort, asText, defineEnvironment, optional, required } from '@hyperfrontend/server/environment'
+import { asCorsOrigin, asDuration, asList, asPort, asText, defineEnvironment, optional, required } from '@hyperfrontend/server/environment'
 import { shieldVariables } from '@hyperfrontend/server/shield'
 import { MIN_REQUEST_GAP_MS } from './collector/model'
 import { asLogLevel } from './log-level'
@@ -84,7 +84,7 @@ export const environmentShape = {
     STATISTICS_TRUSTED_PROXY_HOPS: optional(asCount(0, 16), 0),
   },
   site: {
-    STATISTICS_ALLOWED_ORIGINS: required(asList(asOrigin())),
+    STATISTICS_ALLOWED_ORIGINS: required(asList(asCorsOrigin())),
   },
   data: {
     STATISTICS_DATA_DIR: required(asDirectory()),
