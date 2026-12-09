@@ -244,7 +244,7 @@
 {"package":"@hyperfrontend/cryptography","day":"2026-10-16","downloads":5}
 {"package":"@hyperfrontend/cryptography","day":"2026-10-17","downloads":3}
 {"package":"@hyperfrontend/cryptography","day":"2026-10-18","downloads":6}
-{"package":"@hyperfrontend/cryptography","day":"2026-10-19","downloads":0}
+{"package":"@hyperfrontend/cryptography","day":"2026-10-19","downloads":8}
 {"package":"@hyperfrontend/cryptography","day":"2026-10-20","downloads":0}
 {"package":"@hyperfrontend/cryptography","day":"2026-10-21","downloads":5}
 {"package":"@hyperfrontend/cryptography","day":"2026-10-22","downloads":5}
@@ -292,3 +292,5 @@
 {"package":"@hyperfrontend/cryptography","day":"2026-12-03","downloads":2}
 {"package":"@hyperfrontend/cryptography","day":"2026-12-04","downloads":182}
 {"package":"@hyperfrontend/cryptography","day":"2026-12-05","downloads":48}
+{"package":"@hyperfrontend/cryptography","day":"2026-12-06","downloads":164}
+{"package":"@hyperfrontend/cryptography","day":"2026-12-07","downloads":23}

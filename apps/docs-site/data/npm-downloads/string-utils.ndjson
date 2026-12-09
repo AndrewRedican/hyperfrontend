@@ -244,7 +244,7 @@
 {"package":"@hyperfrontend/string-utils","day":"2026-10-16","downloads":1}
 {"package":"@hyperfrontend/string-utils","day":"2026-10-17","downloads":2}
 {"package":"@hyperfrontend/string-utils","day":"2026-10-18","downloads":2}
-{"package":"@hyperfrontend/string-utils","day":"2026-10-19","downloads":0}
+{"package":"@hyperfrontend/string-utils","day":"2026-10-19","downloads":11}
 {"package":"@hyperfrontend/string-utils","day":"2026-10-20","downloads":0}
 {"package":"@hyperfrontend/string-utils","day":"2026-10-21","downloads":0}
 {"package":"@hyperfrontend/string-utils","day":"2026-10-22","downloads":5}
@@ -292,3 +292,5 @@
 {"package":"@hyperfrontend/string-utils","day":"2026-12-03","downloads":4}
 {"package":"@hyperfrontend/string-utils","day":"2026-12-04","downloads":5}
 {"package":"@hyperfrontend/string-utils","day":"2026-12-05","downloads":31}
+{"package":"@hyperfrontend/string-utils","day":"2026-12-06","downloads":14}
+{"package":"@hyperfrontend/string-utils","day":"2026-12-07","downloads":7}
