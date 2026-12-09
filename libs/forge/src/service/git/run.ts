@@ -148,14 +148,15 @@ export function createGitRunner(deps: GitRunnerDeps): GitRunner {
         if (settled) return
         settled = true
         deps.clock.clearTimeout(timer)
+        // why: output can still arrive after a cap or a time limit settled the call; the stream keeps flowing without the listener, so the child drains and exits
+        output.off('data', collect)
         outcome()
       }
       const timer = deps.clock.setTimeout(() => {
         end(child)
         settle(() => reject(createError('git-timed-out')))
       }, call.timeoutMs)
-      output.on('data', (chunk: Buffer) => {
-        if (settled) return
+      const collect = (chunk: Buffer): void => {
         size += chunk.length
         chunks.push(chunk)
         if (size <= call.capBytes) return
@@ -164,7 +165,8 @@ export function createGitRunner(deps: GitRunnerDeps): GitRunner {
         settle(() =>
           call.onCap === 'truncate' ? resolve({ code: null, stdout, truncated: true, stderr }) : reject(createError('git-output-too-large'))
         )
-      })
+      }
+      output.on('data', collect)
       child.stderr?.on('data', (chunk: Buffer) => {
         stderr = `${stderr}${chunk.toString('utf8')}`.slice(-STDERR_KEPT)
       })
