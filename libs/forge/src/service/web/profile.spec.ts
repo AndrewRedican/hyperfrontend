@@ -1,0 +1,152 @@
+import { describe, expect, it } from '@hyperfrontend/testing'
+import { useTempDir } from '@hyperfrontend/testing/fs'
+import { ORIGIN, OWNED, startOwned } from '../__test-utils__/owner'
+import { profileIdOf } from '../registry/profiles'
+
+const FORM = { Origin: ORIGIN, 'Content-Type': 'application/x-www-form-urlencoded' }
+
+describe('the profile page and the token forms', () => {
+  const temp = useTempDir()
+
+  it('sends nobody to sign in', async () => {
+    const { forge } = await startOwned({ dataDir: temp.path })
+    const answer = await forge.send('GET', '/-/profile')
+    await forge.stop()
+    expect({ status: answer.status, location: answer.headers.get('location') }).toEqual({
+      status: 303,
+      location: '/-/auth/sign-in?return_to=/-/profile',
+    })
+  })
+
+  it("shows an owner's profile, their tokens and the admin choice", async () => {
+    const { forge, owner } = await startOwned({ dataDir: temp.path })
+    await forge.send('POST', '/-/tokens', { ...FORM, Cookie: owner }, 'name=laptop+%3Cone%3E&scope=read&days=30')
+    const answer = await forge.send('GET', '/-/profile', { Cookie: owner })
+    await forge.stop()
+    expect([
+      answer.headers.get('content-security-policy'),
+      answer.body.includes('Owner of every repository'),
+      answer.body.includes('<td>laptop &lt;one&gt;</td>'),
+      answer.body.includes('<option value="admin">admin</option>'),
+      answer.body.includes(profileIdOf('https://one.test', 'owner-1')),
+    ]).toEqual([
+      "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+      true,
+      true,
+      true,
+      true,
+    ])
+  })
+
+  it('shows a profile whose record is gone without a name', async () => {
+    const { forge, owner } = await startOwned({ dataDir: temp.path })
+    const id = profileIdOf('https://one.test', 'owner-1')
+    const stored = await forge.stores.metadata.get('forge', 'profiles', id)
+    await forge.stores.metadata.delete('forge', 'profiles', id, stored?.version as number)
+    const answer = await forge.send('GET', '/-/profile', { Cookie: owner })
+    await forge.stop()
+    expect(answer.body).toContain('<dt>Name</dt><dd></dd>')
+  })
+
+  it("lists a collaborator's repositories and offers no admin token", async () => {
+    const { forge, owner, api, person } = await startOwned({ dataDir: temp.path })
+    const alice = await person('alice')
+    await api('PUT', '/repositories/acme/widgets', owner, { visibility: 'private', defaultBranch: 'main' })
+    await api('PUT', `/repositories/acme/widgets/collaborators/${profileIdOf('https://one.test', 'alice')}`, owner, { access: 'write' })
+    const answer = await forge.send('GET', '/-/profile', { Cookie: alice })
+    await forge.stop()
+    expect([
+      answer.body.includes('<li><a href="/acme/widgets">acme/widgets</a> write</li>'),
+      answer.body.includes('value="admin"'),
+    ]).toEqual([true, false])
+  })
+
+  it('shows a new token once and never keeps the page', async () => {
+    const { forge, owner } = await startOwned({ dataDir: temp.path })
+    const answer = await forge.send('POST', '/-/tokens', { ...FORM, Cookie: owner }, 'name=ci&scope=write&days=7')
+    await forge.stop()
+    expect({
+      status: answer.status,
+      cache: answer.headers.get('cache-control'),
+      token: /<pre class="token">forge_[A-Za-z0-9_-]{43}<\/pre>/.test(answer.body),
+    }).toEqual({
+      status: 200,
+      cache: 'no-store',
+      token: true,
+    })
+  })
+
+  it.each([
+    ['no name', 'scope=read&days=7', 400],
+    ['no scope', 'name=ci&days=7', 400],
+    ['a name with a control character', 'name=a%07b&scope=read&days=7', 400],
+    ['a scope nobody names', 'name=ci&scope=all&days=7', 400],
+    ['no days', 'name=ci&scope=read', 400],
+    ['days past the limit', 'name=ci&scope=read&days=367', 400],
+  ])('refuses a token of %s', async (_name, form, status) => {
+    const { forge, owner } = await startOwned({ dataDir: temp.path })
+    const answer = await forge.send('POST', '/-/tokens', { ...FORM, Cookie: owner }, form)
+    await forge.stop()
+    expect(answer.status).toBe(status)
+  })
+
+  it('refuses a form of another media type', async () => {
+    const { forge, owner } = await startOwned({ dataDir: temp.path })
+    const answer = await forge.send('POST', '/-/tokens', { Origin: ORIGIN, Cookie: owner, 'Content-Type': 'text/plain' }, 'name=ci')
+    await forge.stop()
+    expect(answer.status).toBe(415)
+  })
+
+  it('refuses a form without a content type', async () => {
+    const { forge, owner } = await startOwned({ dataDir: temp.path })
+    const answer = await forge.send('POST', '/-/tokens', { Origin: ORIGIN, Cookie: owner }, 'name=ci')
+    await forge.stop()
+    expect(answer.status).toBe(415)
+  })
+
+  it('refuses a token to a profile that collaborates on nothing', async () => {
+    const { forge, person } = await startOwned({ dataDir: temp.path })
+    const alice = await person('alice')
+    const answer = await forge.send('POST', '/-/tokens', { ...FORM, Cookie: alice }, 'name=ci&scope=read&days=7')
+    await forge.stop()
+    expect(answer.status).toBe(403)
+  })
+
+  it('refuses a token past the live limit', async () => {
+    const { forge, owner } = await startOwned({ dataDir: temp.path, settings: { ...OWNED, limits: { tokens: 1 } } })
+    await forge.send('POST', '/-/tokens', { ...FORM, Cookie: owner }, 'name=a&scope=read&days=7')
+    const answer = await forge.send('POST', '/-/tokens', { ...FORM, Cookie: owner }, 'name=b&scope=read&days=7')
+    await forge.stop()
+    expect(answer.status).toBe(409)
+  })
+
+  it('refuses a form without a session', async () => {
+    const { forge } = await startOwned({ dataDir: temp.path })
+    const answer = await forge.send('POST', '/-/tokens', FORM, 'name=ci&scope=read&days=7')
+    await forge.stop()
+    expect(answer.status).toBe(401)
+  })
+
+  it("revokes one of the person's own tokens and answers another's with the 404", async () => {
+    const { forge, owner, api } = await startOwned({ dataDir: temp.path })
+    await forge.send('POST', '/-/tokens', { ...FORM, Cookie: owner }, 'name=ci&scope=read&days=7')
+    const listed = JSON.parse((await api('GET', '/tokens', owner)).body) as { tokens: { id: string }[] }
+    const id = listed.tokens[0]?.id as string
+    const revoked = await forge.send('POST', `/-/tokens/${id}/revoke`, { Origin: ORIGIN, Cookie: owner })
+    const again = await forge.send('POST', `/-/tokens/${id}/revoke`, { Origin: ORIGIN, Cookie: owner })
+    await forge.stop()
+    expect({ revoked: [revoked.status, revoked.headers.get('location')], again: again.status }).toEqual({
+      revoked: [303, '/-/profile'],
+      again: 404,
+    })
+  })
+
+  it('counts ten tokens an hour per person', async () => {
+    const { forge, owner } = await startOwned({ dataDir: temp.path, settings: { ...OWNED, limits: { tokens: 100 } } })
+    const statuses: number[] = []
+    for (let index = 0; index < 11; index++)
+      statuses.push((await forge.send('POST', '/-/tokens', { ...FORM, Cookie: owner }, `name=t${index}&scope=read&days=1`)).status)
+    await forge.stop()
+    expect(statuses.slice(-2)).toEqual([200, 429])
+  })
+})

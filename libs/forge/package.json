@@ -5,7 +5,8 @@
   "license": "MIT",
   "type": "module",
   "dependencies": {
-    "@hyperfrontend/immutable-api-utils": "1.0.6"
+    "@hyperfrontend/immutable-api-utils": "1.0.6",
+    "@hyperfrontend/server": "0.6.0"
   },
   "exports": {
     ".": "./src/index.js",
@@ -14,6 +15,7 @@
     "./hosts": "./src/hosts/index.js",
     "./runs": "./src/runs/index.js",
     "./runs/client": "./src/runs/client/index.js",
+    "./service": "./src/service/index.js",
     "./package.json": "./package.json"
   },
   "sideEffects": false,
