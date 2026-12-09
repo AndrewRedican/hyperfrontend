@@ -7,7 +7,6 @@ import type { Release } from '../git/slots'
 import type { RepositoryRecord } from '../registry/documents'
 import type { Registry } from '../registry/registry'
 import type { ForgeRuntime } from '../runtime'
-import { statfsSync } from 'node:fs'
 import { Readable as ReadableStream } from 'node:stream'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { httpError } from '@hyperfrontend/server'
@@ -16,6 +15,7 @@ import { repositoryDirectory } from '../data-dir'
 import { accessOf, meets, narrowedBy, NEEDS } from '../registry/access'
 import { isRepositoryName } from '../registry/repositories'
 import { judgePath } from '../shield'
+import { freeBytesOf } from '../volume'
 
 /** A Git service the transport runs. */
 export type GitService = 'git-upload-pack' | 'git-receive-pack'
@@ -189,8 +189,7 @@ export async function judgeTransfer(
     }
     if (need === 'write') {
       if (!runtime.lease.held()) throw httpError(503, 'instance-lease-lost', { 'Retry-After': '10' })
-      const volume = statfsSync(runtime.layout.root)
-      if (volume.bavail * volume.bsize < runtime.values.limits.FORGE_MIN_FREE_BYTES) throw httpError(507, 'volume-full')
+      if (freeBytesOf(runtime.layout.root) < runtime.values.limits.FORGE_MIN_FREE_BYTES) throw httpError(507, 'volume-full')
     }
     const anonymous = principal === null
     const subject: EgressSubject = {

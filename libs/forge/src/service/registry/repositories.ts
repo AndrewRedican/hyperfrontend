@@ -4,12 +4,13 @@ import type { ForgeRuntime } from '../runtime'
 import type { MirrorSetting, RegistryCollections, RepositoryRecord, Visibility } from './documents'
 import type { TransferCounts, WriteLocks } from './lock'
 import { randomBytes } from 'node:crypto'
-import { renameSync, rmSync, statfsSync } from 'node:fs'
+import { renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { httpError } from '@hyperfrontend/server'
 import { AUDIT } from '../audit'
 import { repositoryDirectory } from '../data-dir'
+import { freeBytesOf } from '../volume'
 import { bumpCounter } from './documents'
 
 /** What an owner sets of a repository. */
@@ -138,8 +139,7 @@ export function createRepositories(deps: RepositoryDeps): Repositories {
     }
   }
   const checkVolume = (): void => {
-    const volume = statfsSync(layout.root)
-    if (volume.bavail * volume.bsize < runtime.values.limits.FORGE_MIN_FREE_BYTES) throw httpError(507, 'volume-full')
+    if (freeBytesOf(layout.root) < runtime.values.limits.FORGE_MIN_FREE_BYTES) throw httpError(507, 'volume-full')
   }
   return freeze({
     configure: (record: RepositoryRecord) => configureDirectory(record.id, repositoryDirectory(layout, record.id), record),

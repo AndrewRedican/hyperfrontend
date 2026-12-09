@@ -5,11 +5,11 @@ import type { MetadataDocument } from '@hyperfrontend/server/store'
 import type { RepositoryRecord } from '../registry/documents'
 import type { Registry } from '../registry/registry'
 import type { ForgeRuntime } from '../runtime'
-import { statfsSync } from 'node:fs'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { actorOf, AUDIT } from '../audit'
 import { profileIdOf } from '../registry/profiles'
 import { isRepositoryName } from '../registry/repositories'
+import { freeBytesOf } from '../volume'
 import { apiAnswer, newRepository, objectBody, pageQuery, refusal, repositoryChanges } from './bodies'
 
 /** A handler of the owner's API, behind the owner's checks. */
@@ -43,7 +43,6 @@ export function registryHandlers(runtime: ForgeRuntime, registry: Registry, extr
   }
   return freeze<Readonly<Record<string, ApiHandler>>>({
     status: () => {
-      const volume = statfsSync(runtime.layout.root)
       return apiAnswer(200, {
         children: {
           transport: runtime.pools.transport.inUse(),
@@ -52,7 +51,7 @@ export function registryHandlers(runtime: ForgeRuntime, registry: Registry, extr
         },
         jobs: registry.jobs.counts(),
         lease: runtime.lease.held(),
-        freeBytes: volume.bavail * volume.bsize,
+        freeBytes: freeBytesOf(runtime.layout.root),
         lastBackup: extras.lastBackup(),
         budgets: extras.budgets(),
         shield: runtime.shieldKind,
