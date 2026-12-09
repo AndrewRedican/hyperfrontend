@@ -1,5 +1,6 @@
 import type { RunContext, ServiceDefinition } from '@hyperfrontend/server'
 import type { IdentityDeps } from '@hyperfrontend/server/identity'
+import type { ShieldConnectionDeps } from '@hyperfrontend/server/shield'
 import type { AuditLog, BlobStore, KeyValueStore, MetadataStore } from '@hyperfrontend/server/store'
 import type { ArtifactHostEnvironment } from './environment'
 import type { ArtifactHostSettings } from './settings'
@@ -16,6 +17,7 @@ import {
   requireRole,
   serviceKey,
 } from '@hyperfrontend/server/identity'
+import { excludedClients, openShield, reportRefusals, tripwire } from '@hyperfrontend/server/shield'
 import { environmentShape } from './environment'
 import { createTrust } from './identity/trust'
 import { createLimits } from './limits'
@@ -49,6 +51,8 @@ export interface ArtifactHostDeps {
   readonly freeBytes?: (directory: string) => number
   /** The clock and the HTTP function of the token verifier; the system clock and the kernel's own client when omitted. */
   readonly identity?: IdentityDeps
+  /** The transport and the clock of the connection to the shield; the global `fetch` and the system clock when omitted. */
+  readonly shield?: Omit<ShieldConnectionDeps, 'report'>
 }
 
 // note: The tenant the readiness probe asks the store under: a name of the service's own, which holds nothing.
@@ -129,6 +133,10 @@ export function defineArtifactHost(deps: ArtifactHostDeps): ServiceDefinition<Ar
         directory,
         freeBytes: deps.freeBytes ?? volumeFreeBytes,
       })
+      const shield = openShield(
+        { service: 'artifact-host', origin: values.shield.SHIELD_ORIGIN, key: values.shield.SHIELD_KEY },
+        { ...deps.shield, report: context.report }
+      )
       const handle = await startService(
         {
           port: values.http.PORT,
@@ -138,7 +146,8 @@ export function defineArtifactHost(deps: ArtifactHostDeps): ServiceDefinition<Ar
           steps: [
             health(),
             readiness({ checks: { store: async () => (await stores.metadata.get(SERVICE_TENANT, 'releases', 'ready')) === null } }),
-            limits.requests,
+            excludedClients(shield),
+            reportRefusals(shield, limits.requests),
             router({
               ...readRoutes({ metadata: stores.metadata, blobs: stores.blobs, trust, readers }),
               publish: route(
@@ -148,10 +157,12 @@ export function defineArtifactHost(deps: ArtifactHostDeps): ServiceDefinition<Ar
                 { requestTimeoutMs: PUBLISH_TIMEOUT_MS }
               ),
             }),
+            tripwire(shield),
           ],
         },
         { report: context.report }
       ).catch(async (error: unknown) => {
+        await shield.close()
         await stores.close()
         throw error
       })
@@ -159,6 +170,7 @@ export function defineArtifactHost(deps: ArtifactHostDeps): ServiceDefinition<Ar
         port: handle.port,
         close: async (): Promise<void> => {
           await handle.close()
+          await shield.close()
           await stores.close()
         },
       }

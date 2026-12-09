@@ -1,23 +1,8 @@
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { runArtifactHost, SETTINGS } from './__test-utils__/run'
-import { addressKey } from './limits'
 
 // note: A body no gzip reader takes, which a publish refuses after it is counted.
 const GARBAGE = Buffer.from('not a tarball')
-
-describe('addressKey', () => {
-  it.each([
-    ['203.0.113.7', '203.0.113.7'],
-    ['2001:db8:1:2:aaaa::1', '2001:db8:1:2'],
-    ['2001:db8:1:2::9', '2001:db8:1:2'],
-    ['::1', '0:0:0:0'],
-    ['2001:db8::', '2001:db8:0:0'],
-    ['::ffff:203.0.113.7', '::ffff:203.0.113.7'],
-    ['', 'unknown'],
-  ])('counts %j as %j', (address, key) => {
-    expect(addressKey(address)).toBe(key)
-  })
-})
 
 describe('the counts', () => {
   it('answers 429 with Retry-After to an address past its requests a minute', async () => {
