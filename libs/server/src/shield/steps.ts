@@ -42,7 +42,10 @@ export interface TripwireOptions {
  * Catches the requests only a scanner sends. Put it after the router: a router passes on only a path none of its routes knows, so a
  * tripwire can never fire on a real route, not even one that answers 404 for something missing. A path a signature matches is reported to
  * the shield under the signature's code and answered with the same 404 `not-found` as any unknown path, so the scanner learns nothing;
- * the request's event is annotated `tripwire=<code>`. Any other path goes on to the next step.
+ * the request's event is annotated `tripwire=<code>`. Any other path goes on to the next step. A request a browser marks
+ * `Sec-Fetch-Site: cross-site` or `same-site` is answered the same way but never reported, and annotated `tripwire-reported=no`: a page
+ * of another origin started it, through an image, a script or a link aimed at a scanner path, and reporting it would exclude every
+ * visitor of that page, a sibling subdomain that serves user content included. Scanners send no such header.
  *
  * @param shield - Where an offence is reported.
  * @param options - The signatures.
@@ -61,8 +64,13 @@ export function tripwire(shield: Shield, options?: TripwireOptions): Step {
     if (code === null) {
       return next()
     }
-    shield.report({ address: context.client.address, code, method: request.method, path: request.path })
     context.annotate('tripwire', code)
+    const site = request.headers['sec-fetch-site']
+    if (site === 'cross-site' || site === 'same-site') {
+      context.annotate('tripwire-reported', 'no')
+    } else {
+      shield.report({ address: context.client.address, code, method: request.method, path: request.path })
+    }
     throw httpError(404, 'not-found')
   }
 }
