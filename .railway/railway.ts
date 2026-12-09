@@ -194,7 +194,7 @@ export default defineRailway(() => {
     healthcheck: '/readyz',
     env: {
       STATISTICS_DATA_DIR: '/data',
-      STATISTICS_ALLOWED_ORIGINS: 'https://www.hyperfrontend.dev',
+      STATISTICS_ALLOWED_ORIGINS: 'https://www.hyperfrontend.dev,https://docs-site-*-hyperfrontend.vercel.app',
       // why: the edge hands the service an X-Forwarded-For of exactly the client and the edge's own address, so reads are counted by the client only two hops back
       STATISTICS_TRUSTED_PROXY_HOPS: '2',
       // why: the token is set in the dashboard and never written here, and a variable this file does not name would be planned for removal, which the provision step refuses
@@ -223,7 +223,7 @@ export default defineRailway(() => {
     healthcheck: '/readyz',
     env: {
       RUN_STATE_DATA_DIR: '/data',
-      RUN_STATE_ALLOWED_ORIGINS: 'https://www.hyperfrontend.dev',
+      RUN_STATE_ALLOWED_ORIGINS: 'https://www.hyperfrontend.dev,https://docs-site-*-hyperfrontend.vercel.app',
       // why: the edge hands the service an X-Forwarded-For of exactly the client and the edge's own address, so reads are counted by the client only two hops back
       RUN_STATE_TRUSTED_PROXY_HOPS: '2',
       ...shieldOf('SHIELD_KEY_RUN_STATE'),
