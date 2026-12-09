@@ -274,6 +274,7 @@ export const LIBRARIES: LibraryInfo[] = [
       'libs/server/src/identity/index.ts',
       'libs/server/src/manifest/index.ts',
       'libs/server/src/policy/index.ts',
+      'libs/server/src/shield/index.ts',
       'libs/server/src/store/index.ts',
       'libs/server/src/store/sqlite/index.ts',
     ],

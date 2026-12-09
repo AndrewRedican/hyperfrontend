@@ -218,6 +218,7 @@ const coreLibraries: NavItem[] = [
       { slug: 'identity', href: '/docs/libraries/server/identity' },
       { slug: 'manifest', href: '/docs/libraries/server/manifest' },
       { slug: 'policy', href: '/docs/libraries/server/policy' },
+      { slug: 'shield', href: '/docs/libraries/server/shield' },
       {
         slug: 'store',
         href: '/docs/libraries/server/store',
