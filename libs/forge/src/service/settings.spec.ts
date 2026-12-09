@@ -42,6 +42,10 @@ describe('settingsProblems', () => {
     expect(settingsProblems(FULL)).toEqual([])
   })
 
+  it('takes a site name of the characters beside the two it refuses', () => {
+    expect(settingsProblems(settingsWith({ site: { name: ' !#09AZ[]az~' } }))).toEqual([])
+  })
+
   it('finds nothing wrong with the least settings', () => {
     expect(settingsProblems(SETTINGS)).toEqual([])
   })
@@ -60,6 +64,11 @@ describe('settingsProblems', () => {
     [
       'a site name with a quote',
       { site: { name: 'Acme "Code"' } },
+      '"site.name" must be 1 to 64 characters from space to "~", without \'"\' or "\\".',
+    ],
+    [
+      'a site name with a backslash',
+      { site: { name: 'Acme\\Code' } },
       '"site.name" must be 1 to 64 characters from space to "~", without \'"\' or "\\".',
     ],
     [

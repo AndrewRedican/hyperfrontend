@@ -24,7 +24,8 @@ const SECRET_NAME = /^[a-z][a-z0-9-]{0,31}$/
 const VARIABLE = /^FORGE_[A-Z0-9_]{1,64}$/
 const TOKEN_PREFIX = /^[a-z][a-z0-9]{1,14}_$/
 const VISIBLE = /^[!-~]{1,255}$/
-const SITE_NAME = /^[ !#-[\]-~]{1,64}$/
+// note: Printable ASCII without the two characters a quoted string escapes, since the name is the realm of a challenge.
+const SITE_NAME = /^(?:(?!["\\])[ -~]){1,64}$/
 
 // note: The namespaces the probe steps answer ahead of the router, so a namespace of either name could never be reached.
 const PROBE_PATHS: readonly string[] = freeze(['healthz', 'readyz'])
