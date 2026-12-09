@@ -1,11 +1,13 @@
 import type { RunContext, ServiceDefinition } from '@hyperfrontend/server'
 import type { IdentityDeps } from '@hyperfrontend/server/identity'
+import type { ShieldConnectionDeps } from '@hyperfrontend/server/shield'
 import type { AuditLog, KeyValueStore, MetadataStore } from '@hyperfrontend/server/store'
 import type { environmentShape } from './environment'
 import type { StatisticsSettings } from './settings'
 import type { ReportBlobs } from './state/blobs'
 import { chain, cors, defineService, health, readiness, route, router, startService } from '@hyperfrontend/server'
 import { bearerToken, createTokenVerifier, requireIdentity, requireRole } from '@hyperfrontend/server/identity'
+import { excludedClients, openShield, reportRefusals, tripwire } from '@hyperfrontend/server/shield'
 import { badgeRoutes } from './badges/routes'
 import { answerDownloads } from './downloads'
 import { environment } from './environment'
@@ -53,6 +55,8 @@ export interface StatisticsDeps {
   openStores: (directory: string, report: RunContext['report']) => StatisticsStores
   /** The clock and the HTTP function of the token verifier; the system clock and the kernel's own client when omitted */
   identity?: IdentityDeps
+  /** The transport and the clock of the connection to the shield; the global `fetch` and the system clock when omitted */
+  shield?: Omit<ShieldConnectionDeps, 'report'>
 }
 
 /** Time a request to npm a write makes may take before it is given up as unanswered, in milliseconds. */
@@ -119,6 +123,10 @@ export function defineStatistics(deps: StatisticsDeps): ServiceDefinition<typeof
       const callers = requireIdentity([bearerToken(createTokenVerifier({ issuers: tokenIssuers(settings.issuers) }, deps.identity))], {
         challenge: 'Bearer',
       })
+      const shield = openShield(
+        { service: 'statistics', origin: values.shield.SHIELD_ORIGIN, key: values.shield.SHIELD_KEY },
+        { ...deps.shield, report: context.report }
+      )
       const handle = await startService(
         {
           port: values.http.PORT,
@@ -127,13 +135,14 @@ export function defineStatistics(deps: StatisticsDeps): ServiceDefinition<typeof
           steps: [
             health(),
             readiness({ checks: { store: async () => (await metadata.get(TENANT, 'service', READY_PROBE)) === null } }),
+            excludedClients(shield),
             cors({ origins: values.site.STATISTICS_ALLOWED_ORIGINS }),
             ...readLimits({
               store: stores.limits,
               readsPerMinute: values.reads.STATISTICS_READS_PER_MINUTE,
               reportReadsPerMinute: values.reads.STATISTICS_REPORT_READS_PER_MINUTE,
               now: deps.now,
-            }),
+            }).map((limit) => reportRefusals(shield, limit)),
             router({
               downloads: route('GET', '/v1/downloads', (request) => answerDownloads(held.history, request.query.get('since'))),
               packages: route('GET', '/v1/packages', () => answerPackages(settings.packages, held)),
@@ -147,10 +156,12 @@ export function defineStatistics(deps: StatisticsDeps): ServiceDefinition<typeof
                 writers: chain(callers.step, requireRole('sizes:write')),
               }),
             }),
+            tripwire(shield),
           ],
         },
         { report: context.report }
       ).catch(async (error: unknown) => {
+        await shield.close()
         await stores.close()
         throw error
       })
@@ -171,6 +182,7 @@ export function defineStatistics(deps: StatisticsDeps): ServiceDefinition<typeof
         close: async (): Promise<void> => {
           await turns.close()
           await handle.close()
+          await shield.close()
           await stores.close()
         },
       }
