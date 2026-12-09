@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.6](https://github.com/AndrewRedican/hyperfrontend/compare/2265c166bf6507fd0a1fa72e0331d80cb91b2b24...0fac39217a9146e9dbf2fad404421167f9b72571) - 2026-12-09
+
+### Dependency Updates
+
+- **lib-forge:** add the forge service with its registry, sign-in, tokens and git transport
+- **lib-forge:** add the forge entry with the push event and the capabilities forge lacks
+
 ## [0.7.5](https://github.com/AndrewRedican/hyperfrontend/compare/bdd9c9c1a4f231b20b7c26d83c01824a620b88cb...5b8d8ebab3942cc18d81a3f82fb4d722821425f2) - 2026-12-07
 
 ### Dependency Updates

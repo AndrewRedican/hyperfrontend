@@ -5,7 +5,7 @@
   "type": "module",
   "private": true,
   "dependencies": {
-    "@hyperfrontend/server": "0.6.0",
+    "@hyperfrontend/server": "0.6.1",
     "@hyperfrontend/immutable-api-utils": "1.0.6"
   }
 }
