@@ -1,5 +1,6 @@
 import type { RunContext, ServiceDefinition } from '@hyperfrontend/server'
 import type { IdentityDeps } from '@hyperfrontend/server/identity'
+import type { ShieldConnectionDeps } from '@hyperfrontend/server/shield'
 import type { AuditLog, KeyValueStore, MetadataStore } from '@hyperfrontend/server/store'
 import type { RunStateEnvironment } from './environment'
 import type { RunStateSettings } from './settings'
@@ -11,6 +12,7 @@ import { fromEntries, keys } from '@hyperfrontend/immutable-api-utils/built-in-c
 import { chain, cors, defineService, guard, health, readiness, route, router, startService } from '@hyperfrontend/server'
 import { defineEnvironment } from '@hyperfrontend/server/environment'
 import { bearerToken, createTokenVerifier, requireIdentity, requireRole, serviceKey } from '@hyperfrontend/server/identity'
+import { excludedClients, openShield, reportRefusals, tripwire } from '@hyperfrontend/server/shield'
 import { environmentShape } from './environment'
 import { createTrust } from './identity/trust'
 import { createLimits } from './limits'
@@ -48,6 +50,8 @@ export interface RunStateDeps {
   readonly openStores: (directory: string, report: RunContext['report']) => RunStateStores
   /** The clock and the HTTP function of the token verifier; the system clock and the kernel's own client when omitted. */
   readonly identity?: IdentityDeps
+  /** The transport and the clock of the connection to the shield; the global `fetch` and the system clock when omitted. */
+  readonly shield?: Omit<ShieldConnectionDeps, 'report'>
 }
 
 // note: How long a badge drawn from the store stands before it is drawn again, and the most badges kept: four a held name and four of each repository, bounded
@@ -183,6 +187,10 @@ export function defineRunState(deps: RunStateDeps): ServiceDefinition<RunStateEn
       const reads = readRoutes({ ...service, abandonedAfterMs: values.state.RUN_STATE_ABANDONED_AFTER })
       const cache = badgeCache({ now: deps.now, redrawMs: BADGE_REDRAW_MS, most: BADGE_CACHE_SIZE })
       const badges = badgeRoutes({ ...service, held, cache, abandonedAfterMs: values.state.RUN_STATE_ABANDONED_AFTER })
+      const shield = openShield(
+        { service: 'run-state', origin: values.shield.SHIELD_ORIGIN, key: values.shield.SHIELD_KEY },
+        { ...deps.shield, report: context.report }
+      )
       const handle = await startService(
         {
           port: values.http.PORT,
@@ -191,13 +199,16 @@ export function defineRunState(deps: RunStateDeps): ServiceDefinition<RunStateEn
           steps: [
             health(),
             readiness({ checks: { store: async () => (await stores.metadata.get(SERVICE_TENANT, 'runs', 'ready')) === null } }),
+            excludedClients(shield),
             cors({ origins: values.site.RUN_STATE_ALLOWED_ORIGINS, headers: ['If-None-Match'] }),
-            service.limits.reads,
+            reportRefusals(shield, service.limits.reads),
             router({ ...reads, ...badges, ...writes }),
+            tripwire(shield),
           ],
         },
         { report: context.report }
       ).catch(async (error: unknown) => {
+        await shield.close()
         await stores.close()
         throw error
       })
@@ -205,6 +216,7 @@ export function defineRunState(deps: RunStateDeps): ServiceDefinition<RunStateEn
         port: handle.port,
         close: async (): Promise<void> => {
           await handle.close()
+          await shield.close()
           await stores.close()
         },
       }

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       services:
-        description: 'The Railway services to redeploy, separated by commas or spaces, or all: clock heartbeat koi-pond koi-angular koi-lit koi-preact koi-react koi-solid koi-svelte koi-vanilla koi-vue statistics'
+        description: 'The Railway services to redeploy, separated by commas or spaces, or all: clock heartbeat koi-pond koi-angular koi-lit koi-preact koi-react koi-solid koi-svelte koi-vanilla koi-vue statistics run-state artifact-host'
         required: true
         type: string
         default: all
@@ -35,7 +35,7 @@ jobs:
           SERVICES: ${{ inputs.services }}
         run: |
           # why: a choice input picks one option, so the set is typed; every name is checked against the services .railway/railway.ts declares before anything deploys
-          DECLARED="clock heartbeat koi-pond koi-angular koi-lit koi-preact koi-react koi-solid koi-svelte koi-vanilla koi-vue statistics"
+          DECLARED="clock heartbeat koi-pond koi-angular koi-lit koi-preact koi-react koi-solid koi-svelte koi-vanilla koi-vue statistics run-state artifact-host"
           CHOSEN=$(echo "$SERVICES" | tr ',' ' ')
           if [ "$CHOSEN" = "all" ]; then CHOSEN="$DECLARED"; fi
           MATRIX=""

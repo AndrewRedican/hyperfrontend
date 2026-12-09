@@ -169,8 +169,17 @@ export default defineRailway(() => {
     replicas: { 'europe-west4-drams3a': 1 },
   })
 
+  // why: Railway gives a volume a region and a size when it creates one, and a volume this file leaves without them is planned to have both cleared, which the provision step refuses as destructive; so each volume names the values Railway holds
+  const volumeSettings = { region: 'europe-west4-drams3a', sizeMB: 5000 }
+
+  // why: every service reaches the shield over the private network, and its key there is the shield's own variable, referenced so the secret lives in one place; a reference to a variable not yet set reads as empty, which leaves the service on a shield of its own
+  const shieldOf = (variable: string): Record<string, string> => ({
+    SHIELD_ORIGIN: 'http://shield.railway.internal:8080',
+    SHIELD_KEY: `\${{shield.${variable}}}`,
+  })
+
   // why: the download history, the facts and the size reports are one SQLite file and a directory of blobs that must outlive every deploy, and a built service refuses to boot beside files its build did not write, so both live on a volume of their own
-  const statisticsData = volume('statistics-data')
+  const statisticsData = volume('statistics-data', volumeSettings)
   const statistics = service('statistics', {
     source: hyperfrontend,
     build: {
@@ -190,6 +199,7 @@ export default defineRailway(() => {
       STATISTICS_TRUSTED_PROXY_HOPS: '2',
       // why: the token is set in the dashboard and never written here, and a variable this file does not name would be planned for removal, which the provision step refuses
       STATISTICS_REPOSITORY_TOKEN: preserve(),
+      ...shieldOf('SHIELD_KEY_STATISTICS'),
     },
     volumeMounts: { '/data': statisticsData },
     // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
@@ -198,7 +208,7 @@ export default defineRailway(() => {
     replicas: { 'europe-west4-drams3a': 1 },
   })
   // why: the run state is one SQLite file that must outlive every deploy, and a built service refuses to boot beside files its build did not write, so the file lives on a volume of its own
-  const runStateData = volume('run-state-data')
+  const runStateData = volume('run-state-data', volumeSettings)
   const runState = service('run-state', {
     source: hyperfrontend,
     build: {
@@ -216,6 +226,7 @@ export default defineRailway(() => {
       RUN_STATE_ALLOWED_ORIGINS: 'https://www.hyperfrontend.dev',
       // why: the edge hands the service an X-Forwarded-For of exactly the client and the edge's own address, so reads are counted by the client only two hops back
       RUN_STATE_TRUSTED_PROXY_HOPS: '2',
+      ...shieldOf('SHIELD_KEY_RUN_STATE'),
     },
     volumeMounts: { '/data': runStateData },
     // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
@@ -223,7 +234,7 @@ export default defineRailway(() => {
     replicas: { 'europe-west4-drams3a': 1 },
   })
   // why: the releases are one SQLite file and a directory of blobs that must outlive every deploy, and a built service refuses to boot beside files its build did not write, so both live on a volume of their own
-  const artifactHostData = volume('artifact-host-data')
+  const artifactHostData = volume('artifact-host-data', volumeSettings)
   const artifactHost = service('artifact-host', {
     source: hyperfrontend,
     build: {
@@ -240,11 +251,43 @@ export default defineRailway(() => {
       ARTIFACT_HOST_DATA_DIR: '/data',
       // why: the edge hands the service an X-Forwarded-For of exactly the client and the edge's own address, so requests are counted by the client only two hops back
       ARTIFACT_HOST_TRUSTED_PROXY_HOPS: '2',
+      ...shieldOf('SHIELD_KEY_ARTIFACT_HOST'),
     },
     volumeMounts: { '/data': artifactHostData },
     // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
     deploy: { drainingSeconds: 20, limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
     // why: one SQLite file, one blob directory and one publish slot belong to one process, so a second replica is never added
+    replicas: { 'europe-west4-drams3a': 1 },
+  })
+  // why: the exclusions, the allowances, GitHub's kin ranges and the record of every decision are one SQLite file that must outlive every deploy, so it lives on a volume of its own
+  const shieldData = volume('shield-data', volumeSettings)
+  const shield = service('shield', {
+    source: hyperfrontend,
+    build: {
+      buildCommand: 'npm i && npx hf run-many -t build -p service-shield',
+      buildEnvironment: 'V3',
+      builder: 'RAILPACK',
+      watchPatterns: pipelineOwned,
+    },
+    // why: a built service is started by node itself, so the platform's terminate signal reaches the process and it drains before it exits
+    start: 'node dist/apps/shield/main.cjs',
+    // why: the readiness probe asks the store, so a deploy is not taken until the file on the volume is open
+    healthcheck: '/readyz',
+    env: {
+      SHIELD_DATA_DIR: '/data',
+      // why: the keys and the platform token are set by hand and never written here, and a variable this file does not name would be planned for removal, which the provision step refuses
+      SHIELD_KEY_STATISTICS: preserve(),
+      SHIELD_KEY_RUN_STATE: preserve(),
+      SHIELD_KEY_ARTIFACT_HOST: preserve(),
+      SHIELD_KEY_OPERATOR: preserve(),
+      SHIELD_RAILWAY_TOKEN: preserve(),
+    },
+    volumeMounts: { '/data': shieldData },
+    // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
+    deploy: { drainingSeconds: 20, limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
+    // why: the shield has no public domain: only the services of this project reach it, by this name on the private network
+    networking: { privateNetworkEndpoint: 'shield' },
+    // why: one SQLite file belongs to one process, so a second replica is never added
     replicas: { 'europe-west4-drams3a': 1 },
   })
   return project('hyperfrontend', {
@@ -266,6 +309,8 @@ export default defineRailway(() => {
       runState,
       artifactHostData,
       artifactHost,
+      shieldData,
+      shield,
     ],
   })
 })

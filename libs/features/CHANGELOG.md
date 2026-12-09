@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.14.4](https://github.com/AndrewRedican/hyperfrontend/compare/2265c166bf6507fd0a1fa72e0331d80cb91b2b24...706b4e9bc0962f5ff4dffa024165ef2592591eb3) - 2026-12-09
+
+### Dependency Updates
+
+- **lib-server:** add a shield entry that keeps hostile clients out by reason code
+
 ## [0.14.3](https://github.com/AndrewRedican/hyperfrontend/compare/1de61db98e4fb143d671656221295fc1a281fde0...5b8d8ebab3942cc18d81a3f82fb4d722821425f2) - 2026-12-07
 
 ### Breaking Changes

@@ -3,6 +3,7 @@ import type { Identified } from '@hyperfrontend/server/identity'
 import type { KeyValueStore } from '@hyperfrontend/server/store'
 import type { PublishLimitSettings } from './settings'
 import { credentialKey } from '@hyperfrontend/server/identity'
+import { addressKey } from '@hyperfrontend/server/shield'
 import { rateLimit } from '@hyperfrontend/server/store'
 
 /** The three counts the service holds requests to. */
@@ -29,35 +30,6 @@ export interface LimitOptions {
 
 // note: The tenant the count of an address is kept under: a request may have no caller, so the service uses a name of its own.
 const SERVICE_TENANT = 'artifact-host'
-
-/**
- * Names what a request is counted against: an IPv4 address as it is, and an IPv6 address by its first 64 bits, since the rest of one is
- * free to whoever holds the prefix.
- *
- * @param address - The client's address as the kernel gives it, empty where the socket reports none.
- * @returns The key of the count.
- *
- * @example Two addresses of one IPv6 network share a count
- * ```typescript
- * addressKey('2001:db8:1:2:aaaa::1') // => '2001:db8:1:2'
- * addressKey('2001:db8:1:2::9') // => '2001:db8:1:2'
- * addressKey('203.0.113.7') // => '203.0.113.7'
- * addressKey('') // => 'unknown'
- * ```
- */
-export function addressKey(address: string): string {
-  if (address === '') {
-    return 'unknown'
-  }
-  if (!address.includes(':') || address.includes('.')) {
-    return address
-  }
-  const [head = '', tail] = address.split('::')
-  const leading = head === '' ? [] : head.split(':')
-  const trailing = tail === undefined || tail === '' ? [] : tail.split(':')
-  const groups = [...leading, ...'0'.repeat(8 - leading.length - trailing.length).split(''), ...trailing]
-  return groups.slice(0, 4).join(':')
-}
 
 /**
  * Builds the service's three counts on one key-value store. Every request is counted by client address, publishes included, so a flood of

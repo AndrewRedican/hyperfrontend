@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "refreshedAt": "2026-12-07T02:56:09.992Z",
-  "frontier": "2026-12-05",
+  "refreshedAt": "2026-12-09T04:26:41.379Z",
+  "frontier": "2026-12-07",
   "revalidationDays": 7,
   "packages": {
     "@hyperfrontend/nexus": {
@@ -72,6 +72,9 @@
     },
     "@hyperfrontend/server": {
       "created": "2026-11-22"
+    },
+    "@hyperfrontend/forge": {
+      "created": "2026-12-07"
     }
   }
 }

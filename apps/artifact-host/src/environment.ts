@@ -1,8 +1,10 @@
 import type { Reader, Secret, Variable } from '@hyperfrontend/server/environment'
+import type { ShieldVariables } from '@hyperfrontend/server/shield'
 import type { ArtifactHostSettings } from './settings'
 import { isAbsolute } from 'node:path'
 import { freeze, fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { asPort, asSecret, asText, optional, required } from '@hyperfrontend/server/environment'
+import { shieldVariables } from '@hyperfrontend/server/shield'
 
 // note: A whole number as a variable writes it: digits alone, no sign, no padding.
 const DIGITS = /^(?:0|[1-9][0-9]{0,8})$/
@@ -37,6 +39,8 @@ export type ArtifactHostEnvironment = {
   readonly data: DataVariables
   /** How many requests it answers. */
   readonly limits: LimitVariables
+  /** Where its central shield is, and its key there. */
+  readonly shield: ShieldVariables
   /** The secret of each service key, under the variable its settings name. */
   readonly keys: Readonly<Record<string, Variable<Secret>>>
 }
@@ -99,7 +103,7 @@ export function asDirectory(): Reader<string> {
  * import config from '../service.config'
  *
  * defineEnvironment(environmentShape(config.immutable)).variables.map(({ name }) => name)
- * // => ['PORT', 'HOST', 'ARTIFACT_HOST_TRUSTED_PROXY_HOPS', 'ARTIFACT_HOST_DATA_DIR', 'ARTIFACT_HOST_REQUESTS_PER_MINUTE']
+ * // => ['PORT', 'HOST', 'ARTIFACT_HOST_TRUSTED_PROXY_HOPS', 'ARTIFACT_HOST_DATA_DIR', 'ARTIFACT_HOST_REQUESTS_PER_MINUTE', 'SHIELD_ORIGIN', 'SHIELD_KEY']
  * ```
  */
 export function environmentShape(settings: ArtifactHostSettings): ArtifactHostEnvironment {
@@ -117,6 +121,8 @@ export function environmentShape(settings: ArtifactHostSettings): ArtifactHostEn
     limits: {
       ARTIFACT_HOST_REQUESTS_PER_MINUTE: optional(asCount(1, 1000000), 600),
     },
+    // why: without both variables the service keeps its exclusions in the process, as it does in development and under its specs
+    shield: shieldVariables(),
     keys: fromEntries(settings.keys.map((key) => [key.variable, required(asSecret({ minLength: 32 }))])),
   }
 }

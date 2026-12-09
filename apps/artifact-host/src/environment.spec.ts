@@ -39,7 +39,15 @@ describe('environmentShape', () => {
     [
       'the deployed settings',
       config.immutable,
-      ['PORT', 'HOST', 'ARTIFACT_HOST_TRUSTED_PROXY_HOPS', 'ARTIFACT_HOST_DATA_DIR', 'ARTIFACT_HOST_REQUESTS_PER_MINUTE'],
+      [
+        'PORT',
+        'HOST',
+        'ARTIFACT_HOST_TRUSTED_PROXY_HOPS',
+        'ARTIFACT_HOST_DATA_DIR',
+        'ARTIFACT_HOST_REQUESTS_PER_MINUTE',
+        'SHIELD_ORIGIN',
+        'SHIELD_KEY',
+      ],
     ],
     [
       'the settings of the docs site round trip',
@@ -50,6 +58,8 @@ describe('environmentShape', () => {
         'ARTIFACT_HOST_TRUSTED_PROXY_HOPS',
         'ARTIFACT_HOST_DATA_DIR',
         'ARTIFACT_HOST_REQUESTS_PER_MINUTE',
+        'SHIELD_ORIGIN',
+        'SHIELD_KEY',
         'ARTIFACT_HOST_KEY_LOCAL',
       ],
     ],

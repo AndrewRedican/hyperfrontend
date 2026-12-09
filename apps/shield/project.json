@@ -1,0 +1,24 @@
+{
+  "name": "service-shield",
+  "description": "Holds one list of excluded clients for every service: offences reported by the services, exclusions decided by one policy with reason codes, served back to them and pushed to the platform's edge.",
+  "sourceRoot": "{projectRoot}/src",
+  "projectType": "service",
+  "tags": ["type:app", "scope:internal"],
+  "metadata": {
+    "deploy": {
+      "provider": "railway",
+      "service": "shield",
+      "kind": "service"
+    }
+  },
+  "targets": {
+    "build": {
+      "executor": "@hyperfrontend/workspace:service"
+    },
+    "dev": {
+      "command": "node --import @hyperfrontend/workspace/hooks \"{projectRoot}/src/main.ts\""
+    },
+    "typecheck": {},
+    "test": {}
+  }
+}
