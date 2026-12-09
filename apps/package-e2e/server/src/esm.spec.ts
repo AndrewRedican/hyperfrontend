@@ -210,6 +210,74 @@ describe('@hyperfrontend/server ESM', () => {
     ])
   })
 
+  it('exports the shield functions from the shield entry', () => {
+    const names = consumer.run(async () => {
+      const entry = await import('@hyperfrontend/server/shield')
+      return Object.keys(entry)
+        .filter((name) => typeof entry[name] === 'function')
+        .sort()
+    })
+    expect(names).toEqual([
+      'addressKey',
+      'compileExclusions',
+      'connectShield',
+      'createLocalExclusions',
+      'defineReasons',
+      'describeExclusion',
+      'excludedClients',
+      'exclusionUntil',
+      'findSignature',
+      'isPublicAddress',
+      'keepableText',
+      'localShield',
+      'openShield',
+      'parseRange',
+      'rangeCovers',
+      'rangeHolds',
+      'readSnapshot',
+      'reportRefusals',
+      'shieldVariables',
+      'subjectRange',
+      'tripwire',
+    ])
+  })
+
+  it('excludes a client that tripped a scanner signature, and only that client', () => {
+    const statuses = consumer.run(async () => {
+      const { get } = await import('node:http')
+      const { jsonResponse, route, router, startService } = await import('@hyperfrontend/server')
+      const { defineReasons, excludedClients, localShield, tripwire } = await import('@hyperfrontend/server/shield')
+      const shield = localShield({ service: 'e2e', catalog: defineReasons() })
+      const handle = await startService({
+        port: 0,
+        host: '127.0.0.1',
+        trustedProxyHops: 1,
+        steps: [
+          excludedClients(shield),
+          router({ hello: route('GET', '/hello', () => jsonResponse(200, { hello: 'world' })) }),
+          tripwire(shield),
+        ],
+      })
+      const status = (path: string, client: string): Promise<number | undefined> =>
+        new Promise((resolve, reject) => {
+          get({ host: '127.0.0.1', port: handle.port, path, agent: false, headers: { 'x-forwarded-for': client } }, (response) => {
+            response.resume()
+            response.on('end', () => resolve(response.statusCode))
+          }).on('error', reject)
+        })
+      try {
+        return {
+          probe: await status('/wp-login.php', '203.0.113.7'),
+          after: await status('/hello', '203.0.113.7'),
+          other: await status('/hello', '198.51.100.9'),
+        }
+      } finally {
+        await handle.close()
+      }
+    })
+    expect(statuses).toEqual({ probe: 404, after: 403, other: 200 })
+  })
+
   it('exports the store functions from the store entry', () => {
     const names = consumer.run(async () => {
       const entry = await import('@hyperfrontend/server/store')

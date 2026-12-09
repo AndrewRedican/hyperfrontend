@@ -208,6 +208,41 @@ describe('@hyperfrontend/server CJS', () => {
     ])
   })
 
+  it('exports the shield functions from the shield entry', () => {
+    const names = consumer.run(
+      () => {
+        const entry = require('@hyperfrontend/server/shield')
+        return Object.keys(entry)
+          .filter((name) => typeof entry[name] === 'function')
+          .sort()
+      },
+      { kind: 'require' }
+    )
+    expect(names).toEqual([
+      'addressKey',
+      'compileExclusions',
+      'connectShield',
+      'createLocalExclusions',
+      'defineReasons',
+      'describeExclusion',
+      'excludedClients',
+      'exclusionUntil',
+      'findSignature',
+      'isPublicAddress',
+      'keepableText',
+      'localShield',
+      'openShield',
+      'parseRange',
+      'rangeCovers',
+      'rangeHolds',
+      'readSnapshot',
+      'reportRefusals',
+      'shieldVariables',
+      'subjectRange',
+      'tripwire',
+    ])
+  })
+
   it('exports the store functions from the store entry', () => {
     const names = consumer.run(
       () => {
