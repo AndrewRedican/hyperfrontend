@@ -169,8 +169,11 @@ export default defineRailway(() => {
     replicas: { 'europe-west4-drams3a': 1 },
   })
 
+  // why: Railway gives a volume a region and a size when it creates one, and a volume this file leaves without them is planned to have both cleared, which the provision step refuses as destructive; so each volume names the values Railway holds
+  const volumeSettings = { region: 'europe-west4-drams3a', sizeMB: 5000 }
+
   // why: the download history, the facts and the size reports are one SQLite file and a directory of blobs that must outlive every deploy, and a built service refuses to boot beside files its build did not write, so both live on a volume of their own
-  const statisticsData = volume('statistics-data')
+  const statisticsData = volume('statistics-data', volumeSettings)
   const statistics = service('statistics', {
     source: hyperfrontend,
     build: {
@@ -198,7 +201,7 @@ export default defineRailway(() => {
     replicas: { 'europe-west4-drams3a': 1 },
   })
   // why: the run state is one SQLite file that must outlive every deploy, and a built service refuses to boot beside files its build did not write, so the file lives on a volume of its own
-  const runStateData = volume('run-state-data')
+  const runStateData = volume('run-state-data', volumeSettings)
   const runState = service('run-state', {
     source: hyperfrontend,
     build: {
@@ -223,7 +226,7 @@ export default defineRailway(() => {
     replicas: { 'europe-west4-drams3a': 1 },
   })
   // why: the releases are one SQLite file and a directory of blobs that must outlive every deploy, and a built service refuses to boot beside files its build did not write, so both live on a volume of their own
-  const artifactHostData = volume('artifact-host-data')
+  const artifactHostData = volume('artifact-host-data', volumeSettings)
   const artifactHost = service('artifact-host', {
     source: hyperfrontend,
     build: {
