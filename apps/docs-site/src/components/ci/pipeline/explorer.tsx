@@ -3,10 +3,10 @@
 import type { Execution } from '@/lib/ci/execution'
 import type { BrowserQuery } from '@/lib/ci/run-browser'
 import type { TaskRef } from './task-detail'
-import { useExecution } from '@/host/github/use-execution'
-import { useHistory } from '@/host/github/use-history'
 import { useAttempts, usePlans } from '@/host/github/use-plans'
-import { useRunList } from '@/host/github/use-run-list'
+import { useExecution } from '@/host/use-execution'
+import { useHistory } from '@/host/use-history'
+import { useRuns } from '@/host/use-runs'
 import { estimateRun } from '@/lib/ci/estimate'
 import { DEFAULT_QUERY, attemptKey, newestRun, queryRuns, runRef } from '@/lib/ci/run-browser'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -70,10 +70,11 @@ function choiceFromHash(): Choice | null {
 }
 
 /**
- * The pipeline explorer: every run the records branch and GitHub know in one browser, the
- * selected one, the newest by default, read from its record or followed through its check runs
- * and drawn as a timeline, by project, or as the matrix that spread its work over the runners.
- * A run under way is estimated from the recorded runs before it, anew at each read.
+ * The pipeline explorer: every run the run-state service, the records branch and GitHub know in
+ * one browser, the selected one, the newest by default, read from the service, from its record or
+ * through its check runs, followed while it runs, and drawn as a timeline, by project, or as the
+ * matrix that spread its work over the runners. A run under way is estimated from the runs before
+ * it, anew at each read.
  * @returns The explorer
  */
 export function PipelineExplorer() {
@@ -85,7 +86,7 @@ export function PipelineExplorer() {
   const [selectedTask, setSelectedTask] = useState<TaskRef | null>(null)
   const [now, setNow] = useState(() => dateNow())
   const onToken = useCallback((next: string | null) => setToken(next), [])
-  const list = useRunList(token, visible)
+  const list = useRuns(token, visible)
 
   useEffect(() => {
     const fromHash = choiceFromHash()
@@ -108,7 +109,7 @@ export function PipelineExplorer() {
     (execution: Execution) => {
       // why: the list is told what every read learned, so a row never says less or other than the views of its run
       note(execution)
-      if (execution.source !== 'live') return
+      if (execution.source === 'record') return
       const key = attemptKey(execution.run.id, execution.run.attempt)
       if (execution.status !== 'completed') underWay.current.add(key)
       else if (underWay.current.delete(key)) refreshList(true)
@@ -134,12 +135,21 @@ export function PipelineExplorer() {
   }
   const execution = followed.execution
   const running = execution !== null && execution.status !== 'completed'
+  const { runs } = list
   // why: the pull request workflow cancels a run when a later push to the same pull request starts another, so the next run of the branch is the reason a cancelled one exists no further
   const successor = useMemo(() => {
-    if (summary === null || summary.kind !== 'pull-request' || summary.outcome !== 'cancelled' || summary.branch === null) return null
-    const later = list.runs.filter((run) => run.workflow === 'pr' && run.branch === summary.branch && run.at > summary.at)
+    if (
+      summary === null ||
+      summary.kind !== 'pull-request' ||
+      summary.outcome !== 'cancelled' ||
+      (summary.branch === null && summary.pr === null)
+    )
+      return null
+    const sameChange = (run: (typeof runs)[number]): boolean =>
+      summary.pr !== null ? run.pr === summary.pr : run.branch === summary.branch
+    const later = runs.filter((run) => run.workflow === 'pr' && sameChange(run) && run.at > summary.at)
     return later.reduce<(typeof later)[number] | null>((first, run) => (first === null || run.at < first.at ? run : first), null)
-  }, [list.runs, summary])
+  }, [runs, summary])
   const shownRows = useMemo(() => queryRuns(list.runs, query).rows, [list.runs, query])
   // why: the plans of the rows on show are read only once the selected run has been, and never beside a run followed live, whose reads the hour's requests are for
   usePlans(shownRows, list.listed, execution !== null && !running, token, list.notePlan)

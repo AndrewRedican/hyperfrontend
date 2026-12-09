@@ -262,6 +262,7 @@ export function mergeRuns(
       outcome: last.outcome,
       conclusion: last.conclusion,
       recorded: last.record !== null,
+      stateHost: null,
       plan,
       startedAt: last.startedAt,
       endedAt: last.endedAt,

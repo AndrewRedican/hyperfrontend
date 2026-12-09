@@ -3,7 +3,7 @@
 import type { CanvasEdge, CanvasGraph, GraphFilters, ResourceKind } from '@/lib/ci/graph-view'
 import type { EdgeKind, ExplorerDocument, ExplorerLink, ExplorerProject, Role } from '@/lib/ci/model'
 import type { Pending } from './placeholder'
-import { readGraph } from '@/host/github/graph'
+import { readGraph } from '@/host/graph'
 import {
   ALL_KINDS,
   ALL_ROLES,

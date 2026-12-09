@@ -96,6 +96,8 @@ export interface RunSummary {
   conclusion: string | null
   /** Whether the records branch holds the newest attempt's record */
   recorded: boolean
+  /** The run-state service's name for the CI host the run is of, when the service holds the run; null when only the records branch or GitHub know it */
+  stateHost: string | null
   /** What the run planned, or null when neither a record nor a read has said */
   plan: PlanSummary | null
   /** When the newest attempt started, or null when unknown */
@@ -249,7 +251,7 @@ export function observe(execution: Execution): Observation {
     progress:
       execution.plan === null ? null : { ended: tasks.filter((task) => ENDED_STATES.includes(task.state)).length, total: tasks.length },
     executed: execution.lanes.filter((lane) => !lane.carried).map((lane) => lane.environment),
-    live: execution.source === 'live',
+    live: execution.source !== 'record',
     readAt: execution.readAt,
   }
 }

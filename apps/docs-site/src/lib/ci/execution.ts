@@ -164,10 +164,10 @@ export interface ExecutionClock {
   end: number | null
 }
 
-/** One execution of the pipeline: a run recorded on the records branch or one read from GitHub, in one shape. */
+/** One execution of the pipeline: a run read from the run-state service, recorded on the records branch or read from GitHub, in one shape. */
 export interface Execution {
-  /** Where the execution was read from */
-  source: 'record' | 'live'
+  /** Where the execution was read from: the run-state service, a record, or GitHub's own word */
+  source: 'state' | 'record' | 'live'
   /** Which run */
   run: ExecutionRun
   /** Where the run stands */

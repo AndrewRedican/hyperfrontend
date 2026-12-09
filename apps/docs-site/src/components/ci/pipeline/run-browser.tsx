@@ -154,6 +154,7 @@ interface ScopeProps {
 function Scope({ run }: ScopeProps) {
   const plan = run.plan
   if (plan === null) {
+    if (run.stateHost !== null) return <Unread reason="The run has written no plan yet." />
     if (run.listed === false) return <Inapplicable reason="GitHub no longer has this run, and it left no record" />
     return (
       <Unread
@@ -497,7 +498,11 @@ export function RunBrowser({
                               <Started at={attempt.startedAt} now={now} />
                             </td>
                             <td className="hidden px-2 py-1 align-middle text-slate-500 sm:table-cell dark:text-slate-400">
-                              {attempt.record !== null ? (
+                              {run.stateHost !== null ? (
+                                <span title="Read from the run-state service, which holds every attempt of the run">
+                                  from the run state
+                                </span>
+                              ) : attempt.record !== null ? (
                                 <span title="Read from the record the attempt left on the records branch, which never changes">
                                   from its record
                                 </span>
