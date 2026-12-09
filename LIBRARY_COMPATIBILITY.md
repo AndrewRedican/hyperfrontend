@@ -266,7 +266,7 @@ flowchart TB
 | `@hyperfrontend/project-scope` | `0.6.1` |
 | `@hyperfrontend/questions` | `0.3.4` |
 | `@hyperfrontend/random-generator-utils` | `0.2.4` |
-| `@hyperfrontend/server` | `0.6.1` |
+| `@hyperfrontend/server` | `0.7.0` |
 | `@hyperfrontend/state-machine` | `0.2.4` |
 | `@hyperfrontend/string-utils` | `1.0.5` |
 | `@hyperfrontend/testing` | `0.5.3` |

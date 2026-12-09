@@ -2,10 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.14.5](https://github.com/AndrewRedican/hyperfrontend/compare/f1487eaf529b72111b95fc29074c6be83fdbc770...0fac39217a9146e9dbf2fad404421167f9b72571) - 2026-12-09
+## [0.14.5](https://github.com/AndrewRedican/hyperfrontend/compare/f1487eaf529b72111b95fc29074c6be83fdbc770...2691953f63bd32097c68f2272fde49ba6e156da1) - 2026-12-09
 
 ### Dependency Updates
 
+- **lib-server:** accept origin patterns in cors and the environment readers
 - **lib-forge:** add the forge service with its registry, sign-in, tokens and git transport
 - **lib-forge:** add the forge entry with the push event and the capabilities forge lacks
 
