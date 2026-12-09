@@ -72,7 +72,7 @@ export default [
   { files: ['**/index.ts'], rules: on('workspace/no-unwanted-barrel-files workspace/no-barrel-star-export') },
   { files: TYPESCRIPT, ignores: ['**/test.setup.ts'], rules: { 'workspace/no-unsafe-builtin-methods': 'error' } },
   {
-    // why: the repository's host is reached through an adapter alone; the exceptions are the adapter directories and the declarations that must name the host: the Railway source and the services' trusted issuers.
+    // why: the repository's host is reached through an adapter alone; the exceptions are the adapter directories, Forge's own pages (whose tree and blob shapes are host words), and the declarations that must name the host: the Railway source and the services' trusted issuers and outbound origins.
     files: CODE,
     ignores: ['**/*.spec.*', '**/__test-utils__/**', '**/test.setup.ts'],
     rules: {
@@ -91,11 +91,13 @@ export default [
             'libs/forge/src/azure-devops/',
             'libs/forge/src/forgejo/',
             'libs/forge/src/forge/',
+            'libs/forge/src/service/web/',
             '.railway/railway.ts',
             'apps/run-state/service.config.ts',
             'apps/artifact-host/service.config.ts',
             'apps/statistics/service.config.ts',
             'apps/shield/service.config.ts',
+            'apps/forge/service.config.ts',
           ],
         },
       ],
