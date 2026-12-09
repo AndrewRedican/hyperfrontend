@@ -22,7 +22,8 @@ const CORRUPT = 11
 const NOT_A_DATABASE = 26
 
 // why: two processes that open a new file together meet at the check of the file, the journal statement and the migration, where a busy timeout of 0 would fail one of them
-const OPEN_FLOOR_MS = 100
+// why: the floor is the longest one process waits for the other's migration, which takes a slow or loaded host well past a tenth of a second; it costs nothing unless the file is held
+const OPEN_FLOOR_MS = 5000
 
 // note: The most tries of the journal statement, which ends the repeat on a clock that stands still.
 const JOURNAL_TRIES = 100000
@@ -170,7 +171,7 @@ function closeBeforeThrow(handle: SqliteDatabase | null): void {
 /**
  * Opens a database file as the stores' own, in a fixed order: the handle, the busy timeout, the check that the file is not another application's,
  * write-ahead logging, the flush setting, then the migration it is handed. Whatever step fails, the handle is closed before the error is thrown.
- * While it opens, the handle waits for another process for the busy timeout and never less than a tenth of a second, so that two processes
+ * While it opens, the handle waits for another process for the busy timeout and never less than five seconds, so that two processes
  * may open a new file together with a busy timeout of 0; the busy timeout as given holds from the moment the open returns.
  *
  * @param engine - The module `node:sqlite`, or a stand-in for it.
