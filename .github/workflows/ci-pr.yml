@@ -123,6 +123,7 @@ jobs:
     permissions:
       contents: read
       checks: write # why: one check run per chain on the pull request, best-effort
+      id-token: write # why: each task is written to the run-state service as it starts and ends, so a pull request's page shows it live; no task's environment holds the token's variables
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.environments) }}
@@ -210,7 +211,7 @@ jobs:
     permissions:
       contents: read
       actions: read # why: the run's jobs are listed to end the attempt
-      id-token: write # why: the legs' reports, the phases and the end are written to the run-state service with a workload token; the legs hold none
+      id-token: write # why: the phases and the end are written to the run-state service with a workload token, and each leg's reports again from its results file, for a leg that stopped before it wrote them
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
