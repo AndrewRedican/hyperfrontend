@@ -1,4 +1,4 @@
-import type { LiveSink } from './checks'
+import type { RunSink } from '@hyperfrontend/forge/runs'
 import type { Plan, RunResults, TaskResult } from './model'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { settleChecks } from './finalize'
@@ -98,12 +98,11 @@ const RESULTS: RunResults = {
  *
  * @returns The API and the calls
  */
-function recording(): { sink: LiveSink; calls: unknown[] } {
+function recording(): { sink: RunSink; calls: unknown[] } {
   const calls: unknown[] = []
   return {
     calls,
     sink: {
-      textLimit: 65535,
       show: async (item) => {
         calls.push([item.handle, item.state, item.title, item.body.split(/\r?\n/).length])
         return item.handle ?? ''
@@ -175,7 +174,7 @@ describe('settleChecks', () => {
       records: { 'lib-a (linux)': { handle: '1', completed: false }, 'lib-b (linux)': { handle: '2', completed: false } },
       plan: PLAN,
       results: RESULTS,
-      sink: { textLimit: 65535, show: async (item) => Promise.reject(new Error(refused[Number(item.handle) - 1])) },
+      sink: { show: async (item) => Promise.reject(new Error(refused[Number(item.handle) - 1])) },
       commit: 'abc',
     })
     expect(settlement).toEqual({

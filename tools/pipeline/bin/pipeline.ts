@@ -2,23 +2,22 @@
  * Plans and runs the pipeline. Usage, from the workspace root:
  * `node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts <command>`, or
  * `npx hf run tool-pipeline:pipeline <command>`, where the command is
- * `plan [--base <ref> | --planned-base] [--head <ref>] [--all] [--fallback-all] [--main] [--catch-up] [--inherit-from <dir>] [--no-inherit] [--out <file>] [--summary] [--github-output] [--checks] [--head-sha <sha>] [--force]`,
- * `run [--plan <file>] [--environment linux|windows|macos] [--parallel <n>] [--heavy <n>] [--local] [--no-inherit] [--results <file>] [--summary] [--checks] [--wait-for <job>[,<job>]] [--head-sha <sha>]`,
- * `finalize [--environment linux|windows|macos] [--summary]`, `open [--main]`, `close [--main]`,
- * `record --out <dir> --run-id <id> --run-number <n> --attempt <n> --sha <sha> --ref <ref> --event <event> --url <url> [--actor <login>] [--title <text>]`,
+ * `plan [--base <ref> | --planned-base] [--head <ref>] [--all] [--fallback-all] [--main] [--catch-up] [--inherit | --inherit-from <dir>] [--no-inherit] [--out <file>] [--summary] [--hand-off] [--checks] [--force]`,
+ * `run [--plan <file>] [--environment linux|windows|macos] [--parallel <n>] [--heavy <n>] [--local] [--no-inherit] [--results <file>] [--summary] [--checks] [--wait-for <job>[,<job>]]`,
+ * `finalize [--environment linux|windows|macos] [--summary]`, `open [--main]`, `close [--main]`, `verdict --require <job>[,<job>]`,
+ * `graph-state [--expect <digest>]`, `tag`, `release [--lookback <n>]`, `dispatch-native --tags <tag>[,<tag>]`, `budget`,
  * `affected --target <target> [--base <ref>] [--head <ref>] [--json|--explain|--projects]` or
  * `summary --results <file> [--plan <file>] [--summary]`.
  *
  * @module bin/pipeline
  */
 
-import type { ChangeSet, Envelope, GraphBody, WorkspaceGraph } from '@hyperfrontend/workspace/graph'
+import type { ChangeSet, WorkspaceGraph } from '@hyperfrontend/workspace/graph'
 import type { CheckRecords, ChainChecks } from '../src/pipeline/checks'
 import type { Environment, Plan, RunResults } from '../src/pipeline/model'
 import type { PreviousSource } from '../src/pipeline/previous'
-import type { RunIndex, RunRecord } from '../src/pipeline/records'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { availableParallelism, totalmem } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -32,12 +31,11 @@ import { baseRecords, buildState, changeSet, formatAffected, selectAffected } fr
 import { createTerminal } from '@hyperfrontend/workspace/progress'
 import { githubActions } from '../src/host/github/actions'
 import { githubCheckRuns } from '../src/host/github/check-runs'
-import { githubPlanned } from '../src/host/github/planned'
+import { HOST_LAYOUT } from '../src/host/layout'
 import { chainChecks } from '../src/pipeline/checks'
 import { PipelineTarget } from '../src/pipeline/commands'
 import { runEnvironmentPlan } from '../src/pipeline/environment'
 import { executeTask, runCommand } from '../src/pipeline/execute'
-import { explorerDocument } from '../src/pipeline/explorer'
 import { settleChecks } from '../src/pipeline/finalize'
 import { acceptInheritance } from '../src/pipeline/inherit'
 import { PLAN_CHECK_NAME, planCheckOutput } from '../src/pipeline/live'
@@ -46,17 +44,19 @@ import { environmentOf, Outcome } from '../src/pipeline/model'
 import { createPlan } from '../src/pipeline/plan'
 import { resolvePlannedBase } from '../src/pipeline/planned-base'
 import { inheritFrom, previousSources, sourceAt } from '../src/pipeline/previous'
-import { runLabels, writeRunRecord } from '../src/pipeline/records'
 import { npmProbe, registryDrift } from '../src/pipeline/registry'
 import { planSummary, runSummary } from '../src/pipeline/report'
 import { siblingGate } from '../src/pipeline/siblings'
 import { runIdentity, testedOrNull } from '../src/pipeline/tested'
+import { baseOfChange, earlierOf } from './earlier'
+import { jobCommands } from './jobs'
 import { PIPELINE_OPTIONS } from './pipeline-options'
 import { runStateCommands } from './run-state'
 import { measuredOf, sizeTasks } from './size-tasks'
 
 /** The usage line. */
-const USAGE = 'expected plan, run, finalize, open, close, record, affected or summary, with the flags the header of this file lists'
+const USAGE =
+  'expected plan, run, finalize, open, close, verdict, graph-state, tag, release, dispatch-native, budget, affected or summary, with the flags the header of this file lists'
 
 /** Where the pipeline keeps its files, workspace-relative. */
 const PIPELINE_DIRECTORY = '.hf/pipeline'
@@ -72,6 +72,9 @@ const INHERIT_OFF = '0'
 
 /** Why the run's state has nowhere to be shown when the sink is there. */
 const NO_COMMIT = 'no commit'
+
+/** How many of each project's newest version tags `release` looks at: only the newest few can be ones a run has tagged. */
+const DEFAULT_LOOKBACK = 3
 
 /** Below this much memory only one heavy task runs at a time. */
 const HEAVY_MEMORY_BYTES = 12 * 1024 * 1024 * 1024
@@ -112,6 +115,7 @@ function summarise(lines: readonly string[]): void {
 
 const readText = (path: string): string | null => (existsSync(resolvePath(path)) ? readFileSync(resolvePath(path), 'utf8') : null)
 const runState = runStateCommands({ root, host, say, notice, readText })
+const jobs = jobCommands({ root, host, say, readText })
 
 /**
  * Writes a JSON file, creating its directory.
@@ -158,8 +162,8 @@ function isAncestor(revision: string): boolean {
 async function changesOf(local: boolean): Promise<ChangeSet | null> {
   if (values.all) return null
   const base = values['planned-base']
-    ? await resolvePlannedBase({ root: root as string, planned: githubPlanned(process.env, fetch), report: say, notice })
-    : (values.base ?? (local ? 'origin/main' : 'main'))
+    ? await resolvePlannedBase({ root: root as string, planned: runState.planned, report: say, notice })
+    : (values.base ?? baseOfChange(host) ?? (local ? 'origin/main' : 'main'))
   if (base === null) return null
   if (values['fallback-all'] && !isAncestor(base)) {
     say(`${base} is not an ancestor of HEAD: planning everything`)
@@ -215,8 +219,9 @@ function inheritOff(): boolean {
  * @param local - Whether the plan is the hook's
  * @returns The sources, or null when the command line asks for no inheritance
  */
-function previousOf(local: boolean): PreviousSource[] | null {
+async function previousOf(local: boolean): Promise<PreviousSource[] | null> {
   if (inheritOff()) return null
+  if (!local && values.inherit) return earlierOf({ host, reads: runState.reads, say })
   if (!local) return values['inherit-from'] === undefined ? null : previousSources(resolvePath(values['inherit-from']), dateNow())
   if (values.all || values.main) return null
   const source = sourceAt(resolvePath(resultsPathOf(environmentOfRun())), environmentOfRun(), dateNow())
@@ -232,8 +237,10 @@ function previousOf(local: boolean): PreviousSource[] | null {
  * @returns The chains and skips of the change
  */
 async function plan(local: boolean): Promise<Plan> {
-  if (values['inherit-from'] !== undefined && (values.main || values.all))
-    throw createError('--inherit-from cannot be combined with --main or --all: a plan that publishes or runs everything inherits nothing')
+  if ((values['inherit-from'] !== undefined || values.inherit) && (values.main || values.all))
+    throw createError(
+      '--inherit and --inherit-from cannot be combined with --main or --all: a plan that publishes or runs everything inherits nothing'
+    )
   const graph = graphOf()
   const changes = await changesOf(local)
   const drift =
@@ -243,7 +250,7 @@ async function plan(local: boolean): Promise<Plan> {
   const measured = await measuredOf(graph, { main: values.main, local }, summarise)
   const created = createPlan({ graph, changes, main: values.main, drift, measured, ...baseRecords(root as string, changes) })
   const tested = testedOrNull(root as string, host?.run.change?.checkout === 'merged', say)
-  const previous = previousOf(local)
+  const previous = await previousOf(local)
   if (tested === null) return created
   if (previous === null) return { ...created, tested }
   // why: a local run executes one environment, so only that one has anything to inherit
@@ -267,7 +274,7 @@ async function publishPlan(planned: Plan): Promise<void> {
     return
   }
   try {
-    const view = planCheckOutput(planned, sink.textLimit)
+    const view = planCheckOutput(planned)
     await sink.show({ commit, name: PLAN_CHECK_NAME, state: 'success', url: host?.run.url ?? null, ...view })
   } catch (error) {
     notice(`the plan check run is off: ${error instanceof Error ? error.message : String(error)}`)
@@ -285,9 +292,12 @@ function emitPlan(planned: Plan, out: string): void {
   const lines = planSummary(planned)
   for (const line of lines) say(line)
   summarise(lines)
-  if (values['github-output'] && host !== null) {
+  if (values['hand-off'] && host !== null) {
     host.fanOut(planned.environments)
     host.handOff({ 'has-work': planned.chains.length > 0 ? 'true' : 'false' })
+    // why: every leg plans nothing again, so the graph the plan was made from goes with it
+    if (existsSync(resolvePath('.hf/graph/graph.json')))
+      copyFileSync(resolvePath('.hf/graph/graph.json'), resolvePath(`${PIPELINE_DIRECTORY}/graph.json`))
   }
 }
 
@@ -312,12 +322,12 @@ function readJsonIfPresent<Value>(path: string): Value | null {
 }
 
 /**
- * The commit the run's state belongs to.
+ * The commit the run's state belongs to: the head of the change request on a change run.
  *
- * @returns The `--head-sha` of the command line, else the CI host's commit of the run
+ * @returns The CI host's commit of the run, or undefined off a host
  */
 function commitOf(): string | undefined {
-  return values['head-sha'] ?? host?.run.commit
+  return host?.run.commit
 }
 
 /**
@@ -385,7 +395,17 @@ async function runEnvironment(
   const gates = (values['wait-for'] ?? '')
     .split(',')
     .filter((name) => planned.environments.includes(name as Environment))
-    .map((name) => siblingGate({ name, fetchJobs: host?.jobs ?? null, timeoutMs: SIBLING_TIMEOUT_MS, intervalMs: SIBLING_INTERVAL_MS }))
+    .map((name) =>
+      siblingGate({
+        name,
+        fetchJobs: host?.jobs ?? null,
+        askService: runState.siblingOutcome,
+        decides: HOST_LAYOUT.runState.gate,
+        report: say,
+        timeoutMs: SIBLING_TIMEOUT_MS,
+        intervalMs: SIBLING_INTERVAL_MS,
+      })
+    )
   const gate = async (): Promise<string | null> => (await promiseAll(gates.map((open) => open()))).find((closed) => closed !== null) ?? null
   const leg = runState.legOf(planned)
   const sizes = sizeTasks(planned, leg.projectRootOf, { host, say, readText, summarise })
@@ -477,9 +497,9 @@ async function finalize(): Promise<void> {
     say('the run ended on its own; nothing to settle')
     return
   }
-  if (results !== null && !results.complete && planned?.main === true) {
+  if (results !== null && !results.complete) {
     // why: a leg stopped before its end said so to no one, so its reports go again from the file it left
-    await runState.resendLeg(results)
+    await runState.resendLeg(results, planned?.main === true)
   }
   if (results !== null && !results.complete) {
     const lines = [
@@ -505,51 +525,6 @@ async function finalize(): Promise<void> {
 }
 
 /**
- * Writes the record of this run for the records branch: the plan and every environment's
- * results under `runs/`, the index, and the graph the plan was made from.
- */
-function record(): void {
-  const out = values.out
-  if (out === undefined || values['run-id'] === undefined || values['run-number'] === undefined || values.sha === undefined)
-    throw createError('record needs --out <dir>, --run-id, --run-number and --sha')
-  const planned = readJsonFile<Plan>(values.plan ?? `${PIPELINE_DIRECTORY}/plan.json`)
-  const results: Partial<Record<Environment, RunResults>> = {}
-  for (const environment of planned.environments) {
-    const found = readJsonIfPresent<RunResults>(`${PIPELINE_DIRECTORY}/results-${environment}.json`)
-    if (found !== null) results[environment] = found
-  }
-  const identity = {
-    id: Number(values['run-id']),
-    number: Number(values['run-number']),
-    attempt: Number(values.attempt),
-    sha: values.sha,
-    ref: values.ref ?? '',
-    event: values.event ?? '',
-    url: values.url ?? '',
-    ...runLabels(values.actor, values.title),
-  }
-  const envelope = readJsonIfPresent<Envelope<GraphBody>>(`${PIPELINE_DIRECTORY}/graph.json`)
-  const recordedAt = dateNow()
-  const index = writeRunRecord(
-    {
-      run: identity,
-      plan: planned,
-      results,
-      explorer: envelope === null ? null : explorerDocument(envelope.body, identity.sha, recordedAt),
-      recordedAt,
-    },
-    {
-      write: (path, value) => writeJson(join(out, path), value),
-      readIndex: () => readJsonIfPresent<RunIndex>(join(out, 'index.json')),
-      read: (path) => readJsonIfPresent<RunRecord>(join(out, path)),
-      list: (directory) => (existsSync(resolvePath(join(out, directory))) ? readdirSync(resolvePath(join(out, directory))) : []),
-      remove: (path) => rmSync(resolvePath(join(out, path)), { force: true }),
-    }
-  )
-  say(`recorded attempt ${identity.attempt} of run ${identity.number} (${index.runs.length} runs in the index)`)
-}
-
-/**
  * Reports an error the command ended with and fails the process.
  *
  * @param error - What was thrown
@@ -557,6 +532,17 @@ function record(): void {
 function fail(error: unknown): void {
   process.stderr.write(`${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`)
   process.exitCode = 1
+}
+
+/**
+ * Ends the process with the outcome of a command that answers whether it succeeded.
+ *
+ * @param done - Resolves true on success
+ */
+function exitWith(done: Promise<boolean>): void {
+  done.then((succeeded) => {
+    process.exitCode = succeeded ? 0 : 1
+  }, fail)
 }
 
 if (command === 'plan') {
@@ -575,8 +561,19 @@ if (command === 'plan') {
   run().catch(fail)
 } else if (command === 'finalize') {
   finalize().catch(fail)
-} else if (command === 'record') {
-  record()
+} else if (command === 'verdict') {
+  if (values.require === undefined) throw createError('verdict needs --require <job>[,<job>]')
+  process.exitCode = jobs.verdict(values.require, process.env['NEEDS']) ? 0 : 1
+} else if (command === 'graph-state') {
+  process.exitCode = jobs.graphState(values.expect) ? 0 : 1
+} else if (command === 'tag') {
+  process.exitCode = jobs.tag() ? 0 : 1
+} else if (command === 'release') {
+  exitWith(jobs.release(Number(values.lookback ?? DEFAULT_LOOKBACK)))
+} else if (command === 'dispatch-native') {
+  exitWith(jobs.dispatchNative(values.tags ?? ''))
+} else if (command === 'budget') {
+  exitWith(jobs.budget())
 } else if (command === 'affected') {
   if (values.target === undefined) throw createError('affected needs --target <target>')
   const changes = changeSet(root, values.base ?? 'main', values.head ?? null)

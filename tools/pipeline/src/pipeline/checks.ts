@@ -18,7 +18,6 @@ import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { promiseResolve } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { inheritedFrom } from './inherit'
-import { chainState } from './live'
 import { Outcome } from './model'
 import { chainTable, failureLines } from './report'
 import { pause } from './siblings'
@@ -29,30 +28,6 @@ export interface ItemView {
   readonly title: string
   /** The Markdown body. */
   readonly body: string
-  /** The chain's state as JSON. */
-  readonly text: string
-}
-
-/**
- * An item of the run sink with the live state a page reads beside it while the run state has no
- * store of its own: the plan, or a chain's ended tasks, as JSON.
- */
-export interface LiveItem extends SinkItem {
-  /** The live state, as JSON. */
-  readonly text?: string
-}
-
-/** The run sink the pipeline shows its plan and its chains on, with the live state beside each item. */
-export interface LiveSink extends RunSink {
-  /** The most UTF-8 bytes an item's body or live state may hold. */
-  readonly textLimit: number
-  /**
-   * Shows or rewrites an item.
-   *
-   * @param item - The item, with its handle when it was shown before
-   * @returns The handle that finds it again
-   */
-  show(item: LiveItem): Promise<string>
 }
 
 /** How long the queue of wholly inherited chains rests after each item it shows: a host asks for a second between requests that create content. */
@@ -138,7 +113,7 @@ export function chainConclusion(results: readonly TaskResult[]): ChainOutcome {
  * @param results - Its ended tasks
  * @param title - What the item is headed
  * @param runUrl - The run's page, linked under the table of a chain that did not succeed as the place to retry from; null links nothing
- * @returns The view, its text the chain's state as JSON
+ * @returns The view
  */
 export function chainOutput(chain: Chain, results: readonly TaskResult[], title: string, runUrl: string | null = null): ItemView {
   const failures = failureLines(results)
@@ -148,7 +123,7 @@ export function chainOutput(chain: Chain, results: readonly TaskResult[], title:
       ? []
       : ['', `> Retry from [the workflow run](${runUrl}) that ran this chain, not with this check's re-run button.`]
   const lines = [...chainTable(chain, results), ...retry, ...(failures.length === 0 ? [] : ['', ...failures])]
-  return { title, body: lines.join('\n'), text: chainState(chain, results) }
+  return { title, body: lines.join('\n') }
 }
 
 /**
@@ -169,7 +144,7 @@ export function chainOutput(chain: Chain, results: readonly TaskResult[], title:
  * @returns The hooks; after a refusal they do nothing
  */
 export function chainChecks(
-  sink: LiveSink,
+  sink: RunSink,
   commit: string,
   notice: (message: string) => void,
   onRecords: (records: CheckRecords) => void = () => undefined,
@@ -190,8 +165,8 @@ export function chainChecks(
       notice(`check runs are off for this run: ${message}`)
     } else if (enabled) notice(`the check run of ${name} missed a request: ${message}`)
   }
-  const item = (chain: Chain, state: SinkItem['state'], view: ItemView, handle?: string): LiveItem => {
-    const shown = { commit, name: checkName(chain), state, title: view.title, body: view.body, url: runUrl, text: view.text }
+  const item = (chain: Chain, state: SinkItem['state'], view: ItemView, handle?: string): SinkItem => {
+    const shown = { commit, name: checkName(chain), state, title: view.title, body: view.body, url: runUrl }
     return handle === undefined ? shown : { ...shown, handle }
   }
   const open = (chain: Chain): ChainQueue | null => {

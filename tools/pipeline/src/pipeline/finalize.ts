@@ -6,7 +6,8 @@
  * @module pipeline/finalize
  */
 
-import type { ChainOutcome, CheckRecords, LiveSink } from './checks'
+import type { RunSink } from '@hyperfrontend/forge/runs'
+import type { ChainOutcome, CheckRecords } from './checks'
 import type { Plan, RunResults } from './model'
 import { entries, fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { chainConclusion, chainOutput, checkName } from './checks'
@@ -20,7 +21,7 @@ export interface SettleOptions {
   /** The results the run wrote so far, or null when it wrote none. */
   readonly results: RunResults | null
   /** The sink they are shown on. */
-  readonly sink: LiveSink
+  readonly sink: RunSink
   /** The commit they are shown beside. */
   readonly commit: string
 }

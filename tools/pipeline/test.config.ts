@@ -21,6 +21,7 @@ const config: TestConfig = {
     'src/artifact-drift/{tar,pack,compare}.ts',
     'src/size/**/*.ts',
     'src/run-state/**/*.ts',
+    'src/release/**/*.ts',
   ],
   // why: the modules under __test-utils__ build the inputs the specs read, not code the pipeline runs.
   coverageExclude: ['src/**/__test-utils__/**'],

@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process'
-import { absent, present } from '@hyperfrontend/forge'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
 import { firstParents, plannedBase, resolvePlannedBase } from './planned-base'
@@ -75,22 +74,23 @@ describe('resolvePlannedBase', () => {
     return parent
   }
 
-  it('plans everything when the planned commits cannot be asked about, saying why', async () => {
-    const lines: string[] = []
-    const base = await resolvePlannedBase({
+  it('asks about every first parent in one question', async () => {
+    const parent = history()
+    const asked: (readonly string[])[] = []
+    await resolvePlannedBase({
       root: directory.path,
-      planned: absent('no token'),
-      report: (line) => lines.push(line),
-      notice: (line) => lines.push(line),
+      planned: async (commits) => (asked.push(commits), []),
+      report: () => undefined,
+      notice: () => undefined,
     })
-    expect({ base, lines }).toEqual({ base: null, lines: ['no token to find the planned base with: planning everything'] })
+    expect(asked).toEqual([[parent]])
   })
 
   it('takes the planned parent of the head', async () => {
     const parent = history()
     const base = await resolvePlannedBase({
       root: directory.path,
-      planned: present(async () => true),
+      planned: async (commits) => commits,
       report: () => undefined,
       notice: () => undefined,
     })
@@ -102,7 +102,7 @@ describe('resolvePlannedBase', () => {
     const lines: string[] = []
     await resolvePlannedBase({
       root: directory.path,
-      planned: present(async () => true),
+      planned: async (commits) => commits,
       report: (line) => lines.push(line),
       notice: () => undefined,
     })
@@ -114,7 +114,7 @@ describe('resolvePlannedBase', () => {
     const lines: string[] = []
     const base = await resolvePlannedBase({
       root: directory.path,
-      planned: present(async () => false),
+      planned: async () => [],
       report: (line) => lines.push(line),
       notice: () => undefined,
     })
@@ -126,7 +126,7 @@ describe('resolvePlannedBase', () => {
     const lines: string[] = []
     await resolvePlannedBase({
       root: directory.path,
-      planned: present(async () => Promise.reject(new Error('GET x answered 500'))),
+      planned: async () => Promise.reject(new Error('GET x answered 500')),
       report: () => undefined,
       notice: (line) => lines.push(line),
     })
@@ -138,7 +138,7 @@ describe('resolvePlannedBase', () => {
     const lines: string[] = []
     await resolvePlannedBase({
       root: directory.path,
-      planned: present(() => Promise.reject('offline')),
+      planned: () => Promise.reject('offline'),
       report: () => undefined,
       notice: (line) => lines.push(line),
     })

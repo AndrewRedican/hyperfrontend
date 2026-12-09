@@ -38,6 +38,8 @@ export interface RunStateService {
   readonly host: string
   /** The audience a workload token for the service is asked for. */
   readonly audience: string
+  /** Who decides whether a leg's publishes may run once its siblings ended: the host alone, with the service's word logged beside it, or both. */
+  readonly gate: 'host' | 'host-and-service'
 }
 
 /** The pipeline definitions a change to which reaches past every task. */
@@ -74,6 +76,12 @@ export interface RepositoryHostLayout {
   readonly watchedJobs: readonly string[]
   /** The few of the host's credential variables a publishing task keeps, because the registry's client asks the host with them. */
   readonly provenanceVariables: readonly string[]
+  /** The pipeline that builds a project's binaries for a new tag of it, by project. */
+  readonly nativeBuilds: Readonly<Record<string, string>>
+  /** The label that asks a change request's runs to run every task, inheriting nothing. */
+  readonly runAllLabel: string
+  /** The label that allows a change request's binaries to grow past their budget. */
+  readonly budgetApprovalLabel: string
 }
 
 /** The directory the host reads its own configuration from. */
@@ -150,6 +158,8 @@ export const HOST_LAYOUT: RepositoryHostLayout = freeze({
     tenant: 'hyperfrontend',
     host: 'github',
     audience: 'hyperfrontend-run-state',
+    // why: a conflict the service stores is permanent and would close every gate, so the host alone decides until the service has run a while
+    gate: 'host',
   }),
   statistics: freeze({ service: 'https://stats.hyperfrontend.dev', audience: 'hyperfrontend-statistics' }),
   phases: freeze({
@@ -160,6 +170,9 @@ export const HOST_LAYOUT: RepositoryHostLayout = freeze({
     'github-release': 'release',
     'dispatch-native-builds': 'native-builds',
   }),
-  watchedJobs: freeze(['records']),
+  watchedJobs: freeze([]),
   provenanceVariables: freeze(['ACTIONS_ID_TOKEN_REQUEST_URL', 'ACTIONS_ID_TOKEN_REQUEST_TOKEN']),
+  nativeBuilds: freeze({ 'lib-builder': 'ci-lib-builder-native' }),
+  runAllLabel: 'pipeline-run-all',
+  budgetApprovalLabel: 'binary-budget-approved',
 })

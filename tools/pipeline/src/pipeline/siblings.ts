@@ -1,6 +1,7 @@
 /**
  * Waits for the job of a sibling leg of the same run to end, by polling the CI host's list of the
- * run's jobs: the Linux environment waits for the Windows and macOS ones before it publishes.
+ * run's jobs: the Linux environment waits for the Windows and macOS ones before it publishes. The
+ * run state's word on the same leg is asked for beside the host's, and logged or also obeyed.
  *
  * @module pipeline/siblings
  */
@@ -76,32 +77,122 @@ export async function waitForJob(options: WaitOptions): Promise<string> {
   }
 }
 
+/** Who decides whether the publishes may run: the CI host alone, with the run state's word logged beside it, or both. */
+export type GateAuthority = 'host' | 'host-and-service'
+
 /** How the publish gate waits for the sibling job. */
 export interface GateOptions extends Omit<WaitOptions, 'fetchJobs' | 'name'> {
   /** The leg the publishes wait for. */
   readonly name: string
   /** Lists the jobs, or null when the CI host cannot be asked. */
   readonly fetchJobs: FetchJobs | null
+  /** The run state's word on how a leg ended, null while it has not; absent or null where the service cannot be asked. */
+  readonly askService?: ((leg: string) => Promise<string | null>) | null
+  /** Who decides: the host alone unless set. */
+  readonly decides?: GateAuthority
+  /** Receives the line that sets the two words side by side. */
+  readonly report?: (line: string) => void
+}
+
+/** One side's word on the sibling leg. */
+interface Word {
+  /** The leg's outcome, or why there is none. */
+  readonly said: string
+  /** Why the publishes must not run on this word, or null when they may. */
+  readonly closed: string | null
+}
+
+/**
+ * Text of whatever a call rejected with.
+ *
+ * @param error - The rejection
+ * @returns Its message
+ */
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+/**
+ * The CI host's word on the sibling leg, after its job ended, timed out or could not be asked about.
+ *
+ * @param options - The leg, the lister, the limits and the clock
+ * @returns What the host said of the leg, and whether the publishes must wait on it
+ */
+async function hostWord(options: GateOptions): Promise<Word> {
+  const { name, fetchJobs } = options
+  if (fetchJobs === null)
+    return { said: 'nothing', closed: `${PipelineRule.SiblingEnvironment}: the CI host cannot be asked about ${name}` }
+  try {
+    const outcome = await waitForJob({ ...options, name, fetchJobs })
+    return { said: outcome, closed: outcome === 'success' ? null : `${PipelineRule.SiblingEnvironment}: ${name} concluded ${outcome}` }
+  } catch (error) {
+    return { said: 'nothing', closed: `${PipelineRule.SiblingEnvironment}: asking about ${name} failed: ${messageOf(error)}` }
+  }
+}
+
+/**
+ * The run state's word on the sibling leg: asked once when the host decides, so a service that is down never holds the publishes;
+ * polled to the deadline when it decides too.
+ *
+ * @param options - The leg, the service's reader, who decides, the limits and the clock
+ * @returns What the run state said of the leg, and whether the publishes must wait on it
+ */
+async function serviceWord(options: GateOptions): Promise<Word> {
+  const { name, askService = null } = options
+  const rule = PipelineRule.SiblingEnvironment
+  if (askService === null) return { said: 'nothing: it cannot be asked', closed: `${rule}: the run state cannot be asked about ${name}` }
+  const ask = (): Promise<string | null> => askService(name)
+  try {
+    const outcome = options.decides === 'host-and-service' ? await pollService(options, ask) : await ask()
+    if (outcome === null) return { said: 'nothing yet', closed: `${rule}: the run state holds no end of ${name}` }
+    return { said: outcome, closed: outcome === 'success' ? null : `${rule}: the run state says ${name} ended ${outcome}` }
+  } catch (error) {
+    return { said: `nothing: ${messageOf(error)}`, closed: `${rule}: asking the run state about ${name} failed: ${messageOf(error)}` }
+  }
+}
+
+/**
+ * Polls the run state until it holds the leg's end or the deadline passes. A poll that fails counts as no end yet until the deadline.
+ *
+ * @param options - The limits and the clock
+ * @param ask - One question
+ * @returns The outcome, or null at the deadline
+ * @throws {Error} The last poll's error, when that poll failed at or past the deadline
+ */
+async function pollService(options: GateOptions, ask: () => Promise<string | null>): Promise<string | null> {
+  const now = options.now ?? dateNow
+  const sleep = options.sleep ?? pause
+  const deadline = now() + options.timeoutMs
+  for (;;) {
+    try {
+      const outcome = await ask()
+      if (outcome !== null || now() >= deadline) return outcome
+    } catch (error) {
+      if (now() >= deadline) throw error
+    }
+    await sleep(options.intervalMs)
+  }
 }
 
 /**
  * The gate the publishes wait at: the sibling leg's outcome, asked for once however many
- * publishes wait. It closes when the job did not succeed, did not end in time, or could not be
- * asked about.
+ * publishes wait. The CI host decides unless told otherwise: the gate closes when the job did not
+ * succeed, did not end in time, or could not be asked about; the run state's word is logged
+ * beside it. When both decide, the run state must also say the leg ended with success.
  *
- * @param options - The leg, the lister, the limits and the clock
+ * @param options - The leg, the lister, the service's reader, who decides, the limits and the clock
  * @returns A function answering why the publishes must not run, or null when they may; it never rejects
  */
 export function siblingGate(options: GateOptions): () => Promise<string | null> {
-  const { name, fetchJobs } = options
   let pending: Promise<string | null> | null = null
+  const decide = async (): Promise<string | null> => {
+    const host = await hostWord(options)
+    const service = await serviceWord(options)
+    options.report?.(`the publishes wait on ${options.name}: the CI host says ${host.said}, the run state says ${service.said}`)
+    return options.decides === 'host-and-service' ? (host.closed ?? service.closed) : host.closed
+  }
   return async () => {
-    if (fetchJobs === null) return `${PipelineRule.SiblingEnvironment}: the CI host cannot be asked about ${name}`
-    pending ??= waitForJob({ ...options, name, fetchJobs }).then(
-      (outcome) => (outcome === 'success' ? null : `${PipelineRule.SiblingEnvironment}: ${name} concluded ${outcome}`),
-      (error: unknown) =>
-        `${PipelineRule.SiblingEnvironment}: asking about ${name} failed: ${error instanceof Error ? error.message : String(error)}`
-    )
+    pending ??= decide()
     return pending
   }
 }

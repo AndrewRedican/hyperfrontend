@@ -28,6 +28,8 @@ export interface GitHubEnvironment {
   readonly GITHUB_RUN_ATTEMPT?: string
   /** The event that started the run. */
   readonly GITHUB_EVENT_NAME?: string
+  /** The workflow file the job's run was read from, and the ref it was read at: `<owner>/<repo>/<path>@<ref>`. */
+  readonly GITHUB_WORKFLOW_REF?: string
   /** The file holding the event's payload. */
   readonly GITHUB_EVENT_PATH?: string
   /** The commit the run started for. */

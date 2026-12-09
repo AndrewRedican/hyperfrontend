@@ -26,12 +26,13 @@ describe('HOST_LAYOUT', () => {
     expect(HOST_LAYOUT.mainDefinition).toBe('.github/workflows/ci-main.yml')
   })
 
-  it('names the run-state service a main run writes to at the origin the badges are read from', () => {
+  it('names the run-state service the runs write to at the origin the badges are read from, the host alone deciding the gate', () => {
     expect(HOST_LAYOUT.runState).toEqual({
       service: 'https://runs.hyperfrontend.dev',
       tenant: 'hyperfrontend',
       host: 'github',
       audience: 'hyperfrontend-run-state',
+      gate: 'host',
     })
   })
 
@@ -39,7 +40,7 @@ describe('HOST_LAYOUT', () => {
     expect(HOST_LAYOUT.statistics).toEqual({ service: 'https://stats.hyperfrontend.dev', audience: 'hyperfrontend-statistics' })
   })
 
-  it("maps each job that is no leg to run-state's phase, and watches the records job", () => {
+  it("maps each job that is no leg to run-state's phase, and watches no other job", () => {
     expect({ phases: HOST_LAYOUT.phases, watched: HOST_LAYOUT.watchedJobs }).toEqual({
       phases: {
         plan: 'plan',
@@ -49,8 +50,16 @@ describe('HOST_LAYOUT', () => {
         'github-release': 'release',
         'dispatch-native-builds': 'native-builds',
       },
-      watched: ['records'],
+      watched: [],
     })
+  })
+
+  it('builds the binaries of a new builder tag with the builder native pipeline', () => {
+    expect(HOST_LAYOUT.nativeBuilds).toEqual({ 'lib-builder': 'ci-lib-builder-native' })
+  })
+
+  it('names the labels that ask a pull request for every task and allow its binaries to grow', () => {
+    expect([HOST_LAYOUT.runAllLabel, HOST_LAYOUT.budgetApprovalLabel]).toEqual(['pipeline-run-all', 'binary-budget-approved'])
   })
 
   it('keeps only the variables a workload token is asked with for a publishing task', () => {

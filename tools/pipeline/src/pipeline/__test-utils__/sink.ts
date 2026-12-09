@@ -6,7 +6,7 @@
  * @module pipeline/__test-utils__/sink
  */
 
-import type { LiveItem, LiveSink } from '../checks'
+import type { RunSink, SinkItem } from '@hyperfrontend/forge/runs'
 import { forgeError } from '@hyperfrontend/forge'
 
 /** What a call shows. */
@@ -15,8 +15,6 @@ export interface FakeOutput {
   readonly title: string
   /** The Markdown body. */
   readonly summary: string
-  /** The live state, when there is one. */
-  readonly text?: string
 }
 
 /** The calls a sink's shows become. */
@@ -35,22 +33,20 @@ export interface FakeCheckApi {
  * What an item shows.
  *
  * @param item - What a show was given
- * @returns Its title, body and live state
+ * @returns Its title and body
  */
-function outputOf(item: LiveItem): FakeOutput {
-  return item.text === undefined ? { title: item.title, summary: item.body } : { title: item.title, summary: item.body, text: item.text }
+function outputOf(item: SinkItem): FakeOutput {
+  return { title: item.title, summary: item.body }
 }
 
 /**
  * A sink whose shows are the calls of a fake interface.
  *
  * @param api - The fake interface
- * @param textLimit - What the sink says an item may hold
  * @returns A sink that calls the fake interface
  */
-export function sinkOf(api: FakeCheckApi, textLimit = 65535): LiveSink {
+export function sinkOf(api: FakeCheckApi): RunSink {
   return {
-    textLimit,
     show: async (item) => {
       if (item.handle !== undefined) {
         if (item.state === 'running') await api.update(item.handle, outputOf(item))

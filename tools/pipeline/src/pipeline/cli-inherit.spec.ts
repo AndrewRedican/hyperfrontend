@@ -82,7 +82,7 @@ beforeAll(async () => {
   fixture.write('libs/a/src/index.ts', 'export const a = 2\n')
   fixture.write('libs/b/src/index.ts', 'export const b = 2\n')
   runPipeline(fixture.path, ['plan', '--base', base])
-  runPipeline(fixture.path, ['run', '--environment', 'linux', '--head-sha', HEAD_SHA], { ...WORKFLOW, GITHUB_RUN_ID: '7' })
+  runPipeline(fixture.path, ['run', '--environment', 'linux'], { ...WORKFLOW, GITHUB_RUN_ID: '7' })
   flow.first = written<RunResults>('results-linux.json')
   // why: the workflow downloads the earlier run's results under the pipeline's own directory, which the tree leaves out
   fixture.write('.hf/pipeline/previous/linux/results-linux.json', flow.first)
@@ -91,7 +91,7 @@ beforeAll(async () => {
   flow.plan = written<Plan>('plan.json')
   flow.requests = []
   await createPromise<void>((listening) => api.listen(0, '127.0.0.1', listening))
-  flow.ran = await startPipeline(fixture.path, ['run', '--environment', 'linux', '--checks', '--head-sha', HEAD_SHA], {
+  flow.ran = await startPipeline(fixture.path, ['run', '--environment', 'linux', '--checks'], {
     ...WORKFLOW,
     GITHUB_RUN_ID: '8',
     GITHUB_TOKEN: 'token',
