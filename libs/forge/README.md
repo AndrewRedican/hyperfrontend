@@ -166,6 +166,7 @@ if (releases.value === null) {
 | [`@hyperfrontend/forge/hosts`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/)             | The known hosts: [`hostOf`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/#api-hostOf), [`repositoryAt`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/#api-repositoryAt), [`repositoryOfPage`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/#api-repositoryOfPage), [`addressesOf`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/#api-addressesOf) and [`fromPackageShorthand`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/#api-fromPackageShorthand)                                                                                                                                                            |
 | [`@hyperfrontend/forge/runs`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/)               | The run model, [`RunStatus`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-RunStatus), [`RunRecords`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-RunRecords) and [`RunSink`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-RunSink), with [`checkWire`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-checkWire), [`canonicalJson`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-canonicalJson), [`runStatePaths`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-runStatePaths) and [`badgeAddress`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-badgeAddress) |
 | [`@hyperfrontend/forge/runs/client`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/client/) | [`runStateClient`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/client/#api-runStateClient): [`RunStatus`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-RunStatus) and [`RunRecords`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-RunRecords) over a run-state service's HTTP interface, on the global `fetch`                                                                                                                                                                                                                                                                                                                    |
+| [`@hyperfrontend/forge/forge`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/)             | What a webhook receiver of a Forge instance needs: [`checkPushEvent`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-checkPushEvent) and [`verifyPushSignature`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-verifyPushSignature) for the push event, and the capabilities Forge lacks, each absent with its reason. Node.js only                                                                                                                                                                                                                                                                                                            |
 
 Each entry's page lists every export. Which addresses each host writes is a table on the page of the hosts entry.
 
@@ -178,15 +179,15 @@ Each entry's page lists every export. Which addresses each host writes is a tabl
 
 ## Compatibility
 
-Every entry runs on Node.js 18 or later, in a browser and in a web worker, and none imports a Node.js built-in. The run-state client needs the global `fetch`, which each of them has. The main entry also ships as IIFE and UMD bundles under the global [`HyperfrontendForge`](https://www.hyperfrontend.dev/docs/libraries/forge/).
+Support is per entry point. The root entry and the [`/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/), [`/hosts`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/), [`/runs`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/) and [`/runs/client`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/client/) entries run on Node.js 18 or later, in a browser and in a web worker, and import no Node.js built-in; the run-state client needs the global `fetch`, which each of them has. The [`/forge`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/) entry runs on Node.js 18 or later only, and the [`/service`](https://www.hyperfrontend.dev/docs/libraries/forge/service/) entry on Node.js 24 or later only. The main entry also ships as IIFE and UMD bundles under the global [`HyperfrontendForge`](https://www.hyperfrontend.dev/docs/libraries/forge/).
 
 <!-- hf:media start id="runtimes" scene="runtimes-forge" asset="runtimes" docs="#compatibility" alt="The runtimes @hyperfrontend/forge supports" -->
 
 | Environment     | Supported |
 | --------------- | :-------: |
 | Node.js >= 18   |    ✅     |
-| Modern Browsers |    ✅     |
-| Web Workers     |    ✅     |
+| Modern Browsers |    ⚠️     |
+| Web Workers     |    ⚠️     |
 
 <!-- hf:media end -->
 

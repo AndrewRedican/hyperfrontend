@@ -10,6 +10,7 @@
   "exports": {
     ".": "./src/index.js",
     "./address": "./src/address/index.js",
+    "./forge": "./src/forge/index.js",
     "./hosts": "./src/hosts/index.js",
     "./runs": "./src/runs/index.js",
     "./runs/client": "./src/runs/client/index.js",

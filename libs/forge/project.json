@@ -8,14 +8,15 @@
     "compatibility": {
       "environments": {
         "node": "full",
-        "browser": "full",
-        "webWorker": "full"
+        "browser": "partial",
+        "webWorker": "partial"
       },
       "operatingSystems": {
         "linux": "full",
         "macos": "full",
         "windows": "full"
-      }
+      },
+      "note": "Support is per entry point: the root entry, `/address`, `/hosts`, `/runs` and `/runs/client` import no Node.js built-in and run on Node.js 18 or later, in a browser and in a web worker; `/forge` is Node-only, on Node.js 18 or later, since it checks a signature with `node:crypto`; and `/service` is Node-only, from Node.js 24, since it opens the SQLite stores."
     }
   },
   "targets": {
