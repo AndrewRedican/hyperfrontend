@@ -41,16 +41,16 @@ A badge's query takes `project` and `theme` (`dark`, for the root README's look)
 
 ## Environment
 
-| Variable                       | Default   | What it sets                                                                             |
-| ------------------------------ | --------- | ---------------------------------------------------------------------------------------- |
-| `RUN_STATE_DATA_DIR`           | required  | The absolute path of the directory that holds `run-state.db`: a volume, in a deployment  |
-| `RUN_STATE_ALLOWED_ORIGINS`    | required  | The origins a browser may read the service from, separated by commas                     |
-| `PORT`                         | `8080`    | The port it listens on                                                                   |
-| `HOST`                         | `0.0.0.0` | The interface it listens on                                                              |
-| `RUN_STATE_TRUSTED_PROXY_HOPS` | `0`       | How many proxies stand in front of it; reads are counted by the client address it yields |
-| `RUN_STATE_RETAIN_RUNS`        | `500`     | How many runs of each kind a repository keeps                                            |
-| `RUN_STATE_ABANDONED_AFTER`    | `3h`      | How long an attempt without an end may be silent before it reads as abandoned            |
-| `RUN_STATE_READS_PER_MINUTE`   | `600`     | How many reads one address may make a minute                                             |
+| Variable                       | Default   | What it sets                                                                                                                                                                                  |
+| ------------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RUN_STATE_DATA_DIR`           | required  | The absolute path of the directory that holds `run-state.db`: a volume, in a deployment                                                                                                       |
+| `RUN_STATE_ALLOWED_ORIGINS`    | required  | The origins a browser may read the service from, separated by commas; an entry such as `https://docs-site-*-hyperfrontend.vercel.app` grants every origin whose first label the `*` completes |
+| `PORT`                         | `8080`    | The port it listens on                                                                                                                                                                        |
+| `HOST`                         | `0.0.0.0` | The interface it listens on                                                                                                                                                                   |
+| `RUN_STATE_TRUSTED_PROXY_HOPS` | `0`       | How many proxies stand in front of it; reads are counted by the client address it yields                                                                                                      |
+| `RUN_STATE_RETAIN_RUNS`        | `500`     | How many runs of each kind a repository keeps                                                                                                                                                 |
+| `RUN_STATE_ABANDONED_AFTER`    | `3h`      | How long an attempt without an end may be silent before it reads as abandoned                                                                                                                 |
+| `RUN_STATE_READS_PER_MINUTE`   | `600`     | How many reads one address may make a minute                                                                                                                                                  |
 
 A service key of the settings adds one required variable, the one the key names, for its secret of at least 32 characters; none is configured. Started without a variable it requires, or with a malformed one, the service names the variable, starts nothing and exits with code 78.
 

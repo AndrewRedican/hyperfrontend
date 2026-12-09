@@ -105,3 +105,27 @@ describe('the service, while it runs', () => {
     expect((await running.send('GET', '/v1/acme-app/nothing')).status).toBe(404)
   })
 })
+
+describe('the service, allowed to a pattern of sites', () => {
+  let running: Awaited<ReturnType<typeof runRunState>>
+
+  before(async () => {
+    running = await runRunState({ env: { RUN_STATE_ALLOWED_ORIGINS: `${SITE}, https://docs-*-team.host.example` } })
+  })
+
+  after(async () => {
+    await running.stop()
+  })
+
+  it('lets a site the pattern matches read it from a browser', async () => {
+    const origin = 'https://docs-4f2a9c1de-team.host.example'
+    const answer = await running.send('GET', '/v1/acme-app/status?project=lib-server', null, undefined, { Origin: origin })
+    expect(answer.headers.get('access-control-allow-origin')).toBe(origin)
+  })
+
+  it('lets no site that differs only after the pattern read it from a browser', async () => {
+    const origin = 'https://docs-4f2a9c1de-team.host.example.attacker.example'
+    const answer = await running.send('GET', '/v1/acme-app/status?project=lib-server', null, undefined, { Origin: origin })
+    expect(answer.headers.get('access-control-allow-origin')).toBeNull()
+  })
+})

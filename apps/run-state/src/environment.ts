@@ -3,7 +3,7 @@ import type { ShieldVariables } from '@hyperfrontend/server/shield'
 import type { RunStateSettings } from './settings'
 import { isAbsolute } from 'node:path'
 import { freeze, fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
-import { asDuration, asList, asOrigin, asPort, asSecret, asText, optional, required } from '@hyperfrontend/server/environment'
+import { asCorsOrigin, asDuration, asList, asPort, asSecret, asText, optional, required } from '@hyperfrontend/server/environment'
 import { shieldVariables } from '@hyperfrontend/server/shield'
 
 // note: A whole number as a variable writes it: digits alone, no sign, no padding.
@@ -21,7 +21,7 @@ export type HttpVariables = {
 
 /** Which sites may read the service from a browser. */
 export type SiteVariables = {
-  /** The origins, comma-separated. */
+  /** The origins, comma-separated, each an origin or a pattern with one `*` in the first label of its host. */
   readonly RUN_STATE_ALLOWED_ORIGINS: Variable<readonly string[]>
 }
 
@@ -128,7 +128,7 @@ export function environmentShape(settings: RunStateSettings): RunStateEnvironmen
       RUN_STATE_TRUSTED_PROXY_HOPS: optional(asCount(0, 16), 0),
     },
     site: {
-      RUN_STATE_ALLOWED_ORIGINS: required(asList(asOrigin())),
+      RUN_STATE_ALLOWED_ORIGINS: required(asList(asCorsOrigin())),
     },
     data: {
       RUN_STATE_DATA_DIR: required(asDirectory()),
