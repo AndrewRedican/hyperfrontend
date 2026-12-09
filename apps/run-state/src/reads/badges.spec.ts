@@ -214,6 +214,7 @@ describe('the badges of a name nothing wrote', () => {
     await service.stop()
   })
 
+  // why: 10,000 names outnumber the badge cache, and as many round trips over a socket take seconds on a quiet host and far more on a loaded runner, so the bound is the work's own, not the default
   it('answers 10,000 distinct names from the images made at boot, reading nothing from the store', async () => {
     const before = store.reads.count
     const titles = new Set<string>()
@@ -229,7 +230,7 @@ describe('the badges of a name nothing wrote', () => {
       titles: ['build: no status', 'coverage: no data'],
       reads: 0,
     })
-  })
+  }, 120_000)
 })
 
 describe('the limits of the badge reads', () => {
