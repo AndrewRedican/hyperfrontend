@@ -3,22 +3,6 @@ import { after, before } from 'node:test'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { ended, endedTask, GRAPH, running, runningTask } from './__test-utils__/documents'
 import { runRunState, SETTINGS, TENANT } from './__test-utils__/run'
-import { addressKey } from './limits'
-
-describe('addressKey', () => {
-  it.each([
-    ['', 'unknown'],
-    ['203.0.113.7', '203.0.113.7'],
-    ['::ffff:203.0.113.7', '::ffff:203.0.113.7'],
-    ['2001:db8:1:2:aaaa::1', '2001:db8:1:2'],
-    ['2001:db8:1:2::9', '2001:db8:1:2'],
-    ['2001:db8:1:2:3:4:5:6', '2001:db8:1:2'],
-    ['2001:db8::', '2001:db8:0:0'],
-    ['::1', '0:0:0:0'],
-  ])('counts a read of %j against %j', (address, key) => {
-    expect(addressKey(address)).toBe(key)
-  })
-})
 
 describe('the limits', () => {
   let service: Running

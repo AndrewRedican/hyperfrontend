@@ -1,8 +1,10 @@
 import type { Reader, Secret, Variable } from '@hyperfrontend/server/environment'
+import type { ShieldVariables } from '@hyperfrontend/server/shield'
 import type { RunStateSettings } from './settings'
 import { isAbsolute } from 'node:path'
 import { freeze, fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { asDuration, asList, asOrigin, asPort, asSecret, asText, optional, required } from '@hyperfrontend/server/environment'
+import { shieldVariables } from '@hyperfrontend/server/shield'
 
 // note: A whole number as a variable writes it: digits alone, no sign, no padding.
 const DIGITS = /^(?:0|[1-9][0-9]{0,8})$/
@@ -49,6 +51,8 @@ export type RunStateEnvironment = {
   readonly data: DataVariables
   /** How much it keeps and how it counts. */
   readonly state: StateVariables
+  /** Where its central shield is, and its key there. */
+  readonly shield: ShieldVariables
   /** The secret of each service key, under the variable its settings name. */
   readonly keys: Readonly<Record<string, Variable<Secret>>>
 }
@@ -135,6 +139,8 @@ export function environmentShape(settings: RunStateSettings): RunStateEnvironmen
       RUN_STATE_ABANDONED_AFTER: optional(asDuration({ minMs: 60000, maxMs: 604800000 }), 10800000),
       RUN_STATE_READS_PER_MINUTE: optional(asCount(1, 1000000), 600),
     },
+    // why: without both variables the service keeps its exclusions in the process, as it does in development and under its specs
+    shield: shieldVariables(),
     keys: fromEntries(settings.keys.map((key) => [key.variable, required(asSecret({ minLength: 32 }))])),
   }
 }
