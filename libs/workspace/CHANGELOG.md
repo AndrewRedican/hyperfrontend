@@ -2,10 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.9.1](https://github.com/AndrewRedican/hyperfrontend/compare/2265c166bf6507fd0a1fa72e0331d80cb91b2b24...2691953f63bd32097c68f2272fde49ba6e156da1) - 2026-12-09
+## [0.9.1](https://github.com/AndrewRedican/hyperfrontend/compare/2265c166bf6507fd0a1fa72e0331d80cb91b2b24...5f3bd8ff83d2fc084084462bfe81fa2fdd2b251c) - 2026-12-10
 
 ### Dependency Updates
 
+- **lib-testing:** end a spec file that outlives its fileTimeout and say what held it
 - **lib-forge:** add the forge service with its registry, sign-in, tokens and git transport
 - **lib-forge:** add the forge entry with the push event and the capabilities forge lacks
 - **lib-linter:** export parseMarkdown from the helpers entry
