@@ -1,4 +1,4 @@
-import type { Chain, Plan, PlanTask, RunResults, TaskResult } from './model'
+import type { Chain, Plan, PlanReason, PlanTask, RunResults, TaskResult } from './model'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { taskCommand } from './commands'
 import { planReason } from './model'
@@ -126,6 +126,55 @@ describe('planSummary', () => {
         '  - unreachable: nothing reaches it (via file:a → file:b)',
       ])
     )
+  })
+
+  it('lists five reasons of a task and counts the rest', () => {
+    const reasons = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((name) => ({
+      rule: 'changed-input' as const,
+      file: `${name}.ts`,
+      path: [],
+      message: 'changed',
+    }))
+    const wide = { ...PLAN, chains: [{ ...PLAN.chains[1], tasks: [{ ...task('lib-b', 'typecheck'), reasons }] }] as Chain[] }
+    const lines = planSummary(wide)
+    expect(lines.slice(lines.indexOf('  - `lib-b:typecheck`') + 1, lines.indexOf('</details>') - 1)).toEqual([
+      '    - changed-input a.ts: changed',
+      '    - changed-input b.ts: changed',
+      '    - changed-input c.ts: changed',
+      '    - changed-input d.ts: changed',
+      '    - changed-input e.ts: changed',
+      '    - and 2 more',
+    ])
+  })
+
+  it('says in one line how many changed files do not reach a skipped task, after its reasons of the other rules', () => {
+    const unreachable = ['a.ts', 'b.ts', 'c.ts'].map((file) => ({ rule: 'unreachable' as const, file, path: [], message: 'not reachable' }))
+    const aliases = { rule: 'same-aliases' as const, file: 'tsconfig.base.json', path: [], message: 'only its aliases changed' }
+    const skipped = [{ task: 'lib-c:build', reasons: [unreachable[0], aliases, ...unreachable.slice(1)] as PlanReason[] }]
+    expect(planSummary({ ...PLAN, skipped }).slice(-5, -2)).toEqual([
+      '- `lib-c:build`',
+      '  - same-aliases tsconfig.base.json: only its aliases changed',
+      '  - unreachable: none of the 3 changed files reaches it',
+    ])
+  })
+
+  it('stays under a megabyte for a change of many files that skips many tasks', () => {
+    const files = Array.from({ length: 300 }, (_, index) => `libs/some-library/src/some/deep/module-${index}/implementation.ts`)
+    const reasonsOf = (id: string, rule: PlanReason['rule']): PlanReason[] =>
+      files.map((file) => ({ rule, file, path: [], message: `${file} ${rule} ${id}: ${file} and the files ${id} reads, at some length` }))
+    const chains = Array.from({ length: 150 }, (_, index): Chain => {
+      const tasks = ['typecheck', 'lint', 'test'].map((target) => {
+        const planned = task(`lib-${index}`, target)
+        return { ...planned, reasons: reasonsOf(planned.id, 'changed-input') }
+      })
+      return { project: `lib-${index}`, environment: 'linux', order: index, tasks }
+    })
+    const skipped = Array.from({ length: 80 }, (_, index) => ({
+      task: `app-${index}:build`,
+      reasons: reasonsOf(`app-${index}:build`, 'unreachable'),
+    }))
+    const bytes = Buffer.byteLength(planSummary({ ...PLAN, chains, skipped }).join('\n'))
+    expect(bytes).toBeLessThan(1_000_000)
   })
 
   it('lists no skipped section when nothing was skipped', () => {
