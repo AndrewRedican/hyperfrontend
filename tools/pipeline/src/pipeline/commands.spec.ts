@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@hyperfrontend/testing'
-import { declaredFloor, majorOf, nodeCommand, PROBE_SCRIPT, targetRank, taskCommand } from './commands'
+import { declaredFloor, majorOf, nodeCommand, PROBE_SCRIPT, targetRank, taskCommand, timeLimitMs } from './commands'
 
 describe('taskCommand', () => {
   it('runs one target of a project through the owned single-task entry, with the alias hook', () => {
@@ -79,5 +79,20 @@ describe('targetRank', () => {
         (left, right) => targetRank(left) - targetRank(right)
       )
     ).toEqual(['install', 'typecheck', 'build', 'publish', 'size', 'provision', 'deploy', 'serve'])
+  })
+})
+
+describe('timeLimitMs', () => {
+  it.each([
+    ['test', 20],
+    ['e2e', 45],
+    ['build', 75],
+    ['size', 30],
+    ['deploy', 40],
+    ['publish', 15],
+    ['typecheck', 10],
+    ['smoke-floor', 10],
+  ])('gives a %s task %d minutes', (target, minutes) => {
+    expect(timeLimitMs(target)).toBe(minutes * 60 * 1000)
   })
 })

@@ -28,15 +28,15 @@ import { keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { promiseAll } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { findUpwardWhere } from '@hyperfrontend/project-scope/core'
 import { baseRecords, buildState, changeSet, formatAffected, selectAffected } from '@hyperfrontend/workspace/graph'
-import { createTerminal } from '@hyperfrontend/workspace/progress'
+import { createTerminal, taskLogPath } from '@hyperfrontend/workspace/progress'
 import { githubActions } from '../src/host/github/actions'
 import { githubCheckRuns } from '../src/host/github/check-runs'
 import { HOST_LAYOUT } from '../src/host/layout'
 import { chainChecks } from '../src/pipeline/checks'
-import { PipelineTarget } from '../src/pipeline/commands'
+import { PipelineTarget, timeLimitMs } from '../src/pipeline/commands'
 import { runEnvironmentPlan } from '../src/pipeline/environment'
 import { executeTask, runCommand } from '../src/pipeline/execute'
-import { settleChecks } from '../src/pipeline/finalize'
+import { closeStopped, settleChecks } from '../src/pipeline/finalize'
 import { acceptInheritance } from '../src/pipeline/inherit'
 import { PLAN_CHECK_NAME, planCheckOutput } from '../src/pipeline/live'
 import { runLocalPlan } from '../src/pipeline/local'
@@ -50,34 +50,25 @@ import { siblingGate } from '../src/pipeline/siblings'
 import { runIdentity, testedOrNull } from '../src/pipeline/tested'
 import { baseOfChange, earlierOf } from './earlier'
 import { jobCommands } from './jobs'
-import { PIPELINE_OPTIONS } from './pipeline-options'
+import {
+  DEFAULT_LOOKBACK,
+  HEAVY_MEMORY_BYTES,
+  INHERIT_OFF,
+  NO_COMMIT,
+  PIPELINE_OPTIONS,
+  SIBLING_INTERVAL_MS,
+  SIBLING_TIMEOUT_MS,
+  STOP_SIGNALS,
+  USAGE,
+} from './pipeline-options'
 import { runStateCommands } from './run-state'
 import { measuredOf, sizeTasks } from './size-tasks'
-
-/** The usage line. */
-const USAGE =
-  'expected plan, run, finalize, open, close, verdict, graph-state, tag, release, dispatch-native, budget, affected or summary, with the flags the header of this file lists'
 
 /** Where the pipeline keeps its files, workspace-relative. */
 const PIPELINE_DIRECTORY = '.hf/pipeline'
 
-/** How long the Linux environment waits for each sibling environment before publishing: the sibling jobs' own time limit in `ci-main.yml`. */
-const SIBLING_TIMEOUT_MS = 120 * 60 * 1000
-
-/** How long between two polls of the sibling job. */
-const SIBLING_INTERVAL_MS = 30 * 1000
-
-/** The value of `HF_PIPELINE_INHERIT` that makes a local run prove everything the branch reaches again. */
-const INHERIT_OFF = '0'
-
-/** Why the run's state has nowhere to be shown when the sink is there. */
-const NO_COMMIT = 'no commit'
-
-/** How many of each project's newest version tags `release` looks at: only the newest few can be ones a run has tagged. */
-const DEFAULT_LOOKBACK = 3
-
-/** Below this much memory only one heavy task runs at a time. */
-const HEAVY_MEMORY_BYTES = 12 * 1024 * 1024 * 1024
+/** Where the tasks' logs are written, workspace-relative. */
+const LOG_DIRECTORY = `${PIPELINE_DIRECTORY}/logs`
 
 const { values, positionals } = parseArgs({ options: PIPELINE_OPTIONS, allowPositionals: true })
 const root = findUpwardWhere(process.cwd(), (directory) => existsSync(join(directory, 'hf.json')))
@@ -370,8 +361,9 @@ function checksOf(environment: Environment): ChainChecks | null {
 }
 
 /**
- * Runs the chains of one environment: the publishes behind the sibling environments' gates, a
- * signal to the process cancelling what has not started.
+ * Runs the chains of one environment: the publishes behind the sibling environments' gates, each
+ * task under the time limit of its target, a signal to the process saying so at once, stopping
+ * what runs and cancelling what has not started.
  *
  * @param planned - The plan
  * @param environment - Which environment's chains run
@@ -388,9 +380,13 @@ async function runEnvironment(
   resultsPath: string
 ): Promise<RunResults> {
   const controller = new AbortController()
-  const stop = (): void => controller.abort()
-  process.once('SIGINT', stop)
-  process.once('SIGTERM', stop)
+  const stop = (signal: NodeJS.Signals): void => {
+    // why: said before anything else, so a log that ends here still tells a run that was told to stop from one that never was
+    say(`received ${signal}: stopping the running tasks and cancelling the rest`)
+    controller.abort()
+  }
+  for (const signal of STOP_SIGNALS) process.once(signal, stop)
+  say(`${environment}: ${parallel} light and ${heavy} heavy slots`)
   // why: a sibling the plan gives no chains has no job to wait for, so only the planned ones gate the publishes.
   const gates = (values['wait-for'] ?? '')
     .split(',')
@@ -404,10 +400,12 @@ async function runEnvironment(
         report: say,
         timeoutMs: SIBLING_TIMEOUT_MS,
         intervalMs: SIBLING_INTERVAL_MS,
+        signal: controller.signal,
       })
     )
   const gate = async (): Promise<string | null> => (await promiseAll(gates.map((open) => open()))).find((closed) => closed !== null) ?? null
   const leg = runState.legOf(planned)
+  const shared = { root: root as string, logDirectory: LOG_DIRECTORY, signal: controller.signal }
   const sizes = sizeTasks(planned, leg.projectRootOf, { host, say, readText, summarise })
   const results = await runEnvironmentPlan({
     plan: planned,
@@ -417,11 +415,13 @@ async function runEnvironment(
     run: async (task) => {
       if (task.target === 'publish') {
         const closed = await gate()
-        if (closed !== null) return { outcome: Outcome.Skipped, exitCode: null, log: null, detail: closed }
+        // why: a gate the interruption closed leaves the publish cancelled like every other task that had not run, not skipped for a sibling's outcome
+        const outcome = controller.signal.aborted ? Outcome.Cancelled : Outcome.Skipped
+        if (closed !== null) return { outcome, exitCode: null, log: null, detail: closed }
       }
       const env = { CI: '1', ...deployCommitOf(task.target) }
-      const options = { root, logDirectory: `${PIPELINE_DIRECTORY}/logs`, env, withhold: leg.withheldOf(task), signal: controller.signal }
-      const ended = await executeTask(task, options)
+      // why: the limit starts here, after the gate, so a publish's wait for the sibling environments is not counted
+      const ended = await executeTask(task, { ...shared, env, withhold: leg.withheldOf(task), timeoutMs: timeLimitMs(task.target) })
       // why: read as the process exits and before the slot starts another task, so no later task of the slot changes the file first
       return sizes.settle(task, leg.measured(task, ended), ended.log === null ? '' : (readText(ended.log) ?? ''))
     },
@@ -436,8 +436,7 @@ async function runEnvironment(
     signal: controller.signal,
     ...leg.reportOf(environment),
   })
-  process.off('SIGINT', stop)
-  process.off('SIGTERM', stop)
+  for (const signal of STOP_SIGNALS) process.off(signal, stop)
   await leg.end(results)
   sizes.end()
   return results
@@ -454,20 +453,15 @@ async function run(): Promise<void> {
   const read = values.local ? await plan(true) : readJsonFile<Plan>(values.plan ?? `${PIPELINE_DIRECTORY}/plan.json`)
   const planned = acceptInheritance(read, environment, { node: process.version, off: inheritOff() }, say)
   const controller = new AbortController()
-  if (values.local) for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => controller.abort())
+  if (values.local) for (const signal of STOP_SIGNALS) process.once(signal, () => controller.abort())
+  const shared = { root: root as string, logDirectory: LOG_DIRECTORY, env: { CI: '1' }, signal: controller.signal }
   const results = values.local
     ? await runLocalPlan({
         plan: planned,
         environment,
         parallel: Number(values.parallel ?? 1),
         heavy,
-        run: (task) =>
-          executeTask(task, {
-            root: root as string,
-            logDirectory: `${PIPELINE_DIRECTORY}/logs`,
-            env: { CI: '1' },
-            signal: controller.signal,
-          }),
+        run: (task) => executeTask(task, { ...shared, timeoutMs: timeLimitMs(task.target) }),
         readLog: (path) => readFileSync(join(root as string, path), 'utf8'),
         terminal: createTerminal(process.stdout, process.env),
         now: dateNow,
@@ -484,12 +478,17 @@ async function run(): Promise<void> {
 
 /**
  * Settles what a run of this environment left behind: the check runs it created and never
- * completed, and, when the run did not end, the summary of the tasks that had ended.
+ * completed, and, when the run did not end, the tasks it was running, each ended as cancelled, the
+ * leg's end, and the summary of the tasks.
  */
 async function finalize(): Promise<void> {
   const environment = environmentOfRun()
   const resultsPath = resultsPathOf(environment)
-  const results = readJsonIfPresent<RunResults>(resultsPath)
+  const left = readJsonIfPresent<RunResults>(resultsPath)
+  // why: a task that waited at the gate when the job stopped had started and written no log
+  const logOf = (id: string): string | null =>
+    existsSync(resolvePath(taskLogPath(id, LOG_DIRECTORY))) ? taskLogPath(id, LOG_DIRECTORY) : null
+  const results = left === null || left.complete ? left : closeStopped(left, dateNow(), logOf)
   const planned = readJsonIfPresent<Plan>(values.plan ?? `${PIPELINE_DIRECTORY}/plan.json`)
   const records = readJsonIfPresent<CheckRecords>(checksPath(environment)) ?? {}
   const open = keys(records).filter((name) => records[name]?.completed === false)
@@ -498,12 +497,12 @@ async function finalize(): Promise<void> {
     return
   }
   if (results !== null && !results.complete) {
-    // why: a leg stopped before its end said so to no one, so its reports go again from the file it left
+    // why: the job that ends the attempt sends the leg again from this file, and a task report that differs after the leg's end marks the leg as contradicted
+    writeJson(resultsPath, results)
+    // why: a leg stopped before its end said so to no one, so its reports go again from the file it left, each task's end before the leg's
     await runState.resendLeg(results, planned?.main === true)
-  }
-  if (results !== null && !results.complete) {
     const lines = [
-      '> The run did not end; the tasks below are the ones that had ended when it stopped.',
+      '> The run did not end; the tasks below had ended when it stopped, or were running and are shown cancelled.',
       '',
       ...runSummary(results, planned),
     ]

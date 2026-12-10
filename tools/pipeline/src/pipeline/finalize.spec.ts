@@ -1,7 +1,9 @@
 import type { RunSink } from '@hyperfrontend/forge/runs'
+import type { RunStateWriter } from '@hyperfrontend/forge/runs/client'
 import type { Plan, RunResults, TaskResult } from './model'
 import { describe, expect, it } from '@hyperfrontend/testing'
-import { settleChecks } from './finalize'
+import { sendLeg } from '../run-state/writer'
+import { closeStopped, settleChecks } from './finalize'
 
 /** A plan of two chains. */
 const PLAN: Plan = {
@@ -110,6 +112,64 @@ function recording(): { sink: RunSink; calls: unknown[] } {
     },
   }
 }
+
+describe('closeStopped', () => {
+  /** The partial results of a run that was building the first library when its job stopped. */
+  const STOPPED: RunResults = {
+    ...RESULTS,
+    running: [{ id: 'lib-a:build', project: 'lib-a', target: 'build', environment: 'linux', reasons: [], startedAt: 550 }],
+  }
+
+  it('ends each running task as cancelled from its own start to now, with the log it left', () => {
+    expect(closeStopped(STOPPED, 9000, (id) => `logs/${id}.log`).tasks).toEqual([
+      ENDED,
+      {
+        id: 'lib-a:build',
+        project: 'lib-a',
+        target: 'build',
+        environment: 'linux',
+        reasons: [],
+        outcome: 'cancelled',
+        exitCode: null,
+        detail: 'did not end: the job was stopped',
+        startedAt: 550,
+        endedAt: 9000,
+        durationMs: 8450,
+        log: 'logs/lib-a:build.log',
+      },
+    ])
+  })
+
+  it('ends the run now, with no task running and the results still incomplete', () => {
+    const { endedAt, durationMs, complete, running } = closeStopped(STOPPED, 9000, () => null)
+    expect({ endedAt, durationMs, complete, running }).toEqual({ endedAt: 9000, durationMs: 9000, complete: false, running: [] })
+  })
+
+  it('keeps the tasks of a file that names none as running', () => {
+    expect(closeStopped(RESULTS, 9000, () => null).tasks).toEqual([ENDED])
+  })
+
+  it("gives the run-state writer each stopped task's end before the end of the leg", () => {
+    const given: string[] = []
+    const quiet = async (): Promise<void> => undefined
+    const writer: RunStateWriter = {
+      open: quiet,
+      plan: quiet,
+      phase: quiet,
+      close: quiet,
+      settle: async () => [],
+      leg: async (_ref, report) => void given.push(`leg ${report.state}${report.state === 'ended' ? ` at ${report.endedAt}` : ''}`),
+      tasks: async (_ref, _leg, reports) =>
+        void given.push(...reports.map((report) => `task ${report.id} ${report.state === 'ended' ? report.outcome : report.state}`)),
+    }
+    sendLeg(
+      { writer, ref: { host: 'github', run: '991', attempt: 1 } },
+      closeStopped(STOPPED, 9000, () => null),
+      'v24.18.0'
+    )
+    expect(given).toEqual(['leg running', 'task lib-a:typecheck success', 'task lib-a:build cancelled', 'leg ended at 9000'])
+  })
+})
 
 describe('settleChecks', () => {
   it('completes the open check runs as cancelled with the tasks that had ended, and leaves the completed ones', async () => {

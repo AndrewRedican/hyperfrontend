@@ -1,5 +1,6 @@
 /**
- * The flags of the pipeline's command line, as `parseArgs` takes them; the header of `bin/pipeline.ts` says which command reads which.
+ * The flags of the pipeline's command line, as `parseArgs` takes them, and the fixed values its commands share; the header of
+ * `bin/pipeline.ts` says which command reads which flag.
  *
  * @module bin/pipeline-options
  */
@@ -37,3 +38,28 @@ export const PIPELINE_OPTIONS = {
   lookback: { type: 'string' },
   tags: { type: 'string' },
 } as const
+
+/** The usage line. */
+export const USAGE =
+  'expected plan, run, finalize, open, close, verdict, graph-state, tag, release, dispatch-native, budget, affected or summary, with the flags the header of bin/pipeline.ts lists'
+
+/** How long the Linux environment waits for each sibling environment before publishing: the sibling jobs' own time limit in `ci-main.yml`. */
+export const SIBLING_TIMEOUT_MS = 150 * 60 * 1000
+
+/** How long between two polls of the sibling job. */
+export const SIBLING_INTERVAL_MS = 30 * 1000
+
+/** The signals that stop a run: an interrupt, a termination, and the Ctrl-Break of a Windows console, which Node.js delivers as `SIGBREAK`. */
+export const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGBREAK'] as const
+
+/** The value of `HF_PIPELINE_INHERIT` that makes a local run prove everything the branch reaches again. */
+export const INHERIT_OFF = '0'
+
+/** Why the run's state has nowhere to be shown when the sink is there. */
+export const NO_COMMIT = 'no commit'
+
+/** How many of each project's newest version tags `release` looks at: only the newest few can be ones a run has tagged. */
+export const DEFAULT_LOOKBACK = 3
+
+/** Below this much memory only one heavy task runs at a time. */
+export const HEAVY_MEMORY_BYTES = 12 * 1024 * 1024 * 1024

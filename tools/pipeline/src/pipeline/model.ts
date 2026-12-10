@@ -62,6 +62,8 @@ export const PipelineRule = freeze({
   SiblingEnvironment: 'sibling-environment',
   /** The run was interrupted before the task started. */
   Cancelled: 'cancelled',
+  /** The task did not end within the time its target is given. */
+  TimeLimit: 'time-limit',
 } as const)
 
 /** One of the pipeline rules. */
@@ -240,6 +242,22 @@ export interface TaskResult {
   readonly coverage?: CoverageTotals
 }
 
+/** A task that had started and not ended when a results file was written. */
+export interface RunningTask {
+  /** The task id. */
+  readonly id: string
+  /** The chain's project. */
+  readonly project: string
+  /** The target. */
+  readonly target: string
+  /** Where the task runs. */
+  readonly environment: Environment
+  /** Why the task was in the plan. */
+  readonly reasons: readonly PlanReason[]
+  /** When the task started, epoch milliseconds. */
+  readonly startedAt: number
+}
+
 /** The results of one environment's run. */
 export interface RunResults {
   /** The environment that ran. */
@@ -260,6 +278,8 @@ export interface RunResults {
   readonly complete: boolean
   /** Every task of the environment, in chain order; while the run is incomplete, the tasks that ended. */
   readonly tasks: readonly TaskResult[]
+  /** The tasks that had started and not ended when the file was written: none once the run ended; absent from a file written before runs recorded them. */
+  readonly running?: readonly RunningTask[]
   /** What the tasks ran on; absent from a file written before runs recorded it, which then offers no proof. */
   readonly tested?: Tested
   /** The workflow run that wrote the file, or null for a run on this machine. */

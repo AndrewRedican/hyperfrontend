@@ -1,5 +1,6 @@
 import type { HostJob } from '@hyperfrontend/forge'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
+import { setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { pause, siblingGate, waitForJob } from './siblings'
 
@@ -76,6 +77,32 @@ describe('waitForJob', () => {
     expect(await waitForJob({ fetchJobs, name: 'windows', timeoutMs: 100, intervalMs: 1, now: () => 0 })).toBe('failure')
   })
 
+  it('answers interrupted once the signal aborts, without another poll', async () => {
+    const lister = polling([[RUNNING]])
+    const controller = new AbortController()
+    const outcome = await waitForJob({
+      fetchJobs: lister.fetchJobs,
+      name: 'windows',
+      timeoutMs: 1000,
+      intervalMs: 1,
+      now: () => 0,
+      sleep: async () => controller.abort(),
+      signal: controller.signal,
+    })
+    expect({ outcome, polls: lister.count() }).toEqual({ outcome: 'interrupted', polls: 1 })
+  })
+
+  it('wakes from the pause between two polls as the signal aborts', async () => {
+    const controller = new AbortController()
+    const fetchJobs = async (): Promise<readonly JobStatus[]> => {
+      setTimeout(() => controller.abort(), 5)
+      return [RUNNING]
+    }
+    expect(await waitForJob({ fetchJobs, name: 'windows', timeoutMs: 600_000, intervalMs: 600_000, signal: controller.signal })).toBe(
+      'interrupted'
+    )
+  })
+
   it('pauses with a timer by default', async () => {
     const { fetchJobs } = polling([
       [{ name: 'j', leg: 'j', state: 'waiting', outcome: null }],
@@ -121,6 +148,19 @@ describe('siblingGate', () => {
       closed: "sibling-environment: asking about windows failed: listing the run's jobs answered 503",
       polls: 2,
     })
+  })
+
+  it('closes as cancelled, naming the leg, when the run is interrupted while it waits', async () => {
+    const controller = new AbortController()
+    const gate = siblingGate({
+      ...limits,
+      name: 'windows',
+      fetchJobs: polling([[RUNNING]]).fetchJobs,
+      now: () => 0,
+      sleep: async () => controller.abort(),
+      signal: controller.signal,
+    })
+    expect(await gate()).toBe('cancelled: the run was interrupted while waiting on windows')
   })
 
   it('names a failure that is not an error object', async () => {
@@ -260,6 +300,40 @@ describe('siblingGate beside the run state', () => {
     expect(await gate()).toBe('sibling-environment: the run state holds no end of windows')
   })
 
+  it('stops polling the run state once the signal aborts', async () => {
+    const controller = new AbortController()
+    const askService = async (): Promise<string | null> => {
+      controller.abort()
+      return null
+    }
+    const gate = siblingGate({
+      ...limits,
+      name: 'windows',
+      fetchJobs: succeeded(),
+      askService,
+      decides: 'host-and-service',
+      signal: controller.signal,
+    })
+    expect(await gate()).toBe('sibling-environment: the run state holds no end of windows')
+  })
+
+  it('stops polling a run state that fails once the signal aborts, naming the failure', async () => {
+    const controller = new AbortController()
+    const askService = async (): Promise<string | null> => {
+      controller.abort()
+      throw createError('502')
+    }
+    const gate = siblingGate({
+      ...limits,
+      name: 'windows',
+      fetchJobs: succeeded(),
+      askService,
+      decides: 'host-and-service',
+      signal: controller.signal,
+    })
+    expect(await gate()).toBe('sibling-environment: asking the run state about windows failed: 502')
+  })
+
   it('closes at the deadline when the run state keeps failing, naming the last failure', async () => {
     let clock = 0
     const gate = siblingGate({
@@ -277,5 +351,22 @@ describe('siblingGate beside the run state', () => {
 describe('pause', () => {
   it('resolves after the time', async () => {
     await expect(pause(1)).resolves.toBeUndefined()
+  })
+
+  it('resolves after the time under a signal that never aborts', async () => {
+    await expect(pause(1, new AbortController().signal)).resolves.toBeUndefined()
+  })
+
+  it('resolves as the signal aborts, long before the time', async () => {
+    const controller = new AbortController()
+    const pending = pause(600_000, controller.signal)
+    controller.abort()
+    await expect(pending).resolves.toBeUndefined()
+  })
+
+  it('resolves at once under a signal that already aborted', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    await expect(pause(600_000, controller.signal)).resolves.toBeUndefined()
   })
 })
