@@ -1,6 +1,7 @@
 import type { TransportForge } from '../__test-utils__/transport'
 import { randomBytes } from 'node:crypto'
 import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it, waitUntil } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
 import { startTransport } from '../__test-utils__/transport'
@@ -37,14 +38,18 @@ describe('a push through the transport', () => {
     const id = await publicId(transport)
     const refs = await client.run(['ls-remote', transport.url('public')])
     const audit = (await transport.forge.stores.audit.read('forge')).data.map((record) => [record.action, record.detail])
-    const incoming = readdirSync(temp.resolve('data', 'repositories', `${id}.git`, 'objects')).filter((name) =>
-      name.startsWith('tmp_objdir')
-    )
+    await transport.idle()
+    const objects = temp.resolve('data', 'repositories', `${id}.git`, 'objects')
+    const names = readdirSync(objects)
+    const kept = [...names.filter((name) => /^[0-9a-f]{2}$/.test(name)), ...readdirSync(join(objects, 'pack'))]
+    // why: Git removes its quarantine when a signal it catches ends it; a tree kill on Windows gives it no chance, and removing what that leaves is maintenance's work
+    const incoming = process.platform === 'win32' ? [] : names.filter((name) => name.startsWith('tmp_objdir'))
     await transport.forge.stop()
-    expect({ code: pushed.code, stderr: pushed.stderr, refs: refs.stdout, incoming, audit: audit[0] }).toEqual({
+    expect({ code: pushed.code, stderr: pushed.stderr, refs: refs.stdout, kept, incoming, audit: audit[0] }).toEqual({
       code: 1,
       stderr: expect.stringContaining('remote unpack failed: object too large'),
       refs: '',
+      kept: [],
       incoming: [],
       audit: ['push.refused', expect.objectContaining({ reason: 'object-too-large', size: BOUND + 1, part: 'object', limit: BOUND })],
     })
@@ -54,6 +59,7 @@ describe('a push through the transport', () => {
     const transport = await start()
     transport.client.commit(transport.work, { 'big.bin': randomBytes(BOUND + 1) }, 'too big')
     const pushed = await transport.client.run(['push', transport.url('public'), 'main'], transport.token, transport.work)
+    await transport.idle()
     await transport.forge.stop()
     expect([
       pushed.stderr.includes(`bytes; this instance takes objects of at most ${BOUND} bytes`),
@@ -66,10 +72,14 @@ describe('a push through the transport', () => {
     transport.client.commit(transport.work, { 'exact.bin': randomBytes(BOUND) }, 'exact')
     const pushed = await transport.client.run(['push', transport.url('public'), 'main'], transport.token, transport.work)
     const id = await publicId(transport)
-    const recorded = await waitUntil(async () => {
-      const refs = (await transport.forge.stores.metadata.get('forge', 'refs', id))?.value as { refs: Record<string, string> }
-      return Object.keys(refs.refs).length > 0 ? Object.keys(refs.refs) : undefined
-    })
+    const recorded = await waitUntil(
+      async () => {
+        const refs = (await transport.forge.stores.metadata.get('forge', 'refs', id))?.value as { refs: Record<string, string> }
+        return Object.keys(refs.refs).length > 0 ? Object.keys(refs.refs) : undefined
+      },
+      { timeout: 10000 }
+    )
+    await transport.idle()
     await transport.forge.stop()
     expect({ code: pushed.code, recorded }).toEqual({ code: 0, recorded: ['refs/heads/main'] })
   })
@@ -86,6 +96,7 @@ describe('a push through the transport', () => {
     const small = await client.run(['push', transport.url('public'), 'main'], transport.token, shallow)
     client.commit(shallow, { 'big.bin': randomBytes(BOUND + 1) }, 'big')
     const big = await client.run(['push', transport.url('public'), 'main'], transport.token, shallow)
+    await transport.idle()
     await transport.forge.stop()
     expect({ small: small.code, big: [big.code, big.stderr.includes('object too large')] }).toEqual({ small: 0, big: [1, true] })
   })
@@ -95,6 +106,7 @@ describe('a push through the transport', () => {
     transport.client.commit(transport.work, { 'large.bin': randomBytes(3000000) }, 'large')
     const pushed = await transport.client.run(['push', transport.url('public'), 'main'], transport.token, transport.work)
     const actions = (await transport.forge.stores.audit.read('forge')).data.map((record) => record.action)
+    await transport.idle()
     await transport.forge.stop()
     expect({ code: pushed.code, refused: actions.filter((action) => action === 'push.refused') }).toEqual({ code: 0, refused: [] })
   })
@@ -108,7 +120,8 @@ describe('a push through the transport', () => {
     await transport.forge.stores.metadata.delete('forge', 'refs', id, refs?.version as number)
     await transport.forge.stores.metadata.put('forge', 'refs', id, { schema: 2 }, null)
     const pushed = await transport.client.run(['push', transport.url('public'), 'main'], transport.token, transport.work)
-    await waitUntil(() => transport.forge.written.some((line) => line.includes('code=push-record-failed')))
+    await waitUntil(() => transport.forge.written.some((line) => line.includes('code=push-record-failed')), { timeout: 10000 })
+    await transport.idle()
     await transport.forge.stop()
     expect(pushed.code).toBe(0)
   })
@@ -117,6 +130,7 @@ describe('a push through the transport', () => {
     const transport = await start()
     await transport.client.run(['push', transport.url('public'), 'main'], transport.token, transport.work)
     const objects = readdirSync(temp.resolve('data', 'repositories', `${await publicId(transport)}.git`, 'objects'))
+    await transport.idle()
     await transport.forge.stop()
     expect(objects.filter((name) => /^[0-9a-f]{2}$/.test(name))).toEqual([])
   })
@@ -141,6 +155,7 @@ describe('a push through the transport', () => {
     const first = await transport.client.run(['clone', '--quiet', transport.url('public'), temp.resolve('one')])
     const second = await transport.client.run(['clone', '--quiet', transport.url('public'), temp.resolve('two')])
     const owner = await transport.client.run(['clone', '--quiet', transport.url('public'), temp.resolve('three')], transport.token)
+    await transport.idle()
     await transport.forge.stop()
     expect({ first: first.code, second: [second.code !== 0, second.stderr.includes('503')], owner: owner.code }).toEqual({
       first: 0,

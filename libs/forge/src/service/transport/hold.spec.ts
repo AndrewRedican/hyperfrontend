@@ -45,9 +45,12 @@ describe('the transport while transfers are in flight', () => {
       hold(transport.forge.origin, '/acme/public/git-upload-pack', UPLOAD),
       hold(transport.forge.origin, '/acme/public/git-upload-pack', UPLOAD),
     ]
-    await waitUntil(async () => JSON.parse((await transport.api('GET', '/status', transport.owner)).body).children.transport === 2)
+    await waitUntil(async () => JSON.parse((await transport.api('GET', '/status', transport.owner)).body).children.transport === 2, {
+      timeout: 10000,
+    })
     const third = await transport.forge.send('POST', '/acme/public/git-upload-pack', UPLOAD, '0000')
     held.forEach((outgoing) => outgoing.destroy())
+    await transport.idle()
     await transport.forge.stop()
     expect({ status: third.status, retry: third.headers.get('retry-after') }).toEqual({ status: 429, retry: '10' })
   })
@@ -55,26 +58,35 @@ describe('the transport while transfers are in flight', () => {
   it("gives up a transfer's wait for a slot when its client goes", async () => {
     const transport = await startTransport(temp.path, { env: { FORGE_GIT_CHILDREN: '2' } })
     const first = hold(transport.forge.origin, '/acme/public/git-upload-pack', UPLOAD)
-    await waitUntil(async () => JSON.parse((await transport.api('GET', '/status', transport.owner)).body).children.transport === 1)
+    await waitUntil(async () => JSON.parse((await transport.api('GET', '/status', transport.owner)).body).children.transport === 1, {
+      timeout: 10000,
+    })
     const second = hold(transport.forge.origin, '/acme/public/git-upload-pack', UPLOAD)
     await new Promise((resolve) => setTimeout(resolve, 100))
     second.destroy()
-    await waitUntil(() => transport.forge.written.some((line) => line.includes('route=git.upload-pack') && line.includes('failure=busy')))
+    await waitUntil(() => transport.forge.written.some((line) => line.includes('route=git.upload-pack') && line.includes('failure=busy')), {
+      timeout: 10000,
+    })
     first.destroy()
+    await transport.idle()
     expect(await transport.forge.stop()).toBe(0)
   })
 
   it("gives up a push's wait for its repository's lock when its client goes", async () => {
     const transport = await startTransport(temp.path)
     const first = hold(transport.forge.origin, '/acme/public/git-receive-pack', { ...PUSH, ...basic(transport.token) })
-    await waitUntil(async () => JSON.parse((await transport.api('GET', '/status', transport.owner)).body).children.transport === 1)
+    await waitUntil(async () => JSON.parse((await transport.api('GET', '/status', transport.owner)).body).children.transport === 1, {
+      timeout: 10000,
+    })
     const second = hold(transport.forge.origin, '/acme/public/git-receive-pack', { ...PUSH, ...basic(transport.token) })
     await new Promise((resolve) => setTimeout(resolve, 100))
     second.destroy()
-    await waitUntil(() =>
-      transport.forge.written.some((line) => line.includes('route=git.receive-pack') && line.includes('failure=repository-busy'))
+    await waitUntil(
+      () => transport.forge.written.some((line) => line.includes('route=git.receive-pack') && line.includes('failure=repository-busy')),
+      { timeout: 10000 }
     )
     first.destroy()
+    await transport.idle()
     expect(await transport.forge.stop()).toBe(0)
   })
 

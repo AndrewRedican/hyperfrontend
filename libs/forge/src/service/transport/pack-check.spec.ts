@@ -201,6 +201,8 @@ describe('the pack check on what Git sends', () => {
         GIT_CONFIG_NOSYSTEM: '1',
       },
       maxBuffer: 268435456,
+      // why: no test's time limit can end a call that blocks the thread
+      timeout: 20000,
     })
 
   /**

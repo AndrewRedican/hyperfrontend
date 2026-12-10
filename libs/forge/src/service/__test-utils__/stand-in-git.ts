@@ -1,6 +1,6 @@
 // context: a stand-in for Git that a spec starts as [process.execPath, this file, mode], so a failure Git itself never shows on demand can be had on every platform without a shell
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, writeSync } from 'node:fs'
+import { appendFileSync, writeFileSync, writeSync } from 'node:fs'
 import { createServer } from 'node:net'
 
 const [mode = '', ...rest] = process.argv.slice(2)
@@ -11,7 +11,9 @@ if (mode.startsWith('log:')) {
   process.exitCode = spawnSync('git', rest, { stdio: 'inherit' }).status ?? 1
 } else if (mode.startsWith('version:')) {
   writeSync(1, `${mode.slice('version:'.length)}\n`)
-} else if (mode === 'silent') {
+} else if (mode === 'silent' || mode.startsWith('silent:')) {
+  // how: a spec that cannot reach this process reads its id from the file named after the mode, and waits by it until the process is gone
+  if (mode !== 'silent') writeFileSync(mode.slice('silent:'.length), `${process.pid}`)
   // why: a listener holds the process open without a timer, so it answers nothing until it is ended
   createServer().listen(0, '127.0.0.1')
 } else if (mode.startsWith('exit:')) {
