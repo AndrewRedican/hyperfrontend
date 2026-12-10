@@ -1,8 +1,8 @@
 /**
  * What a change run's plan inherits from: nothing on a rerun, for a fork or under the label that
  * asks for every task; else, for each leg, the newest of the change request's earlier runs whose
- * results stand on a tree, as the run-state service holds them, and as the CI host kept them
- * where the service holds nothing of the leg.
+ * results stand on a tree, as the run-state service holds them. Where the service cannot be read,
+ * nothing is inherited and one line says so.
  *
  * @module run-state/earlier
  */
@@ -24,24 +24,14 @@ export interface EarlierReads {
   results(ref: AttemptRef, leg: string): Promise<LegResults | null>
 }
 
-/** A results file the CI host kept of an earlier run. */
-export interface HostResults {
-  /** The run's id. */
-  readonly run: string
-  /** The file, parsed, its shape not yet checked. */
-  readonly results: unknown
-}
-
 /** What finding the earlier results needs. */
 export interface EarlierOptions {
   /** This run. */
   readonly run: CiRun
   /** The legs that may inherit. */
   readonly legs: readonly Environment[]
-  /** The run-state service's reads, or null where it cannot be asked. */
-  readonly service: EarlierReads | null
-  /** The CI host's newest earlier results of a leg, or null where the host keeps none. */
-  readonly host: ((leg: string) => Promise<HostResults | null>) | null
+  /** The run-state service's reads. */
+  readonly service: EarlierReads
   /** The time the proofs' age is counted to. */
   readonly now: number
   /** Where each line goes. */
@@ -136,58 +126,35 @@ function messageOf(error: unknown): string {
 }
 
 /**
- * A results file the CI host kept, as a source of proofs.
- *
- * @param kept - The file and the run it came from
- * @param leg - The leg it is of
- * @param now - The time the proofs' age is counted to
- * @returns The source, or null for a file that names no tree or is of another shape
- */
-function hostSource(kept: HostResults, leg: Environment, now: number): PreviousSource | null {
-  try {
-    return sourceOf({ ...(kept.results as RunResults), environment: leg }, now)
-  } catch {
-    // why: a file of another shape proves nothing
-    return null
-  }
-}
-
-/**
  * The earlier results each leg of a change run may inherit from, at most one source per leg.
  *
- * @param options - The run, its legs, the service, the host's fallback, the clock and where lines go
- * @returns One source for each leg that has one, in the order of the legs
+ * @param options - The run, its legs, the service, the clock and where lines go
+ * @returns One source for each leg that has one, in the order of the legs, or null where the service could not be read
  */
-export async function earlierSources(options: EarlierOptions): Promise<PreviousSource[]> {
-  const { run, service, host, now, say } = options
+export async function earlierSources(options: EarlierOptions): Promise<PreviousSource[] | null> {
+  const { run, service, now, say } = options
   const change = run.change?.id ?? null
-  let runs: RunPage['runs'] = []
-  if (service !== null && change !== null) {
-    try {
-      runs = (await service.runs({ change, limit: EARLIER_RUNS + 1 })).runs
-        .filter((listed) => listed.ref.run !== run.id)
-        .slice(0, EARLIER_RUNS)
-    } catch (error) {
-      say(`the run state could not list the earlier runs of the pull request (${messageOf(error)}): the CI host is asked instead`)
-    }
-  }
+  if (change === null) return []
   const sources: PreviousSource[] = []
-  for (const leg of options.legs) {
-    let found: PreviousSource | null = null
-    for (const listed of runs) {
-      const held = await (service as EarlierReads).results(listed.ref, leg).catch(() => null)
-      found = held === null ? null : sourceOf(resultsOfLeg(held, leg, listed.header.url), now)
-      if (found !== null) {
-        say(`${leg} may inherit from run ${listed.ref.run}`)
+  const lines: string[] = []
+  try {
+    const { runs } = await service.runs({ change, limit: EARLIER_RUNS + 1 })
+    const earlier = runs.filter((listed) => listed.ref.run !== run.id).slice(0, EARLIER_RUNS)
+    for (const leg of options.legs) {
+      for (const listed of earlier) {
+        const held = await service.results(listed.ref, leg)
+        const found = held === null ? null : sourceOf(resultsOfLeg(held, leg, listed.header.url), now)
+        if (found === null) continue
+        sources.push(found)
+        lines.push(`${leg} may inherit from run ${listed.ref.run}`)
         break
       }
     }
-    const kept = found === null && host !== null ? await host(leg).catch(() => null) : null
-    if (kept !== null) {
-      found = hostSource(kept, leg, now)
-      if (found !== null) say(`${leg} may inherit from run ${kept.run}, as the CI host kept it`)
-    }
-    if (found !== null) sources.push(found)
+  } catch (error) {
+    // why: one failed read ends the search, so the plan says one thing; inheriting nothing is slower, never wrong
+    say(`nothing is inherited: the run state could not be read (${messageOf(error)})`)
+    return null
   }
+  for (const line of lines) say(line)
   return sources
 }

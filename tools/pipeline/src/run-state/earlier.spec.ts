@@ -195,7 +195,7 @@ describe('earlierSources', () => {
   /** The runs of the pull request: this one, then 90 and 80. */
   const RUNS: RunPage = { runs: [listed('100'), listed('90'), listed('80')], next: null }
 
-  it('takes each leg from the newest earlier run that stood on a tree, else from the CI host, and says where from', async () => {
+  it('takes each leg from the newest earlier run that stood on a tree, and says where from', async () => {
     const lines: string[] = []
     const sources = await earlierSources({
       run: RUN,
@@ -204,62 +204,70 @@ describe('earlierSources', () => {
         runs: async () => RUNS,
         results: async (ref, leg) => {
           if (leg === 'linux') return ref.run === '90' ? legResults('90', null) : legResults('80', TREE)
-          if (ref.run === '90') throw createError('the run-state service did not answer')
-          return null
+          return leg === 'macos' ? legResults(ref.run, TREE) : null
         },
       },
-      host: async (leg) => (leg === 'windows' ? { run: '70', results: { ...resultsOfLeg(legResults('70', TREE), 'linux', null) } } : null),
       now: NOW,
       say: (line) => lines.push(line),
     })
-    expect({ legs: sources.map((source) => [source.environment, source.name, source.proofs.size]), lines }).toEqual({
+    expect({ legs: sources?.map((source) => [source.environment, source.name, source.proofs.size]), lines }).toEqual({
       legs: [
         ['linux', 'run 80', 2],
-        ['windows', 'run 70', 2],
+        ['macos', 'run 90', 2],
       ],
-      lines: ['linux may inherit from run 80', 'windows may inherit from run 70, as the CI host kept it'],
+      lines: ['linux may inherit from run 80', 'macos may inherit from run 90'],
     })
   })
 
-  it('asks the CI host when the service cannot list the runs, and passes over a file of another shape', async () => {
+  it('asks for the results of the earlier runs alone, newest first, until one stands on a tree', async () => {
+    const asked: string[] = []
+    await earlierSources({
+      run: RUN,
+      legs: ['linux', 'windows'],
+      service: {
+        runs: async () => RUNS,
+        results: async (ref, leg) => {
+          asked.push(`${leg} of ${ref.run}`)
+          return leg === 'linux' ? legResults(ref.run, TREE) : null
+        },
+      },
+      now: NOW,
+      say: () => undefined,
+    })
+    expect(asked).toEqual(['linux of 90', 'windows of 90', 'windows of 80'])
+  })
+
+  it('inherits nothing and says so in one line when the service cannot list the runs', async () => {
     const lines: string[] = []
     const sources = await earlierSources({
       run: RUN,
       legs: ['linux', 'windows'],
-      service: { runs: async () => Promise.reject('offline'), results: async () => null },
-      host: async (leg) =>
-        leg === 'linux'
-          ? { run: '70', results: { tested: { tree: TREE }, node: 'v24.0.0', tasks: 5 } }
-          : Promise.reject(createError('403')),
+      service: { runs: async () => Promise.reject('offline'), results: async () => legResults('90', TREE) },
       now: NOW,
       say: (line) => lines.push(line),
     })
-    expect({ sources, lines }).toEqual({
-      sources: [],
-      lines: ['the run state could not list the earlier runs of the pull request (offline): the CI host is asked instead'],
-    })
+    expect({ sources, lines }).toEqual({ sources: null, lines: ['nothing is inherited: the run state could not be read (offline)'] })
   })
 
-  it('names the error the service failed to list the runs with', async () => {
+  it('inherits nothing on any leg, and says so in one line, when the results of one cannot be read', async () => {
     const lines: string[] = []
-    await earlierSources({
+    const sources = await earlierSources({
       run: RUN,
-      legs: [],
-      service: { runs: async () => Promise.reject(createError('503')), results: async () => null },
-      host: null,
+      legs: ['linux', 'windows'],
+      service: {
+        runs: async () => RUNS,
+        results: async (ref, leg) => (leg === 'linux' ? legResults(ref.run, TREE) : Promise.reject(createError('503'))),
+      },
       now: NOW,
       say: (line) => lines.push(line),
     })
-    expect(lines).toEqual(['the run state could not list the earlier runs of the pull request (503): the CI host is asked instead'])
+    expect({ sources, lines }).toEqual({ sources: null, lines: ['nothing is inherited: the run state could not be read (503)'] })
   })
 
-  it('finds nothing with neither the service nor the host, and asks nothing for a run of no pull request', async () => {
+  it('finds nothing, and asks nothing, for a run of no pull request', async () => {
     const asked: string[] = []
     const service = { runs: async (): Promise<RunPage> => (asked.push('runs'), RUNS), results: async () => null }
-    const sources = [
-      await earlierSources({ run: RUN, legs: ['linux'], service: null, host: null, now: NOW, say: () => undefined }),
-      await earlierSources({ run: { ...RUN, change: null }, legs: ['linux'], service, host: null, now: NOW, say: () => undefined }),
-    ]
-    expect({ sources, asked }).toEqual({ sources: [[], []], asked: [] })
+    const sources = await earlierSources({ run: { ...RUN, change: null }, legs: ['linux'], service, now: NOW, say: () => undefined })
+    expect({ sources, asked }).toEqual({ sources: [], asked: [] })
   })
 })
