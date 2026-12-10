@@ -2,11 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.6.0](https://github.com/AndrewRedican/hyperfrontend/compare/ec05257ef2e7854b22a608317abbeb8fd196f960...f9d0ba7335fdaaf9620eba6df4b1d0b2416d6964) - 2026-12-10
+## [0.6.0](https://github.com/AndrewRedican/hyperfrontend/compare/ec05257ef2e7854b22a608317abbeb8fd196f960...d20ee1d598e72e43f09525823da77d99b8ff64d1) - 2026-12-10
 
 ### Features
 
 - end a spec file that outlives its fileTimeout and say what held it
+
+### Bug Fixes
+
+- wait while another process still holds a temporary directory before removing it
 
 ## [0.5.3](https://github.com/AndrewRedican/hyperfrontend/compare/b5eefe8d581c111792730f9d42dcbce5ce8c24e7...53c5568a9af0f5ee16b6188d3373feb7375ed249) - 2026-11-12
 

@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.3.0](https://github.com/AndrewRedican/hyperfrontend/compare/2212c3043768ce9be5e3fe20ce6df4ac3ffa1539...f9d0ba7335fdaaf9620eba6df4b1d0b2416d6964) - 2026-12-10
+## [0.3.0](https://github.com/AndrewRedican/hyperfrontend/compare/2212c3043768ce9be5e3fe20ce6df4ac3ffa1539...d20ee1d598e72e43f09525823da77d99b8ff64d1) - 2026-12-10
 
 ### Features
 
