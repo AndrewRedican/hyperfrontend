@@ -33,12 +33,18 @@ import { closeAttempt, endLeg, legReport, openAttempt, sendLeg, undeliveredLines
 /** Where the pipeline keeps its files, workspace-relative. */
 const PIPELINE_DIRECTORY = '.hf/pipeline'
 
+/** The CI host as the run-state commands read it: the contract, and the title a change run's header carries. */
+export interface RunStateHost extends CiHost {
+  /** The title of the change request the run checks, as the host handed it when the run started. Null on any other run and where the host hands none. */
+  readonly changeTitle: string | null
+}
+
 /** What the commands share with the pipeline's command line. */
 export interface RunStateContext {
   /** The workspace root, absolute. */
   readonly root: string
   /** The CI host the process runs on, or null. */
-  readonly host: CiHost | null
+  readonly host: RunStateHost | null
   /** Writes a line of the job's log. */
   readonly say: (line: string) => void
   /** Writes a notice. */
@@ -127,7 +133,7 @@ export function runStateCommands(context: RunStateContext): RunStateCommands {
     } catch {
       // why: a checkout without the commit still opens the attempt, with no title
     }
-    return runHeaderOf(run, title, dateNow())
+    return runHeaderOf(run, title, host?.changeTitle ?? null, dateNow())
   }
 
   const settle = async (target: AttemptWriter | null): Promise<void> => {
