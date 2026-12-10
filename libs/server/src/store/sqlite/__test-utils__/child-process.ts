@@ -68,10 +68,11 @@ say(leased.length)
 db.close()
 `
 
-/** Waits for the release, then appends audit records to the tenant `acme`, each with the next value of the tenant's counter, and says how many it wrote. */
+/** Waits for the release, then appends audit records to the tenant `acme`, each with the next value of the tenant's counter, and says how many it wrote. It flushes as the stores do: two writers do not take turns, so the other process waits for this whole loop, and at the engine's own setting every commit would flush the disk, which on a slow one outlasts the five seconds the other waits. */
 export const APPEND_RECORDS = `${PREAMBLE}
 const db = new DatabaseSync(file)
 db.exec('PRAGMA busy_timeout = 5000')
+db.exec('PRAGMA synchronous = NORMAL')
 const next = db.prepare("INSERT INTO counters (tenant, name, value) VALUES ('acme', 'audit', 1) ON CONFLICT (tenant, name) DO UPDATE SET value = value + 1 RETURNING value")
 const insert = db.prepare("INSERT INTO audit (tenant, seq, created_at, action, target, detail) VALUES ('acme', ?1, ?2, 'push', 'child', '{}')")
 released()
