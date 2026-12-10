@@ -199,7 +199,8 @@ describe('the options of defineForge', () => {
 
   it.each([
     ['a module as a URL', { readmeWorker: new URL('file:///srv/worker.mjs') }],
-    ['a module as an absolute path', { readmeWorker: fileURLToPath(new URL('file:///srv/worker.mjs')) }],
+    // why: a file URL without a drive letter has no path on Windows, so the absolute path is taken from this file's own place
+    ['a module as an absolute path', { readmeWorker: fileURLToPath(new URL('./worker.mjs', import.meta.url)) }],
     ['a stylesheet within its bound', { stylesheet: 'a'.repeat(65536) }],
   ])('takes %s', (_name, over) => {
     expect(defineForge({ settings: SETTINGS, ...over }).startTimeoutMs).toBe(120000)
