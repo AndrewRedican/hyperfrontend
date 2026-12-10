@@ -3,14 +3,21 @@ import type { Method } from './router'
 import { validateHeaderName } from 'node:http'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
-import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
 import { appendVary, setHeader } from './headers'
 import { httpError } from './http-error'
 import { checkOptions, integerProblems } from './option-checks'
+import { isSerialisedOrigin, parseOriginPattern } from './origins'
 
 /** What a browser on another origin may do. A member that is none of these options is refused. */
 export interface CorsOptions {
-  /** Origins granted, compared exactly as serialised (`https://site.example`). There is no wildcard. */
+  /**
+   * Origins granted. An entry is either an origin, compared exactly as a browser serialises it (`https://site.example`), or an origin pattern:
+   * an `http` or `https` origin whose host holds one `*` inside its first label, such as `https://*.site.example` or `https://docs-*-team.host.example`.
+   * The `*` stands for one or more letters, digits or hyphens and never a dot, so it never reaches into another label; the scheme, the rest of
+   * the host and the port are compared exactly. A bare `*`, a second `*`, or one anywhere else is refused.
+   * A pattern grants every host it matches, whoever holds it: on a domain many parties share, such as `*.hosting.example` where anyone may
+   * take a name, it grants all of them, and the step cannot tell such a domain from one a single owner holds.
+   */
   readonly origins: readonly string[]
   /** Methods a preflight is granted; `GET` and `HEAD` when omitted. A browser preflights `QUERY`, which is not a safelisted method, so list it for a `QUERY` route a page on another origin calls. */
   readonly methods?: readonly Method[]
@@ -24,8 +31,8 @@ export interface CorsOptions {
 
 /** The options of a cors step, checked and turned into what each answer needs. */
 interface CorsPlan {
-  /** The origins granted, copied so that a later change to the options grants nothing. */
-  readonly origins: readonly string[]
+  /** Tells whether an origin is granted, read from a copy of the origins so that a later change to the options grants nothing. */
+  readonly grants: (origin: string) => boolean
   /** Whether credentialed requests are granted. */
   readonly credentials: boolean
   /** The headers a granted preflight carries after the origin, in the order they are sent. */
@@ -41,27 +48,8 @@ const LONGEST_MAX_AGE = 86400
 // note: Every option a cors step has.
 const OPTIONS: readonly string[] = freeze(['origins', 'methods', 'headers', 'maxAgeSeconds', 'credentials'])
 
-/**
- * Reports whether a value is an origin as a browser serialises it in the `Origin` header: a scheme, a host and a port that is not the scheme's own.
- *
- * @param entry - The value offered as an origin.
- * @returns `true` for a string that parses as a URL whose origin is the string itself.
- *
- * @example Telling an origin from a URL and from the opaque origin
- * ```typescript
- * isSerialisedOrigin('https://site.example') // true
- * isSerialisedOrigin('https://site.example/') // false
- * isSerialisedOrigin('null') // false
- * ```
- */
-export function isSerialisedOrigin(entry: unknown): boolean {
-  try {
-    return createURL(entry as string).origin === entry
-  } catch {
-    // why: the parser's error quotes its input, and all that matters here is that the entry is no origin
-    return false
-  }
-}
+// note: What ends the problem line of an entry that holds a `*` the pattern grammar refuses.
+const PATTERN_LINE = 'must hold its one "*" inside the first label of an http or https host, such as "https://*.site.example".'
 
 /**
  * Reports whether a value is a name Node would send as a header.
@@ -83,16 +71,54 @@ function isHeaderName(entry: unknown): boolean {
  *
  * @param option - The option the list was given under.
  * @param list - The value given, which no compiler need have seen.
- * @param accepts - Tells whether one entry is sound.
- * @param expected - What ends the problem line of a refused entry.
+ * @param refuses - Tells what ends the problem line of one entry, or `undefined` for a sound one.
  * @returns One line for a value that is no array, else one line per refused entry, a hole included.
  */
-function listProblems(option: string, list: unknown, accepts: (entry: unknown) => boolean, expected: string): string[] {
+function listProblems(option: string, list: unknown, refuses: (entry: unknown) => string | undefined): string[] {
   if (!isArray(list)) {
     return [`"${option}" must be an array.`]
   }
   // how: spreading turns a hole into `undefined`, which no test accepts, where a plain walk would skip it
-  return [...list].flatMap((entry, index) => (accepts(entry) ? [] : [`"${option}[${index}]" ${expected}`]))
+  return [...list].flatMap((entry, index) => {
+    const expected = refuses(entry)
+    return expected === undefined ? [] : [`"${option}[${index}]" ${expected}`]
+  })
+}
+
+/**
+ * Turns a test of one entry into what {@link listProblems} asks of a list whose every refused entry gets the same line.
+ *
+ * @param accepts - Tells whether one entry is sound.
+ * @param expected - What ends the problem line of a refused entry.
+ * @returns The judge of one entry.
+ */
+function judgedBy(accepts: (entry: unknown) => boolean, expected: string): (entry: unknown) => string | undefined {
+  return (entry) => (accepts(entry) ? undefined : expected)
+}
+
+/**
+ * Judges one entry of the origins: an entry that holds a `*` is read as a pattern and nothing else, so a `*` the grammar refuses is never compared as an origin.
+ *
+ * @param entry - The entry, which no compiler need have seen.
+ * @returns What ends the problem line of a refused entry, or `undefined` for a sound one.
+ */
+function originRefusal(entry: unknown): string | undefined {
+  if (typeof entry === 'string' && entry.includes('*')) {
+    return parseOriginPattern(entry) === undefined ? PATTERN_LINE : undefined
+  }
+  return isSerialisedOrigin(entry) ? undefined : 'must be a serialised origin such as "https://site.example".'
+}
+
+/**
+ * Builds the test of an origin against every entry of the origins.
+ *
+ * @param origins - The origins, each an origin or a pattern the options check accepted.
+ * @returns A test that holds for an origin listed exactly or matched by a pattern.
+ */
+function grantsOf(origins: readonly string[]): (origin: string) => boolean {
+  const exact = freeze(origins.filter((entry) => !entry.includes('*')))
+  const patterns = freeze(origins.flatMap((entry) => parseOriginPattern(entry) ?? []))
+  return (origin) => exact.includes(origin) || patterns.some((matches) => matches(origin))
 }
 
 /**
@@ -116,10 +142,14 @@ function problemsOf(filled: Required<CorsOptions>): string[] {
   const { origins, methods, headers, maxAgeSeconds, credentials } = filled
   return [
     ...(isArray(origins) && origins.length > 0
-      ? listProblems('origins', origins, isSerialisedOrigin, 'must be a serialised origin such as "https://site.example".')
+      ? listProblems('origins', origins, originRefusal)
       : ['"origins" must be a non-empty array.']),
-    ...listProblems('methods', methods, (entry) => METHODS.includes(entry as string), `must be one of ${METHODS.join(', ')}.`),
-    ...listProblems('headers', headers, isHeaderName, 'must be a header name.'),
+    ...listProblems(
+      'methods',
+      methods,
+      judgedBy((entry) => METHODS.includes(entry as string), `must be one of ${METHODS.join(', ')}.`)
+    ),
+    ...listProblems('headers', headers, judgedBy(isHeaderName, 'must be a header name.')),
     ...integerProblems('maxAgeSeconds', maxAgeSeconds, 0, LONGEST_MAX_AGE),
     ...(typeof credentials === 'boolean' ? [] : ['"credentials" must be a boolean.']),
   ]
@@ -136,7 +166,7 @@ function planCors(options: CorsOptions): CorsPlan {
   checkOptions('cors', options, OPTIONS, (given) => problemsOf(fill(given as unknown as CorsOptions)))
   const { origins, methods, headers, maxAgeSeconds, credentials } = fill(options)
   return {
-    origins: freeze([...origins]),
+    grants: grantsOf(origins),
     credentials,
     preflight: freeze({
       'Access-Control-Allow-Methods': methods.join(', '),
@@ -149,7 +179,8 @@ function planCors(options: CorsOptions): CorsPlan {
 }
 
 /**
- * Answers preflights itself and marks every response that passes through it, failures included. An origin off the list is never reflected.
+ * Answers preflights itself and marks every response that passes through it, failures included. An origin off the list is never reflected,
+ * and an origin a pattern matches is answered with itself, never with the pattern.
  * It tells browsers what to allow; it is not an access control. Throws once at construction, naming every invalid option and every member that is no option: `credential` for `credentials` is refused, where it would otherwise leave credentials ungranted in silence.
  * A preflight is an `OPTIONS` request with an `Origin` and an `Access-Control-Request-Method` header: a listed origin is answered 204 with the grant,
  * any other 403, and the rest of the pipeline does not run. Every other request runs on, and its response gains `Vary: Origin` and, for a listed origin, the grant.
@@ -171,6 +202,16 @@ function planCors(options: CorsOptions): CorsPlan {
  * // a preflight from any other origin answers 403, and its other requests gain only Vary: Origin
  * ```
  *
+ * @example Granting the previews of a site beside the site itself
+ * ```typescript
+ * import { cors } from '@hyperfrontend/server'
+ *
+ * const fromSite = cors({ origins: ['https://www.site.example', 'https://site-*-team.host.example'] })
+ * // a request from https://site-4f2a9c1de-team.host.example is answered Access-Control-Allow-Origin: https://site-4f2a9c1de-team.host.example
+ * // a request from https://site-4f2a9c1de-team.host.example.attacker.example is not granted
+ * // a request from https://site-a.b-team.host.example is not granted: the * never spans a dot
+ * ```
+ *
  * @example Listing an origin exactly as a browser sends it
  * ```typescript
  * import { cors } from '@hyperfrontend/server'
@@ -181,10 +222,10 @@ function planCors(options: CorsOptions): CorsPlan {
  * ```
  */
 export function cors(options: CorsOptions): Step {
-  const { origins, credentials, preflight } = planCors(options)
+  const { grants, credentials, preflight } = planCors(options)
   const mark = (response: ServiceResponse, origin: string | undefined): ServiceResponse => {
     let headers = response.headers
-    if (origin !== undefined && origins.includes(origin)) {
+    if (origin !== undefined && grants(origin)) {
       headers = setHeader(headers, 'Access-Control-Allow-Origin', origin)
       headers = credentials ? setHeader(headers, 'Access-Control-Allow-Credentials', 'true') : headers
     }
@@ -195,7 +236,7 @@ export function cors(options: CorsOptions): Step {
     if (request.method !== 'OPTIONS' || origin === undefined || request.headers['access-control-request-method'] === undefined) {
       return next().then((response) => mark(response, origin))
     }
-    if (!origins.includes(origin)) {
+    if (!grants(origin)) {
       throw httpError(403, 'origin-not-allowed', { Vary: 'Origin' })
     }
     return { status: 204, headers: { 'Access-Control-Allow-Origin': origin, ...preflight }, body: null }

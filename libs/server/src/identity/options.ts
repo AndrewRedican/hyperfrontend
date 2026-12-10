@@ -1,7 +1,7 @@
 import type { ServiceClock } from '../service/clock'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { isFinite } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
-import { isSerialisedOrigin } from '../service/cors'
+import { isSerialisedOrigin } from '../service/origins'
 
 // note: A name the tier logs or writes into a cookie or a store key: an authenticator, a cookie, a store prefix.
 const NAME = /^[a-z][a-z0-9-]{0,31}$/

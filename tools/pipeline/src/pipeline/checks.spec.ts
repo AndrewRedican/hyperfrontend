@@ -1,7 +1,6 @@
 import type { FakeCheckApi as CheckApi } from './__test-utils__/sink'
 import type { Chain, TaskResult } from './model'
 import { from as arrayFrom } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
-import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { promiseAll } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { createDeferred, describe, expect, flushPromises, it } from '@hyperfrontend/testing'
 import { refusal, sinkOf } from './__test-utils__/sink'
@@ -80,17 +79,10 @@ describe('chainOutput', () => {
     )
   })
 
-  it('carries the table and the chain state', () => {
+  it('carries the table and nothing a reader would read back', () => {
     expect(chainOutput(CHAIN, [result('success')], 'done')).toEqual({
       title: 'done',
       body: expect.stringContaining('| `lib-a:build` | ✅ success | 1s |  |'),
-      text: stringify({
-        schema: 1,
-        project: 'lib-a',
-        environment: 'linux',
-        total: 1,
-        tasks: [{ id: 'lib-a:build', outcome: 'success', exitCode: 0, detail: null, startedAt: 0, endedAt: 1000 }],
-      }),
     })
   })
 })

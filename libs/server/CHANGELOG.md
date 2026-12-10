@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.0](https://github.com/AndrewRedican/hyperfrontend/compare/f1487eaf529b72111b95fc29074c6be83fdbc770...2691953f63bd32097c68f2272fde49ba6e156da1) - 2026-12-09
+
+### Features
+
+- accept origin patterns in cors and the environment readers
+
+### Bug Fixes
+
+- leave a tripwire hit from another site unreported
+
 ## [0.6.0](https://github.com/AndrewRedican/hyperfrontend/compare/2265c166bf6507fd0a1fa72e0331d80cb91b2b24...ccc879cb181cc292adea66b8de9bfc6ab97bc0e0) - 2026-12-09
 
 ### Features

@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@hyperfrontend/testing'
-import { asCount, asDirectory, asToken } from './environment'
+import { asCount, asDirectory, asToken, environmentShape } from './environment'
 
 describe('asCount', () => {
   it.each([
@@ -26,5 +26,18 @@ describe('asToken', () => {
 
   it('prints nothing of the token', () => {
     expect(String(asToken().read('github_pat_abc'))).toBe('[object Object]')
+  })
+})
+
+describe('STATISTICS_ALLOWED_ORIGINS', () => {
+  it('reads the site and a pattern of its previews', () => {
+    expect(environmentShape.site.STATISTICS_ALLOWED_ORIGINS.reader.read('https://site.example,https://site-*-team.host.example')).toEqual([
+      'https://site.example',
+      'https://site-*-team.host.example',
+    ])
+  })
+
+  it('refuses a pattern whose "*" is outside the first label', () => {
+    expect(environmentShape.site.STATISTICS_ALLOWED_ORIGINS.reader.read('https://site.*.example')).toBeUndefined()
   })
 })

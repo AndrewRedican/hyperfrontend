@@ -1,4 +1,4 @@
-import type { LiveSink } from '../../pipeline/checks'
+import type { SinkItem } from '@hyperfrontend/forge/runs'
 import type { FetchInit, FetchLike, FetchResponse, GitHubEnvironment } from './api'
 import { isForgeError } from '@hyperfrontend/forge'
 import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
@@ -12,8 +12,6 @@ interface Output {
   readonly title: string
   /** The summary. */
   readonly summary: string
-  /** The live state. */
-  readonly text?: string
 }
 
 /** The four requests of a check run, each one show of the sink. */
@@ -39,11 +37,8 @@ interface Calls {
 function githubChecks(env: GitHubEnvironment, request: FetchLike, wait?: (ms: number) => Promise<void>): Calls | null {
   const { value: sink } = githubCheckRuns(env, request, wait)
   if (sink === null) return null
-  const shown = (output: Output): { title: string; body: string; text?: string } =>
-    output.text === undefined
-      ? { title: output.title, body: output.summary }
-      : { title: output.title, body: output.summary, text: output.text }
-  const show = (item: Parameters<LiveSink['show']>[0]): Promise<string> => sink.show(item)
+  const shown = (output: Output): { title: string; body: string } => ({ title: output.title, body: output.summary })
+  const show = (item: SinkItem): Promise<string> => sink.show(item)
   return {
     create: (name, commit) => show({ commit, name, state: 'running', title: name, body: '', url: null }),
     update: (id, output) => show({ commit: 'abc', name: 'n', state: 'running', url: null, handle: String(id), ...shown(output) }),
@@ -70,12 +65,6 @@ describe('githubCheckRuns', () => {
       value: null,
       reason: 'no GitHub token or repository',
     })
-  })
-
-  it('says how much an item may hold', () => {
-    expect(githubCheckRuns({ GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'o/r' }, async () => respond(200, {})).value?.textLimit).toBe(
-      CHECK_TEXT_LIMIT
-    )
   })
 
   it('creates a check run in progress on the head', async () => {
@@ -123,12 +112,12 @@ describe('githubCheckRuns', () => {
       seen.push([url, init])
       return respond(200, {})
     })
-    await api?.update(7, { title: 'one of two', summary: 'table', text: '{}' })
+    await api?.update(7, { title: 'one of two', summary: 'table' })
     const [url, init] = seen[0] as [string, FetchInit]
     expect({ url, method: init.method, body: parse(init.body ?? '') }).toEqual({
       url: 'https://api.github.com/repos/o/r/check-runs/7',
       method: 'PATCH',
-      body: { status: 'in_progress', output: { title: 'one of two', summary: 'table', text: '{}' } },
+      body: { status: 'in_progress', output: { title: 'one of two', summary: 'table' } },
     })
   })
 
@@ -156,7 +145,7 @@ describe('githubCheckRuns', () => {
       seen.push([url, init])
       return respond(201, { id: 7 })
     })
-    await api?.publish('pipeline plan', 'abc', 'success', { title: '2 chains, 5 tasks', summary: 'plan', text: '{}' })
+    await api?.publish('pipeline plan', 'abc', 'success', { title: '2 chains, 5 tasks', summary: 'plan' })
     const [url, init] = seen[0] as [string, FetchInit]
     expect({ requests: seen.length, url, method: init.method, body: parse(init.body ?? '') }).toEqual({
       requests: 1,
@@ -167,7 +156,7 @@ describe('githubCheckRuns', () => {
         head_sha: 'abc',
         status: 'completed',
         conclusion: 'success',
-        output: { title: '2 chains, 5 tasks', summary: 'plan', text: '{}' },
+        output: { title: '2 chains, 5 tasks', summary: 'plan' },
       }),
     })
   })

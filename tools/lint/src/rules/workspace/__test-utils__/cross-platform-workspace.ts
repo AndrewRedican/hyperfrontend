@@ -1,7 +1,8 @@
 /**
  * Disposable projects for the cross-platform rule, one per kind of project it treats
  * differently: a publishable library on Node, a publishable library whose `node:` imports sit
- * only where they must not count, a library that is not published and has no workspace above
+ * only where they must not count, a publishable library on Node that also declares browser and web
+ * worker support, a library that is not published and has no workspace above
  * it, an application under `tools/` in a workspace, a publishable library without sources, a
  * publishable library with no workspace above it, and a directory no project owns.
  *
@@ -19,12 +20,23 @@ const NODE_IMPORT = "import { join } from 'node:path'\n"
 /** The project file of a publishable library. */
 const PUBLISHABLE = stringify({ projectType: 'library', targets: { build: {}, publish: {} } })
 
+/** The project file of a publishable library that runs in Node.js and, for some entries, in a browser and a web worker. */
+const MIXED = stringify({
+  projectType: 'library',
+  targets: { build: {}, publish: {} },
+  metadata: { compatibility: { environments: { node: 'full', browser: 'partial', webWorker: 'partial' } } },
+})
+
 /** The files of the fixture, by path below its root. */
 const FILES: Readonly<Record<string, string>> = {
   'node/hf.json': '{}',
   'node/project.json': PUBLISHABLE,
   'node/src/view.ts': 'export {}\n',
   'node/src/deep/runtime.ts': NODE_IMPORT,
+  'mixed/hf.json': '{}',
+  'mixed/project.json': MIXED,
+  'mixed/src/view.ts': 'export {}\n',
+  'mixed/src/server/runtime.ts': NODE_IMPORT,
   'browser/hf.json': '{}',
   'browser/project.json': PUBLISHABLE,
   'browser/src/view.ts': 'export {}\n',
@@ -52,6 +64,8 @@ export interface CrossPlatformWorkspace {
   readonly root: string
   /** The publishable library whose runtime sources import `node:`. */
   readonly node: string
+  /** The publishable library on Node that also declares browser and web worker support. */
+  readonly mixed: string
   /** The publishable library whose runtime sources never import `node:`. */
   readonly browser: string
   /** The library that is not published, with no workspace root above it. */
@@ -76,6 +90,7 @@ export function createCrossPlatformWorkspace(): CrossPlatformWorkspace {
   return {
     root,
     node: join(root, 'node'),
+    mixed: join(root, 'mixed'),
     browser: join(root, 'browser'),
     unpublished: join(root, 'unpublished'),
     tool: join(root, 'tool'),

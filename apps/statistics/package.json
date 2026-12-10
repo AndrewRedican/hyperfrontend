@@ -5,11 +5,11 @@
   "type": "module",
   "private": true,
   "dependencies": {
-    "@hyperfrontend/forge": "0.2.0",
+    "@hyperfrontend/forge": "0.3.0",
     "@hyperfrontend/immutable-api-utils": "1.0.6",
     "@hyperfrontend/json-utils": "1.1.5",
     "@hyperfrontend/logging": "1.0.4",
-    "@hyperfrontend/server": "0.6.0",
+    "@hyperfrontend/server": "0.7.0",
     "@hyperfrontend/time-utils": "1.1.1"
   }
 }

@@ -7,9 +7,9 @@ import { useEffect, useMemo } from 'react'
 import { parseInt } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { rateLimit, readCached } from './cache'
 import { planCheckFor, planOfCheck } from './live'
+import { COMPLETED_MAX_AGE_MS } from './read'
 import { observeAttempt } from './runs'
 import { API_URL, planChecksUrl } from './sources'
-import { COMPLETED_MAX_AGE_MS } from './use-execution'
 
 /** How many of the hour's requests must be left before a plan is read for a row nobody opened: the followed run comes first. */
 const SPARE_REQUESTS = 30

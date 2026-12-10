@@ -3,6 +3,7 @@ import { isSafeInteger, MAX_SAFE_INTEGER } from '@hyperfrontend/immutable-api-ut
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
 import { checkOptions } from '../service/option-checks'
+import { parseOriginPattern } from '../service/origins'
 import { createSecret } from './secret'
 
 /** Turns one raw string into a value. A consumer may write its own as a literal of this shape. */
@@ -27,7 +28,7 @@ export interface PortOptions {
   readonly allowZero?: boolean
 }
 
-/** What {@link asUrl} and {@link asOrigin} are told about the schemes they accept. A member that is no option is refused. */
+/** What {@link asUrl}, {@link asOrigin} and {@link asCorsOrigin} are told about the schemes they accept. A member that is no option is refused. */
 export interface SchemeOptions {
   /** Whether plain `http` is accepted for a host that is not a loopback. */
   readonly allowHttp?: boolean
@@ -163,6 +164,19 @@ export function parseServiceUrl(raw: string, allowHttp: boolean): URL | undefine
 }
 
 /**
+ * Reads a text as an origin under the scheme rule of {@link parseServiceUrl}: an origin and nothing more, and no `*` in its host, which no
+ * browser sends and a cors step reads as a pattern.
+ *
+ * @param raw - The text to read.
+ * @param allowHttp - Whether plain `http` is accepted for a host that is not a loopback.
+ * @returns The serialised origin, or `undefined` for a text that is no such origin.
+ */
+function readOrigin(raw: string, allowHttp: boolean): string | undefined {
+  const url = parseServiceUrl(raw, allowHttp)
+  return url !== undefined && url.href === `${url.origin}/` && !url.origin.includes('*') ? url.origin : undefined
+}
+
+/**
  * Writes a bound of {@link asDuration} as the reader itself reads one, in the largest unit that divides it exactly.
  *
  * @param milliseconds - The bound, a safe integer that is not negative.
@@ -247,9 +261,11 @@ export function asUrl(options?: SchemeOptions): Reader<string> {
  * Reads a URL that is exactly an origin (scheme, host, optional port), returned
  * as the serialised origin. The same scheme rule as {@link asUrl}.
  *
- * A path, a query or a fragment is refused, an empty one included. What comes
- * back is the form a browser sends in its `Origin` header: no trailing slash,
- * and no port when the port is the scheme's default.
+ * A path, a query or a fragment is refused, an empty one included, and so is a
+ * host that holds a `*`, which no browser sends: {@link asCorsOrigin} reads
+ * one as a pattern. What comes back is the form a browser sends in its
+ * `Origin` header: no trailing slash, and no port when the port is the
+ * scheme's default.
  *
  * @param options - Whether plain `http` is accepted for every host; it is not when omitted.
  * @returns A frozen reader that yields the serialised origin.
@@ -268,9 +284,43 @@ export function asOrigin(options?: SchemeOptions): Reader<string> {
   return freeze({
     expected: `${allowHttp ? 'an http or https' : 'an https'} origin (scheme, host and optional port)`,
     secret: false,
+    read: (raw: string) => readOrigin(raw, allowHttp),
+  })
+}
+
+/**
+ * Reads one origin a cors step may grant: an origin as {@link asOrigin} reads it, or an origin pattern, an origin whose host holds one `*`
+ * inside its first label, such as `https://docs-*-team.host.example`. The same scheme rule as {@link asUrl}; a pattern is never a loopback,
+ * so an `http` one needs `allowHttp`.
+ *
+ * An origin comes back serialised, as {@link asOrigin} returns it. A pattern comes back as written, and is accepted only when written as a
+ * browser serialises an origin: lower case, no default port, no trailing slash. The `*` stands for one or more letters, digits or hyphens
+ * and never a dot. A pattern on a domain many parties share grants every one of them, and no reader can tell such a domain apart.
+ *
+ * @param options - Whether plain `http` is accepted for every host; it is not when omitted.
+ * @returns A frozen reader that yields the serialised origin or the pattern, ready to be listed in a cors step's origins.
+ * @throws {TypeError} `Invalid asCorsOrigin options:` and one line per problem: `allowHttp` given as anything but a boolean, and each member that is no option.
+ *
+ * @example Reading the site and its previews
+ * ```typescript
+ * import { asCorsOrigin, asList } from '@hyperfrontend/server/environment'
+ *
+ * const origins = asList(asCorsOrigin())
+ * origins.read('https://www.site.example:443, https://site-*-team.host.example')
+ * // => ['https://www.site.example', 'https://site-*-team.host.example']
+ * origins.read('http://site-*-team.host.example') // => undefined
+ * origins.read('https://site.*.example') // => undefined
+ * origins.read('*') // => undefined
+ * ```
+ */
+export function asCorsOrigin(options?: SchemeOptions): Reader<string> {
+  const allowHttp = switchOf('asCorsOrigin', options, 'allowHttp')
+  return freeze({
+    expected: `${allowHttp ? 'an http or https' : 'an https'} origin (scheme, host and optional port), or one whose host holds one "*" in its first label`,
+    secret: false,
     read: (raw: string) => {
-      const url = parseServiceUrl(raw, allowHttp)
-      return url !== undefined && url.href === `${url.origin}/` ? url.origin : undefined
+      if (!raw.includes('*')) return readOrigin(raw, allowHttp)
+      return parseOriginPattern(raw) !== undefined && (allowHttp || raw.startsWith('https:')) ? raw : undefined
     },
   })
 }

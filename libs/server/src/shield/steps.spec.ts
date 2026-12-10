@@ -24,13 +24,14 @@ const NEXT: ServiceResponse = Object.freeze({ status: 200, headers: Object.freez
  * Builds a request the way the listener does: frozen, with the canonical path given.
  *
  * @param path - The canonical path.
+ * @param headers - The request's headers, by lower-case name.
  * @returns The frozen request a step receives.
  */
-function requestFor(path: string): ServiceRequest {
+function requestFor(path: string, headers: Readonly<Record<string, string>> = {}): ServiceRequest {
   return Object.freeze({
     method: 'GET',
     url: path,
-    headers: Object.freeze(Object.create(null)),
+    headers: Object.freeze(Object.assign(Object.create(null), headers)),
     path,
     query: Object.freeze({}),
     params: Object.freeze(Object.create(null)),
@@ -64,13 +65,15 @@ function shieldOf(excluded: Exclusion | null, reports: OffenceReport[]): Shield 
  * @param path - The request's path.
  * @param excluded - What the shield excludes.
  * @param next - What `next` does; answers 200 when omitted.
+ * @param headers - The request's headers, by lower-case name.
  * @returns What happened.
  */
 async function run(
   build: (shield: Shield) => Step,
   path: string,
   excluded: Exclusion | null = null,
-  next: () => Promise<ServiceResponse> = async () => NEXT
+  next: () => Promise<ServiceResponse> = async () => NEXT,
+  headers: Readonly<Record<string, string>> = {}
 ): Promise<Run> {
   const annotations: unknown[][] = []
   const reports: OffenceReport[] = []
@@ -85,7 +88,7 @@ async function run(
   })
   const step = build(shieldOf(excluded, reports))
   try {
-    const answered = await step(requestFor(path), context, () => {
+    const answered = await step(requestFor(path, headers), context, () => {
       delegated += 1
       return next()
     })
@@ -149,6 +152,30 @@ describe('tripwire', () => {
     const own = (shield: Shield): Step =>
       tripwire(shield, { signatures: [{ code: 'scan.forge-probe', matches: (segments) => segments[0] === 'info' }] })
     expect((await run(own, '/info/refs')).reports.map((report) => report.code)).toEqual(['scan.forge-probe'])
+  })
+
+  it('answers a scanner path that a page of another site made a browser ask for, without reporting it', async () => {
+    const ran = await run(tripwire, '/wp-login.php', null, async () => NEXT, { 'sec-fetch-site': 'cross-site' })
+    expect({ outcome: ran.outcome, reports: ran.reports }).toEqual({ outcome: { threw: httpError(404, 'not-found') }, reports: [] })
+  })
+
+  it('annotates a cross-site scanner path as not reported', async () => {
+    const ran = await run(tripwire, '/wp-login.php', null, async () => NEXT, { 'sec-fetch-site': 'cross-site' })
+    expect(ran.annotations).toEqual([
+      ['tripwire', 'scan.wordpress'],
+      ['tripwire-reported', 'no'],
+    ])
+  })
+
+  it('never reports a scanner path a page of a sibling subdomain made a browser ask for', async () => {
+    expect((await run(tripwire, '/wp-login.php', null, async () => NEXT, { 'sec-fetch-site': 'same-site' })).reports).toEqual([])
+  })
+
+  it('reports a scanner path a browser asked for from the same origin or by a typed address', async () => {
+    const ran = await Promise.all(
+      ['same-origin', 'none'].map((site) => run(tripwire, '/wp-login.php', null, async () => NEXT, { 'sec-fetch-site': site }))
+    )
+    expect(ran.map((each) => each.reports.length)).toEqual([1, 1])
   })
 
   it('leaves the kernel signatures out when it is given its own', async () => {

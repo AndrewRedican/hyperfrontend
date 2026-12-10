@@ -19,8 +19,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      checks: write # why: the plan is published as the `pipeline plan` check run, which a page reads without a token
-      actions: read # why: the results of the earlier runs of this pull request are listed and downloaded, for the outcomes the plan inherits
+      checks: write # why: the plan is shown as the `pipeline plan` check run beside the commit
+      actions: read # why: where the run-state service holds no earlier results of a leg, the artifacts of the earlier runs of this pull request are listed and downloaded, for the outcomes the plan inherits
+      id-token: write # why: the attempt is opened and the plan written to the run-state service with a workload token
     outputs:
       environments: ${{ steps.plan.outputs.environments }}
       has-work: ${{ steps.plan.outputs.has-work }}
@@ -34,82 +35,24 @@ jobs:
       - name: Setup
         uses: ./.github/actions/setup-monorepo
 
+      - name: Open run state
+        # why: the first write is the first thing the run does after the installation it needs, before anything else that can fail
+        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts open
+
       - name: Graph state
         id: graph-state
-        shell: bash
         # why: a cold build takes four seconds and nothing is restored, so the state is the commit's and nothing else's
-        run: |
-          GRAPH="npx hf graph"
-          $GRAPH build --force | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "digest=$($GRAPH status --json | jq -r '.digests["graph.json"]')" >> "$GITHUB_OUTPUT"
+        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts graph-state
 
       - name: Format
         run: npx hf format --check --all
-
-      - name: Earlier results
-        # why: a stalled download must hold the plan for minutes, not for the job's whole limit, and a step that fails or runs out of time leaves the plan to run everything
-        timeout-minutes: 5
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          # why: a branch name is its author's text, so it reaches the script through the environment and never as script text
-          HEAD_BRANCH: ${{ github.head_ref }}
-          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
-          RUN_ALL: ${{ contains(github.event.pull_request.labels.*.name, 'pipeline-run-all') }}
-        # why: a task the change since an earlier run of this pull request leaves out keeps that run's outcome. However this step ends, the plan can still run everything, so nothing here fails the job
-        run: |
-          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
-            echo "nothing is inherited: attempt $GITHUB_RUN_ATTEMPT proves again everything the pull request reaches"
-            exit 0
-          fi
-          if [ "$HEAD_REPOSITORY" != "$GITHUB_REPOSITORY" ]; then
-            echo "nothing is inherited: the pull request comes from a fork"
-            exit 0
-          fi
-          if [ "$RUN_ALL" = "true" ]; then
-            echo "nothing is inherited: the pull request carries the label pipeline-run-all"
-            exit 0
-          fi
-          # The newest runs of this workflow on the head branch, this run and the runs of another repository left out
-          if ! listed=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci-pr.yml/runs" \
-            -f branch="$HEAD_BRANCH" -f event=pull_request -F per_page=30 \
-            --jq ".workflow_runs[] | select(.id != $GITHUB_RUN_ID and .head_repository.full_name == \"$GITHUB_REPOSITORY\") | .id"); then
-            echo "::notice::nothing is inherited: the earlier runs of this pull request could not be listed"
-            exit 0
-          fi
-          runs=$(head -n 5 <<< "$listed")
-          mkdir -p .hf/pipeline/previous
-          # Each environment takes the newest of those runs that left its results with the tree they stand on:
-          # a run cancelled before an environment uploaded has no artifact for it, and that environment looks one run further back
-          zip="$RUNNER_TEMP/earlier-results.zip"
-          for os in linux windows macos; do
-            for run in $runs; do
-              directory=".hf/pipeline/previous/$os"
-              rm -rf "$directory"
-              # why: a run that was re-run holds one artifact of this name per attempt, and a task that passed in an earlier attempt may have failed in a later one, so the newest attempt's is taken by its creation time and never whichever is listed first
-              if id=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" -f name="pipeline-results-$os" \
-                --jq '[.artifacts[] | select(.expired | not)] | max_by(.created_at) | .id // empty' 2> /dev/null) \
-                && [ -n "$id" ] \
-                && gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$zip" 2> /dev/null \
-                && unzip -q -o "$zip" "results-$os.json" -d "$directory" 2> /dev/null \
-                && jq -e '.tested.tree' "$directory/results-$os.json" > /dev/null 2>&1; then
-                echo "$os may inherit from run $run"
-                continue 2
-              fi
-            done
-            rm -rf ".hf/pipeline/previous/$os"
-          done
-          rm -f "$zip"
 
       - name: Plan
         id: plan
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          INHERIT=()
-          if [ -d .hf/pipeline/previous ]; then INHERIT=(--inherit-from .hf/pipeline/previous); fi
-          node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts plan --base "origin/${{ github.base_ref }}" "${INHERIT[@]}" --summary --github-output --checks --head-sha ${{ github.event.pull_request.head.sha }}
-          cp .hf/graph/graph.json .hf/pipeline/graph.json
+        # why: a task the change since an earlier run of this pull request leaves out keeps that run's outcome; however the search for earlier results ends, the plan can still run everything
+        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts plan --inherit --summary --hand-off --checks
 
       - name: Upload plan
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -133,23 +76,14 @@ jobs:
         with:
           fetch-depth: 0 # why: every commit the pull request adds is walked, not only its net diff
 
-      - name: Approval label
-        id: approval
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          # why: reading the labels on their own line fails the step when gh fails, instead of silently treating the pull request as unapproved
-          labels=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json labels --jq '.labels[].name')
-          if grep -qx 'binary-budget-approved' <<< "$labels"; then
-            echo "flag=--allow-over-budget" >> "$GITHUB_OUTPUT"
-          fi
+      - name: Setup
+        uses: ./.github/actions/setup-monorepo
 
       - name: Binary budget
         env:
-          BASE_REF: origin/${{ github.base_ref }}
-          APPROVAL_FLAG: ${{ steps.approval.outputs.flag }}
-        run: node tools/pipeline/scripts/check-binary-budget.mjs --base "$BASE_REF" $APPROVAL_FLAG
+          GITHUB_TOKEN: ${{ github.token }}
+        # why: a label that the host cannot be asked for fails the step, instead of silently treating the pull request as unapproved
+        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts budget
 
   version-check:
     name: version-check
@@ -189,6 +123,7 @@ jobs:
     permissions:
       contents: read
       checks: write # why: one check run per chain on the pull request, best-effort
+      id-token: write # why: each task is written to the run-state service as it starts and ends, so a pull request's page shows it live; no task's environment holds the token's variables
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.environments) }}
@@ -216,13 +151,8 @@ jobs:
 
       - name: Compare graph state
         if: matrix.os != 'linux'
-        run: |
-          # The persisted graph is portable: the same commit yields byte-identical state on every leg.
-          GRAPH="npx hf graph"
-          $GRAPH build --force
-          DIGEST=$($GRAPH status --json | jq -r '.digests["graph.json"]')
-          echo "${{ matrix.os }} graph.json digest $DIGEST, linux ${{ needs.plan.outputs.graph-digest }}"
-          [ "$DIGEST" = "${{ needs.plan.outputs.graph-digest }}" ]
+        # why: the persisted graph is portable, so the same commit yields byte-identical state on every leg
+        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts graph-state --expect ${{ needs.plan.outputs.graph-digest }}
 
       - name: Command line
         run: |
@@ -234,7 +164,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }} # why: the chain check runs are created through the API; GitHub sets no token in the environment by itself
         # why: exec makes node the step's own process, so a cancel or the time limit signals the run itself, which stops its tasks and settles its check runs before the settle step reads them
-        run: exec node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts run --environment ${{ matrix.os }} --summary --checks --head-sha ${{ github.event.pull_request.head.sha }}
+        run: exec node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts run --environment ${{ matrix.os }} --summary --checks
 
       - name: Settle
         if: always()
@@ -275,32 +205,37 @@ jobs:
   ci-status:
     name: status
     runs-on: ubuntu-latest
+    # why: the job that ends the attempt in the run-state service runs after every other job, so it reads how each ended
     needs: [plan, binary-budget, version-check, environment]
     if: always()
+    permissions:
+      contents: read
+      actions: read # why: the run's jobs are listed to end the attempt
+      id-token: write # why: the phases and the end are written to the run-state service with a workload token, and each leg's reports again from its results file, for a leg that stopped before it wrote them
     steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Setup
+        uses: ./.github/actions/setup-monorepo
+
+      - name: Download plan and results
+        # why: a plan that failed uploaded nothing, and the attempt is ended all the same
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: pipeline-*
+          path: .hf/pipeline
+          merge-multiple: true
+
+      - name: Close run state
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts close
+
       - name: Status
-        run: |
-          # why: the binary budget applies whether or not any project is affected, so it gates before that short-circuit
-          if [ "${{ needs.binary-budget.result }}" != "success" ]; then
-            echo "❌ The binary budget check did not pass"
-            exit 1
-          fi
-
-          if [ "${{ needs.plan.result }}" != "success" ]; then
-            echo "❌ The plan did not complete"
-            exit 1
-          fi
-
-          # Nothing to run: the plan found no task the change reaches
-          if [ "${{ needs.plan.outputs.has-work }}" != "true" ]; then
-            echo "✅ No task is affected - PR checks passed"
-            exit 0
-          fi
-
-          if [ "${{ needs.version-check.result }}" = "failure" ] || \
-             [ "${{ needs.environment.result }}" != "success" ]; then
-            echo "❌ One or more CI checks failed"
-            exit 1
-          fi
-
-          echo "✅ All CI checks passed"
+        if: always()
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        # why: the binary budget applies whether or not any project is affected, and a job the plan gave no work is skipped, which passes
+        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts verdict --require plan,binary-budget,version-check,environment

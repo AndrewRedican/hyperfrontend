@@ -1,8 +1,10 @@
 /**
- * What the pipeline's commands write to the run-state service on a main run: `open` opens the
- * attempt, `plan` writes the plan and the graph, each leg its reports as its tasks start and end and
- * `finalize` again from the file a stopped leg left, and `close` ends the attempt. Off a CI host,
- * off a main run, or in a job that may not ask for a workload token, nothing is written.
+ * What the pipeline's commands write to the run-state service on a main run and a change run:
+ * `open` opens the attempt, `plan` writes the plan and, on a main run, the graph the explorer draws,
+ * each leg its reports as its tasks start and end and `finalize` again from the file a stopped leg
+ * left, and `close` ends the attempt after sending every leg's reports again. Off a CI host, on a run
+ * that is neither, or in a job that may not ask for a workload token, nothing is written. What the
+ * pipeline asks of the service, the planned commits and a sibling leg's end, needs no credential.
  *
  * @module bin/run-state
  */
@@ -13,6 +15,7 @@ import type { Envelope, GraphBody } from '@hyperfrontend/workspace/graph'
 import type { RunReport } from '../src/pipeline/environment'
 import type { RunOutcome } from '../src/pipeline/execute'
 import type { Environment, Plan, PlanTask, RunResults } from '../src/pipeline/model'
+import type { EarlierReads } from '../src/run-state/earlier'
 import type { AttemptWriter } from '../src/run-state/writer'
 import { execFileSync } from 'node:child_process'
 import { runStateClient } from '@hyperfrontend/forge/runs/client'
@@ -20,6 +23,7 @@ import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { HOST_LAYOUT } from '../src/host/layout'
+import { explorerDocument } from '../src/pipeline/explorer'
 import { withCoverage } from '../src/run-state/coverage'
 import { withheldVariables } from '../src/run-state/credentials'
 import { targetSettingsOf } from '../src/run-state/targets'
@@ -63,7 +67,7 @@ export interface LegRunState {
   end(results: RunResults): Promise<void>
 }
 
-/** The run-state writer of a main run's job, with the write of the graph the plan was made from. */
+/** The run-state writer of a run's job, with the write of the graph the plan was made from. */
 interface MainWriter extends AttemptWriter {
   /** Writes the graph, or null where the client may not write. */
   readonly putGraph: ((ref: AttemptRef, document: GraphDocument) => Promise<void>) | null
@@ -71,16 +75,22 @@ interface MainWriter extends AttemptWriter {
 
 /** The run-state commands of the pipeline's command line. */
 export interface RunStateCommands {
-  /** Opens the attempt of a main run. */
+  /** Opens the attempt of a main run or a change run. */
   open(main: boolean): Promise<void>
-  /** Writes a main plan, and the graph it was made from where the service takes its size. */
+  /** Writes a plan, and on a main run the explorer's graph of the workspace it was made from where the service takes its size. */
   writePlan(planned: Plan): Promise<void>
   /** What a leg's run of a plan needs. */
   legOf(planned: Plan): LegRunState
   /** Sends a stopped leg's reports again from its file. */
-  resendLeg(results: RunResults): Promise<void>
-  /** Ends the attempt of a main run. */
+  resendLeg(results: RunResults, main: boolean): Promise<void>
+  /** Ends the attempt of a main run or a change run. */
   close(main: boolean, planPath: string): Promise<void>
+  /** Of the given commits, those a main run published a plan for. */
+  planned(commits: readonly string[]): Promise<readonly string[]>
+  /** What a change run's plan asks the service of the change request's earlier runs. */
+  readonly reads: EarlierReads
+  /** The run state's word on how a sibling leg of this attempt ended, null while it has not; null off a CI host. */
+  readonly siblingOutcome: ((leg: string) => Promise<string | null>) | null
 }
 
 /**
@@ -96,9 +106,12 @@ export function runStateCommands(context: RunStateContext): RunStateCommands {
     return text === null ? null : (parse(text) as Value)
   }
 
+  const { service, tenant, host: name, audience } = HOST_LAYOUT.runState
+  const reader = runStateClient({ service, tenant, host: name, audience, ciHost: null })
+
   const writerOf = (main: boolean): MainWriter | null => {
-    if (!main || host === null) return null
-    const { service, tenant, host: name, audience } = HOST_LAYOUT.runState
+    // why: a run that is neither a main run nor a change run, such as a dispatch of another pipeline, has no grant to write with
+    if (host === null || (!main && host.run.change === null)) return null
     const client = runStateClient({ service, tenant, host: name, audience, ciHost: host, notice })
     if (client.write === null) {
       notice('the run state is not written: this job may not ask for a workload token')
@@ -135,10 +148,15 @@ export function runStateCommands(context: RunStateContext): RunStateCommands {
       const target = writerOf(planned.main)
       if (target === null) return
       openAttempt(target, headerOf(runOf()), runPlanOf(planned, target.ref.host))
-      const envelope = readJson<Envelope<GraphBody>>('.hf/graph/graph.json')
-      const graph = envelope === null ? null : graphDocumentOf(envelope.body, runOf().commit, dateNow())
-      if (graph === null) notice('the graph is not written: it is absent or heavier than the run-state service takes')
-      else void target.putGraph?.(target.ref, graph)
+      // why: only a main run's token may write the graph, and a refused write would stop the change run's writes too
+      if (planned.main) {
+        const envelope = readJson<Envelope<GraphBody>>('.hf/graph/graph.json')
+        const { commit } = runOf()
+        const generatedAt = dateNow()
+        const graph = envelope === null ? null : graphDocumentOf(explorerDocument(envelope.body, commit, generatedAt), commit, generatedAt)
+        if (graph === null) notice('the graph is not written: it is absent or heavier than the run-state service takes')
+        else void target.putGraph?.(target.ref, graph)
+      }
       await settle(target)
     },
     legOf: (planned) => {
@@ -168,8 +186,8 @@ export function runStateCommands(context: RunStateContext): RunStateCommands {
         },
       }
     },
-    resendLeg: async (results) => {
-      const target = writerOf(true)
+    resendLeg: async (results, main) => {
+      const target = writerOf(main)
       if (target !== null) sendLeg(target, results, process.version)
       await settle(target)
     },
@@ -199,5 +217,11 @@ export function runStateCommands(context: RunStateContext): RunStateCommands {
       say(`run state: the attempt ended ${end.outcome}`)
       await settle(target)
     },
+    planned: (commits) => reader.planned(commits),
+    reads: reader,
+    siblingOutcome:
+      host === null
+        ? null
+        : async (leg) => (await reader.legs(attemptRefOf(name, host.run))).find((state) => state.leg === leg)?.outcome ?? null,
   }
 }

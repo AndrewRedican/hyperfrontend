@@ -289,9 +289,11 @@ export const LIBRARIES: LibraryInfo[] = [
     entryPoints: [
       'libs/forge/src/index.ts',
       'libs/forge/src/address/index.ts',
+      'libs/forge/src/forge/index.ts',
       'libs/forge/src/hosts/index.ts',
       'libs/forge/src/runs/index.ts',
       'libs/forge/src/runs/client/index.ts',
+      'libs/forge/src/service/index.ts',
     ],
     category: 'supporting',
   },

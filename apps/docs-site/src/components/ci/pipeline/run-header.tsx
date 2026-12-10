@@ -222,11 +222,16 @@ export function RunHeader({ summary, attempt, execution, now, onAttempt, success
             title={
               execution.source === 'record'
                 ? `Read from the record the attempt left on the records branch, written ${formatWhen(execution.readAt)}. It never changes.`
-                : `Read from GitHub's check runs ${formatWhen(execution.readAt)}.`
+                : execution.source === 'state'
+                  ? `Read from the run-state service ${formatWhen(execution.readAt)}.`
+                  : `Read from GitHub's check runs ${formatWhen(execution.readAt)}.`
             }
           >
             {' '}
-            · {execution.source === 'record' ? 'from its record' : attempt.status === 'completed' ? 'from GitHub' : 'live from GitHub'}
+            ·{' '}
+            {execution.source === 'record'
+              ? 'from its record'
+              : `${attempt.status === 'completed' ? '' : 'live '}from ${execution.source === 'state' ? 'the run state' : 'GitHub'}`}
           </span>
         )}
         {summary.listed === false ? (

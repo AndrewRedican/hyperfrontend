@@ -1,18 +1,12 @@
-'use client'
-
-import type { Pending } from '@/components/ci/placeholder'
 import type { Execution } from '@/lib/ci/execution'
 import type { RunRecord } from '@/lib/ci/model'
 import type { AttemptSummary, RunSummary } from '@/lib/ci/run-browser'
 import type { CheckRunsPage, GitHubCheckRun, GitHubRun, JobsPage } from './model'
 import type { PollPace } from './poll'
-import { describeFailure, pendingOf } from '@/components/ci/placeholder'
 import { epochOf, fromRecord } from '@/lib/ci/execution'
-import { useCallback, useEffect, useRef, useState } from 'react'
 import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { promiseAll } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
-import { clearTimeout, setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { rateLimit, readCached } from './cache'
 import { PLAN_CHECK_NAME, fromLive, jobsAsChecks, planCheckFor } from './live'
 import { CHECK_RUNS_PER_PAGE, laterPages, pollPace } from './poll'
@@ -24,22 +18,16 @@ export const COMPLETED_MAX_AGE_MS = 86_400_000
 /** How old a listing of the followed attempt may be before a poll reads it again: always, the pace decides. */
 const FOLLOWED_MAX_AGE_MS = 0
 
+/** A read of an attempt from the records branch or GitHub, and when to read it again. */
+export interface GitHubRead {
+  /** The execution */
+  execution: Execution
+  /** When a run under way is read next, or null for one that will not change */
+  pace: PollPace | null
+}
+
 /** The suite each run's plan and chain check runs were found in, which never changes for a run. */
 const planSuites = createMap<number, number>()
-
-/** The execution the page follows. */
-export interface FollowedExecution {
-  /** The execution, or null before it is read */
-  execution: Execution | null
-  /** Why it is not here yet, or null once it is; an error after a read leaves the last execution in place */
-  pending: Pending
-  /** The last failure, or null */
-  failure: string | null
-  /** When the execution is read next, or null once it has completed */
-  pace: PollPace | null
-  /** Reads the execution again now */
-  refresh: () => void
-}
 
 /** One read of an attempt from GitHub. */
 interface LiveRead {
@@ -131,98 +119,38 @@ async function readLive(
 }
 
 /**
- * The execution of one attempt of a run: its record when the records branch holds one, else its
- * check runs on GitHub, read again at the pace the rate limit allows while it runs and the tab is
- * visible. A record that turns out to be of another attempt, as one overwritten by a later
- * attempt is, is passed over for GitHub.
- * @param summary - The run, or null for none
- * @param attempt - Which of its attempts, or null for none
+ * One attempt of a run from GitHub's side: its record when the records branch holds one of that
+ * attempt, else its check runs on GitHub, with the pace the rate limit allows a run under way.
+ * @param summary - The run
+ * @param attempt - Which attempt
  * @param known - The run as GitHub listed it, or null
  * @param token - The reader's token, or null
- * @param visible - Whether the tab is visible
- * @param onRead - Called after each read, with what it produced
- * @returns The execution and how it is being read
+ * @param signal - Aborts the read
+ * @returns The execution and when to read it next
  */
-export function useExecution(
-  summary: RunSummary | null,
-  attempt: AttemptSummary | null,
+export async function readGitHub(
+  summary: RunSummary,
+  attempt: AttemptSummary,
   known: GitHubRun | null,
   token: string | null,
-  visible: boolean,
-  onRead: (execution: Execution) => void
-): FollowedExecution {
-  const [execution, setExecution] = useState<Execution | null>(null)
-  // why: the read decides what to keep from the execution it last produced without re-running when that execution changes
-  const latest = useRef<Execution | null>(null)
-  latest.current = execution
-  // why: the newest summary is what a scheduled read should go by, and a summary that only repeats itself must not restart the schedule
-  const inputs = useRef({ summary, attempt, known })
-  inputs.current = { summary, attempt, known }
-  const [pending, setPending] = useState<Pending>(null)
-  const [failure, setFailure] = useState<string | null>(null)
-  const [pace, setPace] = useState<PollPace | null>(null)
-  const [tick, setTick] = useState(0)
-  const refresh = useCallback(() => setTick((count) => count + 1), [])
-  const id = summary?.id ?? null
-  const number = attempt?.attempt ?? null
-  const record = attempt?.record ?? null
-  const holds = (held: Execution | null): boolean => held !== null && held.run.id === id && held.run.attempt === number
+  signal: AbortSignal
+): Promise<GitHubRead> {
+  if (attempt.record !== null) {
+    const entry = await readCached<RunRecord>(recordUrl(attempt.record), { maxAgeMs: COMPLETED_MAX_AGE_MS })
+    // why: a record overwritten by a later attempt is of another attempt, and GitHub is asked instead
+    if (entry.value.run.attempt === attempt.attempt) return { execution: fromRecord(entry.value), pace: null }
+  }
+  const live = await readLive(summary, attempt, known, token, signal)
+  return {
+    execution: live.execution,
+    pace: live.execution.status === 'completed' ? null : pollPace(live.requests, rateLimit(), dateNow()),
+  }
+}
 
-  useEffect(() => {
-    if (id === null || number === null) {
-      setExecution(null)
-      setPending(null)
-      setPace(null)
-      return
-    }
-    const held = latest.current !== null && latest.current.run.id === id && latest.current.run.attempt === number
-    // why: a hidden tab keeps what it has; the read resumes when the tab is shown again
-    if (!visible && held) return
-    const controller = new AbortController()
-    let timer: ReturnType<typeof setTimeout> | undefined
-    setPending((current) => (held ? current : { state: 'loading', detail: null }))
-    const read = async (): Promise<void> => {
-      const now = inputs.current
-      if (now.summary === null || now.attempt === null) return
-      const mine = latest.current !== null && latest.current.run.id === id && latest.current.run.attempt === number ? latest.current : null
-      let next: PollPace | null = null
-      try {
-        let produced: Execution | null = null
-        if (record !== null) {
-          const entry = await readCached<RunRecord>(recordUrl(record), { maxAgeMs: COMPLETED_MAX_AGE_MS })
-          if (controller.signal.aborted) return
-          if (entry.value.run.attempt === number) produced = fromRecord(entry.value)
-        }
-        if (produced === null) {
-          const live = await readLive(now.summary, now.attempt, now.known, token, controller.signal)
-          if (controller.signal.aborted) return
-          produced = live.execution
-          if (produced.status !== 'completed') next = pollPace(live.requests, rateLimit(), dateNow())
-        }
-        setExecution(produced)
-        onRead(produced)
-        if (produced.run.attempt > number) {
-          // why: the run was started again since the list was read, so what came back is a newer attempt; the list now knows, and this attempt is read as the earlier one it has become
-          setTick((count) => count + 1)
-          return
-        }
-        setPending(null)
-        setFailure(null)
-      } catch (error) {
-        if (controller.signal.aborted) return
-        if (mine !== null) setFailure(describeFailure(error))
-        else setPending(pendingOf(error))
-        if (record === null && now.attempt.status !== 'completed') next = pollPace(3, rateLimit(), dateNow())
-      }
-      setPace(next)
-      if (next !== null && visible) timer = setTimeout(() => void read(), next.at - dateNow())
-    }
-    void read()
-    return () => {
-      controller.abort()
-      clearTimeout(timer)
-    }
-  }, [id, number, record, token, visible, tick, onRead])
-
-  return { execution: holds(execution) ? execution : null, pending, failure, pace, refresh }
+/**
+ * The pace of the next read of a run under way after a read of GitHub failed.
+ * @returns When to read again, as three requests fit the rate limit
+ */
+export function failedPace(): PollPace {
+  return pollPace(3, rateLimit(), dateNow())
 }

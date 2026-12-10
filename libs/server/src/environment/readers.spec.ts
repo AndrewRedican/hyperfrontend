@@ -209,6 +209,13 @@ describe('asOrigin', () => {
   it.each([[`not an origin ${MARKER}`], ['']])('refuses %p without throwing', (raw: string) => {
     expect(asOrigin().read(raw)).toBeUndefined()
   })
+
+  it.each([['https://*.site.example'], ['https://%2A.site.example']])(
+    'refuses %s, whose host holds a "*" no browser sends',
+    (raw: string) => {
+      expect(asOrigin().read(raw)).toBeUndefined()
+    }
+  )
 })
 
 describe('asDuration', () => {

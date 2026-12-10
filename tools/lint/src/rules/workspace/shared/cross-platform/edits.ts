@@ -131,7 +131,7 @@ export interface Scan {
   readonly tracer: Tracer
   /** How fixes name Node exports. */
   readonly namer: Namer
-  /** Whether the project runs on Node, which turns on the second tier and the Node-only checks. */
+  /** Whether the file runs on Node: its project does, and either declares no browser or web worker support or the file imports `node:` itself. It turns on the second tier and the Node-only checks. */
   readonly node: boolean
   /** Whether the file imports a `node:` module. */
   readonly nodeImports: boolean

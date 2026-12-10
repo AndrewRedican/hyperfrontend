@@ -10,7 +10,7 @@
 | `@hyperfrontend/cryptography` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `@hyperfrontend/data-utils` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `@hyperfrontend/features` | ✅ | ✅ | ⚠️ | ✅ | ✅ | ✅ | ✅ |
-| `@hyperfrontend/forge` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `@hyperfrontend/forge` | ✅ | ⚠️ | ⚠️ | ✅ | ✅ | ✅ | ✅ |
 | `@hyperfrontend/function-utils` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `@hyperfrontend/immutable-api-utils` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `@hyperfrontend/json-utils` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -40,6 +40,7 @@ Every library runs on Linux, macOS and Windows, and is typechecked, linted, test
 - `@hyperfrontend/builder`: Node.js 18 needs `--experimental-global-webcrypto` only to import `/bundle/rollup/worker` directly; `hf-build` passes it to the worker it spawns.
 - `@hyperfrontend/cryptography`: `/browser` reads `globalThis.crypto` at first use; on Node.js that needs 19+ or 18 with `--experimental-global-webcrypto`.
 - `@hyperfrontend/features`: Support is per entry point: `/host` and `/hostee` are browser runtimes, `/cli`, `/server`, and `/generators` are Node-only, and the root entry is DOM-free and runs anywhere. TypeScript `feature.config.*` and `*.contract.*` files need Node.js 23.6+ (22.6+ with `--experimental-strip-types`); JSON and JavaScript files load on every supported Node.js.
+- `@hyperfrontend/forge`: Support is per entry point: the root entry, `/address`, `/hosts`, `/runs` and `/runs/client` import no Node.js built-in and run on Node.js 18 or later, in a browser and in a web worker; `/forge` is Node-only, on Node.js 18 or later, since it checks a signature with `node:crypto`; and `/service` is Node-only, from Node.js 24, since it opens the SQLite stores.
 - `@hyperfrontend/immutable-api-utils`: `built-in-copy/websocket` loads without a `WebSocket` global (Node.js before 22); only construction throws there.
 - `@hyperfrontend/linter`: Needs Node.js 24 or later: configurations are TypeScript modules loaded through Node's own type stripping.
 - `@hyperfrontend/project-scope`: `/cli` parses arguments with `util.parseArgs`, so it needs Node.js 18.3+; every other entry runs on 18.0.
@@ -113,7 +114,7 @@ Every library runs on Linux, macOS and Windows, and is typechecked, linted, test
 | `@hyperfrontend/cryptography` | `@hyperfrontend/data-utils`, `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/random-generator-utils`, `@hyperfrontend/string-utils`, `@hyperfrontend/time-utils` |
 | `@hyperfrontend/data-utils` | `@hyperfrontend/immutable-api-utils` |
 | `@hyperfrontend/features` | `@hyperfrontend/builder`, `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/json-utils`, `@hyperfrontend/network-protocol`, `@hyperfrontend/nexus`, `@hyperfrontend/project-scope`, `@hyperfrontend/questions`, `@hyperfrontend/server`, `@hyperfrontend/ui-utils`, `@hyperfrontend/versioning` |
-| `@hyperfrontend/forge` | `@hyperfrontend/immutable-api-utils` |
+| `@hyperfrontend/forge` | `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/server` |
 | `@hyperfrontend/function-utils` | - |
 | `@hyperfrontend/immutable-api-utils` | - |
 | `@hyperfrontend/json-utils` | `@hyperfrontend/immutable-api-utils` |
@@ -189,6 +190,7 @@ flowchart TB
     features --> ui_utils
     features --> versioning
     forge --> immutable_api_utils
+    forge --> server
     json_utils --> immutable_api_utils
     linter --> immutable_api_utils
     linter --> json_utils
@@ -248,15 +250,15 @@ flowchart TB
 
 | Library | Version |
 | --- | --- |
-| `@hyperfrontend/builder` | `0.7.5` |
+| `@hyperfrontend/builder` | `0.7.6` |
 | `@hyperfrontend/cryptography` | `1.1.7` |
 | `@hyperfrontend/data-utils` | `1.0.4` |
-| `@hyperfrontend/features` | `0.14.4` |
-| `@hyperfrontend/forge` | `0.2.0` |
+| `@hyperfrontend/features` | `0.14.5` |
+| `@hyperfrontend/forge` | `0.3.0` |
 | `@hyperfrontend/function-utils` | `1.0.4` |
 | `@hyperfrontend/immutable-api-utils` | `1.0.6` |
 | `@hyperfrontend/json-utils` | `1.1.5` |
-| `@hyperfrontend/linter` | `0.3.5` |
+| `@hyperfrontend/linter` | `0.4.0` |
 | `@hyperfrontend/list-utils` | `0.1.4` |
 | `@hyperfrontend/logging` | `1.0.4` |
 | `@hyperfrontend/network-protocol` | `2.0.6` |
@@ -264,11 +266,11 @@ flowchart TB
 | `@hyperfrontend/project-scope` | `0.6.1` |
 | `@hyperfrontend/questions` | `0.3.4` |
 | `@hyperfrontend/random-generator-utils` | `0.2.4` |
-| `@hyperfrontend/server` | `0.6.0` |
+| `@hyperfrontend/server` | `0.7.0` |
 | `@hyperfrontend/state-machine` | `0.2.4` |
 | `@hyperfrontend/string-utils` | `1.0.5` |
 | `@hyperfrontend/testing` | `0.5.3` |
 | `@hyperfrontend/time-utils` | `1.1.1` |
 | `@hyperfrontend/ui-utils` | `0.0.12` |
-| `@hyperfrontend/versioning` | `0.12.0` |
-| `@hyperfrontend/workspace` | `0.9.0` |
+| `@hyperfrontend/versioning` | `0.12.1` |
+| `@hyperfrontend/workspace` | `0.9.1` |

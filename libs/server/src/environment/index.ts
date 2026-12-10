@@ -14,4 +14,4 @@ export type {
 } from './contract'
 export type { DurationOptions, PortOptions, Reader, SchemeOptions, Secret, SecretOptions } from './readers'
 export { defineEnvironment, optional, required } from './contract'
-export { asDuration, asList, asOrigin, asPort, asSecret, asText, asUrl } from './readers'
+export { asCorsOrigin, asDuration, asList, asOrigin, asPort, asSecret, asText, asUrl } from './readers'

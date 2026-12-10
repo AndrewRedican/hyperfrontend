@@ -197,7 +197,7 @@ export const MatrixView = memo(function MatrixView({ execution }: MatrixViewProp
                 record
               </p>
               <p className="my-auto pt-1 text-slate-600 dark:text-slate-400">
-                the plan and every runner&apos;s results, pushed to the records branch this page reads
+                the plan and every runner&apos;s results, kept by the run-state service this page reads
               </p>
             </div>
           </>

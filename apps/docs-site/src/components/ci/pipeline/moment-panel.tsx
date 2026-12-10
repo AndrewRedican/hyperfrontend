@@ -115,7 +115,7 @@ export function MomentPanel({ execution, lanes, time, pinned, selected, onSelect
           {live && atEnd ? (
             <p className="mt-2 border-t border-slate-200 pt-2 text-slate-500 dark:border-slate-700 dark:text-slate-400">
               Not ended yet: {pendingCounts.ready} running or waiting for a slot, {pendingCounts.blocked} waiting on a prerequisite,{' '}
-              {pendingCounts.queued} not started. A running task is drawn once its check run reports it ended.
+              {pendingCounts.queued} not started. A running task is drawn once its end is reported.
             </p>
           ) : null}
         </>

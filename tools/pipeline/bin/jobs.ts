@@ -1,0 +1,230 @@
+/**
+ * The commands of the jobs around the legs. Of a main run's release jobs: `tag` pushes a tag for
+ * each version the run published and hands the new tags on, `release` cuts the release page of each
+ * recent tag that has none, and `dispatch-native` starts the native builds of the new tags. Of the
+ * job that always runs: `verdict` says whether the run passed from how the jobs it needs ended. Of
+ * the plan job and the legs: `graph-state` builds the graph and hands its digest on, or compares it.
+ * Of a change run: `budget` runs the binary budget check, an overrun allowed by the approval label
+ * the pull request carries now.
+ *
+ * @module bin/jobs
+ */
+
+import type { CiHost } from '@hyperfrontend/forge'
+import type { Envelope, GraphBody } from '@hyperfrontend/workspace/graph'
+import type { Environment, RunResults } from '../src/pipeline/model'
+import { execFileSync } from 'node:child_process'
+import { posix } from 'node:path'
+import { addressesOf } from '@hyperfrontend/forge/hosts'
+import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
+import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
+import { values } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { buildState, stateStatus } from '@hyperfrontend/workspace/graph'
+import { githubLabels } from '../src/host/github/labels'
+import { neededJobs } from '../src/host/github/needs'
+import { githubReleases } from '../src/host/github/releases'
+import { HOST_LAYOUT } from '../src/host/layout'
+import { Environment as Environments } from '../src/pipeline/model'
+import { verdictOf } from '../src/pipeline/verdict'
+import { cutReleases } from '../src/release/cut'
+import { nativeDispatches } from '../src/release/native'
+import { recentTags, releaseOf } from '../src/release/notes'
+import { publishedProjects, tagsToCreate } from '../src/release/tags'
+
+/** Where the pipeline keeps its files, workspace-relative. */
+const PIPELINE_DIRECTORY = '.hf/pipeline'
+
+/** The branch the native builds run on, and the changelogs are linked on. */
+const MAIN_BRANCH = 'main'
+
+/** The binary budget check, workspace-relative. */
+const BUDGET_SCRIPT = 'tools/pipeline/scripts/check-binary-budget.mjs'
+
+/** The registry's page of a package. */
+const PACKAGE_PAGE = 'https://www.npmjs.com/package/'
+
+/** What the commands share with the pipeline's command line. */
+export interface JobContext {
+  /** The workspace root, absolute. */
+  readonly root: string
+  /** The CI host the process runs on, or null. */
+  readonly host: CiHost | null
+  /** Writes a line of the job's log. */
+  readonly say: (line: string) => void
+  /** Reads a workspace-relative file, or answers null where it is absent. */
+  readonly readText: (path: string) => string | null
+}
+
+/** A project of the graph the plan was made from: its name and its root. */
+interface ProjectRoot {
+  /** The project's name. */
+  readonly name: string
+  /** Its root, workspace-relative with forward slashes. */
+  readonly root: string
+}
+
+/** What a project's manifest says of it, as far as it is read. */
+interface Manifest {
+  /** The package's name. */
+  readonly name?: unknown
+  /** Its version. */
+  readonly version?: unknown
+}
+
+/** The commands of the jobs around the legs. */
+export interface JobCommands {
+  /** Tags the published versions; answers whether it succeeded. */
+  tag(): boolean
+  /** Cuts the missing release pages of the newest `lookback` tags of each project. */
+  release(lookback: number): Promise<boolean>
+  /** Starts the native builds of the tags given. */
+  dispatchNative(tags: string): Promise<boolean>
+  /** Says whether the run passed, from the needed jobs the environment hands over. */
+  verdict(required: string, needs: string | undefined): boolean
+  /** Builds the graph and hands its digest on; with a digest to expect, fails on another. */
+  graphState(expect: string | undefined): boolean
+  /** Runs the binary budget check against the change request's base; answers whether it passed. */
+  budget(): Promise<boolean>
+}
+
+/**
+ * The commands of the jobs around the legs, on the pipeline's host and workspace.
+ *
+ * @param context - The workspace, the host and where lines go
+ * @returns What `tag`, `release`, `dispatch-native`, `verdict`, `graph-state` and `budget` call
+ */
+export function jobCommands(context: JobContext): JobCommands {
+  const { root, host, say, readText } = context
+  const git = (args: readonly string[]): string => execFileSync('git', [...args], { cwd: root, encoding: 'utf8' })
+  const warn = (line: string): void => say(host?.log.annotation?.('warning', line) ?? line)
+  const projects = (): readonly ProjectRoot[] => {
+    const text = readText(`${PIPELINE_DIRECTORY}/graph.json`)
+    return text === null
+      ? []
+      : (parse(text) as Envelope<GraphBody>).body.projects.map((project) => ({ name: project.name, root: project.root }))
+  }
+  const manifestOf = (projectRoot: string): Manifest | null => {
+    const text = readText(posix.join(projectRoot, 'package.json'))
+    return text === null ? null : (parse(text) as Manifest)
+  }
+  const textOf = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null)
+
+  return {
+    tag: () => {
+      const results = values(Environments).flatMap((environment: Environment) => {
+        const text = readText(`${PIPELINE_DIRECTORY}/results-${environment}.json`)
+        return text === null ? [] : [parse(text) as RunResults]
+      })
+      if (results.length === 0) warn('No leg left results, so nothing is tagged')
+      const tagging = tagsToCreate({
+        published: publishedProjects(results),
+        projects: projects(),
+        versionOf: (projectRoot) => textOf(manifestOf(projectRoot)?.version),
+        exists: (tag) => {
+          try {
+            git(['rev-parse', '-q', '--verify', `refs/tags/${tag}`])
+            return true
+          } catch {
+            return false
+          }
+        },
+      })
+      for (const line of tagging.lines) say(line)
+      for (const tag of tagging.created) git(['tag', tag])
+      if (tagging.created.length > 0) git(['push', 'origin', ...tagging.created.map((tag) => `refs/tags/${tag}`)])
+      // why: handed on after the push, so the jobs behind this one only ever see tags that exist on the host
+      host?.handOff({ tags: tagging.created.join(',') })
+      return true
+    },
+    release: async (lookback) => {
+      const { value: releases, reason } = githubReleases(process.env, fetch)
+      if (releases === null) {
+        warn(`No release page is cut: ${reason}`)
+        return false
+      }
+      const tags = recentTags(
+        git(['tag'])
+          .split(/\r?\n/)
+          .filter((line) => line !== ''),
+        lookback
+      )
+      say(`Checking the newest ${lookback} version tags of each project: ${tags.map((tag) => tag.tag).join(', ')}`)
+      const roots = createMap(projects().map((project) => [project.name, project.root] as const))
+      const addresses = addressesOf(HOST_LAYOUT.repository)
+      await cutReleases({
+        tags,
+        releases,
+        say,
+        pageOf: (tag) => {
+          const projectRoot = roots.get(tag.project) ?? null
+          const changelogPath = projectRoot === null ? null : posix.join(projectRoot, 'CHANGELOG.md')
+          const name = projectRoot === null ? null : textOf(manifestOf(projectRoot)?.name)
+          return releaseOf(tag, {
+            changelogPath,
+            changelog: changelogPath === null ? null : readText(changelogPath),
+            packagePage: name === null ? null : `${PACKAGE_PAGE}${name}`,
+            changelogPage:
+              changelogPath === null ? null : addresses.file({ revision: { kind: 'branch', name: MAIN_BRANCH }, path: changelogPath }),
+          })
+        },
+      })
+      return true
+    },
+    dispatchNative: async (tags) => {
+      const created = tags.split(',').filter((tag) => tag !== '')
+      const { runs, lines } = nativeDispatches(created, HOST_LAYOUT.nativeBuilds, MAIN_BRANCH)
+      for (const line of lines) say(line)
+      if (runs.length === 0) return true
+      const start = host?.startRun ?? null
+      if (start === null) {
+        say('the CI host cannot start a run, so no native build is dispatched')
+        return false
+      }
+      for (const run of runs) await start(run)
+      return true
+    },
+    verdict: (required, needs) => {
+      const jobs = neededJobs(needs)
+      if (jobs === null) {
+        say('the jobs the run needs were not handed over, so the run cannot be said to have passed')
+        return false
+      }
+      const verdict = verdictOf(
+        jobs,
+        required.split(',').filter((name) => name !== '')
+      )
+      for (const line of verdict.lines) say(line)
+      return verdict.passed
+    },
+    graphState: (expect) => {
+      const { outcome } = buildState(root, { force: true })
+      const lines = [`graph state ${outcome.plan.mode}: ${outcome.plan.reparse.length} files parsed`]
+      const digest = stateStatus(root).digests?.['graph.json'] ?? ''
+      for (const line of lines) say(line)
+      host?.summary?.(`${lines.join('\n')}\n\n`)
+      if (expect === undefined) {
+        host?.handOff({ digest })
+        return true
+      }
+      say(`graph.json digest ${digest}, the plan's ${expect}`)
+      return digest === expect
+    },
+    budget: async () => {
+      const change = host?.run.change ?? null
+      const labels = githubLabels(process.env, fetch)
+      // why: the label is read when the job runs, so running the job again after labelling the pull request sees it; where it cannot be read an overrun fails
+      const approved = change !== null && labels !== null && (await labels(change.id)).includes(HOST_LAYOUT.budgetApprovalLabel)
+      if (approved) say(`the pull request carries ${HOST_LAYOUT.budgetApprovalLabel}, so an overrun is allowed`)
+      const base = change === null ? 'origin/main' : `origin/${change.baseBranch}`
+      try {
+        execFileSync(process.execPath, [BUDGET_SCRIPT, '--base', base, ...(approved ? ['--allow-over-budget'] : [])], {
+          cwd: root,
+          stdio: 'inherit',
+        })
+        return true
+      } catch {
+        return false
+      }
+    },
+  }
+}

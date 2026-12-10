@@ -1,13 +1,13 @@
 /**
  * The run sink on GitHub: each item a check run on its commit. An item shown for the first time is
  * created, in progress or already completed; shown again with its handle, the check run is rewritten
- * or completed. Its text carries the run's live state as JSON, which a page reads without a token.
+ * or completed. A sink only: nothing reads a check run back, for a decision or for a page.
  *
  * @module host/github/check-runs
  */
 
 import type { Capability } from '@hyperfrontend/forge'
-import type { LiveItem, LiveSink } from '../../pipeline/checks'
+import type { RunSink, SinkItem } from '@hyperfrontend/forge/runs'
 import type { FetchLike, GitHubEnvironment } from './api'
 import { absent, present } from '@hyperfrontend/forge'
 import { createDate } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
@@ -17,7 +17,7 @@ import { createUint8Array } from '@hyperfrontend/immutable-api-utils/built-in-co
 import { pause } from '../../pipeline/siblings'
 import { answeredError, apiUrlOf, asForgeError, githubHeaders } from './api'
 
-/** The most UTF-8 bytes a check run's summary or text may hold. */
+/** The most UTF-8 bytes a check run's summary may hold. */
 export const CHECK_TEXT_LIMIT = 65535
 
 /** How many times a request that may be sent twice is sent before it is given up. */
@@ -29,8 +29,6 @@ interface CheckOutput {
   readonly title: string
   /** The Markdown under it. */
   readonly summary: string
-  /** The live state, as JSON. */
-  readonly text?: string
 }
 
 /** The id a created check run answers with. */
@@ -71,11 +69,10 @@ export function externalIdOf(env: GitHubEnvironment): string | null {
  * What a check run shows for an item.
  *
  * @param item - The item shown
- * @returns The title, the summary clipped to the limit, and the text when the item has one
+ * @returns The title and the summary clipped to the limit
  */
-function outputOf(item: LiveItem): CheckOutput {
-  const shown = { title: item.title, summary: clip(item.body) }
-  return item.text === undefined ? shown : { ...shown, text: item.text }
+function outputOf(item: SinkItem): CheckOutput {
+  return { title: item.title, summary: clip(item.body) }
 }
 
 /**
@@ -90,7 +87,7 @@ export function githubCheckRuns(
   env: GitHubEnvironment,
   request: FetchLike,
   wait: (ms: number) => Promise<void> = pause
-): Capability<LiveSink> {
+): Capability<RunSink> {
   const { GITHUB_TOKEN: token, GITHUB_REPOSITORY: repository } = env
   if (token === undefined || repository === undefined) return absent('no GitHub token or repository')
   const base = `${apiUrlOf(env)}/repos/${repository}/check-runs`
@@ -119,7 +116,6 @@ export function githubCheckRuns(
     }
   }
   return present({
-    textLimit: CHECK_TEXT_LIMIT,
     show: async (item) => {
       const now = createDate().toISOString()
       if (item.handle !== undefined) {

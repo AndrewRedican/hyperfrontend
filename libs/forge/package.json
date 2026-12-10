@@ -1,18 +1,21 @@
 {
   "name": "@hyperfrontend/forge",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Host your own Git repositories, control who has access, and mirror them to GitHub or any other host.",
   "license": "MIT",
   "type": "module",
   "dependencies": {
-    "@hyperfrontend/immutable-api-utils": "1.0.6"
+    "@hyperfrontend/immutable-api-utils": "1.0.6",
+    "@hyperfrontend/server": "0.7.0"
   },
   "exports": {
     ".": "./src/index.js",
     "./address": "./src/address/index.js",
+    "./forge": "./src/forge/index.js",
     "./hosts": "./src/hosts/index.js",
     "./runs": "./src/runs/index.js",
     "./runs/client": "./src/runs/client/index.js",
+    "./service": "./src/service/index.js",
     "./package.json": "./package.json"
   },
   "sideEffects": false,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@hyperfrontend/testing'
-import { asCount, asDirectory } from './environment'
+import { SETTINGS } from './__test-utils__/run'
+import { asCount, asDirectory, environmentShape } from './environment'
 
 describe('asCount', () => {
   it.each([
@@ -24,5 +25,17 @@ describe('asDirectory', () => {
     ['./data', undefined],
   ])('reads %j', (raw, expected) => {
     expect(asDirectory().read(raw)).toBe(expected)
+  })
+})
+
+describe('RUN_STATE_ALLOWED_ORIGINS', () => {
+  it('reads the site and a pattern of its previews', () => {
+    expect(
+      environmentShape(SETTINGS).site.RUN_STATE_ALLOWED_ORIGINS.reader.read('https://site.example,https://site-*-team.host.example')
+    ).toEqual(['https://site.example', 'https://site-*-team.host.example'])
+  })
+
+  it('refuses a pattern whose "*" is outside the first label', () => {
+    expect(environmentShape(SETTINGS).site.RUN_STATE_ALLOWED_ORIGINS.reader.read('https://site.*.example')).toBeUndefined()
   })
 })

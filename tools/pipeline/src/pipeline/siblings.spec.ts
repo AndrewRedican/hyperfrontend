@@ -131,6 +131,149 @@ describe('siblingGate', () => {
   })
 })
 
+describe('siblingGate beside the run state', () => {
+  const limits = { timeoutMs: 100, intervalMs: 1, sleep: async () => undefined, now: () => 0 }
+  const succeeded = (): (() => Promise<readonly JobStatus[]>) => polling([[{ ...RUNNING, state: 'ended', outcome: 'success' }]]).fetchJobs
+
+  /**
+   * The line a gate reports, and what it answers.
+   *
+   * @param options - What the gate is built with, less the leg, the limits and the report
+   * @returns The lines reported and the answer
+   */
+  async function decided(options: Omit<Parameters<typeof siblingGate>[0], 'name' | 'timeoutMs' | 'intervalMs'>): Promise<object> {
+    const lines: string[] = []
+    const closed = await siblingGate({ ...limits, name: 'windows', report: (line) => lines.push(line), ...options })()
+    return { closed, lines }
+  }
+
+  it('opens on the host alone and logs the run state beside it', async () => {
+    expect(await decided({ fetchJobs: succeeded(), askService: async () => 'failure' })).toEqual({
+      closed: null,
+      lines: ['the publishes wait on windows: the CI host says success, the run state says failure'],
+    })
+  })
+
+  it('logs a run state that cannot be asked', async () => {
+    expect(await decided({ fetchJobs: succeeded(), askService: null })).toEqual({
+      closed: null,
+      lines: ['the publishes wait on windows: the CI host says success, the run state says nothing: it cannot be asked'],
+    })
+  })
+
+  it('logs a run state that holds no end yet', async () => {
+    expect(await decided({ fetchJobs: succeeded(), askService: async () => null })).toEqual({
+      closed: null,
+      lines: ['the publishes wait on windows: the CI host says success, the run state says nothing yet'],
+    })
+  })
+
+  it('logs a run state that failed to answer, asked once', async () => {
+    let asked = 0
+    const askService = async (): Promise<string | null> => {
+      asked += 1
+      throw createError('the run-state service did not answer')
+    }
+    expect({ ...(await decided({ fetchJobs: succeeded(), askService })), asked }).toEqual({
+      closed: null,
+      lines: ['the publishes wait on windows: the CI host says success, the run state says nothing: the run-state service did not answer'],
+      asked: 1,
+    })
+  })
+
+  it('logs nothing from the host when it cannot be asked, and stays closed', async () => {
+    expect(await decided({ fetchJobs: null, askService: async () => 'success' })).toEqual({
+      closed: 'sibling-environment: the CI host cannot be asked about windows',
+      lines: ['the publishes wait on windows: the CI host says nothing, the run state says success'],
+    })
+  })
+
+  it('opens when both decide and both say success', async () => {
+    expect(
+      await siblingGate({
+        ...limits,
+        name: 'windows',
+        fetchJobs: succeeded(),
+        askService: async () => 'success',
+        decides: 'host-and-service',
+      })()
+    ).toBeNull()
+  })
+
+  it('polls the run state on the system clock and a timer by default', async () => {
+    const gate = siblingGate({
+      name: 'windows',
+      timeoutMs: 100,
+      intervalMs: 1,
+      fetchJobs: succeeded(),
+      askService: async () => 'success',
+      decides: 'host-and-service',
+    })
+    expect(await gate()).toBeNull()
+  })
+
+  it('closes when both decide and the run state says another outcome', async () => {
+    expect(
+      await siblingGate({
+        ...limits,
+        name: 'windows',
+        fetchJobs: succeeded(),
+        askService: async () => 'failure',
+        decides: 'host-and-service',
+      })()
+    ).toBe('sibling-environment: the run state says windows ended failure')
+  })
+
+  it("closes on the host's word first when both decide", async () => {
+    const failed = polling([[{ ...RUNNING, state: 'ended', outcome: 'failure' }]]).fetchJobs
+    expect(
+      await siblingGate({ ...limits, name: 'windows', fetchJobs: failed, askService: async () => 'success', decides: 'host-and-service' })()
+    ).toBe('sibling-environment: windows concluded failure')
+  })
+
+  it('closes when both decide and the run state cannot be asked', async () => {
+    expect(await siblingGate({ ...limits, name: 'windows', fetchJobs: succeeded(), askService: null, decides: 'host-and-service' })()).toBe(
+      'sibling-environment: the run state cannot be asked about windows'
+    )
+  })
+
+  it('polls the run state until it holds the end when both decide', async () => {
+    const answers: (string | null | Error)[] = [null, createError('502'), 'success']
+    const askService = async (): Promise<string | null> => {
+      const answer = answers.shift() ?? null
+      if (answer instanceof Error) throw answer
+      return answer
+    }
+    expect(await siblingGate({ ...limits, name: 'windows', fetchJobs: succeeded(), askService, decides: 'host-and-service' })()).toBeNull()
+  })
+
+  it('closes at the deadline when the run state never holds the end', async () => {
+    let clock = 0
+    const gate = siblingGate({
+      ...limits,
+      now: () => (clock += 60),
+      name: 'windows',
+      fetchJobs: succeeded(),
+      askService: async () => null,
+      decides: 'host-and-service',
+    })
+    expect(await gate()).toBe('sibling-environment: the run state holds no end of windows')
+  })
+
+  it('closes at the deadline when the run state keeps failing, naming the last failure', async () => {
+    let clock = 0
+    const gate = siblingGate({
+      ...limits,
+      now: () => (clock += 60),
+      name: 'windows',
+      fetchJobs: succeeded(),
+      askService: () => Promise.reject('offline'),
+      decides: 'host-and-service',
+    })
+    expect(await gate()).toBe('sibling-environment: asking the run state about windows failed: offline')
+  })
+})
+
 describe('pause', () => {
   it('resolves after the time', async () => {
     await expect(pause(1)).resolves.toBeUndefined()

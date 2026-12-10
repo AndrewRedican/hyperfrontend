@@ -6,13 +6,13 @@
  * @module pipeline/planned-base
  */
 
-import type { Capability } from '@hyperfrontend/forge'
 import { execFileSync } from 'node:child_process'
+import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 
 /** How many first parents the walk asks about before it gives up and plans everything. */
 export const PLANNED_BASE_DEPTH = 50
 
-/** How the walk reads the history and the check runs. */
+/** How the walk reads the history and the planned commits. */
 export interface PlannedBaseOptions {
   /** The first-parent ancestors of the head, newest first, the head left out, at most `depth` of them. */
   readonly listFirstParents: (depth: number) => readonly string[]
@@ -26,8 +26,8 @@ export interface PlannedBaseOptions {
 export interface ResolveOptions {
   /** The workspace root, absolute. */
   readonly root: string
-  /** Whether a commit's main run published its plan, or why that cannot be asked. */
-  readonly planned: Capability<(sha: string) => Promise<boolean>>
+  /** Of the given commits, those a main run published a plan for: one question for the whole walk. */
+  readonly planned: (commits: readonly string[]) => Promise<readonly string[]>
   /** Receives one line saying which base was taken, or why everything is planned. */
   readonly report: (line: string) => void
   /** Receives the line saying the planned base could not be read, which a CI host lists apart. */
@@ -37,7 +37,7 @@ export interface ResolveOptions {
 /**
  * The newest first-parent ancestor of the head that was planned.
  *
- * @param options - The history, the check-run lookup and the bound
+ * @param options - The history, the lookup of planned commits and the bound
  * @returns The ancestor's sha, or null when none within the bound was planned
  */
 export async function plannedBase(options: PlannedBaseOptions): Promise<string | null> {
@@ -74,15 +74,12 @@ export function firstParents(root: string, depth: number): string[] {
  * @returns The ancestor's sha, or null when none is found within the bound or the planned commits cannot be read
  */
 export async function resolvePlannedBase(options: ResolveOptions): Promise<string | null> {
-  const { value: isPlanned, reason } = options.planned
-  if (isPlanned === null) {
-    options.report(`${reason} to find the planned base with: planning everything`)
-    return null
-  }
+  const parents = firstParents(options.root, PLANNED_BASE_DEPTH)
   try {
+    const planned = createSet(await options.planned(parents))
     const found = await plannedBase({
-      listFirstParents: (depth) => firstParents(options.root, depth),
-      isPlanned,
+      listFirstParents: () => parents,
+      isPlanned: async (sha) => planned.has(sha),
       depth: PLANNED_BASE_DEPTH,
     })
     options.report(

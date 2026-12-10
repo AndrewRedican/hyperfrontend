@@ -241,7 +241,7 @@ export const ProjectView = memo(function ProjectView({ execution, selected, onSe
             onToggle={() => toggle(group.project)}
             selected={selected}
             onSelect={onSelect}
-            estimate={execution.source === 'live' ? estimate : null}
+            estimate={execution.source === 'record' ? null : estimate}
             now={still ? estimate.asOf : now}
           />
         ))}

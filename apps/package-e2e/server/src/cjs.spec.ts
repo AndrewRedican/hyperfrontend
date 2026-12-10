@@ -126,6 +126,7 @@ describe('@hyperfrontend/server CJS', () => {
       { kind: 'require' }
     )
     expect(names).toEqual([
+      'asCorsOrigin',
       'asDuration',
       'asList',
       'asOrigin',

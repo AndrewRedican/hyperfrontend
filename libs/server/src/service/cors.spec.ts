@@ -20,6 +20,8 @@ interface Seen {
 
 const SITE = 'https://site.example'
 const OTHER = 'https://other.example'
+const PREVIEWS = 'https://site-*-team.host.example'
+const PREVIEW = 'https://site-4f2a9c1de-team.host.example'
 
 /**
  * Builds a request the way the listener does: frozen, with lower-cased headers in an object without a prototype.
@@ -102,6 +104,7 @@ const thrownBy = (run: () => unknown): unknown => {
 const refusal = (...lines: string[]): Error => new TypeError(['Invalid cors options:', ...lines.map((line) => `  - ${line}`)].join('\n'))
 
 const ORIGIN_LINE = 'must be a serialised origin such as "https://site.example".'
+const PATTERN_LINE = 'must hold its one "*" inside the first label of an http or https host, such as "https://*.site.example".'
 const METHOD_LINE = 'must be one of GET, HEAD, POST, PUT, PATCH, DELETE, QUERY, OPTIONS.'
 
 describe('cors construction', () => {
@@ -165,7 +168,6 @@ describe('cors construction', () => {
     ['a default port', `${SITE}:443`],
     ['credentials', 'https://user@site.example'],
     ['no scheme', 'site.example'],
-    ['a wildcard', '*'],
     ['the word null', 'null'],
     ['a scheme without an origin', 'file:///srv/site'],
     ['a blob address', `blob:${SITE}/0d6f`],
@@ -173,6 +175,21 @@ describe('cors construction', () => {
     ['nothing in its place', undefined],
   ])('refuses an origin with %s', (_label, origin) => {
     expect(thrownBy(() => cors({ origins: [origin as string] }))).toEqual(refusal(`"origins[0]" ${ORIGIN_LINE}`))
+  })
+
+  it.each([
+    ['a bare "*"', '*'],
+    ['two of them', 'https://*-*.site.example'],
+    ['one outside the first label', 'https://site.*.example'],
+    ['one in the scheme', 'http*://site.example'],
+    ['one in the port', 'https://site.example:*'],
+    ['a trailing slash', 'https://*.site.example/'],
+  ])('refuses a pattern with %s', (_label, origin) => {
+    expect(thrownBy(() => cors({ origins: [SITE, origin] }))).toEqual(refusal(`"origins[1]" ${PATTERN_LINE}`))
+  })
+
+  it.each([[PREVIEWS], ['https://*.site.example'], ['http://*.site.example:8080']])('accepts the pattern %j', (origin) => {
+    expect(thrownBy(() => cors({ origins: [origin] }))).toBeUndefined()
   })
 
   it('refuses a hole in the origins', () => {
@@ -347,6 +364,20 @@ describe('cors preflight', () => {
     expect((await seen(cors({ origins: [SITE, OTHER] }), preflightFrom(origin))).response.status).toBe(403)
   })
 
+  it('answers a preflight from an origin a pattern matches with that origin, never the pattern', async () => {
+    const { response } = await seen(cors({ origins: [SITE, PREVIEWS] }), preflightFrom(PREVIEW))
+    expect({ status: response.status, origin: response.headers['Access-Control-Allow-Origin'] }).toEqual({ status: 204, origin: PREVIEW })
+  })
+
+  it.each([
+    ['more after the suffix', `${PREVIEW}.attacker.example`],
+    ['a dot in place of the "*"', 'https://site-a.b-team.host.example'],
+    ['nothing in place of the "*"', 'https://site--team.host.example'],
+    ['the pattern itself', PREVIEWS],
+  ])('refuses a preflight from an origin with %s', async (_label, origin) => {
+    expect((await seen(cors({ origins: [SITE, PREVIEWS] }), preflightFrom(origin))).response.status).toBe(403)
+  })
+
   it('treats an OPTIONS request without Access-Control-Request-Method as any other request', async () => {
     const { response, delegated } = await seen(cors({ origins: [SITE] }), requestFor('OPTIONS', { origin: SITE }))
     expect({ status: response.status, delegated }).toEqual({ status: 200, delegated: [[]] })
@@ -380,6 +411,19 @@ describe('cors on other requests', () => {
       ['Access-Control-Allow-Origin', SITE],
       ['Vary', 'Origin'],
     ])
+  })
+
+  it('grants an origin a pattern matches with that origin, and varies on the origin', async () => {
+    const { headers } = await seen(cors({ origins: [PREVIEWS] }), requestFor('GET', { origin: PREVIEW }))
+    expect(headers).toEqual([
+      ['Access-Control-Allow-Origin', PREVIEW],
+      ['Vary', 'Origin'],
+    ])
+  })
+
+  it('gives an origin that differs from a pattern after its suffix nothing but the Vary header', async () => {
+    const { headers } = await seen(cors({ origins: [PREVIEWS] }), requestFor('GET', { origin: `${PREVIEW}.attacker.example` }))
+    expect(headers).toEqual([['Vary', 'Origin']])
   })
 
   it('gives an unlisted origin nothing but the Vary header', async () => {

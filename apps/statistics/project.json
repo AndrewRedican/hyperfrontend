@@ -48,8 +48,36 @@
     "dev": {
       "command": "node --import ./libs/workspace/src/hooks/index.ts \"{projectRoot}/src/main.ts\""
     },
-    "typecheck": {},
-    "test": {},
+    "typecheck": {
+      "inputs": [
+        "code",
+        "^production",
+        {
+          "projects": "lib-workspace",
+          "input": "typecheckExecutor"
+        },
+        {
+          "projects": "lib-workspace",
+          "input": "engine"
+        },
+        "{workspaceRoot}/.railway/railway.ts"
+      ]
+    },
+    "test": {
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "projects": "lib-workspace",
+          "input": "testExecutor"
+        },
+        {
+          "projects": "lib-workspace",
+          "input": "engine"
+        },
+        "{workspaceRoot}/.railway/railway.ts"
+      ]
+    },
     "e2e": {
       "executor": "@hyperfrontend/workspace:test",
       "inputs": [

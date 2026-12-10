@@ -134,6 +134,7 @@ describe('@hyperfrontend/server ESM', () => {
         .sort()
     })
     expect(names).toEqual([
+      'asCorsOrigin',
       'asDuration',
       'asList',
       'asOrigin',

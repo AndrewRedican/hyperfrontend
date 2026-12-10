@@ -15,7 +15,7 @@ import { dirname } from 'node:path'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { defineRule } from '@hyperfrontend/linter'
 import { scopeAnalysisOf } from '@hyperfrontend/linter/helpers'
-import { checkedProject, isNodeProject, workspaceRootOf } from '@hyperfrontend/workspace/lint'
+import { checkedProject, isNodeProject, readProjectFile, workspaceRootOf } from '@hyperfrontend/workspace/lint'
 import { createNamer } from './shared/cross-platform/edits.ts'
 import { createTracer } from './shared/cross-platform/origin.ts'
 import {
@@ -84,6 +84,26 @@ const SHIMS = [
   'rollup',
 ]
 
+/** The part of a project's `metadata.compatibility` that says where it runs. */
+interface DeclaredCompatibility {
+  /** The level of each runtime: `full`, `partial` or `none`. */
+  readonly environments?: Readonly<Record<string, unknown>>
+}
+
+/**
+ * Whether a project declares that some of its code runs in a browser or a web worker, where
+ * `node:path` cannot be imported, so a file of it is on Node only when it imports `node:` itself.
+ *
+ * @param root - The absolute directory of the project
+ * @returns Whether `metadata.compatibility.environments` gives `browser` or `webWorker` a level other than `none`
+ */
+function runsOutsideNode(root: string): boolean {
+  const compatibility = readProjectFile(root)?.metadata?.['compatibility'] as DeclaredCompatibility | undefined
+  const environments = compatibility?.environments
+  if (environments === undefined) return false
+  return [environments['browser'], environments['webWorker']].some((level) => level !== undefined && level !== 'none')
+}
+
 export default defineRule<CrossPlatformOptions | undefined, Node>({
   id: 'workspace/cross-platform',
   language: 'code',
@@ -94,6 +114,9 @@ export default defineRule<CrossPlatformOptions | undefined, Node>({
     if (project === null) return {}
     const program = context.tree
     const analysis = scopeAnalysisOf(context)
+    const nodeImports = (program.body as readonly Node[]).some(
+      (statement) => statement.kind === 'ImportDeclaration' && ((statement.source as Node).value as string).startsWith('node:')
+    )
     const scan: Scan = {
       text: context.file.text,
       tracer: createTracer({
@@ -103,10 +126,8 @@ export default defineRule<CrossPlatformOptions | undefined, Node>({
         helpers: options.helpers ?? HELPERS,
       }),
       namer: createNamer(program, analysis),
-      node: isNodeProject(project),
-      nodeImports: (program.body as readonly Node[]).some(
-        (statement) => statement.kind === 'ImportDeclaration' && ((statement.source as Node).value as string).startsWith('node:')
-      ),
+      node: isNodeProject(project) && (nodeImports || !runsOutsideNode(project)),
+      nodeImports,
       shims: createSet(options.shimCommands ?? SHIMS),
       typescript: /\.[cm]?tsx?$/.test(context.file.path),
       report: (node, message, fix, suggestions) =>
