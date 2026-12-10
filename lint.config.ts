@@ -207,6 +207,8 @@ export default [
             'src/clean-output.ts',
             // why: it finds the worker script beside the running module and the loader that starts it; what a worker emits is the worker's own code, which the input reads
             'src/bundle/worker-locator.ts',
+            // why: it registers the loader a worker started from source reads its own TypeScript with, on the worker's main thread alone; a built package starts its compiled workers without it
+            'src/bundle/source-loader.cjs',
             // why: the monitor reads the memory of the process and logs it, and recover yields one tick and collects garbage between phases; neither reads or writes a file of a build
             'src/memory/**',
           ],
