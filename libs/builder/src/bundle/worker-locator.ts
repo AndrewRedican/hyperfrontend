@@ -2,11 +2,12 @@ import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const SWC_NODE_REGISTER = '@swc-node/register'
+/** The preload beside this module that registers the `@swc-node/register` loader on a worker's main thread alone. */
+const SOURCE_LOADER = 'source-loader.cjs'
 
 /**
  * Resolved worker invocation: an absolute script path plus any extra Node args
- * prepended to the spawned child's argv (the `@swc-node/register` loader when the
+ * prepended to the spawned child's argv (the preload of the `@swc-node/register` loader when the
  * worker is reached as TypeScript source rather than a compiled artifact).
  */
 export interface WorkerInvocation {
@@ -20,7 +21,8 @@ const probeDir = (dir: string, offset: readonly string[]): WorkerInvocation | un
   const compiled = join(dir, ...offset, 'index.cjs')
   if (existsSync(compiled)) return { path: compiled, execArgv: [] }
   const source = join(dir, ...offset, 'index.ts')
-  if (existsSync(source)) return { path: source, execArgv: ['--require', SWC_NODE_REGISTER] }
+  // why: a source worker is found only from the source tree, where the preload sits beside this module; the loader is not named here directly because a preload named on the command line also runs in every worker thread of the process
+  if (existsSync(source)) return { path: source, execArgv: ['--require', join(currentModuleDir(), SOURCE_LOADER)] }
   return undefined
 }
 
@@ -51,7 +53,7 @@ export const currentModuleDir = (): string => {
  * Locate a builder worker entry by ascending from a start directory toward the
  * filesystem root, returning the first ancestor at which the worker exists at the
  * given in-package offset. The compiled `index.cjs` is preferred; an `index.ts`
- * sibling (source-mode bootstrap) resolves with the swc loader attached.
+ * sibling (source-mode bootstrap) resolves with the preload of the swc loader attached.
  *
  * The worker ships inside the builder's own package, so resolving relative to the
  * running module finds it wherever the package lives: built dist, an installed

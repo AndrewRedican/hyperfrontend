@@ -47,7 +47,11 @@ export default [
             '@rollup/rollup-win32-x64-gnu',
             '@rollup/rollup-win32-x64-msvc',
           ],
-          ignoredFiles: ['{projectRoot}/lint.config.ts'],
+          ignoredFiles: [
+            '{projectRoot}/lint.config.ts',
+            // why: the preload requires the SWC loader only for a worker started from the builder's own TypeScript source; the published package ships compiled workers and never loads it
+            '{projectRoot}/src/bundle/source-loader.cjs',
+          ],
         },
       ],
     },
