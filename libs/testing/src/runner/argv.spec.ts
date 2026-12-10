@@ -9,6 +9,7 @@ import {
   buildRunPlan,
   moduleUrl,
   selectSpecFiles,
+  serialiseFileTimeout,
   serialiseMockLifecycle,
   serialiseModuleMap,
   serialiseSetupFiles,
@@ -264,6 +265,27 @@ describe('serialiseMockLifecycle', () => {
 
   it('lists every enabled step in a fixed order', () => {
     assert.equal(serialiseMockLifecycle({ ...SINGLE, restoreMocks: true, resetMocks: true, clearMocks: true }), 'clear,reset,restore')
+  })
+})
+
+describe('serialiseFileTimeout', () => {
+  it('returns undefined when no limit is declared', () => {
+    assert.equal(serialiseFileTimeout(SINGLE), undefined)
+  })
+
+  it('renders a declared limit in milliseconds', () => {
+    assert.equal(serialiseFileTimeout({ ...SINGLE, fileTimeout: 180_000 }), '180000')
+  })
+
+  it('refuses a limit of zero', () => {
+    assert.throws(
+      () => serialiseFileTimeout({ ...SINGLE, fileTimeout: 0 }),
+      /^Error: fileTimeout must be a positive whole number of milliseconds, received 0$/
+    )
+  })
+
+  it('refuses a limit that is not a whole number', () => {
+    assert.throws(() => serialiseFileTimeout({ ...SINGLE, fileTimeout: 1.5 }), /received 1\.5$/)
   })
 })
 

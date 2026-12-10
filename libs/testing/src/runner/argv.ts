@@ -153,6 +153,27 @@ export function serialiseMockLifecycle(config: TestConfig): string | undefined {
 }
 
 /**
+ * Renders the limit on a spec file's process for the preload, which reads it from the
+ * environment because it runs in a child process.
+ *
+ * @param config - The project's configuration.
+ * @returns The limit in milliseconds, or undefined when the project declares none.
+ * @throws {Error} When the declared limit is not a positive whole number.
+ * @example Rendering the value of `HF_TEST_FILE_TIMEOUT_MS`
+ * ```ts
+ * serialiseFileTimeout({ ...config, fileTimeout: 180_000 }) // => '180000'
+ * serialiseFileTimeout(config) // => undefined when no limit is declared, and the variable is then left unset
+ * ```
+ */
+export function serialiseFileTimeout(config: TestConfig): string | undefined {
+  if (config.fileTimeout === undefined) return undefined
+  if (!Number.isSafeInteger(config.fileTimeout) || config.fileTimeout <= 0) {
+    throw new Error(`fileTimeout must be a positive whole number of milliseconds, received ${String(config.fileTimeout)}`)
+  }
+  return String(config.fileTimeout)
+}
+
+/**
  * Renders a project's `moduleNameMapper` for the resolution hooks, which read it from the
  * environment because they run in a child process.
  *

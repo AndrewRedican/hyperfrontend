@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { findUnmeasuredFiles } from '../coverage/completeness'
 import { findThresholdShortfalls, renderCoverageTable } from '../coverage/gate'
 import { mergeLcov, renderLcov } from '../coverage/lcov'
-import { buildRunPlan, serialiseMockLifecycle, serialiseModuleMap, serialiseSetupFiles } from './argv'
+import { buildRunPlan, serialiseFileTimeout, serialiseMockLifecycle, serialiseModuleMap, serialiseSetupFiles } from './argv'
 import { withDefaults } from './config'
 import { normalizePath, workspaceRelativePath } from './portable-paths'
 
@@ -42,6 +42,7 @@ export type RunOutcome = {
  * @param config - The project's configuration.
  * @param context - Where the run happens and where coverage is written.
  * @returns Whether the run passed, with the reasons it did not.
+ * @throws {Error} When the configuration declares a `fileTimeout` that is not a positive whole number.
  * @example Running a project and reporting its verdict
  * ```ts
  * const outcome = runProjectTests(config, {
@@ -58,6 +59,8 @@ export type RunOutcome = {
  */
 export function runProjectTests(config: TestConfig, context: RunContext): RunOutcome {
   const resolved = withDefaults(config)
+  // why: a limit that cannot be honoured stops the run before it removes or starts anything.
+  const fileTimeout = serialiseFileTimeout(resolved)
   const failures: string[] = []
 
   // why: the directory is this run's coverage output, so it has to hold what this run produced and nothing a previous tool left behind.
@@ -71,6 +74,7 @@ export function runProjectTests(config: TestConfig, context: RunContext): RunOut
     HF_TEST_WORKSPACE_ROOT: context.workspaceRoot,
     ...(moduleMap ? { HF_TEST_MODULE_MAP: moduleMap } : {}),
     ...(mockLifecycle ? { HF_TEST_MOCK_LIFECYCLE: mockLifecycle } : {}),
+    ...(fileTimeout ? { HF_TEST_FILE_TIMEOUT_MS: fileTimeout } : {}),
   }
   // why: Node marks its own test children with this, and a child that inherits it refuses to run any files at all.
   delete shared['NODE_TEST_CONTEXT']

@@ -48,6 +48,8 @@ export type TestConfig = {
   moduleNameMapper?: Record<string, string>
   /** Per-test timeout in milliseconds. */
   testTimeout?: number
+  /** Longest a spec file's process may live, in milliseconds, before it is ended and what held it is reported. Absent, a file is never bounded. */
+  fileTimeout?: number
   /** Clears every mock's recorded calls before each test, like Jest's `clearMocks`. */
   clearMocks?: boolean
   /** Clears calls and drops implementations on every mock before each test, like Jest's `resetMocks`. */
