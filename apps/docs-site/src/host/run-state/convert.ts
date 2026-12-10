@@ -25,6 +25,7 @@ import type {
 import { ENVIRONMENTS, branchOf, conclusionOf, spanOf } from '@/lib/ci/execution'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { max } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
+import { values } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 
 /** The event words the page lists a run under, by what started it. */
 const EVENTS: Readonly<Record<RunTrigger, string>> = {
@@ -105,7 +106,6 @@ function attemptOf(attempt: StateAttempt, newest: boolean, run: StateRun): Attem
     conclusion: attempt.outcome,
     startedAt: attempt.startedAt,
     endedAt: attempt.endedAt,
-    record: null,
     executed: attempt.executed.filter(isEnvironment),
     actor: attempt.actor,
     progress: newest && status !== 'completed' && total !== null ? { ended: run.tasksEnded, total } : null,
@@ -148,19 +148,49 @@ export function summaryOfState(run: StateRun): RunSummary {
     branch: header.ref === null ? null : branchOf(header.ref),
     title: header.change?.title ?? header.title,
     url: header.url ?? '',
-    listed: null,
     attempt: run.ref.attempt,
     attempts: listed,
     status: statusOf(run.status),
     outcome: run.outcome,
     conclusion: run.outcome,
-    recorded: false,
-    stateHost: run.ref.host,
     plan,
     startedAt,
     endedAt: run.endedAt,
     at: startedAt ?? run.runReceivedAt,
   }
+}
+
+/**
+ * A run the list does not reach, from one of its attempts read by itself: the run as the browser lists one, with that attempt as the only one known.
+ *
+ * @param state - The attempt as the service answers it
+ * @returns The run, its newest attempt being the one read
+ */
+export function summaryOfAttempt(state: AttemptState): RunSummary {
+  // why: the service's own list gives an attempt that changes no more the time of its last change as its end
+  const endedAt = state.status === 'ended' || state.status === 'abandoned' ? state.updatedAt : null
+  return summaryOfState({
+    ref: state.ref,
+    header: state.header,
+    kind: state.kind,
+    status: state.status,
+    outcome: state.outcome,
+    planned: state.planned,
+    tasksEnded: values(state.tasks).reduce((count, tasks) => count + tasks.filter((task) => task.state === 'ended').length, 0),
+    endedAt,
+    runReceivedAt: state.runReceivedAt,
+    attempts: [
+      {
+        attempt: state.ref.attempt,
+        status: state.status,
+        outcome: state.outcome,
+        startedAt: state.header.startedAt,
+        endedAt,
+        actor: state.header.actor,
+        executed: state.legs.filter((leg) => leg.carriedFrom === null).map((leg) => leg.leg),
+      },
+    ],
+  })
 }
 
 /**
@@ -191,7 +221,7 @@ function endedOutcome(task: EndedTaskState): TaskState {
  * @param ended - The ended tasks of the leg, by id
  * @param laneDone - Whether the leg's job is over
  * @param laneStarted - Whether the leg's job has begun
- * @returns Unknown once the job is over, queued before it begins, ready while it runs or may, else blocked
+ * @returns Once the job is over, unended for a task that started and unknown for one that never did; before that, queued until the job begins, ready while the task runs or may, else blocked
  */
 function pendingState(
   task: StateTask | undefined,
@@ -200,7 +230,7 @@ function pendingState(
   laneDone: boolean,
   laneStarted: boolean
 ): TaskState {
-  if (laneDone) return 'unknown'
+  if (laneDone) return task === undefined ? 'unknown' : 'unended'
   if (task !== undefined) return 'ready'
   if (!laneStarted) return 'queued'
   return needs.every((need) => ended.get(need) === 'success') ? 'ready' : 'blocked'
@@ -234,13 +264,13 @@ function laneOf(environment: Environment, leg: LegState | undefined, settled: bo
  * The execution the service holds for one attempt: the plan's chains with each task's report, each leg's job and each phase.
  *
  * @param state - The attempt as the service answers it
- * @param plan - Its plan, or null before it was written
+ * @param plan - Its plan, or null before it was written or when it could not be read; the legs are then the ones the attempt itself names
  * @param readAt - When the attempt was read
- * @returns The execution
+ * @returns The execution, carrying when the page read it and when the run last reported
  */
 export function fromState(state: AttemptState, plan: RunPlan | null, readAt: number): Execution {
   const settled = state.status === 'ended' || state.status === 'abandoned'
-  const environments = (plan?.legs ?? []).filter(isEnvironment)
+  const environments = (plan?.legs ?? state.planned?.legs ?? []).filter(isEnvironment)
   const legs = createMap(state.legs.map((leg) => [leg.leg, leg] as const))
   const lanes = ENVIRONMENTS.filter((environment) => environments.includes(environment)).map((environment) =>
     laneOf(environment, legs.get(environment), settled)
@@ -305,7 +335,6 @@ export function fromState(state: AttemptState, plan: RunPlan | null, readAt: num
   const ends = [...own.map((lane) => lane.endedAt), ...stages.map((stage) => stage.endedAt)]
   const status = statusOf(state.status)
   return {
-    source: 'state',
     run: {
       id: Number(state.ref.run),
       number: state.header.sequence ?? 0,
@@ -319,6 +348,7 @@ export function fromState(state: AttemptState, plan: RunPlan | null, readAt: num
     status,
     outcome: state.outcome,
     conclusion: state.outcome,
+    abandoned: state.status === 'abandoned',
     plan:
       plan === null
         ? null
@@ -329,18 +359,18 @@ export function fromState(state: AttemptState, plan: RunPlan | null, readAt: num
             head: plan.head,
             environments,
             skipped: plan.skipped.length,
-            truncated: false,
           },
     chains,
     lanes,
     stages,
     clock: { start: state.header.startedAt, end: status === 'completed' ? (spanOf([], ends).end ?? state.updatedAt) : readAt },
     readAt,
+    updatedAt: state.updatedAt,
   }
 }
 
 /**
- * An ended attempt the service holds, in the shape of a record of the records branch: what the estimates read the durations of tasks from.
+ * An ended attempt the service holds, in the shape of a run's record: what the estimates read the durations of tasks from.
  *
  * @param state - The attempt
  * @param plan - Its plan

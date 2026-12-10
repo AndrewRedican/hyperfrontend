@@ -1,6 +1,5 @@
 import type { Execution, ExecutionTask } from './execution'
 import type { Environment, RunRecord, Weight } from './model'
-import type { RunSummary } from './run-browser'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { floor, max, min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { values } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
@@ -82,9 +81,9 @@ export interface TaskEstimate {
 
 /**
  * How far an estimate goes: `final` for a run that has ended, `estimated` for one under way, and
- * otherwise why there is none: no history read, a plan without its dependencies, or no plan at all.
+ * otherwise why there is none: no history read, or no plan at all.
  */
-export type EstimateBasis = 'final' | 'estimated' | 'no-history' | 'truncated' | 'no-plan'
+export type EstimateBasis = 'final' | 'estimated' | 'no-history' | 'no-plan'
 
 /** What is estimated of a run. */
 export interface RunEstimate {
@@ -110,24 +109,6 @@ export interface RunEstimate {
 
 /** How many recorded runs a history is drawn from. */
 export const HISTORY_RUNS = 5
-
-/**
- * The recorded runs a run's history is drawn from: the most recent ones that started before it.
- *
- * @param runs - Every run known
- * @param selected - The run to estimate
- * @returns The paths of the records of their newest attempts, newest first, at most {@link HISTORY_RUNS}
- */
-export function historyRunsFor(runs: readonly RunSummary[], selected: RunSummary): string[] {
-  return runs
-    .filter((run) => run.recorded && run.id !== selected.id && run.at < selected.at)
-    .sort((a, b) => b.at - a.at)
-    .flatMap((run) => {
-      const record = run.attempts[run.attempts.length - 1]?.record ?? null
-      return record === null ? [] : [record]
-    })
-    .slice(0, HISTORY_RUNS)
-}
 
 /**
  * The key of a task in an estimate and in a history.
@@ -361,7 +342,7 @@ const SCENARIOS = ['low', 'mid', 'high'] as const
  * What can be estimated of a run from recorded runs: each task's expected duration and, for a run
  * under way, when each remaining task starts and ends and when the last one does, by replaying
  * every environment's schedule under a low, a middle and a high scenario. Nothing is estimated
- * for a run that has ended, without a history, or from a plan that dropped its dependencies.
+ * for a run that has ended, or without a history.
  *
  * @param execution - The run, as it was last read
  * @param history - The history, or null when none was read
@@ -400,7 +381,6 @@ export function estimateRun(execution: Execution, history: DurationHistory | nul
     return none('final', end === null ? null : { low: end, mid: end, high: end })
   }
   if (execution.plan === null || execution.chains.length === 0) return none('no-plan')
-  if (execution.plan.truncated) return none('truncated')
   if (history === null || history.runs === 0) return none('no-history')
 
   const ends = createMap<Environment, number[]>()

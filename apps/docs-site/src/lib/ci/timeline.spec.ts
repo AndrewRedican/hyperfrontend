@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { T0, sampleRecord } from './__test-utils__/fixtures'
-import { fromRecord } from './execution'
+import { T0, fromRecord, sampleRecord } from './__test-utils__/fixtures'
 import {
   MIN_WINDOW_MS,
   barsAt,

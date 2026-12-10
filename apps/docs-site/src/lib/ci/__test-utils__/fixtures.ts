@@ -1,6 +1,7 @@
-import type { GitHubCheckRun, GitHubRun } from '@/host/github/model'
-import type { ChainState, CompactPlan, Environment, RunRecord, TaskResult } from '../model'
-import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
+import type { ChainStatus, Execution, ExecutionChain, ExecutionLane, ExecutionTask } from '../execution'
+import type { Environment, RunOutcome, RunRecord, TaskResult } from '../model'
+import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
+import { ENVIRONMENTS, branchOf, conclusionOf, spanOf } from '../execution'
 
 /** The epoch the fixtures count from. */
 export const T0 = 1_700_000_000_000
@@ -143,119 +144,107 @@ export function sampleRecord(): RunRecord {
 }
 
 /**
- * A run as GitHub lists it.
+ * The execution a record describes, as the fixtures' builder: every lane completed, each task with the result the record holds for
+ * it, and a task the record holds no result for left as never started.
  *
- * @param overrides - Fields to change
- * @returns The run, in progress on main unless overridden
+ * @param record - The run's record
+ * @returns The execution
  */
-export function githubRun(overrides: Partial<GitHubRun> = {}): GitHubRun {
-  return {
-    id: 2,
-    run_number: 11,
-    run_attempt: 1,
-    path: '.github/workflows/ci-main.yml',
-    head_sha: 'fedcba0987654321',
-    head_branch: 'main',
-    event: 'push',
-    status: 'in_progress',
-    conclusion: null,
-    html_url: 'https://example.test/runs/2',
-    created_at: '2023-11-14T22:13:20.000Z',
-    run_started_at: '2023-11-14T22:13:20.000Z',
-    updated_at: '2023-11-14T22:14:20.000Z',
-    display_title: 'feat: something',
-    check_suite_id: 99,
-    ...overrides,
-  }
-}
-
-/**
- * A check run of a suite.
- *
- * @param name - Its name
- * @param overrides - Fields to change
- * @returns The check run, in progress with no output unless overridden
- */
-export function checkRun(name: string, overrides: Partial<GitHubCheckRun> = {}): GitHubCheckRun {
-  return {
-    id: name.length,
-    name,
-    status: 'in_progress',
-    conclusion: null,
-    started_at: '2023-11-14T22:13:30.000Z',
-    completed_at: null,
-    html_url: `https://example.test/checks/${name}`,
-    output: { title: null, summary: null, text: null },
-    check_suite: { id: 99 },
-    ...overrides,
-  }
-}
-
-/**
- * The compact plan of the sample record, as the `pipeline plan` check run carries it.
- *
- * @param truncated - Whether the needs are dropped
- * @returns The plan the check run text carries
- */
-export function samplePlan(truncated = false): CompactPlan {
-  const record = sampleRecord()
-  return {
-    schema: 1,
-    base: 'base',
-    head: 'head',
-    mode: 'affected',
-    main: true,
-    environments: ['linux', 'windows'],
-    chains: record.plan.chains.map((chain) => ({
-      project: chain.project,
-      environment: chain.environment,
-      order: chain.order,
-      tasks: chain.tasks.map((task) => ({ id: task.id, target: task.target, weight: task.weight, needs: truncated ? [] : task.needs })),
-    })),
-    skipped: 1,
-    truncated,
-  }
-}
-
-/**
- * The check runs of a suite in the middle of the sample run: the plan published, Linux running
- * with `lib-a` built and `lib-b` still going, Windows not started.
- *
- * @returns The check runs, the plan's among them
- */
-export function sampleCheckRuns(): GitHubCheckRun[] {
-  const linuxA: ChainState = {
-    schema: 1,
-    project: 'lib-a',
-    environment: 'linux',
-    total: 3,
-    tasks: [
-      { id: 'lib-a:typecheck', outcome: 'success', exitCode: 0, detail: null, startedAt: T0, endedAt: T0 + 10_000 },
-      { id: 'lib-a:build', outcome: 'success', exitCode: 0, detail: null, startedAt: T0 + 10_000, endedAt: T0 + 40_000 },
-    ],
-  }
-  const linuxB: ChainState = {
-    schema: 1,
-    project: 'lib-b',
-    environment: 'linux',
-    total: 2,
-    tasks: [{ id: 'lib-b:lint', outcome: 'failure', exitCode: 1, detail: null, startedAt: T0, endedAt: T0 + 5_000 }],
-  }
-  return [
-    checkRun('plan', {
+export function fromRecord(record: RunRecord): Execution {
+  const chains: ExecutionChain[] = [...record.plan.chains]
+    .sort((left, right) => left.order - right.order)
+    .map((chain) => {
+      const results = createMap((record.results[chain.environment]?.tasks ?? []).map((result) => [result.id, result] as const))
+      const tasks: ExecutionTask[] = chain.tasks.map((task) => {
+        const result = results.get(task.id) ?? null
+        return {
+          id: task.id,
+          project: task.project,
+          target: task.target,
+          environment: task.environment,
+          weight: task.weight,
+          needs: task.needs,
+          state: result?.outcome ?? 'unknown',
+          exitCode: result?.exitCode ?? null,
+          detail: result?.detail ?? null,
+          startedAt: result?.startedAt ?? null,
+          endedAt: result?.endedAt ?? null,
+          durationMs: result === null || result.startedAt === null ? null : result.durationMs,
+          reasons: task.reasons,
+          reasonsOmitted: task.reasonsOmitted,
+        }
+      })
+      const span = spanOf(
+        tasks.map((task) => task.startedAt),
+        tasks.map((task) => task.endedAt)
+      )
+      const status: ChainStatus = tasks.some((task) => task.state === 'unknown')
+        ? 'incomplete'
+        : conclusionOf(tasks.map((task) => task.state))
+      return {
+        project: chain.project,
+        environment: chain.environment,
+        order: chain.order,
+        tasks,
+        status,
+        startedAt: span.start,
+        endedAt: span.end,
+        url: null,
+      }
+    })
+  const lanes: ExecutionLane[] = ENVIRONMENTS.filter((environment) => record.plan.environments.includes(environment)).map((environment) => {
+    const results = record.results[environment]
+    const states = chains.filter((chain) => chain.environment === environment).flatMap((chain) => chain.tasks.map((task) => task.state))
+    // why: a rerun of some jobs carries the other environments over from an earlier attempt, and each results file names the attempt that wrote it
+    const origin = results?.run ?? null
+    const carried = origin !== null && origin.attempt < record.run.attempt
+    return {
+      environment,
       status: 'completed',
-      conclusion: 'success',
-      started_at: '2023-11-14T22:13:21.000Z',
-      completed_at: '2023-11-14T22:13:29.000Z',
-    }),
-    checkRun('pipeline plan', {
-      status: 'completed',
-      conclusion: 'success',
-      output: { title: null, summary: null, text: stringify(samplePlan()) },
-    }),
-    checkRun('linux'),
-    checkRun('lib-a (linux)', { output: { title: null, summary: null, text: stringify(linuxA) } }),
-    checkRun('lib-b (linux)', { output: { title: null, summary: null, text: stringify(linuxB) } }),
-    checkRun('status', { status: 'queued', started_at: null }),
-  ]
+      conclusion: results === undefined || !results.complete ? null : conclusionOf(states),
+      startedAt: results?.startedAt ?? null,
+      endedAt: results?.endedAt ?? null,
+      url: null,
+      complete: results?.complete ?? false,
+      carried,
+      ranIn: carried ? origin.attempt : null,
+    }
+  })
+  const outcome: RunOutcome = lanes.some((lane) => !lane.complete)
+    ? 'incomplete'
+    : conclusionOf(chains.flatMap((chain) => chain.tasks.map((task) => task.state)))
+  const own = lanes.filter((lane) => !lane.carried)
+  return {
+    run: {
+      id: record.run.id,
+      number: record.run.number,
+      attempt: record.run.attempt,
+      sha: record.run.sha,
+      branch: branchOf(record.run.ref),
+      event: record.run.event,
+      url: record.run.url,
+      workflow: 'ci',
+    },
+    status: 'completed',
+    outcome,
+    conclusion: outcome,
+    abandoned: false,
+    plan: {
+      mode: record.plan.mode,
+      main: record.plan.main,
+      base: record.plan.base,
+      head: record.plan.head,
+      environments: record.plan.environments,
+      skipped: record.plan.skipped.length,
+    },
+    chains,
+    lanes,
+    stages: [],
+    clock: spanOf(
+      own.map((lane) => lane.startedAt),
+      own.map((lane) => lane.endedAt)
+    ),
+    readAt: record.recordedAt,
+    updatedAt: record.recordedAt,
+  }
 }

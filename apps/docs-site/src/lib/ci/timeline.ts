@@ -10,8 +10,10 @@ export interface TimelineBar {
   chain: ExecutionChain
   /** When it started */
   start: number
-  /** When it ended */
+  /** When it ended; for an open bar, the time it is drawn to: its runner's end, or the clock's while the runner goes */
   end: number
+  /** Whether the task has no end: it is running, or it started and its runner was over before it reported one */
+  open: boolean
 }
 
 /** One row of bars. */
@@ -22,7 +24,7 @@ export interface TimelineRow {
   chain: ExecutionChain | null
   /** The bars, in start order */
   bars: readonly TimelineBar[]
-  /** The tasks of the row that have no start and end */
+  /** The tasks of the row that have no start */
   unrun: readonly ExecutionTask[]
 }
 
@@ -36,7 +38,7 @@ export interface TimelineLane {
   slots: readonly TimelineRow[]
   /** Every bar of the lane */
   bars: readonly TimelineBar[]
-  /** Every task of the lane without a start and end */
+  /** Every task of the lane without a start */
   unrun: readonly ExecutionTask[]
   /** The most tasks that ran at once */
   peak: number
@@ -45,12 +47,13 @@ export interface TimelineLane {
 }
 
 /**
- * What a lane's header says: its chains, tasks, duration and peak, or, for a lane the attempt
- * carried over, which attempt ran it and what it came to there.
+ * What a lane's header says: its chains, tasks, duration and peak, then apart the tasks that
+ * started and did not end, the ones skipped without running, and the ones that never started; or,
+ * for a lane the attempt carried over, which attempt ran it and what it came to there.
  *
  * @param lane - The lane, with its rows, its peak and how many tasks it holds
  * @param execution - The execution it is of
- * @returns `48 chains · 245 tasks · 78m 22s · peak 6`, or `carried over from attempt 1 · success · 141 tasks · took 1h 27m then`
+ * @returns `32 chains · 107 tasks · 1h 31m · peak 6 · 1 did not end`, or `carried over from attempt 1 · success · 141 tasks · took 1h 27m then`
  */
 export function laneSummary(lane: TimelineLane, execution: Execution): string {
   const job = lane.lane
@@ -65,8 +68,12 @@ export function laneSummary(lane: TimelineLane, execution: Execution): string {
   const parts = [`${lane.chains.length} chains`, `${lane.tasks} tasks`]
   if (job.startedAt !== null && end !== null) parts.push(formatDuration(end - job.startedAt))
   if (lane.peak > 0) parts.push(`peak ${lane.peak}`)
-  if (lane.unrun.length > 0) parts.push(`${lane.unrun.length} not run`)
+  const unended = lane.bars.filter((bar) => bar.task.state === 'unended').length
+  const skipped = lane.unrun.filter((task) => task.state === 'skipped').length
+  if (unended > 0) parts.push(`${unended} did not end`)
+  if (skipped > 0) parts.push(`${skipped} skipped`)
   if (job.status === 'queued') parts.push('not started')
+  else if (lane.unrun.length > skipped) parts.push(`${lane.unrun.length - skipped} not started`)
   return parts.join(' · ')
 }
 
@@ -115,8 +122,10 @@ export function packRows(bars: readonly TimelineBar[]): TimelineBar[][] {
 }
 
 /**
- * The lanes of an execution on its clock. A lane the attempt carried over from an earlier one
- * ran on that attempt's clock, so it is listed with its tasks counted and none of them drawn.
+ * The lanes of an execution on its clock. A task with a start is a bar: closed at its end, or open
+ * and drawn to its runner's end, or to the clock's while the runner goes, when it has reported none.
+ * A lane the attempt carried over from an earlier one ran on that attempt's clock, so it is listed
+ * with its tasks counted and none of them drawn.
  *
  * @param execution - The execution whose lanes are drawn
  * @returns One lane per environment job, with its chain rows and its slot rows
@@ -130,8 +139,14 @@ export function timelineLanes(execution: Execution): TimelineLane[] {
       const bars: TimelineBar[] = []
       const unrun: ExecutionTask[] = []
       for (const task of chain.tasks) {
-        if (task.startedAt !== null && task.endedAt !== null) bars.push({ task, chain, start: task.startedAt, end: task.endedAt })
-        else unrun.push(task)
+        const start = task.startedAt
+        if (start === null) unrun.push(task)
+        else if (task.endedAt !== null) bars.push({ task, chain, start, end: task.endedAt, open: false })
+        else {
+          // why: a runner's end is its last task's report, which a task that started after it can outlast, so the clock's end is the next thing known
+          const until = [lane.endedAt, execution.clock.end].find((time): time is number => time !== null && time >= start)
+          bars.push({ task, chain, start, end: until ?? start, open: true })
+        }
       }
       return { key: chain.project, chain, bars: bars.sort((left, right) => left.start - right.start), unrun }
     })

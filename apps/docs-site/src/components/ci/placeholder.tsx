@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { FetchFailure } from '@/host/github/fetch'
+import { isForgeError } from '@hyperfrontend/forge'
+import { ceil } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 
 /** What the placeholder stands in for: data on its way, data that does not exist yet, or data that failed. */
 export type PlaceholderState = 'loading' | 'empty' | 'error'
@@ -22,23 +23,24 @@ interface MotifProps {
 }
 
 /**
- * A failed read in a few words: the status GitHub answered, rather than the address asked.
+ * A failed read of the run-state service in one sentence: what kind of failure it was, never the address asked.
  * @param error - What the read threw
  * @returns The sentence
  */
 export function describeFailure(error: unknown): string {
-  if (error instanceof FetchFailure) return error.status === 0 ? 'The request did not complete.' : `GitHub answered ${error.status}.`
-  return error instanceof Error ? error.message : String(error)
+  if (!isForgeError(error)) return error instanceof Error ? error.message : String(error)
+  if (error.kind === 'limited')
+    return `The run state asked this browser to wait${error.retryAfterMs === null ? '' : ` ${ceil(error.retryAfterMs / 1000)} s`}.`
+  if (error.kind === 'refused') return `The run state refused the read${error.detail === null ? '' : ` (${error.detail})`}.`
+  return error.detail === null ? 'The run state did not answer.' : `The run state answered with a failure of its own (${error.detail}).`
 }
 
 /**
- * What a failed read means to the reader: a missing file is nothing recorded yet, anything else
- * an error worth retrying.
+ * What a failed read means to the reader: an error worth reading again, worded by its kind.
  * @param error - What the read threw
  * @returns The pending state
  */
-export function pendingOf(error: unknown): Pending {
-  if (error instanceof FetchFailure && error.status === 404) return { state: 'empty', detail: null }
+export function pendingOf(error: unknown): PendingState {
   return { state: 'error', detail: describeFailure(error) }
 }
 
@@ -57,6 +59,10 @@ export interface PlaceholderProps {
   detail?: string | null
   /** Called by the retry button; no button without it */
   onRetry?: (() => void) | null
+  /** What the retry button says, `Try again` unless given */
+  retryLabel?: string
+  /** Further lines under the second one: a link, or the times the page last heard from the service and the run */
+  children?: ReactNode
 }
 
 /** The nodes of the graph motif, as centre points. */
@@ -190,9 +196,19 @@ function PipelineMotif({ state }: MotifProps) {
  * @param props.title - The line
  * @param props.detail - The second line
  * @param props.onRetry - The retry
+ * @param props.retryLabel - The retry button's words
+ * @param props.children - Further lines
  * @returns The placeholder
  */
-export function Placeholder({ state, motif, title, detail = null, onRetry = null }: PlaceholderProps): ReactNode {
+export function Placeholder({
+  state,
+  motif,
+  title,
+  detail = null,
+  onRetry = null,
+  retryLabel = 'Try again',
+  children = null,
+}: PlaceholderProps): ReactNode {
   return (
     <div
       role={state === 'error' ? 'alert' : 'status'}
@@ -215,6 +231,7 @@ export function Placeholder({ state, motif, title, detail = null, onRetry = null
             {detail}
           </p>
         )}
+        {children === null ? null : <div className="mt-2 text-sm text-slate-600 dark:text-slate-400">{children}</div>}
       </div>
       {onRetry === null ? null : (
         <button
@@ -222,7 +239,7 @@ export function Placeholder({ state, motif, title, detail = null, onRetry = null
           onClick={onRetry}
           className="rounded-full border border-slate-300 px-4 py-1 text-sm font-medium text-slate-700 hover:bg-white dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
         >
-          Try again
+          {retryLabel}
         </button>
       )}
     </div>

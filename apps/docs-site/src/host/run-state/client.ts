@@ -18,6 +18,9 @@ export const STATE_POLL_MS = 10_000
 /** The audience a writer's token is asked for; the page only reads, and the client names it all the same. */
 const STATE_AUDIENCE = 'hyperfrontend-run-state'
 
+/** The name the page calls the service by where a reader must know what did not answer: its address without the scheme. */
+export const STATE_NAME = RUN_STATE_ORIGIN.slice(RUN_STATE_ORIGIN.indexOf('//') + 2)
+
 /** The page's reader of the run-state service: no credential, since every read of a public repository is open. */
 export const STATE_CLIENT: RunStateClient = runStateClient({
   service: RUN_STATE_ORIGIN,

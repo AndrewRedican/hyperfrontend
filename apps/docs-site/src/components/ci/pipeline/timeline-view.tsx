@@ -6,7 +6,7 @@ import type { Category } from '@/lib/ci/vocabulary'
 import type { TaskRef } from './task-detail'
 import type { CategoryCount } from './timeline-controls'
 import { presentProject } from '@/lib/ci/labels'
-import { formatClock, formatDuration, formatTick } from '@/lib/ci/pipeline-view'
+import { formatDuration, formatTick } from '@/lib/ci/pipeline-view'
 import {
   fitWindow,
   laneSummary,
@@ -20,14 +20,15 @@ import {
   zoomOf,
   zoomWindow,
 } from '@/lib/ci/timeline'
-import { CATEGORIES, ENVIRONMENT_LABEL, STATE_COLOUR, STATE_LABEL, categoryOf } from '@/lib/ci/vocabulary'
+import { CATEGORIES, ENVIRONMENT_LABEL, STATE_COLOUR, categoryOf, taskLabel } from '@/lib/ci/vocabulary'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { abs, exp, hypot, max, min, round } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { parseFloat } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { NodeIcon } from '../node-icon'
-import { StateMark, osPath } from './marks'
+import { BarTooltip, describeBar } from './bar-tooltip'
+import { osPath } from './marks'
 import { MomentPanel } from './moment-panel'
 import { TimelineControls } from './timeline-controls'
 
@@ -409,12 +410,14 @@ export const TimelineView = memo(function TimelineView({ execution, selected, on
     const dim = active !== null && !active.has(categoryOf(bar.task.target))
     const isSelected = selected?.id === bar.task.id && selected.environment === bar.task.environment
     const isHovered = hoveredBar?.bar === bar
+    // why: a bar without an end is drawn paler and outlined in dashes, so it never reads as a task that ran its course
     return {
       fill: colour,
-      fillOpacity: dim ? 0.1 : 1,
-      stroke: isSelected || isHovered ? 'var(--ci-ink)' : dim ? colour : 'var(--ci-surface)',
+      fillOpacity: dim ? 0.1 : bar.open ? 0.45 : 1,
+      stroke: isSelected || isHovered ? 'var(--ci-ink)' : dim || bar.open ? colour : 'var(--ci-surface)',
       strokeWidth: isSelected ? 2 : 1,
       strokeOpacity: dim && !isSelected && !isHovered ? 0.7 : 1,
+      strokeDasharray: bar.open ? '4 2' : undefined,
     }
   }
 
@@ -594,31 +597,47 @@ export const TimelineView = memo(function TimelineView({ execution, selected, on
                       const left = x(bar.start)
                       const barWidth = max(2, x(bar.end) - left)
                       return (
-                        <rect
-                          key={bar.task.id}
-                          x={left}
-                          y={y + 2}
-                          width={barWidth}
-                          height={h - 4}
-                          rx={2}
-                          {...barStyle(bar)}
-                          className="cursor-pointer"
-                          data-task={bar.task.id}
-                          data-environment={bar.task.environment}
-                          onPointerEnter={(event) => {
-                            // why: a finger has no hover, and a tooltip under it would only flash while it taps
-                            if (event.pointerType === 'touch') return
-                            const rect = (event.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect()
-                            setHoveredBar({ bar, x: event.clientX - rect.left, y: y + h })
-                          }}
-                          onPointerLeave={() => setHoveredBar(null)}
-                        >
-                          <title>{describe(bar, clock.start)}</title>
-                        </rect>
+                        <g key={bar.task.id}>
+                          <rect
+                            x={left}
+                            y={y + 2}
+                            width={barWidth}
+                            height={h - 4}
+                            rx={2}
+                            {...barStyle(bar)}
+                            className={`cursor-pointer ${bar.open && bar.task.state === 'ready' ? 'ci-pulse' : ''}`}
+                            data-task={bar.task.id}
+                            data-environment={bar.task.environment}
+                            data-open={bar.open ? 'true' : undefined}
+                            onPointerEnter={(event) => {
+                              // why: a finger has no hover, and a tooltip under it would only flash while it taps
+                              if (event.pointerType === 'touch') return
+                              const rect = (event.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect()
+                              setHoveredBar({ bar, x: event.clientX - rect.left, y: y + h })
+                            }}
+                            onPointerLeave={() => setHoveredBar(null)}
+                          >
+                            <title>{describeBar(bar, clock.start)}</title>
+                          </rect>
+                          {/* why: a task that never reported an end trails off in dots past its last known moment, where a closed bar has an edge */}
+                          {bar.task.state === 'unended'
+                            ? [4, 8, 12].map((offset) => (
+                                <circle
+                                  key={offset}
+                                  cx={left + barWidth + offset}
+                                  cy={y + h / 2}
+                                  r={1.2}
+                                  fill={STATE_COLOUR.unended}
+                                  className="pointer-events-none"
+                                />
+                              ))
+                            : null}
+                        </g>
                       )
                     })}
                     {row.unrun.map((task, index) => {
-                      const left = x(lastEnd) + 6 + index * 14
+                      // why: the dots an unended bar trails off in take the room the first square would
+                      const left = x(lastEnd) + (row.bars.some((bar) => bar.task.state === 'unended') ? 20 : 6) + index * 14
                       const colour = STATE_COLOUR[task.state]
                       const isSelected = selected?.id === task.id && selected.environment === task.environment
                       return (
@@ -638,7 +657,7 @@ export const TimelineView = memo(function TimelineView({ execution, selected, on
                           data-task={task.id}
                           data-environment={task.environment}
                         >
-                          <title>{`${task.id}: ${STATE_LABEL[task.state]}${task.detail === null ? '' : ` (${task.detail})`}`}</title>
+                          <title>{`${task.id}: ${taskLabel(task)}${task.detail === null ? '' : ` (${task.detail})`}`}</title>
                         </rect>
                       )
                     })}
@@ -670,7 +689,7 @@ export const TimelineView = memo(function TimelineView({ execution, selected, on
               className="pointer-events-none absolute z-10 max-w-64 rounded bg-slate-900/95 px-2 py-1.5 text-xs text-white shadow dark:bg-slate-100/95 dark:text-slate-900"
               style={{ left: min(max(0, hoveredBar.x - 100), width - 256), top: hoveredBar.y + 4 }}
             >
-              <Hovered bar={hoveredBar.bar} start={clock.start} />
+              <BarTooltip bar={hoveredBar.bar} start={clock.start} />
             </div>
           )}
         </div>
@@ -731,54 +750,5 @@ function OsGlyph({ environment }: OsGlyphProps) {
     <g transform="scale(0.58)">
       <path d={osPath(environment)} />
     </g>
-  )
-}
-
-/**
- * One line about a bar.
- * @param bar - The bar
- * @param start - When the run started, or null
- * @returns The text
- */
-function describe(bar: TimelineBar, start: number | null): string {
-  const { task } = bar
-  return `${task.id} on ${ENVIRONMENT_LABEL[task.environment]}: ${STATE_LABEL[task.state]} in ${formatDuration(bar.end - bar.start)}${start === null ? '' : `, from +${formatDuration(bar.start - start)}`}${task.detail === null ? '' : ` (${task.detail})`}`
-}
-
-/** Props for {@link Hovered}. */
-interface HoveredProps {
-  /** The bar */
-  bar: TimelineBar
-  /** When the run started, or null */
-  start: number | null
-}
-
-/**
- * What the pointer is over, as a few lines.
- * @param props - See {@link HoveredProps}.
- * @param props.bar
- * @param props.start
- * @returns The lines
- */
-function Hovered({ bar, start }: HoveredProps) {
-  const { task } = bar
-  return (
-    <>
-      <p className="flex items-center gap-1.5 font-mono">
-        <StateMark state={task.state} size={11} />
-        {task.id}
-      </p>
-      <p className="opacity-80">
-        {ENVIRONMENT_LABEL[task.environment]} · {task.weight} slot · {STATE_LABEL[task.state]}
-      </p>
-      <p className="opacity-80">
-        {formatClock(bar.start)} → {formatClock(bar.end)} · {formatDuration(bar.end - bar.start)}
-        {start === null ? '' : ` · from +${formatDuration(bar.start - start)}`}
-      </p>
-      {task.needs.length === 0 ? null : (
-        <p className="opacity-80">after {task.needs.length === 1 ? task.needs[0] : `${task.needs.length} tasks`}</p>
-      )}
-      {task.detail === null ? null : <p className="opacity-80">{task.detail}</p>}
-    </>
   )
 }

@@ -45,7 +45,7 @@ function flipped<Member>(set: ReadonlySet<Member>, member: Member): Set<Member> 
 
 /**
  * The dependency explorer: the workspace graph the pipeline was built from, drawn from the
- * explorer document the main workflow records, with the edge kinds, roles, resources and
+ * explorer document a main run writes to the run-state service, with the edge kinds, roles, resources and
  * project types a reader switches on, a project to narrow the view around, and a panel
  * naming every file behind what is selected.
  * @returns The explorer
@@ -59,19 +59,23 @@ export function GraphExplorer() {
   const [selection, setSelection] = useState<Selection>(null)
 
   useEffect(() => {
-    const controller = new AbortController()
+    let abandoned = false
     setPending({ state: 'loading', detail: null })
-    readGraph(controller.signal)
-      .then((value) => {
-        if (value.schema !== 1) throw createError('the graph document has a schema this page does not read')
+    readGraph().then(
+      (value) => {
+        if (abandoned) return
+        if (value === null) return setPending({ state: 'empty', detail: null })
+        if (value.schema !== 1) return setPending(pendingOf(createError('The graph document has a schema this page does not read.')))
         setDocument(value)
         setPending(null)
-      })
-      .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === 'AbortError') return
-        setPending(pendingOf(error))
-      })
-    return () => controller.abort()
+      },
+      (error: unknown) => {
+        if (!abandoned) setPending(pendingOf(error))
+      }
+    )
+    return () => {
+      abandoned = true
+    }
   }, [attempt])
 
   const canvas: CanvasGraph | null = useMemo(() => (document === null ? null : buildCanvas(document, filters)), [document, filters])
@@ -109,10 +113,10 @@ export function GraphExplorer() {
             pending.state === 'loading'
               ? 'Loading the graph'
               : pending.state === 'empty'
-                ? 'No graph recorded yet'
-                : 'The graph could not be loaded'
+                ? 'The run state holds no graph yet'
+                : 'The graph could not be read from the run state'
           }
-          detail={pending.state === 'empty' ? 'It appears after the next pipeline run on main.' : pending.detail}
+          detail={pending.state === 'empty' ? 'A main run writes one with its plan.' : pending.detail}
           onRetry={pending.state === 'error' ? () => setAttempt((count) => count + 1) : null}
         />
       )}

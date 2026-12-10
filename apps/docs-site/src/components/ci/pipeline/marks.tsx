@@ -25,6 +25,7 @@ const STATE_PATH: Record<TaskState, string> = {
   queued: 'M8 8h0.01',
   blocked: 'M4.5 8h0.01 M8 8h0.01 M11.5 8h0.01',
   ready: 'M6.3 5.2v5.6L10.8 8z',
+  unended: 'M4 8h4.4 M10.3 8h0.01 M12.2 8h0.01',
   unknown: 'M6.2 6.4a1.8 1.8 0 1 1 2.6 1.6c-.6.3-.8.6-.8 1.2 M8 11.3h0.01',
 }
 
@@ -98,6 +99,8 @@ export function stateOfRun(status: ExecutionStatus | JobStatus, outcome: RunOutc
     case 'skipped':
     case 'neutral':
       return 'skipped'
+    case 'incomplete':
+      return 'unended'
     default:
       return 'unknown'
   }
@@ -115,7 +118,7 @@ export function stateOfChain(status: ChainStatus): TaskState {
     case 'running':
       return 'ready'
     case 'incomplete':
-      return 'unknown'
+      return 'unended'
     default:
       return status
   }
@@ -364,7 +367,7 @@ export interface ExternalLinkProps {
 }
 
 /**
- * A link to GitHub that opens in a new tab and never selects the row it sits in.
+ * A link to a page of the repository's host that opens in a new tab and never selects the row it sits in.
  * @param props - See {@link ExternalLinkProps}.
  * @param props.href
  * @param props.children

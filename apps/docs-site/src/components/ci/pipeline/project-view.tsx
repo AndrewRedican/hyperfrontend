@@ -33,7 +33,17 @@ export interface ProjectViewProps {
 }
 
 /** The states a progress strip shows, ended ones first. */
-const STRIP_STATES: readonly TaskState[] = ['success', 'failure', 'skipped', 'cancelled', 'ready', 'blocked', 'queued', 'unknown']
+const STRIP_STATES: readonly TaskState[] = [
+  'success',
+  'failure',
+  'unended',
+  'skipped',
+  'cancelled',
+  'ready',
+  'blocked',
+  'queued',
+  'unknown',
+]
 
 /**
  * The counts of a group in words, for a tooltip and a screen reader.
@@ -96,8 +106,8 @@ interface ProjectRowProps {
   selected: TaskRef | null
   /** Selects a task */
   onSelect: (ref: TaskRef) => void
-  /** The run's estimate, or null for a recorded run */
-  estimate: RunEstimate | null
+  /** The run's estimate */
+  estimate: RunEstimate
   /** The time the outlines of running tasks are drawn for */
   now: number
 }
@@ -241,7 +251,7 @@ export const ProjectView = memo(function ProjectView({ execution, selected, onSe
             onToggle={() => toggle(group.project)}
             selected={selected}
             onSelect={onSelect}
-            estimate={execution.source === 'record' ? null : estimate}
+            estimate={estimate}
             now={still ? estimate.asOf : now}
           />
         ))}

@@ -1,8 +1,10 @@
 'use client'
 
+import type { PollPace } from '@/host/pace'
 import type { AttemptSummary, BrowserQuery, RunFilter, RunSummary, SortKey } from '@/lib/ci/run-browser'
-import type { Pending } from '../placeholder'
-import { formatAgo, formatDuration, formatRough, formatWhen, shortSha } from '@/lib/ci/pipeline-view'
+import { RUNS_PAGE } from '@/host/pages'
+import { STATE_NAME, STATE_POLL_MS } from '@/host/run-state/client'
+import { formatAgo, formatClock, formatCountdown, formatDuration, formatRough, formatWhen, shortSha } from '@/lib/ci/pipeline-view'
 import { PAGE_SIZE, durationOf, queryRuns, runRef } from '@/lib/ci/run-browser'
 import { ENVIRONMENT_LABEL } from '@/lib/ci/vocabulary'
 import { commitPage } from '@/lib/repository'
@@ -10,6 +12,7 @@ import { Fragment, useMemo, useState } from 'react'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { Placeholder } from '../placeholder'
 import { ExternalLink, Inapplicable, KindIcon, OsIcon, StateMark, Unread, kindTitle, stateOfRun } from './marks'
+import { READS_AGAIN, waitingDetail } from './run-states'
 
 /** Which attempt of which run is on show. */
 export interface Selection {
@@ -31,15 +34,17 @@ export interface RunBrowserProps {
   query: BrowserQuery
   /** Changes what it shows */
   onQuery: (query: BrowserQuery) => void
-  /** Why the records are not here, or null */
-  indexPending: Pending
-  /** Why GitHub's list is not here, or null */
-  listPending: Pending
-  /** When GitHub's list was last read, or null */
+  /** When the run-state service last answered the list, or null before it has */
   readAt: number | null
+  /** Why the last read of the list failed, or null */
+  failure: string | null
+  /** When the read of the list under way was asked, or null while none is */
+  askedAt: number | null
+  /** When the list is read next, or null while a read is under way */
+  pace: PollPace | null
   /** The current time, for the relative times */
   now: number
-  /** Reads the lists again, past any copy */
+  /** Reads the list again now */
   onRefresh: () => void
 }
 
@@ -87,10 +92,8 @@ const FILTERS: readonly Filter[] = [
  * @returns The words
  */
 function describeState(attempt: AttemptSummary): string {
-  if (attempt.status === null) return 'not read yet'
-  if (attempt.status !== 'completed') return attempt.status === 'queued' ? 'queued on GitHub' : 'running on GitHub'
-  const outcome = attempt.outcome ?? attempt.conclusion ?? 'completed'
-  return attempt.record === null ? `${outcome}, as GitHub reports it` : `${outcome}, from its record`
+  if (attempt.status !== 'completed') return attempt.status === 'queued' ? 'queued' : 'running'
+  return attempt.outcome ?? attempt.conclusion ?? 'completed'
 }
 
 /**
@@ -111,8 +114,6 @@ function describeAttempt(run: RunSummary, attempt: AttemptSummary): string {
 
 /** Props for {@link Took}. */
 interface TookProps {
-  /** The run */
-  run: RunSummary
   /** The attempt */
   attempt: AttemptSummary
   /** The current time */
@@ -122,21 +123,17 @@ interface TookProps {
 /**
  * How long an attempt took: its duration, how long it has run so far, or why neither is known.
  * @param props - See {@link TookProps}.
- * @param props.run
  * @param props.attempt
  * @param props.now
  * @returns The cell's content
  */
-function Took({ run, attempt, now }: TookProps) {
+function Took({ attempt, now }: TookProps) {
   const duration = durationOf(attempt)
   if (duration !== null) return <>{formatDuration(duration)}</>
   if (attempt.status === 'queued') return <Inapplicable reason="The attempt has not started" />
   if (attempt.status === 'in_progress')
     return attempt.startedAt === null ? <>running</> : <span title="Still running">{formatRough(now - attempt.startedAt)} so far</span>
-  if (attempt.record !== null)
-    return <Unread reason="The index of the records kept no times for this run. Select it to read them from its record." />
-  if (run.listed === false) return <Inapplicable reason="GitHub no longer has this run, and no record of this attempt was kept" />
-  return <Unread reason="Select the attempt to read it from GitHub." />
+  return <Unread reason="The run state holds no end for this attempt." />
 }
 
 /** Props for {@link Scope}. */
@@ -153,19 +150,8 @@ interface ScopeProps {
  */
 function Scope({ run }: ScopeProps) {
   const plan = run.plan
-  if (plan === null) {
-    if (run.stateHost !== null) return <Unread reason="The run has written no plan yet." />
-    if (run.listed === false) return <Inapplicable reason="GitHub no longer has this run, and it left no record" />
-    return (
-      <Unread
-        reason={
-          run.kind === 'pull-request'
-            ? 'A pull request run leaves no record, and GitHub lists a run without its plan. Select the run to read the plan from its check runs.'
-            : 'The plan is read from GitHub when the run is selected; a record follows once the run ends.'
-        }
-      />
-    )
-  }
+  if (plan === null)
+    return <Unread reason={run.status === 'completed' ? 'The run ended without writing a plan.' : 'The run has written no plan yet.'} />
   const progress = run.attempts[run.attempts.length - 1]?.progress ?? null
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
@@ -199,7 +185,7 @@ interface StartedProps {
  * @returns The cell's content
  */
 function Started({ at, now }: StartedProps) {
-  if (at === null) return <Unread reason="Select the attempt to read when it ran." />
+  if (at === null) return <Unread reason="The run state holds no start for this attempt." />
   return <span title={formatWhen(at)}>{formatAgo(at, now)}</span>
 }
 
@@ -213,44 +199,47 @@ function Started({ at, now }: StartedProps) {
  * @param props.onSelect
  * @param props.query
  * @param props.onQuery
- * @param props.indexPending
- * @param props.listPending
  * @param props.readAt
+ * @param props.failure
+ * @param props.askedAt
+ * @param props.pace
  * @param props.now
  * @param props.onRefresh
  * @returns The browser
  */
-export function RunBrowser({
-  runs,
-  selected,
-  onSelect,
-  query,
-  onQuery,
-  indexPending,
-  listPending,
-  readAt,
-  now,
-  onRefresh,
-}: RunBrowserProps) {
+export function RunBrowser({ runs, selected, onSelect, query, onQuery, readAt, failure, askedAt, pace, now, onRefresh }: RunBrowserProps) {
   const page = useMemo(() => queryRuns(runs, query), [runs, query])
   // why: a run opens by itself while one of its several attempts is on show, and stays as the reader last left it
   const [toggled, setToggled] = useState<ReadonlyMap<number, boolean>>(() => createMap())
   const sortBy = (key: SortKey) => onQuery({ ...query, sort: key, descending: query.sort === key ? !query.descending : true, page: 0 })
-  const both = indexPending?.state === 'error' && listPending?.state === 'error'
-  if (runs.length === 0) {
-    const loading = indexPending?.state === 'loading' || listPending?.state === 'loading'
+  if (runs.length === 0 && failure !== null)
     return (
       <Placeholder
-        state={loading ? 'loading' : both ? 'error' : 'empty'}
+        state="error"
         motif="pipeline"
-        title={loading ? 'Listing the runs' : both ? 'The runs could not be listed' : 'No runs yet'}
-        detail={
-          both ? (indexPending?.detail ?? listPending?.detail ?? null) : loading ? null : 'Runs appear here once the pipeline has run.'
-        }
-        onRetry={both ? onRefresh : null}
-      />
+        title="The run state could not be read"
+        detail={`${failure}${readAt === null ? '' : ` It last answered ${formatClock(readAt)}, with no run.`} ${READS_AGAIN}`}
+        onRetry={onRefresh}
+      >
+        This page reads the pipeline from one service, the run state at {STATE_NAME}, and has no other source, so it can say nothing about
+        the pipeline until that answers. The runs themselves are on <ExternalLink href={RUNS_PAGE}>GitHub Actions</ExternalLink>.
+      </Placeholder>
     )
-  }
+  if (runs.length === 0 && readAt === null)
+    return <Placeholder state="loading" motif="pipeline" title="Listing the runs" detail={waitingDetail(askedAt, now)} />
+  if (runs.length === 0)
+    return (
+      <Placeholder
+        state="empty"
+        motif="pipeline"
+        title="The run state holds no run yet"
+        detail="A run appears here once its plan job starts."
+        onRetry={onRefresh}
+        retryLabel="Read now"
+      >
+        Read {formatClock(readAt ?? now)}. The list is read again every {STATE_POLL_MS / 1000} s.
+      </Placeholder>
+    )
   return (
     <section aria-label="Runs" className="mt-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -281,9 +270,6 @@ export function RunBrowser({
         />
         <span className="ml-auto inline-flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
           <span>{page.total === runs.length ? `${runs.length} runs` : `${page.total} of ${runs.length} runs`}</span>
-          {readAt === null ? null : (
-            <span title={`GitHub's list of runs was read ${formatWhen(readAt)}`}>listed {formatAgo(readAt, now)}</span>
-          )}
           <button
             type="button"
             onClick={onRefresh}
@@ -295,17 +281,12 @@ export function RunBrowser({
           </button>
         </span>
       </div>
-      {listPending?.state === 'error' ? (
-        <p role="status" className="mt-2 text-xs text-amber-700 dark:text-amber-300">
-          GitHub could not be listed, so runs without a record may be missing and nothing here is newer than the last read:{' '}
-          {listPending.detail}
+      {failure === null || readAt === null ? null : (
+        <p role="alert" className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+          The list is as of {formatClock(readAt)}, {formatAgo(readAt, now)}: every read of the run state since has failed. {failure} A run
+          started since is not shown. {READS_AGAIN}
         </p>
-      ) : null}
-      {indexPending?.state === 'error' ? (
-        <p role="status" className="mt-2 text-xs text-amber-700 dark:text-amber-300">
-          The records could not be read, so only what GitHub lists is here: {indexPending.detail}
-        </p>
-      ) : null}
+      )}
       <div className="mt-2 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
         <table className="w-full table-fixed text-left text-sm">
           <colgroup>
@@ -418,8 +399,7 @@ export function RunBrowser({
                         )}
                       </div>
                       <div className="mt-0.5 text-xs text-slate-500 sm:hidden dark:text-slate-400">
-                        <Started at={run.startedAt ?? (run.at === 0 ? null : run.at)} now={now} /> ·{' '}
-                        <Took run={run} attempt={last} now={now} />
+                        <Started at={run.startedAt ?? (run.at === 0 ? null : run.at)} now={now} /> · <Took attempt={last} now={now} />
                         {run.plan === null ? null : ` · ${run.plan.tasks} tasks`}
                       </div>
                     </td>
@@ -430,12 +410,12 @@ export function RunBrowser({
                       <Scope run={run} />
                     </td>
                     <td className="hidden px-2 py-1.5 text-right align-middle text-xs tabular-nums text-slate-600 sm:table-cell dark:text-slate-400">
-                      <Took run={run} attempt={last} now={now} />
+                      <Took attempt={last} now={now} />
                     </td>
                     <td className="px-2 py-1.5 text-right align-middle text-xs whitespace-nowrap">
                       <span className="inline-flex flex-col items-end gap-0.5 font-mono sm:flex-row sm:items-center sm:gap-2">
-                        {run.listed === false ? (
-                          <Inapplicable reason="GitHub no longer has this run; its record is all that is left" />
+                        {run.url === '' ? (
+                          <Inapplicable reason="The run wrote no address of its own page" />
                         ) : (
                           <ExternalLink href={run.url} title={`${runRef(run)} on GitHub Actions`}>
                             run
@@ -450,13 +430,12 @@ export function RunBrowser({
                   {open
                     ? [...run.attempts].reverse().map((attempt) => {
                         const shown = isSelected && selected?.attempt === attempt.attempt
-                        const gone = attempt.record === null && run.listed === false
                         return (
                           <tr
                             key={attempt.attempt}
                             aria-selected={shown}
-                            onClick={gone ? undefined : () => onSelect(run.id, attempt.attempt)}
-                            className={`border-t border-dashed border-slate-200 text-xs dark:border-slate-700 ${gone ? '' : 'cursor-pointer'} ${
+                            onClick={() => onSelect(run.id, attempt.attempt)}
+                            className={`cursor-pointer border-t border-dashed border-slate-200 text-xs dark:border-slate-700 ${
                               shown
                                 ? 'bg-primary-50 dark:bg-primary-950/40'
                                 : 'bg-slate-50/60 hover:bg-slate-100/70 dark:bg-slate-800/30 dark:hover:bg-slate-800/60'
@@ -464,9 +443,7 @@ export function RunBrowser({
                           >
                             <td className="px-2 py-1 text-center align-middle">
                               <StateMark
-                                state={
-                                  attempt.status === null ? 'unknown' : stateOfRun(attempt.status, attempt.outcome ?? attempt.conclusion)
-                                }
+                                state={stateOfRun(attempt.status, attempt.outcome ?? attempt.conclusion)}
                                 of={`attempt ${attempt.attempt}, ${describeState(attempt)}`}
                                 size={12}
                               />
@@ -475,7 +452,6 @@ export function RunBrowser({
                               <div className="flex min-w-0 items-center gap-1.5 pl-5">
                                 <button
                                   type="button"
-                                  disabled={gone}
                                   aria-current={shown ? 'true' : undefined}
                                   onClick={(event) => {
                                     event.stopPropagation()
@@ -491,34 +467,20 @@ export function RunBrowser({
                                 </span>
                               </div>
                               <div className="mt-0.5 pl-5 text-slate-500 sm:hidden dark:text-slate-400">
-                                <Started at={attempt.startedAt} now={now} /> · <Took run={run} attempt={attempt} now={now} />
+                                <Started at={attempt.startedAt} now={now} /> · <Took attempt={attempt} now={now} />
                               </div>
                             </td>
                             <td className="hidden px-2 py-1 align-middle text-slate-600 sm:table-cell dark:text-slate-400">
                               <Started at={attempt.startedAt} now={now} />
                             </td>
                             <td className="hidden px-2 py-1 align-middle text-slate-500 sm:table-cell dark:text-slate-400">
-                              {run.stateHost !== null ? (
-                                <span title="Read from the run-state service, which holds every attempt of the run">
-                                  from the run state
-                                </span>
-                              ) : attempt.record !== null ? (
-                                <span title="Read from the record the attempt left on the records branch, which never changes">
-                                  from its record
-                                </span>
-                              ) : gone ? (
-                                <Inapplicable reason="The record of this attempt was replaced by a later attempt's, and GitHub no longer has the run" />
-                              ) : (
-                                <span title="No record of this attempt was kept, so it is read from the check runs GitHub still has">
-                                  from GitHub
-                                </span>
-                              )}
+                              {describeState(attempt)}
                             </td>
                             <td className="hidden px-2 py-1 text-right align-middle tabular-nums text-slate-600 sm:table-cell dark:text-slate-400">
-                              <Took run={run} attempt={attempt} now={now} />
+                              <Took attempt={attempt} now={now} />
                             </td>
                             <td className="px-2 py-1 text-right align-middle font-mono whitespace-nowrap">
-                              {run.listed === false ? null : (
+                              {run.url === '' ? null : (
                                 <ExternalLink
                                   href={`${run.url}/attempts/${attempt.attempt}`}
                                   title={`Attempt ${attempt.attempt} on GitHub Actions`}
@@ -560,6 +522,11 @@ export function RunBrowser({
           </button>
         </nav>
       ) : null}
+      <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+        From the run state. {readAt === null ? '' : `Read ${formatClock(readAt)}. `}
+        {askedAt === null ? (pace === null ? '' : `Next read in ${formatCountdown(pace.at, now)}. `) : 'Reading now. '}A run appears here
+        once its plan job starts.
+      </p>
     </section>
   )
 }

@@ -7,7 +7,7 @@ import { getPageMetadata } from '@/lib/metadata'
 export const metadata = getPageMetadata({
   title: 'Pipeline',
   description:
-    'Every run of the HyperFrontend pipeline, recorded or in progress: what ran on Linux, Windows and macOS, when, beside what else, and how the plan spread the work over the runners.',
+    'The runs of the HyperFrontend pipeline, ended or under way: what ran on Linux, Windows and macOS, when, beside what else, and how the plan spread the work over the runners.',
   path: PIPELINE_ROUTE,
 })
 

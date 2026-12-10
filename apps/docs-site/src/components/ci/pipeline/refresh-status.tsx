@@ -1,63 +1,80 @@
 'use client'
 
-import type { PollPace } from '@/host/github/poll'
-import { readToken } from '@/host/github/fetch'
-import { formatClock, formatCountdown } from '@/lib/ci/pipeline-view'
-import { useEffect } from 'react'
+import type { PollPace } from '@/host/pace'
+import { formatAgo, formatClock, formatCountdown, formatWhen } from '@/lib/ci/pipeline-view'
 import { max, min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 
 /** Props for {@link RefreshStatus}. */
 export interface RefreshStatusProps {
-  /** When the execution was last read, or null */
+  /** When the page last read the attempt from the run-state service, or null before it has */
   readAt: number | null
+  /** When the page last read the list of runs from the service, or null before it has: what is known of the service while the attempt is unread */
+  listReadAt: number | null
+  /** When the run last reported anything to the service, or null before the attempt is read */
+  heardAt: number | null
+  /** Whether the attempt is under way */
+  running: boolean
   /** When it is read next, or null when it will not be */
   pace: PollPace | null
-  /** Whether the execution is a record, which never changes */
-  recorded: boolean
-  /** The last failure, or null */
+  /** Why the last read failed, or null */
   failure: string | null
   /** The current time */
   now: number
   /** Reads again now */
   onRefresh: () => void
-  /** Told the token the reader keeps */
-  onToken: (token: string | null) => void
+}
+
+/** How long ago a time must be before its date is said with it, in milliseconds. */
+const SAME_DAY_MS = 43_200_000
+
+/**
+ * A time for the line: the time of day when it is recent, the date with it when it is not.
+ * @param at - The time
+ * @param now - The current time
+ * @returns The words
+ */
+function when(at: number, now: number): string {
+  return now - at > SAME_DAY_MS ? formatWhen(at) : formatClock(at)
 }
 
 /**
- * When the page last read the run and when it reads it next, with a countdown and a refresh; a
- * token a reader once kept in this browser is still sent to GitHub.
+ * The two times that tell a quiet site from a quiet run, kept apart: when this page last read the run-state service, and when the
+ * run itself last reported to it. With them, when the page reads next, a failure of the last read, and a button to read now.
  * @param props - See {@link RefreshStatusProps}.
  * @param props.readAt
+ * @param props.listReadAt
+ * @param props.heardAt
+ * @param props.running
  * @param props.pace
- * @param props.recorded
  * @param props.failure
  * @param props.now
  * @param props.onRefresh
- * @param props.onToken
  * @returns The line
  */
-export function RefreshStatus({ readAt, pace, recorded, failure, now, onRefresh, onToken }: RefreshStatusProps) {
-  useEffect(() => {
-    onToken(readToken())
-  }, [onToken])
-
+export function RefreshStatus({ readAt, listReadAt, heardAt, running, pace, failure, now, onRefresh }: RefreshStatusProps) {
   const progress = pace === null ? 0 : min(1, max(0, 1 - (pace.at - now) / pace.everyMs))
   return (
     <div className="mt-4 text-xs text-slate-500 dark:text-slate-400">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {failure === null ? null : (
+        {failure === null || readAt === null ? (
+          <span title="When this page last read the run-state service about this attempt">
+            {readAt !== null
+              ? `This page read the run state ${when(readAt, now)}.`
+              : `This page has read nothing of the attempt yet${listReadAt === null ? '' : `; it last read the list of runs ${when(listReadAt, now)}`}.`}
+          </span>
+        ) : (
           <span role="alert" className="text-rose-700 dark:text-rose-300">
-            {failure}
+            {`This page last read the run state ${when(readAt, now)}, ${formatAgo(readAt, now)}, and every read since has failed. ${failure} What is drawn is as of then.`}
           </span>
         )}
-        {readAt === null ? null : <span>{recorded ? `Recorded ${formatClock(readAt)}, final.` : `Read ${formatClock(readAt)}.`}</span>}
+        <span title="When the run itself last wrote anything to the run-state service, on the service's clock">
+          {heardAt === null
+            ? 'When the run last reported is not known yet.'
+            : `The run last reported ${when(heardAt, now)}${running ? `, ${formatAgo(heardAt, now)}` : ''}.`}
+        </span>
         {pace === null ? null : (
           <span className="inline-flex items-center gap-2">
-            <span>
-              Next read in {formatCountdown(pace.at, now)}
-              {pace.waitsForReset ? ', when GitHub renews the hour' : ''}
-            </span>
+            <span>Next read in {formatCountdown(pace.at, now)}</span>
             <span className="h-1 w-20 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700" aria-hidden="true">
               <span
                 className="block h-full rounded-full bg-slate-400 transition-[width] duration-1000 ease-linear dark:bg-slate-500"
@@ -66,15 +83,13 @@ export function RefreshStatus({ readAt, pace, recorded, failure, now, onRefresh,
             </span>
           </span>
         )}
-        {recorded ? null : (
-          <button
-            type="button"
-            onClick={onRefresh}
-            className="rounded border border-slate-300 px-2 py-0.5 hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800"
-          >
-            Read now
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={onRefresh}
+          className="rounded border border-slate-300 px-2 py-0.5 hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800"
+        >
+          Read now
+        </button>
       </div>
     </div>
   )

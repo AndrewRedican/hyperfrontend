@@ -3,7 +3,7 @@
 import type { HistoryState, RunEstimate } from '@/lib/ci/estimate'
 import type { Execution, ExecutionChain, ExecutionTask } from '@/lib/ci/execution'
 import { formatClock, formatDuration } from '@/lib/ci/pipeline-view'
-import { CATEGORY_LABEL, ENVIRONMENT_LABEL, STATE_LABEL, categoryOf } from '@/lib/ci/vocabulary'
+import { CATEGORY_LABEL, ENVIRONMENT_LABEL, categoryOf, taskLabel } from '@/lib/ci/vocabulary'
 import { ExternalLink, OsIcon, StateMark, TargetIcon } from './marks'
 import { TaskEstimateRows } from './task-estimate'
 
@@ -21,6 +21,18 @@ export interface FoundTask {
   task: ExecutionTask
   /** Its chain */
   chain: ExecutionChain
+}
+
+/**
+ * What is known of a task that started and reported no end: when its runner last reported, and how long it had run by then.
+ * @param task - The task, which has a start and no end
+ * @param execution - The execution, whose lanes say when each runner ended
+ * @returns `, and reported no end: its runner's last report came at 11:11:56, 1h 25m after it started`
+ */
+function unendedSince(task: ExecutionTask, execution: Execution): string {
+  const last = execution.lanes.find((lane) => lane.environment === task.environment)?.endedAt ?? null
+  if (task.startedAt === null || last === null || last < task.startedAt) return ', and reported no end before its runner was over'
+  return `, and reported no end: the last report of its runner came at ${formatClock(last)}, ${formatDuration(last - task.startedAt)} after it started`
 }
 
 /**
@@ -58,7 +70,7 @@ export interface TaskDetailProps {
 /**
  * Everything known about the selected task: what it is, where it stands, when it ran, how long
  * it usually takes and, while it has not ended, when it is expected to, what it needed first,
- * why it was in the plan, and where its check run is.
+ * why it was in the plan, and its chain's own page where one is known.
  * @param props - See {@link TaskDetailProps}.
  * @param props.execution
  * @param props.selected
@@ -104,17 +116,18 @@ export function TaskDetail({ execution, selected, onSelect, estimate, history, n
       <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-slate-700 dark:text-slate-300">
         <dt className="text-slate-500 dark:text-slate-400">State</dt>
         <dd>
-          {STATE_LABEL[task.state]}
+          {taskLabel(task)}
           {task.exitCode !== null && task.exitCode !== 0 ? ` (exit code ${task.exitCode})` : ''}
           {task.detail === null ? '' : ` · ${task.detail}`}
         </dd>
         {task.startedAt !== null ? (
           <>
-            <dt className="text-slate-500 dark:text-slate-400">Ran</dt>
+            <dt className="text-slate-500 dark:text-slate-400">{task.endedAt === null ? 'Started' : 'Ran'}</dt>
             <dd>
               {formatClock(task.startedAt)}
               {task.endedAt === null ? '' : ` → ${formatClock(task.endedAt)}`}
               {task.durationMs === null ? '' : `, ${formatDuration(task.durationMs)}`}
+              {task.state === 'unended' ? unendedSince(task, execution) : ''}
               {execution.clock.start === null
                 ? ''
                 : task.startedAt < execution.clock.start
@@ -130,11 +143,7 @@ export function TaskDetail({ execution, selected, onSelect, estimate, history, n
         <dt className="text-slate-500 dark:text-slate-400">After</dt>
         <dd>
           {task.needs.length === 0 ? (
-            execution.plan?.truncated === true ? (
-              'unknown: the live plan dropped its dependencies to fit'
-            ) : (
-              'nothing: it may start at once'
-            )
+            'nothing: it may start at once'
           ) : (
             <ul className="flex flex-wrap gap-1">
               {task.needs.map((need) => {

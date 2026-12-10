@@ -50,7 +50,7 @@ function matrixOf(tasks: readonly ExecutionTask[]): [Category, Map<Environment, 
  * @returns `21` or `20 ✕1`
  */
 function describeCell(cell: Cell): string {
-  const others = (['failure', 'skipped', 'cancelled', 'ready', 'blocked', 'queued', 'unknown'] as const)
+  const others = (['failure', 'unended', 'skipped', 'cancelled', 'ready', 'blocked', 'queued', 'unknown'] as const)
     .filter((state) => cell.counts[state] > 0)
     .map((state) => `${STATE_GLYPH[state]}${cell.counts[state]}`)
   return others.length === 0 ? `${cell.total}` : `${cell.counts.success} ${others.join(' ')}`
@@ -62,7 +62,7 @@ function describeCell(cell: Cell): string {
  * @returns `21 tasks: 20 succeeded, 1 failed`
  */
 function wordCell(cell: Cell): string {
-  const parts = (['success', 'failure', 'skipped', 'cancelled', 'ready', 'blocked', 'queued', 'unknown'] as const)
+  const parts = (['success', 'failure', 'unended', 'skipped', 'cancelled', 'ready', 'blocked', 'queued', 'unknown'] as const)
     .filter((state) => cell.counts[state] > 0)
     .map((state) => `${cell.counts[state]} ${STATE_LABEL[state]}`)
   return `${cell.total} task${cell.total === 1 ? '' : 's'}: ${parts.join(', ')}`
@@ -115,7 +115,13 @@ function LaneCard({ lane, chains, tasks, peak, start }: LaneCardProps) {
         </p>
       ) : (
         <p className="text-slate-600 dark:text-slate-400">
-          {duration === null ? (lane.status === 'queued' ? 'not started' : 'running') : formatDuration(duration)}
+          {duration !== null
+            ? formatDuration(duration)
+            : lane.status === 'queued'
+              ? 'not started'
+              : lane.status === 'running'
+                ? 'running'
+                : 'no end reported'}
           {start !== null && lane.startedAt !== null ? ` · from +${formatDuration(lane.startedAt - start)}` : ''}
         </p>
       )}
@@ -136,7 +142,6 @@ export const MatrixView = memo(function MatrixView({ execution }: MatrixViewProp
   const environments = execution.lanes.map((lane) => lane.environment)
   const matrix = useMemo(() => matrixOf(tasks), [tasks])
   const plan = execution.stages.find((stage) => stage.name === 'plan') ?? null
-  const records = execution.stages.find((stage) => stage.name === 'records') ?? null
   const publishes = tasks.filter((task) => task.target === 'publish')
   const main = execution.plan?.main === true
   const arrow = (
@@ -192,10 +197,7 @@ export const MatrixView = memo(function MatrixView({ execution }: MatrixViewProp
             </div>
             {arrow}
             <div className="flex flex-col rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs lg:w-40 dark:border-slate-700 dark:bg-slate-900">
-              <p className="flex items-center gap-1.5 font-medium text-slate-900 dark:text-white">
-                {records === null ? null : <StateMark state={stateOfRun(records.status, records.conclusion)} of="records job" size={12} />}
-                record
-              </p>
+              <p className="font-medium text-slate-900 dark:text-white">record</p>
               <p className="my-auto pt-1 text-slate-600 dark:text-slate-400">
                 the plan and every runner&apos;s results, kept by the run-state service this page reads
               </p>
