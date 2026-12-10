@@ -75,7 +75,7 @@ jobs:
     needs: [plan]
     if: needs.plan.outputs.has-work == 'true'
     # why: the Linux publishes wait out the Windows and macOS jobs, up to their whole limit, so the Linux one gets room to publish after them
-    timeout-minutes: ${{ matrix.os == 'linux' && 150 || 120 }}
+    timeout-minutes: ${{ matrix.os == 'linux' && 190 || 150 }}
     permissions:
       contents: read
       checks: write # why: one check run per chain, best-effort
@@ -135,7 +135,7 @@ jobs:
         if: always()
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        # why: a job killed by its time limit or a cancel writes no final results and leaves its check runs in progress; this completes them from the partial record
+        # why: a job killed by its time limit or a cancel writes no final results and leaves its check runs in progress; this ends the tasks it was running as cancelled, sends the leg's end and completes the check runs from the partial record
         run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts finalize --environment ${{ matrix.os }} --summary
 
       - name: Upload results
