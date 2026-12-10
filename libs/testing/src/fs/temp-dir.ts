@@ -1,8 +1,9 @@
 import type { FileContent, FileTree } from './write-tree'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, afterEach, before, beforeEach } from 'node:test'
+import { removeTree } from './remove-tree'
 import { within, writeFile, writeTree } from './write-tree'
 
 /**
@@ -93,15 +94,6 @@ function makeDirectory(options: TempDirOptions): string {
 }
 
 /**
- * Deletes a directory tree, retrying while Windows still holds a handle open in it.
- *
- * @param path - The directory to delete.
- */
-function removeDirectory(path: string): void {
-  rmSync(path, { recursive: true, force: true, maxRetries: 3 })
-}
-
-/**
  * Creates a temporary directory now, for the caller to remove.
  *
  * Use it at module or suite scope with a matching `after`, or inside a single test with a
@@ -126,7 +118,7 @@ export function createTempDir(options: TempDirOptions = {}): TempDir {
   const path = makeDirectory(options)
   return handleFor(
     () => path,
-    () => removeDirectory(path)
+    () => removeTree(path)
   )
 }
 
@@ -159,7 +151,7 @@ export function useTempDir(options: UseTempDirOptions = {}): TempDir {
     return current
   }
   const remove = (): void => {
-    if (current !== undefined) removeDirectory(current)
+    if (current !== undefined) removeTree(current)
     current = undefined
   }
   const [setUp, tearDown] = options.scope === 'all' ? [before, after] : [beforeEach, afterEach]
