@@ -162,11 +162,11 @@ Every model, option, step and outcome type is in the [API reference](https://www
 
 ## Compatibility
 
-<!-- hf:media start id="runtimes" scene="runtimes-versioning" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 18 or later; not a target for evergreen browsers and web workers" -->
+<!-- hf:media start id="runtimes" scene="runtimes-versioning" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 22 or later; not a target for evergreen browsers and web workers" -->
 
 | Environment     | Supported |
 | --------------- | :-------: |
-| Node.js >= 18   |    ✅     |
+| Node.js >= 22   |    ✅     |
 | Modern Browsers |    ❌     |
 | Web Workers     |    ❌     |
 
@@ -177,6 +177,8 @@ Every model, option, step and outcome type is in the [API reference](https://www
 | Linux            |    ✅     |
 | macOS            |    ✅     |
 | Windows          |    ✅     |
+
+The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend.dev/docs/node-support/).
 
 ### Output Formats
 
