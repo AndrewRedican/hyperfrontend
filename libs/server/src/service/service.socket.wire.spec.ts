@@ -242,10 +242,11 @@ describe('a service on a real socket, on the wire', () => {
     })
 
     it('keeps nothing tracked after a pipelined pair whose client left, so it closes long before its grace', async () => {
-      const { service } = await abandon(10000)
+      const graceMs = 10000
+      const { service } = await abandon(graceMs)
       const began = performance.now()
       await service.handle.close()
-      expect(performance.now() - began).toBeLessThan(5000)
+      expect(performance.now() - began).toBeLessThan(graceMs)
     })
 
     it('cuts a queued large response to a client that stops reading only after the first response was sent', async () => {
@@ -413,15 +414,22 @@ describe('a service on a real socket, on the wire', () => {
     })
 
     it('delivers everything to a slow reader that keeps taking bytes for longer than the stall bound', async () => {
-      const service = await serve([() => ok(Buffer.alloc(32 * MIB, 0x63))])
+      const stallBound = 2000
+      const service = await serve([() => ok(Buffer.alloc(32 * MIB, 0x63))], { writeIdleTimeoutMs: stallBound })
       const client = await open(service.port)
+      let slow = true
       client.socket.pause()
+      // how: one listener for the whole case, so none is left behind to pause the socket again once the reader stops being slow
+      client.socket.on('data', () => void (slow && client.socket.pause()))
       client.socket.write(`GET / ${GET}`)
-      // how: the reader takes one chunk every 10 ms, far less than the socket could carry, so the writer waits again and again, and no wait lasts the 400 ms of the bound
-      const reading = setInterval(() => void client.socket.once('data', () => client.socket.pause()).resume(), 10)
+      // how: the reader takes one chunk every 10 ms, far less than the socket could carry, so the writer waits again and again, each wait a few of the reader's turns long, and a turn would have to run tens of times late for a wait to last the bound
+      const reading = setInterval(() => void client.socket.resume(), 10)
       cleanups.push(() => clearInterval(reading))
-      await sleep(1200)
+      await settled(() => client.received() > 0)
+      // how: the pause starts with the first byte the client took, so the response itself has been on its way for longer than the bound when it is looked at midway, with at most half of it taken
+      await sleep(1.25 * stallBound)
       const midway = { requests: service.requests(), partial: client.received() < 32 * MIB }
+      slow = false
       clearInterval(reading)
       client.socket.resume()
       await settled(() => service.requests().length === 1 && client.received() > 32 * MIB, 20000)

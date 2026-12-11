@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process'
 import { connect } from 'node:net'
 import { PassThrough, Readable, Transform, Writable, pipeline } from 'node:stream'
 import { afterEach } from 'node:test'
-import { describe, expect, it, sleep, waitUntil } from '@hyperfrontend/testing'
+import { describe, expect, it, sleep, waitFor, waitUntil } from '@hyperfrontend/testing'
 import { route, router } from './router'
 import { startService } from './service'
 
@@ -187,35 +187,39 @@ describe('a service on a real socket, its request bounds', () => {
   })
 
   it('lets a route with a higher ceiling outlive the service ceiling', async () => {
+    const serviceCeiling = 200
+    let entered = false
     const service = await serveRoute(
       'POST',
-      async (request) => ({ status: 200, headers: {}, body: await request.body.bytes() }),
-      {
-        requestTimeoutMs: 3000,
+      async (request) => {
+        entered = true
+        return { status: 200, headers: {}, body: await request.body.bytes() }
       },
-      { requestTimeoutMs: 200 }
+      { requestTimeoutMs: 20000 },
+      { requestTimeoutMs: serviceCeiling }
     )
     const client = await open(service.port, `${upload(6)}abc`)
-    await sleep(500)
+    await settled(() => entered)
+    // how: the pause starts after the handler did, so on any machine the service ceiling has passed when the body ends, and the route's is fifty times further off than the pause is long
+    await sleep(2 * serviceCeiling)
     client.socket.write('def')
     await settled(() => service.requests().length === 1 && client.statuses() !== '')
     expect({ statuses: client.statuses(), requests: service.requests() }).toEqual({ statuses: '200', requests: [['only', 200, 'sent']] })
   })
 
   it('cuts a route with a lower ceiling first, naming the route', async () => {
+    const serviceCeiling = 5000
     const service = await serveRoute(
       'POST',
       (request) => request.body.bytes().then(() => streamed(Readable.from([]))),
       { requestTimeoutMs: 150 },
-      {
-        requestTimeoutMs: 5000,
-      }
+      { requestTimeoutMs: serviceCeiling }
     )
     const client = await open(service.port, `${upload(100)}abc`)
     await settled(() => client.closedAt > 0)
     expect({
       statuses: client.statuses(),
-      early: client.closedAt - client.opened < 2500,
+      early: client.closedAt - client.opened < serviceCeiling,
       place: placeOf(service, 'request-timeout'),
     }).toEqual({
       statuses: '408',
@@ -225,11 +229,11 @@ describe('a service on a real socket, its request bounds', () => {
   })
 
   it('cuts a body dripped one byte at a time at the ceiling, which a drip does not extend', async () => {
-    const service = await serve([(request) => request.body.bytes().then(() => streamed(Readable.from([])))], { requestTimeoutMs: 700 })
+    const service = await serve([(request) => request.body.bytes().then(() => streamed(Readable.from([])))], { requestTimeoutMs: 1000 })
     const client = await open(service.port, `${upload(100)}a`)
-    // how: the client stops writing well before the ceiling, so nothing it sends can meet the closed connection and draw a reset
+    // how: the three drips take a sixteenth of the ceiling, so the client stops writing well before it and nothing it sends can meet the closed connection and draw a reset
     for (let drip = 0; drip < 3; drip += 1) {
-      await sleep(100)
+      await sleep(20)
       client.socket.write('a')
     }
     await settled(() => client.closedAt > 0)
@@ -237,13 +241,15 @@ describe('a service on a real socket, its request bounds', () => {
   })
 
   it('answers 408 at the body idle bound to an upload that stops in the middle under a long ceiling', async () => {
-    const service = await serveRoute('POST', (request) => request.body.bytes().then(() => streamed(Readable.from([]))), {
-      requestTimeoutMs: 20000,
-      readIdleTimeoutMs: 200,
-    })
+    const bounds = { requestTimeoutMs: 20000, readIdleTimeoutMs: 200 }
+    const service = await serveRoute('POST', (request) => request.body.bytes().then(() => streamed(Readable.from([]))), bounds)
     const client = await open(service.port, `${upload(100)}abc`)
     await settled(() => client.closedAt > 0)
-    expect({ statuses: client.statuses(), early: client.closedAt - client.opened < 5000, failures: service.failures() }).toEqual({
+    expect({
+      statuses: client.statuses(),
+      early: client.closedAt - client.opened < bounds.requestTimeoutMs,
+      failures: service.failures(),
+    }).toEqual({
       statuses: '408',
       early: true,
       failures: ['request-idle'],
@@ -282,15 +288,21 @@ describe('a service on a real socket, its request bounds', () => {
         })
         return streamed(request.body.stream(Number.POSITIVE_INFINITY).pipe(counter))
       },
-      { requestTimeoutMs: 20000, readIdleTimeoutMs: 300, streamIdleTimeoutMs: 300 }
+      { requestTimeoutMs: 20000, readIdleTimeoutMs: 500, streamIdleTimeoutMs: 500 }
     )
-    const client = await open(service.port, `${upload(8)}a`)
-    for (let chunk = 0; chunk < 7; chunk += 1) {
-      await sleep(150)
+    const drips = 50
+    const client = await open(service.port, `${upload(drips + 1)}a`)
+    // how: a byte every 25 ms for 1250 ms, so the upload outlasts both bounds more than twice over while a gap would have to run twenty times late to reach either
+    for (let drip = 0; drip < drips; drip += 1) {
+      await sleep(25)
       client.socket.write('a')
     }
     await settled(() => service.requests().length === 1 && client.statuses() !== '')
-    expect({ statuses: client.statuses(), counted: client.text().endsWith('8\r\n0\r\n\r\n'), failures: service.failures() }).toEqual({
+    expect({
+      statuses: client.statuses(),
+      counted: client.text().endsWith(`\r\n${drips + 1}\r\n0\r\n\r\n`),
+      failures: service.failures(),
+    }).toEqual({
       statuses: '200',
       counted: true,
       failures: [],
@@ -300,14 +312,18 @@ describe('a service on a real socket, its request bounds', () => {
   it.each([[KIB], [64 * KIB], [MIB]])(
     'answers 503 within two stream periods behind a stalled source, for a body of %p bytes sent whole and never read',
     async (size) => {
-      const service = await serveRoute('POST', () => streamed(stalled()), { requestTimeoutMs: 20000, streamIdleTimeoutMs: 300 })
+      const bounds = { requestTimeoutMs: 20000, streamIdleTimeoutMs: 300 }
+      let entered = false
+      const service = await serveRoute('POST', () => ((entered = true), streamed(stalled())), bounds)
+      const yardstick = await serveRoute('POST', () => streamed(stalled()), bounds)
       const client = await open(service.port, Buffer.concat([Buffer.from(upload(size)), Buffer.alloc(size, 0x61)]))
-      await settled(() => client.closedAt > 0 || client.statuses() !== '', 10000)
-      expect({ statuses: client.statuses(), within: Date.now() - client.opened < 3000, failures: service.failures() }).toEqual({
-        statuses: '503',
-        within: true,
-        failures: ['stream-idle'],
-      })
+      await settled(() => entered)
+      // how: the two periods are counted on the kernel's own timer and not on the wall clock: a bodiless request under the same bounds is cut after exactly one period, and two of them run one after the other, the first sent after the upload's handler ran. A late machine delays both counts alike, so the upload is answered by the time the second one is, and an upload that took a third period would not be
+      for (let period = 0; period < 2; period += 1) {
+        const measure = await open(yardstick.port, upload(0))
+        await settled(() => measure.statuses() !== '')
+      }
+      expect({ statuses: client.statuses(), failures: service.failures() }).toEqual({ statuses: '503', failures: ['stream-idle'] })
     }
   )
 
@@ -372,15 +388,22 @@ describe('a service on a real socket, its stream bounds', () => {
   it('does not cut a slow, steady reader under a short stream bound, since the writer waits for the client and not for the source', async () => {
     let left = 256
     const source = new Readable({ read: () => void source.push(left-- > 0 ? Buffer.alloc(65536, 0x62) : null) })
-    const service = await serveRoute('GET', () => streamed(source), { streamIdleTimeoutMs: 150 }, { writeIdleTimeoutMs: 2000 })
+    const bounds = { streamIdleTimeoutMs: 150 }
+    const service = await serveRoute('GET', () => streamed(source), bounds, { writeIdleTimeoutMs: 2000 })
     const client = await open(service.port)
+    let slow = true
     client.socket.pause()
+    // how: one listener for the whole case, so none is left behind to pause the socket again once the reader stops being slow
+    client.socket.on('data', () => void (slow && client.socket.pause()))
     client.socket.write('GET /stream HTTP/1.1\r\nHost: service.test\r\n\r\n')
-    // how: the reader takes one chunk every 10 ms, so the writer waits on the client again and again for far longer than the stream bound
-    const reading = setInterval(() => void client.socket.once('data', () => client.socket.pause()).resume(), 10)
+    // how: the reader takes one chunk every 10 ms, so the writer waits on the client again and again for far longer than the stream bound, and a wait would have to run two hundred times late to reach the write bound
+    const reading = setInterval(() => void client.socket.resume(), 10)
     cleanups.push(() => clearInterval(reading))
-    await sleep(800)
+    await settled(() => client.received() > 0)
+    // how: the pause starts with the first byte the client took, so five stream bounds have passed on the response itself when it is looked at midway
+    await sleep(5 * bounds.streamIdleTimeoutMs)
     const midway = { failures: service.failures(), requests: service.requests(), partial: client.received() < 16 * MIB }
+    slow = false
     clearInterval(reading)
     client.socket.resume()
     await settled(() => service.requests().length === 1, 20000)
@@ -449,12 +472,13 @@ describe('a service on a real socket, its timers at close', () => {
     const timers = (): number => process.getActiveResourcesInfo().filter((resource) => resource === 'Timeout').length
     const before = timers()
     const events: ServiceEvent[] = []
+    let entered = 0
     const handle = await startService(
       {
         steps: [
           router({
-            upload: route('POST', '/upload', (request) => request.body.bytes().then(() => streamed(stalled()))),
-            stream: route('GET', '/stream', () => streamed(stalled())),
+            upload: route('POST', '/upload', (request) => ((entered += 1), request.body.bytes().then(() => streamed(stalled())))),
+            stream: route('GET', '/stream', () => ((entered += 1), streamed(stalled()))),
           }),
         ],
         port: 0,
@@ -465,11 +489,12 @@ describe('a service on a real socket, its timers at close', () => {
     )
     const uploading = await open(handle.port, `${upload(100)}abc`)
     const streaming = await open(handle.port, 'GET /stream HTTP/1.1\r\nHost: service.test\r\n\r\n')
-    await sleep(50)
+    // how: a handler that ran has its request in flight, the ceiling and the idle bound of the upload and the stream bound of the other all armed
+    await settled(() => entered === 2)
     await handle.close()
     uploading.socket.destroy()
     streaming.socket.destroy()
-    await sleep(20)
-    expect(timers()).toBeLessThanOrEqual(before)
+    // how: the count is read at once and again until it holds, so whatever the sockets still have to run gets its turns and a timer the service left behind fails the case
+    await waitFor(() => expect(timers()).toBeLessThanOrEqual(before), { interval: 5 })
   })
 })
