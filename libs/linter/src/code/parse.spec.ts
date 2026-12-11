@@ -35,10 +35,8 @@ describe('parseCode', () => {
   })
 
   it('parses deeply nested parenthesised defaults without retrying each failed arrow function', () => {
-    const text = `x = ${'(a = '.repeat(40)}1${')'.repeat(40)}\n`
-    const started = performance.now()
-    parseCode(text, '.ts')
-    expect(performance.now() - started).toBeLessThan(1000)
+    // why: a parser that retries each failed arrow function doubles its work at every level and never returns from forty, so the case ends at the file's time limit, which names it
+    expect(parseCode(`x = ${'(a = '.repeat(40)}1${')'.repeat(40)}\n`, '.ts').error).toBeNull()
   })
 })
 
