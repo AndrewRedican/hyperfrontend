@@ -219,6 +219,12 @@ describe('renderCompatibilityDocument', () => {
     )
   })
 
+  it('links the policy the Node.js floors follow under the engine table', () => {
+    expect(sectionOf(buildCompatibilityDocument(workspaceWithTwoLibraries()), '## Engine Requirements')).toContain(
+      'A library that runs on Node.js declares its floor by the [Node.js support policy](NODE_SUPPORT.md); one that imports nothing of Node.js keeps the floor it was first published with.'
+    )
+  })
+
   it('renders the dependency table with a dash for a library that depends on nothing first-party', () => {
     const document = buildCompatibilityDocument(workspaceWithTwoLibraries())
     const dependencies = sectionOf(document, '## Dependency Graph')
