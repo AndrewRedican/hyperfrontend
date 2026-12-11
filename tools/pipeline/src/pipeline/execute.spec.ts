@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
-import { describe, expect, it } from '@hyperfrontend/testing'
+import { describe, expect, it, waitUntil } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
 import { createFakeChildProcess } from '@hyperfrontend/testing/process'
 import { executeTask, logPathOf, needsShell, replayLines, runCommand } from './execute'
@@ -17,6 +17,12 @@ const directory = useTempDir({ prefix: 'execute-' })
 
 /** A command that runs until something ends it. */
 const LINGERING = ['node', '-e', 'setTimeout(() => undefined, 60000)']
+
+/** How long two processes started one from the other are given to come up: seconds on a loaded runner. */
+const STARTING = { timeout: 20_000, interval: 25 }
+
+/** How long a tree of processes is given to be gone after it was ended. */
+const ENDING = { timeout: 10_000, interval: 25 }
 
 /**
  * Pauses.
@@ -164,13 +170,17 @@ describe('runCommand', () => {
     )
     const controller = new AbortController()
     const pending = runCommand(['node', parent], { cwd: directory.path, signal: controller.signal })
-    for (let waited = 0; !existsSync(beat) && waited < 5000; waited += 25) await pause(25)
+    await waitUntil(() => existsSync(beat), STARTING)
     controller.abort()
     await pending
-    await pause(200)
-    const before = readFileSync(beat, 'utf8')
-    await pause(300)
-    expect(readFileSync(beat, 'utf8')).toBe(before)
+    // how: the grandchild writes every 20 ms while it lives, so it has ended once the file stays as it was for fifteen of those; ending a tree takes a moment that depends on the platform and the load, so the check is repeated until it holds
+    const silent = async (): Promise<boolean> => {
+      const seen = readFileSync(beat, 'utf8')
+      await pause(300)
+      return readFileSync(beat, 'utf8') === seen
+    }
+    await waitUntil(silent, ENDING)
+    expect(await silent()).toBe(true)
   })
 
   it('starts the command as the leader of its own process group on POSIX', async () => {
