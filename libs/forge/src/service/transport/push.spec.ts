@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it, waitUntil } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
 import { startTransport } from '../__test-utils__/transport'
+import { WAIT_MS } from '../__test-utils__/wait'
 
 const BOUND = 1048576
 
@@ -77,13 +78,14 @@ describe('a push through the transport', () => {
         const refs = (await transport.forge.stores.metadata.get('forge', 'refs', id))?.value as { refs: Record<string, string> }
         return Object.keys(refs.refs).length > 0 ? Object.keys(refs.refs) : undefined
       },
-      { timeout: 10000 }
+      { timeout: WAIT_MS }
     )
     await transport.idle()
     await transport.forge.stop()
     expect({ code: pushed.code, recorded }).toEqual({ code: 0, recorded: ['refs/heads/main'] })
   })
 
+  // why: four pushes, a clone and three commits each start several children on both sides of the transport, and a Windows runner starts a child several times slower, so the bound is the work's own, not the default
   it('takes a push from a shallow clone under the bound and refuses one over it with the report', async () => {
     const transport = await start()
     const { client } = transport
@@ -99,7 +101,7 @@ describe('a push through the transport', () => {
     await transport.idle()
     await transport.forge.stop()
     expect({ small: small.code, big: [big.code, big.stderr.includes('object too large')] }).toEqual({ small: 0, big: [1, true] })
-  })
+  }, 120_000)
 
   it("leaves no refusal of Git's probe in the audit for a push over 1 MiB", async () => {
     const transport = await start({ FORGE_MAX_OBJECT_BYTES: '4194304' })
@@ -120,7 +122,7 @@ describe('a push through the transport', () => {
     await transport.forge.stores.metadata.delete('forge', 'refs', id, refs?.version as number)
     await transport.forge.stores.metadata.put('forge', 'refs', id, { schema: 2 }, null)
     const pushed = await transport.client.run(['push', transport.url('public'), 'main'], transport.token, transport.work)
-    await waitUntil(() => transport.forge.written.some((line) => line.includes('code=push-record-failed')), { timeout: 10000 })
+    await waitUntil(() => transport.forge.written.some((line) => line.includes('code=push-record-failed')), { timeout: WAIT_MS })
     await transport.idle()
     await transport.forge.stop()
     expect(pushed.code).toBe(0)

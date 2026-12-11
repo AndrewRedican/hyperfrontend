@@ -8,6 +8,7 @@ import { useTempDir } from '@hyperfrontend/testing/fs'
 import { refusedForge, SETTINGS, startForge } from './__test-utils__/service'
 import { recordingShield } from './__test-utils__/shield'
 import { memoryStores } from './__test-utils__/stores'
+import { WAIT_MS } from './__test-utils__/wait'
 import { dataLayout, writeInstanceMark } from './data-dir'
 import { defineForge, runForge } from './define'
 
@@ -117,13 +118,14 @@ describe('defineForge', () => {
     expect(run.output).toContain('git 2.20.0 is older than 2.32.0, which Forge needs')
   })
 
+  // why: the start waits out Git's whole 5 s and the child's end is awaited after it, and a loaded Windows runner starts and ends a child several times slower, so the bound is the work's own, not the default
   it('refuses to start with a Git that does not answer', async () => {
     const idFile = temp.resolve('stand-in.pid')
     const run = await refusedForge({ dataDir: temp.path, options: { git: [process.execPath, STAND_IN, `silent:${idFile}`] } })
     // why: the start is refused as the child is told to end, and on Windows a directory a running child works in cannot be removed
-    await waitUntil(() => hasEnded(Number(readFileSync(idFile, 'utf8'))), { timeout: 10000 })
+    await waitUntil(() => hasEnded(Number(readFileSync(idFile, 'utf8'))), { timeout: WAIT_MS })
     expect(run.output).toContain('git --version did not answer within 5 s')
-  })
+  }, 60_000)
 
   it('refuses to start without Git, never naming the command', async () => {
     const run = await refusedForge({ dataDir: temp.path, env: { FORGE_GIT: temp.resolve('secret-git-path') } })

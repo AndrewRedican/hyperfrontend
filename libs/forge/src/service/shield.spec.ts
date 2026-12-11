@@ -3,6 +3,7 @@ import { describe, expect, it, jest, waitUntil } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
 import { startForge } from './__test-utils__/service'
 import { centralShield, recordingShield } from './__test-utils__/shield'
+import { WAIT_MS } from './__test-utils__/wait'
 import { forgeSignatures, judgePath, openForgeShield } from './shield'
 
 /**
@@ -67,7 +68,7 @@ describe('openForgeShield', () => {
       variables: { SHIELD_ORIGIN: 'http://shield.internal:8080', SHIELD_KEY: { reveal: () => 'k'.repeat(32) } },
       report,
     })
-    await waitUntil(() => central.calls.length > 0)
+    await waitUntil(() => central.calls.length > 0, { timeout: WAIT_MS })
     await opened.shield?.close()
     expect({ kind: opened.kind, url: central.calls[0]?.url }).toEqual({ kind: 'central', url: 'http://shield.internal:8080/v1/exclusions' })
   })
