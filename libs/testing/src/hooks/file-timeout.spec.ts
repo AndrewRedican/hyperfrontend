@@ -58,6 +58,17 @@ it('blocks its thread', async () => {
 }
 
 /**
+ * The files one run takes one at a time: together they last longer than the limit they run under, and each ends far inside it, so starting a process late on a loaded machine cannot push a file past the limit.
+ */
+const SEQUENCE = ['first.spec.ts', 'second.spec.ts', 'third.spec.ts', 'fourth.spec.ts']
+
+/** How long each file of the sequence lasts, in milliseconds. */
+const SEQUENCE_FILE_MS = 2000
+
+/** The limit the sequence runs under, in milliseconds: less than its four files together, five seconds more than one of them. */
+const SEQUENCE_LIMIT_MS = 7000
+
+/**
  * Spec files that end by themselves, and a script that is not a spec file at all.
  */
 const ENDING = {
@@ -65,18 +76,17 @@ const ENDING = {
 
 it('ends by itself', () => {})
 `,
-  'first.spec.ts': `import { it } from 'node:test'
+  ...Object.fromEntries(
+    SEQUENCE.map((name) => [
+      name,
+      `import { it } from 'node:test'
 
-it('takes three seconds', async () => {
-  await new Promise((resolve) => setTimeout(resolve, 3000))
+it('takes a while', async () => {
+  await new Promise((resolve) => setTimeout(resolve, ${SEQUENCE_FILE_MS}))
 })
 `,
-  'second.spec.ts': `import { it } from 'node:test'
-
-it('takes three seconds more', async () => {
-  await new Promise((resolve) => setTimeout(resolve, 3000))
-})
-`,
+    ])
+  ),
   'plain.mjs': 'setTimeout(() => {}, 1000)\n',
 }
 
@@ -230,7 +240,7 @@ type Runs = {
   neverEnding: Finished
   /** One file that ends at once, under a limit of a minute. */
   passing: Finished
-  /** Two files of three seconds each, one at a time, under a limit of five seconds. */
+  /** Four files of two seconds each, one at a time, under a limit of seven seconds. */
   sequence: Finished
   /** A script that is not a spec file and lasts a second, under a limit of 200 milliseconds. */
   script: Finished
@@ -238,16 +248,20 @@ type Runs = {
 
 let runs: Runs
 
+/** The time the hook that starts every run is given. */
+const HOOK = { timeout: 120_000 }
+
 before(async () => {
   const dir = createTempDir({ prefix: 'hf-file-timeout-', tree: { ...NEVER_ENDING, ...ENDING } })
   const [neverEnding, passing, sequence, script] = await Promise.all([
     runSpecs(dir.path, '3000', ['child.spec.ts', 'listener.spec.ts', 'blocked.spec.ts']),
     runSpecs(dir.path, '60000', ['passing.spec.ts']),
-    runSpecs(dir.path, '5000', ['--test-concurrency=1', 'first.spec.ts', 'second.spec.ts']),
+    runSpecs(dir.path, String(SEQUENCE_LIMIT_MS), ['--test-concurrency=1', ...SEQUENCE]),
     runNode(dir.path, '200', ['plain.mjs']),
   ])
   runs = { dir, neverEnding, passing, sequence, script }
-})
+  // why: four runs start their processes at once here, which takes many times longer on a loaded runner than the runs themselves
+}, HOOK)
 
 after(() => runs.dir.remove())
 
