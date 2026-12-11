@@ -33,6 +33,8 @@ const config: TestConfig = {
    * - functions: V8 counts inline `sort` and `filter` callbacks as functions of their own.
    */
   coverageThresholds: { lines: 99, branches: 96, functions: 97 },
+  // why: Node bounds a test and never a spec file, so a file that leaves a child, a listener or a timer behind, or blocks its thread, would hold the run until the task's limit
+  fileTimeout: 300_000,
 }
 
 export default config
