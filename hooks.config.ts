@@ -42,6 +42,12 @@ export default defineHooks({
         'Security audit failed. Run "npm audit" in the reported project directory to see the advisories. Fix one through package.json; when no patched release exists, record a dated exception in audit-exceptions.json.',
     },
     {
+      name: 'node-support',
+      run: ['hf', 'run', 'tool-pipeline:node-support'],
+      failText:
+        'A package or the workspace declares a Node.js release outside the lines Node.js still maintains, or NODE_SUPPORT.md is out of step. Read the findings above; "npx hf run tool-pipeline:node-support --write" regenerates the document.',
+    },
+    {
       name: 'version-check',
       run: ['hf', 'affected', '-t', 'version-check'],
       failText:
