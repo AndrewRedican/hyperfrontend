@@ -170,11 +170,12 @@ The main run after the merge never inherits. It plans from the last planned main
 - CodeQL static analysis for JavaScript
 - npm dependency vulnerability scanning
 - Fails on high or critical vulnerabilities
+- Node.js support: every floor a package declares, and the release `.nvmrc` pins, must sit on a Long Term Support line Node.js still maintains, per [`NODE_SUPPORT.md`](../../NODE_SUPPORT.md). A line within thirty days of its end of life raises a warning annotation, and from the day it ends the job fails. The weekly run is what notices that day, a day Node.js moved in its schedule, and a security release the pin has lacked for fourteen days, on weeks no commit lands
 
 **Jobs**:
 
 - `codeql-analysis`: Static code analysis
-- `dependency-audit`: Checks for vulnerable dependencies
+- `dependency-audit`: Checks for vulnerable dependencies, then for Node.js support (`tools/pipeline/bin/node-support.ts --upstream`)
 
 ## Custom Actions
 
@@ -326,7 +327,7 @@ The following branch protection rules should be configured for the `main` branch
 
 2. **From `security-scan.yml`**:
    - `code analysis` (CodeQL analysis)
-   - `dependency audit` (npm vulnerability scan)
+   - `dependency audit` (npm vulnerability scan and Node.js support)
 
 **Why CodeQL as a required check?**
 

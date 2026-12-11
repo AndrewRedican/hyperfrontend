@@ -52,3 +52,7 @@ jobs:
       # why: the same check as the local audit target, so an advisory with a dated exception in audit-exceptions.json is excused here exactly as it is before a push
       - name: Check for security vulnerabilities
         run: node tools/pipeline/scripts/audit.mjs --level high
+
+      # why: Node.js is the one dependency no lockfile holds; the weekly run is what notices a line reaching end of life, a day Node.js moved and a security release the pin lacks, on days no commit lands
+      - name: Check Node.js support
+        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/node-support.ts --upstream
