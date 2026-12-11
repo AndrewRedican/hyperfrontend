@@ -82,7 +82,7 @@ Each rule is one module with its specification beside it. When the packaged rule
 npm install --save-dev @hyperfrontend/linter
 ```
 
-Requires Node.js 24 or later, which loads the TypeScript configuration file without a compiler.
+Requires Node.js 24.24 or later, which loads the TypeScript configuration file without a compiler.
 
 ## Quick Start
 
@@ -131,7 +131,7 @@ The packaged rules reimplement rules from [ESLint](https://eslint.org/), [typesc
 
 ## Compatibility
 
-Requires Node.js 24 or later. There is no browser build.
+Requires Node.js 24.24 or later. There is no browser build.
 
 <!-- hf:media start id="runtimes" scene="runtimes-linter" asset="runtimes" docs="#compatibility" alt="The runtimes @hyperfrontend/linter supports" -->
 
@@ -148,6 +148,8 @@ Requires Node.js 24 or later. There is no browser build.
 | Linux            |    ✅     |
 | macOS            |    ✅     |
 | Windows          |    ✅     |
+
+The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend.dev/docs/node-support/).
 
 ### Output Formats
 
