@@ -204,14 +204,18 @@ The selection and execution of work are not actions: `tools/pipeline/bin/pipelin
 
 ### Pinned Action Versions
 
-All third-party actions are pinned to specific commit SHAs for security:
+Every third-party action but one is pinned to a commit SHA, and each of those releases runs on the `node24` runtime:
 
 - `actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd` (v6.0.2)
 - `actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238` (v6.2.0)
-- `actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02` (v4.6.2)
-- `actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093` (v4.3.0)
+- `actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9` (v7.0.2)
+- `actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333` (v8.0.2)
 - `actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306` (v5.0.3)
-- `dorny/paths-filter@de90cc6fb38fc0963ad72b210f1f284cd68cea36` (v3.0.2)
+- `actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3` (v9.0.0)
+- `softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60` (v3.0.5)
+- `github/codeql-action@819595899d1cfe1cc8699600736abce75d59edb3` (v4.39.6), for both `init` and `analyze`
+
+The one exception is `contributor-assistant/github-action@v2.6.1` in [cla.yml](./cla.yml): v2.6.1 is its newest release, it is named by tag, and it still declares the `node20` runtime.
 
 ### Dependabot
 

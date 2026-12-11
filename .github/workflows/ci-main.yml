@@ -61,7 +61,7 @@ jobs:
         run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts plan --planned-base --fallback-all --main --catch-up ${{ inputs.full == true && '--all' || '' }} --summary --hand-off --checks
 
       - name: Upload plan
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pipeline-plan
           path: |
@@ -101,7 +101,7 @@ jobs:
         uses: ./.github/actions/setup-monorepo
 
       - name: Download plan
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: pipeline-plan
           path: .hf/pipeline
@@ -140,7 +140,7 @@ jobs:
 
       - name: Upload results
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pipeline-results-${{ matrix.os }}
           path: |
@@ -151,7 +151,7 @@ jobs:
 
       - name: Upload coverage
         if: always() && matrix.os == 'linux'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-reports-main
           path: coverage/
@@ -160,7 +160,7 @@ jobs:
 
       - name: Upload dist
         if: matrix.os == 'linux'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: dist/
@@ -187,7 +187,7 @@ jobs:
       - name: Download plan and results
         # why: a plan that failed uploaded nothing, and the attempt is ended all the same
         continue-on-error: true
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: pipeline-*
           path: .hf/pipeline
@@ -227,7 +227,7 @@ jobs:
         uses: ./.github/actions/setup-monorepo
 
       - name: Download plan
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: pipeline-plan
           path: .hf/pipeline
@@ -235,7 +235,7 @@ jobs:
       - name: Download Linux results
         # why: a Linux job that ended before uploading leaves no results, which reads as nothing published
         continue-on-error: true
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: pipeline-results-linux
           path: .hf/pipeline
@@ -264,7 +264,7 @@ jobs:
         uses: ./.github/actions/setup-monorepo
 
       - name: Download plan
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: pipeline-plan
           path: .hf/pipeline
