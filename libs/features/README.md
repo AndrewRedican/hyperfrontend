@@ -199,11 +199,11 @@ Every option, handle, contract and payload type is in the [API reference](https:
 
 ## Compatibility
 
-<!-- hf:media start id="runtimes" scene="runtimes-features" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 18 or later and evergreen browsers, with partial support in web workers" -->
+<!-- hf:media start id="runtimes" scene="runtimes-features" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 22 or later and evergreen browsers, with partial support in web workers" -->
 
 | Environment     | Supported |
 | --------------- | :-------: |
-| Node.js >= 18   |    ✅     |
+| Node.js >= 22   |    ✅     |
 | Modern Browsers |    ✅     |
 | Web Workers     |    ⚠️     |
 
@@ -215,7 +215,9 @@ Every option, handle, contract and payload type is in the [API reference](https:
 | macOS            |    ✅     |
 | Windows          |    ✅     |
 
-Support is per entry point. [`/host`](https://www.hyperfrontend.dev/docs/libraries/features/host/) and [`/hostee`](https://www.hyperfrontend.dev/docs/libraries/features/hostee/) are browser runtimes, [`/cli`](https://www.hyperfrontend.dev/docs/libraries/features/cli/), [`/server`](https://www.hyperfrontend.dev/docs/libraries/features/server/), and [`/generators`](https://www.hyperfrontend.dev/docs/libraries/features/generators/) are Node-only, and the root entry is DOM-free and runs anywhere. Every entry loads on Node.js 18, with one version note: a `feature.config.ts` or `*.contract.ts` file is imported natively, so authoring them in TypeScript needs Node.js 23.6 or later (22.6 with `--experimental-strip-types`), while JSON and JavaScript files have no floor of their own.
+Support is per entry point. [`/host`](https://www.hyperfrontend.dev/docs/libraries/features/host/) and [`/hostee`](https://www.hyperfrontend.dev/docs/libraries/features/hostee/) are browser runtimes, [`/cli`](https://www.hyperfrontend.dev/docs/libraries/features/cli/), [`/server`](https://www.hyperfrontend.dev/docs/libraries/features/server/), and [`/generators`](https://www.hyperfrontend.dev/docs/libraries/features/generators/) are Node-only, and the root entry is DOM-free and runs anywhere. A `feature.config.ts` or `*.contract.ts` file is imported natively, with Node.js stripping its types, so it is limited to erasable syntax (no enums, namespaces or parameter properties).
+
+The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend.dev/docs/node-support/).
 
 ### Output Formats
 

@@ -16,7 +16,7 @@
         "macos": "full",
         "windows": "full"
       },
-      "note": "Support is per entry point: `/host` and `/hostee` are browser runtimes, `/cli`, `/server`, and `/generators` are Node-only, and the root entry is DOM-free and runs anywhere. TypeScript `feature.config.*` and `*.contract.*` files need Node.js 23.6+ (22.6+ with `--experimental-strip-types`); JSON and JavaScript files load on every supported Node.js."
+      "note": "Support is per entry point: `/host` and `/hostee` are browser runtimes, `/cli`, `/server`, and `/generators` are Node-only, and the root entry is DOM-free and runs anywhere. TypeScript `feature.config.*` and `*.contract.*` files are imported natively, with Node.js stripping their types, so they are limited to erasable syntax (no enums, namespaces or parameter properties)."
     }
   },
   "targets": {
