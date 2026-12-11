@@ -22,7 +22,7 @@
     { "package": "@hyperfrontend/testing", "symbol": "ItApi" }
   ],
   "prerequisites": {
-    "knowledge": ["A TypeScript project with a package.json", "Node.js 22.18 or later"]
+    "knowledge": ["A TypeScript project with a package.json", "Node.js 22.24 or later"]
   },
   "related": {
     "guides": ["write-focused-tests-with-mocks-and-fake-timers", "migrate-from-jest-to-node-test"],

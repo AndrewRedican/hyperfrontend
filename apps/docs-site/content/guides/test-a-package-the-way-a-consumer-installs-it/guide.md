@@ -86,13 +86,13 @@ Leave the peer out and the entries test reports the entry that needs it, which i
 
 ## 6. Check the oldest Node release you declare
 
-The suite itself runs on Node 22.18 or later, since that is the floor of [`@hyperfrontend/testing`](/docs/libraries/testing). The children need not. Point [`node`](/docs/libraries/testing/consumer#api-PackedConsumerOptions) at the binary of the oldest release your `engines` field declares, and every entry load and every `run` executes on it:
+The suite itself runs on Node 22.24 or later, since that is the floor of [`@hyperfrontend/testing`](/docs/libraries/testing). The children need not. Point [`node`](/docs/libraries/testing/consumer#api-PackedConsumerOptions) at the binary of the oldest release your `engines` field declares, and every entry load and every `run` executes on it:
 
 ```ts
 const consumer = usePackedConsumer({ tarball: process.env.MY_LIB_TARBALL, node: process.env.MY_LIB_FLOOR_NODE })
 ```
 
-`npx -y -p node@18 node -p process.execPath` prints the path of a Node 18 binary npm has fetched, which is a convenient value for that variable in a CI job. A package that reads a global the floor release lacks fails here with the child's `ReferenceError`, where the same call under the suite's own Node would have passed.
+`npx -y -p node@22 node -p process.execPath` prints the path of a Node 22 binary npm has fetched, which is a convenient value for that variable in a CI job. A package that reads a global the floor release lacks fails here with the child's `ReferenceError`, where the same call under the suite's own Node would have passed.
 
 ## Check it worked
 

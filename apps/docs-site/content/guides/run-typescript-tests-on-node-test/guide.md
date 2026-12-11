@@ -10,7 +10,7 @@ Node 22.18 runs a `.ts` file through its own type stripping, but it resolves not
 npm install --save-dev @hyperfrontend/testing jsdom
 ```
 
-Leave `jsdom` out if nothing needs a DOM; only the [`/dom`](/docs/libraries/testing/dom) preload imports it. Check `node --version` reports 22.18 or later, and put `"type": "module"` in `package.json`. Node loads `.ts` specs as ES modules; a manifest declaring `commonjs`, which `npm init` writes, makes it parse them as CommonJS instead, and the first `import` statement fails. With no `type` field at all Node detects the syntax and prints a warning per file.
+Leave `jsdom` out if nothing needs a DOM; only the [`/dom`](/docs/libraries/testing/dom) preload imports it. Check `node --version` reports 22.24 or later, and put `"type": "module"` in `package.json`. Node loads `.ts` specs as ES modules; a manifest declaring `commonjs`, which `npm init` writes, makes it parse them as CommonJS instead, and the first `import` statement fails. With no `type` field at all Node detects the syntax and prints a warning per file.
 
 ## 2. Write a spec that imports from the package
 

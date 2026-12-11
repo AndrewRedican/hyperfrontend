@@ -44,7 +44,7 @@
       "A service on @hyperfrontend/server whose routes sit in a router and which runs through runService",
       "An OpenID Connect provider where you can register a web application, such as Google, GitLab or one Microsoft Entra tenant",
       "The public HTTPS origin people reach the service at, with TLS ended in a proxy in front of it",
-      "TypeScript on Node.js 18 or later, or Node.js 24 or later to keep sign-outs in SQLite"
+      "TypeScript on Node.js 22.24 or later, or Node.js 24 or later to keep sign-outs in SQLite"
     ]
   },
   "related": {

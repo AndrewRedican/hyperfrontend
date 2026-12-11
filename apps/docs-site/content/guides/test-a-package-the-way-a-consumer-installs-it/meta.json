@@ -24,7 +24,7 @@
   "prerequisites": {
     "knowledge": [
       "A library whose build writes a publishable directory with its own package.json and an exports map",
-      "A suite on @hyperfrontend/testing, or on node:test, running on Node.js 22.18 or later",
+      "A suite on @hyperfrontend/testing, or on node:test, running on Node.js 22.24 or later",
       "npm available on the machine that runs the suite, since the install goes through it"
     ]
   },
@@ -50,7 +50,7 @@
     "path aliases",
     "peer dependency",
     "engines",
-    "Node 18",
+    "Node 22",
     "publish"
   ]
 }

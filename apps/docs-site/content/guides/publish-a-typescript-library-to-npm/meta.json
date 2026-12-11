@@ -20,7 +20,7 @@
     }
   ],
   "prerequisites": {
-    "knowledge": ["Node.js 18 or newer", "An empty directory to build the library in", "An npm account, for the last step only"]
+    "knowledge": ["Node.js 22.24 or newer", "An empty directory to build the library in", "An npm account, for the last step only"]
   },
   "related": {
     "guides": ["replace-commitizen-and-commitlint", "publish-release-notes-from-your-changelog"],

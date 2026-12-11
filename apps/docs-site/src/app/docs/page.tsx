@@ -47,7 +47,12 @@ export default function DocsPage() {
         <ul className="mt-4 space-y-2 text-slate-600 dark:text-slate-400">
           <li className="flex items-start gap-2">
             <CheckIcon className="mt-1 h-4 w-4 shrink-0 text-green-500" />
-            <span>Node.js 18+ and npm/yarn/pnpm</span>
+            <span>
+              <Link href="/docs/node-support" className="text-primary-600 hover:underline dark:text-primary-400">
+                Node.js 22.24 or later
+              </Link>{' '}
+              and npm/yarn/pnpm
+            </span>
           </li>
           <li className="flex items-start gap-2">
             <CheckIcon className="mt-1 h-4 w-4 shrink-0 text-green-500" />

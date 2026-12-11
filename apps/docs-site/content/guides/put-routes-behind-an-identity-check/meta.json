@@ -43,7 +43,7 @@
     "knowledge": [
       "A service on @hyperfrontend/server whose routes sit in a router and which runs through runService",
       "Callers that present a credential: a key you issue them, a token signed by an issuer you trust, or a session from a sign-in",
-      "TypeScript on Node.js 18 or later"
+      "TypeScript on Node.js 22.24 or later"
     ]
   },
   "related": {

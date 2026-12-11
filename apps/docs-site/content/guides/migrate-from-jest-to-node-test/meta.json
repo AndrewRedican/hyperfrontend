@@ -26,7 +26,7 @@
   "prerequisites": {
     "knowledge": [
       "A suite that runs green under Jest today, with its test count and coverage table recorded",
-      "Node.js 22.18 or later on every machine that runs the tests",
+      "Node.js 22.24 or later on every machine that runs the tests",
       "No snapshot tests and no custom matchers registered through expect.extend"
     ]
   },

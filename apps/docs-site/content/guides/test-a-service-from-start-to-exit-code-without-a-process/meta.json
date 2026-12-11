@@ -35,7 +35,7 @@
     "knowledge": [
       "A service on @hyperfrontend/server that is defined with defineService and run through runService",
       "A test runner; the examples use node:test and node:assert, which ship with Node.js",
-      "TypeScript on Node.js 18 or later"
+      "TypeScript on Node.js 22.24 or later"
     ]
   },
   "related": {
