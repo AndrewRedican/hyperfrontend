@@ -35,7 +35,7 @@ Before you begin contributing, please:
 
 ### Prerequisites
 
-- Node.js (v24.24.0 or later)
+- Node.js (v24.24.0 or later, the release `.nvmrc` pins; [NODE_SUPPORT.md](NODE_SUPPORT.md) says which releases the published packages support)
 - npm (v10.0.0 or later)
 - Git
 - GitHub account

@@ -23,6 +23,10 @@ other security claim in these docs points back to. In short:
 
 A vulnerability report is most useful when it names which of those three the issue defeats.
 
+## Supported Node.js Releases
+
+The packages support the Long Term Support lines of Node.js that the Node.js project still maintains, and no others: a line past its end of life gets no security release, so nothing here promises to run on one. [NODE_SUPPORT.md](NODE_SUPPORT.md) lists the supported lines, the floor each package declares, the day the floor next rises, and the checks that hold all of it.
+
 ## Reporting a Vulnerability
 
 We take the security of hyperfrontend seriously. If you discover a security vulnerability, please help us protect our users by following responsible disclosure practices.
