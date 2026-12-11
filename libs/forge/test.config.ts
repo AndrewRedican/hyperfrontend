@@ -23,6 +23,8 @@ const config: TestConfig = {
     'src/**/__test-utils__/**',
   ],
   coverageThresholds: { lines: 100, branches: 100, functions: 100 },
+  // why: Node bounds a test and never a spec file, so a file that leaves a child, a listener or a timer behind would hold the run for ever; the slowest file here takes 15 s on Linux.
+  fileTimeout: 300_000,
 }
 
 export default config

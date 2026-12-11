@@ -97,7 +97,7 @@
       ],
       "options": {
         "testConfig": "{projectRoot}/e2e/test.config.ts",
-        "coverageDirectory": "coverage/{projectRoot}/e2e"
+        "coverageDirectory": "coverage/e2e/{projectRoot}"
       }
     }
   }

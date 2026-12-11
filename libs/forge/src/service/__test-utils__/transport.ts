@@ -4,11 +4,22 @@ import type { SpecForgeSetup } from './service'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
+import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
+import { values } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
+import { setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
 import { gitClient } from './git-client'
 import { ORIGIN, startOwned } from './owner'
 
 const STAND_IN = fileURLToPath(createURL('./stand-in-git.ts', import.meta.url))
+
+/** The part of the instance's status that `idle` reads. */
+interface SlotsTaken {
+  /** The slots Git children hold, by pool. */
+  readonly children: Readonly<Record<string, number>>
+}
 
 /** An instance with two repositories, a Git client, the owner's write token and a log of every Git call. */
 export interface TransportForge extends OwnedForge {
@@ -24,6 +35,8 @@ export interface TransportForge extends OwnedForge {
   calls(): readonly string[]
   /** Makes a token by the profile page's form for a session. */
   tokenFor(cookie: string, scope: 'read' | 'write' | 'admin'): Promise<string>
+  /** Waits until no Git child holds a slot: a child that was ended has closed, and a push has been recorded. On Windows a directory a running child works in cannot be removed. */
+  idle(): Promise<void>
 }
 
 /**
@@ -82,5 +95,14 @@ export async function startTransport(root: string, setup: Partial<SpecForgeSetup
       return fresh.split(/\r?\n/).filter((line) => line !== '')
     },
     tokenFor,
+    idle: async () => {
+      // why: every poll is a request the instance counts against its address limit, on a clock that stands still, so the polls are few
+      for (let waited = 0; waited < 10000; waited += 100) {
+        const status = parse((await owned.api('GET', '/status', owned.owner)).body) as SlotsTaken
+        if (values(status.children).every((taken) => taken === 0)) return
+        await createPromise<void>((resolve) => setTimeout(() => resolve(), 100))
+      }
+      throw createError('a Git child still held a slot after 10 s')
+    },
   }
 }

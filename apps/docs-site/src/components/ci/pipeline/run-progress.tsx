@@ -34,10 +34,9 @@ const PACE_WORTH_SAYING = 0.05
  * @returns A few words, or null when there is an estimate or the reason needs none
  */
 function missing(estimate: RunEstimate, history: HistoryState): string | null {
-  if (estimate.basis === 'truncated') return 'no ETA: the live plan dropped its dependencies to fit, so its schedule cannot be replayed'
   if (estimate.basis !== 'no-history') return null
-  if (history === 'loading' || history === 'idle') return 'estimating from the recorded runs…'
-  return 'no ETA: no recorded run could be read to estimate from'
+  if (history === 'loading' || history === 'idle') return 'estimating from the earlier runs…'
+  return 'no ETA: no earlier run could be read to estimate from'
 }
 
 /**
@@ -50,18 +49,18 @@ function explain(estimate: RunEstimate): string {
     .filter(([, pace]) => abs(pace - 1) >= PACE_WORTH_SAYING)
     .map(([environment, pace]) => `${round(pace * 100) / 100}× on ${ENVIRONMENT_LABEL[environment]}`)
   return [
-    'The run reports a task only once it has ended, and this page reads the run again every minute or more, so nothing here is measured live.',
-    `What has not ended is placed by replaying the scheduler from what has: a task starts when the tasks it needs have succeeded and a slot of its runner is free, and takes the middle of its durations in the ${estimate.runs} recorded ${estimate.runs === 1 ? 'run' : 'runs'} before this one.`,
-    'The range replays every task at its shortest and at its longest recorded duration, and narrows as tasks end.',
+    'The run reports each task when it starts and when it ends, and this page reads that every few seconds. When a task that has not ended will end is estimated, not measured.',
+    `What has not ended is placed by replaying the scheduler from what has: a task starts when the tasks it needs have succeeded and a slot of its runner is free, and takes the middle of its durations in the ${estimate.runs} earlier ${estimate.runs === 1 ? 'run' : 'runs'} of the main branch.`,
+    'The range replays every task at its shortest and at its longest earlier duration, and narrows as tasks end.',
     paces.length === 0
       ? ''
       : `So far the tasks that ended took ${paces.join(' and ')} their usual durations, and what is left is scaled to match.`,
     estimate.unknown === 0
       ? ''
-      : `${estimate.unknown} ${estimate.unknown === 1 ? 'task has' : 'tasks have'} no recorded run and count as no time, so the ETA is a lower bound.`,
+      : `${estimate.unknown} ${estimate.unknown === 1 ? 'task has' : 'tasks have'} no earlier run and count as no time, so the ETA is a lower bound.`,
     estimate.unstarted.length === 0
       ? ''
-      : `${estimate.unstarted.map((environment) => ENVIRONMENT_LABEL[environment]).join(' and ')} had started no task, and no record times a runner's setup, so the ETA is a lower bound.`,
+      : `${estimate.unstarted.map((environment) => ENVIRONMENT_LABEL[environment]).join(' and ')} had started no task, and no earlier run times a runner's setup, so the ETA is a lower bound.`,
     'A green outline round a task shows how far through its usual duration it is, and closes only when the run reports the task ended.',
     `Estimated when the run was last read, ${formatClock(estimate.asOf)}.`,
   ]
@@ -103,7 +102,7 @@ export function RunProgress({ execution, estimate, history, now }: RunProgressPr
   if (estimated && estimate.finish !== null) {
     parts.push(
       progress.remaining === null
-        ? `past its ETA: the recorded runs put its end by ${formatClockShort(estimate.finish.high)}`
+        ? `past its ETA: the earlier runs put its end by ${formatClockShort(estimate.finish.high)}`
         : `ETA ${estimate.floor ? 'at least' : 'about'} ${formatRough(progress.remaining.mid)}${
             formatRough(progress.remaining.low) === formatRough(progress.remaining.high)
               ? ''

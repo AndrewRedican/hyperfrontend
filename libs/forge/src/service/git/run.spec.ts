@@ -4,7 +4,7 @@ import type { GitRunnerDeps } from './run'
 import { execFileSync } from 'node:child_process'
 import { renameSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it, jest } from '@hyperfrontend/testing'
+import { describe, expect, it, jest, waitUntil } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
 import { SYSTEM_CLOCK } from '../clock'
 import { prepareDataDirectory } from '../data-dir'
@@ -53,6 +53,17 @@ describe('createGitRunner', () => {
    */
   const standIn = (mode: string): ReturnType<typeof createGitRunner> => runner({ command: [process.execPath, STAND_IN, mode] })
 
+  /**
+   * Waits until every child of the calls naming a repository has closed. A call settles as its child is told to end, and on Windows a
+   * directory a running child works in cannot be removed.
+   *
+   * @param git - The runner the calls went through.
+   * @param repository - The id the calls named.
+   * @returns A promise that settles once no child of those calls is open.
+   */
+  const allClosed = (git: ReturnType<typeof createGitRunner>, repository: string): Promise<boolean> =>
+    waitUntil(() => git.inFlight(repository) === 0, { timeout: 10000 })
+
   it("answers Git's output and exit code", async () => {
     const result = await runner().run({ args: ['--version'], repository: null, timeoutMs: 5000, capBytes: 4096 })
     expect({ code: result.code, version: result.stdout.toString().startsWith('git version '), truncated: result.truncated }).toEqual({
@@ -76,17 +87,23 @@ describe('createGitRunner', () => {
   })
 
   it('ends a child past its time limit and rejects', async () => {
-    await expect(standIn('silent').run({ args: [], repository: null, timeoutMs: 300, capBytes: 4096 })).rejects.toThrow('git-timed-out')
+    const git = standIn('silent')
+    const refusal = await git.run({ args: [], repository: 'late', timeoutMs: 300, capBytes: 4096 }).catch((error: Error) => error.message)
+    await allClosed(git, 'late')
+    expect(refusal).toBe('git-timed-out')
   })
 
   it('ends a child past its cap and rejects by default', async () => {
-    await expect(standIn('flood:100000').run({ args: [], repository: null, timeoutMs: 5000, capBytes: 100 })).rejects.toThrow(
-      'git-output-too-large'
-    )
+    const git = standIn('flood:100000')
+    const refusal = await git.run({ args: [], repository: 'flood', timeoutMs: 5000, capBytes: 100 }).catch((error: Error) => error.message)
+    await allClosed(git, 'flood')
+    expect(refusal).toBe('git-output-too-large')
   })
 
   it('ends a child past its cap and resolves with the output cut when asked to', async () => {
-    const result = await standIn('flood:100000').run({ args: [], repository: null, timeoutMs: 5000, capBytes: 100, onCap: 'truncate' })
+    const git = standIn('flood:100000')
+    const result = await git.run({ args: [], repository: 'flood', timeoutMs: 5000, capBytes: 100, onCap: 'truncate' })
+    await allClosed(git, 'flood')
     expect({ length: result.stdout.length, truncated: result.truncated }).toEqual({ length: 100, truncated: true })
   })
 
@@ -176,7 +193,8 @@ describe('createGitRunner', () => {
 
   it("ends a real upload-pack the platform's own way so its directory can be renamed", async () => {
     const repository = temp.resolve('repositories', 'r3.git')
-    execFileSync('git', ['init', '--bare', '--quiet', repository])
+    // why: no test's time limit can end a call that blocks the thread
+    execFileSync('git', ['init', '--bare', '--quiet', repository], { timeout: 20000 })
     const events: ServiceEvent[] = []
     const git = runner({ report: (event) => events.push(event) })
     const child = git.spawn({ args: ['upload-pack', '--stateless-rpc', repository], repository: 'r3', input: true })
@@ -187,5 +205,49 @@ describe('createGitRunner', () => {
     await ended
     renameSync(repository, temp.resolve('trash', 'r3.git'))
     expect({ within: Date.now() - started < 5000, events }).toEqual({ within: true, events: [] })
+  })
+
+  it('ends a child the Windows way by its tree kill alone when that closes it, on every platform', async () => {
+    const events: ServiceEvent[] = []
+    const ends: Promise<unknown>[] = []
+    const git = runner({
+      command: [process.execPath, STAND_IN, 'silent'],
+      platform: 'win32',
+      // how: the stand-in for taskkill ends the one process and settles once it has closed, as a tree kill that worked
+      killTree: async (pid) => {
+        process.kill(pid, 'SIGKILL')
+        await ends[0]
+      },
+      report: (event) => events.push(event),
+    })
+    const child = git.spawn({ args: [], repository: null, input: false })
+    ends.push(closed(child))
+    git.end(child)
+    await ends[0]
+    expect({ killedItself: child.killed, events }).toEqual({ killedItself: false, events: [] })
+  })
+
+  it('ends a child the Windows way by killing it itself when the tree kill leaves it open, on every platform', async () => {
+    const events: ServiceEvent[] = []
+    const git = runner({
+      command: [process.execPath, STAND_IN, 'silent'],
+      platform: 'win32',
+      killTree: async () => undefined,
+      report: (event) => events.push(event),
+    })
+    const child = git.spawn({ args: [], repository: null, input: false })
+    const ended = closed(child)
+    git.end(child)
+    await ended
+    expect({ killedItself: child.killed, events }).toEqual({ killedItself: true, events: [] })
+  })
+
+  it('ends a child the Windows way when the tree kill cannot start for want of a system root, on every platform', async () => {
+    const git = runner({ command: [process.execPath, STAND_IN, 'silent'], platform: 'win32', killTree: defaultKillTree(undefined) })
+    const child = git.spawn({ args: [], repository: null, input: false })
+    const ended = closed(child)
+    git.end(child)
+    await ended
+    expect(child.killed).toBe(true)
   })
 })

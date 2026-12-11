@@ -1,6 +1,6 @@
 'use client'
 
-import type { Execution } from '@/lib/ci/execution'
+import type { Execution, ExecutionLane } from '@/lib/ci/execution'
 import type { AttemptSummary, RunSummary } from '@/lib/ci/run-browser'
 import { formatAgo, formatDuration, formatRough, formatWhen, shortSha } from '@/lib/ci/pipeline-view'
 import { durationOf, runRef } from '@/lib/ci/run-browser'
@@ -30,20 +30,23 @@ export interface RunHeaderProps {
 /** The shortest wait before the first job worth a word, in milliseconds. */
 const NOTABLE_WAIT_MS = 60_000
 
+/** How long a run under way may go without reporting before the header says when it last did, in milliseconds. */
+const QUIET_RUN_MS = 300_000
+
 /**
  * How long an attempt waited between being started and its first job starting: a run queues
  * behind an earlier run of the same pull request, or for a runner.
  * @param attempt - The attempt
  * @param execution - Its execution, or null
- * @returns Milliseconds, or null when unknown or too short to matter
+ * @returns Milliseconds, or null when too short to matter or unknown, as it is while no job but the runners reports its start
  */
 function waitOf(attempt: AttemptSummary, execution: Execution | null): number | null {
   if (execution === null || attempt.startedAt === null) return null
-  const starts = [
-    ...execution.stages.filter((stage) => !stage.carried).map((stage) => stage.startedAt),
-    ...execution.lanes.filter((lane) => !lane.carried).map((lane) => lane.startedAt),
-  ].filter((at): at is number => at !== null)
-  if (starts.length === 0) return null
+  const known = (times: readonly (number | null)[]): number[] => times.filter((at): at is number => at !== null)
+  const stages = known(execution.stages.filter((stage) => !stage.carried).map((stage) => stage.startedAt))
+  // why: the plan job runs before any runner, so without its start the time to the first runner is the plan job at work and no wait
+  if (stages.length === 0) return null
+  const starts = [...stages, ...known(execution.lanes.filter((lane) => !lane.carried).map((lane) => lane.startedAt))]
   const waited = min(...starts) - attempt.startedAt
   return waited >= NOTABLE_WAIT_MS ? waited : null
 }
@@ -56,7 +59,6 @@ function waitOf(attempt: AttemptSummary, execution: Execution | null): number | 
  * @returns `succeeded in 1h 40m`, `running for 34m`, `failed`, and so on
  */
 function wording(attempt: AttemptSummary, finishing: boolean, now: number): string {
-  if (attempt.status === null) return 'not read yet'
   if (attempt.status === 'queued') return 'queued'
   if (attempt.status === 'in_progress') {
     const since = attempt.startedAt === null ? '' : ` for ${formatRough(now - attempt.startedAt)}`
@@ -76,6 +78,25 @@ function wording(attempt: AttemptSummary, finishing: boolean, now: number): stri
     default:
       return `${attempt.conclusion ?? 'completed'}${took}`
   }
+}
+
+/**
+ * What is known of a runner that was over before it finished: how many of its tasks ended, how many started and did not end, and
+ * how many never started.
+ * @param lane - The runner's job, completed without reaching its end
+ * @param execution - The execution, whose chains hold the runner's tasks
+ * @returns `Windows: stopped before its end. 106 of 107 tasks ended, 1 did not end.`
+ */
+function stoppedShort(lane: ExecutionLane, execution: Execution): string {
+  const name = ENVIRONMENT_LABEL[lane.environment]
+  if (lane.startedAt === null) return `${name}: did not report a start.`
+  const tasks = execution.chains.filter((chain) => chain.environment === lane.environment).flatMap((chain) => chain.tasks)
+  if (tasks.length === 0) return `${name}: stopped before its end.`
+  const unended = tasks.filter((task) => task.state === 'unended').length
+  const never = tasks.filter((task) => task.state === 'unknown').length
+  return `${name}: stopped before its end. ${tasks.filter((task) => ENDED_STATES.includes(task.state)).length} of ${tasks.length} tasks ended${
+    unended === 0 ? '' : `, ${unended} did not end`
+  }${never === 0 ? '' : `, ${never} never started`}.`
 }
 
 /**
@@ -113,13 +134,15 @@ export function RunHeader({ summary, attempt, execution, now, onAttempt, success
   const finishing = attempt.status === 'in_progress' && tasks.length > 0 && tasks.every((task) => ENDED_STATES.includes(task.state))
   const several = summary.attempts.length > 1
   const carried = execution === null ? [] : execution.lanes.filter((lane) => lane.carried)
+  const short = execution === null ? [] : execution.lanes.filter((lane) => !lane.carried && lane.status === 'completed' && !lane.complete)
+  const quiet = execution !== null && execution.status !== 'completed' && now - execution.updatedAt > QUIET_RUN_MS
   const base =
     plan?.mode === 'all' ? 'Every task of every project' : plan === null ? null : `What the change reaches from ${shortSha(plan.base)}`
   return (
     <header className="mt-6">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <StateMark
-          state={attempt.status === null ? 'unknown' : stateOfRun(attempt.status, attempt.outcome ?? attempt.conclusion)}
+          state={stateOfRun(attempt.status, attempt.outcome ?? attempt.conclusion)}
           of={`${kindTitle(summary)}, attempt ${attempt.attempt}`}
           size={20}
         />
@@ -136,7 +159,7 @@ export function RunHeader({ summary, attempt, execution, now, onAttempt, success
           className="font-mono text-xs text-slate-500 dark:text-slate-400"
           title={`Run ${summary.number} of the ${summary.workflow === 'pr' ? 'pr' : 'ci'} workflow, which counts its own runs. Run id ${summary.id}.`}
         >
-          {summary.listed === false ? (
+          {summary.url === '' ? (
             runRef(summary)
           ) : (
             <ExternalLink href={summary.url} title="The run on GitHub Actions">
@@ -152,26 +175,22 @@ export function RunHeader({ summary, attempt, execution, now, onAttempt, success
           >
             {summary.attempts.map((candidate) => {
               const shown = candidate.attempt === attempt.attempt
-              const gone = candidate.record === null && summary.listed === false
               return (
                 <button
                   key={candidate.attempt}
                   type="button"
                   role="tab"
                   aria-selected={shown}
-                  disabled={gone}
-                  title={
-                    gone ? 'No record of this attempt was kept, and GitHub no longer has the run' : `Show attempt ${candidate.attempt}`
-                  }
+                  title={`Show attempt ${candidate.attempt}`}
                   onClick={() => onAttempt(candidate.attempt)}
-                  className={`inline-flex items-center gap-1 border-l border-slate-300 px-2 py-0.5 first:border-l-0 disabled:opacity-40 dark:border-slate-600 ${
+                  className={`inline-flex items-center gap-1 border-l border-slate-300 px-2 py-0.5 first:border-l-0 dark:border-slate-600 ${
                     shown
                       ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
                       : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                   }`}
                 >
                   <StateMark
-                    state={candidate.status === null ? 'unknown' : stateOfRun(candidate.status, candidate.outcome ?? candidate.conclusion)}
+                    state={stateOfRun(candidate.status, candidate.outcome ?? candidate.conclusion)}
                     of={`attempt ${candidate.attempt}`}
                     size={11}
                   />
@@ -182,7 +201,13 @@ export function RunHeader({ summary, attempt, execution, now, onAttempt, success
           </div>
         ) : null}
         <span className="text-sm text-slate-600 dark:text-slate-400">
-          {wording(attempt, finishing, now)}
+          {execution?.abandoned === true ? 'abandoned: it went silent without an end' : wording(attempt, finishing, now)}
+          {quiet && execution !== null ? (
+            <span title={`The run last wrote to the run-state service ${formatWhen(execution.updatedAt)}, on the service's clock.`}>
+              {' '}
+              · last report {formatAgo(execution.updatedAt, now)}
+            </span>
+          ) : null}
           {waited === null ? null : (
             <span title="The time between the attempt being started and its first job starting: it queued behind an earlier run of the same pull request, or for a runner.">
               , {formatDuration(waited)} of it waiting to start
@@ -218,39 +243,24 @@ export function RunHeader({ summary, attempt, execution, now, onAttempt, success
         )}
         {attempt.attempt > 1 && attempt.actor !== null ? ` by ${attempt.actor}` : ''}
         {execution === null ? null : (
-          <span
-            title={
-              execution.source === 'record'
-                ? `Read from the record the attempt left on the records branch, written ${formatWhen(execution.readAt)}. It never changes.`
-                : execution.source === 'state'
-                  ? `Read from the run-state service ${formatWhen(execution.readAt)}.`
-                  : `Read from GitHub's check runs ${formatWhen(execution.readAt)}.`
-            }
-          >
+          <span title={`Read from the run-state service ${formatWhen(execution.readAt)}.`}>
             {' '}
-            ·{' '}
-            {execution.source === 'record'
-              ? 'from its record'
-              : `${attempt.status === 'completed' ? '' : 'live '}from ${execution.source === 'state' ? 'the run state' : 'GitHub'}`}
+            · {attempt.status === 'completed' ? '' : 'live '}from the run state
           </span>
         )}
-        {summary.listed === false ? (
-          <span title="GitHub keeps workflow runs for a while and then no longer. The record on the records branch is what is left.">
-            {' '}
-            · no longer on GitHub
-          </span>
-        ) : null}
       </p>
       {summary.title === null || summary.title === '' ? null : (
         <p className="mt-1 text-sm text-slate-700 dark:text-slate-300">{summary.title}</p>
       )}
       <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-        {base === null ? (total === null ? (execution === null ? 'Reading the plan…' : 'No plan published yet.') : '') : base}
+        {base === null ? (total === null ? (execution === null ? '' : 'The attempt has written no plan.') : 'Planned: ') : base}
         {total === null ? '' : `${base === null ? '' : ': '}${chains} chains, ${total} tasks`}
         {(plan?.main ?? summary.plan?.main) === true ? ', publishing' : ''}
         {plan !== null && plan.skipped > 0 ? `; ${plan.skipped} task${plan.skipped === 1 ? '' : 's'} left out with a reason` : ''}
-        {plan?.truncated === true ? ' (the live plan dropped its dependencies to fit, so nothing here is shown waiting)' : ''}
       </p>
+      {short.length === 0 || execution === null ? null : (
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{short.map((lane) => stoppedShort(lane, execution)).join(' ')}</p>
+      )}
       {carried.length === 0 ? null : (
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
           Attempt {attempt.attempt} ran{' '}
@@ -315,7 +325,7 @@ export function RunHeader({ summary, attempt, execution, now, onAttempt, success
                 <span className="text-slate-500">{formatDuration(lane.endedAt - lane.startedAt)}</span>
               ) : null}
               {lane.url === null ? null : (
-                <ExternalLink href={lane.url} className="text-slate-500" title="The job on GitHub">
+                <ExternalLink href={lane.url} className="text-slate-500" title="The job's own page">
                   ↗
                 </ExternalLink>
               )}

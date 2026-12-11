@@ -1,4 +1,5 @@
 import type { ChildProcess } from 'node:child_process'
+import type { FakeChildProcess } from '@hyperfrontend/testing/process'
 import type { Spawn } from './execute'
 import type { PlanTask } from './model'
 import { spawn } from 'node:child_process'
@@ -9,6 +10,7 @@ import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/
 import { setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
+import { createFakeChildProcess } from '@hyperfrontend/testing/process'
 import { executeTask, logPathOf, needsShell, replayLines, runCommand } from './execute'
 
 const directory = useTempDir({ prefix: 'execute-' })
@@ -39,6 +41,47 @@ function recordingSpawn(started: ChildProcess[]): Spawn {
     const child = spawn(command, args, { ...spawnOptions, shell: false })
     started.push(child)
     return child
+  }
+}
+
+/** A command whose process the test drives: it prints, exits and closes only when told to. */
+interface Unclosing {
+  /** The stand-in process of the command. */
+  readonly child: FakeChildProcess
+  /** The process boundary that answers the stand-in, and records a `taskkill` in place of starting it. */
+  readonly spawn: Spawn
+  /** The arguments of every `taskkill` asked for. */
+  readonly taskkills: unknown[]
+  /** The signals sent to the command's process group, in order. */
+  readonly signals: unknown[]
+  /** How many times the run let go of the process, so that it no longer holds the run open. */
+  readonly released: () => number
+  /** Records a signal to the process group in place of sending it. */
+  readonly kill: (pid: number, signal: NodeJS.Signals) => void
+}
+
+/**
+ * A command that never closes by itself, as one whose output pipes a process outside the stopped tree holds open.
+ *
+ * @returns The stand-in process, the boundary answering it and what stopping it asked for
+ */
+function unclosing(): Unclosing {
+  let released = 0
+  const child = createFakeChildProcess()
+  const process = Object.assign(child, { unref: () => void (released += 1) }) as unknown as ChildProcess
+  const taskkills: unknown[] = []
+  const signals: unknown[] = []
+  return {
+    child,
+    taskkills,
+    signals,
+    released: () => released,
+    spawn: (command, args) => {
+      if (command !== 'taskkill') return process
+      taskkills.push(args)
+      return { on: () => undefined } as unknown as ChildProcess
+    },
+    kill: (pid, signal) => void signals.push([pid === -(child.pid as number) ? 'group' : pid, signal]),
   }
 }
 
@@ -255,6 +298,107 @@ describe('runCommand', () => {
   })
 })
 
+describe('runCommand on a command that never closes', () => {
+  it('settles at the end of the grace after its time limit, with what it printed', async () => {
+    const { child, spawn, kill } = unclosing()
+    const pending = runCommand(LINGERING, { cwd: directory.path, platform: 'linux', timeoutMs: 20, graceMs: 20, spawn, kill })
+    child.writeStdout('so far\n')
+    expect(await pending).toEqual({
+      exitCode: null,
+      signal: null,
+      output: 'so far\n',
+      stdout: 'so far\n',
+      stderr: '',
+      timedOut: true,
+      error: null,
+    })
+  })
+
+  it('sends the process group SIGTERM at the time limit and SIGKILL at the end of the grace on POSIX', async () => {
+    const { spawn, kill, signals } = unclosing()
+    await runCommand(LINGERING, { cwd: directory.path, platform: 'linux', timeoutMs: 10, graceMs: 10, spawn, kill })
+    expect(signals).toEqual([
+      ['group', 'SIGTERM'],
+      ['group', 'SIGKILL'],
+    ])
+  })
+
+  it('answers the exit code of a process that exited and left its pipes open', async () => {
+    const { child, spawn, kill } = unclosing()
+    child.exitCode = 0
+    const result = await runCommand(LINGERING, { cwd: directory.path, platform: 'linux', timeoutMs: 10, graceMs: 10, spawn, kill })
+    expect({ exitCode: result.exitCode, timedOut: result.timedOut }).toEqual({ exitCode: 0, timedOut: true })
+  })
+
+  it('settles at the end of the grace after an abort', async () => {
+    const { spawn, kill, signals } = unclosing()
+    const controller = new AbortController()
+    const pending = runCommand(LINGERING, { cwd: directory.path, platform: 'linux', signal: controller.signal, graceMs: 10, spawn, kill })
+    controller.abort()
+    const result = await pending
+    expect({ timedOut: result.timedOut, exitCode: result.exitCode, signals }).toEqual({
+      timedOut: false,
+      exitCode: null,
+      signals: [
+        ['group', 'SIGTERM'],
+        ['group', 'SIGKILL'],
+      ],
+    })
+  })
+
+  it('keeps one grace for a command stopped by the signal and then by its time limit', async () => {
+    const { spawn, kill, signals } = unclosing()
+    const controller = new AbortController()
+    const pending = runCommand(LINGERING, {
+      cwd: directory.path,
+      platform: 'linux',
+      signal: controller.signal,
+      timeoutMs: 10,
+      graceMs: 40,
+      spawn,
+      kill,
+    })
+    controller.abort()
+    await pending
+    expect(signals).toEqual([
+      ['group', 'SIGTERM'],
+      ['group', 'SIGTERM'],
+      ['group', 'SIGKILL'],
+    ])
+  })
+
+  it('closes its side of the output pipes when it settles without the close', async () => {
+    const { child, spawn, kill } = unclosing()
+    await runCommand(LINGERING, { cwd: directory.path, platform: 'linux', timeoutMs: 10, graceMs: 10, spawn, kill })
+    expect({ stdout: child.stdout.destroyed, stderr: child.stderr.destroyed }).toEqual({ stdout: true, stderr: true })
+  })
+
+  it('lets go of the process it settled without, so one that never exits does not hold the run open', async () => {
+    const { spawn, kill, released } = unclosing()
+    await runCommand(LINGERING, { cwd: directory.path, platform: 'linux', timeoutMs: 10, graceMs: 10, spawn, kill })
+    expect(released()).toBe(1)
+  })
+
+  it('asks taskkill once on Windows, and not again at the end of the grace', async () => {
+    const { child, spawn, taskkills } = unclosing()
+    await runCommand(LINGERING, { cwd: directory.path, platform: 'win32', timeoutMs: 10, graceMs: 10, spawn })
+    expect(taskkills).toEqual([['/pid', `${child.pid}`, '/T', '/F']])
+  })
+
+  it('hands each chunk on as it arrives, before the process ends', async () => {
+    const { child, spawn, kill } = unclosing()
+    const seen: string[] = []
+    const pending = runCommand(LINGERING, { cwd: directory.path, platform: 'linux', spawn, kill, onOutput: (text) => seen.push(text) })
+    child.writeStdout('one\n')
+    child.writeStderr('two\n')
+    for (let waited = 0; seen.length < 2 && waited < 5000; waited += 5) await pause(5)
+    const before = [...seen].sort()
+    child.exit(0)
+    await pending
+    expect(before).toEqual(['one\n', 'two\n'])
+  })
+})
+
 describe('needsShell', () => {
   it('asks for a shell for npm and npx on Windows', () => {
     expect([needsShell(['npm', 'view'], 'win32'), needsShell(['npx', '-y'], 'win32')]).toEqual([true, true])
@@ -320,6 +464,55 @@ describe('executeTask', () => {
     })
     controller.abort()
     expect((await pending).outcome).toBe('cancelled')
+  })
+
+  it('ends a task that outlives its time limit as a failure naming the limit, with the log it wrote so far', async () => {
+    const { child, spawn } = unclosing()
+    const pending = executeTask(nodeTask(''), {
+      root: directory.path,
+      logDirectory: 'logs',
+      platform: 'win32',
+      spawn,
+      timeoutMs: 30,
+      graceMs: 10,
+    })
+    child.writeStdout('so far\n')
+    expect({ outcome: await pending, log: readFileSync(join(directory.path, 'logs/lib-a__build.log'), 'utf8') }).toEqual({
+      outcome: { outcome: 'failure', exitCode: null, log: 'logs/lib-a__build.log', detail: 'time-limit: did not end within 0.0005 min' },
+      log: 'so far\n',
+    })
+  })
+
+  it('fails a task its time limit ended although its process exited with zero', async () => {
+    const { child, spawn } = unclosing()
+    child.exitCode = 0
+    const options = { root: directory.path, logDirectory: 'logs', platform: 'win32', spawn, timeoutMs: 10, graceMs: 10 }
+    expect(await executeTask(nodeTask(''), options)).toEqual(expect.objectContaining({ outcome: 'failure', exitCode: null }))
+  })
+
+  it('holds what a task printed in its log before the task ends', async () => {
+    const { child, spawn } = unclosing()
+    const file = join(directory.path, 'logs/lib-a__build.log')
+    const pending = executeTask(nodeTask(''), { root: directory.path, logDirectory: 'logs', platform: 'win32', spawn })
+    child.writeStdout('first\n')
+    for (let waited = 0; readFileSync(file, 'utf8') === '' && waited < 5000; waited += 5) await pause(5)
+    const before = readFileSync(file, 'utf8')
+    child.exit(0)
+    await pending
+    expect(before).toBe('first\n')
+  })
+
+  it('creates the log before the task starts', async () => {
+    const present: boolean[] = []
+    await executeTask(nodeTask('1'), {
+      root: directory.path,
+      logDirectory: 'early',
+      spawn: (command, args, spawnOptions) => {
+        present.push(existsSync(join(directory.path, 'early/lib-a__build.log')))
+        return spawn(command, args, spawnOptions)
+      },
+    })
+    expect(present).toEqual([true])
   })
 
   it('gives the task its own environment on top of the run environment', async () => {

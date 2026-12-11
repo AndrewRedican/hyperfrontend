@@ -10,7 +10,7 @@ import type { HostJob } from '@hyperfrontend/forge'
 import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
-import { setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
+import { clearTimeout, setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { PipelineRule } from './model'
 
 /** Lists the jobs of the run, as the CI host knows them. */
@@ -22,6 +22,8 @@ export const WaitOutcome = freeze({
   Timeout: 'timeout',
   /** The run has no job of that leg. */
   Absent: 'absent',
+  /** The run was interrupted while it waited. */
+  Interrupted: 'interrupted',
 } as const)
 
 /** How a wait runs. */
@@ -34,30 +36,43 @@ export interface WaitOptions {
   readonly timeoutMs: number
   /** How long between two polls, in milliseconds. */
   readonly intervalMs: number
-  /** Pauses; a timer unless a test supplies another. */
-  readonly sleep?: (ms: number) => Promise<void>
+  /** Pauses, no longer than until the signal aborts; a timer unless a test supplies another. */
+  readonly sleep?: (ms: number, signal?: AbortSignal) => Promise<void>
   /** The clock. */
   readonly now?: () => number
+  /** Ends the wait when aborted. */
+  readonly signal?: AbortSignal
 }
 
 /**
- * Pauses for a while.
+ * Pauses for a while, or until a signal aborts.
  *
  * @param ms - How long, in milliseconds
- * @returns Resolves after the pause
+ * @param signal - Ends the pause early when aborted
+ * @returns Resolves after the pause, or as the signal aborts, at once when it already has
  */
-export function pause(ms: number): Promise<void> {
+export function pause(ms: number, signal?: AbortSignal): Promise<void> {
   return createPromise((resolve) => {
-    setTimeout(resolve, ms)
+    if (signal?.aborted === true) {
+      resolve()
+      return
+    }
+    const wake = (): void => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', wake)
+      resolve()
+    }
+    const timer = setTimeout(wake, ms)
+    signal?.addEventListener('abort', wake, { once: true })
   })
 }
 
 /**
  * Waits until the job of a leg ends. A poll that fails counts as an unfinished job, so the wait
- * polls again until the deadline.
+ * polls again until the deadline. An aborted signal ends the wait before the next poll.
  *
- * @param options - The lister, the leg, the limits and the clock
- * @returns The job's outcome, `timeout` or `absent`
+ * @param options - The lister, the leg, the limits, the clock and the signal
+ * @returns The job's outcome, `timeout`, `absent` or `interrupted`
  * @throws {Error} The last poll's error, when that poll failed at or past the deadline
  */
 export async function waitForJob(options: WaitOptions): Promise<string> {
@@ -65,6 +80,7 @@ export async function waitForJob(options: WaitOptions): Promise<string> {
   const sleep = options.sleep ?? pause
   const deadline = now() + options.timeoutMs
   for (;;) {
+    if (options.signal?.aborted === true) return WaitOutcome.Interrupted
     try {
       const job = (await options.fetchJobs()).find((item) => item.leg === options.name)
       if (job === undefined) return WaitOutcome.Absent
@@ -73,7 +89,7 @@ export async function waitForJob(options: WaitOptions): Promise<string> {
     } catch (error) {
       if (now() >= deadline) throw error
     }
-    await sleep(options.intervalMs)
+    await sleep(options.intervalMs, options.signal)
   }
 }
 
@@ -124,6 +140,11 @@ async function hostWord(options: GateOptions): Promise<Word> {
     return { said: 'nothing', closed: `${PipelineRule.SiblingEnvironment}: the CI host cannot be asked about ${name}` }
   try {
     const outcome = await waitForJob({ ...options, name, fetchJobs })
+    if (outcome === WaitOutcome.Interrupted)
+      return {
+        said: 'nothing before the run was interrupted',
+        closed: `${PipelineRule.Cancelled}: the run was interrupted while waiting on ${name}`,
+      }
     return { said: outcome, closed: outcome === 'success' ? null : `${PipelineRule.SiblingEnvironment}: ${name} concluded ${outcome}` }
   } catch (error) {
     return { said: 'nothing', closed: `${PipelineRule.SiblingEnvironment}: asking about ${name} failed: ${messageOf(error)}` }
@@ -152,11 +173,12 @@ async function serviceWord(options: GateOptions): Promise<Word> {
 }
 
 /**
- * Polls the run state until it holds the leg's end or the deadline passes. A poll that fails counts as no end yet until the deadline.
+ * Polls the run state until it holds the leg's end, the deadline passes or the signal aborts. A poll that fails counts as no end yet
+ * until the deadline.
  *
- * @param options - The limits and the clock
+ * @param options - The limits, the clock and the signal
  * @param ask - One question
- * @returns The outcome, or null at the deadline
+ * @returns The outcome, or null at the deadline or once the signal aborted
  * @throws {Error} The last poll's error, when that poll failed at or past the deadline
  */
 async function pollService(options: GateOptions, ask: () => Promise<string | null>): Promise<string | null> {
@@ -166,21 +188,22 @@ async function pollService(options: GateOptions, ask: () => Promise<string | nul
   for (;;) {
     try {
       const outcome = await ask()
-      if (outcome !== null || now() >= deadline) return outcome
+      if (outcome !== null || now() >= deadline || options.signal?.aborted === true) return outcome
     } catch (error) {
-      if (now() >= deadline) throw error
+      if (now() >= deadline || options.signal?.aborted === true) throw error
     }
-    await sleep(options.intervalMs)
+    await sleep(options.intervalMs, options.signal)
   }
 }
 
 /**
  * The gate the publishes wait at: the sibling leg's outcome, asked for once however many
  * publishes wait. The CI host decides unless told otherwise: the gate closes when the job did not
- * succeed, did not end in time, or could not be asked about; the run state's word is logged
- * beside it. When both decide, the run state must also say the leg ended with success.
+ * succeed, did not end in time, or could not be asked about, and when the run is interrupted while
+ * it waits; the run state's word is logged beside it. When both decide, the run state must also
+ * say the leg ended with success.
  *
- * @param options - The leg, the lister, the service's reader, who decides, the limits and the clock
+ * @param options - The leg, the lister, the service's reader, who decides, the limits, the clock and the signal
  * @returns A function answering why the publishes must not run, or null when they may; it never rejects
  */
 export function siblingGate(options: GateOptions): () => Promise<string | null> {

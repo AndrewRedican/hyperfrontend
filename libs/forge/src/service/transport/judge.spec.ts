@@ -1,4 +1,5 @@
 import type { TransportForge } from '../__test-utils__/transport'
+import { request } from 'node:http'
 import { after, before } from 'node:test'
 import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from '@hyperfrontend/testing'
@@ -101,10 +102,27 @@ describe('the transport refusing before it spawns', () => {
       undefined,
       400,
     ],
-    ['an upload declared over its cap', 'POST', '/acme/public/git-upload-pack', UPLOAD_TYPE, 'x'.repeat(1048577), 413],
   ])('refuses %s', async (_name, method, path, headers, body, status) => {
     const answer = await transport.forge.send(method, path, headers as Record<string, string>, body)
     expect({ status: answer.status, spawned: transport.calls().filter((call) => call.includes('pack')) }).toEqual({ status, spawned: [] })
+  })
+
+  it('refuses an upload declared over its cap before its body arrives', async () => {
+    const status = await new Promise<number>((resolve, reject) => {
+      const outgoing = request(
+        `${transport.forge.origin}/acme/public/git-upload-pack`,
+        { method: 'POST', headers: { ...UPLOAD_TYPE, 'Content-Length': '1048577' } },
+        (incoming) => {
+          incoming.resume()
+          outgoing.destroy()
+          resolve(incoming.statusCode as number)
+        }
+      )
+      outgoing.on('error', reject)
+      // why: the answer comes before the body is read and the connection then closes; a client still writing draws a reset, and on Windows a reset discards an answer the client has not read
+      outgoing.write('x')
+    })
+    expect({ status, spawned: transport.calls().filter((call) => call.includes('pack')) }).toEqual({ status: 413, spawned: [] })
   })
 
   it('refuses a token that holds no Git scope as such, before any lookup', async () => {

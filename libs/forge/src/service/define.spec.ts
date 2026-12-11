@@ -1,9 +1,9 @@
 import type { ForgeStores } from './runtime'
 import { EventEmitter } from 'node:events'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { storeLease } from '@hyperfrontend/server/store'
-import { describe, expect, it, jest } from '@hyperfrontend/testing'
+import { describe, expect, it, jest, waitUntil } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
 import { refusedForge, SETTINGS, startForge } from './__test-utils__/service'
 import { recordingShield } from './__test-utils__/shield'
@@ -22,6 +22,21 @@ function closingStores(): { stores: ForgeStores; closed: string[] } {
   const closed: string[] = []
   const stores = memoryStores(() => 0)
   return { stores: { ...stores, close: async () => void closed.push('stores') }, closed }
+}
+
+/**
+ * Tells whether a process has ended, by a signal that is delivered to none.
+ *
+ * @param pid - The process id.
+ * @returns `true` once no such process runs.
+ */
+function hasEnded(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return false
+  } catch {
+    return true
+  }
 }
 
 describe('defineForge', () => {
@@ -97,12 +112,17 @@ describe('defineForge', () => {
     expect(run.output).toContain('FORGE_DATA_DIR must name an existing directory.')
   })
 
-  it.each([
-    ['an old Git', ['version:git version 2.20.0'], 'git 2.20.0 is older than 2.32.0, which Forge needs'],
-    ['a Git that does not answer', ['silent'], 'git --version did not answer within 5 s'],
-  ])('refuses to start with %s', async (_name, args, message) => {
-    const run = await refusedForge({ dataDir: temp.path, options: { git: [process.execPath, STAND_IN, ...args] } })
-    expect(run.output).toContain(message)
+  it('refuses to start with an old Git', async () => {
+    const run = await refusedForge({ dataDir: temp.path, options: { git: [process.execPath, STAND_IN, 'version:git version 2.20.0'] } })
+    expect(run.output).toContain('git 2.20.0 is older than 2.32.0, which Forge needs')
+  })
+
+  it('refuses to start with a Git that does not answer', async () => {
+    const idFile = temp.resolve('stand-in.pid')
+    const run = await refusedForge({ dataDir: temp.path, options: { git: [process.execPath, STAND_IN, `silent:${idFile}`] } })
+    // why: the start is refused as the child is told to end, and on Windows a directory a running child works in cannot be removed
+    await waitUntil(() => hasEnded(Number(readFileSync(idFile, 'utf8'))), { timeout: 10000 })
+    expect(run.output).toContain('git --version did not answer within 5 s')
   })
 
   it('refuses to start without Git, never naming the command', async () => {
@@ -179,7 +199,8 @@ describe('the options of defineForge', () => {
 
   it.each([
     ['a module as a URL', { readmeWorker: new URL('file:///srv/worker.mjs') }],
-    ['a module as an absolute path', { readmeWorker: fileURLToPath(new URL('file:///srv/worker.mjs')) }],
+    // why: a file URL without a drive letter has no path on Windows, so the absolute path is taken from this file's own place
+    ['a module as an absolute path', { readmeWorker: fileURLToPath(new URL('./worker.mjs', import.meta.url)) }],
     ['a stylesheet within its bound', { stylesheet: 'a'.repeat(65536) }],
   ])('takes %s', (_name, over) => {
     expect(defineForge({ settings: SETTINGS, ...over }).startTimeoutMs).toBe(120000)

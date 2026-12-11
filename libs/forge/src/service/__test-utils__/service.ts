@@ -3,9 +3,11 @@ import type { ForgeSettings } from '../settings'
 import type { StandInIssuers } from './issuer'
 import { EventEmitter } from 'node:events'
 import { request } from 'node:http'
+import { after, afterEach, beforeEach } from 'node:test'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { assign, entries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
-import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
+import { createPromise, promiseAll } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
+import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { clearTimeout, setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
 import { runService } from '@hyperfrontend/server'
@@ -99,8 +101,32 @@ interface Launched {
   readonly clock: HandClock
 }
 
+// note: The runs that have not ended, and those among them that were going when a test began: a hook started those, so they are the file's to stop.
+const running = createSet<Launched>()
+const held = createSet<Launched>()
+
 /**
- * Starts an instance under a stand-in for its process.
+ * Stops the runs still going that a filter picks, as their platform would, and waits until each has ended.
+ *
+ * @param pick - Tells whether a run is stopped now.
+ * @returns A promise that settles once every picked run has ended.
+ */
+async function stopLeft(pick: (run: Launched) => boolean): Promise<void> {
+  const left = [...running].filter(pick)
+  for (const run of left) run.emit('SIGTERM')
+  await promiseAll(left.map((run) => run.exitCode))
+}
+
+// why: a test that throws or times out before its own stop leaves a listener, two schedules and perhaps a child, and a spec file's process that still holds one never exits
+beforeEach(() => {
+  for (const run of running) held.add(run)
+})
+afterEach(() => stopLeft((run) => !held.has(run)))
+// why: an instance a hook started is stopped by the spec's own hook, which is never reached when the starting hook throws; and a test's leftover is still here when a hook of its suite threw first
+after(() => stopLeft(() => true))
+
+/**
+ * Starts an instance under a stand-in for its process, and keeps the run until it has ended so that a hook can stop what a test leaves.
  *
  * @param setup - What differs from the specs' instance.
  * @returns The run's exit code, what it wrote, the signal it is sent, its stores and its clock.
@@ -131,8 +157,20 @@ function launch(setup: SpecForgeSetup): Launched {
     now: () => clock.now,
     ...setup.options,
   })
-  // why: a null build says the service runs from its sources, so no release is looked for beside the spec
-  return { exitCode: runService(service, { process: fake, build: null }), written, emit: (signal) => fake.emit(signal), stores, clock }
+  const run: Launched = {
+    // why: a null build says the service runs from its sources, so no release is looked for beside the spec
+    exitCode: runService(service, { process: fake, build: null }),
+    written,
+    emit: (signal) => fake.emit(signal),
+    stores,
+    clock,
+  }
+  running.add(run)
+  void run.exitCode.then(() => {
+    running.delete(run)
+    held.delete(run)
+  })
+  return run
 }
 
 /**

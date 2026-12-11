@@ -1,7 +1,7 @@
 /**
- * What a plan and a run look like to a reader: the plan summary with every chain, every task's
- * reasons and every skip, the run summary with the totals, the task table and a Mermaid timeline,
- * and the table a chain's check run shows.
+ * What a plan and a run look like to a reader: the plan summary with every chain, the first
+ * reasons of every task and every skip, the run summary with the totals, the task table and a
+ * Mermaid timeline, and the table a chain's check run shows.
  *
  * @module pipeline/report
  */
@@ -10,6 +10,7 @@ import type { Chain, Origin, Outcome as OutcomeKind, Plan, PlanReason, PlanTask,
 import type { ScheduleResult } from './schedule'
 import { createDate } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
+import { ReasonRule } from '@hyperfrontend/workspace/graph'
 import { failureExcerpt, formatDuration } from '@hyperfrontend/workspace/progress'
 import { inheritanceLine, originName } from './inherit'
 import { Outcome } from './model'
@@ -22,6 +23,9 @@ const INHERITED = 'inherited'
 
 /** The mark of an inherited task in a table. */
 const INHERITED_MARK = '↩️'
+
+/** How many reasons of one task the plan summary lists before it counts the rest: the plan file keeps them all. */
+const REASONS_SHOWN = 5
 
 /** The Mermaid tag of each outcome; a skipped task never ran, so it never draws a bar. */
 const TAGS: Readonly<Record<OutcomeKind, string>> = { success: 'done', failure: 'crit', cancelled: 'active', skipped: 'done' }
@@ -145,13 +149,35 @@ function rangeOf(plan: Plan): string {
 }
 
 /**
- * The lines of a skipped decision.
+ * The reasons of one task as a summary lists them: the first few, then how many more there are.
+ *
+ * @param reasons - Every reason of the task
+ * @param indent - What each line starts with
+ * @returns One line per reason shown, and one counting the rest when there are more
+ */
+function reasonLines(reasons: readonly PlanReason[], indent: string): string[] {
+  const shown = reasons.slice(0, REASONS_SHOWN).map((reason) => `${indent}- ${describePlanReason(reason)}`)
+  return reasons.length > REASONS_SHOWN ? [...shown, `${indent}- and ${reasons.length - REASONS_SHOWN} more`] : shown
+}
+
+/**
+ * The lines of a skipped decision. A skipped task carries one `unreachable` reason per changed
+ * file that does not reach it, so several of them are said in one line.
  *
  * @param decision - A task the plan left out
- * @returns The task and its reasons
+ * @returns The task, its first reasons of the other rules, and how many changed files do not reach it
  */
 function skippedLines(decision: SkippedTask): string[] {
-  return [`- \`${decision.task}\``, ...decision.reasons.map((reason) => `  - ${describePlanReason(reason)}`)]
+  const unreachable = decision.reasons.filter((reason) => reason.rule === ReasonRule.Unreachable).length
+  if (unreachable < 2) return [`- \`${decision.task}\``, ...reasonLines(decision.reasons, '  ')]
+  return [
+    `- \`${decision.task}\``,
+    ...reasonLines(
+      decision.reasons.filter((reason) => reason.rule !== ReasonRule.Unreachable),
+      '  '
+    ),
+    `  - ${ReasonRule.Unreachable}: none of the ${unreachable} changed files reaches it`,
+  ]
 }
 
 /**
@@ -169,7 +195,9 @@ export function planLine(plan: Plan): string {
 }
 
 /**
- * The Markdown summary of a plan.
+ * The Markdown summary of a plan, bounded so that a change of many files still fits what a CI
+ * host takes as a job summary: at most five reasons per task, and one line for the changed files
+ * that do not reach a skipped task.
  *
  * @param plan - The plan summarised
  * @returns The lines
@@ -193,7 +221,7 @@ export function planSummary(plan: Plan): string[] {
       lines.push(
         `  - \`${task.id}\`${needs}`,
         ...(task.inherited === undefined ? [] : [`    - ${inheritedDetail(task.inherited)}`]),
-        ...task.reasons.map((reason) => `    - ${describePlanReason(reason)}`)
+        ...reasonLines(task.reasons, '    ')
       )
     }
   }

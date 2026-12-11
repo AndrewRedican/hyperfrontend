@@ -2,8 +2,7 @@
  * Where a change run's plan starts from: its base, the branch the change is proposed to, and
  * what it inherits, as the pipeline's command line asks for it: the
  * refusals of a rerun, a fork and the label that asks for every task, then each leg's newest
- * earlier results of the pull request, from the run-state service and, where it holds none of a
- * leg, from the artifacts the CI host kept.
+ * earlier results of the pull request, as the run-state service holds them.
  *
  * @module bin/earlier
  */
@@ -11,20 +10,15 @@
 import type { CiHost } from '@hyperfrontend/forge'
 import type { PreviousSource } from '../src/pipeline/previous'
 import type { EarlierReads } from '../src/run-state/earlier'
-import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { values } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createPromise, promiseRace } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { clearTimeout, setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
-import { githubEarlierResults } from '../src/host/github/artifacts'
 import { HOST_LAYOUT } from '../src/host/layout'
 import { Environment } from '../src/pipeline/model'
 import { earlierSources, inheritanceRefusal } from '../src/run-state/earlier'
 
-/** How long finding the earlier results may hold the plan before it inherits nothing: a stalled service or host costs minutes, never the job's limit. */
+/** How long finding the earlier results may hold the plan before it inherits nothing: a stalled service costs minutes, never the job's limit. */
 const EARLIER_DEADLINE_MS = 5 * 60 * 1000
 
 /** What finding the earlier results needs of the command line. */
@@ -49,28 +43,8 @@ export function baseOfChange(host: CiHost | null): string | null {
 }
 
 /**
- * One file out of a zip archive, through the system's `unzip`.
- *
- * @param archive - The archive's bytes
- * @param file - The file's path inside it
- * @returns Its text, or null where the archive holds no such file or cannot be read
- */
-function unzipFile(archive: Uint8Array, file: string): string | null {
-  const directory = mkdtempSync(join(tmpdir(), 'hf-earlier-'))
-  try {
-    const zip = join(directory, 'results.zip')
-    writeFileSync(zip, archive)
-    return execFileSync('unzip', ['-p', zip, file], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
-  } catch {
-    return null
-  } finally {
-    rmSync(directory, { recursive: true, force: true })
-  }
-}
-
-/**
- * What a change run's plan inherits from: nothing on a rerun, for a fork or under the label that asks for every task, else each
- * leg's newest earlier results of the pull request.
+ * What a change run's plan inherits from: nothing on a rerun, for a fork, under the label that asks for every task or where the
+ * run-state service cannot be read in time, else each leg's newest earlier results of the pull request.
  *
  * @param context - The host, the service's reads and where lines go
  * @returns The sources, or null when nothing is inherited
@@ -94,7 +68,6 @@ export async function earlierOf(context: EarlierContext): Promise<PreviousSource
     run: host.run,
     legs: values(Environment),
     service: context.reads,
-    host: githubEarlierResults(process.env, fetch, unzipFile),
     now: dateNow(),
     say,
   })

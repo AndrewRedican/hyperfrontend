@@ -39,6 +39,9 @@
       "vite": "8.3.4",
       "fast-uri": "3.1.9"
     },
+    "beasties": {
+      "css-what": "8.1.0"
+    },
     "npm-run-all2": {
       "cross-spawn": "7.1.2",
       "shell-quote": "1.12.0"

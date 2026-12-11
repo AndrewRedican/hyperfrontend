@@ -419,6 +419,45 @@ it('reaches the document', () => {
     )
   })
 
+  it('hands a declared file limit to every spec file', () => {
+    const fixture = createFixture({
+      'src/double.ts': PASSING_SOURCE,
+      'src/double.spec.ts': PASSING_SPEC.replace(
+        'double(2), 4',
+        "[double(2), process.env['HF_TEST_FILE_TIMEOUT_MS']], [4, '60000']"
+      ).replace('assert.equal', 'assert.deepEqual'),
+    })
+    assert.equal(run(fixture, { fileTimeout: 60_000 }).success, true)
+  })
+
+  it('leaves the file limit variable as it found it when the project declares none', () => {
+    const fixture = createFixture({
+      'src/double.ts': PASSING_SOURCE,
+      'src/double.spec.ts': PASSING_SPEC.replace(
+        'double(2), 4',
+        `[double(2), process.env['HF_TEST_FILE_TIMEOUT_MS']], [4, ${JSON.stringify(process.env['HF_TEST_FILE_TIMEOUT_MS'])}]`
+      ).replace('assert.equal', 'assert.deepEqual'),
+    })
+    assert.equal(run(fixture).success, true)
+  })
+
+  it('ends a spec file that outlives the declared limit and reports the environment failed', () => {
+    const fixture = createFixture({
+      'src/double.ts': PASSING_SOURCE,
+      'src/double.spec.ts': `${PASSING_SPEC}
+it('keeps a timer the file never clears', () => {
+  setInterval(() => {}, 1000)
+})
+`,
+    })
+    assert.match(run(fixture, { fileTimeout: 2000 }).failures.join('\n'), /environment "node" reported failures/)
+  })
+
+  it('refuses a file limit that is not a positive whole number before it runs anything', () => {
+    const fixture = createFixture({ 'src/double.ts': PASSING_SOURCE, 'src/double.spec.ts': PASSING_SPEC })
+    assert.throws(() => run(fixture, { fileTimeout: -1 }), /fileTimeout must be a positive whole number of milliseconds, received -1/)
+  })
+
   it('clears every mock before each test when the project sets clearMocks', () => {
     const fixture = createFixture({
       'src/subject.ts': 'export const noop = (): void => undefined\n',

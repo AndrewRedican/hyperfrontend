@@ -9,6 +9,7 @@ import { registerHooks } from 'node:module'
 import { dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { locateRuntimeEntry } from '../lib/locate.ts'
+import { FILE_TIMEOUT_VAR, registerFileTimeout } from './file-timeout.ts'
 import { currentGeneration } from './generation.ts'
 import { MOCK_LIFECYCLE_VAR, registerMockLifecycle } from './mock-lifecycle.ts'
 import {
@@ -168,3 +169,4 @@ function isSetupFile(url: string, setupFiles: ReadonlySet<string>): boolean {
 
 registerResolutionHooks()
 registerMockLifecycle(process.env[MOCK_LIFECYCLE_VAR])
+registerFileTimeout(process.env[FILE_TIMEOUT_VAR])

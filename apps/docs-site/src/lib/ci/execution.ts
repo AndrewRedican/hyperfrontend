@@ -1,18 +1,16 @@
-import type { Environment, Outcome, PlanReason, RunOutcome, RunRecord, Weight } from './model'
-import { dateParse } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
-import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
+import type { Environment, Outcome, PlanReason, RunOutcome, Weight } from './model'
 import { max, min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
-import { isNaN } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 
 /** The environments, in the order the page lists them. */
 export const ENVIRONMENTS: readonly Environment[] = ['linux', 'windows', 'macos']
 
 /**
- * Where a task stands: one of the four outcomes once it ended, `queued` before its chain started,
- * `blocked` while a prerequisite has not succeeded, `ready` while it runs or waits for a slot, and
- * `unknown` when the record holds no result for it.
+ * Where a task stands: one of the four outcomes once it ended, `queued` before its runner started,
+ * `blocked` while a prerequisite has not succeeded, `ready` while it runs or waits for a slot,
+ * `unended` when it started and its runner was over before it reported an end, and `unknown` when
+ * its runner was over before it started.
  */
-export type TaskState = Outcome | 'queued' | 'blocked' | 'ready' | 'unknown'
+export type TaskState = Outcome | 'queued' | 'blocked' | 'ready' | 'unended' | 'unknown'
 
 /** One task of an execution. */
 export interface ExecutionTask {
@@ -26,7 +24,7 @@ export interface ExecutionTask {
   environment: Environment
   /** The slot it occupies */
   weight: Weight
-  /** The tasks of the same environment that must succeed first; empty when a live plan was truncated */
+  /** The tasks of the same environment that must succeed first */
   needs: readonly string[]
   /** Where the task stands */
   state: TaskState
@@ -40,13 +38,13 @@ export interface ExecutionTask {
   endedAt: number | null
   /** How long it ran, or null when it has not both started and ended */
   durationMs: number | null
-  /** Why the task is in the plan; a record keeps the first few, a live run none */
+  /** Why the task is in the plan: the first few the plan gave */
   reasons: readonly PlanReason[]
-  /** How many more reasons the plan gave than the record keeps */
+  /** How many more reasons the plan gave than are kept */
   reasonsOmitted: number
 }
 
-/** Where a chain stands: `queued` before its first task starts, `running` until every task ended, then its conclusion; `incomplete` when a record lacks results for some of its tasks. */
+/** Where a chain stands: `queued` before its first task starts, `running` until every task ended, then its conclusion; `incomplete` when its runner was over before every task ended. */
 export type ChainStatus = 'queued' | 'running' | 'success' | 'failure' | 'cancelled' | 'incomplete'
 
 /** One project on one environment. */
@@ -65,7 +63,7 @@ export interface ExecutionChain {
   startedAt: number | null
   /** When its last task ended, or null */
   endedAt: number | null
-  /** The chain's check run on GitHub, or null */
+  /** The chain's own page on the CI host, or null when none is known */
   url: string | null
 }
 
@@ -78,7 +76,7 @@ export interface ExecutionLane {
   environment: Environment
   /** Where the job stands */
   status: JobStatus
-  /** Its conclusion once completed, as GitHub words it, or null */
+  /** Its conclusion once completed, or null */
   conclusion: string | null
   /** When it started, or null */
   startedAt: number | null
@@ -86,7 +84,7 @@ export interface ExecutionLane {
   endedAt: number | null
   /** The job's page, or null */
   url: string | null
-  /** Whether its results reached the end; false for a record whose results stop short */
+  /** Whether its results reached the end; false for a runner that was stopped before it finished */
   complete: boolean
   /** Whether the attempt shown carried the job over from an earlier attempt instead of executing it; its times are then that attempt's */
   carried: boolean
@@ -94,7 +92,7 @@ export interface ExecutionLane {
   ranIn: number | null
 }
 
-/** A job of the run other than the environments: the plan, the records, the status and the release jobs. */
+/** A job of the run other than the environments: the plan, the status and the release jobs. */
 export interface ExecutionStage {
   /** The job's name */
   name: string
@@ -112,11 +110,11 @@ export interface ExecutionStage {
   carried: boolean
 }
 
-/** Where the run stands as GitHub words it. */
+/** Where the run stands. */
 export type ExecutionStatus = 'queued' | 'in_progress' | 'completed'
 
-/** Which workflow a run is of. */
-export type Workflow = 'ci' | 'pr' | 'other'
+/** Which workflow a run is of: the one of the main branch, or the one of a pull request. */
+export type Workflow = 'ci' | 'pr'
 
 /** The plan without its tasks. */
 export interface ExecutionPlan {
@@ -132,8 +130,6 @@ export interface ExecutionPlan {
   environments: readonly Environment[]
   /** How many tasks the selection skipped with a reason */
   skipped: number
-  /** Whether a live plan dropped its needs to fit */
-  truncated: boolean
 }
 
 /** Which run an execution is of. */
@@ -164,30 +160,32 @@ export interface ExecutionClock {
   end: number | null
 }
 
-/** One execution of the pipeline: a run read from the run-state service, recorded on the records branch or read from GitHub, in one shape. */
+/** One execution of the pipeline: one attempt of a run as the run-state service holds it. */
 export interface Execution {
-  /** Where the execution was read from: the run-state service, a record, or GitHub's own word */
-  source: 'state' | 'record' | 'live'
   /** Which run */
   run: ExecutionRun
   /** Where the run stands */
   status: ExecutionStatus
-  /** What the run ended as, or null while it runs or when GitHub's conclusion maps to nothing */
+  /** What the run ended as, or null while it runs */
   outcome: RunOutcome | null
-  /** The conclusion as GitHub words it, or null */
+  /** The conclusion in the run's own word, or null */
   conclusion: string | null
-  /** The plan, or null before a live run publishes it */
+  /** Whether the attempt went silent without an end, and the service gave up waiting for one */
+  abandoned: boolean
+  /** The plan, or null while the attempt has written none or it could not be read */
   plan: ExecutionPlan | null
   /** The chains, in scheduling order */
   chains: readonly ExecutionChain[]
   /** The environments' jobs, in the order the page lists them */
   lanes: readonly ExecutionLane[]
-  /** The other jobs, in start order; empty for a record, which keeps none */
+  /** The other jobs, in start order */
   stages: readonly ExecutionStage[]
   /** The run's clock */
   clock: ExecutionClock
-  /** When the execution was read or recorded */
+  /** When the page read the execution from the service */
   readAt: number
+  /** When the run last reported anything to the service, on the service's clock */
+  updatedAt: number
 }
 
 /**
@@ -198,18 +196,6 @@ export interface Execution {
  */
 export function branchOf(ref: string): string | null {
   return ref.startsWith('refs/heads/') ? ref.slice('refs/heads/'.length) : null
-}
-
-/**
- * An ISO time as epoch milliseconds.
- *
- * @param iso - The time, or null
- * @returns Epoch milliseconds, or null
- */
-export function epochOf(iso: string | null | undefined): number | null {
-  if (iso === null || iso === undefined) return null
-  const parsed = dateParse(iso)
-  return isNaN(parsed) ? null : parsed
 }
 
 /**
@@ -242,117 +228,6 @@ export function spanOf(starts: readonly (number | null)[], ends: readonly (numbe
   }
 }
 
-/**
- * A chain's status from its tasks.
- *
- * @param tasks - The tasks of the chain, with their recorded states
- * @returns Incomplete when a task has no result, else the conclusion of the ended tasks
- */
-function recordedChainStatus(tasks: readonly ExecutionTask[]): ChainStatus {
-  if (tasks.some((task) => task.state === 'unknown')) return 'incomplete'
-  return conclusionOf(tasks.map((task) => task.state))
-}
-
-/**
- * The execution a record describes: every lane completed, the tasks with their recorded results.
- *
- * @param record - The run's record
- * @returns The execution
- */
-export function fromRecord(record: RunRecord): Execution {
-  const chains: ExecutionChain[] = [...record.plan.chains]
-    .sort((left, right) => left.order - right.order)
-    .map((chain) => {
-      const results = createMap((record.results[chain.environment]?.tasks ?? []).map((result) => [result.id, result] as const))
-      const tasks: ExecutionTask[] = chain.tasks.map((task) => {
-        const result = results.get(task.id) ?? null
-        return {
-          id: task.id,
-          project: task.project,
-          target: task.target,
-          environment: task.environment,
-          weight: task.weight,
-          needs: task.needs,
-          state: result?.outcome ?? 'unknown',
-          exitCode: result?.exitCode ?? null,
-          detail: result?.detail ?? null,
-          startedAt: result?.startedAt ?? null,
-          endedAt: result?.endedAt ?? null,
-          durationMs: result === null || result.startedAt === null ? null : result.durationMs,
-          reasons: task.reasons,
-          reasonsOmitted: task.reasonsOmitted,
-        }
-      })
-      const span = spanOf(
-        tasks.map((task) => task.startedAt),
-        tasks.map((task) => task.endedAt)
-      )
-      return {
-        project: chain.project,
-        environment: chain.environment,
-        order: chain.order,
-        tasks,
-        status: recordedChainStatus(tasks),
-        startedAt: span.start,
-        endedAt: span.end,
-        url: null,
-      }
-    })
-  const lanes: ExecutionLane[] = ENVIRONMENTS.filter((environment) => record.plan.environments.includes(environment)).map((environment) => {
-    const results = record.results[environment]
-    const states = chains.filter((chain) => chain.environment === environment).flatMap((chain) => chain.tasks.map((task) => task.state))
-    // why: a rerun of some jobs downloads what the other environments uploaded in an earlier attempt, and each results file names the attempt that wrote it
-    const origin = results?.run ?? null
-    const carried = origin !== null && origin.attempt < record.run.attempt
-    return {
-      environment,
-      status: 'completed',
-      conclusion: results === undefined || !results.complete ? null : conclusionOf(states),
-      startedAt: results?.startedAt ?? null,
-      endedAt: results?.endedAt ?? null,
-      url: null,
-      complete: results?.complete ?? false,
-      carried,
-      ranIn: carried ? origin.attempt : null,
-    }
-  })
-  const states = chains.flatMap((chain) => chain.tasks.map((task) => task.state))
-  const outcome: RunOutcome = lanes.some((lane) => !lane.complete) ? 'incomplete' : conclusionOf(states)
-  const own = lanes.filter((lane) => !lane.carried)
-  return {
-    source: 'record',
-    run: {
-      id: record.run.id,
-      number: record.run.number,
-      attempt: record.run.attempt,
-      sha: record.run.sha,
-      branch: branchOf(record.run.ref),
-      event: record.run.event,
-      url: record.run.url,
-      workflow: 'ci',
-    },
-    status: 'completed',
-    outcome,
-    conclusion: outcome,
-    plan: {
-      mode: record.plan.mode,
-      main: record.plan.main,
-      base: record.plan.base,
-      head: record.plan.head,
-      environments: record.plan.environments,
-      skipped: record.plan.skipped.length,
-      truncated: false,
-    },
-    chains,
-    lanes,
-    stages: [],
-    clock: spanOf(
-      own.map((lane) => lane.startedAt),
-      own.map((lane) => lane.endedAt)
-    ),
-    readAt: record.recordedAt,
-  }
-}
 /** How many tasks stand each way. */
 export type StateCounts = Record<TaskState, number>
 
@@ -363,7 +238,7 @@ export type StateCounts = Record<TaskState, number>
  * @returns A count per state, zero for the states none is in
  */
 export function countStates(tasks: readonly ExecutionTask[]): StateCounts {
-  const counts: StateCounts = { success: 0, failure: 0, skipped: 0, cancelled: 0, queued: 0, blocked: 0, ready: 0, unknown: 0 }
+  const counts: StateCounts = { success: 0, failure: 0, skipped: 0, cancelled: 0, queued: 0, blocked: 0, ready: 0, unended: 0, unknown: 0 }
   for (const task of tasks) counts[task.state] += 1
   return counts
 }

@@ -1,7 +1,7 @@
 import type { ServiceClock, ServiceEvent } from '@hyperfrontend/server'
 import type { EndableChild } from './end'
 import { EventEmitter } from 'node:events'
-import { describe, expect, it, jest } from '@hyperfrontend/testing'
+import { createDeferred, describe, expect, flushPromises, it, jest, waitFor } from '@hyperfrontend/testing'
 import { defaultKillTree, endChild } from './end'
 
 /**
@@ -85,7 +85,7 @@ describe('endChild', () => {
     expect(signals).toEqual([])
   })
 
-  it("kills a Windows child's tree by its pid and signals nothing", async () => {
+  it("kills a Windows child's tree by its pid before it signals anything", () => {
     const { clock } = handClock()
     const { child, signals } = standInChild()
     const killTree = jest.fn(async () => undefined)
@@ -93,27 +93,79 @@ describe('endChild', () => {
     expect({ pids: killTree.mock.calls, signals }).toEqual({ pids: [[4242]], signals: [] })
   })
 
-  it('reports a Windows child still open 2 s after its tree kill', async () => {
+  it('kills a Windows child itself when its tree kill cannot start', async () => {
+    const { clock } = handClock()
+    const { child, signals } = standInChild()
+    endChild(child, { platform: 'win32', killTree: defaultKillTree(undefined), clock, report: jest.fn() })
+    await waitFor(() => expect(signals).toEqual(['SIGKILL']))
+  })
+
+  it('kills a Windows child itself when its tree kill has not settled in 2 s', () => {
+    const { clock, fire, delays } = handClock()
+    const { child, signals } = standInChild()
+    endChild(child, { platform: 'win32', killTree: () => new Promise<void>(() => undefined), clock, report: jest.fn() })
+    fire()
+    expect({ signals, delays }).toEqual({ signals: ['SIGKILL'], delays: [2000, 2000] })
+  })
+
+  it('kills a Windows child itself when its tree kill settles and leaves it open', async () => {
+    const { clock } = handClock()
+    const { child, signals } = standInChild()
+    endChild(child, { platform: 'win32', killTree: async () => undefined, clock, report: jest.fn() })
+    await flushPromises()
+    expect(signals).toEqual(['SIGKILL'])
+  })
+
+  it('kills a Windows child itself when its tree kill rejects', async () => {
+    const { clock } = handClock()
+    const { child, signals } = standInChild()
+    endChild(child, { platform: 'win32', killTree: () => Promise.reject(new Error('no tree kill')), clock, report: jest.fn() })
+    await flushPromises()
+    expect(signals).toEqual(['SIGKILL'])
+  })
+
+  it('kills a Windows child itself once when its tree kill settles after its 2 s', async () => {
+    const { clock, fire } = handClock()
+    const { child, signals } = standInChild()
+    const tree = createDeferred<void>()
+    endChild(child, { platform: 'win32', killTree: () => tree.promise, clock, report: jest.fn() })
+    fire()
+    tree.resolve()
+    await flushPromises()
+    expect(signals).toEqual(['SIGKILL'])
+  })
+
+  it('reports a Windows child that is still open 2 s after it was killed itself, once', async () => {
     const { clock, fire, delays } = handClock()
     const { child } = standInChild()
     const events: ServiceEvent[] = []
     endChild(child, { platform: 'win32', killTree: async () => undefined, clock, report: (event) => events.push(event) })
-    await Promise.resolve()
-    await Promise.resolve()
+    await flushPromises()
+    fire()
     fire()
     expect({ delays, codes: events.map((event) => event.type === 'failure' && event.code) }).toEqual({
-      delays: [2000],
+      delays: [2000, 2000],
       codes: ['child-unkillable'],
     })
   })
 
-  it('reports nothing for a Windows child that closed', async () => {
+  it('neither kills nor reports a Windows child that closed with its tree', async () => {
+    const { clock, fire } = handClock()
+    const { child, signals, close } = standInChild()
+    const report = jest.fn()
+    endChild(child, { platform: 'win32', killTree: async () => close(), clock, report })
+    await flushPromises()
+    fire()
+    expect({ signals, reported: report.mock.calls }).toEqual({ signals: [], reported: [] })
+  })
+
+  it('reports nothing for a Windows child that closed once it was killed itself', async () => {
     const { clock, fire } = handClock()
     const { child, close } = standInChild()
     const report = jest.fn()
-    endChild(child, { platform: 'win32', killTree: async () => close(), clock, report })
-    await Promise.resolve()
-    await Promise.resolve()
+    endChild(child, { platform: 'win32', killTree: async () => undefined, clock, report })
+    await flushPromises()
+    close()
     fire()
     expect(report).not.toHaveBeenCalled()
   })

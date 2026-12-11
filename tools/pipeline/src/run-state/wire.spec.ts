@@ -31,6 +31,14 @@ const RUN: CiRun = {
   change: null,
 }
 
+/** A run that checks change request 218. */
+const CHANGE_RUN: CiRun = {
+  ...RUN,
+  ref: null,
+  trigger: 'change',
+  change: { id: '218', head: COMMIT, headBranch: 'b', baseBranch: 'main', fork: false, labels: null, checkout: 'merged' },
+}
+
 /** One reason of a plan. */
 const REASON: PlanReason = { rule: 'full-plan', file: 'libs/a/src/a.ts', path: ['lib-a:test'], message: 'the plan runs everything' }
 
@@ -125,7 +133,7 @@ describe('attemptRefOf', () => {
 
 describe('runHeaderOf', () => {
   it('says what the run is, with the title clipped and no merge known', () => {
-    expect(runHeaderOf(RUN, `feat: ${'x'.repeat(300)}`, 1500)).toEqual({
+    expect(runHeaderOf(RUN, `feat: ${'x'.repeat(300)}`, null, 1500)).toEqual({
       schema: 1,
       commit: COMMIT,
       ref: 'refs/heads/main',
@@ -140,15 +148,26 @@ describe('runHeaderOf', () => {
     })
   })
 
-  it('names the change request of a change run, and no title where the commit has none', () => {
-    const change = { id: '218', head: COMMIT, headBranch: 'b', baseBranch: 'main', fork: false, labels: null, checkout: 'merged' } as const
-    expect(runHeaderOf({ ...RUN, change, ref: null, trigger: 'change' }, null, 1500)).toEqual(
-      expect.objectContaining({ change: { id: '218', title: null }, title: null })
+  it('names the change request of a change run, and no title where the commit and the host have none', () => {
+    expect(runHeaderOf(CHANGE_RUN, null, null, 1500)).toEqual(expect.objectContaining({ change: { id: '218', title: null }, title: null }))
+  })
+
+  it('carries the title of the change request beside the title of the commit, each clipped', () => {
+    expect(runHeaderOf(CHANGE_RUN, `chore: ${'y'.repeat(300)}`, `Forge\tservice ${'x'.repeat(300)}`, 1500)).toEqual(
+      expect.objectContaining({ change: { id: '218', title: `Forge service ${'x'.repeat(242)}` }, title: `chore: ${'y'.repeat(249)}` })
     )
   })
 
+  it('names no change request on a run that checks none, whatever title it is given', () => {
+    expect(runHeaderOf(RUN, null, 'Forge service', 1500).change).toBeNull()
+  })
+
   it('writes a header the contract accepts', () => {
-    expect(checkWire('header', runHeaderOf(RUN, 'feat: a', 1500))).toBeNull()
+    expect(checkWire('header', runHeaderOf(RUN, 'feat: a', null, 1500))).toBeNull()
+  })
+
+  it('writes a header of a change run the contract accepts', () => {
+    expect(checkWire('header', runHeaderOf(CHANGE_RUN, 'feat: a', 'x'.repeat(300), 1500))).toBeNull()
   })
 })
 

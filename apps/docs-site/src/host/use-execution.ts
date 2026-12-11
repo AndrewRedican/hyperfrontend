@@ -2,78 +2,84 @@
 
 import type { Pending } from '@/components/ci/placeholder'
 import type { Execution } from '@/lib/ci/execution'
-import type { AttemptSummary, RunSummary } from '@/lib/ci/run-browser'
-import type { AttemptRef, RunPlan } from '@hyperfrontend/forge/runs'
-import type { GitHubRun } from './github/model'
-import type { PollPace } from './github/poll'
-import type { StateRead } from './sources'
+import type { AttemptRef, AttemptState, RunPlan } from '@hyperfrontend/forge/runs'
+import type { PollPace } from './pace'
 import { describeFailure, pendingOf } from '@/components/ci/placeholder'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
+import { promiseResolve } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { clearTimeout, setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
-import { failedPace, readGitHub } from './github/read'
-import { STATE_CLIENT, STATE_POLL_MS } from './run-state/client'
-import { readExecution } from './sources'
+import { paceAfter } from './pace'
+import { STATE_CLIENT, STATE_HOST, stateRefOf } from './run-state/client'
+import { fromState } from './run-state/convert'
 
 /** The plans read from the run-state service, by attempt: a plan never changes once written. */
 const statePlans = createMap<string, RunPlan>()
+
+/** What the run-state service answered of one attempt: the attempt, and its plan read apart from it. */
+export interface StateRead {
+  /** The attempt, or null where the service holds none */
+  attempt: AttemptState | null
+  /** Its plan, or null before one was written or when it could not be read */
+  plan: RunPlan | null
+  /** What the read of the plan threw, or null when it answered */
+  planFailure: unknown
+}
 
 /** The execution the page follows. */
 export interface FollowedExecution {
   /** The execution, or null before it is read */
   execution: Execution | null
-  /** Why it is not here yet, or null once it is; an error after a read leaves the last execution in place */
+  /** Why nothing is drawn: loading, the failure of a read before any answered, or empty where the service holds no such attempt; null once an execution is here */
   pending: Pending
-  /** The last failure, or null */
+  /** Why the last read of the attempt failed after an earlier one answered, one sentence by its kind, or null; the last execution stays in place */
   failure: string | null
-  /** When the execution is read next, or null once it has completed */
+  /** Why the plan could not be read while the attempt was, one sentence by its kind, or null */
+  planFailure: string | null
+  /** When the read under way was asked, or null while none is */
+  askedAt: number | null
+  /** When the execution is read next, or null when it will not be or a read is under way */
   pace: PollPace | null
   /** Reads the execution again now */
   refresh: () => void
 }
 
 /**
- * One attempt as the run-state service holds it, its plan read once.
+ * One attempt as the run-state service holds it. The plan is read once and apart from the attempt, so a plan that cannot be read
+ * leaves the attempt's own answer standing: the read rejects only when the attempt itself cannot be read.
  * @param ref - The attempt
- * @returns The attempt and its plan
+ * @returns The attempt, its plan, and why the plan is missing when its read failed
  */
-async function readState(ref: AttemptRef): Promise<StateRead> {
+export async function readState(ref: AttemptRef): Promise<StateRead> {
   const key = `${ref.host}/${ref.run}/${ref.attempt}`
   const held = statePlans.get(key) ?? null
-  const planned = held === null ? STATE_CLIENT.plan(ref) : held
+  const planned: Promise<Pick<StateRead, 'plan' | 'planFailure'>> =
+    held === null
+      ? STATE_CLIENT.plan(ref).then(
+          (plan) => ({ plan, planFailure: null }),
+          (planFailure: unknown) => ({ plan: null, planFailure })
+        )
+      : promiseResolve({ plan: held, planFailure: null })
   const attempt = await STATE_CLIENT.attempt(ref)
-  const plan = await planned
+  const { plan, planFailure } = await planned
   if (plan !== null) statePlans.set(key, plan)
-  return { attempt, plan }
+  return { attempt, plan, planFailure }
 }
 
 /**
- * When an attempt the run-state service holds is read next.
- * @param now - The time of this read
- * @returns The next read a fixed interval after this one
- */
-function statePace(now: number): PollPace {
-  return { at: now + STATE_POLL_MS, everyMs: STATE_POLL_MS, requests: 1, limit: 0, waitsForReset: false }
-}
-
-/**
- * The execution of one attempt of a run: from the run-state service when it holds the run, else
- * its record on the records branch or its check runs on GitHub, read again while it runs and the
- * tab is visible: at the service's pace, or at the one GitHub's rate limit allows.
- * @param summary - The run, or null for none
+ * The execution of one attempt of a run, read from the run-state service and read again a fixed interval after each read settles,
+ * while the attempt is under way, or its plan is still owed, and the tab is visible. A read that fails says why by its kind and is
+ * tried again at the same pace; it never clears an execution an earlier read produced.
+ * @param id - The run id, or null for none
  * @param attempt - Which of its attempts, or null for none
- * @param known - The run as GitHub listed it, or null
- * @param token - The reader's token, or null
  * @param visible - Whether the tab is visible
- * @param onRead - Called after each read, with what it produced
+ * @param onRead - Called after each read that answered, with what it produced
  * @returns The execution and how it is being read
  */
 export function useExecution(
-  summary: RunSummary | null,
-  attempt: AttemptSummary | null,
-  known: GitHubRun | null,
-  token: string | null,
+  id: number | null,
+  attempt: number | null,
   visible: boolean,
   onRead: (execution: Execution) => void
 ): FollowedExecution {
@@ -81,77 +87,78 @@ export function useExecution(
   // why: the read decides what to keep from the execution it last produced without re-running when that execution changes
   const latest = useRef<Execution | null>(null)
   latest.current = execution
-  // why: the newest summary is what a scheduled read should go by, and a summary that only repeats itself must not restart the schedule
-  const inputs = useRef({ summary, attempt, known })
-  inputs.current = { summary, attempt, known }
   const [pending, setPending] = useState<Pending>(null)
   const [failure, setFailure] = useState<string | null>(null)
+  const [planFailure, setPlanFailure] = useState<string | null>(null)
+  const [askedAt, setAskedAt] = useState<number | null>(null)
   const [pace, setPace] = useState<PollPace | null>(null)
   const [tick, setTick] = useState(0)
   const refresh = useCallback(() => setTick((count) => count + 1), [])
-  const id = summary?.id ?? null
-  const number = attempt?.attempt ?? null
-  const record = attempt?.record ?? null
-  const held = summary?.stateHost ?? null
-  const holds = (shown: Execution | null): boolean => shown !== null && shown.run.id === id && shown.run.attempt === number
+  const holds = (shown: Execution | null): boolean => shown !== null && shown.run.id === id && shown.run.attempt === attempt
 
   useEffect(() => {
-    if (id === null || number === null) {
+    setPace(null)
+    setAskedAt(null)
+    if (id === null || attempt === null) {
       setExecution(null)
       setPending(null)
-      setPace(null)
+      setFailure(null)
+      setPlanFailure(null)
       return
     }
-    const shown = latest.current !== null && latest.current.run.id === id && latest.current.run.attempt === number
+    const shown = latest.current !== null && latest.current.run.id === id && latest.current.run.attempt === attempt
     // why: a hidden tab keeps what it has; the read resumes when the tab is shown again
     if (!visible && shown) return
-    const controller = new AbortController()
+    if (!shown) {
+      setPending({ state: 'loading', detail: null })
+      setFailure(null)
+      setPlanFailure(null)
+    }
+    let abandoned = false
     let timer: ReturnType<typeof setTimeout> | undefined
-    setPending((current) => (shown ? current : { state: 'loading', detail: null }))
     const read = async (): Promise<void> => {
-      const now = inputs.current
-      if (now.summary === null || now.attempt === null) return
-      const run = now.summary
-      const chosen = now.attempt
-      const mine = latest.current !== null && latest.current.run.id === id && latest.current.run.attempt === number ? latest.current : null
-      let next: PollPace | null = null
+      setAskedAt(dateNow())
+      setPace(null)
+      let again = true
       try {
-        let hostPace: PollPace | null = null
-        const produced = await readExecution(run, chosen.attempt, {
-          state: readState,
-          host: async () => {
-            const read = await readGitHub(run, chosen, now.known, token, controller.signal)
-            hostPace = read.pace
-            return read.execution
-          },
-          now: dateNow,
-        })
-        if (controller.signal.aborted) return
-        next = produced.status === 'completed' ? null : produced.source === 'state' ? statePace(dateNow()) : hostPace
-        setExecution(produced)
-        onRead(produced)
-        if (produced.run.attempt > number) {
-          // why: the run was started again since the list was read, so what came back is a newer attempt; the list now knows, and this attempt is read as the earlier one it has become
-          setTick((count) => count + 1)
-          return
+        const answer = await readState(stateRefOf(STATE_HOST, id, attempt))
+        if (abandoned) return
+        if (answer.attempt === null) {
+          // why: the service holding no such attempt is an answer, and asking again would not change it
+          again = false
+          setExecution(null)
+          setPending({ state: 'empty', detail: null })
+          setFailure(null)
+          setPlanFailure(null)
+        } else {
+          const produced = fromState(answer.attempt, answer.plan, dateNow())
+          // why: an attempt that has ended changes no more, so it is read again only while the read of its plan is what failed
+          again = produced.status !== 'completed' || answer.planFailure !== null
+          setExecution(produced)
+          setPlanFailure(answer.planFailure === null ? null : describeFailure(answer.planFailure))
+          setPending(null)
+          setFailure(null)
+          onRead(produced)
         }
-        setPending(null)
-        setFailure(null)
       } catch (error) {
-        if (controller.signal.aborted) return
-        if (mine !== null) setFailure(describeFailure(error))
+        if (abandoned) return
+        const kept = latest.current !== null && latest.current.run.id === id && latest.current.run.attempt === attempt
+        if (kept) setFailure(describeFailure(error))
         else setPending(pendingOf(error))
-        if (record === null && chosen.status !== 'completed') next = held === null ? failedPace() : statePace(dateNow())
       }
+      setAskedAt(null)
+      if (!again || !visible) return
+      // why: the next read is asked only once this one has settled, so a slow answer is applied and never abandoned for a new request
+      const next = paceAfter(dateNow())
       setPace(next)
-      if (next !== null && visible) timer = setTimeout(() => void read(), next.at - dateNow())
+      timer = setTimeout(() => void read(), next.everyMs)
     }
     void read()
     return () => {
-      controller.abort()
+      abandoned = true
       clearTimeout(timer)
     }
-  }, [id, number, record, held, token, visible, tick, onRead])
+  }, [id, attempt, visible, tick, onRead])
 
-  return { execution: holds(execution) ? execution : null, pending, failure, pace, refresh }
+  return { execution: holds(execution) ? execution : null, pending, failure, planFailure, askedAt, pace, refresh }
 }

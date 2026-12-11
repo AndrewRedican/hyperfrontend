@@ -53,7 +53,7 @@ export interface ForgeOptions {
   readonly now?: () => number
   /** The platform the children are spawned for, which decides their environment and how they are ended; `process.platform` when omitted. */
   readonly platform?: NodeJS.Platform
-  /** Ends a process and its descendants on Windows, resolving once the attempt is over; `taskkill /T /F` when omitted. */
+  /** Ends a process and its descendants on Windows, settling once the attempt is over; `taskkill /T /F` when omitted. It has 2 s, then the child itself is killed. */
   readonly killTree?: (pid: number) => Promise<void>
 }
 

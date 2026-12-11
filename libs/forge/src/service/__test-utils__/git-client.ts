@@ -4,6 +4,9 @@ import { join } from 'node:path'
 import { entries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 
+// note: The longest a blocking Git call may take. No test's time limit can end a call that blocks the thread, so the call ends itself.
+const LOCAL_TIMEOUT_MS = 20000
+
 /** What a Git client printed and how it ended. */
 export interface GitOutcome {
   /** Its exit code. */
@@ -18,7 +21,7 @@ export interface GitOutcome {
 export interface GitClient {
   /** Runs Git with a token sent as Basic credentials, or without one, without blocking the process: an instance in it must answer. */
   run(args: readonly string[], token?: string | null, cwd?: string): Promise<GitOutcome>
-  /** Runs Git locally, blocking: for work on a working tree that talks to no instance. */
+  /** Runs Git locally, blocking, for at most 20 s and throwing past that: for work on a working tree that talks to no instance. */
   local(args: readonly string[], cwd: string): GitOutcome
   /** Writes a history in a working tree: commits of the files given, each with its message. */
   commit(cwd: string, files: Readonly<Record<string, string | Buffer>>, message: string): void
@@ -64,7 +67,9 @@ export function gitClient(home: string): GitClient {
         }),
   })
   const local = (args: readonly string[], cwd: string): GitOutcome => {
-    const result = spawnSync('git', [...args], { cwd, env: env(null), encoding: 'utf8', maxBuffer: 268435456 })
+    const result = spawnSync('git', [...args], { cwd, env: env(null), encoding: 'utf8', maxBuffer: 268435456, timeout: LOCAL_TIMEOUT_MS })
+    // why: a call that timed out or never started has no exit code, and going on would fail the test far from its cause
+    if (result.error !== undefined) throw result.error
     return { code: result.status, stdout: result.stdout, stderr: result.stderr }
   }
   return {

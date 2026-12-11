@@ -1,7 +1,7 @@
 /**
- * Runs one task as a child process from the workspace root, captures everything it prints into
- * its own log file, and replays that log in one block when the task ends so concurrent tasks
- * never interleave.
+ * Runs one task as a child process from the workspace root under a time limit, writes everything
+ * it prints into its own log file as it arrives, and replays that log in one block when the task
+ * ends so concurrent tasks never interleave.
  *
  * @module pipeline/execute
  */
@@ -11,14 +11,14 @@ import type { CiLog } from '@hyperfrontend/forge'
 import type { CoverageTotals } from '@hyperfrontend/forge/runs'
 import type { Outcome as OutcomeKind, PlanTask } from './model'
 import { spawn } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { closeSync, mkdirSync, openSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { clearTimeout, setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { shimCommand } from '@hyperfrontend/project-scope/core/process'
 import { taskLogPath } from '@hyperfrontend/workspace/progress'
 import { childEnvironment } from '../run-state/credentials'
-import { Outcome } from './model'
+import { Outcome, PipelineRule } from './model'
 
 /** What a child process ended as. */
 export interface CommandResult {
@@ -56,6 +56,10 @@ export interface CommandOptions {
   readonly signal?: AbortSignal
   /** Ends the process after this long, in milliseconds. */
   readonly timeoutMs?: number
+  /** How long a stopped process is given to close before the command settles without it, in milliseconds; `STOP_GRACE_MS` unless named. */
+  readonly graceMs?: number
+  /** Receives every chunk the process writes, standard output and error alike, as it arrives. */
+  readonly onOutput?: (text: string) => void
   /** The process boundary. */
   readonly spawn?: Spawn
   /** How a process group is signalled. */
@@ -90,11 +94,21 @@ export interface ExecuteOptions {
   readonly withhold?: readonly string[]
   /** Ends the running task when aborted. */
   readonly signal?: AbortSignal
+  /** Ends the task as a failure after this long, in milliseconds; no limit when left out. */
+  readonly timeoutMs?: number
+  /** How long a stopped task is given to close, in milliseconds; `STOP_GRACE_MS` unless named. */
+  readonly graceMs?: number
   /** The process boundary. */
   readonly spawn?: Spawn
   /** The platform the task runs on. */
   readonly platform?: string
 }
+
+/** How long a stopped process is given to close before its command settles without it, in milliseconds: under the 7.5 s a CI host waits after its first signal. */
+export const STOP_GRACE_MS = 5000
+
+/** One minute, in milliseconds. */
+const MINUTE_MS = 60 * 1000
 
 /** The commands that are `.cmd` shims on Windows, which only a shell can launch. */
 const WINDOWS_SHIMS: readonly string[] = ['npm', 'npx']
@@ -119,8 +133,9 @@ export function needsShell(command: readonly string[], platform: string): boolea
  * @param platform - `win32` or another platform name
  * @param start - Starts `taskkill` on Windows
  * @param kill - Signals the process group elsewhere
+ * @param signal - What the process group is sent; `taskkill` always forces
  */
-function endTree(child: ChildProcess, platform: string, start: Spawn, kill: Kill): void {
+function endTree(child: ChildProcess, platform: string, start: Spawn, kill: Kill, signal: NodeJS.Signals): void {
   const { pid } = child
   if (pid === undefined) return
   if (platform === 'win32') {
@@ -128,14 +143,17 @@ function endTree(child: ChildProcess, platform: string, start: Spawn, kill: Kill
     return
   }
   try {
-    kill(-pid, 'SIGTERM')
+    kill(-pid, signal)
   } catch {
     // why: a group whose last process has exited is already what stopping asks for
   }
 }
 
 /**
- * Runs a command to its end.
+ * Runs a command to its end. A command stopped by its time limit or by the signal settles when its
+ * process closes, or after the grace when it does not: a process outside the stopped tree can hold
+ * the output pipes open, and then the close never comes. Settled that way, the command's own ends
+ * of the pipes are closed, its process group is killed off Windows, and its process is let go.
  *
  * @param command - The argument vector
  * @param options - Where and how it runs
@@ -160,16 +178,37 @@ export function runCommand(command: readonly string[], options: CommandOptions):
     const stderr: string[] = []
     let timedOut = false
     let settled = false
+    let grace: ReturnType<typeof setTimeout> | undefined
     const child = start(file, args, {
       cwd: options.cwd,
       env: childEnvironment(process.env, options.env ?? {}, options.withhold ?? []),
       stdio: ['ignore', 'pipe', 'pipe'],
       shell,
-      // why: on POSIX the command leads its own process group so stopping it reaches every process it started; Windows keeps the shared console, whose Ctrl-C reaches them all
+      // why: on POSIX the command leads its own process group so stopping it reaches every process it started; on Windows taskkill walks the tree from the command
       detached: platform !== 'win32',
       windowsHide: true,
     })
-    const stop = (): void => endTree(child, platform, start, kill)
+    const finish = (exitCode: number | null, signal: string | null, error: string | null): void => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      clearTimeout(grace)
+      options.signal?.removeEventListener('abort', stop)
+      resolve({ exitCode, signal, output: chunks.join(''), stdout: stdout.join(''), stderr: stderr.join(''), timedOut, error })
+    }
+    const abandon = (): void => {
+      child.stdout?.destroy()
+      child.stderr?.destroy()
+      // why: taskkill already forces, and a second one could meet the process id on another process
+      if (platform !== 'win32') endTree(child, platform, start, kill, 'SIGKILL')
+      // why: a process nothing could end must not hold the run open once every task has its result
+      child.unref()
+      finish(child.exitCode, child.signalCode, null)
+    }
+    const stop = (): void => {
+      endTree(child, platform, start, kill, 'SIGTERM')
+      grace ??= setTimeout(abandon, options.graceMs ?? STOP_GRACE_MS)
+    }
     const timer =
       options.timeoutMs === undefined
         ? undefined
@@ -177,35 +216,17 @@ export function runCommand(command: readonly string[], options: CommandOptions):
             timedOut = true
             stop()
           }, options.timeoutMs)
-    const finish = (result: CommandResult): void => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      options.signal?.removeEventListener('abort', stop)
-      resolve(result)
-    }
     const collect = (text: string, own: string[]): void => {
       chunks.push(text)
       own.push(text)
+      options.onOutput?.(text)
     }
     child.stdout?.setEncoding('utf8')
     child.stderr?.setEncoding('utf8')
     child.stdout?.on('data', (text: string) => collect(text, stdout))
     child.stderr?.on('data', (text: string) => collect(text, stderr))
-    child.on('error', (error) =>
-      finish({
-        exitCode: null,
-        signal: null,
-        output: chunks.join(''),
-        stdout: stdout.join(''),
-        stderr: stderr.join(''),
-        timedOut,
-        error: error.message,
-      })
-    )
-    child.on('close', (code, signal) =>
-      finish({ exitCode: code, signal, output: chunks.join(''), stdout: stdout.join(''), stderr: stderr.join(''), timedOut, error: null })
-    )
+    child.on('error', (error) => finish(null, null, error.message))
+    child.on('close', (code, signal) => finish(code, signal, null))
     options.signal?.addEventListener('abort', stop, { once: true })
   })
 }
@@ -222,25 +243,33 @@ export function logPathOf(task: PlanTask, logDirectory: string): string {
 }
 
 /**
- * Runs a task and writes its log.
+ * Runs a task and writes its log as the output arrives, so a task that never ends still leaves
+ * what it printed. A task its time limit ended is a failure whatever its process exited with.
  *
  * @param task - The task to run
- * @param options - The root, the log directory, the environment and the signal
+ * @param options - The root, the log directory, the environment, the time limit and the signal
  * @returns What the task ended as; the log holds everything it printed
  */
 export async function executeTask(task: PlanTask, options: ExecuteOptions): Promise<RunOutcome> {
+  const log = logPathOf(task, options.logDirectory)
+  mkdirSync(join(options.root, options.logDirectory), { recursive: true })
+  const file = openSync(join(options.root, log), 'w')
   const result = await runCommand(task.command, {
     cwd: options.root,
     env: { ...options.env, ...task.env },
     withhold: options.withhold,
     signal: options.signal,
+    timeoutMs: options.timeoutMs,
+    graceMs: options.graceMs,
+    onOutput: (text) => writeSync(file, text),
     spawn: options.spawn,
     platform: options.platform,
-  })
-  const log = logPathOf(task, options.logDirectory)
-  mkdirSync(join(options.root, options.logDirectory), { recursive: true })
-  writeFileSync(join(options.root, log), result.output)
+  }).finally(() => closeSync(file))
   if (result.error !== null) return { outcome: Outcome.Failure, exitCode: null, log, detail: result.error }
+  if (result.timedOut) {
+    const detail = `${PipelineRule.TimeLimit}: did not end within ${(options.timeoutMs as number) / MINUTE_MS} min`
+    return { outcome: Outcome.Failure, exitCode: null, log, detail }
+  }
   if (options.signal?.aborted === true)
     return { outcome: Outcome.Cancelled, exitCode: result.exitCode, log, detail: 'the run was interrupted' }
   return { outcome: result.exitCode === 0 ? Outcome.Success : Outcome.Failure, exitCode: result.exitCode, log, detail: null }

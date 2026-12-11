@@ -1,8 +1,9 @@
 import type { FileContent, FileTree } from '../fs/write-tree'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, posix, relative, resolve, sep } from 'node:path'
 import { after, before } from 'node:test'
+import { removeTree } from '../fs/remove-tree'
 import { createTempDir } from '../fs/temp-dir'
 import { writeFile, writeTree } from '../fs/write-tree'
 import { shimCommand } from '../process/shim'
@@ -324,7 +325,7 @@ export function createPackedConsumer(options: PackedConsumerOptions): PackedCons
     run,
     entries,
     listFiles,
-    remove: () => rmSync(root, { recursive: true, force: true, maxRetries: 3 }),
+    remove: () => removeTree(root),
   }
 }
 

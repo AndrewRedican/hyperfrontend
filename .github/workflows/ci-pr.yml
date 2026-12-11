@@ -20,7 +20,6 @@ jobs:
     permissions:
       contents: read
       checks: write # why: the plan is shown as the `pipeline plan` check run beside the commit
-      actions: read # why: where the run-state service holds no earlier results of a leg, the artifacts of the earlier runs of this pull request are listed and downloaded, for the outcomes the plan inherits
       id-token: write # why: the attempt is opened and the plan written to the run-state service with a workload token
     outputs:
       environments: ${{ steps.plan.outputs.environments }}
@@ -117,9 +116,10 @@ jobs:
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.runner }}
     needs: [plan, version-check]
-    if: always() && needs.plan.outputs.has-work == 'true' && needs.version-check.result == 'success'
-    # why: every environment builds and runs e2e, so they share one limit
-    timeout-minutes: 120
+    # why: no status function but the cancel's, so a new push to the pull request cancels the legs of the run it replaces; the job that ends the attempt keeps always()
+    if: ${{ !cancelled() && needs.plan.outputs.has-work == 'true' && needs.version-check.result == 'success' }}
+    # why: every environment builds and runs e2e, so they share one limit; each task has its own, shorter one inside the run, and this one only ends a leg whose tasks together run long
+    timeout-minutes: 150
     permissions:
       contents: read
       checks: write # why: one check run per chain on the pull request, best-effort
@@ -170,7 +170,7 @@ jobs:
         if: always()
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        # why: a job killed by its time limit or a cancel writes no final results and leaves its check runs in progress; this completes them from the partial record
+        # why: a job killed by its time limit or a cancel writes no final results and leaves its check runs in progress; this ends the tasks it was running as cancelled, sends the leg's end and completes the check runs from the partial record
         run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts finalize --environment ${{ matrix.os }} --summary
 
       - name: Upload results

@@ -35,14 +35,14 @@ function usually(task: ExecutionTask, estimate: TaskEstimate | null, history: Hi
   const expected = estimate?.expected ?? null
   const where = ENVIRONMENT_LABEL[task.environment]
   if (expected === null) {
-    if (history === 'loading') return 'reading the recorded runs…'
-    if (history === 'error') return 'unknown: no recorded run could be read'
-    return `unknown: no recorded run before this one ran it on ${where}, nor enough ${task.target} tasks to go by`
+    if (history === 'loading') return 'reading the earlier runs…'
+    if (history === 'error') return 'unknown: no earlier run could be read'
+    return `unknown: no earlier run ran it on ${where}, nor enough ${task.target} tasks to go by`
   }
   if (expected.basis === 'target')
-    return `about ${formatDuration(expected.mid)}, going by ${expected.samples} recorded runs of other projects' ${task.target} tasks on ${where}: none ran this one`
-  if (expected.samples === 1) return `${formatDuration(expected.mid)} in the one recorded run of it on ${where}`
-  return `${formatDuration(expected.mid)}, from ${formatDuration(expected.low)} to ${formatDuration(expected.high)} over its last ${expected.samples} recorded runs on ${where}`
+    return `about ${formatDuration(expected.mid)}, going by ${expected.samples} earlier runs of other projects' ${task.target} tasks on ${where}: none ran this one`
+  if (expected.samples === 1) return `${formatDuration(expected.mid)} in the one earlier run of it on ${where}`
+  return `${formatDuration(expected.mid)}, from ${formatDuration(expected.low)} to ${formatDuration(expected.high)} over its last ${expected.samples} earlier runs on ${where}`
 }
 
 /**
@@ -54,11 +54,10 @@ function usually(task: ExecutionTask, estimate: TaskEstimate | null, history: Hi
  * @returns The sentence
  */
 function eta(estimate: RunEstimate, task: TaskEstimate | null, history: HistoryState, now: number): string {
-  if (estimate.basis === 'truncated') return 'none: the live plan dropped its dependencies to fit, so its schedule cannot be replayed'
-  if (estimate.basis === 'no-history') return history === 'error' ? 'none: no recorded run could be read to estimate from' : 'estimating…'
+  if (estimate.basis === 'no-history') return history === 'error' ? 'none: no earlier run could be read to estimate from' : 'estimating…'
   if (task === null || task.phase === 'unknown' || task.start === null || task.end === null)
     return task?.phase === 'skipped' ? 'will not run: a task it needs did not succeed' : 'none: nothing places it in the schedule'
-  if (task.expected === null) return 'none: with no recorded duration to go by, only its place in the schedule is known'
+  if (task.expected === null) return 'none: with no earlier duration to go by, only its place in the schedule is known'
   const left = formatRough(max(0, task.end.mid - now))
   const range =
     formatRough(max(0, task.end.low - now)) === formatRough(max(0, task.end.high - now))
@@ -96,7 +95,7 @@ function explain(execution: Execution, estimate: RunEstimate, task: ExecutionTas
 }
 
 /**
- * The rows of a task's details that come from recorded runs: how long it usually takes and, for
+ * The rows of a task's details that come from earlier runs: how long it usually takes and, for
  * a task that has not ended in a run under way, an ETA with how it was reached behind a disclosure.
  * @param props - See {@link TaskEstimateRowsProps}.
  * @param props.task

@@ -69,7 +69,7 @@ export interface ProjectGroup {
   startedAt: number | null
   /** When its last task ended, or null */
   endedAt: number | null
-  /** The tasks that failed or were cancelled, in chain order */
+  /** The tasks that failed, were cancelled or started and did not end, in chain order */
   attention: readonly ExecutionTask[]
 }
 
@@ -179,7 +179,7 @@ export function groupProjects(execution: Execution): ProjectGroup[] {
         total: tasks.length,
         startedAt: span.start,
         endedAt: span.end,
-        attention: tasks.filter((task) => task.state === 'failure' || task.state === 'cancelled'),
+        attention: tasks.filter((task) => task.state === 'failure' || task.state === 'cancelled' || task.state === 'unended'),
       }
     })
     .sort((left, right) => left.order - right.order)

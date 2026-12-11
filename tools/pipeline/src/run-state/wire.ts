@@ -68,16 +68,17 @@ export function attemptRefOf(host: string, run: CiRun): AttemptRef {
  *
  * @param run - The run as the CI host describes it
  * @param title - The first line of the commit's message, or null
+ * @param changeTitle - The title of the change request the run checks, or null where the host handed none
  * @param startedAt - When this try started, on the writer's clock
  * @returns The first write of an attempt
  */
-export function runHeaderOf(run: CiRun, title: string | null, startedAt: number): RunHeader {
+export function runHeaderOf(run: CiRun, title: string | null, changeTitle: string | null, startedAt: number): RunHeader {
   return {
     schema: 1,
     commit: run.commit,
     ref: run.ref,
     trigger: run.trigger,
-    change: run.change === null ? null : { id: run.change.id, title: null },
+    change: run.change === null ? null : { id: run.change.id, title: changeTitle === null ? null : clipText(changeTitle, TEXT.title) },
     merges: null,
     actor: run.actor,
     title: title === null ? null : clipText(title, TEXT.title),

@@ -1,6 +1,7 @@
 import type { AuditActor } from '@hyperfrontend/server/store'
 import type { ForgeRuntime } from '../runtime'
 import type { RepositoryRecord } from './documents'
+import { once } from 'node:events'
 import { readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { memoryAuditLog, memoryMetadataStore } from '@hyperfrontend/server/store'
@@ -74,7 +75,7 @@ describe('createRepositories', () => {
       inherited: process.env,
       outbound: { proxy: null, caFile: null },
       platform: process.platform,
-      killTree: defaultKillTree(undefined),
+      killTree: defaultKillTree(process.env['SystemRoot']),
       clock: SYSTEM_CLOCK,
       report: jest.fn(),
     })
@@ -114,7 +115,7 @@ describe('createRepositories', () => {
         inherited: process.env,
         outbound: { proxy: null, caFile: null },
         platform: process.platform,
-        killTree: defaultKillTree(undefined),
+        killTree: defaultKillTree(process.env['SystemRoot']),
         clock: SYSTEM_CLOCK,
         report: jest.fn(),
       }),
@@ -198,7 +199,7 @@ describe('createRepositories', () => {
       inherited: process.env,
       outbound: { proxy: null, caFile: null },
       platform: process.platform,
-      killTree: defaultKillTree(undefined),
+      killTree: defaultKillTree(process.env['SystemRoot']),
       clock: SYSTEM_CLOCK,
       report: jest.fn(),
     })
@@ -218,7 +219,9 @@ describe('createRepositories', () => {
     const refused = await writes
       .delete(stored?.value as RepositoryRecord, stored?.version as number, WHO, OPEN)
       .catch((error: Error) => error.message)
+    const closed = once(child, 'close')
     silent.end(child)
+    await closed
     expect(refused).toBe('repository-busy')
   })
 

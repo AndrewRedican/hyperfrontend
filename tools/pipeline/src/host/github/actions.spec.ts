@@ -1,10 +1,20 @@
-import type { CiHost } from '@hyperfrontend/forge'
+import type { GitHubHost } from './actions'
 import type { FetchInit, FetchLike, FetchResponse, GitHubEnvironment } from './api'
 import { isForgeError } from '@hyperfrontend/forge'
 import { parse, stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
-import { annotation, changeRunOf, CREDENTIAL_VARIABLES, githubActions, githubJobs, group, hostJobOf, runUrlOf } from './actions'
+import {
+  annotation,
+  changeRunOf,
+  changeTitleOf,
+  CREDENTIAL_VARIABLES,
+  githubActions,
+  githubJobs,
+  group,
+  hostJobOf,
+  runUrlOf,
+} from './actions'
 import { githubHeaders } from './api'
 
 /**
@@ -47,7 +57,7 @@ const PUSH: GitHubEnvironment = {
  * @param request - The request function
  * @returns The CI host the factory answered
  */
-function hostOf(env: GitHubEnvironment, request: FetchLike = unused): CiHost {
+function hostOf(env: GitHubEnvironment, request: FetchLike = unused): GitHubHost {
   const { value, reason } = githubActions(env, request)
   if (value === null) throw new Error(reason)
   return value
@@ -119,6 +129,18 @@ describe('githubActions', () => {
         },
       })
     )
+  })
+
+  it('hands the title of the pull request a run checks, as its event holds it', () => {
+    const path = directory.write('event.json', pullRequest({ title: 'Forge service and webhook entries' }))
+    expect(hostOf({ ...PUSH, GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: path }).changeTitle).toBe(
+      'Forge service and webhook entries'
+    )
+  })
+
+  it('hands no title on a run that checks no pull request, whatever its event holds', () => {
+    const path = directory.write('event.json', pullRequest({ title: 'Forge service and webhook entries' }))
+    expect(hostOf({ ...PUSH, GITHUB_EVENT_PATH: path }).changeTitle).toBeNull()
   })
 
   it("answers why there is no host when a pull request's event cannot be read", () => {
@@ -291,6 +313,31 @@ describe('changeRunOf', () => {
   })
 })
 
+describe('changeTitleOf', () => {
+  const directory = useTempDir({ prefix: 'github-change-title-' })
+
+  it('reads the title of the pull request', () => {
+    expect(changeTitleOf(directory.write('event.json', pullRequest({ title: 'Bound every task' })))).toBe('Bound every task')
+  })
+
+  it.each([
+    ['without a title', pullRequest({})],
+    ['whose title is empty', pullRequest({ title: '' })],
+    ['whose title is no text', pullRequest({ title: 5 })],
+    ['without a pull request', { after: 'abc' }],
+  ])('answers null for a payload %s', (_case, payload) => {
+    expect(changeTitleOf(directory.write('event.json', payload))).toBeNull()
+  })
+
+  it('answers null for a payload that cannot be read', () => {
+    expect(changeTitleOf(directory.resolve('missing.json'))).toBeNull()
+  })
+
+  it('answers null without a payload', () => {
+    expect(changeTitleOf(undefined)).toBeNull()
+  })
+})
+
 describe('annotation', () => {
   it('escapes the title as a property and the message as data', () => {
     expect(annotation('error', '100% broke,\r\nhere', 'lib-a:test failed')).toBe(
@@ -357,8 +404,8 @@ describe('hostJobOf', () => {
       { name: 'macos', leg: 'macos', state: 'ended', outcome: 'skipped' },
     ],
     [
-      { name: 'records', status: 'completed', conclusion: 'neutral' },
-      { name: 'records', leg: null, state: 'ended', outcome: 'failure' },
+      { name: 'status', status: 'completed', conclusion: 'neutral' },
+      { name: 'status', leg: null, state: 'ended', outcome: 'failure' },
     ],
     [
       { name: 'plan', status: 'completed', conclusion: 'timed_out' },

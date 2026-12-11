@@ -269,7 +269,7 @@ flowchart TB
 | `@hyperfrontend/server` | `0.7.0` |
 | `@hyperfrontend/state-machine` | `0.2.4` |
 | `@hyperfrontend/string-utils` | `1.0.5` |
-| `@hyperfrontend/testing` | `0.5.3` |
+| `@hyperfrontend/testing` | `0.6.0` |
 | `@hyperfrontend/time-utils` | `1.1.1` |
 | `@hyperfrontend/ui-utils` | `0.0.12` |
 | `@hyperfrontend/versioning` | `0.12.1` |

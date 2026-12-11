@@ -6,7 +6,7 @@ import type { TaskGraph } from '@/lib/ci/projects'
 import type { TaskRef } from './task-detail'
 import { ringFraction, taskKey } from '@/lib/ci/estimate'
 import { formatDuration, formatRough } from '@/lib/ci/pipeline-view'
-import { STATE_COLOUR, STATE_LABEL, categoryOf } from '@/lib/ci/vocabulary'
+import { STATE_COLOUR, categoryOf, taskLabel } from '@/lib/ci/vocabulary'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { max } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { categoryPath } from './marks'
@@ -19,8 +19,8 @@ export interface ChainGraphProps {
   selected: TaskRef | null
   /** Selects a task */
   onSelect: (ref: TaskRef) => void
-  /** The run's estimate, or null for a recorded run, where nothing is under way to outline */
-  estimate: RunEstimate | null
+  /** The run's estimate */
+  estimate: RunEstimate
   /** The time the outlines are drawn for */
   now: number
 }
@@ -52,7 +52,7 @@ const FILLED: readonly ExecutionTask['state'][] = ['success', 'failure', 'ready'
  * @returns The text
  */
 function describe(task: ExecutionTask, external: readonly string[], estimate: TaskEstimate | null, now: number): string {
-  const parts = [`${task.id}: ${STATE_LABEL[task.state]}`]
+  const parts = [`${task.id}: ${taskLabel(task)}`]
   if (task.durationMs !== null) parts.push(formatDuration(task.durationMs))
   if (estimate?.phase === 'running' && estimate.end !== null)
     parts.push(estimate.end.mid > now ? `ETA about ${formatRough(estimate.end.mid - now)}, estimated` : 'past its usual duration')
@@ -105,7 +105,7 @@ export function ChainGraph({ graph, selected, onSelect, estimate, now }: ChainGr
         const colour = STATE_COLOUR[task.state]
         const filled = FILLED.includes(task.state)
         const isSelected = selected?.id === task.id && selected.environment === task.environment
-        const estimated = estimate?.tasks.get(taskKey(task.environment, task.id)) ?? null
+        const estimated = estimate.tasks.get(taskKey(task.environment, task.id)) ?? null
         const fraction = ringFraction(estimated, now)
         return (
           <g
@@ -143,18 +143,16 @@ export function ChainGraph({ graph, selected, onSelect, estimate, now }: ChainGr
               strokeWidth={isSelected ? 2.5 : 1.5}
               strokeDasharray={task.state === 'queued' ? '1.5 2' : task.state === 'blocked' ? '3 2' : undefined}
             />
-            {estimate === null ? null : (
-              <circle
-                className="ci-ring"
-                data-ring={fraction !== null ? 'running' : task.state === 'success' ? 'done' : 'idle'}
-                cx={cx}
-                cy={cy}
-                r={RING_RADIUS}
-                pathLength={100}
-                transform={`rotate(-90 ${cx} ${cy})`}
-                style={fraction === null ? undefined : { strokeDashoffset: 100 - fraction * 100 }}
-              />
-            )}
+            <circle
+              className="ci-ring"
+              data-ring={fraction !== null ? 'running' : task.state === 'success' ? 'done' : 'idle'}
+              cx={cx}
+              cy={cy}
+              r={RING_RADIUS}
+              pathLength={100}
+              transform={`rotate(-90 ${cx} ${cy})`}
+              style={fraction === null ? undefined : { strokeDashoffset: 100 - fraction * 100 }}
+            />
             <g transform={`translate(${cx - 6} ${cy - 6}) scale(0.5)`}>
               <path
                 d={categoryPath(categoryOf(task.target))}

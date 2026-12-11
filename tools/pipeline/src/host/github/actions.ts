@@ -102,6 +102,8 @@ interface PayloadSide {
 interface PayloadPullRequest {
   /** Its number. */
   readonly number?: unknown
+  /** Its title when the run started. */
+  readonly title?: unknown
   /** Its head. */
   readonly head?: PayloadSide
   /** Its base. */
@@ -168,6 +170,21 @@ function textOf(value: unknown): string | null {
 }
 
 /**
+ * The pull request of a `pull_request` event's payload.
+ *
+ * @param path - The file holding the payload
+ * @returns The pull request, or undefined when the payload cannot be read or holds none
+ */
+function pullRequestOf(path: string | undefined): PayloadPullRequest | undefined {
+  if (path === undefined) return undefined
+  try {
+    return (parse(readFileSync(path, 'utf8')) as PullRequestEvent).pull_request
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * The change request a `pull_request` run checks, from the event's payload. The checkout is
  * GitHub's merge of the head into the base, which is what a workflow checks out by default.
  *
@@ -175,13 +192,7 @@ function textOf(value: unknown): string | null {
  * @returns The change run, or null when the payload cannot be read or lacks what is needed
  */
 export function changeRunOf(path: string | undefined): ChangeRun | null {
-  if (path === undefined) return null
-  let pull: PayloadPullRequest | undefined
-  try {
-    pull = (parse(readFileSync(path, 'utf8')) as PullRequestEvent).pull_request
-  } catch {
-    return null
-  }
+  const pull = pullRequestOf(path)
   const id = typeof pull?.number === 'number' ? String(pull.number) : null
   const head = textOf(pull?.head?.sha)
   const headBranch = textOf(pull?.head?.ref)
@@ -197,6 +208,16 @@ export function changeRunOf(path: string | undefined): ChangeRun | null {
     labels: (pull?.labels ?? []).flatMap((label) => (typeof label.name === 'string' ? [label.name] : [])),
     checkout: 'merged',
   }
+}
+
+/**
+ * The title of the pull request a `pull_request` run checks, from the event's payload.
+ *
+ * @param path - The file holding the payload
+ * @returns The title, or null when the payload cannot be read or holds none
+ */
+export function changeTitleOf(path: string | undefined): string | null {
+  return textOf(pullRequestOf(path)?.title)
 }
 
 /**
@@ -304,6 +325,12 @@ function workloadTokenOf(env: GitHubEnvironment, request: FetchLike): ((audience
   }
 }
 
+/** The CI host of a workflow job: the contract, and what the pipeline reads of the run's event beyond it. */
+export interface GitHubHost extends CiHost {
+  /** The title of the pull request the run checks, as it was when the run started. Null on any other run and where the event holds none. */
+  readonly changeTitle: string | null
+}
+
 /**
  * The CI host a job of a GitHub Actions workflow runs on.
  *
@@ -311,7 +338,7 @@ function workloadTokenOf(env: GitHubEnvironment, request: FetchLike): ((audience
  * @param request - The request function
  * @returns The host, or the reason there is none, as anywhere outside a workflow job
  */
-export function githubActions(env: GitHubEnvironment, request: FetchLike): Capability<CiHost> {
+export function githubActions(env: GitHubEnvironment, request: FetchLike): Capability<GitHubHost> {
   if (env.GITHUB_ACTIONS !== 'true') return absent('not a GitHub Actions job')
   const run = runOf(env)
   if (typeof run === 'string') return absent(run)
@@ -327,6 +354,7 @@ export function githubActions(env: GitHubEnvironment, request: FetchLike): Capab
   }
   return present({
     run,
+    changeTitle: run.change === null ? null : changeTitleOf(env.GITHUB_EVENT_PATH),
     log: { group, annotation },
     handOff,
     fanOut: (legs: readonly string[]) => {

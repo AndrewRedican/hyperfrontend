@@ -5,6 +5,7 @@ import type { RunOutcome } from './execute'
 import type { Origin, Plan, PlanTask, RunResults } from './model'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { runEnvironmentPlan } from './environment'
+import { pause } from './siblings'
 
 /** How a CI host the specs stand for marks a log. */
 const HOST_LOG: CiLog = {
@@ -112,8 +113,12 @@ async function ran(
       onInherited: hook('onInherited'),
     },
     say: (line) => lines.push(line),
-    write: (written) =>
-      events.push(`write ${written.complete ? 'complete' : 'incomplete'}: ${written.tasks.map((item) => item.id).join(', ')}`),
+    write: (written) => {
+      const running = (written.running ?? []).map((item) => item.id)
+      events.push(
+        `write ${written.complete ? 'complete' : 'incomplete'}: ${written.tasks.map((item) => item.id).join(', ')}${running.length === 0 ? '' : `; running ${running.join(', ')}`}`
+      )
+    },
     log: null,
     identity: { id: 8, attempt: 1, sha: 'abc', url: null },
     node: 'v24.18.0',
@@ -136,25 +141,37 @@ describe('runEnvironmentPlan', () => {
       durationMs: 0,
       complete: true,
       tasks: ['linux lib-a:typecheck success', 'linux lib-a:build success', 'linux lib-b:test success'],
+      running: [],
       tested: PLAN.tested,
       run: { id: 8, attempt: 1, sha: 'abc', url: null },
       node: 'v24.18.0',
     })
   })
 
-  it('rewrites the results after every task that ends, and creates, rewrites and completes the check run of each chain', async () => {
+  it('rewrites the results as every task starts and ends, and creates, rewrites and completes the check run of each chain', async () => {
     expect((await ran(PLAN)).events).toEqual([
+      'write incomplete: ; running lib-a:typecheck',
       'onStart lib-a',
       'run lib-a:typecheck after ',
       'write incomplete: lib-a:typecheck',
       'onTask lib-a: lib-a:typecheck success',
+      'write incomplete: lib-a:typecheck; running lib-a:build',
       'run lib-a:build after lib-a:typecheck',
       'write incomplete: lib-a:typecheck, lib-a:build',
       'onEnd lib-a: lib-a:typecheck success, lib-a:build success',
+      'write incomplete: lib-a:typecheck, lib-a:build; running lib-b:test',
       'onStart lib-b',
       'run lib-b:test after ',
       'write incomplete: lib-a:typecheck, lib-a:build, lib-b:test',
       'onEnd lib-b: lib-b:test success',
+    ])
+  })
+
+  it('names a running task in the results with its chain, its reasons and its start', async () => {
+    const written: RunResults[] = []
+    await ran(PLAN, {}, { checks: null, write: (results) => written.push(results) })
+    expect(written[0]?.running).toEqual([
+      { id: 'lib-a:typecheck', project: 'lib-a', target: 'typecheck', environment: 'linux', reasons: [], startedAt: 5000 },
     ])
   })
 
@@ -210,13 +227,53 @@ describe('runEnvironmentPlan', () => {
 
   it('runs and records the same without check runs', async () => {
     expect((await ran(PLAN, {}, { checks: null })).events).toEqual([
+      'write incomplete: ; running lib-a:typecheck',
       'run lib-a:typecheck after ',
       'write incomplete: lib-a:typecheck',
+      'write incomplete: lib-a:typecheck; running lib-a:build',
       'run lib-a:build after lib-a:typecheck',
       'write incomplete: lib-a:typecheck, lib-a:build',
+      'write incomplete: lib-a:typecheck, lib-a:build; running lib-b:test',
       'run lib-b:test after ',
       'write incomplete: lib-a:typecheck, lib-a:build, lib-b:test',
     ])
+  })
+})
+
+describe('runEnvironmentPlan on a task that runs long', () => {
+  /**
+   * Runs the plan with a type check that takes a while, the long-task line due every few milliseconds.
+   *
+   * @param elapsed - How far the clock moves as the type check starts, in milliseconds
+   * @returns The lines said while the type check ran that name what is still running
+   */
+  async function saidOf(elapsed: number): Promise<string[]> {
+    let clock = 5000
+    const { lines } = await ran(
+      PLAN,
+      {},
+      {
+        checks: null,
+        longTaskMs: 5,
+        now: () => clock,
+        run: async (item) => {
+          if (item.id === 'lib-a:typecheck') {
+            clock += elapsed
+            await pause(40)
+          }
+          return { outcome: 'success', exitCode: 0, log: null, detail: null }
+        },
+      }
+    )
+    return lines.filter((line) => line.startsWith('still running'))
+  }
+
+  it('names the task and how long it has run', async () => {
+    expect((await saidOf(400_000))[0]).toBe('still running: lib-a:typecheck (6m 40s)')
+  })
+
+  it('says nothing while no task has run long', async () => {
+    expect(await saidOf(0)).toEqual([])
   })
 })
 
@@ -225,6 +282,7 @@ describe('runEnvironmentPlan with inherited tasks', () => {
     expect((await ran(INHERITING)).events).toEqual([
       'write incomplete: lib-a:typecheck, lib-b:test',
       'onInherited lib-b: lib-b:test success',
+      'write incomplete: lib-a:typecheck, lib-b:test; running lib-a:build',
       'onStart lib-a',
       'run lib-a:build after ',
       'write incomplete: lib-a:typecheck, lib-a:build, lib-b:test',
@@ -248,6 +306,7 @@ describe('runEnvironmentPlan with inherited tasks', () => {
   it('writes the inherited outcomes first without check runs too', async () => {
     expect((await ran(INHERITING, {}, { checks: null })).events).toEqual([
       'write incomplete: lib-a:typecheck, lib-b:test',
+      'write incomplete: lib-a:typecheck, lib-b:test; running lib-a:build',
       'run lib-a:build after ',
       'write incomplete: lib-a:typecheck, lib-a:build, lib-b:test',
     ])

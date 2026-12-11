@@ -5,6 +5,9 @@ import { ascendForWorker, currentModuleDir } from './worker-locator'
 
 const OFFSET = ['bundle', 'rollup', 'worker']
 
+/** The preload a source worker is started with: the file beside the locator, whatever directory the worker was found in. */
+const SOURCE_LOADER = join(import.meta.dirname, 'source-loader.cjs')
+
 describe('currentModuleDir', () => {
   it('resolves the directory of the running module', () => {
     expect(currentModuleDir()).toEqual(expect.stringMatching(/builder[/\\]src[/\\]bundle$/))
@@ -19,7 +22,7 @@ describe('ascendForWorker', () => {
   it('defaults to the running module directory and finds the in-source worker', () => {
     expect(ascendForWorker(OFFSET)).toEqual({
       path: expect.stringMatching(/bundle[/\\]rollup[/\\]worker[/\\]index\.ts$/),
-      execArgv: ['--require', '@swc-node/register'],
+      execArgv: ['--require', SOURCE_LOADER],
     })
   })
 
@@ -32,9 +35,9 @@ describe('ascendForWorker', () => {
     expect(ascendForWorker(OFFSET, dir.path)).toEqual({ path, execArgv: [] })
   })
 
-  it('returns the source worker with the swc loader when only the .ts sibling exists', () => {
+  it('returns the source worker with the preload of the swc loader when only the .ts sibling exists', () => {
     const path = writeWorkerAt(...OFFSET, 'index.ts')
-    expect(ascendForWorker(OFFSET, dir.path)).toEqual({ path, execArgv: ['--require', '@swc-node/register'] })
+    expect(ascendForWorker(OFFSET, dir.path)).toEqual({ path, execArgv: ['--require', SOURCE_LOADER] })
   })
 
   it('prefers the compiled worker over the source sibling', () => {

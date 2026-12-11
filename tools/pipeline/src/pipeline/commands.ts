@@ -77,6 +77,19 @@ const TARGET_RANK: Readonly<Record<string, number>> = freeze({
   [PipelineTarget.Deploy]: 12,
 })
 
+/** How long a task of each target may run, in minutes: well over the longest such task any environment has run. */
+const TARGET_LIMIT_MINUTES: Readonly<Record<string, number>> = freeze({
+  test: 20,
+  e2e: 45,
+  build: 75,
+  [PipelineTarget.Size]: 30,
+  [PipelineTarget.Deploy]: 40,
+  publish: 15,
+})
+
+/** How long a task of any other target may run, in minutes. */
+const DEFAULT_LIMIT_MINUTES = 10
+
 /**
  * The command running one target of a project on the workspace's Node.js, alone: nothing it
  * depends on runs first.
@@ -132,4 +145,14 @@ export function majorOf(floor: string): string {
  */
 export function targetRank(target: string): number {
   return TARGET_RANK[target] ?? 13
+}
+
+/**
+ * How long a task of a target may run before the pipeline ends it as a failure.
+ *
+ * @param target - A target name
+ * @returns The limit in milliseconds; a target the pipeline names no limit for gets ten minutes
+ */
+export function timeLimitMs(target: string): number {
+  return (TARGET_LIMIT_MINUTES[target] ?? DEFAULT_LIMIT_MINUTES) * 60 * 1000
 }
