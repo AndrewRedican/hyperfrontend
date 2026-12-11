@@ -1,8 +1,8 @@
+import type { RawUpload } from '../__test-utils__/raw'
 import type { Running } from '../__test-utils__/run'
 import { after, before } from 'node:test'
-import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
-import { setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
-import { describe, expect, it } from '@hyperfrontend/testing'
+import { promiseAll, promiseRace } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
+import { describe, expect, it, waitUntil } from '@hyperfrontend/testing'
 import { rawUpload } from '../__test-utils__/raw'
 import { faceOf } from '../__test-utils__/reads'
 import { runArtifactHost, SETTINGS, TENANT } from '../__test-utils__/run'
@@ -19,14 +19,25 @@ function clock(version: string, files: Readonly<Record<string, string>> = {}): R
   return shellTarball({ package: '@acme/clock-shell', version, files })
 }
 
+// why: the wait only ends a hang: the service learns of a cut body on a later turn of its loop, however long a loaded machine takes to reach it
+const FREED_WAIT_MS = 10000
+
 /**
- * Waits for a moment of the event loop, so a request sent by hand reaches the service before the next one.
+ * Begins an upload of the clock name and leaves its body open after the first 10 bytes, so it holds the publish slot if it is given it.
  *
- * @param ms - How long.
- * @returns A promise for the wait.
+ * @param origin - The service's address.
+ * @param version - The version it publishes.
+ * @param body - The whole body, whose length the upload declares.
+ * @returns The upload.
  */
-function pause(ms: number): Promise<void> {
-  return createPromise((resolve) => setTimeout(resolve, ms))
+function begin(origin: string, version: string, body: Uint8Array): RawUpload {
+  const upload = rawUpload(origin, `/v1/${TENANT}/releases/clock/${version}`, {
+    'Content-Type': 'application/gzip',
+    'Content-Length': `${body.length}`,
+    'X-Api-Key': 'a-publishing-key-of-at-least-32-characters',
+  })
+  upload.request.write(body.subarray(0, 10))
+  return upload
 }
 
 describe('a publish, in the order of its checks', () => {
@@ -211,40 +222,35 @@ describe('a publish, held to the volume and the slot', () => {
 
   it('answers 503 busy with Retry-After to a publish while another holds the slot', async () => {
     const running = await runArtifactHost()
-    const shell = clock('1.0.0')
-    const held = rawUpload(running.origin, `/v1/${TENANT}/releases/clock/1.0.0`, {
-      'Content-Type': 'application/gzip',
-      'Content-Length': `${shell.bytes.length}`,
-      'X-Api-Key': 'a-publishing-key-of-at-least-32-characters',
-    })
-    held.request.write(shell.bytes.subarray(0, 10))
-    await pause(100)
-    const busy = await running.publish('clock', '1.1.0', clock('1.1.0').bytes)
-    held.request.end(shell.bytes.subarray(10))
-    const first = await held.answer
+    const bodies = ['1.0.0', '1.1.0'].map((version) => ({ version, bytes: clock(version).bytes }))
+    // why: whichever of two open uploads arrives first holds the slot until its body ends, so the other is refused for it whatever their order
+    const uploads = bodies.map(({ version, bytes }) => begin(running.origin, version, bytes))
+    const busy = await promiseRace(uploads.map((upload) => upload.answer))
+    uploads.forEach((upload, index) => upload.request.end(bodies[index]?.bytes.subarray(10)))
+    const statuses = (await promiseAll(uploads.map((upload) => upload.answer))).map((answer) => answer.status)
     await running.stop()
-    expect({ busy: busy.status, retry: busy.headers.get('retry-after'), first: first.status }).toEqual({
+    expect({ busy: busy.status, retry: busy.headers['retry-after'], holder: statuses.filter((status) => status !== 503) }).toEqual({
       busy: 503,
       retry: '5',
-      first: 201,
+      holder: [201],
     })
   })
 
   it('frees the slot when a body is cut short', async () => {
     const running = await runArtifactHost()
-    const cut = rawUpload(running.origin, `/v1/${TENANT}/releases/clock/1.0.0`, {
-      'Content-Type': 'application/gzip',
-      'Content-Length': '1000',
-      'X-Api-Key': 'a-publishing-key-of-at-least-32-characters',
-    })
-    cut.request.write(Buffer.alloc(10))
-    await pause(100)
-    cut.request.destroy()
-    await cut.answer
-    await pause(100)
-    const answer = await running.publish('clock', '1.0.0', clock('1.0.0').bytes)
+    // why: of two open uploads one holds the slot and the other is refused for it, so the refusal tells that the slot is held before its holder is cut
+    const uploads = ['1.0.0', '1.1.0'].map((version) => begin(running.origin, version, Buffer.alloc(1000)))
+    const refused = await promiseRace(uploads.map((upload) => upload.answer))
+    uploads.forEach((upload) => upload.request.destroy())
+    const answer = await waitUntil(
+      async () => {
+        const published = await running.publish('clock', '1.0.0', clock('1.0.0').bytes)
+        return published.status === 503 ? undefined : published
+      },
+      { timeout: FREED_WAIT_MS }
+    )
     await running.stop()
-    expect(answer.status).toBe(201)
+    expect({ held: refused.status, freed: answer.status }).toEqual({ held: 503, freed: 201 })
   })
 })
 
