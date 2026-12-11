@@ -40,7 +40,7 @@ const ABANDONED_AFTER_MS = 86400000
 const SHARD = /^[0-9a-f]{2}$/
 
 /**
- * Builds a blob store as files under one directory. It runs on Node.js 18, and two processes may share the directory.
+ * Builds a blob store as files under one directory. It runs on every Node.js the package supports, and two processes may share the directory.
  * A blob is the file `<root>/t-<SHA-256 of the tenant>/<first two characters of the digest>/<digest>`, raw bytes and nothing else.
  *
  * A `put` writes to a temporary file under `<root>/.incoming` while it hashes, flushes the file, sets its modification time from the store's clock

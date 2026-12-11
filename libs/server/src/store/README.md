@@ -2,7 +2,7 @@
 
 Storage a service keeps its state in, as five small interfaces: key-value entries, an audit log, blobs, JSON documents and a job queue. Each is implemented in memory, the audit log and blobs also on plain files, and four of them in one SQLite file through [`/store/sqlite`](https://www.hyperfrontend.dev/docs/libraries/server/store/sqlite/). A service is written against an interface, so the same code runs on memory in a spec and on a file in production, or on an implementation of its own.
 
-This entry runs on Node.js 18 and later. Every operation takes a tenant first, the name that keeps one customer's data apart from another's, and returns a promise. A service with no customers passes one constant, and so does state that is the service's own, such as what the helpers below keep.
+This entry runs on Node.js only. Every operation takes a tenant first, the name that keeps one customer's data apart from another's, and returns a promise. A service with no customers passes one constant, and so does state that is the service's own, such as what the helpers below keep.
 
 ```ts
 import { memoryKeyValueStore } from '@hyperfrontend/server/store'
@@ -25,7 +25,7 @@ const again = await store.take('acme', 'code/41c2') // null: of two callers, one
 | [`MetadataStore`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-MetadataStore) | JSON documents written against the version that was read     | [`memoryMetadataStore`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-memoryMetadataStore) | SQLite                                                                                                    |
 | [`JobQueue`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-JobQueue)           | Jobs delivered at least once, leased to one worker at a time | [`memoryJobQueue`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-memoryJobQueue)           | SQLite                                                                                                    |
 
-The SQLite implementations are one file opened through the [`/store/sqlite`](https://www.hyperfrontend.dev/docs/libraries/server/store/sqlite/) entry, which needs Node.js 24 or later. Everything on this page runs on Node.js 18.
+The SQLite implementations are one file opened through the [`/store/sqlite`](https://www.hyperfrontend.dev/docs/libraries/server/store/sqlite/) entry, which needs Node.js 24 or later. Everything on this page runs on every Node.js the package supports.
 
 A memory store lives in one process and is bounded: past its bound a write rejects with `store-full`. The file and SQLite ones are for one machine, and none ships for a networked database: a service that needs one implements the interface. The memory and file implementations hold no timer and no handle between two operations, so they have nothing to close; the SQLite stores have one close. A file a store creates gets the mode the process's mask allows, so on a host shared with other users the service runs under a restrictive mask, such as 077.
 

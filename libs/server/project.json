@@ -16,7 +16,7 @@
         "macos": "full",
         "windows": "full"
       },
-      "note": "Support is per entry point, of which there are eight: the root entry (both request contracts and the service runner), `/identity`, `/manifest`, `/shield` and `/store` are Node-only, on Node.js 18 or later; `/store/sqlite` is Node-only, from Node.js 24; and `/policy` and `/environment` import no Node.js built-in, so they also run in a browser or a web worker once a bundler includes them. The package publishes no browser bundle of its own."
+      "note": "Support is per entry point, of which there are eight: the root entry (both request contracts and the service runner), `/identity`, `/manifest`, `/shield` and `/store` are Node-only; `/store/sqlite` is Node-only, from Node.js 24; and `/policy` and `/environment` import no Node.js built-in, so they also run in a browser or a web worker once a bundler includes them. The package publishes no browser bundle of its own."
     }
   },
   "targets": {

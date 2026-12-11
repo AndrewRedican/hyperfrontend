@@ -2,7 +2,7 @@
 
 Four of the store interfaces kept in one SQLite file, so that state survives a restart: the key-value store, the audit log, the JSON document store and the job queue, with a backup and one close. Blobs stay in the directory store of the [`/store`](https://www.hyperfrontend.dev/docs/libraries/server/store/) entry. It is for one machine: every call blocks the event loop while it runs.
 
-This entry needs Node.js 24 or later, where the engine `node:sqlite` ships with the runtime. On an earlier version the entry still loads, and opening the stores throws one readable sentence. The store entry and the root entry never import it, so they keep their floor of Node.js 18.
+This entry needs Node.js 24 or later, where the engine `node:sqlite` ships with the runtime. On an earlier version the entry still loads, and opening the stores throws one readable sentence. The store entry and the root entry never import it, so they run on every Node.js the package supports.
 
 ```ts
 import { openSqliteStores } from '@hyperfrontend/server/store/sqlite'
