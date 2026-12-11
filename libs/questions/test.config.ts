@@ -15,6 +15,8 @@ const config: TestConfig = {
     'src/**/index.ts',
   ],
   coverageThresholds: { lines: 98, branches: 93, functions: 100 },
+  // why: Node bounds a test and never a spec file, so a file that leaves a child, a listener or a timer behind, or blocks its thread, would hold the run until the task's limit
+  fileTimeout: 300_000,
 }
 
 export default config
