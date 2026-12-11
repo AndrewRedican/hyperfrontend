@@ -12,11 +12,13 @@ import type { RunStateStores } from '../run-state'
 import type { RunStateSettings } from '../settings'
 import type { StandInIssuer } from './issuer'
 import { EventEmitter } from 'node:events'
+import { after, afterEach, beforeEach } from 'node:test'
 import { runStatePaths } from '@hyperfrontend/forge/runs'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { parse, stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { assign } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
-import { promiseResolve } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
+import { promiseAll, promiseResolve } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
+import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { clearTimeout, setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
 import { runService } from '@hyperfrontend/server'
@@ -251,8 +253,33 @@ interface Launched {
   readonly issuers: SpecIssuers
 }
 
+// note: The runs that have not ended, and those among them that were going when a test began: a hook started those, so they are the file's to stop.
+const launched = createSet<Launched>()
+const held = createSet<Launched>()
+
 /**
- * Starts the runner on the service with a stand-in for the process, memory stores and stand-in issuers.
+ * Stops the runs still going that a filter picks, as their platform would, and waits until each has ended.
+ *
+ * @param pick - Tells whether a run is stopped now.
+ * @returns A promise that settles once every picked run has ended.
+ */
+async function stopLeft(pick: (run: Launched) => boolean): Promise<void> {
+  const left = [...launched].filter(pick)
+  for (const run of left) run.emit('SIGTERM')
+  await promiseAll(left.map((run) => run.exitCode))
+}
+
+// why: a test that throws or times out before its own stop leaves a listener and its schedules, and a spec file's process that still holds one never exits
+beforeEach(() => {
+  for (const run of launched) held.add(run)
+})
+afterEach(() => stopLeft((run) => !held.has(run)))
+// why: a service a hook started is stopped by the spec's own hook, which is never reached when the starting hook throws; and a test's leftover is still here when a hook of its suite threw first
+after(() => stopLeft(() => true))
+
+/**
+ * Starts the runner on the service with a stand-in for the process, memory stores and stand-in issuers, and keeps the run until it has
+ * ended so that a hook can stop what a test leaves.
  *
  * @param options - What the spec changes about the run.
  * @returns The run.
@@ -304,8 +331,8 @@ function launch(options: RunOptions): Launched {
       },
     },
   })
-  // why: a null build says the service runs from its sources, so no release is looked for beside the spec
-  return {
+  const run: Launched = {
+    // why: a null build says the service runs from its sources, so no release is looked for beside the spec
     exitCode: runService(service, { process: fake, build: null }),
     written,
     emit: (signal) => fake.emit(signal),
@@ -313,6 +340,12 @@ function launch(options: RunOptions): Launched {
     stores,
     issuers,
   }
+  launched.add(run)
+  void run.exitCode.then(() => {
+    launched.delete(run)
+    held.delete(run)
+  })
+  return run
 }
 
 /**
