@@ -10,6 +10,9 @@ const directory = useTempDir({ prefix: 'lock-' })
 /** A pid no process is likely to hold. */
 const DEAD_PID = 1073741823
 
+/** How long a spawned holder is given to take the lock before the case gives up on it, in milliseconds: starting a process takes seconds on a loaded runner. */
+const HOLDER_START_MS = 30_000
+
 describe('withLock', () => {
   it('runs the work and answers what it returned', () => {
     expect(withLock(directory.path, () => 42)).toBe(42)
@@ -77,11 +80,29 @@ describe('withLock', () => {
 
   it('waits for a live holder and proceeds once it has released the lock', () => {
     const path = join(directory.path, LOCK_FILE)
-    const script =
-      "const fs = require('node:fs'); const path = process.env.LOCK_PATH; fs.writeFileSync(path, process.pid + '\\n'); setTimeout(() => fs.rmSync(path), 300)"
-    const holder = spawn(process.execPath, ['-e', script], { stdio: 'ignore', env: { ...process.env, NODE_OPTIONS: '', LOCK_PATH: path } })
+    const seen = join(directory.path, 'seen')
+    // how: the holder keeps the lock until this process says it has seen it, and then a little longer, so the wait below starts while the lock is held however late either process runs; it gives up by itself if this process never answers
+    const script = [
+      "const fs = require('node:fs')",
+      "fs.writeFileSync(process.env.LOCK_PATH, process.pid + '\\n')",
+      'setTimeout(() => process.exit(1), 60000)',
+      'const poll = setInterval(() => {',
+      '  if (!fs.existsSync(process.env.SEEN_PATH)) return',
+      '  clearInterval(poll)',
+      '  setTimeout(() => { fs.rmSync(process.env.LOCK_PATH); process.exit(0) }, 300)',
+      '}, 10)',
+    ].join('\n')
+    const holder = spawn(process.execPath, ['-e', script], {
+      stdio: 'ignore',
+      env: { ...process.env, NODE_OPTIONS: '', LOCK_PATH: path, SEEN_PATH: seen },
+    })
     holder.unref()
-    while (!existsSync(path)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10)
+    const deadline = Date.now() + HOLDER_START_MS
+    while (!existsSync(path)) {
+      if (Date.now() > deadline) throw new Error('the holder never took the lock')
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10)
+    }
+    writeFileSync(seen, '')
     expect(withLock(directory.path, () => 'eventually', { timeoutMs: 5000, pollMs: 20 })).toBe('eventually')
   })
 })

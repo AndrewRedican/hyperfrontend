@@ -19,18 +19,8 @@ describe('parseReferences', () => {
   })
 
   it('returns no references for long letter-only input', () => {
-    const huge = 'A'.repeat(200_000)
-    expect(parseReferences(huge)).toEqual([])
-  })
-
-  it('handles long letter-only input in linear time without backtracking', () => {
-    // why: guards against polynomial-time backtracking on long letter-only inputs
-    const huge = 'A'.repeat(200_000)
-    const start = Date.now()
-    parseReferences(huge)
-    const elapsedMs = Date.now() - start
-
-    expect(elapsedMs).toBeLessThan(200)
+    // why: guards against polynomial-time backtracking on long letter-only inputs: a matcher that backtracks does not return from this one before the file's time limit, which names the case
+    expect(parseReferences('A'.repeat(200_000))).toEqual([])
   })
 
   it('extracts hyphenated keywords and ignores junk between references', () => {

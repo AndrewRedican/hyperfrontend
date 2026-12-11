@@ -132,7 +132,12 @@ try {
     }
   }
 } finally {
-  rmSync(root, { recursive: true, force: true })
+  // why: on Windows a child that ran in this directory can hold it for a moment after it ended, and a smoke whose checks passed must not fail on tidying up; what stays is in the temporary directory
+  try {
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+  } catch (error) {
+    process.stderr.write(`could not remove ${root}: ${error instanceof Error ? error.message : String(error)}\n`)
+  }
 }
 
 if (failures.length > 0) {

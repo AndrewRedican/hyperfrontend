@@ -43,7 +43,7 @@ describe('@hyperfrontend/features Nx plugin callbacks and tree staging', () => {
   )
 
   afterAll(() => {
-    rmSync(workspace.workRoot, { recursive: true, force: true })
+    workspace.remove()
   })
 
   describe('init on a workspace whose manifest lacks the declaration', () => {

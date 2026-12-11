@@ -7,6 +7,7 @@ import { OWNED } from '../__test-utils__/owner'
 import { startForge } from '../__test-utils__/service'
 import { memoryStores } from '../__test-utils__/stores'
 import { startTransport } from '../__test-utils__/transport'
+import { WAIT_MS } from '../__test-utils__/wait'
 
 /**
  * Starts a request whose body is declared longer than what is sent, so it stays in flight until it is aborted.
@@ -46,7 +47,7 @@ describe('the transport while transfers are in flight', () => {
       hold(transport.forge.origin, '/acme/public/git-upload-pack', UPLOAD),
     ]
     await waitUntil(async () => JSON.parse((await transport.api('GET', '/status', transport.owner)).body).children.transport === 2, {
-      timeout: 10000,
+      timeout: WAIT_MS,
     })
     const third = await transport.forge.send('POST', '/acme/public/git-upload-pack', UPLOAD, '0000')
     held.forEach((outgoing) => outgoing.destroy())
@@ -59,13 +60,14 @@ describe('the transport while transfers are in flight', () => {
     const transport = await startTransport(temp.path, { env: { FORGE_GIT_CHILDREN: '2' } })
     const first = hold(transport.forge.origin, '/acme/public/git-upload-pack', UPLOAD)
     await waitUntil(async () => JSON.parse((await transport.api('GET', '/status', transport.owner)).body).children.transport === 1, {
-      timeout: 10000,
+      timeout: WAIT_MS,
     })
     const second = hold(transport.forge.origin, '/acme/public/git-upload-pack', UPLOAD)
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    // why: a client that goes before its request has arrived leaves no wait to give up; an arrival is waiting by the loop's next turn, so a poll that counts it finds it waiting
+    await waitUntil(() => transport.forge.arrivals('/acme/public/git-upload-pack') === 2, { timeout: WAIT_MS })
     second.destroy()
     await waitUntil(() => transport.forge.written.some((line) => line.includes('route=git.upload-pack') && line.includes('failure=busy')), {
-      timeout: 10000,
+      timeout: WAIT_MS,
     })
     first.destroy()
     await transport.idle()
@@ -76,14 +78,15 @@ describe('the transport while transfers are in flight', () => {
     const transport = await startTransport(temp.path)
     const first = hold(transport.forge.origin, '/acme/public/git-receive-pack', { ...PUSH, ...basic(transport.token) })
     await waitUntil(async () => JSON.parse((await transport.api('GET', '/status', transport.owner)).body).children.transport === 1, {
-      timeout: 10000,
+      timeout: WAIT_MS,
     })
     const second = hold(transport.forge.origin, '/acme/public/git-receive-pack', { ...PUSH, ...basic(transport.token) })
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    // why: a client that goes before its request has arrived leaves no wait to give up; an arrival is waiting by the loop's next turn, so a poll that counts it finds it waiting
+    await waitUntil(() => transport.forge.arrivals('/acme/public/git-receive-pack') === 2, { timeout: WAIT_MS })
     second.destroy()
     await waitUntil(
       () => transport.forge.written.some((line) => line.includes('route=git.receive-pack') && line.includes('failure=repository-busy')),
-      { timeout: 10000 }
+      { timeout: WAIT_MS }
     )
     first.destroy()
     await transport.idle()
@@ -114,7 +117,7 @@ describe('the transport while transfers are in flight', () => {
         const sent = await full.send('GET', '/acme/public/info/refs?service=git-receive-pack', basic(transport.token))
         return sent.status === 503 ? undefined : sent
       },
-      { timeout: 10000 }
+      { timeout: WAIT_MS }
     )
     await full.stop()
     expect(answer.status).toBe(507)

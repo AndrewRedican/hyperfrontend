@@ -12,21 +12,24 @@ import { createChannel } from '@hyperfrontend/network-protocol/browser/channel'
 import { createProtocol as createV3Protocol } from '@hyperfrontend/network-protocol/browser/v3'
 import { createProtocol as createV4Protocol } from '@hyperfrontend/network-protocol/browser/v4'
 import { createBroker } from '../broker/factory'
+import { DEFAULT_CONNECT_TIMEOUT_MS } from '../constants/defaults'
 
 /**
  * How long and how often the suites that run on the real clock poll for an outcome.
  *
  * The secure session's hello exchange and sealing run through WebCrypto, so the suites
  * that drive real providers cannot advance a fake clock past them; they wait for the
- * observable outcome instead. The 20ms poll stays far below the shortest deadline the
- * suites configure (300ms) while staying cheap.
+ * observable outcome instead. A v4 session stretches its key on each side, which takes
+ * seconds on a loaded runner, so the wait outlasts the time the channel itself allows a
+ * handshake and never gives up before the product would. The 20ms poll stays far below the
+ * shortest deadline the suites configure (300ms) while staying cheap.
  *
  * @example Waiting for both sides to confirm the session
  * ```typescript
  * await waitUntil(() => readyA.length === 1 && readyB.length === 1, SESSION_WAIT)
  * ```
  */
-export const SESSION_WAIT: WaitOptions = { timeout: 5000, interval: 20 }
+export const SESSION_WAIT: WaitOptions = { timeout: DEFAULT_CONNECT_TIMEOUT_MS + 2000, interval: 20 }
 
 /**
  * Creates a test contract for integration tests.

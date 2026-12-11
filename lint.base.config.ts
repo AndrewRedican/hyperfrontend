@@ -153,8 +153,9 @@ export default [
   },
   {
     files: ['**/*.spec.{ts,tsx,mts,cts}', '**/__test-utils__/**/*.{ts,tsx,mts,cts}', 'apps/package-e2e/*/src/support/**/*.ts'],
-    rules: on('workspace/no-mkdtemp-in-tests workspace/no-signal-kill-in-tests'),
+    rules: on('workspace/no-mkdtemp-in-tests workspace/no-signal-kill-in-tests workspace/no-elapsed-time-ceiling'),
   },
+  { files: ['**/test.config.ts'], rules: on('workspace/test-config-file-timeout') },
   {
     files: ['**/*.ts'],
     ignores: ['**/*.spec.ts', '**/test.setup.ts', '**/*.types.ts'],

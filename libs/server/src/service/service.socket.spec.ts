@@ -7,7 +7,7 @@ import { Agent, METHODS, get, request as httpRequest } from 'node:http'
 import { connect } from 'node:net'
 import { Readable } from 'node:stream'
 import { afterEach } from 'node:test'
-import { describe, expect, it, sleep, waitUntil } from '@hyperfrontend/testing'
+import { createDeferred, describe, expect, it, sleep, waitUntil } from '@hyperfrontend/testing'
 import { httpError } from './http-error'
 import { jsonResponse } from './responses'
 import { route, router } from './router'
@@ -55,12 +55,14 @@ interface Busy {
   readonly service: Running
   /** A kept-alive connection whose request was answered. */
   readonly idle: Client
-  /** A connection whose request takes 150 ms. */
+  /** A connection whose request is in flight until the case lets it finish. */
   readonly waiting: Client
   /** A connection whose request never answers. */
   readonly hung: Client
   /** The signal of the request that never answers. */
   readonly stuck: AbortSignal[]
+  /** Lets the request of `waiting` answer. */
+  finish(): void
 }
 
 /** What Node's client made of one response. */
@@ -440,17 +442,22 @@ describe('a service on a real socket', () => {
   })
 
   describe('drain', () => {
+    // note: A grace no case waits for: each case that sets it ends before it, and the cleanup destroys the sockets a drain would wait on, so its length costs no time and a late machine does not reach it.
+    const UNREACHED_GRACE = 10000
+
     /**
-     * Starts a service with one idle kept-alive connection, one request that takes 150 ms and one that never answers.
+     * Starts a service with one idle kept-alive connection, one request in flight until the case lets it finish and one that never answers.
      *
      * @param graceMs - The grace of the service.
-     * @returns The service, its three clients, and the signal of the request that never answers.
+     * @returns The service, its three clients, the signal of the request that never answers, and what lets the request in flight finish.
      */
     const busy = async (graceMs: number): Promise<Busy> => {
       const stuck: AbortSignal[] = []
+      const held = createDeferred()
+      let holding = false
       const table = {
         '/': () => ok(),
-        '/wait': async () => (await sleep(150), ok(Buffer.from('waited'))),
+        '/wait': async () => ((holding = true), await held.promise, ok(Buffer.from('waited'))),
         '/stuck': (_request, context) => (stuck.push(context.signal), new Promise<ServiceResponse>(() => undefined)),
       } satisfies Record<string, Handler>
       const service = await serve([byPath(table)], { graceMs })
@@ -458,20 +465,22 @@ describe('a service on a real socket', () => {
       await settled(() => idle.statuses() === '200')
       const waiting = await open(service.port, `GET /wait ${GET}`)
       const hung = await open(service.port, `GET /stuck ${GET}`)
-      await settled(() => stuck.length === 1)
-      return { service, idle, waiting, hung, stuck }
+      await settled(() => holding && stuck.length === 1)
+      return { service, idle, waiting, hung, stuck, finish: () => held.resolve() }
     }
 
     it('closes an idle kept-alive socket at once, long before the grace cuts a stuck request', async () => {
-      const { service, idle, hung } = await busy(1500)
+      const { service, idle, hung } = await busy(UNREACHED_GRACE)
       void service.handle.close()
       await settled(() => idle.closed)
       expect({ idle: idle.closed, hung: hung.closed }).toEqual({ idle: true, hung: false })
     })
 
     it('lets a request in flight finish, with Connection: close', async () => {
-      const { service, waiting } = await busy(1500)
+      const { service, waiting, finish } = await busy(UNREACHED_GRACE)
       void service.handle.close()
+      // how: the handler is let go only once the drain has begun, so its answer is written by a draining service on any machine
+      finish()
       await settled(() => waiting.closed)
       expect({ statuses: waiting.statuses(), closes: closesConnection(waiting.text()), whole: waiting.text().endsWith('waited') }).toEqual({
         statuses: '200',
@@ -482,11 +491,14 @@ describe('a service on a real socket', () => {
 
     it('answers both requests of a pipelined pair in flight when the drain begins, each as sent', async () => {
       const started: string[] = []
-      const wait: Handler = async (request) => (started.push(request.path), await sleep(150), ok(Buffer.from('waited')))
-      const service = await serve([byPath({ '/a': wait, '/b': wait })], { graceMs: 1500 })
+      const held = createDeferred()
+      const wait: Handler = async (request) => (started.push(request.path), await held.promise, ok(Buffer.from('waited')))
+      const service = await serve([byPath({ '/a': wait, '/b': wait })], { graceMs: UNREACHED_GRACE })
       const pair = await open(service.port, `GET /a ${GET}GET /b ${GET}`)
       await settled(() => started.length === 2)
       void service.handle.close()
+      // how: both handlers are let go only once the drain has begun, so both requests are in flight at that moment on any machine
+      held.resolve()
       await settled(() => pair.closed)
       expect({ statuses: pair.statuses(), requests: service.requests() }).toEqual({
         statuses: '200,200',
@@ -498,7 +510,7 @@ describe('a service on a real socket', () => {
     })
 
     it('refuses a new connection', async () => {
-      const { service } = await busy(1500)
+      const { service } = await busy(UNREACHED_GRACE)
       void service.handle.close()
       const refused = await new Promise((resolve) => {
         const late = connect(service.port, '127.0.0.1')

@@ -10,6 +10,9 @@ import { openSqliteStores } from './stores'
 
 const directory = useTempDir({ prefix: 'hf-sqlite-stores-' })
 
+// note: The first wait of the default retry policy before its jitter, which takes at most half of it away.
+const FIRST_WAIT_MS = 1000
+
 const UNAVAILABLE =
   '@hyperfrontend/server/store/sqlite needs node:sqlite, which Node.js 18.0.0 does not provide. It runs on Node.js 24 or later; on earlier versions use the memory and file built-ins of @hyperfrontend/server/store.'
 
@@ -113,7 +116,7 @@ describe('openSqliteStores', () => {
     const runAt = withHandle(file(), (handle) => handle.prepare('SELECT run_at FROM jobs').get()?.['run_at'] as number)
     await stores.close()
     // how: the first wait of the default policy is a second less at most half of it, counted from a clock read between the two readings here
-    expect(runAt - before >= 500 && runAt - after <= 1000).toBe(true)
+    expect(runAt - before >= FIRST_WAIT_MS / 2 && runAt - after <= FIRST_WAIT_MS).toBe(true)
   })
 
   it('SQ-9 lets two opens of one file in one process see what the other wrote', async () => {

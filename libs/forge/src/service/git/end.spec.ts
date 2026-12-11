@@ -2,6 +2,7 @@ import type { ServiceClock, ServiceEvent } from '@hyperfrontend/server'
 import type { EndableChild } from './end'
 import { EventEmitter } from 'node:events'
 import { createDeferred, describe, expect, flushPromises, it, jest, waitFor } from '@hyperfrontend/testing'
+import { WAIT_MS } from '../__test-utils__/wait'
 import { defaultKillTree, endChild } from './end'
 
 /**
@@ -97,7 +98,7 @@ describe('endChild', () => {
     const { clock } = handClock()
     const { child, signals } = standInChild()
     endChild(child, { platform: 'win32', killTree: defaultKillTree(undefined), clock, report: jest.fn() })
-    await waitFor(() => expect(signals).toEqual(['SIGKILL']))
+    await waitFor(() => expect(signals).toEqual(['SIGKILL']), { timeout: WAIT_MS })
   })
 
   it('kills a Windows child itself when its tree kill has not settled in 2 s', () => {

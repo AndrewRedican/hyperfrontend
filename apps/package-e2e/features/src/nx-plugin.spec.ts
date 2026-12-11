@@ -6,7 +6,7 @@
  */
 
 import type { ConsumerWorkspace, NxRunResult } from './support/nx-workspace'
-import { readFileSync, rmSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { before as beforeAll, after as afterAll } from 'node:test'
 import { describe, it, expect } from '@hyperfrontend/testing'
@@ -37,7 +37,7 @@ describe('@hyperfrontend/features Nx plugin', () => {
   )
 
   afterAll(() => {
-    rmSync(workspace.workRoot, { recursive: true, force: true })
+    workspace.remove()
   })
 
   describe('nx list @hyperfrontend/features', () => {

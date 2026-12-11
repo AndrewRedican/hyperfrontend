@@ -6,7 +6,6 @@
 
 import type { ConsumerWorkspace } from './support/nx-workspace'
 import { spawnSync } from 'node:child_process'
-import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { before as beforeAll, after as afterAll } from 'node:test'
 import { describe, it, expect } from '@hyperfrontend/testing'
@@ -37,7 +36,7 @@ describe('@hyperfrontend/features Nx types', () => {
   )
 
   afterAll(() => {
-    rmSync(workspace.workRoot, { recursive: true, force: true })
+    workspace.remove()
   })
 
   it('type checks the generated declarations and the published plugin against the installed devkit', () => {

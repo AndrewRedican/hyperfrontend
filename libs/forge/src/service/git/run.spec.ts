@@ -6,12 +6,15 @@ import { renameSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, jest, waitUntil } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
+import { WAIT_MS } from '../__test-utils__/wait'
 import { SYSTEM_CLOCK } from '../clock'
 import { prepareDataDirectory } from '../data-dir'
 import { defaultKillTree } from './end'
 import { createGitRunner, isRepositoryClosing } from './run'
 
 const STAND_IN = fileURLToPath(new URL('../__test-utils__/stand-in-git.ts', import.meta.url))
+// why: the limit only ends a call that hangs, so no case here is about it; a spawn on a Windows runner takes several times what it does on an idle Linux machine
+const CALL_LIMIT_MS = 60000
 
 /**
  * Waits for a child to close.
@@ -62,10 +65,10 @@ describe('createGitRunner', () => {
    * @returns A promise that settles once no child of those calls is open.
    */
   const allClosed = (git: ReturnType<typeof createGitRunner>, repository: string): Promise<boolean> =>
-    waitUntil(() => git.inFlight(repository) === 0, { timeout: 10000 })
+    waitUntil(() => git.inFlight(repository) === 0, { timeout: WAIT_MS })
 
   it("answers Git's output and exit code", async () => {
-    const result = await runner().run({ args: ['--version'], repository: null, timeoutMs: 5000, capBytes: 4096 })
+    const result = await runner().run({ args: ['--version'], repository: null, timeoutMs: CALL_LIMIT_MS, capBytes: 4096 })
     expect({ code: result.code, version: result.stdout.toString().startsWith('git version '), truncated: result.truncated }).toEqual({
       code: 0,
       version: true,
@@ -74,7 +77,13 @@ describe('createGitRunner', () => {
   })
 
   it('answers a non-zero exit and keeps the end of standard error when asked', async () => {
-    const result = await standIn('exit:3').run({ args: ['a', 'b'], repository: null, timeoutMs: 5000, capBytes: 4096, keepStderr: true })
+    const result = await standIn('exit:3').run({
+      args: ['a', 'b'],
+      repository: null,
+      timeoutMs: CALL_LIMIT_MS,
+      capBytes: 4096,
+      keepStderr: true,
+    })
     expect({ code: result.code, stdout: result.stdout.toString(), stderr: result.stderr }).toEqual({
       code: 3,
       stdout: 'out a b\n',
@@ -83,7 +92,7 @@ describe('createGitRunner', () => {
   })
 
   it('keeps no standard error unless asked', async () => {
-    expect((await standIn('exit:1').run({ args: [], repository: null, timeoutMs: 5000, capBytes: 4096 })).stderr).toBe('')
+    expect((await standIn('exit:1').run({ args: [], repository: null, timeoutMs: CALL_LIMIT_MS, capBytes: 4096 })).stderr).toBe('')
   })
 
   it('ends a child past its time limit and rejects', async () => {
@@ -95,20 +104,28 @@ describe('createGitRunner', () => {
 
   it('ends a child past its cap and rejects by default', async () => {
     const git = standIn('flood:100000')
-    const refusal = await git.run({ args: [], repository: 'flood', timeoutMs: 5000, capBytes: 100 }).catch((error: Error) => error.message)
+    const refusal = await git
+      .run({ args: [], repository: 'flood', timeoutMs: CALL_LIMIT_MS, capBytes: 100 })
+      .catch((error: Error) => error.message)
     await allClosed(git, 'flood')
     expect(refusal).toBe('git-output-too-large')
   })
 
   it('ends a child past its cap and resolves with the output cut when asked to', async () => {
     const git = standIn('flood:100000')
-    const result = await git.run({ args: [], repository: 'flood', timeoutMs: 5000, capBytes: 100, onCap: 'truncate' })
+    const result = await git.run({ args: [], repository: 'flood', timeoutMs: CALL_LIMIT_MS, capBytes: 100, onCap: 'truncate' })
     await allClosed(git, 'flood')
     expect({ length: result.stdout.length, truncated: result.truncated }).toEqual({ length: 100, truncated: true })
   })
 
   it("writes the call's input to the child", async () => {
-    const result = await standIn('stdin').run({ args: [], repository: null, timeoutMs: 5000, capBytes: 4096, input: Buffer.from('hello') })
+    const result = await standIn('stdin').run({
+      args: [],
+      repository: null,
+      timeoutMs: CALL_LIMIT_MS,
+      capBytes: 4096,
+      input: Buffer.from('hello'),
+    })
     expect(result.stdout.toString()).toBe('hello')
   })
 
@@ -116,7 +133,7 @@ describe('createGitRunner', () => {
     const result = await standIn('exit:0').run({
       args: [],
       repository: null,
-      timeoutMs: 5000,
+      timeoutMs: CALL_LIMIT_MS,
       capBytes: 4096,
       input: Buffer.alloc(8388608),
     })
@@ -125,13 +142,13 @@ describe('createGitRunner', () => {
 
   it('rejects for a command that cannot be spawned', async () => {
     await expect(
-      runner({ command: [temp.resolve('no-git-here')] }).run({ args: [], repository: null, timeoutMs: 5000, capBytes: 4096 })
+      runner({ command: [temp.resolve('no-git-here')] }).run({ args: [], repository: null, timeoutMs: CALL_LIMIT_MS, capBytes: 4096 })
     ).rejects.toThrow('ENOENT')
   })
 
   it('counts a call naming a repository while its child runs', async () => {
     const git = standIn('exit:0')
-    const pending = git.run({ args: [], repository: 'r1', timeoutMs: 5000, capBytes: 4096 })
+    const pending = git.run({ args: [], repository: 'r1', timeoutMs: CALL_LIMIT_MS, capBytes: 4096 })
     const during = git.inFlight('r1')
     await pending
     expect({ during, after: git.inFlight('r1') }).toEqual({ during: 1, after: 0 })
@@ -140,7 +157,7 @@ describe('createGitRunner', () => {
   it('refuses a call naming a closing repository before it spawns', async () => {
     const git = standIn('exit:0')
     git.close('r1')
-    const refusal = git.run({ args: [], repository: 'r1', timeoutMs: 5000, capBytes: 4096 }).catch((error: unknown) => error)
+    const refusal = git.run({ args: [], repository: 'r1', timeoutMs: CALL_LIMIT_MS, capBytes: 4096 }).catch((error: unknown) => error)
     expect({ closing: git.closing('r1'), refused: isRepositoryClosing(await refusal) }).toEqual({ closing: true, refused: true })
   })
 
@@ -148,7 +165,7 @@ describe('createGitRunner', () => {
     const git = standIn('exit:0')
     git.close('r1')
     git.reopen('r1')
-    expect((await git.run({ args: [], repository: 'r1', timeoutMs: 5000, capBytes: 4096 })).code).toBe(0)
+    expect((await git.run({ args: [], repository: 'r1', timeoutMs: CALL_LIMIT_MS, capBytes: 4096 })).code).toBe(0)
   })
 
   it('tells a refusal for closing from any other error', () => {
@@ -174,16 +191,21 @@ describe('createGitRunner', () => {
     const remote = await git.run({
       args: ['config', '--get', 'http.proxy'],
       repository: null,
-      timeoutMs: 5000,
+      timeoutMs: CALL_LIMIT_MS,
       capBytes: 4096,
       outbound: true,
     })
-    const local = await git.run({ args: ['config', '--get', 'http.proxy'], repository: null, timeoutMs: 5000, capBytes: 4096 })
+    const local = await git.run({ args: ['config', '--get', 'http.proxy'], repository: null, timeoutMs: CALL_LIMIT_MS, capBytes: 4096 })
     expect({ remote: remote.stdout.toString().trim(), local: local.code }).toEqual({ remote: 'http://proxy.internal:3128', local: 1 })
   })
 
   it("lists Forge's pairs and nothing of the host's in a child's configuration", async () => {
-    const result = await runner().run({ args: ['config', '--list', '--show-origin'], repository: null, timeoutMs: 5000, capBytes: 65536 })
+    const result = await runner().run({
+      args: ['config', '--list', '--show-origin'],
+      repository: null,
+      timeoutMs: CALL_LIMIT_MS,
+      capBytes: 65536,
+    })
     const lines = result.stdout.toString().trim().split(/\r?\n/)
     expect({ count: lines.length, origins: [...new Set(lines.map((line) => line.split('\t')[0]))] }).toEqual({
       count: 13,
@@ -199,12 +221,12 @@ describe('createGitRunner', () => {
     const git = runner({ report: (event) => events.push(event) })
     const child = git.spawn({ args: ['upload-pack', '--stateless-rpc', repository], repository: 'r3', input: true })
     child.stdout?.resume()
-    const started = Date.now()
     const ended = closed(child)
     git.end(child)
     await ended
     renameSync(repository, temp.resolve('trash', 'r3.git'))
-    expect({ within: Date.now() - started < 5000, events }).toEqual({ within: true, events: [] })
+    // why: a child that had to be given up on is reported, so no report says the platform's own way ended it; how long that took is the machine's business
+    expect(events).toEqual([])
   })
 
   it('ends a child the Windows way by its tree kill alone when that closes it, on every platform', async () => {

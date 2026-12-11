@@ -26,6 +26,8 @@ const config: TestConfig = {
   // why: the modules under __test-utils__ build the inputs the specs read, not code the pipeline runs.
   coverageExclude: ['src/**/__test-utils__/**'],
   coverageThresholds: { lines: 100, branches: 100, functions: 100 },
+  // why: Node bounds a test and never a spec file, so a file that leaves a child, a listener or a timer behind, or blocks its thread, would hold the run until the task's limit
+  fileTimeout: 300_000,
 }
 
 export default config

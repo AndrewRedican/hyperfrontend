@@ -12,6 +12,8 @@ const config: TestConfig = {
   ],
   // why: one test waits on the hooks that build the service once and boot it twice
   testTimeout: 120000,
+  // why: Node bounds a test and never a spec file, so a file left holding a child or a listener would hold the run until the task's limit; a file here builds the service once and boots it twice before its tests, so it is given ten minutes
+  fileTimeout: 600_000,
 }
 
 export default config
