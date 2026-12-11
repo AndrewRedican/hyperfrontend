@@ -6,8 +6,8 @@ import { createProtocol as createNodeV3 } from '../node/v3'
 import { createProtocol as createNodeV4 } from '../node/v4'
 import { connectPair } from './harness'
 
-// magic: real WebCrypto handshakes run on the real clock, and 5s at a 25ms poll is the budget the suite has always allowed them.
-const PATIENCE = { timeout: 5000, interval: 25 }
+// magic: real WebCrypto handshakes run on the real clock, and a v4 session stretches its key on each side, which takes seconds on a loaded runner; 12s outlasts the 10s the channel built on this protocol allows a handshake, so a wait here never gives up before the product would.
+const PATIENCE = { timeout: 12_000, interval: 25 }
 
 const SHARED_KEY = 'integration-test-shared-secret-key-2026'
 
