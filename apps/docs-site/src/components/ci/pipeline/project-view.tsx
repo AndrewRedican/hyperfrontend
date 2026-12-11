@@ -5,9 +5,10 @@ import type { Execution, StateCounts, TaskState } from '@/lib/ci/execution'
 import type { ProjectGroup } from '@/lib/ci/projects'
 import type { TaskRef } from './task-detail'
 import { formatDuration } from '@/lib/ci/pipeline-view'
+import { filterProjects } from '@/lib/ci/project-filter'
 import { groupProjects } from '@/lib/ci/projects'
 import { CHAIN_STATUS_LABEL, ENVIRONMENT_LABEL, STATE_COLOUR, STATE_LABEL } from '@/lib/ci/vocabulary'
-import { memo, useMemo, useState } from 'react'
+import { memo, useMemo, useRef, useState } from 'react'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { InlineIcon } from '../node-icon'
 import { ChainGraph } from './chain-graph'
@@ -98,6 +99,8 @@ function ProgressStrip({ counts, total }: ProgressStripProps) {
 interface ProjectRowProps {
   /** The project */
   group: ProjectGroup
+  /** The targets the filter names among its tasks; empty when it names none */
+  named: ReadonlySet<string>
   /** Whether it is opened */
   open: boolean
   /** Opens or closes it */
@@ -113,9 +116,10 @@ interface ProjectRowProps {
 }
 
 /**
- * One project: a summary row that opens into its chain on every runner.
+ * One project: a summary row that opens into its chain on every runner, where the tasks a filter names stand out.
  * @param props - See {@link ProjectRowProps}.
  * @param props.group
+ * @param props.named
  * @param props.open
  * @param props.onToggle
  * @param props.selected
@@ -124,7 +128,7 @@ interface ProjectRowProps {
  * @param props.now
  * @returns The row
  */
-function ProjectRow({ group, open, onToggle, selected, onSelect, estimate, now }: ProjectRowProps) {
+function ProjectRow({ group, named, open, onToggle, selected, onSelect, estimate, now }: ProjectRowProps) {
   const ended = group.counts.success + group.counts.failure + group.counts.skipped + group.counts.cancelled
   const span = group.startedAt !== null && group.endedAt !== null ? group.endedAt - group.startedAt : null
   return (
@@ -177,7 +181,7 @@ function ProjectRow({ group, open, onToggle, selected, onSelect, estimate, now }
                 <ChainMark status={lane.chain.status} of={`${group.project} on ${ENVIRONMENT_LABEL[lane.environment]}`} size={12} />
               </span>
               <div className="overflow-x-auto">
-                <ChainGraph graph={lane.graph} selected={selected} onSelect={onSelect} estimate={estimate} now={now} />
+                <ChainGraph graph={lane.graph} selected={selected} onSelect={onSelect} estimate={estimate} now={now} named={named} />
               </div>
               <span className="text-xs text-slate-500 dark:text-slate-400">
                 {lane.chain.startedAt !== null && lane.chain.endedAt !== null
@@ -201,7 +205,8 @@ function ProjectRow({ group, open, onToggle, selected, onSelect, estimate, now }
 /**
  * The run by project: its progress and, while it runs, its estimated end, then each project
  * once, with its state across every runner and its tasks ended so far, opening into one small
- * graph of its chain per runner.
+ * graph of its chain per runner. A filter narrows the projects to those whose name or targets
+ * hold every word a reader types.
  * @param props - See {@link ProjectViewProps}.
  * @param props.execution
  * @param props.selected
@@ -216,7 +221,11 @@ export const ProjectView = memo(function ProjectView({ execution, selected, onSe
   const groups = useMemo(() => groupProjects(execution), [execution])
   const [opened, setOpened] = useState<ReadonlySet<string>>(createSet())
   const [attentionOnly, setAttentionOnly] = useState(false)
-  const shown = attentionOnly ? groups.filter((group) => group.status !== 'success') : groups
+  const [query, setQuery] = useState('')
+  const field = useRef<HTMLInputElement>(null)
+  const found = useMemo(() => filterProjects(groups, query), [groups, query])
+  const shown = attentionOnly ? found.filter((match) => match.group.status !== 'success') : found
+  const filtering = query.trim() !== ''
   const toggle = (project: string) =>
     setOpened((current) => {
       const next = createSet(current)
@@ -227,12 +236,37 @@ export const ProjectView = memo(function ProjectView({ execution, selected, onSe
   return (
     <div className="ci-explorer mt-3">
       <RunProgress execution={execution} estimate={estimate} history={history} now={now} />
-      <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
-        <span>{groups.length} projects · in the order the scheduler serves them</span>
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-slate-500 dark:text-slate-400">
+        <label className="inline-flex w-full min-w-0 items-center gap-1.5 sm:w-auto">
+          <span className="shrink-0">Filter</span>
+          <input
+            ref={field}
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              // why: a search field empties on Escape by itself in some browsers only, so the page does it in all of them
+              if (event.key !== 'Escape' || query === '') return
+              event.preventDefault()
+              setQuery('')
+            }}
+            placeholder="project or target, such as network test"
+            title="Shows the projects whose name or targets hold every word. A target is a kind of task, such as test, build or lint."
+            autoComplete="off"
+            spellCheck={false}
+            className="w-full min-w-0 rounded border border-slate-300 bg-white px-2 py-0.5 text-xs text-slate-900 placeholder:text-slate-400 sm:w-72 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-500"
+          />
+        </label>
         <label className="inline-flex items-center gap-1.5">
           <input type="checkbox" checked={attentionOnly} onChange={(event) => setAttentionOnly(event.target.checked)} />
           only what is not green
         </label>
+        <span>
+          <span role="status">
+            {shown.length} of {groups.length} projects
+          </span>
+          {' · in the order the scheduler serves them'}
+        </span>
         <button
           type="button"
           onClick={() => setOpened(opened.size === groups.length ? createSet() : createSet(groups.map((group) => group.project)))}
@@ -242,11 +276,35 @@ export const ProjectView = memo(function ProjectView({ execution, selected, onSe
         </button>
       </div>
       <ul className="mt-2 rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-        {shown.length === 0 ? <li className="px-2 py-3 text-xs text-slate-500">Every project is green.</li> : null}
-        {shown.map((group) => (
+        {shown.length > 0 ? null : (
+          <li className="px-2 py-3 text-xs text-slate-500 dark:text-slate-400">
+            {found.length === 0
+              ? 'No project or target matches the filter.'
+              : filtering
+                ? 'Every project the filter matches is green.'
+                : 'Every project is green.'}
+            {filtering ? (
+              <>
+                {' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery('')
+                    field.current?.focus()
+                  }}
+                  className="underline underline-offset-2 hover:text-slate-900 dark:hover:text-white"
+                >
+                  Clear the filter
+                </button>
+              </>
+            ) : null}
+          </li>
+        )}
+        {shown.map(({ group, targets }) => (
           <ProjectRow
             key={group.project}
             group={group}
+            named={targets}
             open={opened.has(group.project)}
             onToggle={() => toggle(group.project)}
             selected={selected}
