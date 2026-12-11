@@ -54,14 +54,17 @@ describe('listen', () => {
 
   it('rejects with the bind error when the port is already taken', async () => {
     const taken = createServer(() => undefined)
+    const second = createServer(() => undefined)
     const port = await listen(taken, 0, '127.0.0.1')
-    const rejection = await listen(
-      createServer(() => undefined),
-      port,
-      '127.0.0.1'
-    ).catch((error: unknown) => error)
-    await closeServer(taken)
-    expect(rejection).toEqual(expect.objectContaining({ code: 'EADDRINUSE' }))
+    try {
+      expect(await listen(second, port, '127.0.0.1').catch((error: unknown) => error)).toEqual(
+        expect.objectContaining({ code: 'EADDRINUSE' })
+      )
+    } finally {
+      // why: a second server that bound after all fails the assertion and would then hold the spec file's process open, so both are closed whatever the case found
+      await closeServer(second)
+      await closeServer(taken)
+    }
   })
 })
 
