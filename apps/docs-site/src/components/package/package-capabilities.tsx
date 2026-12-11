@@ -7,6 +7,7 @@ import type {
   PackageOutput,
 } from '@/lib/package-facts'
 import type { ReactNode } from 'react'
+import Link from 'next/link'
 import { ENVIRONMENT_PRESENTATION } from './technology-marks'
 
 /** Props for {@link PackageCapabilities}. */
@@ -29,6 +30,8 @@ interface CapabilityGroupProps {
 interface SupportPresentation {
   /** Colour and border classes for the chip */
   tone: string
+  /** What the chip adds under a pointer when it is a link */
+  hover: string
   /** The level in words, read out but not shown */
   sr: string
   /** A short mark shown beside the runtime, so the level survives without colour */
@@ -64,20 +67,26 @@ const OPERATING_SYSTEMS: readonly (readonly [OperatingSystemId, string])[] = [
 const SUPPORT_PRESENTATION: Record<EnvironmentSupport, SupportPresentation> = {
   full: {
     tone: 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200',
+    hover: 'hover:border-emerald-400 hover:bg-emerald-100 dark:hover:border-emerald-700 dark:hover:bg-emerald-950/70',
     sr: 'supported',
     glyph: '✓',
   },
   partial: {
     tone: 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200',
+    hover: 'hover:border-amber-400 hover:bg-amber-100 dark:hover:border-amber-700 dark:hover:bg-amber-950/70',
     sr: 'partially supported',
     glyph: '~',
   },
   none: {
     tone: 'border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-500',
+    hover: 'hover:border-slate-300 hover:bg-slate-100 dark:hover:border-slate-700 dark:hover:bg-slate-800',
     sr: 'not supported',
     glyph: '—',
   },
 }
+
+/** Where the Node.js support policy is published: the page that says how the floor on a Node.js chip is set and when it rises. */
+const NODE_SUPPORT_ROUTE = '/docs/node-support'
 
 /**
  * What each output format is for, so a chip says something a reader can act on
@@ -183,6 +192,9 @@ interface EnvironmentChipProps {
 
 /**
  * One runtime, its mark, and how completely the package supports it.
+ *
+ * The Node.js chip of a package that declares a floor is a link to the support
+ * policy, since the range it shows is a number that policy sets.
  * @param props - See {@link EnvironmentChipProps}.
  * @param props.environment - Which runtime the chip is about
  * @param props.support - How completely the package supports it
@@ -192,16 +204,31 @@ interface EnvironmentChipProps {
 function EnvironmentChip({ environment, support, detail }: EnvironmentChipProps) {
   const { label, Mark } = ENVIRONMENT_PRESENTATION[environment]
   const state = SUPPORT_PRESENTATION[support]
-
-  return (
-    <li className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${state.tone}`}>
+  const chip = `inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${state.tone}`
+  const linked = environment === 'node' && detail !== undefined
+  const body = (
+    <>
       <Mark className="h-4 w-4 shrink-0 opacity-80" />
       <span>{label}</span>
-      {detail && <span className="font-mono text-[0.6875rem] opacity-70">{detail}</span>}
+      {detail && (
+        <span className={`font-mono text-[0.6875rem] opacity-70 ${linked ? 'underline decoration-dotted underline-offset-2' : ''}`}>
+          {detail}
+        </span>
+      )}
       <span aria-hidden="true" className="font-semibold opacity-70">
         {state.glyph}
       </span>
       <span className="sr-only">{state.sr}</span>
+    </>
+  )
+
+  if (!linked) return <li className={chip}>{body}</li>
+
+  return (
+    <li className="flex">
+      <Link href={NODE_SUPPORT_ROUTE} title="Node.js support policy" className={`${chip} transition-colors ${state.hover}`}>
+        {body}
+      </Link>
     </li>
   )
 }
