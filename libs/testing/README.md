@@ -148,9 +148,9 @@ The full list is in [Where behaviour differs from Jest](https://www.hyperfronten
 
 ## Compatibility
 
-Requires Node.js 22.18 or later. There is no browser build.
+Requires Node.js 22.24 or later. There is no browser build.
 
-<!-- hf:media start id="runtimes" scene="runtimes-testing" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 22.18 or later; not a target for evergreen browsers and web workers" -->
+<!-- hf:media start id="runtimes" scene="runtimes-testing" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 22.24 or later; not a target for evergreen browsers and web workers" -->
 
 | Environment     | Supported |
 | --------------- | :-------: |
@@ -165,6 +165,8 @@ Requires Node.js 22.18 or later. There is no browser build.
 | Linux            |    ✅     |
 | macOS            |    ✅     |
 | Windows          |    ✅     |
+
+The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend.dev/docs/node-support/).
 
 ### Output Formats
 

@@ -16,7 +16,7 @@
         "macos": "full",
         "windows": "full"
       },
-      "note": "Needs Node.js 22.18 or later: the preload installs synchronous module hooks and loads TypeScript specs through Node's own type stripping, neither of which older releases provide."
+      "note": "Needs Node.js 22.24 or later: the preload installs synchronous module hooks and loads TypeScript specs through Node's own type stripping."
     }
   },
   "targets": {
