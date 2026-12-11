@@ -21,14 +21,14 @@ const NX_VERSION = '23.3.0'
 /** 10 minutes: create-nx-workspace runs a real npm install over the network, then the packed SDK tarball installs on top of it. */
 export const SETUP_TIMEOUT = 600000
 
-/** 400s covers two install-triggering nx invocations at their own bound plus the workspace file copy, so a slow run fails on the run's bound, not the scenario's. */
-export const SCENARIO_TIMEOUT = 400000
+/** 620s covers two install-triggering nx invocations at their own bound plus the workspace file copy, so a slow run fails on the run's bound, not the scenario's. */
+export const SCENARIO_TIMEOUT = 620000
 
 /** 90s bounds one cold nx process so a hung child fails the suite instead of blocking the test runner forever. */
 export const NX_COMMAND_TIMEOUT = 90000
 
-/** 190s bounds an nx run whose generator callback additionally spawns a package-manager reconcile of the workspace tree: 1.5 times the slowest such run recorded on a Windows runner (122s, main run #133). */
-export const NX_INSTALL_COMMAND_TIMEOUT = 190000
+/** 300s bounds an nx run whose generator callback additionally spawns a package-manager reconcile of the workspace tree. The bound only ends a hang, so it is two and a half times the slowest such run recorded on a Windows runner (122s, main run #133), which was an npm install over the network. */
+export const NX_INSTALL_COMMAND_TIMEOUT = 300000
 
 // note: 8 minutes bounds the create-nx-workspace child itself; the enclosing suite hook uses SETUP_TIMEOUT.
 const WORKSPACE_CREATE_TIMEOUT = 480000
@@ -106,6 +106,8 @@ export interface ConsumerWorkspace {
   pristineDir: string
   /** SDK version parsed from the packed tarball's filename. */
   packedVersion: string
+  /** Removes the scratch root, waiting while a process that ran in it still holds a directory open, as Windows reports for a moment after an nx or npm child ends. */
+  remove: () => void
 }
 
 /**
@@ -195,7 +197,8 @@ function resolveTarball(): PackedTarball {
  */
 export function createConsumerWorkspace(prefix: string): ConsumerWorkspace {
   const tarball = resolveTarball()
-  const workRoot = createTempDir({ prefix }).path
+  const scratch = createTempDir({ prefix })
+  const workRoot = scratch.path
   const create = shimCommand('npx', [
     '--yes',
     `create-nx-workspace@${NX_VERSION}`,
@@ -224,7 +227,7 @@ export function createConsumerWorkspace(prefix: string): ConsumerWorkspace {
     timeout: TARBALL_INSTALL_TIMEOUT,
     shell: install.shell,
   })
-  return { workRoot, pristineDir, packedVersion: tarball.version }
+  return { workRoot, pristineDir, packedVersion: tarball.version, remove: () => scratch.remove() }
 }
 
 /**
