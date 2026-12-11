@@ -46,7 +46,7 @@ Actual:   0.0.0
 Run it in CI with the full history, since the check reads the commits:
 
 ```yaml
-- uses: actions/checkout@v4
+- uses: actions/checkout@v6
   with:
     fetch-depth: 0
 - run: npm ci
