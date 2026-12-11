@@ -26,7 +26,7 @@ import { useReducedMotion } from './use-reduced-motion'
 import { useVisible } from './use-visible'
 
 /** How the selected execution is shown. */
-type View = 'timeline' | 'projects' | 'matrix'
+type View = 'projects' | 'timeline' | 'matrix'
 
 /** One view of the execution. */
 interface ViewEntry {
@@ -38,10 +38,10 @@ interface ViewEntry {
   title: string
 }
 
-/** The views, with what each answers. */
+/** The views in the order of their tabs, with what each answers. */
 const VIEWS: readonly ViewEntry[] = [
-  { key: 'timeline', label: 'Timeline', title: 'When each task ran, on which runner, beside what else' },
   { key: 'projects', label: 'Projects', title: 'Each project once, with its chain on every runner' },
+  { key: 'timeline', label: 'Timeline', title: 'When each task ran, on which runner, beside what else' },
   { key: 'matrix', label: 'Matrix', title: 'How the plan spread the work over the runners' },
 ]
 
@@ -71,7 +71,7 @@ function choiceFromHash(): Choice | null {
 
 /**
  * The pipeline explorer: the runs the run-state service lists in one browser, and the selected one, the newest by default, read
- * from the same service, followed while it runs, and drawn as a timeline, by project, or as the matrix that spread its work over
+ * from the same service, followed while it runs, and drawn by project, as a timeline, or as the matrix that spread its work over
  * the runners. The service is the page's one source, so every state says what the page knows, what it could not read, and when it
  * last heard from the service and from the run. A run under way is estimated from the runs before it, anew at each read.
  * @returns The explorer
@@ -80,7 +80,7 @@ export function PipelineExplorer() {
   const visible = useVisible()
   const [query, setQuery] = useState<BrowserQuery>(DEFAULT_QUERY)
   const [chosen, setChosen] = useState<Choice | null>(null)
-  const [view, setView] = useState<View>('timeline')
+  const [view, setView] = useState<View>('projects')
   const [selectedTask, setSelectedTask] = useState<TaskRef | null>(null)
   const [now, setNow] = useState(() => dateNow())
   const list = useRuns(visible)
