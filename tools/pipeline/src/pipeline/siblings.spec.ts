@@ -171,6 +171,137 @@ describe('siblingGate', () => {
   })
 })
 
+describe('siblingGate for the publish of one project', () => {
+  const limits = { timeoutMs: 100, intervalMs: 1, sleep: async () => undefined }
+
+  /**
+   * The item of a project's chain on Windows among the run's jobs.
+   *
+   * @param project - Whose chain it is
+   * @param state - How far the chain is
+   * @param outcome - How it ended, when it has
+   * @returns The item as the CI host lists it
+   */
+  function chain(project: string, state: JobStatus['state'], outcome: JobStatus['outcome'] = null): JobStatus {
+    return { name: `${project} (windows)`, leg: null, state, outcome }
+  }
+
+  /**
+   * A clock that moves on with every reading.
+   *
+   * @param step - How far each reading moves it, in milliseconds
+   * @returns Reads the time, later at every reading
+   */
+  function ticking(step: number): () => number {
+    let clock = 0
+    return () => (clock += step)
+  }
+
+  it('judges each publish by its own chain while the leg still runs and another chain has failed', async () => {
+    const lister = polling([[RUNNING, chain('lib-a', 'ended', 'success'), chain('lib-b', 'ended', 'failure')]])
+    const gate = siblingGate({ ...limits, name: 'windows', fetchJobs: lister.fetchJobs, now: () => 0 })
+    expect({ passed: await gate('lib-a'), failed: await gate('lib-b') }).toEqual({
+      passed: null,
+      failed: 'sibling-environment: lib-b (windows) concluded failure',
+    })
+  })
+
+  it('asks the host once for every publish that waits within the same interval', async () => {
+    const lister = polling([[RUNNING, chain('lib-a', 'ended', 'success'), chain('lib-b', 'ended', 'success')]])
+    const gate = siblingGate({ ...limits, name: 'windows', fetchJobs: lister.fetchJobs, now: () => 0 })
+    await Promise.all([gate('lib-a'), gate('lib-b')])
+    expect(lister.count()).toBe(1)
+  })
+
+  it('waits for a chain that still runs, and for one the host has not listed yet', async () => {
+    const lister = polling([[RUNNING, chain('lib-a', 'running')], [RUNNING], [RUNNING, chain('lib-a', 'ended', 'success')]])
+    const gate = siblingGate({ ...limits, name: 'windows', fetchJobs: lister.fetchJobs, now: ticking(1) })
+    expect({ closed: await gate('lib-a'), polls: lister.count() }).toEqual({ closed: null, polls: 3 })
+  })
+
+  it('opens for a chain whose item never ended once the leg itself succeeded', async () => {
+    const lister = polling([[{ ...RUNNING, state: 'ended', outcome: 'success' }]])
+    expect(await siblingGate({ ...limits, name: 'windows', fetchJobs: lister.fetchJobs, now: () => 0 })('lib-a')).toBeNull()
+  })
+
+  it('closes for a chain whose item never ended once the leg ended another way', async () => {
+    const lister = polling([[{ ...RUNNING, state: 'ended', outcome: 'cancelled' }, chain('lib-a', 'running')]])
+    expect(await siblingGate({ ...limits, name: 'windows', fetchJobs: lister.fetchJobs, now: () => 0 })('lib-a')).toBe(
+      'sibling-environment: windows concluded cancelled and lib-a (windows) left no outcome'
+    )
+  })
+
+  it('closes when the run has neither the chain nor the leg', async () => {
+    const lister = polling([[]])
+    expect(await siblingGate({ ...limits, name: 'windows', fetchJobs: lister.fetchJobs, now: () => 0 })('lib-a')).toBe(
+      'sibling-environment: windows concluded absent'
+    )
+  })
+
+  it('closes at the deadline for a chain that never ends', async () => {
+    const lister = polling([[RUNNING, chain('lib-a', 'running')]])
+    expect(await siblingGate({ ...limits, name: 'windows', fetchJobs: lister.fetchJobs, now: ticking(60) })('lib-a')).toBe(
+      'sibling-environment: lib-a (windows) concluded timeout'
+    )
+  })
+
+  it('asks again after a listing that fails', async () => {
+    const lister = polling([createError('socket hang up'), [RUNNING, chain('lib-a', 'ended', 'success')]])
+    expect(await siblingGate({ ...limits, name: 'windows', fetchJobs: lister.fetchJobs, now: ticking(1) })('lib-a')).toBeNull()
+  })
+
+  it('closes when the listings keep failing until the deadline, naming the last failure', async () => {
+    const lister = polling(['socket hang up'])
+    expect(await siblingGate({ ...limits, name: 'windows', fetchJobs: lister.fetchJobs, now: ticking(60) })('lib-a')).toBe(
+      'sibling-environment: asking about lib-a (windows) failed: socket hang up'
+    )
+  })
+
+  it('closes as cancelled, naming the chain, when the run is interrupted', async () => {
+    const lister = polling([[RUNNING, chain('lib-a', 'running')]])
+    const gate = siblingGate({ ...limits, name: 'windows', fetchJobs: lister.fetchJobs, now: () => 0, signal: AbortSignal.abort() })
+    expect(await gate('lib-a')).toBe('cancelled: the run was interrupted while waiting on lib-a (windows)')
+  })
+
+  it('closes without a lister, naming the chain it could not ask about', async () => {
+    expect(await siblingGate({ ...limits, name: 'windows', fetchJobs: null })('lib-a')).toBe(
+      'sibling-environment: the CI host cannot be asked about lib-a (windows)'
+    )
+  })
+
+  it('lets a project the plan gives no chain on the leg publish, without asking the host', async () => {
+    const lister = polling([[RUNNING]])
+    const gate = siblingGate({ ...limits, name: 'windows', projects: ['lib-b'], fetchJobs: lister.fetchJobs, now: () => 0 })
+    expect({ closed: await gate('lib-a'), polls: lister.count() }).toEqual({ closed: null, polls: 0 })
+  })
+
+  it('holds a project the plan gives a chain on the leg to that chain', async () => {
+    const lister = polling([[RUNNING, chain('lib-b', 'ended', 'failure')]])
+    const gate = siblingGate({ ...limits, name: 'windows', projects: ['lib-b'], fetchJobs: lister.fetchJobs, now: () => 0 })
+    expect(await gate('lib-b')).toBe('sibling-environment: lib-b (windows) concluded failure')
+  })
+
+  it('waits on the system clock and a timer by default', async () => {
+    const lister = polling([
+      [RUNNING, chain('lib-a', 'running')],
+      [RUNNING, chain('lib-a', 'ended', 'success')],
+    ])
+    expect(await siblingGate({ timeoutMs: 60_000, intervalMs: 1, name: 'windows', fetchJobs: lister.fetchJobs })('lib-a')).toBeNull()
+  })
+
+  it('reports what each publish waited for and what came of it', async () => {
+    const lines: string[] = []
+    const lister = polling([[RUNNING, chain('lib-a', 'ended', 'success'), chain('lib-b', 'ended', 'failure')]])
+    const gate = siblingGate({ ...limits, name: 'windows', fetchJobs: lister.fetchJobs, now: () => 0, report: (line) => lines.push(line) })
+    await gate('lib-a')
+    await gate('lib-b')
+    expect(lines).toEqual([
+      'the publish of lib-a waited on its chain on windows: it may run',
+      'the publish of lib-b waited on its chain on windows: sibling-environment: lib-b (windows) concluded failure',
+    ])
+  })
+})
+
 describe('siblingGate beside the run state', () => {
   const limits = { timeoutMs: 100, intervalMs: 1, sleep: async () => undefined, now: () => 0 }
   const succeeded = (): (() => Promise<readonly JobStatus[]>) => polling([[{ ...RUNNING, state: 'ended', outcome: 'success' }]]).fetchJobs
