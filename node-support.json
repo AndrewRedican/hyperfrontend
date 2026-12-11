@@ -1,0 +1,9 @@
+{
+  "schedule": "https://raw.githubusercontent.com/nodejs/Release/main/schedule.json",
+  "releases": "https://nodejs.org/dist/index.json",
+  "lines": {
+    "22": { "lts": "2024-10-29", "end": "2027-04-30", "floor": "22.24.0" },
+    "24": { "lts": "2025-10-28", "end": "2028-04-30", "floor": "24.24.0" },
+    "26": { "lts": "2026-10-28", "end": "2029-04-30", "floor": "26.15.0" }
+  }
+}
