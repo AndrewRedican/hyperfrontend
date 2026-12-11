@@ -1,8 +1,8 @@
 {
   "slug": "runtimes-questions",
   "asset": "runtimes.png",
-  "generatedAt": "2026-09-12T21:32:35.484Z",
-  "sceneHash": "d0924356552a280b",
+  "generatedAt": "2026-12-11T05:49:15.876Z",
+  "sceneHash": "d213246758130b85",
   "sourceUrl": "stage:matrix",
   "profile": {
     "id": "runtimes",
@@ -24,7 +24,7 @@
   "stills": [
     {
       "asset": "runtimes.png",
-      "bytes": 16067,
+      "bytes": 20232,
       "maxBytes": 60000
     }
   ],
@@ -34,7 +34,7 @@
       "stills": [
         {
           "asset": "runtimes.png",
-          "bytes": 16067,
+          "bytes": 20232,
           "maxBytes": 60000
         }
       ]

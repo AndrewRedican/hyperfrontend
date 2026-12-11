@@ -1,8 +1,8 @@
 {
   "slug": "runtimes-cryptography",
   "asset": "runtimes.png",
-  "generatedAt": "2026-09-12T21:32:18.125Z",
-  "sceneHash": "7638e9882b2b2314",
+  "generatedAt": "2026-12-11T05:48:43.474Z",
+  "sceneHash": "9fcd2b14af1de8b3",
   "sourceUrl": "stage:matrix",
   "profile": {
     "id": "runtimes",
@@ -24,7 +24,7 @@
   "stills": [
     {
       "asset": "runtimes.png",
-      "bytes": 14276,
+      "bytes": 14126,
       "maxBytes": 60000
     }
   ],
@@ -34,7 +34,7 @@
       "stills": [
         {
           "asset": "runtimes.png",
-          "bytes": 14276,
+          "bytes": 14126,
           "maxBytes": 60000
         }
       ]
