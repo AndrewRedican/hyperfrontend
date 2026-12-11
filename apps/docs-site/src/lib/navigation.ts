@@ -632,6 +632,10 @@ export const docsNavigation: NavItem[] = [
     ],
   },
   {
+    slug: 'Node.js support',
+    href: '/docs/node-support',
+  },
+  {
     slug: 'Acknowledgments',
     href: '/docs/acknowledgments',
   },

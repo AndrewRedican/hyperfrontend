@@ -11,6 +11,7 @@
       "{workspaceRoot}/ARCHITECTURE.md",
       "{workspaceRoot}/CONTRIBUTING.md",
       "{workspaceRoot}/MANIFESTO.md",
+      "{workspaceRoot}/NODE_SUPPORT.md",
       "{workspaceRoot}/REGARDING_AI.md",
       "{workspaceRoot}/libs/**/*.md",
       "{workspaceRoot}/libs/**/src/**/*.ts",
