@@ -27,7 +27,7 @@
     "vite-plugin-solid": "2.11.14"
   },
   "engines": {
-    "node": "^22.18.0 || >=24.12.0"
+    "node": "^22.24.0 || >=24.24.0"
   },
   "overrides": {
     "npm-run-all2": {
