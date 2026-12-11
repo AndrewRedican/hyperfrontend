@@ -148,19 +148,14 @@ function toOptionalString(value: unknown): string | null {
 }
 
 /**
- * Reads one directory into its matrix row.
+ * Reads a publishable library into its matrix row.
  *
- * @param projectDir - Absolute path of the candidate library directory.
- * @returns The row, or null when the directory is not a publishable library with a package name.
+ * @param library - The library's directory and its project.json.
+ * @returns The row, or null when the library has no package name.
  */
-function readMatrixLibrary(projectDir: string): MatrixLibrary | null {
-  const projectJson = readJsonFileIfExists<MatrixProjectJson>(join(projectDir, 'project.json'))
-
-  if (!projectJson || !isPublishableProject(projectJson)) {
-    return null
-  }
-
-  const packageJson = readJsonFileIfExists<MatrixPackageJson>(join(projectDir, 'package.json'))
+function readMatrixLibrary(library: PublishableLibrary): MatrixLibrary | null {
+  const { directory, projectJson } = library
+  const packageJson = readJsonFileIfExists<MatrixPackageJson>(join(directory, 'package.json'))
   const packageName = toOptionalString(packageJson?.name)
 
   if (!packageJson || !packageName) {
@@ -200,20 +195,30 @@ function readMatrixLibrary(projectDir: string): MatrixLibrary | null {
 }
 
 /**
- * Walks a directory tree, collecting every publishable library it holds.
+ * A publishable library the walk found.
+ */
+interface PublishableLibrary {
+  /** Absolute path of the library directory. */
+  directory: string
+  /** The library's project.json. */
+  projectJson: MatrixProjectJson
+}
+
+/**
+ * Walks a directory tree, collecting every publishable library project it holds.
  *
  * @param baseDir - Absolute path to walk.
- * @param results - Accumulator the rows are pushed onto.
+ * @param results - Accumulator the libraries are pushed onto.
  */
-function collectFromDirectory(baseDir: string, results: MatrixLibrary[]): void {
+function collectFromDirectory(baseDir: string, results: PublishableLibrary[]): void {
   if (!exists(baseDir)) {
     return
   }
 
-  const library = readMatrixLibrary(baseDir)
+  const projectJson = readJsonFileIfExists<MatrixProjectJson>(join(baseDir, 'project.json'))
 
-  if (library) {
-    results.push(library)
+  if (projectJson && isPublishableProject(projectJson)) {
+    results.push({ directory: baseDir, projectJson })
   }
 
   for (const { name: entry } of readDirectory(baseDir)) {
@@ -230,6 +235,33 @@ function collectFromDirectory(baseDir: string, results: MatrixLibrary[]): void {
 }
 
 /**
+ * Finds every publishable library project in the workspace: a library project carrying both a
+ * build and a publish target, under the folders libraries live in.
+ *
+ * @param workspaceRoot - Absolute path to the workspace root.
+ * @returns The libraries, in the order the walk meets them.
+ */
+function findPublishableLibraries(workspaceRoot: string): PublishableLibrary[] {
+  const libraries: PublishableLibrary[] = []
+
+  for (const folder of LIBRARY_FOLDERS) {
+    collectFromDirectory(join(workspaceRoot, folder), libraries)
+  }
+
+  return libraries
+}
+
+/**
+ * Finds the directory of every publishable library project in the workspace.
+ *
+ * @param workspaceRoot - Absolute path to the workspace root.
+ * @returns The absolute directories, in the order the walk meets them.
+ */
+export function publishableLibraryDirectories(workspaceRoot: string): string[] {
+  return findPublishableLibraries(workspaceRoot).map((library) => library.directory)
+}
+
+/**
  * Collects every publishable library the matrix documents.
  *
  * @param workspaceRoot - Absolute path to the Nx workspace root.
@@ -238,8 +270,12 @@ function collectFromDirectory(baseDir: string, results: MatrixLibrary[]): void {
 export function collectMatrixLibraries(workspaceRoot: string): MatrixLibrary[] {
   const libraries: MatrixLibrary[] = []
 
-  for (const folder of LIBRARY_FOLDERS) {
-    collectFromDirectory(join(workspaceRoot, folder), libraries)
+  for (const found of findPublishableLibraries(workspaceRoot)) {
+    const library = readMatrixLibrary(found)
+
+    if (library) {
+      libraries.push(library)
+    }
   }
 
   libraries.sort((left, right) => comparePackageNames(left.packageName, right.packageName))
