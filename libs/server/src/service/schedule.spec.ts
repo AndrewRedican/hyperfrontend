@@ -79,7 +79,8 @@ describe('startSchedule at its start', () => {
     const schedule = startSchedule({ name: 'work', everyMs: E, turn: () => called.resolve(Date.now()) })
     const waited = (await called.promise) - before
     await schedule.close()
-    expect(waited).toBeLessThan(50)
+    // why: the first turn is on a timer of 0 ms and the next is one interval later, so the interval is the bound that tells them apart; a bound in milliseconds only measures how busy the machine is
+    expect(waited).toBeLessThan(E)
   })
 
   it('calls the turn once when its first timer fires', async () => {
