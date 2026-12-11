@@ -42,13 +42,13 @@ The `lib-compatibility-matrix` lint rule checks and fixes the committed file thr
 
 ```bash
 npx hf run-many -t build -p 'lib-*'
-npx -y -p node@18.0.0 node tools/pipeline/scripts/probe-node-floor.mjs
+npx -y -p node@22.24.0 node tools/pipeline/scripts/probe-node-floor.mjs
 node tools/pipeline/scripts/probe-node-floor.mjs --list-floors
 ```
 
-One table at the top of the script carries the documented exceptions: entries that need a Node flag on some releases, passed the way the shipping code passes it. Keep it in step with the package READMEs. The probe checks that an entry loads, not that every export works: an API the floor lacks that is only read at call time still needs its own note in the package README.
+One table at the top of the script carries the documented exceptions: entries that need a Node flag on some releases, passed the way the shipping code passes it. It is empty today; keep it in step with the package READMEs when an entry needs one. The probe checks that an entry loads, not that every export works: an API the floor lacks that is only read at call time still needs its own note in the package README.
 
-A package whose own `engines.node` floor is above the running release is listed as skipped rather than probed. It never claimed to load there, so it is checked whenever the probe runs on a release it does cover; `@hyperfrontend/testing` declares Node.js 22.18 because it installs synchronous module hooks and loads TypeScript specs through Node's own type stripping.
+A package whose own `engines.node` floor is above the running release is listed as skipped rather than probed. It never claimed to load there, so it is checked whenever the probe runs on a release it does cover; `@hyperfrontend/linter` and `@hyperfrontend/workspace` declare Node.js 24, a line above the floor the other packages share.
 
 ## Node.js support
 
