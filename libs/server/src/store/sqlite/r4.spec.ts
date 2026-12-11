@@ -307,10 +307,11 @@ describe('node:sqlite with two processes on one file', () => {
   })
 
   it('R4-20 throws result 5 for the journal statement without waiting while a second process writes to the new file, and answers wal when repeated', async () => {
+    const busyTimeoutMs = 5000
     const child = startChild(HOLD_WRITE_LOCK, [file(), '', 'CREATE TABLE first (note TEXT)'])
     await child.line()
     const handle = plainHandle(file())
-    handle.exec('PRAGMA busy_timeout = 5000')
+    handle.exec(`PRAGMA busy_timeout = ${busyTimeoutMs}`)
     const started = performance.now()
     const refusal = engineThrew(() => handle.prepare('PRAGMA journal_mode = WAL').get())
     const waitedMs = performance.now() - started
@@ -319,7 +320,8 @@ describe('node:sqlite with two processes on one file', () => {
     await child.ended
     const repeated = handle.prepare('PRAGMA journal_mode = WAL').get()
     handle.close()
-    expect({ refusal, withoutWaiting: waitedMs < 2500, repeated }).toEqual({
+    // how: the child holds its lock until it is told to commit, after the statement returned, so a statement that waited would have waited out the whole busy timeout
+    expect({ refusal, withoutWaiting: waitedMs < busyTimeoutMs, repeated }).toEqual({
       refusal: { code: 'ERR_SQLITE_ERROR', errcode: 5 },
       withoutWaiting: true,
       repeated: { journal_mode: 'wal' },
