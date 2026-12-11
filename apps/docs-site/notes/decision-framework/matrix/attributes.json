@@ -516,7 +516,7 @@
         {
           "id": "framework.version-floor-imposed",
           "question": "Does participation impose a minimum framework or tooling version on host or participant?",
-          "notes": "Yes or Conditional: web-components consuming (React >= 19, else wrapper components), NF (Angular 16.1 floor; adapter pinned to Angular versions), Cloudflare auxiliary Workers (Vite 7+), hyperfrontend tooling (Node >= 18). No: raw iframe, reverse-proxy, SSI."
+          "notes": "Yes or Conditional: web-components consuming (React >= 19, else wrapper components), NF (Angular 16.1 floor; adapter pinned to Angular versions), Cloudflare auxiliary Workers (Vite 7+), hyperfrontend tooling (Node >= 22.24). No: raw iframe, reverse-proxy, SSI."
         },
         {
           "id": "framework.composition-tier-stack-mandated",
