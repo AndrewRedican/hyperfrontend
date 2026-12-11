@@ -41,12 +41,6 @@ export interface RollupWorkerInvocation {
 
 const REPORT_DIR_PREFIX = 'hf-builder-rollup-'
 
-/** Node flag that exposes the Web Crypto `crypto` global on runtimes that still hide it (Node 18). */
-const GLOBAL_WEBCRYPTO_FLAG = '--experimental-global-webcrypto'
-
-// compat: node<20 the worker's bundled terser plugin reads the `crypto` global while loading (serialize-javascript derives its placeholder id from it) and Node 18 only has that global behind this flag, so the flag is passed only where the spawning Node lacks the global; drop the flag and this check once the floor passes, since a future Node may remove it
-const webCryptoExecArgv = (): string[] => (typeof globalThis.crypto === 'undefined' ? [GLOBAL_WEBCRYPTO_FLAG] : [])
-
 /**
  * Resolves the rollup worker by self-locating it beside the running builder
  * module: ascends from the module's own directory to the builder package root
@@ -78,7 +72,7 @@ const reportPathFor = (reportDir: string, descriptor: RollupBuildDescriptor): st
 const runOne = (descriptor: RollupBuildDescriptor, options: DispatchRollupWorkerOptions, label: string): Promise<void> =>
   createPromise<void>((resolve, reject) => {
     const execPath = options.execPath ?? process.execPath
-    const argv = [...webCryptoExecArgv(), ...(options.execArgv ?? []), options.workerPath, stringify(descriptor)]
+    const argv = [...(options.execArgv ?? []), options.workerPath, stringify(descriptor)]
     const child = spawn(execPath, argv, { stdio: ['ignore', 'pipe', 'pipe'] })
     let capturedStderr = ''
     child.stdout?.on('data', (chunk: Buffer | string) => {
