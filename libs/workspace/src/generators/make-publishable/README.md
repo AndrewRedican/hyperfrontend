@@ -15,7 +15,7 @@ npx hf generate make-publishable my-utils \
 | `--globalName`    | The global for the iife and umd bundles; defaults to the scope and the name as one class name                                                                                  |
 | `--bundleEntry`   | The entry the browser bundles are built from; defaults to `.`                                                                                                                  |
 | `--keywords`      | npm keywords; defaults to the package's own, else its name, its scope and typescript                                                                                           |
-| `--nodeEngine`    | The Node.js range the package declares; defaults to the package's own, else `>=18.0.0`                                                                                         |
+| `--nodeEngine`    | The Node.js range the package declares; defaults to the package's own, else `>=22.24.0`                                                                                        |
 | `--buildExecutor` | The executor of the build target; defaults to `@hyperfrontend/workspace:build`                                                                                                 |
 | `--e2eDirectory`  | Where the e2e project is created; defaults to e2e                                                                                                                              |
 | `--skipE2E`       | Write no e2e project                                                                                                                                                           |

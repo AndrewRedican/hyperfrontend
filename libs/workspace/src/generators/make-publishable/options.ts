@@ -13,7 +13,7 @@ export interface MakePublishableGeneratorOptions {
   bundleEntry?: string
   /** npm keywords; the package's own, else its name, its scope and `typescript`, when unset */
   keywords?: string[]
-  /** The Node.js range the package declares; its own, else `>=18.0.0`, when unset */
+  /** The Node.js range the package declares; its own, else `>=22.24.0`, when unset */
   nodeEngine?: string
   /** The executor of the `build` target; `@hyperfrontend/workspace:build` when unset */
   buildExecutor?: string
