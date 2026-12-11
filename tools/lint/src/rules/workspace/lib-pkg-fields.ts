@@ -14,7 +14,7 @@ const REQUIRED: readonly (readonly [string, string])[] = [
   ['description', '"description": "Description of the library"'],
   ['license', '"license": "MIT"'],
   ['sideEffects', '"sideEffects": false'],
-  ['engines', '"engines": { "node": ">=18.0.0" }'],
+  ['engines', '"engines": { "node": ">=major.minor.patch" }, with the floor NODE_SUPPORT.md gives the package'],
   ['keywords', '"keywords": ["keyword1", "keyword2"]'],
 ]
 

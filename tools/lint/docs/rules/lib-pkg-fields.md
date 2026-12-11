@@ -39,7 +39,7 @@ This rule ensures publishable libraries have all required metadata fields in the
   "license": "MIT",
   "sideEffects": false,
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22.24.0"
   },
   "keywords": ["utils", "data", "hyperfrontend"]
 }
