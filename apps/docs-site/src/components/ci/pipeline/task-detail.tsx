@@ -137,7 +137,7 @@ export function TaskDetail({ execution, selected, onSelect, estimate, history, n
             </dd>
           </>
         ) : null}
-        <TaskEstimateRows task={task} execution={execution} estimate={estimate} history={history} now={now} />
+        <TaskEstimateRows task={task} estimate={estimate} history={history} now={now} />
         <dt className="text-slate-500 dark:text-slate-400">Slot</dt>
         <dd>{task.weight === 'heavy' ? 'heavy: one of the two build slots' : 'light: one of the CPU-count slots'}</dd>
         <dt className="text-slate-500 dark:text-slate-400">After</dt>

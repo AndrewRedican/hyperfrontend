@@ -2,14 +2,12 @@
 
 import type { HistoryState, RunEstimate } from '@/lib/ci/estimate'
 import type { Execution } from '@/lib/ci/execution'
-import type { Environment } from '@/lib/ci/model'
 import { progressAt } from '@/lib/ci/estimate'
 import { allTasks, countStates } from '@/lib/ci/execution'
-import { formatClock, formatClockShort, formatDuration, formatRough, formatRoughRange } from '@/lib/ci/pipeline-view'
-import { ENVIRONMENT_LABEL, STATE_COLOUR } from '@/lib/ci/vocabulary'
+import { formatClockShort, formatDuration, formatRough, formatRoughRange } from '@/lib/ci/pipeline-view'
+import { STATE_COLOUR } from '@/lib/ci/vocabulary'
 import { useMemo } from 'react'
-import { abs, max, min, round } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
-import { entries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { max, min, round } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { stateOfRun } from './marks'
 
 /** Props for {@link RunProgress}. */
@@ -24,9 +22,6 @@ export interface RunProgressProps {
   now: number
 }
 
-/** How far a runner's pace must be from its usual one before it is worth a sentence. */
-const PACE_WORTH_SAYING = 0.05
-
 /**
  * Why a run under way has no estimate.
  * @param estimate - The estimate
@@ -37,35 +32,6 @@ function missing(estimate: RunEstimate, history: HistoryState): string | null {
   if (estimate.basis !== 'no-history') return null
   if (history === 'loading' || history === 'idle') return 'estimating from the earlier runs…'
   return 'no ETA: no earlier run could be read to estimate from'
-}
-
-/**
- * How an estimate was reached, for a reader who asks.
- * @param estimate - The estimate
- * @returns A few sentences
- */
-function explain(estimate: RunEstimate): string {
-  const paces = (entries(estimate.pace) as [Environment, number][])
-    .filter(([, pace]) => abs(pace - 1) >= PACE_WORTH_SAYING)
-    .map(([environment, pace]) => `${round(pace * 100) / 100}× on ${ENVIRONMENT_LABEL[environment]}`)
-  return [
-    'The run reports each task when it starts and when it ends, and this page reads that every few seconds. When a task that has not ended will end is estimated, not measured.',
-    `What has not ended is placed by replaying the scheduler from what has: a task starts when the tasks it needs have succeeded and a slot of its runner is free, and takes the middle of its durations in the ${estimate.runs} earlier ${estimate.runs === 1 ? 'run' : 'runs'} of the main branch.`,
-    'The range replays every task at its shortest and at its longest earlier duration, and narrows as tasks end.',
-    paces.length === 0
-      ? ''
-      : `So far the tasks that ended took ${paces.join(' and ')} their usual durations, and what is left is scaled to match.`,
-    estimate.unknown === 0
-      ? ''
-      : `${estimate.unknown} ${estimate.unknown === 1 ? 'task has' : 'tasks have'} no earlier run and count as no time, so the ETA is a lower bound.`,
-    estimate.unstarted.length === 0
-      ? ''
-      : `${estimate.unstarted.map((environment) => ENVIRONMENT_LABEL[environment]).join(' and ')} had started no task, and no earlier run times a runner's setup, so the ETA is a lower bound.`,
-    'A green outline round a task shows how far through its usual duration it is, and closes only when the run reports the task ended.',
-    `Estimated when the run was last read, ${formatClock(estimate.asOf)}.`,
-  ]
-    .filter((sentence) => sentence !== '')
-    .join(' ')
 }
 
 /**
@@ -140,14 +106,6 @@ export function RunProgress({ execution, estimate, history, now }: RunProgressPr
         />
       </div>
       <p className="mt-1 tabular-nums">{text}</p>
-      {estimate.basis === 'estimated' ? (
-        <details className="mt-0.5">
-          <summary className="cursor-pointer select-none text-slate-500 underline-offset-2 hover:underline dark:text-slate-400">
-            How the ETA is estimated
-          </summary>
-          <p className="mt-1 max-w-prose">{explain(estimate)}</p>
-        </details>
-      ) : null}
     </div>
   )
 }
