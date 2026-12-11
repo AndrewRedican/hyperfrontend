@@ -1,10 +1,13 @@
+import type { IncomingMessage } from 'node:http'
 import type { ForgeOptions, ForgeStores } from '../runtime'
 import type { ForgeSettings } from '../settings'
 import type { StandInIssuers } from './issuer'
+import { subscribe, unsubscribe } from 'node:diagnostics_channel'
 import { EventEmitter } from 'node:events'
 import { request } from 'node:http'
 import { after, afterEach, beforeEach } from 'node:test'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
+import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { assign, entries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createPromise, promiseAll } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
@@ -75,6 +78,8 @@ export interface SpecForge {
   readonly clock: HandClock
   /** Sends a request. */
   send(method: string, path: string, headers?: Readonly<Record<string, string>>, body?: string): Promise<SpecAnswer>
+  /** The requests for a path and query its listener has taken in, each counted before the instance judges it, so one that then waits for a slot or a lock is counted while it waits. */
+  arrivals(path: string): number
   /** Asks it to stop, as its platform would, and resolves with its exit code. */
   stop(): Promise<number>
 }
@@ -85,6 +90,12 @@ export interface SpecRun {
   readonly exitCode: number
   /** Everything the runner wrote. */
   readonly output: string
+}
+
+/** What Node publishes when a listener of the process takes a request in, before any handler is called. */
+interface RequestStart {
+  /** The request. */
+  readonly request: IncomingMessage
 }
 
 /** A run of an instance under a stand-in for its process. */
@@ -268,13 +279,22 @@ export async function startForge(setup: SpecForgeSetup): Promise<SpecForge> {
     exited = code
   })
   const started = await startedLine(run.written, () => exited)
-  const origin = `http://127.0.0.1:${started.slice('started port='.length).trim()}`
+  const port = started.slice('started port='.length).trim()
+  const origin = `http://127.0.0.1:${port}`
+  const arrived = createMap<string, number>()
+  const count = (message: unknown): void => {
+    const { socket, url } = (message as RequestStart).request
+    if (`${socket.localPort}` === port) arrived.set(url as string, (arrived.get(url as string) ?? 0) + 1)
+  }
+  subscribe('http.server.request.start', count)
+  void run.exitCode.then(() => unsubscribe('http.server.request.start', count))
   return {
     origin,
     written: run.written,
     stores: run.stores,
     clock: run.clock,
     send: (method, path, headers = {}, body = undefined) => sendRaw(origin, method, path, headers, body),
+    arrivals: (path) => arrived.get(path) ?? 0,
     stop: () => {
       run.emit('SIGTERM')
       return run.exitCode
