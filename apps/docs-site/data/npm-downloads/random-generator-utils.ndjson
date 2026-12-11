@@ -239,7 +239,7 @@
 {"package":"@hyperfrontend/random-generator-utils","day":"2026-10-11","downloads":20}
 {"package":"@hyperfrontend/random-generator-utils","day":"2026-10-12","downloads":12}
 {"package":"@hyperfrontend/random-generator-utils","day":"2026-10-13","downloads":7}
-{"package":"@hyperfrontend/random-generator-utils","day":"2026-10-14","downloads":0}
+{"package":"@hyperfrontend/random-generator-utils","day":"2026-10-14","downloads":26}
 {"package":"@hyperfrontend/random-generator-utils","day":"2026-10-15","downloads":15}
 {"package":"@hyperfrontend/random-generator-utils","day":"2026-10-16","downloads":8}
 {"package":"@hyperfrontend/random-generator-utils","day":"2026-10-17","downloads":15}
@@ -294,3 +294,5 @@
 {"package":"@hyperfrontend/random-generator-utils","day":"2026-12-05","downloads":32}
 {"package":"@hyperfrontend/random-generator-utils","day":"2026-12-06","downloads":10}
 {"package":"@hyperfrontend/random-generator-utils","day":"2026-12-07","downloads":14}
+{"package":"@hyperfrontend/random-generator-utils","day":"2026-12-08","downloads":9}
+{"package":"@hyperfrontend/random-generator-utils","day":"2026-12-09","downloads":21}
