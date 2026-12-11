@@ -99,7 +99,7 @@ npm install @hyperfrontend/project-scope
 
 ## Requirements
 
-- **Node.js:** 18.0.0 or higher
+- **Node.js:** 22.24.0 or higher
 - **npm:** 8.0.0 or higher
 
 > **Note:** This library is designed for Node.js environments only (no browser support). All file system operations use synchronous Node.js APIs.
@@ -198,11 +198,11 @@ Every export, option and return type is in the [API reference](https://www.hyper
 
 ## Compatibility
 
-<!-- hf:media start id="runtimes" scene="runtimes-project-scope" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 18 or later; not a target for evergreen browsers and web workers" -->
+<!-- hf:media start id="runtimes" scene="runtimes-project-scope" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 22 or later; not a target for evergreen browsers and web workers" -->
 
 | Environment     | Supported |
 | --------------- | :-------: |
-| Node.js >= 18   |    ✅     |
+| Node.js >= 22   |    ✅     |
 | Modern Browsers |    ❌     |
 | Web Workers     |    ❌     |
 
@@ -214,7 +214,7 @@ Every export, option and return type is in the [API reference](https://www.hyper
 | macOS            |    ✅     |
 | Windows          |    ✅     |
 
-[`/cli`](https://www.hyperfrontend.dev/docs/libraries/project-scope/cli/) parses its arguments with Node's `util.parseArgs`, so it needs Node.js 18.3 or later; every other entry runs on 18.0.
+The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend.dev/docs/node-support/).
 
 ### Output Formats
 
