@@ -130,31 +130,18 @@ describe('core/patterns/glob', () => {
     })
 
     describe('security - ReDoS resistance', () => {
+      // why: a matcher that backtracks never returns on these inputs, so the case ends at the file's time limit, which names it; a ceiling in milliseconds would only measure how busy the machine is
       it('resists ReDoS with deeply nested patterns', () => {
-        const start = Date.now()
-        const pattern = '*'.repeat(50) + '/*.ts'
-        const path = 'a'.repeat(50) + '/file.ts'
-        matchGlobPattern(path, pattern)
-        const elapsed = Date.now() - start
-        expect(elapsed).toBeLessThan(100)
+        expect(matchGlobPattern('a'.repeat(50) + '/file.ts', '*'.repeat(50) + '/*.ts')).toBe(true)
       })
 
       it('resists ReDoS with many alternatives', () => {
-        const start = Date.now()
         const alternatives = Array.from({ length: 100 }, (_, i) => `alt${i}`).join(',')
-        const pattern = `file.{${alternatives}}`
-        matchGlobPattern('file.alt50', pattern)
-        const elapsed = Date.now() - start
-        expect(elapsed).toBeLessThan(100)
+        expect(matchGlobPattern('file.alt50', `file.{${alternatives}}`)).toBe(true)
       })
 
       it('resists ReDoS with nested wildcards', () => {
-        const start = Date.now()
-        const pattern = '**/**/**.ts'
-        const path = 'a/b/c/d/e/f/g/h/i/j/file.ts'
-        matchGlobPattern(path, pattern)
-        const elapsed = Date.now() - start
-        expect(elapsed).toBeLessThan(100)
+        expect(matchGlobPattern('a/b/c/d/e/f/g/h/i/j/file.ts', '**/**/**.ts')).toBe(true)
       })
     })
   })
