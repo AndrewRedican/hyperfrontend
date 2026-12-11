@@ -4,7 +4,7 @@ import type { TestConfig } from '@hyperfrontend/testing/runner'
  * How this repository's pipeline tool is tested.
  *
  * The compatibility matrix, the pipeline plan, scheduler and reports, the type extraction and
- * the artifact-drift parsers are pure derivation and are held to full coverage; the drift
+ * the artifact-drift parsers and the Node.js support check are pure derivation and are held to full coverage; the drift
  * script's npm and registry calls stay in the script. The lint-report executor is exercised by
  * every `lint:all` run.
  */
@@ -15,6 +15,7 @@ const config: TestConfig = {
     'src/compatibility-matrix/render.ts',
     'src/compatibility-matrix/refresh.ts',
     'src/host/layout.ts',
+    'src/node-support/**/*.ts',
     'src/host/github/**/*.ts',
     'src/pipeline/**/*.ts',
     'src/types-extract/**/*.ts',

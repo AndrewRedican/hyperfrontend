@@ -50,6 +50,36 @@ One table at the top of the script carries the documented exceptions: entries th
 
 A package whose own `engines.node` floor is above the running release is listed as skipped rather than probed. It never claimed to load there, so it is checked whenever the probe runs on a release it does cover; `@hyperfrontend/testing` declares Node.js 22.18 because it installs synchronous module hooks and loads TypeScript specs through Node's own type stripping.
 
+## Node.js support
+
+`bin/node-support.ts` holds every Node.js release the workspace declares against the Long Term Support lines Node.js still maintains. The lines live in `node-support.json` at the repository root, copied from [Node's release schedule](https://github.com/nodejs/Release#release-schedule): per line the day it became Long Term Support, the day it reaches end of life, and the lowest release of it that may be declared.
+
+```bash
+npx hf run tool-pipeline:node-support
+npx hf run tool-pipeline:node-support --write
+node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/node-support.ts --upstream
+node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/node-support.ts --today=2027-03-31
+```
+
+A package runs on Node.js when its manifest declares a command, when one of its sources imports a `node:` built-in (tests, test utilities and declarations aside), or when it depends on a package that does, however far down. The report names the reason beside each one. Such a package must declare `engines.node` as `>=major.minor.patch` on a listed line, at or above that line's lowest accepted release. A package that imports nothing of Node.js keeps the floor it has: nothing in it is patched by a Node.js release. No package, of either kind, may declare a floor below the floor of a first-party dependency.
+
+The workspace's own release is held the same way. `.nvmrc` is the one pin: continuous integration, the Railway builds and the development container all install what it names, so the root manifest must declare `>=` that release and `.devcontainer/devcontainer.json` must install it. So is the floor the generators give a package that declares none (`DEFAULT_NODE_ENGINE` in `libs/workspace/src/generators/shared/node-floor.ts`), since a new package ships with it.
+
+An application of the workspace that declares a range, as the demonstrations do, is held the same way. Each alternative of its `engines.node` (`^major.minor.patch` or `>=major.minor.patch`, joined by `||`) must start on a listed line that has not ended, at or above that line's lowest accepted release, with the same warning and error by date.
+
+`NODE_SUPPORT.md` at the repository root is the published statement of the policy, and the documentation site renders it as a page. It is generated from the policy file and the manifests, so the check fails while the committed copy differs from what they give, and `--write` regenerates it.
+
+Time is a rule of its own, which is why this is not a lint rule whose outcome a later run could inherit:
+
+| Day                                    | What a floor or a pin on that line gets         |
+| -------------------------------------- | ----------------------------------------------- |
+| Thirty days before the line's last day | A warning, which names the release to move to   |
+| The day the line reaches end of life   | An error, on that day and on every day after it |
+
+`--upstream` adds the two rules that need what Node.js publishes. The policy file must hold the days Node's schedule holds, and every line the schedule lists as Long Term Support today, so a day Node.js moves is noticed. And the pinned release may lack a security release of its line for fourteen days: a warning until then, an error after. `--today` rehearses the check on another day. Exit code 0 means nothing is an error, 1 that something is, and 2 that the check could not be made: an unreadable policy file, or Node.js not answering.
+
+On a CI host every finding is also raised as an annotation, so a warning shows on the run's page before it becomes an error.
+
 ## Railway deploy
 
 `scripts/railway-deploy.mjs` deploys one commit to one Railway service and waits for the deployment to end. The pipeline runs it as the `deploy` task of a demo on `main`, after the demo's own tasks have passed, so each demo goes live on its own evidence rather than after every check suite of the commit. A deploy is a demo's release: it is planned only when the push can alter what the demo's build emits, which the plan reads from the selection of builds with the `engine` and `executorShared` inputs left out, as the version flow does for a library. A build selected only because the engine that runs it changed deploys nothing, and neither does a run of everything, which has no change to ship; the redeploy workflow rebuilds a demo by hand. It runs the Railway CLI, fetched by npx at a pinned release, as `redeploy --service <service> --commit <sha>`: Railway builds that exact commit from the service's connected repository once, without pinning it, so a later push to `main` while the run is still going never slips into the build. The CLI's own push trigger is quiet in `.railway/railway.ts` (every service watches a path no commit touches, and Wait for CI is off), so the pipeline is the only thing that deploys. Plain JavaScript with no dependencies, like the probe.
