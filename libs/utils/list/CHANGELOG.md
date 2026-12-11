@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.5](https://github.com/AndrewRedican/hyperfrontend/compare/ec05257ef2e7854b22a608317abbeb8fd196f960...3fc9f55e6e05a99f0b775413b7e038d4c5a5b53d) - 2026-12-11
+
+### Breaking Changes
+
+- **BREAKING** **lib-builder:** require node 22.24 or later
+
+### Dependency Updates
+
+- **BREAKING** **lib-builder:** require node 22.24 or later
+
 ## [0.1.4](https://github.com/AndrewRedican/hyperfrontend/compare/b5eefe8d581c111792730f9d42dcbce5ce8c24e7...53c5568a9af0f5ee16b6188d3373feb7375ed249) - 2026-11-12
 
 ### Dependency Updates

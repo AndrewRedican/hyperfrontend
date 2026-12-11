@@ -2,10 +2,33 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.9.1](https://github.com/AndrewRedican/hyperfrontend/compare/2265c166bf6507fd0a1fa72e0331d80cb91b2b24...30b3dba3d386362214a4188edb22f26117eee7e2) - 2026-12-11
+## [0.10.0](https://github.com/AndrewRedican/hyperfrontend/compare/2265c166bf6507fd0a1fa72e0331d80cb91b2b24...3fc9f55e6e05a99f0b775413b7e038d4c5a5b53d) - 2026-12-11
+
+### Breaking Changes
+
+- **BREAKING** require node 24.24 or later
+- **BREAKING** **lib-linter:** require node 24.24 or later
+- **BREAKING** **lib-testing:** require node 22.24 or later
+- **BREAKING** **lib-builder:** require node 22.24 or later
+- **BREAKING** **lib-versioning:** require node 22.24 or later
+- **BREAKING** **lib-forge:** require node 22.24 or later
+- **BREAKING** **lib-questions:** require node 22.24 or later
+- **BREAKING** **lib-project-scope:** require node 22.24 or later
+
+### Features
+
+- default a package without engines to node 22.24
+- **BREAKING** require node 24.24 or later
 
 ### Dependency Updates
 
+- **BREAKING** **lib-linter:** require node 24.24 or later
+- **BREAKING** **lib-testing:** require node 22.24 or later
+- **BREAKING** **lib-builder:** require node 22.24 or later
+- **BREAKING** **lib-versioning:** require node 22.24 or later
+- **BREAKING** **lib-forge:** require node 22.24 or later
+- **BREAKING** **lib-questions:** require node 22.24 or later
+- **BREAKING** **lib-project-scope:** require node 22.24 or later
 - **lib-testing:** end a spec file that outlives its fileTimeout and say what held it
 - **lib-forge:** add the forge service with its registry, sign-in, tokens and git transport
 - **lib-forge:** add the forge entry with the push event and the capabilities forge lacks

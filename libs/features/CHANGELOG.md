@@ -2,10 +2,38 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.14.5](https://github.com/AndrewRedican/hyperfrontend/compare/f1487eaf529b72111b95fc29074c6be83fdbc770...30b3dba3d386362214a4188edb22f26117eee7e2) - 2026-12-11
+## [0.15.0](https://github.com/AndrewRedican/hyperfrontend/compare/f1487eaf529b72111b95fc29074c6be83fdbc770...3fc9f55e6e05a99f0b775413b7e038d4c5a5b53d) - 2026-12-11
+
+### Breaking Changes
+
+- **BREAKING** **lib-testing:** require node 22.24 or later
+- **BREAKING** require node 22.24 or later
+- **BREAKING** **lib-builder:** require node 22.24 or later
+- **BREAKING** **lib-versioning:** require node 22.24 or later
+- **BREAKING** **lib-forge:** require node 22.24 or later
+- **BREAKING** **lib-server:** require node 22.24 or later
+- **BREAKING** **lib-questions:** require node 22.24 or later
+- **BREAKING** **lib-project-scope:** require node 22.24 or later
+- **BREAKING** **lib-nexus:** require node 22.24 or later
+- **BREAKING** **lib-network-protocol:** require node 22.24 or later
+- **BREAKING** **lib-cryptography:** require node 22.24 or later
+
+### Features
+
+- **BREAKING** require node 22.24 or later
 
 ### Dependency Updates
 
+- **BREAKING** **lib-testing:** require node 22.24 or later
+- **BREAKING** **lib-builder:** require node 22.24 or later
+- **BREAKING** **lib-versioning:** require node 22.24 or later
+- **BREAKING** **lib-forge:** require node 22.24 or later
+- **BREAKING** **lib-server:** require node 22.24 or later
+- **BREAKING** **lib-questions:** require node 22.24 or later
+- **BREAKING** **lib-project-scope:** require node 22.24 or later
+- **BREAKING** **lib-nexus:** require node 22.24 or later
+- **BREAKING** **lib-network-protocol:** require node 22.24 or later
+- **BREAKING** **lib-cryptography:** require node 22.24 or later
 - **lib-server:** accept origin patterns in cors and the environment readers
 - **lib-forge:** add the forge service with its registry, sign-in, tokens and git transport
 - **lib-forge:** add the forge entry with the push event and the capabilities forge lacks

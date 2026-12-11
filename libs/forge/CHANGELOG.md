@@ -2,15 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.3.0](https://github.com/AndrewRedican/hyperfrontend/compare/2212c3043768ce9be5e3fe20ce6df4ac3ffa1539...30b3dba3d386362214a4188edb22f26117eee7e2) - 2026-12-11
+## [0.3.0](https://github.com/AndrewRedican/hyperfrontend/compare/2212c3043768ce9be5e3fe20ce6df4ac3ffa1539...3fc9f55e6e05a99f0b775413b7e038d4c5a5b53d) - 2026-12-11
+
+### Breaking Changes
+
+- **BREAKING** **lib-builder:** require node 22.24 or later
+- **BREAKING** require node 22.24 or later
+- **BREAKING** **lib-server:** require node 22.24 or later
+- **BREAKING** **lib-project-scope:** require node 22.24 or later
+- **BREAKING** **lib-cryptography:** require node 22.24 or later
 
 ### Features
 
+- **BREAKING** require node 22.24 or later
 - add the forge service with its registry, sign-in, tokens and git transport
 - add the forge entry with the push event and the capabilities forge lacks
 
 ### Dependency Updates
 
+- **BREAKING** **lib-builder:** require node 22.24 or later
+- **BREAKING** **lib-server:** require node 22.24 or later
+- **BREAKING** **lib-project-scope:** require node 22.24 or later
+- **BREAKING** **lib-cryptography:** require node 22.24 or later
 - **lib-server:** accept origin patterns in cors and the environment readers
 - **lib-server:** leave a tripwire hit from another site unreported
 - **lib-server:** give a concurrent sqlite open five seconds, not 100 ms
