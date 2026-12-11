@@ -64,7 +64,7 @@ For everything else a host does (pull requests, pipeline runs, releases) it defi
 - **No pretend support** - A job a host cannot do is null with a one-sentence reason, so nothing calls a stand-in that quietly does nothing
 - **One error for every host** - A failed call rejects as refused, unavailable or told to wait, recognised across copies of the package without a class
 - **Run state as data** - The model of a pipeline run, its plan, legs and tasks, with the check, the bounds and the paths a writer, a reader and a service share
-- **Runs anywhere JavaScript does** - No Node.js built-in in any entry, no network or clock outside the run-state client, and browser bundles of the main entry
+- **Runs anywhere JavaScript does** - No Node.js built-in outside the [`/forge`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/) and [`/service`](https://www.hyperfrontend.dev/docs/libraries/forge/service/) entries, no network or clock outside the run-state client, and browser bundles of the main entry
 
 ### Architecture Highlights
 
