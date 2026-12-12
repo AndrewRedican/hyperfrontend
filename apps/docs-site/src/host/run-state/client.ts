@@ -15,6 +15,9 @@ export const STATE_LISTED_RUNS = 50
 /** How long between two reads of an attempt under way: the service holds a moving attempt for five seconds. */
 export const STATE_POLL_MS = 10_000
 
+/** How long between two reads of the list while no run is under way: nothing it holds moves then, so it is read only to find a run that started since. */
+export const STATE_IDLE_POLL_MS = 60_000
+
 /** The audience a writer's token is asked for; the page only reads, and the client names it all the same. */
 const STATE_AUDIENCE = 'hyperfrontend-run-state'
 

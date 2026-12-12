@@ -3,19 +3,20 @@
 import type { Pending } from '@/components/ci/placeholder'
 import type { Execution } from '@/lib/ci/execution'
 import type { AttemptRef, AttemptState, RunPlan } from '@hyperfrontend/forge/runs'
-import type { PollPace } from './pace'
 import { describeFailure, pendingOf } from '@/components/ci/placeholder'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { promiseResolve } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { clearTimeout, setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
-import { paceAfter } from './pace'
-import { STATE_CLIENT, STATE_HOST, stateRefOf } from './run-state/client'
+import { STATE_CLIENT, STATE_HOST, STATE_POLL_MS, stateRefOf } from './run-state/client'
 import { fromState } from './run-state/convert'
 
 /** The plans read from the run-state service, by attempt: a plan never changes once written. */
 const statePlans = createMap<string, RunPlan>()
+
+/** The attempts that ended, by run and attempt, as the page last read them: an end is final, so one is asked of the service once a visit. */
+const endedExecutions = createMap<string, Execution>()
 
 /** What the run-state service answered of one attempt: the attempt, and its plan read apart from it. */
 export interface StateRead {
@@ -39,9 +40,7 @@ export interface FollowedExecution {
   planFailure: string | null
   /** When the read under way was asked, or null while none is */
   askedAt: number | null
-  /** When the execution is read next, or null when it will not be or a read is under way */
-  pace: PollPace | null
-  /** Reads the execution again now */
+  /** Reads the execution again now, an ended one included */
   refresh: () => void
 }
 
@@ -69,8 +68,9 @@ export async function readState(ref: AttemptRef): Promise<StateRead> {
 
 /**
  * The execution of one attempt of a run, read from the run-state service and read again a fixed interval after each read settles,
- * while the attempt is under way, or its plan is still owed, and the tab is visible. A read that fails says why by its kind and is
- * tried again at the same pace; it never clears an execution an earlier read produced.
+ * while the attempt is under way, or its plan is still owed, and the tab is visible. An attempt that ended is kept for the visit and
+ * never asked for again, unless the reader asks. A read that fails says why by its kind and is tried again at the same pace; it never
+ * clears an execution an earlier read produced.
  * @param id - The run id, or null for none
  * @param attempt - Which of its attempts, or null for none
  * @param visible - Whether the tab is visible
@@ -91,16 +91,25 @@ export function useExecution(
   const [failure, setFailure] = useState<string | null>(null)
   const [planFailure, setPlanFailure] = useState<string | null>(null)
   const [askedAt, setAskedAt] = useState<number | null>(null)
-  const [pace, setPace] = useState<PollPace | null>(null)
   const [tick, setTick] = useState(0)
-  const refresh = useCallback(() => setTick((count) => count + 1), [])
+  const refresh = useCallback(() => {
+    endedExecutions.delete(`${id}/${attempt}`)
+    setTick((count) => count + 1)
+  }, [id, attempt])
   const holds = (shown: Execution | null): boolean => shown !== null && shown.run.id === id && shown.run.attempt === attempt
 
   useEffect(() => {
-    setPace(null)
     setAskedAt(null)
     if (id === null || attempt === null) {
       setExecution(null)
+      setPending(null)
+      setFailure(null)
+      setPlanFailure(null)
+      return
+    }
+    const kept = endedExecutions.get(`${id}/${attempt}`)
+    if (kept !== undefined) {
+      setExecution(kept)
       setPending(null)
       setFailure(null)
       setPlanFailure(null)
@@ -118,7 +127,6 @@ export function useExecution(
     let timer: ReturnType<typeof setTimeout> | undefined
     const read = async (): Promise<void> => {
       setAskedAt(dateNow())
-      setPace(null)
       let again = true
       try {
         const answer = await readState(stateRefOf(STATE_HOST, id, attempt))
@@ -134,6 +142,8 @@ export function useExecution(
           const produced = fromState(answer.attempt, answer.plan, dateNow())
           // why: an attempt that has ended changes no more, so it is read again only while the read of its plan is what failed
           again = produced.status !== 'completed' || answer.planFailure !== null
+          // why: an attempt the service gave up waiting for reads as running again once it reports, so only one that holds an end is kept
+          if (!again && !produced.abandoned) endedExecutions.set(`${id}/${attempt}`, produced)
           setExecution(produced)
           setPlanFailure(answer.planFailure === null ? null : describeFailure(answer.planFailure))
           setPending(null)
@@ -149,9 +159,7 @@ export function useExecution(
       setAskedAt(null)
       if (!again || !visible) return
       // why: the next read is asked only once this one has settled, so a slow answer is applied and never abandoned for a new request
-      const next = paceAfter(dateNow())
-      setPace(next)
-      timer = setTimeout(() => void read(), next.everyMs)
+      timer = setTimeout(() => void read(), STATE_POLL_MS)
     }
     void read()
     return () => {
@@ -160,5 +168,5 @@ export function useExecution(
     }
   }, [id, attempt, visible, tick, onRead])
 
-  return { execution: holds(execution) ? execution : null, pending, failure, planFailure, askedAt, pace, refresh }
+  return { execution: holds(execution) ? execution : null, pending, failure, planFailure, askedAt, refresh }
 }

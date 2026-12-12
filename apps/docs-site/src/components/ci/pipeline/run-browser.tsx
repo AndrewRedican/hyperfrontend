@@ -1,10 +1,9 @@
 'use client'
 
-import type { PollPace } from '@/host/pace'
 import type { AttemptSummary, BrowserQuery, RunFilter, RunSummary, SortKey } from '@/lib/ci/run-browser'
 import { RUNS_PAGE } from '@/host/pages'
-import { STATE_NAME, STATE_POLL_MS } from '@/host/run-state/client'
-import { formatAgo, formatClock, formatCountdown, formatDuration, formatRough, formatWhen, shortSha } from '@/lib/ci/pipeline-view'
+import { STATE_IDLE_POLL_MS, STATE_NAME } from '@/host/run-state/client'
+import { formatAgo, formatClock, formatDuration, formatRough, formatWhen, shortSha } from '@/lib/ci/pipeline-view'
 import { PAGE_SIZE, durationOf, queryRuns, runRef } from '@/lib/ci/run-browser'
 import { ENVIRONMENT_LABEL } from '@/lib/ci/vocabulary'
 import { commitPage } from '@/lib/repository'
@@ -40,8 +39,6 @@ export interface RunBrowserProps {
   failure: string | null
   /** When the read of the list under way was asked, or null while none is */
   askedAt: number | null
-  /** When the list is read next, or null while a read is under way */
-  pace: PollPace | null
   /** The current time, for the relative times */
   now: number
   /** Reads the list again now */
@@ -202,12 +199,11 @@ function Started({ at, now }: StartedProps) {
  * @param props.readAt
  * @param props.failure
  * @param props.askedAt
- * @param props.pace
  * @param props.now
  * @param props.onRefresh
  * @returns The browser
  */
-export function RunBrowser({ runs, selected, onSelect, query, onQuery, readAt, failure, askedAt, pace, now, onRefresh }: RunBrowserProps) {
+export function RunBrowser({ runs, selected, onSelect, query, onQuery, readAt, failure, askedAt, now, onRefresh }: RunBrowserProps) {
   const page = useMemo(() => queryRuns(runs, query), [runs, query])
   // why: a run opens by itself while one of its several attempts is on show, and stays as the reader last left it
   const [toggled, setToggled] = useState<ReadonlyMap<number, boolean>>(() => createMap())
@@ -237,7 +233,7 @@ export function RunBrowser({ runs, selected, onSelect, query, onQuery, readAt, f
         onRetry={onRefresh}
         retryLabel="Read now"
       >
-        Read {formatClock(readAt ?? now)}. The list is read again every {STATE_POLL_MS / 1000} s.
+        Read {formatClock(readAt ?? now)}. The list is read again every {STATE_IDLE_POLL_MS / 1000} s.
       </Placeholder>
     )
   return (
@@ -522,11 +518,6 @@ export function RunBrowser({ runs, selected, onSelect, query, onQuery, readAt, f
           </button>
         </nav>
       ) : null}
-      <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-        From the run state. {readAt === null ? '' : `Read ${formatClock(readAt)}. `}
-        {askedAt === null ? (pace === null ? '' : `Next read in ${formatCountdown(pace.at, now)}. `) : 'Reading now. '}A run appears here
-        once its plan job starts.
-      </p>
     </section>
   )
 }
