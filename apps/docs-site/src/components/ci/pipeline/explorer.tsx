@@ -239,7 +239,7 @@ export function PipelineExplorer() {
                   still={still}
                 />
               ) : (
-                <MatrixView execution={execution} />
+                <MatrixView key={`${execution.run.id}/${execution.run.attempt}`} execution={execution} still={still} />
               )}
               {view === 'matrix' ? null : (
                 <TaskDetail

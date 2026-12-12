@@ -4638,9 +4638,260 @@
     opacity: 0.45;
   }
 
+  /* The honeycomb of the pipeline's matrix: every project a disc, hollow until the run's story lights it. */
+  .ci-hive-node {
+    cursor: pointer;
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: opacity 0.25s ease-out;
+    animation: ci-hive-in 0.45s ease-out backwards;
+  }
+
+  .ci-hive-node[data-dim='true'] {
+    opacity: 0.25;
+  }
+
+  .ci-hive-disc {
+    fill: var(--ci-surface);
+    stroke: var(--ci-line);
+    stroke-width: 1;
+    transition:
+      fill 0.5s ease-out,
+      stroke 0.5s ease-out;
+  }
+
+  .ci-hive-icon {
+    fill: none;
+    stroke: var(--ci-ink-2);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.4;
+    pointer-events: none;
+    transition:
+      stroke 0.5s ease-out,
+      opacity 0.5s ease-out;
+  }
+
+  /* A project of the run: one that changed is solid, one the change reached is tinted and outlined in the same hue, one that is in the run for another reason is plain. */
+  .ci-hive-node[data-lit='true'][data-reach='changed'] .ci-hive-disc {
+    fill: var(--ci-series-1);
+    stroke: var(--ci-series-1);
+  }
+
+  .ci-hive-node[data-lit='true'][data-reach='changed'] .ci-hive-icon {
+    stroke: var(--ci-surface);
+    opacity: 1;
+  }
+
+  .ci-hive-node[data-lit='true'][data-reach='reached'] .ci-hive-disc {
+    fill: color-mix(in srgb, var(--ci-series-1) 20%, var(--ci-surface));
+    stroke: var(--ci-series-1);
+    stroke-width: 1.5;
+  }
+
+  .ci-hive-node[data-lit='true'][data-reach='reached'] .ci-hive-icon {
+    stroke: var(--ci-series-1);
+    opacity: 1;
+  }
+
+  .ci-hive-node[data-lit='true'][data-reach='carried'] .ci-hive-disc {
+    fill: color-mix(in srgb, var(--ci-ink-2) 14%, var(--ci-surface));
+    stroke: color-mix(in srgb, var(--ci-ink-2) 40%, var(--ci-surface));
+  }
+
+  .ci-hive-node[data-lit='true'][data-reach='carried'] .ci-hive-icon {
+    opacity: 0.8;
+  }
+
+  /* A changed project as it is first lit: a ring leaves it twice. */
+  .ci-hive-ring {
+    fill: none;
+    stroke: var(--ci-series-1);
+    stroke-width: 2;
+    opacity: 0;
+    pointer-events: none;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: ci-hive-ring 1.2s ease-out 2;
+  }
+
+  /* The line from the project a change came through to one it reached, drawn as the sweep lights the reached one. */
+  .ci-hive-link {
+    stroke: var(--ci-series-1);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.6s ease-out;
+  }
+
+  .ci-hive-link[data-lit='true'] {
+    opacity: 0.55;
+  }
+
+  .ci-hive-link[data-lit='true'][data-faint='true'] {
+    opacity: 0.28;
+  }
+
+  /* The lines from a project a reader points at to what it depends on and what depends on it. */
+  .ci-hive-tie {
+    stroke: var(--ci-ink);
+    stroke-width: 1;
+    opacity: 0.45;
+    pointer-events: none;
+  }
+
+  /* The change sweeping the honeycomb: a thin line of light that crosses it once, along the way it grows. */
+  .ci-hive-beam {
+    position: absolute;
+    border-radius: 1px;
+    background: var(--ci-series-1);
+    box-shadow: 0 0 12px 2px color-mix(in srgb, var(--ci-series-1) 60%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    animation: ci-hive-sweep-x linear forwards;
+  }
+
+  .ci-hive-beam[data-axis='x'] {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 2px;
+  }
+
+  .ci-hive-beam[data-axis='y'] {
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 2px;
+    animation-name: ci-hive-sweep-y;
+  }
+
+  /* The legend's swatches, drawn as the discs are. */
+  .ci-hive-key {
+    width: 0.625rem;
+    height: 0.625rem;
+    border: 1px solid var(--ci-line);
+    border-radius: 9999px;
+    background: var(--ci-surface);
+  }
+
+  .ci-hive-key[data-reach='changed'] {
+    border-color: var(--ci-series-1);
+    background: var(--ci-series-1);
+  }
+
+  .ci-hive-key[data-reach='reached'] {
+    border-color: var(--ci-series-1);
+    background: color-mix(in srgb, var(--ci-series-1) 20%, var(--ci-surface));
+  }
+
+  .ci-hive-key[data-reach='carried'] {
+    border-color: color-mix(in srgb, var(--ci-ink-2) 40%, var(--ci-surface));
+    background: color-mix(in srgb, var(--ci-ink-2) 14%, var(--ci-surface));
+  }
+
+  /* A pane that takes the honeycomb's place fades in. */
+  .ci-hive-pane {
+    animation: ci-hive-pane 0.4s ease-out backwards;
+  }
+
+  /* The line under a step of the matrix's story: empty ahead of it, filling while it is held, full once it is told. */
+  .ci-step-fill {
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+
+  .ci-step-fill[data-state='done'] {
+    transform: scaleX(1);
+  }
+
+  .ci-step-fill[data-state='running'] {
+    animation: ci-step-fill linear forwards;
+  }
+
+  @keyframes ci-hive-in {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+  }
+
+  @keyframes ci-hive-ring {
+    from {
+      opacity: 0.7;
+      transform: scale(1);
+    }
+
+    to {
+      opacity: 0;
+      transform: scale(1.7);
+    }
+  }
+
+  @keyframes ci-hive-sweep-x {
+    0% {
+      opacity: 0;
+      transform: translateX(0);
+    }
+
+    8%,
+    92% {
+      opacity: 0.9;
+    }
+
+    100% {
+      opacity: 0;
+      transform: translateX(var(--ci-hive-span));
+    }
+  }
+
+  @keyframes ci-hive-sweep-y {
+    0% {
+      opacity: 0;
+      transform: translateY(0);
+    }
+
+    8%,
+    92% {
+      opacity: 0.9;
+    }
+
+    100% {
+      opacity: 0;
+      transform: translateY(var(--ci-hive-span));
+    }
+  }
+
+  @keyframes ci-hive-pane {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes ci-step-fill {
+    to {
+      transform: scaleX(1);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .ci-pulse {
+    .ci-pulse,
+    .ci-hive-node,
+    .ci-hive-ring,
+    .ci-hive-pane {
       animation: none;
+    }
+
+    .ci-hive-beam {
+      display: none;
+    }
+
+    .ci-hive-disc,
+    .ci-hive-icon,
+    .ci-hive-link {
+      transition: none;
     }
 
     .ci-ring,

@@ -15,6 +15,15 @@ const PATHS: Record<IconKind, string> = {
   config: 'M6 3h8l5 5v13H6z M14 3v5h5 M9 13h7 M9 17h5',
 }
 
+/**
+ * The strokes of an icon, for a drawing inside another SVG that colours them itself.
+ * @param kind - What the icon shows
+ * @returns The path data, on a 24-unit square
+ */
+export function iconPath(kind: IconKind): string {
+  return PATHS[kind]
+}
+
 /** Props for {@link NodeIcon}. */
 export interface NodeIconProps {
   /** What the icon shows */

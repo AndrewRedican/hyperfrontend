@@ -1,5 +1,5 @@
 import type { ChainStatus, Execution, ExecutionChain, ExecutionLane, ExecutionTask } from '../execution'
-import type { Environment, RunOutcome, RunRecord, TaskResult } from '../model'
+import type { Environment, ExplorerDocument, ExplorerLink, PlanReason, RunOutcome, RunRecord, TaskResult } from '../model'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { ENVIRONMENTS, branchOf, conclusionOf, spanOf } from '../execution'
 
@@ -246,5 +246,88 @@ export function fromRecord(record: RunRecord): Execution {
     ),
     readAt: record.recordedAt,
     updatedAt: record.recordedAt,
+  }
+}
+
+/**
+ * A link of a workspace graph: one project's production code importing another.
+ *
+ * @param source - The depending project
+ * @param target - The project depended on
+ * @param role - The role of the file that draws the edge
+ * @returns The link, with no file behind it
+ */
+export function importLink(source: string, target: string, role: ExplorerLink['role'] = 'production'): ExplorerLink {
+  return { source, target: `project:${target}`, kind: 'value', role, files: [] }
+}
+
+/**
+ * A workspace graph around the record's projects: `lib-a` at its core, `lib-b` and the end-to-end project `e2e-lib-a` on it, `lib-c`
+ * and `app` on `lib-b`, and the root project, which nothing leans on. `lib-c` also reaches `lib-a` through an entry.
+ *
+ * @returns The graph document
+ */
+export function sampleGraph(): ExplorerDocument {
+  const project = (name: string, root: string, type: 'lib' | 'app' = 'lib'): ExplorerDocument['projects'][number] => ({
+    name,
+    root,
+    type,
+    tags: [],
+    implicitDependencies: [],
+    files: 1,
+  })
+  return {
+    schema: 1,
+    sha: 'abcdef1234567890',
+    generatedAt: T0,
+    projects: [
+      project('app', 'apps/app', 'app'),
+      project('e2e-lib-a', 'apps/e2e/a', 'app'),
+      project('lib-a', 'libs/a'),
+      project('lib-b', 'libs/b'),
+      project('lib-c', 'libs/c'),
+      project('workspace', '.', 'app'),
+    ],
+    entries: [{ id: '@sample/a/sub', project: 'lib-a' }],
+    externals: [],
+    tools: [],
+    configs: [],
+    links: [
+      importLink('lib-b', 'lib-a'),
+      importLink('e2e-lib-a', 'lib-a'),
+      importLink('lib-c', 'lib-b'),
+      importLink('app', 'lib-b'),
+      { source: 'lib-c', target: 'entry:@sample/a/sub', kind: 'type', role: 'production', files: [] },
+      importLink('lib-a', 'app', 'spec'),
+      { source: 'lib-a', target: 'tool:tsc', kind: 'tool', role: 'build-config', files: [] },
+    ],
+  }
+}
+
+/**
+ * A reason of a plan.
+ *
+ * @param rule - The rule that fired
+ * @param file - The changed file it starts from, or null
+ * @returns The reason, its message naming the rule
+ */
+export function planReason(rule: string, file: string | null = null): PlanReason {
+  return { rule, file, path: [], message: `${rule}${file === null ? '' : ` of ${file}`}` }
+}
+
+/**
+ * An execution with other reasons for its tasks.
+ *
+ * @param execution - The run whose tasks get other reasons
+ * @param reasons - The reasons every task of a project carries, by project; a project left out keeps its own
+ * @returns The execution, its tasks carrying the reasons given
+ */
+export function withReasons(execution: Execution, reasons: Readonly<Record<string, PlanReason[]>>): Execution {
+  return {
+    ...execution,
+    chains: execution.chains.map((chain) => ({
+      ...chain,
+      tasks: chain.tasks.map((task) => ({ ...task, reasons: reasons[chain.project] ?? task.reasons })),
+    })),
   }
 }
