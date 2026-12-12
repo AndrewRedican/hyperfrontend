@@ -42,9 +42,9 @@ export interface EnvironmentRunOptions {
   readonly plan: Plan
   /** Which environment's chains run. */
   readonly environment: Environment
-  /** How many light tasks run at once. */
+  /** How many tasks run at once, light and heavy together. */
   readonly parallel: number
-  /** How many heavy tasks run at once. */
+  /** How many of the tasks running at once may be heavy. */
   readonly heavy: number
   /** Runs one task. */
   readonly run: (task: LocalTask) => Promise<RunOutcome>

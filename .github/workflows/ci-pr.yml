@@ -210,7 +210,7 @@ jobs:
     if: always()
     permissions:
       contents: read
-      actions: read # why: the run's jobs are listed to end the attempt
+      actions: read # why: the run's jobs are listed to end the attempt, and listed again with the results each leg uploaded as the publish gate reads them
       id-token: write # why: the phases and the end are written to the run-state service with a workload token, and each leg's reports again from its results file, for a leg that stopped before it wrote them
     steps:
       - name: Checkout
@@ -232,6 +232,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts close
+
+      - name: Publish gate
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        # why: on main a publish is decided from how each leg's job ended and the results it uploaded, read through the API; nothing publishes here, so this reads them the same way once the legs have ended, and a change to the gate or to what the host answers fails this run and never first at a release
+        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts gate --summary
 
       - name: Status
         if: always()

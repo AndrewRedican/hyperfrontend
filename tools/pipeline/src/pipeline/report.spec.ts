@@ -2,7 +2,17 @@ import type { Chain, Plan, PlanReason, PlanTask, RunResults, TaskResult } from '
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { taskCommand } from './commands'
 import { planReason } from './model'
-import { chainTable, describePlanReason, failureLines, planSummary, runSummary, taskResult, timelineLines, totalsLine } from './report'
+import {
+  chainTable,
+  describePlanReason,
+  failureLines,
+  planSummary,
+  publishLines,
+  runSummary,
+  taskResult,
+  timelineLines,
+  totalsLine,
+} from './report'
 
 /**
  * A task.
@@ -286,6 +296,75 @@ describe('runSummary', () => {
     const run = { ...RUN, tasks: RUN.tasks.map((task, index) => (index === 0 ? { ...task, excerpt: 'error TS2322' } : task)) }
     const lines = runSummary(run, PLAN)
     expect(lines.indexOf('### Failures') < lines.indexOf('```mermaid') && lines.includes('error TS2322')).toBe(true)
+  })
+})
+
+describe('publishLines', () => {
+  /**
+   * The publish of a package as a run's results hold it.
+   *
+   * @param project - The package's project
+   * @param outcome - How the publish ended
+   * @param detail - Why it did not run, when it did not
+   * @returns The result
+   */
+  function publish(project: string, outcome: TaskResult['outcome'], detail: string | null = null): TaskResult {
+    return { ...result(task(project, 'publish'), outcome, outcome === 'skipped' ? null : 1000), detail }
+  }
+
+  it('adds nothing for a leg that was to publish nothing', () => {
+    expect(publishLines(RUN.tasks)).toEqual([])
+  })
+
+  it('tables what became of each publish, naming what held or failed each that did not go out', () => {
+    const held = 'sibling-environment: lib-b (windows) did not succeed: lib-b:test failed'
+    const tasks = [
+      ...RUN.tasks,
+      publish('lib-a', 'success'),
+      publish('lib-b', 'skipped', held),
+      publish('lib-c', 'skipped', `prerequisite-failed: lib-b:publish (${held})`),
+      publish('lib-d', 'failure'),
+      publish('lib-e', 'cancelled', 'cancelled: the run was interrupted while waiting on windows'),
+    ]
+    expect(publishLines(tasks)).toEqual([
+      '### Publishes',
+      '',
+      '1 of 5 published.',
+      '',
+      '| package | publish | held or failed by |',
+      '| --- | --- | --- |',
+      '| lib-a | ✅ published |  |',
+      `| lib-b | ⏭️ held | ${held} |`,
+      `| lib-c | ⏭️ held | prerequisite-failed: lib-b:publish (${held}) |`,
+      '| lib-d | ❌ failed | lib-d:publish failure |',
+      '| lib-e | 🚫 cancelled | cancelled: the run was interrupted while waiting on windows |',
+      '',
+    ])
+  })
+
+  it('says a publish that succeeded in the words it is given, for a run that only rehearsed', () => {
+    expect(publishLines([publish('lib-a', 'success')], 'would publish').filter((line) => line.includes('publish'))).toEqual([
+      '1 of 1 would publish.',
+      '| package | publish | held or failed by |',
+      '| lib-a | ✅ would publish |  |',
+    ])
+  })
+})
+
+describe('runSummary of a leg that publishes', () => {
+  it('shows what became of each publish after the task table', () => {
+    const published = { ...result(task('lib-b', 'publish'), 'success', 2000) }
+    const lines = runSummary({ ...RUN, tasks: [...RUN.tasks, published] }, null)
+    expect(lines.slice(lines.indexOf('### Publishes'))).toEqual([
+      '### Publishes',
+      '',
+      '1 of 1 published.',
+      '',
+      '| package | publish | held or failed by |',
+      '| --- | --- | --- |',
+      '| lib-b | ✅ published |  |',
+      '',
+    ])
   })
 })
 

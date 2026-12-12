@@ -33,9 +33,9 @@ export function environmentOf(platform: string): Environment {
 
 /** How much of a runner a task occupies. */
 export const Weight = freeze({
-  /** One of the light slots: typecheck, lint, test, e2e, probes, publishes. */
+  /** Any task but a library build: typecheck, lint, test, e2e, probes, publishes. */
   Light: 'light',
-  /** One of the heavy slots: a library build, which is RAM-bound. */
+  /** A library build, which is RAM-bound, so only so many of the tasks running at once may be one. */
   Heavy: 'heavy',
 } as const)
 

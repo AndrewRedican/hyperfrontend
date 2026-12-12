@@ -25,6 +25,47 @@ function closingStores(): { stores: ForgeStores; closed: string[] } {
   return { stores: { ...stores, close: async () => void closed.push('stores') }, closed }
 }
 
+/** The instance lease in another process's hands, on stores that tell when a start was refused it. */
+interface HeldLease {
+  /** The stores, whose lease another process holds. */
+  readonly stores: ForgeStores
+  /** Lets the lease go, as the other process would. */
+  release(): Promise<void>
+  /** Settles once a start has been refused the lease and has begun its wait for the next try. */
+  readonly waiting: Promise<void>
+  /** How many times a start asked for the lease and was refused. */
+  refusals(): number
+}
+
+/**
+ * Builds memory stores whose instance lease another process holds, and watches the lease for a start that is refused it.
+ *
+ * @returns The stores, the release, the wait and the count.
+ */
+async function heldLease(): Promise<HeldLease> {
+  const stores = memoryStores(() => 0)
+  const other = storeLease(stores.keyValue, 'forge', { holder: 'other' })
+  await other.acquire('instance', 30000)
+  let refusals = 0
+  let begun: () => void = () => undefined
+  const waiting = new Promise<void>((resolve) => {
+    begun = resolve
+  })
+  const keyValue: ForgeStores['keyValue'] = {
+    ...stores.keyValue,
+    compareAndSet: async (tenant, key, expected, next, options) => {
+      const taken = await stores.keyValue.compareAndSet(tenant, key, expected, next, options)
+      if (!taken && key === 'lease/instance' && expected === null) {
+        refusals += 1
+        // why: a refused start goes on to its wait without a turn of the loop, since the stores answer from memory, so by the next turn it waits
+        setImmediate(begun)
+      }
+      return taken
+    },
+  }
+  return { stores: { ...stores, keyValue }, release: () => other.release('instance'), waiting, refusals: () => refusals }
+}
+
 /**
  * Tells whether a process has ended, by a signal that is delivered to none.
  *
@@ -159,20 +200,21 @@ describe('defineForge', () => {
   })
 
   it('waits for a lease another process lets go of', async () => {
-    const stores = memoryStores(() => 0)
-    const other = storeLease(stores.keyValue, 'forge', { holder: 'other' })
-    await other.acquire('instance', 30000)
-    const starting = startForge({ dataDir: temp.path, stores })
-    await other.release('instance')
+    const lease = await heldLease()
+    const starting = startForge({ dataDir: temp.path, stores: lease.stores })
+    // why: let go only once the start was refused, so the start is seen to wait and try again, however fast or slow it boots
+    await lease.waiting
+    await lease.release()
     const forge = await starting
-    expect(await forge.stop()).toBe(0)
+    expect({ exitCode: await forge.stop(), refusals: lease.refusals() }).toEqual({ exitCode: 0, refusals: 1 })
   })
 
   it('stops waiting for a lease when it is told to stop', async () => {
-    const stores = memoryStores(() => 0)
-    await storeLease(stores.keyValue, 'forge', { holder: 'other' }).acquire('instance', 30000)
-    const run = await refusedForge({ dataDir: temp.path, stores, stopAfterMs: 200 })
-    expect(run.output).toBe('stopping cause=signal signal=SIGTERM\n')
+    const lease = await heldLease()
+    // why: the stop is sent once the start waits, never after a fixed time, which a slow boot outlasts and then never waits at all
+    const run = await refusedForge({ dataDir: temp.path, stores: lease.stores, stopWhen: lease.waiting })
+    // why: two refusals are the one before the wait and the one the stop woke it for, so a start that never waited fails here and not in the coverage
+    expect({ output: run.output, refusals: lease.refusals() }).toEqual({ output: 'stopping cause=signal signal=SIGTERM\n', refusals: 2 })
   })
 
   it('releases its lease and its stores when its listener cannot start', async () => {

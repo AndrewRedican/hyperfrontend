@@ -36,6 +36,10 @@ describe('HOST_LAYOUT', () => {
     })
   })
 
+  it('names where the job of a leg leaves the results of its run for the other jobs', () => {
+    expect(HOST_LAYOUT.legResults('windows')).toEqual({ artifact: 'pipeline-results-windows', file: 'results-windows.json' })
+  })
+
   it('names the statistics service a main run uploads size reports to', () => {
     expect(HOST_LAYOUT.statistics).toEqual({ service: 'https://stats.hyperfrontend.dev', audience: 'hyperfrontend-statistics' })
   })

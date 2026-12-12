@@ -28,6 +28,14 @@ export interface StatisticsService {
   readonly audience: string
 }
 
+/** Where a leg's job leaves the results of its run. */
+export interface LegResultsFile {
+  /** The artifact the leg's job uploads. */
+  readonly artifact: string
+  /** The results file's path inside the artifact. */
+  readonly file: string
+}
+
 /** The run-state service a main run writes its state to, and how it names this repository and its host. */
 export interface RunStateService {
   /** The service's origin. */
@@ -78,6 +86,14 @@ export interface RepositoryHostLayout {
   readonly provenanceVariables: readonly string[]
   /** The pipeline that builds a project's binaries for a new tag of it, by project. */
   readonly nativeBuilds: Readonly<Record<string, string>>
+  /**
+   * Where a leg's job leaves the results of its run for the other jobs of the run: the artifact the pipeline definitions upload, and the
+   * file inside it.
+   *
+   * @param leg - Whose job left the results
+   * @returns The artifact's name and the file's path inside it
+   */
+  legResults(leg: string): LegResultsFile
   /** The label that asks a change request's runs to run every task, inheriting nothing. */
   readonly runAllLabel: string
   /** The label that allows a change request's binaries to grow past their budget. */
@@ -173,6 +189,8 @@ export const HOST_LAYOUT: RepositoryHostLayout = freeze({
   watchedJobs: freeze([]),
   provenanceVariables: freeze(['ACTIONS_ID_TOKEN_REQUEST_URL', 'ACTIONS_ID_TOKEN_REQUEST_TOKEN']),
   nativeBuilds: freeze({ 'lib-builder': 'ci-lib-builder-native' }),
+  // context: the `Upload results` step of both pipeline definitions names the artifact `pipeline-results-<leg>` and uploads the results file at its root
+  legResults: (leg: string) => freeze({ artifact: `pipeline-results-${leg}`, file: `results-${leg}.json` }),
   runAllLabel: 'pipeline-run-all',
   budgetApprovalLabel: 'binary-budget-approved',
 })

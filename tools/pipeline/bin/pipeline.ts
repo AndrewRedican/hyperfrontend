@@ -6,8 +6,10 @@
  * `run [--plan <file>] [--environment linux|windows|macos] [--parallel <n>] [--heavy <n>] [--local] [--no-inherit] [--results <file>] [--summary] [--checks] [--wait-for <job>[,<job>]]`,
  * `finalize [--environment linux|windows|macos] [--summary]`, `open [--main]`, `close [--main]`, `verdict --require <job>[,<job>]`,
  * `graph-state [--expect <digest>]`, `tag`, `release [--lookback <n>]`, `dispatch-native --tags <tag>[,<tag>]`, `budget`,
- * `affected --target <target> [--base <ref>] [--head <ref>] [--json|--explain|--projects]` or
- * `summary --results <file> [--plan <file>] [--summary]`.
+ * `affected --target <target> [--base <ref>] [--head <ref>] [--json|--explain|--projects]`,
+ * `summary --results <file> [--plan <file>] [--summary]`,
+ * `rehearse [--plan <file> | --from <dir> | --main --all] [--fail <leg>:<task>]... [--stop <leg>:<task>]... [--lose <leg>]...`,
+ * `compare --left <dir> --right <dir>` or `gate [--plan <file>] [--summary]`.
  *
  * @module bin/pipeline
  */
@@ -25,7 +27,6 @@ import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { parse, stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
-import { promiseAll } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { findUpwardWhere } from '@hyperfrontend/project-scope/core'
 import { baseRecords, buildState, changeSet, formatAffected, selectAffected } from '@hyperfrontend/workspace/graph'
 import { createTerminal, taskLogPath } from '@hyperfrontend/workspace/progress'
@@ -44,9 +45,9 @@ import { environmentOf, Outcome } from '../src/pipeline/model'
 import { createPlan } from '../src/pipeline/plan'
 import { resolvePlannedBase } from '../src/pipeline/planned-base'
 import { inheritFrom, previousSources, sourceAt } from '../src/pipeline/previous'
+import { behindGate, publishGate } from '../src/pipeline/publish-gate'
 import { npmProbe, registryDrift } from '../src/pipeline/registry'
 import { planSummary, runSummary } from '../src/pipeline/report'
-import { siblingGate } from '../src/pipeline/siblings'
 import { runIdentity, testedOrNull } from '../src/pipeline/tested'
 import { baseOfChange, earlierOf } from './earlier'
 import { jobCommands } from './jobs'
@@ -61,6 +62,7 @@ import {
   STOP_SIGNALS,
   USAGE,
 } from './pipeline-options'
+import { hostLegResults, replayCommands } from './replay'
 import { runStateCommands } from './run-state'
 import { measuredOf, sizeTasks } from './size-tasks'
 
@@ -107,6 +109,7 @@ function summarise(lines: readonly string[]): void {
 const readText = (path: string): string | null => (existsSync(resolvePath(path)) ? readFileSync(resolvePath(path), 'utf8') : null)
 const runState = runStateCommands({ root, host, say, notice, readText })
 const jobs = jobCommands({ root, host, say, readText })
+const replay = replayCommands({ root, host, say, summarise, planNow: () => plan(true) })
 
 /**
  * Writes a JSON file, creating its directory.
@@ -367,8 +370,8 @@ function checksOf(environment: Environment): ChainChecks | null {
  *
  * @param planned - The plan
  * @param environment - Which environment's chains run
- * @param parallel - The light budget
- * @param heavy - The heavy budget
+ * @param parallel - How many tasks run at once
+ * @param heavy - How many of them may be heavy
  * @param resultsPath - Where the results are written, before anything runs when tasks inherit and after every task that ends
  * @returns The results
  */
@@ -386,26 +389,20 @@ async function runEnvironment(
     controller.abort()
   }
   for (const signal of STOP_SIGNALS) process.once(signal, stop)
-  say(`${environment}: ${parallel} light and ${heavy} heavy slots`)
-  // why: a sibling the plan gives no chains has no job to wait for, so only the planned ones gate the publishes.
-  const gates = (values['wait-for'] ?? '')
-    .split(',')
-    .filter((name) => planned.environments.includes(name as Environment))
-    .map((name) =>
-      siblingGate({
-        name,
-        projects: planned.chains.filter((chain) => chain.environment === name).map((chain) => chain.project),
-        fetchJobs: host?.jobs ?? null,
-        askService: runState.siblingOutcome,
-        decides: HOST_LAYOUT.runState.gate,
-        report: say,
-        timeoutMs: SIBLING_TIMEOUT_MS,
-        intervalMs: SIBLING_INTERVAL_MS,
-        signal: controller.signal,
-      })
-    )
-  const gate = async (project: string): Promise<string | null> =>
-    (await promiseAll(gates.map((open) => open(project)))).find((closed) => closed !== null) ?? null
+  say(`${environment}: ${parallel} tasks at once, ${heavy} of them heavy`)
+  const gate = publishGate({
+    plan: planned,
+    legs: (values['wait-for'] ?? '').split(',').filter((name) => name !== ''),
+    fetchJobs: host?.jobs ?? null,
+    // why: the results a leg's own run wrote are what says how each of its chains ended; the host's list of jobs says only how the whole leg did
+    readResults: hostLegResults(),
+    askService: runState.siblingOutcome,
+    decides: HOST_LAYOUT.runState.gate,
+    report: say,
+    timeoutMs: SIBLING_TIMEOUT_MS,
+    intervalMs: SIBLING_INTERVAL_MS,
+    signal: controller.signal,
+  })
   const leg = runState.legOf(planned)
   const shared = { root: root as string, logDirectory: LOG_DIRECTORY, signal: controller.signal }
   const sizes = sizeTasks(planned, leg.projectRootOf, { host, say, readText, summarise })
@@ -414,19 +411,13 @@ async function runEnvironment(
     environment,
     parallel,
     heavy,
-    run: async (task) => {
-      if (task.target === 'publish') {
-        const closed = await gate(task.project)
-        // why: a gate the interruption closed leaves the publish cancelled like every other task that had not run, not skipped for a sibling's outcome
-        const outcome = controller.signal.aborted ? Outcome.Cancelled : Outcome.Skipped
-        if (closed !== null) return { outcome, exitCode: null, log: null, detail: closed }
-      }
+    run: behindGate(gate, controller.signal, async (task) => {
       const env = { CI: '1', ...deployCommitOf(task.target) }
       // why: the limit starts here, after the gate, so a publish's wait for the sibling environments is not counted
       const ended = await executeTask(task, { ...shared, env, withhold: leg.withheldOf(task), timeoutMs: timeLimitMs(task.target) })
       // why: read as the process exits and before the slot starts another task, so no later task of the slot changes the file first
       return sizes.settle(task, leg.measured(task, ended), ended.log === null ? '' : (readText(ended.log) ?? ''))
-    },
+    }),
     readLog: (path) => readFileSync(join(root as string, path), 'utf8'),
     checks: checksOf(environment),
     say,
@@ -588,6 +579,12 @@ if (command === 'plan') {
   const lines = runSummary(readJsonFile<RunResults>(values.results), readJsonFile<Plan>(values.plan ?? `${PIPELINE_DIRECTORY}/plan.json`))
   for (const line of lines) say(line)
   summarise(lines)
+} else if (command === 'rehearse') {
+  replay.rehearse(values).catch(fail)
+} else if (command === 'compare') {
+  replay.compare(values.left, values.right)
+} else if (command === 'gate') {
+  exitWith(replay.gate(values.plan ?? `${PIPELINE_DIRECTORY}/plan.json`))
 } else {
   throw createError(`unknown command ${command ?? ''}: ${USAGE}`)
 }
