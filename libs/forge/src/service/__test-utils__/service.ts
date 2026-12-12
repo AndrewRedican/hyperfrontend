@@ -11,7 +11,7 @@ import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { assign, entries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createPromise, promiseAll } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
-import { clearTimeout, setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
+import { setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
 import { runService } from '@hyperfrontend/server'
 import { defineForge } from '../define'
@@ -52,8 +52,8 @@ export interface SpecForgeSetup {
   readonly stores?: ForgeStores
   /** The hand clock; a new one at 2026-12-09 when omitted. */
   readonly clock?: HandClock
-  /** Sends the stand-in process its stop signal this long after the run began, for a start that waits; never when omitted. */
-  readonly stopAfterMs?: number
+  /** Sends the stand-in process its stop signal once this settles, for a start that waits; never when omitted. */
+  readonly stopWhen?: Promise<void>
 }
 
 /** An answer of the instance. */
@@ -197,10 +197,9 @@ function launch(setup: SpecForgeSetup): Launched {
  */
 export async function refusedForge(setup: SpecForgeSetup): Promise<SpecRun> {
   const run = launch(setup)
-  const stopping = setup.stopAfterMs === undefined ? undefined : setTimeout(() => run.emit('SIGTERM'), setup.stopAfterMs)
-  const exitCode = await run.exitCode
-  if (stopping !== undefined) clearTimeout(stopping)
-  return { exitCode, output: run.written.join('') }
+  // why: a stop sent after a fixed time races the start it means to interrupt, and on a loaded machine arrives before the start has reached its wait
+  void setup.stopWhen?.then(() => run.emit('SIGTERM'))
+  return { exitCode: await run.exitCode, output: run.written.join('') }
 }
 
 /**
