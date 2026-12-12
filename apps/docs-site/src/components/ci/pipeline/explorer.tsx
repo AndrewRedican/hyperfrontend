@@ -16,7 +16,7 @@ import { parseInt } from '@hyperfrontend/immutable-api-utils/built-in-copy/numbe
 import { clearInterval, setInterval } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { MatrixView } from './matrix-view'
 import { ProjectView } from './project-view'
-import { RefreshStatus } from './refresh-status'
+import { ReadFailure } from './read-failure'
 import { RunBrowser } from './run-browser'
 import { RunHeader } from './run-header'
 import { AttemptPending, PlanPending, SoughtRunState } from './run-states'
@@ -45,6 +45,9 @@ const VIEWS: readonly ViewEntry[] = [
   { key: 'matrix', label: 'Matrix', title: 'How the plan spread the work over the runners' },
 ]
 
+/** How often the relative times are brought up to date while nothing on the page moves, in milliseconds. */
+const IDLE_TICK_MS = 30_000
+
 /** The prefix of the run id in the page's fragment. */
 const HASH_PREFIX = '#run-'
 
@@ -72,8 +75,8 @@ function choiceFromHash(): Choice | null {
 /**
  * The pipeline explorer: the runs the run-state service lists in one browser, and the selected one, the newest by default, read
  * from the same service, followed while it runs, and drawn by project, as a timeline, or as the matrix that spread its work over
- * the runners. The service is the page's one source, so every state says what the page knows, what it could not read, and when it
- * last heard from the service and from the run. A run under way is estimated from the runs before it, anew at each read.
+ * the runners. The service is the page's one source, so every state says what the page knows and what it could not read, and a
+ * drawing the reads have stopped renewing says so. A run under way is estimated from the runs before it, anew at each read.
  * @returns The explorer
  */
 export function PipelineExplorer() {
@@ -118,12 +121,6 @@ export function PipelineExplorer() {
   )
   const followed = useExecution(summary?.id ?? null, attempt?.attempt ?? null, visible, onRead)
 
-  useEffect(() => {
-    if (!visible) return
-    const timer = setInterval(() => setNow(dateNow()), 1000)
-    return () => clearInterval(timer)
-  }, [visible])
-
   const shownAttempt = attempt?.attempt ?? null
   useEffect(() => {
     setSelectedTask(null)
@@ -136,6 +133,15 @@ export function PipelineExplorer() {
   const execution = followed.execution
   const running = execution !== null && execution.status !== 'completed'
   const { runs } = list
+  // why: the clock is read each second only while something on the page counts seconds: a run under way, or a read not yet answered
+  const lively =
+    running || list.readAt === null || (summary !== null && execution === null) || runs.some((run) => run.status !== 'completed')
+  useEffect(() => {
+    if (!visible) return
+    setNow(dateNow())
+    const timer = setInterval(() => setNow(dateNow()), lively ? 1000 : IDLE_TICK_MS)
+    return () => clearInterval(timer)
+  }, [visible, lively])
   // why: the pull request workflow cancels a run when a later push to the same pull request starts another, so the next run of the branch is the reason a cancelled one exists no further
   const successor = useMemo(() => {
     if (
@@ -168,7 +174,6 @@ export function PipelineExplorer() {
         readAt={list.readAt}
         failure={list.failure}
         askedAt={list.askedAt}
-        pace={list.pace}
         now={now}
         onRefresh={list.refresh}
       />
@@ -234,7 +239,7 @@ export function PipelineExplorer() {
                   still={still}
                 />
               ) : (
-                <MatrixView execution={execution} />
+                <MatrixView key={`${execution.run.id}/${execution.run.attempt}`} execution={execution} still={still} />
               )}
               {view === 'matrix' ? null : (
                 <TaskDetail
@@ -248,16 +253,7 @@ export function PipelineExplorer() {
               )}
             </>
           )}
-          <RefreshStatus
-            readAt={execution?.readAt ?? null}
-            listReadAt={list.readAt}
-            heardAt={execution?.updatedAt ?? null}
-            running={running}
-            pace={followed.pace}
-            failure={followed.failure}
-            now={now}
-            onRefresh={followed.refresh}
-          />
+          <ReadFailure readAt={execution?.readAt ?? null} failure={followed.failure} now={now} onRefresh={followed.refresh} />
         </>
       )}
     </div>

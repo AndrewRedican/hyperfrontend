@@ -23,6 +23,16 @@ npm run build
 npm run start
 ```
 
+A production server on `localhost` draws the pipeline, downloads and size pages without their
+figures, and the demos never connect: the services behind them answer only the origins the
+deployed site is served from. To review the site with all of it working, serve it through the
+preview, which relays those services on the site's own port:
+
+```bash
+npm run preview              # http://localhost:3200/
+npm run preview -- --demos   # also relays the deployed demos, on the ports the dev build embeds them from
+```
+
 ### Troubleshooting Local Development
 
 Run the commands from `apps/docs-site`, not the repo root — `npm run` resolves

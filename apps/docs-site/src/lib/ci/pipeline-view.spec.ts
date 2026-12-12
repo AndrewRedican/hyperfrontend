@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatAgo, formatCountdown, formatDuration, formatTick } from './pipeline-view'
+import { formatAgo, formatDuration, formatTick } from './pipeline-view'
 
 describe('formatDuration', () => {
   it.each([
@@ -32,14 +32,5 @@ describe('formatAgo', () => {
     [-120_000, 'in 2 min'],
   ])('words a difference of %d ms as %s', (delta, text) => {
     expect(formatAgo(1_000_000_000 - delta, 1_000_000_000)).toBe(text)
-  })
-})
-
-describe('formatCountdown', () => {
-  it.each([
-    [125_000, '2:05'],
-    [-5, '0:00'],
-  ])('counts %d ms down as %s', (delta, text) => {
-    expect(formatCountdown(1_000_000 + delta, 1_000_000)).toBe(text)
   })
 })

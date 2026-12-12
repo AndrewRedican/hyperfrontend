@@ -94,14 +94,15 @@ export function TaskDetail({ execution, selected, onSelect, estimate, history, n
       aria-label={`Task ${task.id}`}
       className="mt-3 rounded-lg border border-slate-200 bg-white p-3 text-sm dark:border-slate-700 dark:bg-slate-900"
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <StateMark state={task.state} of={task.id} size={16} />
+      {/* why: the name and the words after it are set in different fonts and sizes, so they share a baseline, and each mark stands a fixed step under it, centred on the capitals whatever the fonts */}
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <StateMark state={task.state} of={task.id} size={16} className="relative top-[3px]" />
         <span className="font-mono font-semibold text-slate-900 dark:text-white">{task.id}</span>
-        <span className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400">
-          <TargetIcon category={category} />
+        <span className="inline-flex items-baseline gap-1 text-xs text-slate-600 dark:text-slate-400">
+          <TargetIcon category={category} className="relative top-[3px] h-3.5 w-3.5" />
           {CATEGORY_LABEL[category]}
         </span>
-        <span className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400">
+        <span className="inline-flex items-baseline text-xs text-slate-600 dark:text-slate-400">
           <OsIcon environment={task.environment} className="h-3 w-3" named />
         </span>
         <button

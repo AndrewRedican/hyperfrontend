@@ -90,20 +90,6 @@ export function formatAgo(epochMs: number, now: number): string {
 }
 
 /**
- * A countdown to a time.
- *
- * @param epochMs - The time
- * @param now - The current time
- * @returns `m:ss`
- */
-export function formatCountdown(epochMs: number, now: number): string {
-  const seconds = trunc((epochMs - now) / 1000)
-  if (seconds <= 0) return '0:00'
-  const minutes = trunc(seconds / 60)
-  return `${minutes}:${`${seconds - minutes * 60}`.padStart(2, '0')}`
-}
-
-/**
  * A duration no finer than an estimate deserves.
  *
  * @param ms - Milliseconds
