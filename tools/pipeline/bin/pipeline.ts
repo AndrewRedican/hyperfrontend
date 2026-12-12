@@ -367,8 +367,8 @@ function checksOf(environment: Environment): ChainChecks | null {
  *
  * @param planned - The plan
  * @param environment - Which environment's chains run
- * @param parallel - The light budget
- * @param heavy - The heavy budget
+ * @param parallel - How many tasks run at once
+ * @param heavy - How many of them may be heavy
  * @param resultsPath - Where the results are written, before anything runs when tasks inherit and after every task that ends
  * @returns The results
  */
@@ -386,7 +386,7 @@ async function runEnvironment(
     controller.abort()
   }
   for (const signal of STOP_SIGNALS) process.once(signal, stop)
-  say(`${environment}: ${parallel} light and ${heavy} heavy slots`)
+  say(`${environment}: ${parallel} tasks at once, ${heavy} of them heavy`)
   const artifactFile = githubArtifactFile(process.env, fetch)
   const gate = publishGate({
     plan: planned,

@@ -1,8 +1,11 @@
 /**
- * The scheduler: runs a task the moment every task it needs has succeeded and a slot of its
- * weight is free, serves the ready tasks by their chain's rank, skips the dependents of a
+ * The scheduler: runs a task the moment every task it needs has succeeded and a slot is free,
+ * serves the ready tasks by their chain's rank, the heavy ones first, skips the dependents of a
  * failure naming what started it, keeps everything independent running, and records when each
- * task started and ended.
+ * task started and ended. The slots are one budget: so many tasks at once, whatever their
+ * weight, and so many heavy ones among them. A heavy task takes a slot a light one would
+ * otherwise use, so the tasks running at once never outnumber the processors the budget stands
+ * for, and a task that measures time is not run beside more work than the machine can carry.
  *
  * @module pipeline/schedule
  */
@@ -56,9 +59,9 @@ export interface ScheduleResult {
 export interface ScheduleOptions<Task extends ScheduleTask> {
   /** The tasks of one environment. */
   readonly tasks: readonly Task[]
-  /** How many light tasks run at once. */
+  /** How many tasks run at once, light and heavy together. */
   readonly parallel: number
-  /** How many heavy tasks run at once. */
+  /** How many of the tasks running at once may be heavy. */
   readonly heavy: number
   /** Runs one task; a throw or a rejection ends the task as a failure naming the error. */
   readonly run: (task: Task) => Promise<RunOutcome>
@@ -80,7 +83,7 @@ export interface ScheduleOptions<Task extends ScheduleTask> {
  * @throws {Error} Naming the first unknown need, the cycle, or the empty budget
  */
 export function validateSchedule<Task extends ScheduleTask>(options: ScheduleOptions<Task>): void {
-  if (options.parallel < 1 || options.heavy < 1) throw createError('the schedule needs at least one light and one heavy slot')
+  if (options.parallel < 1 || options.heavy < 1) throw createError('the schedule needs room for at least one task, and for one heavy task')
   const ids = createSet(options.tasks.map((task) => task.id))
   for (const task of options.tasks) {
     for (const need of task.needs) if (!ids.has(need)) throw createError(`${task.id} needs ${need}, which is not in the schedule`)
@@ -146,6 +149,17 @@ async function attempt<Task>(run: (task: Task) => Promise<RunOutcome>, task: Tas
 }
 
 /**
+ * Orders two ready tasks by weight alone.
+ *
+ * @param left - One task
+ * @param right - Another
+ * @returns Negative when only the first is heavy, positive when only the second is, zero when they weigh the same
+ */
+function heavyFirst(left: ScheduleTask, right: ScheduleTask): number {
+  return Number(right.weight === Weights.Heavy) - Number(left.weight === Weights.Heavy)
+}
+
+/**
  * Runs a schedule to completion, giving every task a result whatever order the tasks are listed
  * in; a runner that throws or rejects fails its task, not the schedule.
  *
@@ -159,7 +173,6 @@ export async function runSchedule<Task extends ScheduleTask>(options: ScheduleOp
   const pending = createMap(options.tasks.map((task) => [task.id, task] as const))
   const running = createMap<string, Promise<void>>()
   const slots = { [Weights.Light]: 0, [Weights.Heavy]: 0 }
-  const limits = { [Weights.Light]: options.parallel, [Weights.Heavy]: options.heavy }
   const causes = createMap<string, Cause>()
   const finish = (task: Task, result: ScheduleResult, root?: Cause): void => {
     results.set(task.id, result)
@@ -213,8 +226,12 @@ export async function runSchedule<Task extends ScheduleTask>(options: ScheduleOp
     }
     const ready = [...pending.values()]
       .filter((task) => task.needs.every((need) => results.get(need)?.outcome === Outcome.Success))
-      .sort((left, right) => left.order - right.order || compareText(left.id, right.id))
-    for (const task of ready) if (slots[task.weight] < limits[task.weight]) start(task)
+      .sort((left, right) => heavyFirst(left, right) || left.order - right.order || compareText(left.id, right.id))
+    for (const task of ready) {
+      // why: the heavy tasks are the longest, and what follows them waits for them, so they get a free slot before any light task does
+      const room = slots[Weights.Light] + slots[Weights.Heavy] < options.parallel
+      if (room && (task.weight === Weights.Light || slots[Weights.Heavy] < options.heavy)) start(task)
+    }
     if (running.size === 0) break
     await promiseRace([...running.values()])
   }

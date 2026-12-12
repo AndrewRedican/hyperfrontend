@@ -34,9 +34,9 @@ export type LocalTask = PlanTask & ScheduleTask
 export interface LocalRunOptions<Task extends LocalTask> {
   /** The tasks of this environment. */
   readonly tasks: readonly Task[]
-  /** How many light tasks run at once. */
+  /** How many tasks run at once, light and heavy together. */
   readonly parallel: number
-  /** How many heavy tasks run at once. */
+  /** How many of the tasks running at once may be heavy. */
   readonly heavy: number
   /** Runs one task. */
   readonly run: (task: Task) => Promise<RunOutcome>

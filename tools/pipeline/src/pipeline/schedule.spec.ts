@@ -2,6 +2,7 @@ import type { RunOutcome } from './execute'
 import type { ScheduleResult, ScheduleTask } from './schedule'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
+import { max } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { createDeferred, describe, expect, it, sleep } from '@hyperfrontend/testing'
 import { runSchedule, validateSchedule } from './schedule'
 
@@ -57,7 +58,9 @@ describe('validateSchedule', () => {
   })
 
   it('refuses an empty budget', () => {
-    expect(() => validateSchedule({ tasks: [], parallel: 0, heavy: 1, run: immediate })).toThrow('at least one light and one heavy slot')
+    expect(() => validateSchedule({ tasks: [], parallel: 0, heavy: 1, run: immediate })).toThrow(
+      'the schedule needs room for at least one task, and for one heavy task'
+    )
   })
 
   it('accepts a diamond', () => {
@@ -199,29 +202,67 @@ describe('runSchedule', () => {
     expect([order[0], order[3], order.slice(1, 3).sort()]).toEqual(['a', 'd', ['b', 'c']])
   })
 
-  it('keeps the light and heavy budgets', async () => {
+  /**
+   * Runs a schedule whose tasks each take a moment, and records how many ran at once.
+   *
+   * @param tasks - What the schedule holds
+   * @param parallel - How many tasks run at once
+   * @param heavy - How many of them may be heavy
+   * @returns The most tasks that ran at once, in all and of each weight, the order they started in and how many ended
+   */
+  async function peaksOf(tasks: readonly TestTask[], parallel: number, heavy: number): Promise<object> {
     const running = { light: 0, heavy: 0 }
-    const peaks = { light: 0, heavy: 0 }
+    const peaks = { all: 0, light: 0, heavy: 0 }
+    const started: string[] = []
     const results = await runSchedule({
-      tasks: [
-        task('l1'),
-        task('l2'),
-        task('l3'),
-        task('h1', [], { weight: 'heavy' }),
-        task('h2', [], { weight: 'heavy' }),
-        task('h3', [], { weight: 'heavy' }),
-      ],
-      parallel: 2,
-      heavy: 1,
+      tasks,
+      parallel,
+      heavy,
       run: async (item) => {
+        started.push(item.id)
         running[item.weight] += 1
-        peaks[item.weight] = running[item.weight] > peaks[item.weight] ? running[item.weight] : peaks[item.weight]
+        peaks[item.weight] = max(peaks[item.weight], running[item.weight])
+        peaks.all = max(peaks.all, running.light + running.heavy)
         await sleep(1)
         running[item.weight] -= 1
         return immediate(item)
       },
     })
-    expect({ peaks, ran: results.size }).toEqual({ peaks: { light: 2, heavy: 1 }, ran: 6 })
+    return { peaks, started, ran: results.size }
+  }
+
+  it('runs no more tasks at once than the budget, the heavy ones counted with the light', async () => {
+    const tasks = [
+      task('l1'),
+      task('l2'),
+      task('l3'),
+      task('l4'),
+      task('h1', [], { weight: 'heavy' }),
+      task('h2', [], { weight: 'heavy' }),
+      task('h3', [], { weight: 'heavy' }),
+    ]
+    expect(await peaksOf(tasks, 4, 2)).toMatchObject({ peaks: { all: 4, heavy: 2 }, ran: 7 })
+  })
+
+  it('gives a free slot to a heavy task before a light one, whatever their rank', async () => {
+    const tasks = [
+      task('l1'),
+      task('l2'),
+      task('l3'),
+      task('h1', [], { weight: 'heavy', order: 9 }),
+      task('h2', [], { weight: 'heavy', order: 8 }),
+    ]
+    expect(await peaksOf(tasks, 2, 1)).toMatchObject({ started: ['h2', 'l1', 'h1', 'l2', 'l3'] })
+  })
+
+  it('fills every slot with light tasks while no heavy task is ready', async () => {
+    const tasks = [task('l1'), task('l2'), task('l3'), task('h1', ['l1', 'l2', 'l3'], { weight: 'heavy' })]
+    expect(await peaksOf(tasks, 3, 1)).toMatchObject({ peaks: { all: 3, light: 3, heavy: 1 }, ran: 4 })
+  })
+
+  it('runs one task at a time on a budget of one, heavy or light', async () => {
+    const tasks = [task('l1'), task('l2'), task('h1', [], { weight: 'heavy' }), task('h2', [], { weight: 'heavy' })]
+    expect(await peaksOf(tasks, 1, 1)).toMatchObject({ peaks: { all: 1 }, started: ['h1', 'h2', 'l1', 'l2'] })
   })
 
   it('serves the ready tasks by rank', async () => {

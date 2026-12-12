@@ -78,9 +78,9 @@ const fixture = useTempDir({
 })
 
 describe('pipeline run', () => {
-  it('says its light and heavy slots before anything starts', () => {
+  it('says how many tasks it runs at once, and how many of them heavy, before anything starts', () => {
     const run = runPipeline(fixture.path, ['run', '--environment', 'linux', '--parallel', '3', '--heavy', '1'])
-    expect(run.stdout.split(/\r?\n/).slice(0, 2)).toEqual(['linux: 3 light and 1 heavy slots', '▶ lib-a:lint'])
+    expect(run.stdout.split(/\r?\n/).slice(0, 2)).toEqual(['linux: 3 tasks at once, 1 of them heavy', '▶ lib-a:lint'])
   })
 })
 
