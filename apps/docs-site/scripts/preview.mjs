@@ -41,23 +41,50 @@ const DEMOS = [
 const KEPT_HEADERS = ['content-type', 'cache-control', 'etag', 'last-modified']
 
 /**
+ * Writes the address a request's path names at an origin, each part of the path encoded again.
+ *
+ * Nothing the request brought reaches the address as it came: a segment or a query value is decoded and encoded on its way in, so
+ * none can carry a `/`, an `@` or a `:` that would be read as part of the host. What lands anywhere but the origin is refused all the same.
+ *
+ * @param {string} origin - The origin relayed, without a trailing slash.
+ * @param {string} requestPath - The path and query asked for.
+ * @returns {string | null} The address, or null for a path that is malformed or does not start at the origin's root.
+ */
+function addressAt(origin, requestPath) {
+  const cut = requestPath.indexOf('?')
+  try {
+    const segments = (cut === -1 ? requestPath : requestPath.slice(0, cut))
+      .split('/')
+      .map((segment) => encodeURIComponent(decodeURIComponent(segment)))
+    // note: A path starts with `/`, so what precedes the first one is empty; an empty segment further in is how a path names a host.
+    if (segments[0] !== '' || segments.slice(1, -1).includes('')) return null
+    const pairs = [...new URLSearchParams(cut === -1 ? '' : requestPath.slice(cut + 1))].map(
+      ([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`
+    )
+    const address = `${origin}${segments.join('/')}${pairs.length === 0 ? '' : `?${pairs.join('&')}`}`
+    return new URL(address).origin === origin ? address : null
+  } catch {
+    // note: A percent sign that encodes nothing.
+    return null
+  }
+}
+
+/**
  * Answers a request with what an origin answers for a path, and nothing the request brought but its validator.
  *
  * @param {string} origin - The origin relayed, without a trailing slash.
- * @param {string} path - The path and query asked for.
+ * @param {string} requestPath - The path and query asked for.
  * @param {import('node:http').IncomingMessage} asked - The request.
  * @param {import('node:http').ServerResponse} answer - The response to write.
  * @returns {Promise<void>} Once the answer is written.
  */
-async function relay(origin, path, asked, answer) {
+async function relay(origin, requestPath, asked, answer) {
   if (asked.method !== 'GET' && asked.method !== 'HEAD') {
     answer.writeHead(405, { allow: 'GET, HEAD' }).end()
     return
   }
-  // why: joined as text, `@elsewhere.example/` would read as another host behind the origin's name; resolved as a reference it cannot,
-  // and one that names a host of its own (`//elsewhere.example/`) is told apart by where it lands
-  const target = new URL(path, origin)
-  if (target.origin !== origin) {
+  const target = addressAt(origin, requestPath)
+  if (target === null) {
     answer.writeHead(400).end()
     return
   }
