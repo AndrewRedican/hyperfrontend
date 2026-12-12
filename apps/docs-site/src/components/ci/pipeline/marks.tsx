@@ -132,6 +132,8 @@ export interface ChainMarkProps {
   of: string
   /** The side, in pixels */
   size?: number
+  /** Extra classes */
+  className?: string
 }
 
 /**
@@ -140,10 +142,11 @@ export interface ChainMarkProps {
  * @param props.status
  * @param props.of
  * @param props.size
+ * @param props.className
  * @returns The mark
  */
-export function ChainMark({ status, of, size = 14 }: ChainMarkProps) {
-  return <StateMark state={stateOfChain(status)} of={`${of}: ${CHAIN_STATUS_LABEL[status]}`} size={size} />
+export function ChainMark({ status, of, size = 14, className }: ChainMarkProps) {
+  return <StateMark state={stateOfChain(status)} of={`${of}: ${CHAIN_STATUS_LABEL[status]}`} size={size} className={className} />
 }
 
 /** The strokes of each platform icon, on a 24-unit square. */
@@ -176,7 +179,8 @@ export interface OsIconProps {
 }
 
 /**
- * A platform as a small icon, named for a screen reader and a tooltip.
+ * A platform as a small icon, named for a screen reader and a tooltip. Shown with its name, it stands on the name's baseline, so it
+ * lines up with the text beside it whatever the fonts.
  * @param props - See {@link OsIconProps}.
  * @param props.environment
  * @param props.className
@@ -186,8 +190,8 @@ export interface OsIconProps {
 export function OsIcon({ environment, className = 'h-3.5 w-3.5', named = false }: OsIconProps) {
   const label = ENVIRONMENT_LABEL[environment]
   return (
-    <span className="inline-flex items-center gap-1" title={label}>
-      <svg viewBox="0 0 24 24" className={`inline-block shrink-0 ${className}`} role="img" aria-label={label}>
+    <span className="inline-flex items-baseline gap-1" title={label}>
+      <svg viewBox="0 0 24 24" className={`inline-block shrink-0 self-center ${className}`} role="img" aria-label={label}>
         <title>{label}</title>
         <path d={OS_PATH[environment]} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
       </svg>

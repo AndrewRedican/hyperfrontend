@@ -137,17 +137,18 @@ function ProjectRow({ group, named, open, onToggle, selected, onSelect, estimate
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1.5 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800/60"
+        className="flex w-full flex-wrap items-baseline gap-x-3 gap-y-1 px-2 py-1.5 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800/60"
       >
+        {/* why: the name is set in another font than the counts after it, so the row shares one baseline, and each mark stands a fixed step under it, centred on the capitals whatever the fonts */}
         <span aria-hidden="true" className="w-3 text-xs text-slate-400">
           {open ? '▾' : '▸'}
         </span>
-        <ChainMark status={group.status} of={group.project} size={14} />
-        <span className="inline-flex min-w-0 items-center gap-1.5 font-mono text-slate-900 dark:text-white" title={group.project}>
-          <InlineIcon kind={group.presentation.icon} className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+        <ChainMark status={group.status} of={group.project} size={14} className="relative top-[2px]" />
+        <span className="inline-flex min-w-0 items-baseline gap-1.5 font-mono text-slate-900 dark:text-white" title={group.project}>
+          <InlineIcon kind={group.presentation.icon} className="relative top-[2px] h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
           <span className="truncate">{group.presentation.label}</span>
         </span>
-        <span className="inline-flex gap-1 text-slate-500 dark:text-slate-400">
+        <span className="relative top-px inline-flex gap-1 text-slate-500 dark:text-slate-400">
           {group.lanes.map((lane) => (
             <span
               key={lane.environment}
