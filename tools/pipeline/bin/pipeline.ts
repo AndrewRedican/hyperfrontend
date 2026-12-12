@@ -6,8 +6,10 @@
  * `run [--plan <file>] [--environment linux|windows|macos] [--parallel <n>] [--heavy <n>] [--local] [--no-inherit] [--results <file>] [--summary] [--checks] [--wait-for <job>[,<job>]]`,
  * `finalize [--environment linux|windows|macos] [--summary]`, `open [--main]`, `close [--main]`, `verdict --require <job>[,<job>]`,
  * `graph-state [--expect <digest>]`, `tag`, `release [--lookback <n>]`, `dispatch-native --tags <tag>[,<tag>]`, `budget`,
- * `affected --target <target> [--base <ref>] [--head <ref>] [--json|--explain|--projects]` or
- * `summary --results <file> [--plan <file>] [--summary]`.
+ * `affected --target <target> [--base <ref>] [--head <ref>] [--json|--explain|--projects]`,
+ * `summary --results <file> [--plan <file>] [--summary]`,
+ * `rehearse [--plan <file> | --from <dir> | --main --all] [--fail <leg>:<task>]... [--stop <leg>:<task>]... [--lose <leg>]...` or
+ * `compare --left <dir> --right <dir>`.
  *
  * @module bin/pipeline
  */
@@ -29,7 +31,6 @@ import { findUpwardWhere } from '@hyperfrontend/project-scope/core'
 import { baseRecords, buildState, changeSet, formatAffected, selectAffected } from '@hyperfrontend/workspace/graph'
 import { createTerminal, taskLogPath } from '@hyperfrontend/workspace/progress'
 import { githubActions } from '../src/host/github/actions'
-import { githubArtifactFile } from '../src/host/github/artifacts'
 import { githubCheckRuns } from '../src/host/github/check-runs'
 import { HOST_LAYOUT } from '../src/host/layout'
 import { chainChecks } from '../src/pipeline/checks'
@@ -61,6 +62,7 @@ import {
   STOP_SIGNALS,
   USAGE,
 } from './pipeline-options'
+import { hostLegResults, replayCommands } from './replay'
 import { runStateCommands } from './run-state'
 import { measuredOf, sizeTasks } from './size-tasks'
 
@@ -107,6 +109,7 @@ function summarise(lines: readonly string[]): void {
 const readText = (path: string): string | null => (existsSync(resolvePath(path)) ? readFileSync(resolvePath(path), 'utf8') : null)
 const runState = runStateCommands({ root, host, say, notice, readText })
 const jobs = jobCommands({ root, host, say, readText })
+const replay = replayCommands({ root, say, planNow: () => plan(true) })
 
 /**
  * Writes a JSON file, creating its directory.
@@ -387,19 +390,12 @@ async function runEnvironment(
   }
   for (const signal of STOP_SIGNALS) process.once(signal, stop)
   say(`${environment}: ${parallel} tasks at once, ${heavy} of them heavy`)
-  const artifactFile = githubArtifactFile(process.env, fetch)
   const gate = publishGate({
     plan: planned,
     legs: (values['wait-for'] ?? '').split(',').filter((name) => name !== ''),
     fetchJobs: host?.jobs ?? null,
     // why: the results a leg's own run wrote are what says how each of its chains ended; the host's list of jobs says only how the whole leg did
-    readResults:
-      artifactFile === null
-        ? null
-        : async (name) => {
-            const { artifact, file } = HOST_LAYOUT.legResults(name)
-            return parse(await artifactFile(artifact, file)) as RunResults
-          },
+    readResults: hostLegResults(),
     askService: runState.siblingOutcome,
     decides: HOST_LAYOUT.runState.gate,
     report: say,
@@ -583,6 +579,10 @@ if (command === 'plan') {
   const lines = runSummary(readJsonFile<RunResults>(values.results), readJsonFile<Plan>(values.plan ?? `${PIPELINE_DIRECTORY}/plan.json`))
   for (const line of lines) say(line)
   summarise(lines)
+} else if (command === 'rehearse') {
+  replay.rehearse(values).catch(fail)
+} else if (command === 'compare') {
+  replay.compare(values.left, values.right)
 } else {
   throw createError(`unknown command ${command ?? ''}: ${USAGE}`)
 }
