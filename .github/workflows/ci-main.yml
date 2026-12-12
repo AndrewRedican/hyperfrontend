@@ -74,12 +74,12 @@ jobs:
     runs-on: ${{ matrix.runner }}
     needs: [plan]
     if: needs.plan.outputs.has-work == 'true'
-    # why: a Linux publish waits for its project's chain on Windows and macOS, up to those jobs' whole limit, so the Linux one gets room to publish after them
+    # why: the Linux publishes wait for the Windows and macOS jobs to end, up to those jobs' whole limit, so the Linux one gets room to publish after them
     timeout-minutes: ${{ matrix.os == 'linux' && 190 || 150 }}
     permissions:
       contents: read
       checks: write # why: one check run per chain, best-effort
-      actions: read # why: the Linux environment reads the Windows and macOS jobs' conclusions before it publishes
+      actions: read # why: the Linux environment reads how the Windows and macOS jobs ended, and the results they uploaded, before it publishes
       id-token: write # why: npm provenance for the publishes
     strategy:
       fail-fast: false
@@ -125,9 +125,9 @@ jobs:
 
       - name: Run
         env:
-          GITHUB_TOKEN: ${{ github.token }} # why: the wait for the Windows and macOS jobs and the chain check runs go through the API; GitHub sets no token in the environment by itself
+          GITHUB_TOKEN: ${{ github.token }} # why: the wait for the Windows and macOS jobs, the read of the results they uploaded and the chain check runs go through the API; GitHub sets no token in the environment by itself
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }} # why: the deploy tasks inside the Linux run send the commit to the demo's Railway service with a project token of the production environment
-        # why: each publish inside the Linux run waits for its own project's chain on Windows and macOS, and for nothing else of those environments; the publish executor still skips versions already on npm
+        # why: each publish inside the Linux run is held to its own project's chain on Windows and macOS and to nothing else of those environments: once their jobs end, a job that did not succeed is judged chain by chain from the results it uploaded, so one chain failing there holds back its own package and the packages that depend on it, and no other; the publish executor still skips versions already on npm
         # why: exec makes node the step's own process, so a cancel or the time limit signals the run itself, which stops its tasks and settles its check runs before the settle step reads them
         run: exec node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts run --environment ${{ matrix.os }} --summary --checks --wait-for "windows,macos"
 
@@ -176,7 +176,7 @@ jobs:
     if: always()
     permissions:
       contents: read
-      actions: read # why: the run's jobs are listed to end the attempt
+      actions: read # why: the run's jobs are listed to end the attempt, and listed again with the results each leg uploaded as the publish gate reads them
       id-token: write # why: the attempt is ended in the run-state service with a workload token
     steps:
       - name: Checkout
@@ -198,6 +198,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts close --main
+
+      - name: Publish gate
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        # why: a publish is decided from how each leg's job ended and the results it uploaded, read through the API; this reads them the same way once the legs have ended, in the pull request's run too, where nothing publishes, so a change to the gate or to what the host answers fails a run before the merge and never first at a release
+        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts gate --summary
 
       - name: Status
         if: always()
