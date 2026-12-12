@@ -7,7 +7,7 @@
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 
 /** The Node.js range a package declares when it declares none of its own. */
-export const DEFAULT_NODE_ENGINE = '>=18.0.0'
+export const DEFAULT_NODE_ENGINE = '>=22.24.0'
 
 /** The npm range a package declares when it declares none of its own. */
 export const DEFAULT_NPM_ENGINE = '>=8.0.0'

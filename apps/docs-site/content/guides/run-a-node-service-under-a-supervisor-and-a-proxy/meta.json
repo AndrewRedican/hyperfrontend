@@ -32,7 +32,7 @@
       "A service on @hyperfrontend/server that runs through runService, such as the one in the package's Quick Start",
       "A supervisor that starts and stops the process: a container platform, systemd or a process manager",
       "A proxy or load balancer in front of the service that terminates TLS",
-      "Node.js 18 or later on the machine that runs it"
+      "Node.js 22.24 or later on the machine that runs it"
     ]
   },
   "related": {

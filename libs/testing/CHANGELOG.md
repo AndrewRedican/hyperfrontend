@@ -2,15 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.6.0](https://github.com/AndrewRedican/hyperfrontend/compare/ec05257ef2e7854b22a608317abbeb8fd196f960...30b3dba3d386362214a4188edb22f26117eee7e2) - 2026-12-11
+## [0.6.0](https://github.com/AndrewRedican/hyperfrontend/compare/ec05257ef2e7854b22a608317abbeb8fd196f960...8d749ae67ef0b05bc4c95fc6936207f993cf0c18) - 2026-12-12
+
+### Breaking Changes
+
+- **BREAKING** require node 22.24 or later
+- **BREAKING** **lib-builder:** require node 22.24 or later
 
 ### Features
 
+- name how a spec file's process ended in its failure
+- **BREAKING** require node 22.24 or later
 - end a spec file that outlives its fileTimeout and say what held it
 
 ### Bug Fixes
 
 - wait while another process still holds a temporary directory before removing it
+
+### Dependency Updates
+
+- **BREAKING** **lib-builder:** require node 22.24 or later
 
 ## [0.5.3](https://github.com/AndrewRedican/hyperfrontend/compare/b5eefe8d581c111792730f9d42dcbce5ce8c24e7...53c5568a9af0f5ee16b6188d3373feb7375ed249) - 2026-11-12
 

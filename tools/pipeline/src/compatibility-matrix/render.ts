@@ -174,7 +174,11 @@ function renderEngineSection(libraries: MatrixLibrary[]): string {
     library.npmEngine === null ? EMPTY_CELL : code(library.npmEngine),
   ])
 
-  return ['## Engine Requirements', renderTable(['Library', 'Node.js', 'npm'], rows)].join('\n\n')
+  return [
+    '## Engine Requirements',
+    renderTable(['Library', 'Node.js', 'npm'], rows),
+    'A library that runs on Node.js declares its floor by the [Node.js support policy](NODE_SUPPORT.md); one that imports nothing of Node.js keeps the floor it was first published with.',
+  ].join('\n\n')
 }
 
 /**

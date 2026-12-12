@@ -23,6 +23,8 @@ export interface ChainGraphProps {
   estimate: RunEstimate
   /** The time the outlines are drawn for */
   now: number
+  /** The targets a filter names among the tasks, which then stand out from the rest; empty when it names none */
+  named: ReadonlySet<string>
 }
 
 /** The distance between two columns. */
@@ -49,10 +51,12 @@ const FILLED: readonly ExecutionTask['state'][] = ['success', 'failure', 'ready'
  * @param external - The needs on other chains
  * @param estimate - What is estimated of it, or null
  * @param now - The current time
+ * @param named - Whether a filter names the task
  * @returns The text
  */
-function describe(task: ExecutionTask, external: readonly string[], estimate: TaskEstimate | null, now: number): string {
+function describe(task: ExecutionTask, external: readonly string[], estimate: TaskEstimate | null, now: number, named: boolean): string {
   const parts = [`${task.id}: ${taskLabel(task)}`]
+  if (named) parts.push('matches the filter')
   if (task.durationMs !== null) parts.push(formatDuration(task.durationMs))
   if (estimate?.phase === 'running' && estimate.end !== null)
     parts.push(estimate.end.mid > now ? `ETA about ${formatRough(estimate.end.mid - now)}, estimated` : 'past its usual duration')
@@ -66,16 +70,18 @@ function describe(task: ExecutionTask, external: readonly string[], estimate: Ta
  * A chain as a small graph: one node per task, left to right along its needs, each a ring
  * carrying its target's icon and its state, with a stub on the left for a need on another chain.
  * A task under way in a run being followed gains an outline that goes round from twelve o'clock
- * as its usual duration passes, closes when the run reports it succeeded, and then goes.
+ * as its usual duration passes, closes when the run reports it succeeded, and then goes. While a
+ * filter names some of the tasks, the others fade until they are selected, focused or under the pointer.
  * @param props - See {@link ChainGraphProps}.
  * @param props.graph
  * @param props.selected
  * @param props.onSelect
  * @param props.estimate
  * @param props.now
+ * @param props.named
  * @returns The drawing
  */
-export function ChainGraph({ graph, selected, onSelect, estimate, now }: ChainGraphProps) {
+export function ChainGraph({ graph, selected, onSelect, estimate, now, named }: ChainGraphProps) {
   const width = LEFT + max(1, graph.columns) * COLUMN_W
   const height = max(1, graph.rows) * ROW_H
   const centre = (column: number, row: number) => ({ cx: LEFT + column * COLUMN_W + RADIUS + 4, cy: row * ROW_H + ROW_H / 2 })
@@ -107,12 +113,20 @@ export function ChainGraph({ graph, selected, onSelect, estimate, now }: ChainGr
         const isSelected = selected?.id === task.id && selected.environment === task.environment
         const estimated = estimate.tasks.get(taskKey(task.environment, task.id)) ?? null
         const fraction = ringFraction(estimated, now)
+        const isNamed = named.has(task.target)
+        // why: the pulse of a waiting task animates the opacity a faded task holds still, so a faded task gives the pulse up
+        const emphasis =
+          named.size > 0 && !isNamed && !isSelected
+            ? 'opacity-30 hover:opacity-100 focus-visible:opacity-100'
+            : task.state === 'ready' && fraction === null
+              ? 'ci-pulse'
+              : ''
         return (
           <g
             key={task.id}
             role="listitem"
             tabIndex={0}
-            aria-label={describe(task, node.externalNeeds, estimated, now)}
+            aria-label={describe(task, node.externalNeeds, estimated, now, isNamed)}
             onClick={() => onSelect({ id: task.id, environment: task.environment })}
             onKeyDown={(event) => {
               if (event.key === 'Enter' || event.key === ' ') {
@@ -120,9 +134,9 @@ export function ChainGraph({ graph, selected, onSelect, estimate, now }: ChainGr
                 onSelect({ id: task.id, environment: task.environment })
               }
             }}
-            className={`cursor-pointer outline-none focus-visible:[&>circle:not(.ci-ring)]:stroke-[var(--ci-ink)] ${task.state === 'ready' && fraction === null ? 'ci-pulse' : ''}`}
+            className={`cursor-pointer outline-none focus-visible:[&>circle:not(.ci-ring)]:stroke-[var(--ci-ink)] ${emphasis}`}
           >
-            <title>{describe(task, node.externalNeeds, estimated, now)}</title>
+            <title>{describe(task, node.externalNeeds, estimated, now, isNamed)}</title>
             {node.externalNeeds.length === 0 ? null : (
               <line
                 x1={cx - RADIUS - 12}

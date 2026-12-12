@@ -22,6 +22,6 @@ const previous = await generators.previous()
 
 ## Notes
 
-- `subtle` resolves to `webcrypto.subtle`. Node.js 19+ is recommended; on 18.x `webcrypto` is still flagged experimental.
+- `subtle` resolves to `webcrypto.subtle`.
 - [`getRandomValues`](https://www.hyperfrontend.dev/docs/libraries/cryptography/node/#api-getRandomValues) delegates to [`randomBytes`](https://nodejs.org/api/crypto.html#cryptorandombytessize-callback) and throws when called with a zero byte length.
 - The package has zero runtime dependencies beyond `node:crypto` and a small set of internal utility libs.

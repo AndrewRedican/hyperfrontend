@@ -36,7 +36,7 @@
     },
     "nodeEngine": {
       "type": "string",
-      "description": "The Node.js range the package declares (e.g., '>=20.0.0'). Defaults to the package's own, else '>=18.0.0'."
+      "description": "The Node.js range the package declares (e.g., '>=24.24.0'). Defaults to the package's own, else '>=22.24.0'."
     },
     "buildExecutor": {
       "type": "string",

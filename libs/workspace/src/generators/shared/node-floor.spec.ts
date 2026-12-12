@@ -19,7 +19,7 @@ describe('nodeFloorOf', () => {
   })
 
   it('reads the default engines the generator writes', () => {
-    expect([nodeFloorOf(DEFAULT_NODE_ENGINE), nodeFloorOf(DEFAULT_NPM_ENGINE)]).toEqual(['18.0.0', '8.0.0'])
+    expect([nodeFloorOf(DEFAULT_NODE_ENGINE), nodeFloorOf(DEFAULT_NPM_ENGINE)]).toEqual(['22.24.0', '8.0.0'])
   })
 })
 

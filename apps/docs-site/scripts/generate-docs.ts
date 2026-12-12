@@ -353,6 +353,7 @@ function transformLinkUrl(url: string, sourceContext: 'root' | 'library', librar
     'ARCHITECTURE.md': '/architecture',
     'CONTRIBUTING.md': '/docs/contributing',
     'MANIFESTO.md': '/docs/manifesto',
+    'NODE_SUPPORT.md': '/docs/node-support',
     'ACKNOWLEDGMENTS.md': '/docs/acknowledgments',
     'REGARDING_AI.md': '/docs/regarding-ai',
     'CODE_OF_CONDUCT.md': repoFile('CODE_OF_CONDUCT.md'),

@@ -1,12 +1,12 @@
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { apply, get } from '@hyperfrontend/immutable-api-utils/built-in-copy/reflect'
 
-// compat: node<20 Node 18 only exposes the `crypto` global behind --experimental-global-webcrypto, so the entry reads it on each use instead of capturing it at load; capture it at load again once the floor passes
+// why: a runtime may lack the `crypto` global, or gain it after this module loads, so it is read on each use and its absence is an error with a remedy, never a failed import
 const resolveSubtle = (): SubtleCrypto => {
   const webCrypto = globalThis.crypto as Crypto | undefined
   if (webCrypto === undefined) {
     throw createError(
-      'Web Crypto is unavailable: this runtime has no `crypto` global. On Node.js import @hyperfrontend/cryptography/node instead, or run Node.js 18 with --experimental-global-webcrypto.'
+      'Web Crypto is unavailable: this runtime has no `crypto` global. On Node.js import @hyperfrontend/cryptography/node instead.'
     )
   }
   return webCrypto.subtle

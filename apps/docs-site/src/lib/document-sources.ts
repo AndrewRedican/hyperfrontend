@@ -14,6 +14,7 @@ import {
   getLibraryRules,
   getManifest,
   getManifesto,
+  getNodeSupport,
   getRegardingAi,
   getRootArchitecture,
   getSubmoduleReadme,
@@ -325,6 +326,12 @@ const ROOT_DOCUMENTS: RootDocument[] = [
     title: 'Manifesto',
     summary: 'Why HyperFrontend exists, where it is going, and what it will not build.',
     load: getManifesto,
+  },
+  {
+    route: '/docs/node-support',
+    title: 'Node.js Support',
+    summary: 'Which Node.js releases HyperFrontend packages support, when the floor rises, and how the policy is enforced.',
+    load: getNodeSupport,
   },
   {
     route: '/docs/acknowledgments',

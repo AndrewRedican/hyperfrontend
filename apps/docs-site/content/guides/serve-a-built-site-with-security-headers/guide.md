@@ -189,7 +189,7 @@ await waitForShutdown()
 await server.close()
 ```
 
-Start the file with `node` itself, not through a package script, so the signal reaches the process. Node.js 22.18 or later runs `node server.ts` as it is; on an earlier release compile it and start the output the same way. Sent a terminate signal, the process exits with code 0.
+Start the file with `node` itself, not through a package script, so the signal reaches the process. Node.js runs `node server.ts` as it is, with no compile step. Sent a terminate signal, the process exits with code 0.
 
 ## Check it worked
 

@@ -185,7 +185,7 @@ jobs:
       environments: ${{ steps.plan.outputs.environments }}
       has-work: ${{ steps.plan.outputs.has-work }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup-monorepo
@@ -201,7 +201,7 @@ jobs:
     if: needs.plan.outputs.has-work == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup-monorepo
@@ -217,7 +217,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.environments) }}
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup-monorepo

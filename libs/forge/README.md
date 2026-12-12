@@ -64,7 +64,7 @@ For everything else a host does (pull requests, pipeline runs, releases) it defi
 - **No pretend support** - A job a host cannot do is null with a one-sentence reason, so nothing calls a stand-in that quietly does nothing
 - **One error for every host** - A failed call rejects as refused, unavailable or told to wait, recognised across copies of the package without a class
 - **Run state as data** - The model of a pipeline run, its plan, legs and tasks, with the check, the bounds and the paths a writer, a reader and a service share
-- **Runs anywhere JavaScript does** - No Node.js built-in in any entry, no network or clock outside the run-state client, and browser bundles of the main entry
+- **Runs anywhere JavaScript does** - No Node.js built-in outside the [`/forge`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/) and [`/service`](https://www.hyperfrontend.dev/docs/libraries/forge/service/) entries, no network or clock outside the run-state client, and browser bundles of the main entry
 
 ### Architecture Highlights
 
@@ -97,7 +97,7 @@ A pipeline that writes its state, a page that reads it and a service that stores
 npm install @hyperfrontend/forge
 ```
 
-Requires Node.js 18 or later. The published package installs no other package.
+Requires Node.js 22.24 or later. The published package installs no other package.
 
 ## Quick Start
 
@@ -179,13 +179,13 @@ Each entry's page lists every export. Which addresses each host writes is a tabl
 
 ## Compatibility
 
-Support is per entry point. The root entry and the [`/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/), [`/hosts`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/), [`/runs`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/) and [`/runs/client`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/client/) entries run on Node.js 18 or later, in a browser and in a web worker, and import no Node.js built-in; the run-state client needs the global `fetch`, which each of them has. The [`/forge`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/) entry runs on Node.js 18 or later only, and the [`/service`](https://www.hyperfrontend.dev/docs/libraries/forge/service/) entry on Node.js 24 or later only. The main entry also ships as IIFE and UMD bundles under the global [`HyperfrontendForge`](https://www.hyperfrontend.dev/docs/libraries/forge/).
+Support is per entry point. The root entry and the [`/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/), [`/hosts`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/), [`/runs`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/) and [`/runs/client`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/client/) entries run on Node.js, in a browser and in a web worker, and import no Node.js built-in; the run-state client needs the global `fetch`, which each of them has. The [`/forge`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/) entry runs on Node.js only, and the [`/service`](https://www.hyperfrontend.dev/docs/libraries/forge/service/) entry on Node.js 24 or later only. The main entry also ships as IIFE and UMD bundles under the global [`HyperfrontendForge`](https://www.hyperfrontend.dev/docs/libraries/forge/).
 
 <!-- hf:media start id="runtimes" scene="runtimes-forge" asset="runtimes" docs="#compatibility" alt="The runtimes @hyperfrontend/forge supports" -->
 
 | Environment     | Supported |
 | --------------- | :-------: |
-| Node.js >= 18   |    ✅     |
+| Node.js >= 22   |    ✅     |
 | Modern Browsers |    ⚠️     |
 | Web Workers     |    ⚠️     |
 
@@ -196,6 +196,8 @@ Support is per entry point. The root entry and the [`/address`](https://www.hype
 | Linux            |    ✅     |
 | macOS            |    ✅     |
 | Windows          |    ✅     |
+
+The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend.dev/docs/node-support/).
 
 ## Part of hyperfrontend
 

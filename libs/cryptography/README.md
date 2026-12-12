@@ -98,11 +98,9 @@ npm install @hyperfrontend/cryptography
 
 ## Requirements
 
-- **Node.js:** 18.0.0 or higher (19+ recommended for stable Web Crypto API support)
+- **Node.js:** 22.24.0 or higher
 - **npm:** 8.0.0 or higher
 - **Browser:** Modern browsers with Web Crypto API support
-
-> **Note:** The [`/node`](https://www.hyperfrontend.dev/docs/libraries/cryptography/node/) entry point uses `webcrypto.subtle` which was experimental in Node.js 18.x. For production use with the Node.js entry point, Node.js 19+ is recommended for stable crypto APIs. The [`/browser`](https://www.hyperfrontend.dev/docs/libraries/cryptography/browser/) entry point reads `globalThis.crypto` at first use rather than at import, so it loads on Node.js 18 and only needs that global (Node.js 19+, or 18 with `--experimental-global-webcrypto`) when a primitive runs.
 
 ## Quick Start
 
@@ -166,11 +164,11 @@ Every signature, option type and thrown error is in the [API reference](https://
 
 ## Compatibility
 
-<!-- hf:media start id="runtimes" scene="runtimes-cryptography" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 18 or later, evergreen browsers and web workers" -->
+<!-- hf:media start id="runtimes" scene="runtimes-cryptography" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 22 or later, evergreen browsers and web workers" -->
 
 | Environment     | Supported |
 | --------------- | :-------: |
-| Node.js >= 18   |    ✅     |
+| Node.js >= 22   |    ✅     |
 | Modern Browsers |    ✅     |
 | Web Workers     |    ✅     |
 
@@ -181,6 +179,8 @@ Every signature, option type and thrown error is in the [API reference](https://
 | Linux            |    ✅     |
 | macOS            |    ✅     |
 | Windows          |    ✅     |
+
+The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend.dev/docs/node-support/).
 
 ### Output Formats
 

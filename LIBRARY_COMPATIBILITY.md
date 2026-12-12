@@ -37,15 +37,12 @@ Every library runs on Linux, macOS and Windows, and is typechecked, linted, test
 
 **Notes**
 
-- `@hyperfrontend/builder`: Node.js 18 needs `--experimental-global-webcrypto` only to import `/bundle/rollup/worker` directly; `hf-build` passes it to the worker it spawns.
-- `@hyperfrontend/cryptography`: `/browser` reads `globalThis.crypto` at first use; on Node.js that needs 19+ or 18 with `--experimental-global-webcrypto`.
-- `@hyperfrontend/features`: Support is per entry point: `/host` and `/hostee` are browser runtimes, `/cli`, `/server`, and `/generators` are Node-only, and the root entry is DOM-free and runs anywhere. TypeScript `feature.config.*` and `*.contract.*` files need Node.js 23.6+ (22.6+ with `--experimental-strip-types`); JSON and JavaScript files load on every supported Node.js.
-- `@hyperfrontend/forge`: Support is per entry point: the root entry, `/address`, `/hosts`, `/runs` and `/runs/client` import no Node.js built-in and run on Node.js 18 or later, in a browser and in a web worker; `/forge` is Node-only, on Node.js 18 or later, since it checks a signature with `node:crypto`; and `/service` is Node-only, from Node.js 24, since it opens the SQLite stores.
+- `@hyperfrontend/features`: Support is per entry point: `/host` and `/hostee` are browser runtimes, `/cli`, `/server`, and `/generators` are Node-only, and the root entry is DOM-free and runs anywhere. TypeScript `feature.config.*` and `*.contract.*` files are imported natively, with Node.js stripping their types, so they are limited to erasable syntax (no enums, namespaces or parameter properties).
+- `@hyperfrontend/forge`: Support is per entry point: the root entry, `/address`, `/hosts`, `/runs` and `/runs/client` import no Node.js built-in and run on Node.js, in a browser and in a web worker; `/forge` is Node-only, since it checks a signature with `node:crypto`; and `/service` is Node-only, from Node.js 24, since it opens the SQLite stores.
 - `@hyperfrontend/immutable-api-utils`: `built-in-copy/websocket` loads without a `WebSocket` global (Node.js before 22); only construction throws there.
-- `@hyperfrontend/linter`: Needs Node.js 24 or later: configurations are TypeScript modules loaded through Node's own type stripping.
-- `@hyperfrontend/project-scope`: `/cli` parses arguments with `util.parseArgs`, so it needs Node.js 18.3+; every other entry runs on 18.0.
-- `@hyperfrontend/server`: Support is per entry point, of which there are eight: the root entry (both request contracts and the service runner), `/identity`, `/manifest`, `/shield` and `/store` are Node-only, on Node.js 18 or later; `/store/sqlite` is Node-only, from Node.js 24; and `/policy` and `/environment` import no Node.js built-in, so they also run in a browser or a web worker once a bundler includes them. The package publishes no browser bundle of its own.
-- `@hyperfrontend/testing`: Needs Node.js 22.18 or later: the preload installs synchronous module hooks and loads TypeScript specs through Node's own type stripping, neither of which older releases provide.
+- `@hyperfrontend/linter`: Needs Node.js 24.24 or later: configurations are TypeScript modules loaded through Node's own type stripping.
+- `@hyperfrontend/server`: Support is per entry point, of which there are eight: the root entry (both request contracts and the service runner), `/identity`, `/manifest`, `/shield` and `/store` are Node-only; `/store/sqlite` is Node-only, from Node.js 24; and `/policy` and `/environment` import no Node.js built-in, so they also run in a browser or a web worker once a bundler includes them. The package publishes no browser bundle of its own.
+- `@hyperfrontend/testing`: Needs Node.js 22.24 or later: the preload installs synchronous module hooks and loads TypeScript specs through Node's own type stripping.
 - `@hyperfrontend/ui-utils`: Some utilities require browser APIs; check individual exports.
 
 ## Output Formats
@@ -81,30 +78,32 @@ Every library runs on Linux, macOS and Windows, and is typechecked, linted, test
 
 | Library | Node.js | npm |
 | --- | --- | --- |
-| `@hyperfrontend/builder` | `>=18.0.0` | `>=8.0.0` |
-| `@hyperfrontend/cryptography` | `>=18.0.0` | `>=8.0.0` |
+| `@hyperfrontend/builder` | `>=22.24.0` | `>=8.0.0` |
+| `@hyperfrontend/cryptography` | `>=22.24.0` | `>=8.0.0` |
 | `@hyperfrontend/data-utils` | `>=18.0.0` | `>=8.0.0` |
-| `@hyperfrontend/features` | `>=18.0.0` | `>=8.0.0` |
-| `@hyperfrontend/forge` | `>=18.0.0` | `>=8.0.0` |
+| `@hyperfrontend/features` | `>=22.24.0` | `>=8.0.0` |
+| `@hyperfrontend/forge` | `>=22.24.0` | `>=8.0.0` |
 | `@hyperfrontend/function-utils` | `>=18.0.0` | `>=8.0.0` |
 | `@hyperfrontend/immutable-api-utils` | `>=18.0.0` | `>=8.0.0` |
 | `@hyperfrontend/json-utils` | `>=18.0.0` | `>=8.0.0` |
-| `@hyperfrontend/linter` | `>=24.0.0` | `>=8.0.0` |
+| `@hyperfrontend/linter` | `>=24.24.0` | `>=8.0.0` |
 | `@hyperfrontend/list-utils` | `>=18.0.0` | `>=8.0.0` |
 | `@hyperfrontend/logging` | `>=18.0.0` | `>=8.0.0` |
-| `@hyperfrontend/network-protocol` | `>=18.0.0` | `>=8.0.0` |
-| `@hyperfrontend/nexus` | `>=18.0.0` | `>=8.0.0` |
-| `@hyperfrontend/project-scope` | `>=18.0.0` | `>=8.0.0` |
-| `@hyperfrontend/questions` | `>=18.0.0` | `>=8.0.0` |
+| `@hyperfrontend/network-protocol` | `>=22.24.0` | `>=8.0.0` |
+| `@hyperfrontend/nexus` | `>=22.24.0` | `>=8.0.0` |
+| `@hyperfrontend/project-scope` | `>=22.24.0` | `>=8.0.0` |
+| `@hyperfrontend/questions` | `>=22.24.0` | `>=8.0.0` |
 | `@hyperfrontend/random-generator-utils` | `>=18.0.0` | `>=8.0.0` |
-| `@hyperfrontend/server` | `>=18.0.0` | `>=8.0.0` |
+| `@hyperfrontend/server` | `>=22.24.0` | `>=8.0.0` |
 | `@hyperfrontend/state-machine` | `>=18.0.0` | `>=8.0.0` |
 | `@hyperfrontend/string-utils` | `>=18.0.0` | `>=8.0.0` |
-| `@hyperfrontend/testing` | `>=22.18.0` | `>=8.0.0` |
+| `@hyperfrontend/testing` | `>=22.24.0` | `>=8.0.0` |
 | `@hyperfrontend/time-utils` | `>=18.0.0` | `>=8.0.0` |
 | `@hyperfrontend/ui-utils` | `>=18.0.0` | `>=8.0.0` |
-| `@hyperfrontend/versioning` | `>=18.0.0` | `>=8.0.0` |
-| `@hyperfrontend/workspace` | `>=24.0.0` | `>=8.0.0` |
+| `@hyperfrontend/versioning` | `>=22.24.0` | `>=8.0.0` |
+| `@hyperfrontend/workspace` | `>=24.24.0` | `>=8.0.0` |
+
+A library that runs on Node.js declares its floor by the [Node.js support policy](NODE_SUPPORT.md); one that imports nothing of Node.js keeps the floor it was first published with.
 
 ## Dependency Graph
 
@@ -250,27 +249,27 @@ flowchart TB
 
 | Library | Version |
 | --- | --- |
-| `@hyperfrontend/builder` | `0.7.6` |
-| `@hyperfrontend/cryptography` | `1.1.7` |
-| `@hyperfrontend/data-utils` | `1.0.4` |
-| `@hyperfrontend/features` | `0.14.5` |
+| `@hyperfrontend/builder` | `0.8.0` |
+| `@hyperfrontend/cryptography` | `2.0.0` |
+| `@hyperfrontend/data-utils` | `1.0.5` |
+| `@hyperfrontend/features` | `0.15.0` |
 | `@hyperfrontend/forge` | `0.3.0` |
-| `@hyperfrontend/function-utils` | `1.0.4` |
-| `@hyperfrontend/immutable-api-utils` | `1.0.6` |
-| `@hyperfrontend/json-utils` | `1.1.5` |
+| `@hyperfrontend/function-utils` | `1.0.5` |
+| `@hyperfrontend/immutable-api-utils` | `1.0.7` |
+| `@hyperfrontend/json-utils` | `1.1.6` |
 | `@hyperfrontend/linter` | `0.4.0` |
-| `@hyperfrontend/list-utils` | `0.1.4` |
-| `@hyperfrontend/logging` | `1.0.4` |
-| `@hyperfrontend/network-protocol` | `2.0.6` |
-| `@hyperfrontend/nexus` | `3.0.6` |
-| `@hyperfrontend/project-scope` | `0.6.1` |
-| `@hyperfrontend/questions` | `0.3.4` |
-| `@hyperfrontend/random-generator-utils` | `0.2.4` |
+| `@hyperfrontend/list-utils` | `0.1.5` |
+| `@hyperfrontend/logging` | `1.0.5` |
+| `@hyperfrontend/network-protocol` | `3.0.0` |
+| `@hyperfrontend/nexus` | `4.0.0` |
+| `@hyperfrontend/project-scope` | `0.7.0` |
+| `@hyperfrontend/questions` | `0.4.0` |
+| `@hyperfrontend/random-generator-utils` | `0.2.5` |
 | `@hyperfrontend/server` | `0.7.0` |
-| `@hyperfrontend/state-machine` | `0.2.4` |
-| `@hyperfrontend/string-utils` | `1.0.5` |
+| `@hyperfrontend/state-machine` | `0.2.5` |
+| `@hyperfrontend/string-utils` | `1.0.6` |
 | `@hyperfrontend/testing` | `0.6.0` |
-| `@hyperfrontend/time-utils` | `1.1.1` |
-| `@hyperfrontend/ui-utils` | `0.0.12` |
-| `@hyperfrontend/versioning` | `0.12.1` |
-| `@hyperfrontend/workspace` | `0.9.1` |
+| `@hyperfrontend/time-utils` | `1.1.2` |
+| `@hyperfrontend/ui-utils` | `0.0.13` |
+| `@hyperfrontend/versioning` | `0.13.0` |
+| `@hyperfrontend/workspace` | `0.10.0` |

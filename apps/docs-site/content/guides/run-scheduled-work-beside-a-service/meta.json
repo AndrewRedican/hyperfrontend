@@ -36,7 +36,7 @@
     "knowledge": [
       "A service on @hyperfrontend/server defined with defineService and run through runService",
       "Work that can be handed an AbortSignal, such as fetch calls and waits",
-      "TypeScript on Node.js 18 or later, or Node.js 24 or later to share a schedule between replicas through SQLite"
+      "TypeScript on Node.js 22.24 or later, or Node.js 24 or later to share a schedule between replicas through SQLite"
     ]
   },
   "related": {

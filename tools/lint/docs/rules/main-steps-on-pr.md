@@ -6,7 +6,7 @@ Every step the main workflow runs on each leg, a pull request runs first.
 
 This rule runs on `.github/workflows/ci-main.yml`. It reads the named steps of its `environment` job, the job each leg (Linux, Windows, macOS) runs, and the named steps of the `environment` job of `ci-pr.yml` beside it. A step the main workflow has and the pull-request workflow lacks is reported at its name, unless the `mainOnly` option lists it.
 
-A check that only main runs meets its first run after the merge, and a main run that fails publishes nothing: the Linux publishes wait for the Windows and macOS legs to succeed. A step belongs in `mainOnly` only when it publishes, or reports what main published, and so has nothing to check on a pull request.
+A check that only main runs meets its first run after the merge, where a failure costs a release: the Linux publish of a library waits for that library's own chain to succeed on Windows and macOS. A step belongs in `mainOnly` only when it publishes, or reports what main published, and so has nothing to check on a pull request.
 
 The rule also reports a `mainOnly` entry that names no step of the main workflow's environment job, and one the pull-request workflow runs too, so the list never outlives the steps it excuses.
 

@@ -84,13 +84,24 @@ export function isRefusal(error: unknown): boolean {
 export type ChainOutcome = 'success' | 'failure' | 'cancelled'
 
 /**
+ * The name of the item of a project's chain on an environment.
+ *
+ * @param project - The chain's project
+ * @param environment - Where the chain runs
+ * @returns `<project> (<environment>)`
+ */
+export function checkNameOf(project: string, environment: string): string {
+  return `${project} (${environment})`
+}
+
+/**
  * The name of a chain's item.
  *
  * @param chain - The chain the check run is for
  * @returns `<project> (<environment>)`
  */
 export function checkName(chain: Chain): string {
-  return `${chain.project} (${chain.environment})`
+  return checkNameOf(chain.project, chain.environment)
 }
 
 /**

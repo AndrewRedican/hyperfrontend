@@ -102,6 +102,7 @@ const ROOT_DOCUMENTS: Readonly<Record<string, string>> = {
   'docs/acknowledgments': 'ACKNOWLEDGMENTS.md',
   'docs/contributing': 'CONTRIBUTING.md',
   'docs/manifesto': 'MANIFESTO.md',
+  'docs/node-support': 'NODE_SUPPORT.md',
   'docs/regarding-ai': 'REGARDING_AI.md',
 }
 

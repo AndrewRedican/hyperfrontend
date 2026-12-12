@@ -28,7 +28,7 @@ npm uninstall jest ts-jest @jest/globals @types/jest jest-environment-jsdom
 npm install --save-dev @hyperfrontend/testing
 ```
 
-Keep `jsdom` installed if any suite ran under Jest's jsdom environment; the [`/dom`](/docs/libraries/testing/dom) preload imports it and nothing else does. Node 22.18 or later is required, and the project's `package.json` should declare `"type": "module"`: Node loads `.ts` specs as ES modules through its own type stripping, and a manifest declaring `commonjs` makes it parse them as CommonJS instead, where every `import` fails. Delete `jest.config.*` once the next step has replaced it.
+Keep `jsdom` installed if any suite ran under Jest's jsdom environment; the [`/dom`](/docs/libraries/testing/dom) preload imports it and nothing else does. Node 22.24 or later is required, and the project's `package.json` should declare `"type": "module"`: Node loads `.ts` specs as ES modules through its own type stripping, and a manifest declaring `commonjs` makes it parse them as CommonJS instead, where every `import` fails. Delete `jest.config.*` once the next step has replaced it.
 
 ## 3. Rewrite the configuration
 

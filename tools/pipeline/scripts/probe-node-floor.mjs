@@ -22,7 +22,7 @@
  * Usage, from the workspace root after `npx hf run-many -t build --all`:
  *
  *   node tools/pipeline/scripts/probe-node-floor.mjs
- *   npx -y -p node@18.0.0 node tools/pipeline/scripts/probe-node-floor.mjs
+ *   npx -y -p node@22.24.0 node tools/pipeline/scripts/probe-node-floor.mjs
  *   node tools/pipeline/scripts/probe-node-floor.mjs --list-floors
  *
  * `--list-floors` prints the distinct `engines.node` floors the built packages declare, lowest
@@ -37,13 +37,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const SCRIPT_PATH = fileURLToPath(import.meta.url)
 
-/** Entries that only load with extra Node flags on some releases, with the reason their docs give. */
-const FLAGGED_ENTRIES = {
-  '@hyperfrontend/builder/bundle/rollup/worker': {
-    // why: the worker loads the terser plugin, whose bundled serialize-javascript reads the crypto global at load; hf-build passes the same flag to the worker it spawns, so a direct import mirrors that
-    execArgv: () => (typeof globalThis.crypto === 'undefined' ? ['--experimental-global-webcrypto'] : []),
-  },
-}
+/**
+ * Entries that only load with extra Node flags on some releases, each keyed by its specifier and
+ * holding `execArgv`, a function that returns the flags for the running release, with the reason
+ * the entry's docs give. None does today.
+ */
+const FLAGGED_ENTRIES = {}
 
 const CONCURRENCY = 4
 

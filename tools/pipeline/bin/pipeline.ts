@@ -394,6 +394,7 @@ async function runEnvironment(
     .map((name) =>
       siblingGate({
         name,
+        projects: planned.chains.filter((chain) => chain.environment === name).map((chain) => chain.project),
         fetchJobs: host?.jobs ?? null,
         askService: runState.siblingOutcome,
         decides: HOST_LAYOUT.runState.gate,
@@ -403,7 +404,8 @@ async function runEnvironment(
         signal: controller.signal,
       })
     )
-  const gate = async (): Promise<string | null> => (await promiseAll(gates.map((open) => open()))).find((closed) => closed !== null) ?? null
+  const gate = async (project: string): Promise<string | null> =>
+    (await promiseAll(gates.map((open) => open(project)))).find((closed) => closed !== null) ?? null
   const leg = runState.legOf(planned)
   const shared = { root: root as string, logDirectory: LOG_DIRECTORY, signal: controller.signal }
   const sizes = sizeTasks(planned, leg.projectRootOf, { host, say, readText, summarise })
@@ -414,7 +416,7 @@ async function runEnvironment(
     heavy,
     run: async (task) => {
       if (task.target === 'publish') {
-        const closed = await gate()
+        const closed = await gate(task.project)
         // why: a gate the interruption closed leaves the publish cancelled like every other task that had not run, not skipped for a sibling's outcome
         const outcome = controller.signal.aborted ? Outcome.Cancelled : Outcome.Skipped
         if (closed !== null) return { outcome, exitCode: null, log: null, detail: closed }

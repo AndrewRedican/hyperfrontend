@@ -119,7 +119,7 @@ The published package installs no other package and needs no other part of hyper
 npm install @hyperfrontend/server
 ```
 
-Requires Node.js 18 or later.
+Requires Node.js 22.24 or later.
 
 ## Quick Start
 
@@ -257,13 +257,13 @@ The [architecture guide](https://www.hyperfrontend.dev/docs/libraries/server/arc
 
 ## Compatibility
 
-Support is per entry point. The root entry, which holds both contracts and the runner, and the [`/identity`](https://www.hyperfrontend.dev/docs/libraries/server/identity/), [`/manifest`](https://www.hyperfrontend.dev/docs/libraries/server/manifest/), [`/shield`](https://www.hyperfrontend.dev/docs/libraries/server/shield/) and [`/store`](https://www.hyperfrontend.dev/docs/libraries/server/store/) entries run on Node.js 18 or later only. The [`/store/sqlite`](https://www.hyperfrontend.dev/docs/libraries/server/store/sqlite/) entry needs Node.js 24 or later, where the SQLite engine ships with the runtime: on an earlier version it loads and refuses to open. The [`/policy`](https://www.hyperfrontend.dev/docs/libraries/server/policy/) and [`/environment`](https://www.hyperfrontend.dev/docs/libraries/server/environment/) entries import no Node.js module, so they also run in a browser or a web worker once a bundler includes them; the package publishes no browser bundle of its own.
+Support is per entry point. The root entry, which holds both contracts and the runner, and the [`/identity`](https://www.hyperfrontend.dev/docs/libraries/server/identity/), [`/manifest`](https://www.hyperfrontend.dev/docs/libraries/server/manifest/), [`/shield`](https://www.hyperfrontend.dev/docs/libraries/server/shield/) and [`/store`](https://www.hyperfrontend.dev/docs/libraries/server/store/) entries run on Node.js only. The [`/store/sqlite`](https://www.hyperfrontend.dev/docs/libraries/server/store/sqlite/) entry needs Node.js 24 or later, where the SQLite engine ships with the runtime: on an earlier version it loads and refuses to open. The [`/policy`](https://www.hyperfrontend.dev/docs/libraries/server/policy/) and [`/environment`](https://www.hyperfrontend.dev/docs/libraries/server/environment/) entries import no Node.js module, so they also run in a browser or a web worker once a bundler includes them; the package publishes no browser bundle of its own.
 
-<!-- hf:media start id="runtimes" scene="runtimes-server" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 18 or later, with partial support in evergreen browsers and web workers" -->
+<!-- hf:media start id="runtimes" scene="runtimes-server" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 22 or later, with partial support in evergreen browsers and web workers" -->
 
 | Environment     | Supported |
 | --------------- | :-------: |
-| Node.js >= 18   |    ✅     |
+| Node.js >= 22   |    ✅     |
 | Modern Browsers |    ⚠️     |
 | Web Workers     |    ⚠️     |
 
@@ -274,6 +274,8 @@ Support is per entry point. The root entry, which holds both contracts and the r
 | Linux            |    ✅     |
 | macOS            |    ✅     |
 | Windows          |    ✅     |
+
+The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend.dev/docs/node-support/).
 
 ### Output Formats
 

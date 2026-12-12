@@ -61,7 +61,7 @@ jobs:
         run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts plan --planned-base --fallback-all --main --catch-up ${{ inputs.full == true && '--all' || '' }} --summary --hand-off --checks
 
       - name: Upload plan
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pipeline-plan
           path: |
@@ -74,7 +74,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     needs: [plan]
     if: needs.plan.outputs.has-work == 'true'
-    # why: the Linux publishes wait out the Windows and macOS jobs, up to their whole limit, so the Linux one gets room to publish after them
+    # why: a Linux publish waits for its project's chain on Windows and macOS, up to those jobs' whole limit, so the Linux one gets room to publish after them
     timeout-minutes: ${{ matrix.os == 'linux' && 190 || 150 }}
     permissions:
       contents: read
@@ -101,7 +101,7 @@ jobs:
         uses: ./.github/actions/setup-monorepo
 
       - name: Download plan
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: pipeline-plan
           path: .hf/pipeline
@@ -127,7 +127,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }} # why: the wait for the Windows and macOS jobs and the chain check runs go through the API; GitHub sets no token in the environment by itself
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }} # why: the deploy tasks inside the Linux run send the commit to the demo's Railway service with a project token of the production environment
-        # why: the publishes inside the Linux run wait for the Windows and macOS environments to conclude; the publish executor still skips versions already on npm
+        # why: each publish inside the Linux run waits for its own project's chain on Windows and macOS, and for nothing else of those environments; the publish executor still skips versions already on npm
         # why: exec makes node the step's own process, so a cancel or the time limit signals the run itself, which stops its tasks and settles its check runs before the settle step reads them
         run: exec node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts run --environment ${{ matrix.os }} --summary --checks --wait-for "windows,macos"
 
@@ -140,7 +140,7 @@ jobs:
 
       - name: Upload results
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pipeline-results-${{ matrix.os }}
           path: |
@@ -151,7 +151,7 @@ jobs:
 
       - name: Upload coverage
         if: always() && matrix.os == 'linux'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-reports-main
           path: coverage/
@@ -160,7 +160,7 @@ jobs:
 
       - name: Upload dist
         if: matrix.os == 'linux'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: dist/
@@ -187,7 +187,7 @@ jobs:
       - name: Download plan and results
         # why: a plan that failed uploaded nothing, and the attempt is ended all the same
         continue-on-error: true
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: pipeline-*
           path: .hf/pipeline
@@ -227,7 +227,7 @@ jobs:
         uses: ./.github/actions/setup-monorepo
 
       - name: Download plan
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: pipeline-plan
           path: .hf/pipeline
@@ -235,7 +235,7 @@ jobs:
       - name: Download Linux results
         # why: a Linux job that ended before uploading leaves no results, which reads as nothing published
         continue-on-error: true
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: pipeline-results-linux
           path: .hf/pipeline
@@ -264,7 +264,7 @@ jobs:
         uses: ./.github/actions/setup-monorepo
 
       - name: Download plan
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: pipeline-plan
           path: .hf/pipeline

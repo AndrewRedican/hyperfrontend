@@ -2,15 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.7.0](https://github.com/AndrewRedican/hyperfrontend/compare/f1487eaf529b72111b95fc29074c6be83fdbc770...30b3dba3d386362214a4188edb22f26117eee7e2) - 2026-12-11
+## [0.7.0](https://github.com/AndrewRedican/hyperfrontend/compare/f1487eaf529b72111b95fc29074c6be83fdbc770...8d749ae67ef0b05bc4c95fc6936207f993cf0c18) - 2026-12-12
+
+### Breaking Changes
+
+- **BREAKING** **lib-builder:** require node 22.24 or later
+- **BREAKING** require node 22.24 or later
+- **BREAKING** **lib-project-scope:** require node 22.24 or later
+- **BREAKING** **lib-cryptography:** require node 22.24 or later
 
 ### Features
 
+- **BREAKING** require node 22.24 or later
 - accept origin patterns in cors and the environment readers
 
 ### Bug Fixes
 
 - leave a tripwire hit from another site unreported
+
+### Dependency Updates
+
+- **BREAKING** **lib-builder:** require node 22.24 or later
+- **BREAKING** **lib-project-scope:** require node 22.24 or later
+- **BREAKING** **lib-cryptography:** require node 22.24 or later
 
 ## [0.6.0](https://github.com/AndrewRedican/hyperfrontend/compare/2265c166bf6507fd0a1fa72e0331d80cb91b2b24...ccc879cb181cc292adea66b8de9bfc6ab97bc0e0) - 2026-12-09
 

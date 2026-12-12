@@ -34,6 +34,7 @@ apps/docs-site/.generated/
 apps/docs-site/next-env.d.ts
 # Written by the lib-compatibility-matrix rule, which is the only thing allowed to decide its shape
 LIBRARY_COMPATIBILITY.md
+NODE_SUPPORT.md
 
 # Changelogs
 **/CHANGELOG.md

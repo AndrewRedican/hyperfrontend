@@ -149,32 +149,12 @@ describe('dispatchRollupWorker', () => {
     await promise
   })
 
-  it('spawns the worker without the webcrypto flag when the crypto global is present', async () => {
+  it('passes nothing before the worker path when no extra arguments are given', async () => {
     const records: SpawnRecord[] = []
     captureSpawn(records)
     const promise = dispatchRollupWorker(baseDescriptor(), { workerPath: '/abs/worker.cjs' })
     await flushPromises()
     expect((records[0] as SpawnRecord).args[0]).toBe('/abs/worker.cjs')
-    writeReport((records[0] as SpawnRecord).reportPath, { outputSize: 1, endHeapMB: 1, endRssMB: 1, durationMs: 1 })
-    ;(records[0] as SpawnRecord).child.exit(0)
-    await promise
-  })
-
-  it('prepends --experimental-global-webcrypto when the running Node has no crypto global', async () => {
-    jest.stubGlobal('crypto', undefined)
-    const records: SpawnRecord[] = []
-    captureSpawn(records)
-    const promise = dispatchRollupWorker(baseDescriptor(), {
-      workerPath: '/abs/worker.cjs',
-      execArgv: ['--require', '@swc-node/register'],
-    })
-    await flushPromises()
-    expect((records[0] as SpawnRecord).args.slice(0, 4)).toEqual([
-      '--experimental-global-webcrypto',
-      '--require',
-      '@swc-node/register',
-      '/abs/worker.cjs',
-    ])
     writeReport((records[0] as SpawnRecord).reportPath, { outputSize: 1, endHeapMB: 1, endRssMB: 1, durationMs: 1 })
     ;(records[0] as SpawnRecord).child.exit(0)
     await promise

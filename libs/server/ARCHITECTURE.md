@@ -65,7 +65,7 @@ The identity entry imports from the root entry, from the policy entry and from t
 
 The store entry imports from the root entry alone, by relative path. Two things it takes are values: the failure a step throws with the test that recognises one, which a store error is built on and the rate limit refuses with, and the retry vocabulary, which a job's backoff is computed with. Everything else is a type: a step and its context, a JSON value, a retry policy, and the lease and the memory a schedule takes.
 
-The SQLite entry imports values from the store entry and from the root entry, by relative path as well. From the store entry it takes the argument rules, the store error, and what its stores share with the memory ones: the checks of an audit entry and of a job, and the rejection for the first problem found. From the root it takes the schedule its sweep and its reaper run on, the system clock, and the emit of an event with the name of an error. No entry imports the SQLite entry, which is what keeps the floor of every other entry at Node.js 18. The identity entry and the store entry import nothing of each other: they meet at one structural type, the store of short text.
+The SQLite entry imports values from the store entry and from the root entry, by relative path as well. From the store entry it takes the argument rules, the store error, and what its stores share with the memory ones: the checks of an audit entry and of a job, and the rejection for the first problem found. From the root it takes the schedule its sweep and its reaper run on, the system clock, and the emit of an event with the name of an error. No entry imports the SQLite entry, which is what keeps every other entry on the floor of the package. The identity entry and the store entry import nothing of each other: they meet at one structural type, the store of short text.
 
 The root entry holds three ways to answer a request. The two static ones share the path helpers; the service mounts the static pipeline whole, as one step:
 
@@ -599,7 +599,7 @@ A service emits request and failure events and never a turn event, so the sink [
 
 ### Connections and the drain
 
-The registry tracks every socket from its connection event, since the oldest supported Node.js cannot close idle connections itself, and knows which exchanges are in flight on each.
+The registry tracks every socket from its connection event and knows which exchanges are in flight on each.
 
 Node.js reports a malformed request, a header overflow, its head timeout and plain socket errors through one event, and the registry tells them apart by the error's code. The kernel's own request bounds cut through the same routine, so a connection is reported once whichever bound found it:
 
@@ -623,7 +623,7 @@ What Node.js itself does with a request differs by version, measured on 18.0.0, 
 - **Bytes after a closing request.** On Node.js 18 and 20 they are ignored and the response goes out. On Node.js 24 a second request there is a parse error: the exchange in flight, whose handler ran, is answered a bare 400 and ends as a client that left.
 - **A head timeout larger than the host's uptime.** On Node.js 18.0.0 to 18.17.1 and 20.0.0 to 20.3.1, a head still arriving at a connection check is answered 408 while the host is younger than [`headersTimeoutMs`](https://www.hyperfrontend.dev/docs/libraries/server/#api-ServiceOptions-prop-headersTimeoutMs): a window of the first ten seconds of a host's life by default, which grows with the option, and the option may be raised past the request ceiling. A fresh virtual machine is such a host; a container shares its host's clock. The request ceiling does not carry the fault, since the kernel enforces it on its own clock and hands Node.js a request timeout of 0. The static server, created with Node's own defaults, carries the fault for a head and for a request, with windows of one and five minutes.
 - **A body nobody reads.** How much of it Node.js takes before it stops reading the socket differs: 17000 bytes on every release, 64 KiB on 22 and 24 but not on 18 and 20, 1 MiB on none. The kernel discards a body still unread when a stream answers, so nothing it does depends on that size.
-- **Lenient parsing on the floor.** Node.js 18.0.0 hands the steps a header line ended by a bare line feed and a header name with a space before its colon; later versions answer those 400. A transfer encoding beside a content length, and a repeated content length, are refused on all three.
+- **Lenient parsing.** Node.js 18.0.0 hands the steps a header line ended by a bare line feed and a header name with a space before its colon; later versions answer those 400. A transfer encoding beside a content length, and a repeated content length, are refused on all three.
 
 Closing the handle:
 

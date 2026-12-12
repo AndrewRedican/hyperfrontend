@@ -144,11 +144,9 @@ npm install @hyperfrontend/network-protocol
 
 ## Requirements
 
-- **Node.js:** 18.0.0 or higher (19+ recommended for stable Web Crypto API support)
+- **Node.js:** 22.24.0 or higher
 - **npm:** 8.0.0 or higher
 - **Browser:** Modern browsers with Web Crypto API support
-
-> **Note:** The `/node/*` entry points depend on [`@hyperfrontend/cryptography`](https://www.hyperfrontend.dev/docs/libraries/cryptography/) which uses `webcrypto.subtle`. This API was experimental in Node.js 18.x. For production use with Node.js entry points, Node.js 19+ is recommended.
 
 ## Quick Start
 
@@ -269,11 +267,11 @@ Every option, type and validator is in the [API reference](https://www.hyperfron
 
 ## Compatibility
 
-<!-- hf:media start id="runtimes" scene="runtimes-network-protocol" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 18 or later, evergreen browsers and web workers" -->
+<!-- hf:media start id="runtimes" scene="runtimes-network-protocol" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 22 or later, evergreen browsers and web workers" -->
 
 | Environment     | Supported |
 | --------------- | :-------: |
-| Node.js >= 18   |    ✅     |
+| Node.js >= 22   |    ✅     |
 | Modern Browsers |    ✅     |
 | Web Workers     |    ✅     |
 
@@ -284,6 +282,8 @@ Every option, type and validator is in the [API reference](https://www.hyperfron
 | Linux            |    ✅     |
 | macOS            |    ✅     |
 | Windows          |    ✅     |
+
+The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend.dev/docs/node-support/).
 
 ### Output Formats
 

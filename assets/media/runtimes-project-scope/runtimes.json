@@ -1,8 +1,8 @@
 {
   "slug": "runtimes-project-scope",
   "asset": "runtimes.png",
-  "generatedAt": "2026-09-12T21:32:32.644Z",
-  "sceneHash": "76b60689a60c5655",
+  "generatedAt": "2026-12-11T05:49:10.959Z",
+  "sceneHash": "eca45b4259890aa6",
   "sourceUrl": "stage:matrix",
   "profile": {
     "id": "runtimes",
@@ -24,7 +24,7 @@
   "stills": [
     {
       "asset": "runtimes.png",
-      "bytes": 18627,
+      "bytes": 17054,
       "maxBytes": 60000
     }
   ],
@@ -34,7 +34,7 @@
       "stills": [
         {
           "asset": "runtimes.png",
-          "bytes": 18627,
+          "bytes": 17054,
           "maxBytes": 60000
         }
       ]

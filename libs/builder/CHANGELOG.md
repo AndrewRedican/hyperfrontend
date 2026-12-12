@@ -2,10 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.7.6](https://github.com/AndrewRedican/hyperfrontend/compare/2265c166bf6507fd0a1fa72e0331d80cb91b2b24...30b3dba3d386362214a4188edb22f26117eee7e2) - 2026-12-11
+## [0.8.0](https://github.com/AndrewRedican/hyperfrontend/compare/2265c166bf6507fd0a1fa72e0331d80cb91b2b24...8d749ae67ef0b05bc4c95fc6936207f993cf0c18) - 2026-12-12
+
+### Breaking Changes
+
+- **BREAKING** require node 22.24 or later
+- **BREAKING** **lib-versioning:** require node 22.24 or later
+- **BREAKING** **lib-forge:** require node 22.24 or later
+- **BREAKING** **lib-project-scope:** require node 22.24 or later
+
+### Features
+
+- **BREAKING** require node 22.24 or later
 
 ### Dependency Updates
 
+- **BREAKING** **lib-versioning:** require node 22.24 or later
+- **BREAKING** **lib-forge:** require node 22.24 or later
+- **BREAKING** **lib-project-scope:** require node 22.24 or later
 - **lib-forge:** add the forge service with its registry, sign-in, tokens and git transport
 - **lib-forge:** add the forge entry with the push event and the capabilities forge lacks
 

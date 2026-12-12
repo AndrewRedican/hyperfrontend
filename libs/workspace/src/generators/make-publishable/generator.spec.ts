@@ -148,7 +148,7 @@ describe('makePublishableGenerator', () => {
       exports: { '.': './src/index.js', './package.json': './package.json' },
       license: 'MIT',
       sideEffects: false,
-      engines: { node: '>=18.0.0', npm: '>=8.0.0' },
+      engines: { node: '>=22.24.0', npm: '>=8.0.0' },
       keywords: ['a', 'acme', 'typescript'],
       funding: { type: 'github', url: 'https://example.test/sponsor' },
     })

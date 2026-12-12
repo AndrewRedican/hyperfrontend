@@ -152,6 +152,7 @@ Every package is published on its own and documented on the [libraries index](ht
 - [hyperfrontend.dev](https://www.hyperfrontend.dev): the API reference generated from every library, the guides, the demos, site-wide search, and the [articles](https://www.hyperfrontend.dev/articles/) with an [Atom feed](https://www.hyperfrontend.dev/feed.xml)
 - [Architecture](ARCHITECTURE.md): how the libraries compose, and why the seams sit where they do
 - [Library compatibility](LIBRARY_COMPATIBILITY.md): where every package runs and what it publishes, generated from the manifests
+- [Node.js support](NODE_SUPPORT.md): which Node.js releases the packages support, when the floor rises, and how the policy is held
 - [Manifesto](MANIFESTO.md): why this exists, where it is going, and what it will not build
 - [Acknowledgments](ACKNOWLEDGMENTS.md): the humans behind the code
 

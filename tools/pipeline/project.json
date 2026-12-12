@@ -13,6 +13,12 @@
         "command": "node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts"
       }
     },
+    "node-support": {
+      "executor": "@hyperfrontend/workspace:run-commands",
+      "options": {
+        "command": "node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/node-support.ts"
+      }
+    },
     "types-extract": {
       "executor": "@hyperfrontend/workspace:run-commands",
       "options": {

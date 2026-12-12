@@ -44,7 +44,7 @@ export async function loadModuleFile(absolutePath: string): Promise<unknown> {
 
 /**
  * Dynamically imports a JS/TS config module, normalizing failures into one
- * actionable error that names the Node version TypeScript configs require.
+ * actionable error that names the syntax a TypeScript config is limited to.
  *
  * @param absolutePath - Absolute path to the importable config module.
  * @returns The imported module namespace.
@@ -56,7 +56,7 @@ async function importModule(absolutePath: string): Promise<ImportedModule> {
   } catch (error) {
     throw createError(
       `Failed to load config ${absolutePath}: ${String(error)}. ` +
-        'TypeScript configs need Node >= 23.6 (or >= 22.6 with --experimental-strip-types) and erasable syntax only (no enums, namespaces, or parameter properties).'
+        'Node.js loads a TypeScript config by stripping its types, so it takes erasable syntax only (no enums, namespaces, or parameter properties).'
     )
   }
 }

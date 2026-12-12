@@ -98,7 +98,7 @@ describe('@hyperfrontend/builder ESM', () => {
     const manifest = JSON.parse(readFileSync(join(consumer.path, 'node_modules', '@hyperfrontend', 'builder', 'package.json'), 'utf8')) as {
       engines: { node: string }
     }
-    expect(manifest.engines.node).toBe('>=18.0.0')
+    expect(manifest.engines.node).toBe('>=22.24.0')
   })
 
   it('classifies package names through the presets entry', () => {

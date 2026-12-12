@@ -33,7 +33,8 @@ testRule(rule, {
           endColumn: 1,
         },
         {
-          message: 'Publishable library package.json is missing required field \'engines\'. Add: "engines": { "node": ">=18.0.0" }',
+          message:
+            'Publishable library package.json is missing required field \'engines\'. Add: "engines": { "node": ">=major.minor.patch" }, with the floor NODE_SUPPORT.md gives the package',
           line: 1,
           column: 1,
           endLine: 7,
@@ -64,7 +65,8 @@ testRule(rule, {
           column: 1,
         },
         {
-          message: 'Publishable library package.json is missing required field \'engines\'. Add: "engines": { "node": ">=18.0.0" }',
+          message:
+            'Publishable library package.json is missing required field \'engines\'. Add: "engines": { "node": ">=major.minor.patch" }, with the floor NODE_SUPPORT.md gives the package',
           line: 1,
           column: 1,
         },

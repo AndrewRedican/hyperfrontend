@@ -26,14 +26,14 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@e8893c57a1f3a2b659b6b55564fdfdbbd2982911 # v3.24.0
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: typescript
           queries: security-and-quality
           config-file: ./.github/codeql/codeql-config.yml
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@e8893c57a1f3a2b659b6b55564fdfdbbd2982911 # v3.24.0
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           category: '/language:typescript'
 
@@ -52,3 +52,7 @@ jobs:
       # why: the same check as the local audit target, so an advisory with a dated exception in audit-exceptions.json is excused here exactly as it is before a push
       - name: Check for security vulnerabilities
         run: node tools/pipeline/scripts/audit.mjs --level high
+
+      # why: Node.js is the one dependency no lockfile holds; the weekly run is what notices a line reaching end of life, a day Node.js moved and a security release the pin lacks, on days no commit lands
+      - name: Check Node.js support
+        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/node-support.ts --upstream

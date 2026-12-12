@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.0.0](https://github.com/AndrewRedican/hyperfrontend/compare/1de61db98e4fb143d671656221295fc1a281fde0...8d749ae67ef0b05bc4c95fc6936207f993cf0c18) - 2026-12-12
+
+### Breaking Changes
+
+- **BREAKING** **lib-testing:** require node 22.24 or later
+- **BREAKING** **lib-builder:** require node 22.24 or later
+- **BREAKING** require node 22.24 or later
+- **BREAKING** **lib-network-protocol:** require node 22.24 or later
+- **BREAKING** **lib-cryptography:** require node 22.24 or later
+
+### Features
+
+- **BREAKING** require node 22.24 or later
+
+### Dependency Updates
+
+- **BREAKING** **lib-testing:** require node 22.24 or later
+- **BREAKING** **lib-builder:** require node 22.24 or later
+- **BREAKING** **lib-network-protocol:** require node 22.24 or later
+- **BREAKING** **lib-cryptography:** require node 22.24 or later
+
 ## [3.0.6](https://github.com/AndrewRedican/hyperfrontend/compare/ca32edfc57223a23d14efecdc9170a9b584606f7...573c883bbc8b1c86580e5820eb8a9655745bef5b) - 2026-12-06
 
 ### Dependency Updates

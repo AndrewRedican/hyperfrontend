@@ -82,7 +82,7 @@ export function defaultAuditFiles(write: DescriptorWrite = writeSync): AuditFile
 }
 
 /**
- * Builds an audit log as one JSON lines file per tenant under a directory. It runs on Node.js 18, and two processes may share the directory.
+ * Builds an audit log as one JSON lines file per tenant under a directory. It runs on every Node.js the package supports, and two processes may share the directory.
  * It is for a local volume and never a network share: it rests on a single append landing whole at the end of the file,
  * and on a volume that emulates appending a record can be lost after its writer resolved, with nothing to detect it.
  *
@@ -101,7 +101,7 @@ export function defaultAuditFiles(write: DescriptorWrite = writeSync): AuditFile
  * @returns The log, frozen.
  * @throws {TypeError} `Invalid fileAuditLog options:` and one line per problem: a root that is no absolute path, a `sync` that is no boolean, a member that is no option.
  *
- * @example A durable audit log on Node.js 18
+ * @example A durable audit log on plain files
  * ```typescript
  * import { fileAuditLog } from '@hyperfrontend/server/store'
  *

@@ -29,6 +29,8 @@ Generators create compliant configs (the `library` generator writes `package.jso
 | `root-readme-packages`        | Root README lists library in packages table                                                                             |
 | `docs-site-library-docs`      | docs-site has page routes for library markdown                                                                          |
 
+`engines.node` is not free text: `NODE_SUPPORT.md` at the repository root states the policy, and `npx hf run tool-pipeline:node-support` holds every manifest to it before a push and in CI. A package that declares a command, imports a `node:` built-in, or depends on a package that does declares the floor of the oldest Node.js line still maintained (the generators' default); a package that imports nothing of Node.js keeps the floor it has. A changed floor means regenerating the document with `--write` and re-recording the package's runtime strip.
+
 ---
 
 ## Adding Entry Points

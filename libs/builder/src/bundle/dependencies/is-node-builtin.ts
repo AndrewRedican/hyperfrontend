@@ -1,6 +1,5 @@
-import { builtinModules } from 'node:module'
+import { isBuiltin } from 'node:module'
 
-// compat: node<18.6 module.isBuiltin arrived in Node 18.6, so the check is spelled over builtinModules until the floor passes
 /**
  * Reports whether an import specifier names a Node.js core module, with or
  * without the `node:` scheme.
@@ -14,4 +13,4 @@ import { builtinModules } from 'node:module'
  * isNodeBuiltin('rollup') // => false
  * ```
  */
-export const isNodeBuiltin = (specifier: string): boolean => specifier.startsWith('node:') || builtinModules.includes(specifier)
+export const isNodeBuiltin = (specifier: string): boolean => specifier.startsWith('node:') || isBuiltin(specifier)

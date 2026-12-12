@@ -94,7 +94,7 @@ many packages with shared internals and varied output needs:
 npm install --save-dev @hyperfrontend/builder
 ```
 
-That one install is all a build needs. TypeScript is a regular dependency rather than a peer, so declaration emit runs the compiler the builder itself depends on, and Rollup and its plugins ship inside the package; the published manifest declares no peer dependencies. The manifest declares Node.js 18 and npm 8, and the bundled Rollup plugins declare Node.js 20, so Node.js 20 or later is the recommended runtime.
+That one install is all a build needs. TypeScript is a regular dependency rather than a peer, so declaration emit runs the compiler the builder itself depends on, and Rollup and its plugins ship inside the package; the published manifest declares no peer dependencies. The manifest declares Node.js 22.24 or later and npm 8.
 
 ## Quick Start
 
@@ -151,13 +151,13 @@ Every config field, phase signature and result type is in the [API reference](ht
 
 ## Compatibility
 
-[`@hyperfrontend/builder`](https://www.hyperfrontend.dev/docs/libraries/builder/) is a build-time tool for Node.js 18 or later and npm 8 or later; browsers, Web Workers and CDN runtimes are not targets. On Node.js 18 the Rollup worker that `hf-build` spawns receives the flag it needs for the `crypto` global; only a direct import of the [`/bundle/rollup/worker`](https://www.hyperfrontend.dev/docs/libraries/builder/bundle/rollup/worker/) entry on Node.js 18 has to pass `--experimental-global-webcrypto` itself.
+[`@hyperfrontend/builder`](https://www.hyperfrontend.dev/docs/libraries/builder/) is a build-time tool for Node.js 22.24 or later and npm 8 or later; browsers, Web Workers and CDN runtimes are not targets.
 
-<!-- hf:media start id="runtimes" scene="runtimes-builder" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 18 or later; not a target for evergreen browsers and web workers" -->
+<!-- hf:media start id="runtimes" scene="runtimes-builder" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 22 or later; not a target for evergreen browsers and web workers" -->
 
 | Environment     | Supported |
 | --------------- | :-------: |
-| Node.js >= 18   |    ✅     |
+| Node.js >= 22   |    ✅     |
 | Modern Browsers |    ❌     |
 | Web Workers     |    ❌     |
 
@@ -168,6 +168,8 @@ Every config field, phase signature and result type is in the [API reference](ht
 | Linux            |    ✅     |
 | macOS            |    ✅     |
 | Windows          |    ✅     |
+
+The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend.dev/docs/node-support/).
 
 ### Output Formats
 

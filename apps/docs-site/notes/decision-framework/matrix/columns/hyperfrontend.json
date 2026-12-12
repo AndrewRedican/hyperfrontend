@@ -324,7 +324,7 @@
     {
       "id": "buildtime.participant-tooling-required",
       "value": "yes",
-      "note": "hf CLI (Node >= 18) generates the shell",
+      "note": "hf CLI (Node >= 22.24) generates the shell",
       "claimType": "officially-supported",
       "confidence": "high",
       "evidence": [
@@ -940,7 +940,7 @@
     {
       "id": "framework.version-floor-imposed",
       "value": "yes",
-      "note": "tooling requires Node >= 18",
+      "note": "tooling requires Node >= 22.24",
       "claimType": "officially-supported",
       "confidence": "high",
       "evidence": [
@@ -1831,7 +1831,7 @@
     {
       "id": "migration.participant.legacy-no-build-viable",
       "value": "conditional",
-      "condition": "the app's own build is never consumed (hf build packages the shell from config), but the hostee SDK must run in its pages and hf CLI needs Node >= 18",
+      "condition": "the app's own build is never consumed (hf build packages the shell from config), but the hostee SDK must run in its pages and hf CLI needs Node >= 22.24",
       "claimType": "inference",
       "confidence": "medium",
       "evidence": [

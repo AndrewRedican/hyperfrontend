@@ -276,6 +276,7 @@ function transformRootDocLinks(content: string): string {
     ['ARCHITECTURE.md', '/architecture'],
     ['CONTRIBUTING.md', '/docs/contributing'],
     ['MANIFESTO.md', '/docs/manifesto'],
+    ['NODE_SUPPORT.md', '/docs/node-support'],
     ['ACKNOWLEDGMENTS.md', '/docs/acknowledgments'],
     ['REGARDING_AI.md', '/docs/regarding-ai'],
   ]
@@ -329,6 +330,25 @@ export function getManifesto(): string | null {
   }
 
   const directPath = join(WORKSPACE_ROOT, 'MANIFESTO.md')
+  if (existsSync(directPath)) {
+    return transformRootDocLinks(readFileSync(directPath, 'utf-8'))
+  }
+
+  return null
+}
+
+/**
+ * Load the NODE_SUPPORT.md from generated or source files
+ *
+ * @returns The Node.js support policy content or null if not found
+ */
+export function getNodeSupport(): string | null {
+  const generatedPath = join(DOCS_DIR, 'node-support.md')
+  if (existsSync(generatedPath)) {
+    return transformRootDocLinks(readFileSync(generatedPath, 'utf-8'))
+  }
+
+  const directPath = join(WORKSPACE_ROOT, 'NODE_SUPPORT.md')
   if (existsSync(directPath)) {
     return transformRootDocLinks(readFileSync(directPath, 'utf-8'))
   }

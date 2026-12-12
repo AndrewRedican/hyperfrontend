@@ -112,7 +112,7 @@ describe('@hyperfrontend/testing ESM', () => {
       expect(files.filter((file) => !existsSync(installedPath(consumer, file)))).toEqual([])
     })
 
-    it('declares no runtime dependencies, names jsdom as an optional peer and requires Node 22.18 or later', () => {
+    it('declares no runtime dependencies, names jsdom as an optional peer and requires Node 22.24 or later', () => {
       const manifest = JSON.parse(readFileSync(installedPath(consumer, 'package.json'), 'utf8')) as Record<string, unknown>
       expect({
         dependencies: manifest.dependencies,
@@ -123,7 +123,7 @@ describe('@hyperfrontend/testing ESM', () => {
         dependencies: undefined,
         peers: { jsdom: '>=26.0.0' },
         meta: { jsdom: { optional: true } },
-        engines: { node: '>=22.18.0', npm: '>=8.0.0' },
+        engines: { node: '>=22.24.0', npm: '>=8.0.0' },
       })
     })
 

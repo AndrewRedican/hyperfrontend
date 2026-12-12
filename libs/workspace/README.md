@@ -85,7 +85,7 @@ A local executor is a function of its options and the task's context; a local ge
 npm install --save-dev @hyperfrontend/workspace
 ```
 
-Requires Node.js 24 or later. The peers are optional, so install the ones the workspace uses: [`@hyperfrontend/testing`](https://www.hyperfrontend.dev/docs/libraries/testing/) for the test and e2e executors, [`@hyperfrontend/linter`](https://www.hyperfrontend.dev/docs/libraries/linter/) for the inferred lint target and prettier for the format command and the generators. A browser e2e suite also needs jsdom, the test runtime's own optional peer: the e2e executor and the generator that writes such a suite name the install line when it is missing. The type check and the build run on the TypeScript the package itself depends on, so the root may carry whatever TypeScript the editor wants, or none.
+Requires Node.js 24.24 or later. The peers are optional, so install the ones the workspace uses: [`@hyperfrontend/testing`](https://www.hyperfrontend.dev/docs/libraries/testing/) for the test and e2e executors, [`@hyperfrontend/linter`](https://www.hyperfrontend.dev/docs/libraries/linter/) for the inferred lint target and prettier for the format command and the generators. A browser e2e suite also needs jsdom, the test runtime's own optional peer: the e2e executor and the generator that writes such a suite name the install line when it is missing. The type check and the build run on the TypeScript the package itself depends on, so the root may carry whatever TypeScript the editor wants, or none.
 
 ## Quick Start
 
@@ -126,7 +126,7 @@ The first command writes `hf.json` and the base configurations and settles the r
 
 ## Compatibility
 
-Requires Node.js 24 or later. There is no browser build.
+Requires Node.js 24.24 or later. There is no browser build.
 
 <!-- hf:media start id="runtimes" scene="runtimes-workspace" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 24 or later; not a target for evergreen browsers and web workers" -->
 
@@ -143,6 +143,8 @@ Requires Node.js 24 or later. There is no browser build.
 | Linux            |    ✅     |
 | macOS            |    ✅     |
 | Windows          |    ✅     |
+
+The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend.dev/docs/node-support/).
 
 ### Output Formats
 

@@ -26,6 +26,7 @@ const pathLabels: Record<string, string> = {
   versioning: '@hyperfrontend/versioning',
   releases: 'Changelog',
   downloads: 'Downloads',
+  'node-support': 'Node.js Support',
 }
 
 export function Breadcrumb() {

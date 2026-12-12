@@ -31,7 +31,7 @@
   "prerequisites": {
     "knowledge": [
       "A directory of built static files, such as the dist directory a bundler writes",
-      "Node.js 18 or later on the machine that serves it",
+      "Node.js 22.24 or later on the machine that serves it",
       "A proxy or platform in front of the process that terminates TLS, since the server speaks plain HTTP"
     ]
   },
