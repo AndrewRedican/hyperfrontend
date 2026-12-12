@@ -1,7 +1,7 @@
 /**
  * What a plan and a run look like to a reader: the plan summary with every chain, the first
- * reasons of every task and every skip, the run summary with the totals, the task table and a
- * Mermaid timeline, and the table a chain's check run shows.
+ * reasons of every task and every skip, the run summary with the totals, the task table, what
+ * became of each publish and a Mermaid timeline, and the table a chain's check run shows.
  *
  * @module pipeline/report
  */
@@ -314,6 +314,54 @@ export function timelineLines(results: RunResults, plan: Plan): string[] {
   return lines.length === 0 ? [] : [...header, ...lines, '```']
 }
 
+/** The target that publishes a project's version. */
+const PUBLISH = 'publish'
+
+/** What a publish that ended each way is said to have done; a held one was kept back by something outside itself, named beside it. */
+const PUBLISH_WORDS: Readonly<Record<OutcomeKind, string>> = {
+  success: 'published',
+  failure: 'failed',
+  skipped: 'held',
+  cancelled: 'cancelled',
+}
+
+/**
+ * What a run decided for each package it was to publish: which went out, which were held and by what. A held publish names the chain
+ * and the task that held it, or the publish it had to follow with what held that one, so the table alone answers why a package is
+ * not on the registry.
+ *
+ * @param results - The tasks of the leg that publishes
+ * @param published - What a publish that succeeded is said to have done; `published` unless the run only rehearsed
+ * @returns The lines, or none when the leg was to publish nothing
+ *
+ * @example One package held by its own chain on another leg
+ * ```typescript
+ * publishLines(results.tasks)
+ * // => ['### Publishes', '', '1 of 2 published.', '', '| package | publish | held or failed by |', '| --- | --- | --- |',
+ * //     '| lib-a | ✅ published |  |',
+ * //     '| lib-b | ⏭️ held | sibling-environment: lib-b (windows) did not succeed: lib-b:test failed |', '']
+ * ```
+ */
+export function publishLines(results: readonly TaskResult[], published = PUBLISH_WORDS.success): string[] {
+  const publishes = results.filter((task) => task.target === PUBLISH)
+  if (publishes.length === 0) return []
+  const went = publishes.filter((task) => task.outcome === Outcome.Success).length
+  return [
+    '### Publishes',
+    '',
+    `${went} of ${publishes.length} ${published}.`,
+    '',
+    '| package | publish | held or failed by |',
+    '| --- | --- | --- |',
+    ...publishes.map((task) => {
+      const word = task.outcome === Outcome.Success ? published : PUBLISH_WORDS[task.outcome]
+      const why = task.outcome === Outcome.Success ? '' : cell(task.detail ?? `${task.id} ${task.outcome}`)
+      return `| ${task.project} | ${MARKS[task.outcome]} ${word} | ${why} |`
+    }),
+    '',
+  ]
+}
+
 /**
  * The Markdown summary of a run.
  *
@@ -331,6 +379,7 @@ export function runSummary(results: RunResults, plan: Plan | null): string[] {
     '| --- | --- | --- | --- | --- |',
     ...taskRows(results.tasks, true),
     '',
+    ...publishLines(results.tasks),
     ...failureLines(results.tasks),
     ...(plan === null ? [] : timelineLines(results, plan)),
   ]
