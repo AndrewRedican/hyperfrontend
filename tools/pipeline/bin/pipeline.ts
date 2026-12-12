@@ -8,8 +8,8 @@
  * `graph-state [--expect <digest>]`, `tag`, `release [--lookback <n>]`, `dispatch-native --tags <tag>[,<tag>]`, `budget`,
  * `affected --target <target> [--base <ref>] [--head <ref>] [--json|--explain|--projects]`,
  * `summary --results <file> [--plan <file>] [--summary]`,
- * `rehearse [--plan <file> | --from <dir> | --main --all] [--fail <leg>:<task>]... [--stop <leg>:<task>]... [--lose <leg>]...` or
- * `compare --left <dir> --right <dir>`.
+ * `rehearse [--plan <file> | --from <dir> | --main --all] [--fail <leg>:<task>]... [--stop <leg>:<task>]... [--lose <leg>]...`,
+ * `compare --left <dir> --right <dir>` or `gate [--plan <file>] [--summary]`.
  *
  * @module bin/pipeline
  */
@@ -109,7 +109,7 @@ function summarise(lines: readonly string[]): void {
 const readText = (path: string): string | null => (existsSync(resolvePath(path)) ? readFileSync(resolvePath(path), 'utf8') : null)
 const runState = runStateCommands({ root, host, say, notice, readText })
 const jobs = jobCommands({ root, host, say, readText })
-const replay = replayCommands({ root, say, planNow: () => plan(true) })
+const replay = replayCommands({ root, host, say, summarise, planNow: () => plan(true) })
 
 /**
  * Writes a JSON file, creating its directory.
@@ -583,6 +583,8 @@ if (command === 'plan') {
   replay.rehearse(values).catch(fail)
 } else if (command === 'compare') {
   replay.compare(values.left, values.right)
+} else if (command === 'gate') {
+  exitWith(replay.gate(values.plan ?? `${PIPELINE_DIRECTORY}/plan.json`))
 } else {
   throw createError(`unknown command ${command ?? ''}: ${USAGE}`)
 }

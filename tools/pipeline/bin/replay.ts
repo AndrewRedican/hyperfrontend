@@ -3,11 +3,14 @@
  * of a plan with each task's outcome said by the command line or by a run's recorded results, and
  * shows what the run would publish; `compare` sets two recorded runs side by side. Both read a
  * directory a run left: the pipeline directory of a run on this machine, or the artifacts of a
- * workflow run as `gh run download` unpacks them, each in a directory of its own name.
+ * workflow run as `gh run download` unpacks them, each in a directory of its own name. `gate`
+ * asks the CI host, in a job that follows the legs, for what the publish gate of a run on main
+ * reads, and fails when those reads are not sound.
  *
  * @module bin/replay
  */
 
+import type { CiHost } from '@hyperfrontend/forge'
 import type { Recorded } from '../src/pipeline/compare'
 import type { Plan, RunResults } from '../src/pipeline/model'
 import type { ReadLegResults } from '../src/pipeline/siblings'
@@ -19,11 +22,18 @@ import { values as valuesOf } from '@hyperfrontend/immutable-api-utils/built-in-
 import { githubArtifactFile } from '../src/host/github/artifacts'
 import { HOST_LAYOUT } from '../src/host/layout'
 import { compareRuns } from '../src/pipeline/compare'
+import { probeGate, probeLines } from '../src/pipeline/gate-probe'
 import { Environment } from '../src/pipeline/model'
 import { rehearsalLines, rehearse } from '../src/pipeline/rehearse'
 
 /** The artifact a workflow run uploads its plan as, and the file inside it. */
 const PLAN_ARTIFACT = join('pipeline-plan', 'plan.json')
+
+/** How long the probe waits for the CI host to name the end of a leg's job: the job that probes follows the legs, so only the host's own delay is waited out. */
+const PROBE_TIMEOUT_MS = 2 * 60 * 1000
+
+/** How long between two questions of the probe. */
+const PROBE_INTERVAL_MS = 10 * 1000
 
 /**
  * The reader of the results a leg's job left, through the CI host the process runs on.
@@ -43,6 +53,10 @@ export function hostLegResults(): ReadLegResults | null {
 export interface ReplayContext {
   /** The workspace root, absolute. */
   readonly root: string
+  /** The CI host the process runs on, or null. */
+  readonly host: CiHost | null
+  /** Appends lines to the run's summary, when the command line asks for one. */
+  readonly summarise: (lines: readonly string[]) => void
   /** Writes a line of the command's output. */
   readonly say: (line: string) => void
   /** Plans the working tree as a run on the main branch would, for a rehearsal that names no plan. */
@@ -69,13 +83,15 @@ export interface ReplayCommands {
   rehearse(asked: RehearsalArguments): Promise<void>
   /** Prints two recorded runs side by side. */
   compare(left: string | undefined, right: string | undefined): void
+  /** Probes what the publish gate reads of the run the process is a job of; resolves false when the reads are not sound. */
+  gate(planPath: string): Promise<boolean>
 }
 
 /**
  * The commands over what runs left.
  *
- * @param context - The workspace root, the output and the planner
- * @returns `rehearse` and `compare`, each printing through the context
+ * @param context - The workspace root, the CI host, the output and the planner
+ * @returns `rehearse`, `compare` and `gate`, each printing through the context
  */
 export function replayCommands(context: ReplayContext): ReplayCommands {
   const { root, say } = context
@@ -103,6 +119,28 @@ export function replayCommands(context: ReplayContext): ReplayCommands {
     compare: (left, right) => {
       if (left === undefined || right === undefined) throw createError('compare needs --left <dir> and --right <dir>')
       for (const line of compareRuns(recordedAt(left), recordedAt(right))) say(line)
+    },
+    gate: async (planPath) => {
+      const readResults = hostLegResults()
+      if (context.host === null || readResults === null)
+        throw createError('gate asks the CI host for the jobs of a run and the results they left: it runs in a job')
+      if (!existsSync(resolved(planPath))) {
+        // why: a plan that failed uploaded nothing, and then no leg ran either
+        say(`no plan at ${planPath}: no leg ran, so the publish gate has nothing to read`)
+        return true
+      }
+      const planned = parse(readFileSync(resolved(planPath), 'utf8')) as Plan
+      const probe = await probeGate({
+        plan: planned,
+        fetchJobs: context.host.jobs,
+        readResults,
+        timeoutMs: PROBE_TIMEOUT_MS,
+        intervalMs: PROBE_INTERVAL_MS,
+      })
+      const lines = probeLines(probe)
+      for (const line of lines) say(line)
+      context.summarise(lines)
+      return probe.faults.length === 0
     },
   }
 }
