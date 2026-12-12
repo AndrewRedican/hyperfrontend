@@ -4797,6 +4797,34 @@
     animation: ci-hive-pane 0.4s ease-out backwards;
   }
 
+  /* A cell of a run's row. A run folded under a later one closes each cell to nothing, so the row is its top border and a hair of
+     room under it: a line. Unfolded, the line opens into the row. */
+  .ci-fold {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition:
+      grid-template-rows 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+      padding-bottom 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .ci-fold > div {
+    min-height: 0;
+    overflow: hidden;
+    transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  tr[data-folded] .ci-fold {
+    grid-template-rows: 0fr;
+  }
+
+  tr[data-folded] .ci-fold > div {
+    opacity: 0;
+  }
+
+  tr[data-folded='line'] .ci-fold {
+    padding-bottom: 2px;
+  }
+
   /* The line under a step of the matrix's story: empty ahead of it, filling while it is held, full once it is told. */
   .ci-step-fill {
     transform: scaleX(0);
@@ -4891,6 +4919,11 @@
     .ci-hive-disc,
     .ci-hive-icon,
     .ci-hive-link {
+      transition: none;
+    }
+
+    .ci-fold,
+    .ci-fold > div {
       transition: none;
     }
 

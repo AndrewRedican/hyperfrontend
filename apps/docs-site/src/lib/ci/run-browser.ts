@@ -1,6 +1,8 @@
 import type { ExecutionStatus, Workflow } from './execution'
 import type { Environment, RunOutcome } from './model'
+import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { ceil, max } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
+import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 
 /**
  * What a run is for: a pull request's check before merge, the run of a merge on `main`, the run
@@ -122,15 +124,30 @@ export interface BrowserQuery {
 /** How the browser opens. */
 export const DEFAULT_QUERY: BrowserQuery = { sort: 'at', descending: true, text: '', filter: 'all', page: 0 }
 
-/** How many rows a page holds. */
+/** How many families a page holds. */
 export const PAGE_SIZE = 10
 
-/** One page of rows. */
+/**
+ * The runs of one change: every check of a pull request and the run of its merge. Each run after the first supersedes the ones
+ * before it, since it ran a later state of the same change. A run of no pull request is a family of its own.
+ */
+export interface RunFamily {
+  /** What the runs share: the pull request, the branch of a check that names no pull request, or the run itself */
+  key: string
+  /** The newest run, which supersedes the rest */
+  head: RunSummary
+  /** The runs it supersedes, newest first */
+  earlier: RunSummary[]
+}
+
+/** One page of families. */
 export interface BrowserPage {
-  /** The rows of the page */
-  rows: RunSummary[]
-  /** How many rows the query keeps across every page */
+  /** The families of the page */
+  rows: RunFamily[]
+  /** How many families the query keeps across every page */
   total: number
+  /** How many runs the query keeps across every page */
+  runs: number
   /** How many pages */
   pages: number
   /** The page shown, from zero, within the pages */
@@ -156,6 +173,60 @@ export function runRef(run: Pick<RunSummary, 'workflow' | 'number'>): string {
  */
 export function durationOf(attempt: Pick<AttemptSummary, 'startedAt' | 'endedAt'>): number | null {
   return attempt.startedAt === null || attempt.endedAt === null ? null : attempt.endedAt - attempt.startedAt
+}
+
+/**
+ * The family a run belongs to: its pull request, for a check of one and for the run of its merge; the branch, for a check that
+ * names no pull request; else the run alone.
+ *
+ * @param run - A run as the browser lists it
+ * @returns `pr:227`, `branch:week-2026-12-07_8` or `run:48939215656`
+ */
+export function familyKey(run: Pick<RunSummary, 'id' | 'kind' | 'pr' | 'branch'>): string {
+  if (run.kind !== 'pull-request' && run.kind !== 'merge') return `run:${run.id}`
+  if (run.pr !== null) return `pr:${run.pr}`
+  return run.kind === 'pull-request' && run.branch !== null ? `branch:${run.branch}` : `run:${run.id}`
+}
+
+/**
+ * The order of two runs in time.
+ *
+ * @param left - One run
+ * @param right - The other
+ * @returns Negative when the left is the earlier
+ */
+function byTime(left: RunSummary, right: RunSummary): number {
+  return left.at - right.at || left.id - right.id
+}
+
+/**
+ * Some runs as their families, each newest first.
+ *
+ * @param runs - The runs, in any order
+ * @returns One family per change, in the order its first run is met
+ */
+export function familiesOf(runs: readonly RunSummary[]): RunFamily[] {
+  const members = createMap<string, RunSummary[]>()
+  for (const run of runs) {
+    const key = familyKey(run)
+    const family = members.get(key)
+    if (family === undefined) members.set(key, [run])
+    else family.push(run)
+  }
+  return [...members].map(([key, family]) => {
+    const [head, ...earlier] = family.sort((left, right) => byTime(right, left)) as [RunSummary, ...RunSummary[]]
+    return { key, head, earlier }
+  })
+}
+
+/**
+ * The runs a later run of the same family supersedes, whatever a filter keeps of the family.
+ *
+ * @param runs - Every run listed
+ * @returns The ids of the superseded runs
+ */
+export function supersededRuns(runs: readonly RunSummary[]): Set<number> {
+  return createSet(familiesOf(runs).flatMap((family) => family.earlier.map((run) => run.id)))
 }
 
 /**
@@ -260,20 +331,19 @@ function compare(left: RunSummary, right: RunSummary, sort: SortKey): number {
 }
 
 /**
- * The page of runs a query shows.
+ * The page of families a query shows: the runs it keeps, gathered by family, and the families ordered by their newest run.
  *
  * @param runs - The runs listed
  * @param query - The order, the filter, the text and the page
- * @returns The rows of the page, with the totals
+ * @returns The families of the page, with the totals
  */
 export function queryRuns(runs: readonly RunSummary[], query: BrowserQuery): BrowserPage {
-  const kept = runs
-    .filter((run) => passesFilter(run, query.filter) && matchesText(run, query.text))
-    .sort((left, right) => {
-      const order = compare(left, right, query.sort) || left.at - right.at || left.id - right.id
-      return query.descending ? -order : order
-    })
-  const pages = max(1, ceil(kept.length / PAGE_SIZE))
+  const kept = runs.filter((run) => passesFilter(run, query.filter) && matchesText(run, query.text))
+  const families = familiesOf(kept).sort((left, right) => {
+    const order = compare(left.head, right.head, query.sort) || byTime(left.head, right.head)
+    return query.descending ? -order : order
+  })
+  const pages = max(1, ceil(families.length / PAGE_SIZE))
   const page = max(0, query.page >= pages ? pages - 1 : query.page)
-  return { rows: kept.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE), total: kept.length, pages, page }
+  return { rows: families.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE), total: families.length, runs: kept.length, pages, page }
 }
