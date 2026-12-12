@@ -1,7 +1,8 @@
 /**
  * The scheduler: runs a task the moment every task it needs has succeeded and a slot of its
  * weight is free, serves the ready tasks by their chain's rank, skips the dependents of a
- * failure, keeps everything independent running, and records when each task started and ended.
+ * failure naming what started it, keeps everything independent running, and records when each
+ * task started and ended.
  *
  * @module pipeline/schedule
  */
@@ -95,6 +96,28 @@ export function validateSchedule<Task extends ScheduleTask>(options: ScheduleOpt
   for (const task of options.tasks) visit(task.id, [])
 }
 
+/** What first kept a task from succeeding: the task itself when it ran or was held at run time, else the task at the root of the prerequisites that held it. */
+interface Cause {
+  /** The task at the root. */
+  readonly id: string
+  /** What its result says of it: its detail, or its outcome when it carries none. */
+  readonly why: string
+}
+
+/**
+ * Why a task is skipped behind a prerequisite, naming the prerequisite and, when that is not where the trouble started or says more
+ * than that it failed, the task at the root with what its result says.
+ *
+ * @param failed - The prerequisite that did not succeed
+ * @param root - What first kept that prerequisite from succeeding
+ * @returns The detail
+ */
+function behind(failed: string, root: Cause): string {
+  const head = `${PipelineRule.PrerequisiteFailed}: ${failed}`
+  if (root.id !== failed) return `${head}, behind ${root.id} (${root.why})`
+  return root.why === Outcome.Failure ? head : `${head} (${root.why})`
+}
+
 /**
  * A result for a task that never ran.
  *
@@ -137,8 +160,10 @@ export async function runSchedule<Task extends ScheduleTask>(options: ScheduleOp
   const running = createMap<string, Promise<void>>()
   const slots = { [Weights.Light]: 0, [Weights.Heavy]: 0 }
   const limits = { [Weights.Light]: options.parallel, [Weights.Heavy]: options.heavy }
-  const finish = (task: Task, result: ScheduleResult): void => {
+  const causes = createMap<string, Cause>()
+  const finish = (task: Task, result: ScheduleResult, root?: Cause): void => {
     results.set(task.id, result)
+    if (result.outcome !== Outcome.Success) causes.set(task.id, root ?? { id: task.id, why: result.detail ?? result.outcome })
     options.onEnd?.(task, result)
   }
   const start = (task: Task): void => {
@@ -179,7 +204,9 @@ export async function runSchedule<Task extends ScheduleTask>(options: ScheduleOp
         const failed = task.needs.find((need) => results.has(need) && results.get(need)?.outcome !== Outcome.Success)
         if (failed !== undefined) {
           pending.delete(task.id)
-          finish(task, unrun(task.id, Outcome.Skipped, `${PipelineRule.PrerequisiteFailed}: ${failed}`))
+          // why: a skip names what started it, so a reader of one task's result need not walk the chain of skips back to the failure
+          const root = causes.get(failed) as Cause
+          finish(task, unrun(task.id, Outcome.Skipped, behind(failed, root)), root)
           settled = false
         }
       }

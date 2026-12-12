@@ -151,6 +151,40 @@ describe('runSchedule', () => {
     expect(results.get('b')?.detail).toBe('prerequisite-failed: a')
   })
 
+  it('names the task at the root behind a prerequisite that was itself skipped', async () => {
+    const results = await runSchedule({
+      tasks: [task('a', [], { ends: 'failure' }), task('b', ['a']), task('c', ['b']), task('d', ['c'])],
+      parallel: 1,
+      heavy: 1,
+      run: immediate,
+    })
+    expect([results.get('c')?.detail, results.get('d')?.detail]).toEqual([
+      'prerequisite-failed: b, behind a (failure)',
+      'prerequisite-failed: c, behind a (failure)',
+    ])
+  })
+
+  it('carries what a prerequisite says of why it did not succeed, however far behind it a task stands', async () => {
+    const held = 'sibling-environment: lib-a (windows) did not succeed: lib-a:test failed'
+    const results = await runSchedule({
+      tasks: [
+        task('a', [], { ends: 'skipped' }),
+        task('b', ['a']),
+        task('c', ['b']),
+        task('d', [], { ends: 'cancelled' }),
+        task('e', ['d']),
+      ],
+      parallel: 1,
+      heavy: 1,
+      run: async (item) => ({ outcome: item.ends, exitCode: null, log: null, detail: item.id === 'a' ? held : null }),
+    })
+    expect([results.get('b')?.detail, results.get('c')?.detail, results.get('e')?.detail]).toEqual([
+      `prerequisite-failed: a (${held})`,
+      `prerequisite-failed: b, behind a (${held})`,
+      'prerequisite-failed: d (cancelled)',
+    ])
+  })
+
   it('runs a task only after every need succeeded', async () => {
     const order: string[] = []
     await runSchedule({
