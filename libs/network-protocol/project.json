@@ -18,6 +18,12 @@
       }
     }
   },
+  "namedInputs": {
+    "readmeMedia": [
+      "{workspaceRoot}/assets/media/banner-network-protocol/*.json",
+      "{workspaceRoot}/assets/media/runtimes-network-protocol/*.json"
+    ]
+  },
   "targets": {
     "version": {},
     "version-check": {},
