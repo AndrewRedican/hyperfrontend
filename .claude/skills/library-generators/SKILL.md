@@ -54,7 +54,7 @@ The publishable path asks "Where does this package run?" and writes the answer t
 
 ## What make-publishable Writes
 
-Besides the project's own files, the E2E project and the status workflow, the generator registers the package everywhere the workspace lists its packages. Every registration is written only when missing, so re-running it changes nothing.
+Besides the project's own files and the E2E project, the generator registers the package everywhere the workspace lists its packages. Every registration is written only when missing, so re-running it changes nothing.
 
 | Surface                                                    | What is written                                                                                                  |
 | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |

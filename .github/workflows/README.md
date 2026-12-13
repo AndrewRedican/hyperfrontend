@@ -85,32 +85,6 @@ The main run after the merge never inherits. It plans from the last planned main
 - `create-github-release`: Creates GitHub releases with changelog for the newest version tags of each project, three unless the `RELEASE_LOOKBACK` repository variable says otherwise
 - `dispatch-native-builds`: Dispatches the native binary workflows for the tags `push-tags` created
 
-### Individual Library CI (ci-lib-\*.yml)
-
-**Trigger**: `workflow_run` - fires after `ci-main.yml` completes
-**Purpose**: Per-project build badges WITHOUT redundant builds
-
-**How it works**:
-
-1. `ci-main.yml` runs the plan and uploads `pipeline-results-linux`
-2. When it completes, individual `ci-lib-*.yml` workflows trigger via `workflow_run`
-3. Each individual workflow uses `_lib-status.yml` template to read the library's chain outcome from the results of the newest runs
-4. No building happens - just status reporting for badges
-
-### Library Status Reporter ([\_lib-status.yml](./_lib-status.yml))
-
-**Trigger**: Called by `ci-lib-*.yml` workflows via `workflow_call`
-**Purpose**: Reusable template to report a library's chain outcome from the main run's results
-
-**Inputs**:
-
-- `project-name`: project name from `project.json` (e.g., lib-nexus)
-- `library-path`: Path to library (e.g., libs/nexus)
-
-**Jobs**:
-
-- `check-status`: Downloads `pipeline-results-linux` from the newest completed `ci` runs on `main` and reports the project's chain outcome, walking back while the project had no chain
-
 ### Full Run ([full-run.yml](./full-run.yml))
 
 **Trigger**:
