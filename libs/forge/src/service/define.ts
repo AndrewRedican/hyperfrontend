@@ -37,6 +37,9 @@ import { forgeSignatures, openForgeShield } from './shield'
 import { createSignIn } from './sign-in'
 import { transportRoutes } from './transport/routes'
 import { profileRoutes } from './web/profile'
+import { createReadme } from './web/readme'
+import { pageRoutes } from './web/routes'
+import { staticRoutes } from './web/static'
 
 // note: The members ForgeOptions has; any other is refused.
 const OPTION_NAMES: readonly string[] = freeze([
@@ -221,6 +224,8 @@ async function startForge(
       report,
     })
     releases.push(() => egress.flush())
+    const readme = createReadme({ module: options.readmeWorker, clock: SYSTEM_CLOCK, report })
+    releases.push(() => readme.close())
     const limits = createLimits(runtime)
     const signIn = createSignIn(runtime, registry.collections, limits)
     const pages = {
@@ -256,6 +261,8 @@ async function startForge(
             ...transportRoutes({ runtime, registry, identity: transport, egress, limits, record }),
             ...signIn.routes,
             ...profileRoutes(runtime, registry, pages, limits),
+            ...pageRoutes({ runtime, registry, identities: pages, egress, limits, readme }),
+            ...staticRoutes(settings.site, options.stylesheet),
             ...apiRoutes(runtime, api, limits, registryHandlers(runtime, registry, extras)),
             ...apiRoutes(runtime, api, limits, hookHandlers(runtime, registry)),
             ...apiRoutes(runtime, api, limits, mirrorHandlers(runtime, registry)),

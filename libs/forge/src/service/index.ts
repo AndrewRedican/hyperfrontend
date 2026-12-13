@@ -16,5 +16,7 @@ export type {
   ForgeSettings,
   ForgeSite,
 } from './settings'
+export type { ReadmeAlign, ReadmeNode, ReadmeParser } from './web/markdown'
 export { defineForge, runForge } from './define'
 export { settingsProblems } from './settings-problems'
+export { isReadmeWorker, serveReadmeWorker } from './web/readme-worker'
