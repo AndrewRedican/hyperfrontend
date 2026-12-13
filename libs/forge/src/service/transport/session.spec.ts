@@ -117,4 +117,20 @@ describe('openSession', () => {
     await new Promise((resolve) => setImmediate(resolve))
     expect({ paused, resumed, bytes: bodyClosed.mock.calls }).toEqual({ paused: true, resumed: true, bytes: [[100000]] })
   })
+
+  it("reads the child's output again once a body that was full has closed, so the child can close", async () => {
+    const { child, output } = standIn()
+    const session = openSession(
+      { git: { spawn: () => child, end: jest.fn() }, clock: SYSTEM_CLOCK, ceilingMs: 60000 },
+      { ...CALL, prefix: Buffer.alloc(0) },
+      { bodyClosed: jest.fn(), childClosed: jest.fn() }
+    )
+    output.write(Buffer.alloc(100000))
+    await new Promise((resolve) => setImmediate(resolve))
+    const paused = output.isPaused()
+    const closed = new Promise((resolve) => session.body.once('close', resolve))
+    session.body.destroy()
+    await closed
+    expect({ paused, read: !output.isPaused() }).toEqual({ paused: true, read: true })
+  })
 })
