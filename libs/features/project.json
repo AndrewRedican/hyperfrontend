@@ -19,6 +19,9 @@
       "note": "Support is per entry point: `/host` and `/hostee` are browser runtimes, `/cli`, `/server`, and `/generators` are Node-only, and the root entry is DOM-free and runs anywhere. TypeScript `feature.config.*` and `*.contract.*` files are imported natively, with Node.js stripping their types, so they are limited to erasable syntax (no enums, namespaces or parameter properties)."
     }
   },
+  "namedInputs": {
+    "readmeMedia": ["{workspaceRoot}/assets/media/banner-features/*.json", "{workspaceRoot}/assets/media/runtimes-features/*.json"]
+  },
   "targets": {
     "version": {},
     "version-check": {},
