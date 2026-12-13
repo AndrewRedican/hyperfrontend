@@ -18,6 +18,9 @@
       }
     }
   },
+  "namedInputs": {
+    "readmeMedia": ["{workspaceRoot}/assets/media/banner-cryptography/*.json", "{workspaceRoot}/assets/media/runtimes-cryptography/*.json"]
+  },
   "targets": {
     "version": {},
     "version-check": {},
