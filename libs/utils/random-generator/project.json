@@ -18,6 +18,12 @@
       }
     }
   },
+  "namedInputs": {
+    "readmeMedia": [
+      "{workspaceRoot}/assets/media/banner-random-generator-utils/*.json",
+      "{workspaceRoot}/assets/media/runtimes-random-generator-utils/*.json"
+    ]
+  },
   "targets": {
     "version": {},
     "version-check": {},
