@@ -226,8 +226,8 @@ export async function startPages(root: string, parts: PagesParts = {}, setup: Pa
     // how: the 51 commits are written by one import, each with its parent's tree, the first from the commit of the docs
     const commits = from({ length: 51 }, (_, index) => {
       const message = `commit ${index + 1} of a long branch`
-      const head = `commit refs/heads/long\ncommitter Spec <spec@example.com> ${started + 120} +0000\ndata ${message.length}\n${message}\n`
-      return `${head}${index === 0 ? `from ${docs}\n` : ''}\n`
+      const head = `commit refs/heads/long\ncommitter Spec <spec@example.com> ${started + 120} +0000\ndata ${message.length + 1}\n${message}\n`
+      return `${head}${index === 0 ? `from ${docs}\n` : ''}`
     })
     feed(commits.join(''), 'fast-import', '--quiet')
     branches.push('long')
