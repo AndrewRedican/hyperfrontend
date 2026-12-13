@@ -19,6 +19,9 @@
       "note": "Needs Node.js 22.24 or later: the preload installs synchronous module hooks and loads TypeScript specs through Node's own type stripping."
     }
   },
+  "namedInputs": {
+    "readmeMedia": ["{workspaceRoot}/assets/media/banner-testing/*.json", "{workspaceRoot}/assets/media/runtimes-testing/*.json"]
+  },
   "targets": {
     "version": {},
     "version-check": {},
