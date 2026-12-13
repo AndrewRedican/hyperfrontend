@@ -109,7 +109,9 @@ function sendForBytes(origin: string, method: string, path: string, headers: Rea
  * Starts an instance and pushes a history to `acme/public` for the pages to show: two commits and a tip on `main`, a branch whose name
  * holds a slash, an annotated and a plain tag, a tag that names a blob, a branch of an unrelated history, a file whose name needs
  * encoding, a symbolic link and a submodule; `acme/private` gets the first commit, and `acme/empty` none. The entries a working tree
- * cannot hold on every platform are written to the index alone.
+ * cannot hold on every platform are written to the index alone. Every commit and tag is dated from the first commit and never from the
+ * clock, so the order a page lists refs in is the same on every machine: the branches are as new as each other but the unrelated
+ * history, which is older, and the annotated tag is newer than the commit it names.
  *
  * @param root - A directory of the spec's own.
  * @param parts - The heavier parts the spec asks for.
@@ -129,11 +131,14 @@ export async function startPages(root: string, parts: PagesParts = {}, setup: Pa
     options: { ...(parts.logged === true ? {} : { git: ['git'] }), ...setup.options },
   })
   const { client, work, token } = transport
-  const git = (...args: string[]): string => {
-    const outcome = client.local(args, work)
+  const gitAt = (date: string, ...args: string[]): string => {
+    const outcome = client.local(args, work, { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date })
     if (outcome.code !== 0) throw createError(`git ${args.join(' ')} failed:\n${outcome.stderr}`)
     return outcome.stdout.trim()
   }
+  // why: a ref's page lists newest first and by name where two are as new, so dates read from the clock would order the refs by how fast the machine made them, differently from one run to the next
+  const started = Number(client.local(['show', '--no-patch', '--format=%ct', 'HEAD'], work).stdout.trim())
+  const git = (...args: string[]): string => gitAt(`@${started + 120} +0000`, ...args)
   const write = (files: Readonly<Record<string, string | Buffer>>): void => {
     for (const [name, content] of entries(files)) {
       const path = join(work, ...name.split('/'))
@@ -171,7 +176,7 @@ export async function startPages(root: string, parts: PagesParts = {}, setup: Pa
   git('update-index', '--add', '--cacheinfo', `100644,${blob},docs/first steps #1?.md`)
   git('commit', '--quiet', '-m', 'add the docs')
   const docs = git('rev-parse', 'HEAD')
-  git('tag', '-a', 'v1.0.0', '-m', 'the first release')
+  gitAt(`@${started + 180} +0000`, 'tag', '-a', 'v1.0.0', '-m', 'the first release')
   git('tag', 'light')
   git('tag', 'not-a-commit', blob)
   git('branch', 'feature/pages')
@@ -186,7 +191,7 @@ export async function startPages(root: string, parts: PagesParts = {}, setup: Pa
   }
   const feature = commitTo('feature/pages', 'docs/guide.md', '# Guide\n\nsecond line\nthe branch changed this line\n', 'work on the pages')
   const main = commitTo('main', 'docs/guide.md', '# Guide\n\nsecond line\nthird line, changed\n', 'change the guide')
-  const unrelated = git('commit-tree', `${first}^{tree}`, '-m', 'an unrelated history')
+  const unrelated = gitAt(`@${started + 60} +0000`, 'commit-tree', `${first}^{tree}`, '-m', 'an unrelated history')
   git('update-ref', 'refs/heads/import', unrelated)
   const branches = ['main', 'feature/pages', 'import']
   let big = docs

@@ -317,20 +317,25 @@ describe('the pages', () => {
     )
   })
 
-  it('lists the branches by name', async () => {
-    expect(
-      [...(await page('/acme/public/branches')).matchAll(/<tr><td><a href="[^"]*">([^<]*)<\/a>/g)].map((match) => match[1]).sort()
-    ).toEqual(['big', 'feature/pages', 'import', 'long', 'main', 'many'])
+  it('lists the branches newest first, and by name where two are as new', async () => {
+    expect([...(await page('/acme/public/branches')).matchAll(/<tr><td><a href="[^"]*">([^<]*)<\/a>/g)].map((match) => match[1])).toEqual([
+      'big',
+      'feature/pages',
+      'long',
+      'main',
+      'many',
+      'import',
+    ])
   })
 
   it('links a branch whose name holds a slash to its files', async () => {
     expect(await page('/acme/public/branches')).toContain('<a href="/acme/public/tree/feature/pages">feature/pages</a>')
   })
 
-  it('lists the tags, one that names no commit last', async () => {
+  it('lists the tags newest first, one that names no commit last', async () => {
     expect([...(await page('/acme/public/tags')).matchAll(/<tr><td><a href="[^"]*">([^<]*)<\/a>/g)].map((match) => match[1])).toEqual([
-      'light',
       'v1.0.0',
+      'light',
       'not-a-commit',
     ])
   })

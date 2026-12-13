@@ -21,8 +21,11 @@ export interface GitOutcome {
 export interface GitClient {
   /** Runs Git with a token sent as Basic credentials, or without one, without blocking the process: an instance in it must answer. */
   run(args: readonly string[], token?: string | null, cwd?: string): Promise<GitOutcome>
-  /** Runs Git locally, blocking, for at most 20 s and throwing past that: for work on a working tree that talks to no instance. */
-  local(args: readonly string[], cwd: string): GitOutcome
+  /**
+   * Runs Git locally, blocking, for at most 20 s and throwing past that: for work on a working tree that talks to no instance. The
+   * variables given are added to its environment, which is how a fixture dates what it writes.
+   */
+  local(args: readonly string[], cwd: string, variables?: Readonly<Record<string, string>>): GitOutcome
   /** Writes a history in a working tree: commits of the files given, each with its message. */
   commit(cwd: string, files: Readonly<Record<string, string | Buffer>>, message: string): void
 }
@@ -66,8 +69,14 @@ export function gitClient(home: string): GitClient {
           GIT_CONFIG_VALUE_1: `Authorization: Basic ${Buffer.from(`x:${token}`).toString('base64')}`,
         }),
   })
-  const local = (args: readonly string[], cwd: string): GitOutcome => {
-    const result = spawnSync('git', [...args], { cwd, env: env(null), encoding: 'utf8', maxBuffer: 268435456, timeout: LOCAL_TIMEOUT_MS })
+  const local = (args: readonly string[], cwd: string, variables: Readonly<Record<string, string>> = {}): GitOutcome => {
+    const result = spawnSync('git', [...args], {
+      cwd,
+      env: { ...env(null), ...variables },
+      encoding: 'utf8',
+      maxBuffer: 268435456,
+      timeout: LOCAL_TIMEOUT_MS,
+    })
     // why: a call that timed out or never started has no exit code, and going on would fail the test far from its cause
     if (result.error !== undefined) throw result.error
     return { code: result.status, stdout: result.stdout, stderr: result.stderr }
