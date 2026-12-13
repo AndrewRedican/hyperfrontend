@@ -3,7 +3,7 @@ import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/er
 import { setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { polling, RUNNING } from './__test-utils__/polling'
-import { pause, siblingGate, waitForJob } from './siblings'
+import { pause, waitForJob } from './siblings'
 
 describe('waitForJob', () => {
   it('answers the conclusion of a completed job at once', async () => {
@@ -76,248 +76,39 @@ describe('waitForJob', () => {
     )
   })
 
+  it('asks again after a poll that fails', async () => {
+    const lister = polling([createError("listing the run's jobs answered 502"), [{ ...RUNNING, state: 'ended', outcome: 'success' }]])
+    const outcome = await waitForJob({
+      fetchJobs: lister.fetchJobs,
+      name: 'windows',
+      timeoutMs: 100,
+      intervalMs: 1,
+      now: () => 0,
+      sleep: async () => undefined,
+    })
+    expect({ outcome, polls: lister.count() }).toEqual({ outcome: 'success', polls: 2 })
+  })
+
+  it('rejects with the failure of the last poll when the polls keep failing until the deadline', async () => {
+    const lister = polling([createError("listing the run's jobs answered 503")])
+    let clock = 0
+    const waiting = waitForJob({
+      fetchJobs: lister.fetchJobs,
+      name: 'windows',
+      timeoutMs: 100,
+      intervalMs: 1,
+      now: () => (clock += 60),
+      sleep: async () => undefined,
+    })
+    await expect(waiting).rejects.toThrow("listing the run's jobs answered 503")
+  })
+
   it('pauses with a timer by default', async () => {
     const { fetchJobs } = polling([
       [{ name: 'j', leg: 'j', state: 'waiting', outcome: null }],
       [{ name: 'j', leg: 'j', state: 'ended', outcome: 'success' }],
     ])
     expect(await waitForJob({ fetchJobs, name: 'j', timeoutMs: 1000, intervalMs: 1 })).toBe('success')
-  })
-})
-
-describe('siblingGate', () => {
-  const limits = { timeoutMs: 100, intervalMs: 1, sleep: async () => undefined }
-
-  it('closes without a lister, naming the job it could not ask about', async () => {
-    expect(await siblingGate({ ...limits, name: 'windows', fetchJobs: null })()).toBe(
-      'sibling-environment: the CI host cannot be asked about windows'
-    )
-  })
-
-  it('opens once the job succeeds, asking once for every publish', async () => {
-    const lister = polling([[{ ...RUNNING, state: 'ended', outcome: 'success' }]])
-    const gate = siblingGate({ ...limits, name: 'windows', fetchJobs: lister.fetchJobs, now: () => 0 })
-    expect({ first: await gate(), second: await gate(), polls: lister.count() }).toEqual({ first: null, second: null, polls: 1 })
-  })
-
-  it('closes when the job did not succeed', async () => {
-    const lister = polling([[{ ...RUNNING, state: 'ended', outcome: 'failure' }]])
-    expect(await siblingGate({ ...limits, name: 'windows', fetchJobs: lister.fetchJobs, now: () => 0 })()).toBe(
-      'sibling-environment: windows concluded failure'
-    )
-  })
-
-  it('asks again after a poll that fails', async () => {
-    const lister = polling([createError("listing the run's jobs answered 502"), [{ ...RUNNING, state: 'ended', outcome: 'success' }]])
-    const gate = siblingGate({ ...limits, name: 'windows', fetchJobs: lister.fetchJobs, now: () => 0 })
-    expect({ closed: await gate(), polls: lister.count() }).toEqual({ closed: null, polls: 2 })
-  })
-
-  it('closes when the polls keep failing until the deadline, naming the last failure', async () => {
-    const lister = polling([createError("listing the run's jobs answered 503")])
-    let clock = 0
-    const gate = siblingGate({ ...limits, name: 'windows', fetchJobs: lister.fetchJobs, now: () => (clock += 60) })
-    expect({ closed: await gate(), polls: lister.count() }).toEqual({
-      closed: "sibling-environment: asking about windows failed: listing the run's jobs answered 503",
-      polls: 2,
-    })
-  })
-
-  it('closes as cancelled, naming the leg, when the run is interrupted while it waits', async () => {
-    const controller = new AbortController()
-    const gate = siblingGate({
-      ...limits,
-      name: 'windows',
-      fetchJobs: polling([[RUNNING]]).fetchJobs,
-      now: () => 0,
-      sleep: async () => controller.abort(),
-      signal: controller.signal,
-    })
-    expect(await gate()).toBe('cancelled: the run was interrupted while waiting on windows')
-  })
-
-  it('names a failure that is not an error object', async () => {
-    const lister = polling(['offline'])
-    expect(await siblingGate({ ...limits, name: 'windows', fetchJobs: lister.fetchJobs, now: () => 0, timeoutMs: 0 })()).toBe(
-      'sibling-environment: asking about windows failed: offline'
-    )
-  })
-})
-
-describe('siblingGate beside the run state', () => {
-  const limits = { timeoutMs: 100, intervalMs: 1, sleep: async () => undefined, now: () => 0 }
-  const succeeded = (): (() => Promise<readonly JobStatus[]>) => polling([[{ ...RUNNING, state: 'ended', outcome: 'success' }]]).fetchJobs
-
-  /**
-   * The line a gate reports, and what it answers.
-   *
-   * @param options - What the gate is built with, less the leg, the limits and the report
-   * @returns The lines reported and the answer
-   */
-  async function decided(options: Omit<Parameters<typeof siblingGate>[0], 'name' | 'timeoutMs' | 'intervalMs'>): Promise<object> {
-    const lines: string[] = []
-    const closed = await siblingGate({ ...limits, name: 'windows', report: (line) => lines.push(line), ...options })()
-    return { closed, lines }
-  }
-
-  it('opens on the host alone and logs the run state beside it', async () => {
-    expect(await decided({ fetchJobs: succeeded(), askService: async () => 'failure' })).toEqual({
-      closed: null,
-      lines: ['the publishes wait on windows: the CI host says success, the run state says failure'],
-    })
-  })
-
-  it('logs a run state that cannot be asked', async () => {
-    expect(await decided({ fetchJobs: succeeded(), askService: null })).toEqual({
-      closed: null,
-      lines: ['the publishes wait on windows: the CI host says success, the run state says nothing: it cannot be asked'],
-    })
-  })
-
-  it('logs a run state that holds no end yet', async () => {
-    expect(await decided({ fetchJobs: succeeded(), askService: async () => null })).toEqual({
-      closed: null,
-      lines: ['the publishes wait on windows: the CI host says success, the run state says nothing yet'],
-    })
-  })
-
-  it('logs a run state that failed to answer, asked once', async () => {
-    let asked = 0
-    const askService = async (): Promise<string | null> => {
-      asked += 1
-      throw createError('the run-state service did not answer')
-    }
-    expect({ ...(await decided({ fetchJobs: succeeded(), askService })), asked }).toEqual({
-      closed: null,
-      lines: ['the publishes wait on windows: the CI host says success, the run state says nothing: the run-state service did not answer'],
-      asked: 1,
-    })
-  })
-
-  it('logs nothing from the host when it cannot be asked, and stays closed', async () => {
-    expect(await decided({ fetchJobs: null, askService: async () => 'success' })).toEqual({
-      closed: 'sibling-environment: the CI host cannot be asked about windows',
-      lines: ['the publishes wait on windows: the CI host says nothing, the run state says success'],
-    })
-  })
-
-  it('opens when both decide and both say success', async () => {
-    expect(
-      await siblingGate({
-        ...limits,
-        name: 'windows',
-        fetchJobs: succeeded(),
-        askService: async () => 'success',
-        decides: 'host-and-service',
-      })()
-    ).toBeNull()
-  })
-
-  it('polls the run state on the system clock and a timer by default', async () => {
-    const gate = siblingGate({
-      name: 'windows',
-      timeoutMs: 100,
-      intervalMs: 1,
-      fetchJobs: succeeded(),
-      askService: async () => 'success',
-      decides: 'host-and-service',
-    })
-    expect(await gate()).toBeNull()
-  })
-
-  it('closes when both decide and the run state says another outcome', async () => {
-    expect(
-      await siblingGate({
-        ...limits,
-        name: 'windows',
-        fetchJobs: succeeded(),
-        askService: async () => 'failure',
-        decides: 'host-and-service',
-      })()
-    ).toBe('sibling-environment: the run state says windows ended failure')
-  })
-
-  it("closes on the host's word first when both decide", async () => {
-    const failed = polling([[{ ...RUNNING, state: 'ended', outcome: 'failure' }]]).fetchJobs
-    expect(
-      await siblingGate({ ...limits, name: 'windows', fetchJobs: failed, askService: async () => 'success', decides: 'host-and-service' })()
-    ).toBe('sibling-environment: windows concluded failure')
-  })
-
-  it('closes when both decide and the run state cannot be asked', async () => {
-    expect(await siblingGate({ ...limits, name: 'windows', fetchJobs: succeeded(), askService: null, decides: 'host-and-service' })()).toBe(
-      'sibling-environment: the run state cannot be asked about windows'
-    )
-  })
-
-  it('polls the run state until it holds the end when both decide', async () => {
-    const answers: (string | null | Error)[] = [null, createError('502'), 'success']
-    const askService = async (): Promise<string | null> => {
-      const answer = answers.shift() ?? null
-      if (answer instanceof Error) throw answer
-      return answer
-    }
-    expect(await siblingGate({ ...limits, name: 'windows', fetchJobs: succeeded(), askService, decides: 'host-and-service' })()).toBeNull()
-  })
-
-  it('closes at the deadline when the run state never holds the end', async () => {
-    let clock = 0
-    const gate = siblingGate({
-      ...limits,
-      now: () => (clock += 60),
-      name: 'windows',
-      fetchJobs: succeeded(),
-      askService: async () => null,
-      decides: 'host-and-service',
-    })
-    expect(await gate()).toBe('sibling-environment: the run state holds no end of windows')
-  })
-
-  it('stops polling the run state once the signal aborts', async () => {
-    const controller = new AbortController()
-    const askService = async (): Promise<string | null> => {
-      controller.abort()
-      return null
-    }
-    const gate = siblingGate({
-      ...limits,
-      name: 'windows',
-      fetchJobs: succeeded(),
-      askService,
-      decides: 'host-and-service',
-      signal: controller.signal,
-    })
-    expect(await gate()).toBe('sibling-environment: the run state holds no end of windows')
-  })
-
-  it('stops polling a run state that fails once the signal aborts, naming the failure', async () => {
-    const controller = new AbortController()
-    const askService = async (): Promise<string | null> => {
-      controller.abort()
-      throw createError('502')
-    }
-    const gate = siblingGate({
-      ...limits,
-      name: 'windows',
-      fetchJobs: succeeded(),
-      askService,
-      decides: 'host-and-service',
-      signal: controller.signal,
-    })
-    expect(await gate()).toBe('sibling-environment: asking the run state about windows failed: 502')
-  })
-
-  it('closes at the deadline when the run state keeps failing, naming the last failure', async () => {
-    let clock = 0
-    const gate = siblingGate({
-      ...limits,
-      now: () => (clock += 60),
-      name: 'windows',
-      fetchJobs: succeeded(),
-      askService: () => Promise.reject('offline'),
-      decides: 'host-and-service',
-    })
-    expect(await gate()).toBe('sibling-environment: asking the run state about windows failed: offline')
   })
 })
 

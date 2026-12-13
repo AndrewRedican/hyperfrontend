@@ -1,10 +1,9 @@
 /**
  * Waits for the job of a sibling leg of the same run to end, by polling the CI host's list of the
  * run's jobs: the Linux environment waits for the Windows and macOS ones before it publishes. A
- * publish that names its project is held to that project's own chain on the sibling leg and to
- * nothing else of the leg: when the leg's job did not succeed, the chain is judged by the results
- * the job left, the record its own run wrote of every task. The run state's word on a leg is asked
- * for beside the host's, and logged or also obeyed, where a whole leg is waited for.
+ * publish is held to its own project's chain on the sibling leg and to nothing else of the leg:
+ * when the leg's job did not succeed, the chain is judged by the results the job left, the record
+ * its own run wrote of every task.
  *
  * @module pipeline/siblings
  */
@@ -108,9 +107,6 @@ export async function waitForJob(options: WaitOptions): Promise<string> {
   }
 }
 
-/** Who decides whether the publishes may run: the CI host alone, with the run state's word logged beside it, or both. */
-export type GateAuthority = 'host' | 'host-and-service'
-
 /** Reads the results the job of a leg left, once that job has ended; it rejects when the job left none or they cannot be had. */
 export type ReadLegResults = (leg: string) => Promise<RunResults>
 
@@ -123,19 +119,15 @@ export interface GateOptions extends Omit<WaitOptions, 'fetchJobs' | 'name'> {
   readonly name: string
   /** Lists the jobs, or null when the CI host cannot be asked. */
   readonly fetchJobs: FetchJobs | null
-  /** The run state's word on how a leg ended, null while it has not; absent or null where the service cannot be asked. */
-  readonly askService?: ((leg: string) => Promise<string | null>) | null
-  /** Who decides: the host alone unless set. */
-  readonly decides?: GateAuthority
-  /** Receives the line that sets the two words side by side. */
+  /** Receives each line the gate says: the CI host's word on the leg, once, and what came of each publish. */
   readonly report?: (line: string) => void
-  /** The plan the run executes, which says whether a project has a chain on the leg and of which tasks. A gate without one holds every publish to the whole leg. */
-  readonly plan?: Pick<Plan, 'chains' | 'tested'>
+  /** The plan the run executes, which says whether a project has a chain on the leg and of which tasks. */
+  readonly plan: Pick<Plan, 'chains' | 'tested'>
   /** Reads the results the leg's job left, or null or absent when the CI host cannot hand them. */
   readonly readResults?: ReadLegResults | null
 }
 
-/** One side's word on the sibling leg. */
+/** The CI host's word on the sibling leg. */
 interface Word {
   /** The leg's outcome, or why there is none. */
   readonly said: string
@@ -180,53 +172,6 @@ async function hostWord(options: GateOptions): Promise<Word> {
   }
 }
 
-/**
- * The run state's word on the sibling leg: asked once when the host decides, so a service that is down never holds the publishes;
- * polled to the deadline when it decides too.
- *
- * @param options - The leg, the service's reader, who decides, the limits and the clock
- * @returns What the run state said of the leg, and whether the publishes must wait on it
- */
-async function serviceWord(options: GateOptions): Promise<Word> {
-  const { name, askService = null } = options
-  const rule = PipelineRule.SiblingEnvironment
-  if (askService === null)
-    return { said: 'nothing: it cannot be asked', closed: `${rule}: the run state cannot be asked about ${name}`, ended: false }
-  const ask = (): Promise<string | null> => askService(name)
-  try {
-    const outcome = options.decides === 'host-and-service' ? await pollService(options, ask) : await ask()
-    if (outcome === null) return { said: 'nothing yet', closed: `${rule}: the run state holds no end of ${name}`, ended: false }
-    return { said: outcome, closed: outcome === 'success' ? null : `${rule}: the run state says ${name} ended ${outcome}`, ended: true }
-  } catch (error) {
-    const closed = `${rule}: asking the run state about ${name} failed: ${messageOf(error)}`
-    return { said: `nothing: ${messageOf(error)}`, closed, ended: false }
-  }
-}
-
-/**
- * Polls the run state until it holds the leg's end, the deadline passes or the signal aborts. A poll that fails counts as no end yet
- * until the deadline.
- *
- * @param options - The limits, the clock and the signal
- * @param ask - One question
- * @returns The outcome, or null at the deadline or once the signal aborted
- * @throws {Error} The last poll's error, when that poll failed at or past the deadline
- */
-async function pollService(options: GateOptions, ask: () => Promise<string | null>): Promise<string | null> {
-  const now = options.now ?? dateNow
-  const sleep = options.sleep ?? pause
-  const deadline = now() + options.timeoutMs
-  for (;;) {
-    try {
-      const outcome = await ask()
-      if (outcome !== null || now() >= deadline || options.signal?.aborted === true) return outcome
-    } catch (error) {
-      if (now() >= deadline || options.signal?.aborted === true) throw error
-    }
-    await sleep(options.intervalMs, options.signal)
-  }
-}
-
 /** What reading the results a leg's job left is told. */
 export type ReadOptions = Pick<GateOptions, 'name' | 'intervalMs' | 'sleep' | 'signal'>
 
@@ -253,37 +198,25 @@ export async function resultsOf(options: ReadOptions, read: ReadLegResults): Pro
 }
 
 /**
- * The gate the publishes wait at. A publish that names its project is held to that project's own
- * chain on the sibling leg and to nothing else of the leg. The leg's job is waited for once,
- * however many publishes ask. When it ended with success, every chain of it succeeded and the gate
- * opens. When it ended any other way, the results the job left are read once and each publish is
- * judged by them: the gate opens for a project whose every planned task on the leg is in them as a
- * success, and closes for any other naming the task that fell short, so one chain failing, or the
- * job stopping part-way, holds back only the publishes it leaves unproven. Results that cannot be
- * read prove nothing, and neither does a job that did not end in time or could not be asked about:
- * the gate then closes for every project with a chain on the leg. A project the plan gives no
- * chain on the leg has nothing there to wait for.
+ * The gate the publishes wait at. A publish is held to its own project's chain on the sibling leg
+ * and to nothing else of the leg. The leg's job is waited for once, however many publishes ask.
+ * When it ended with success, every chain of it succeeded and the gate opens. When it ended any
+ * other way, the results the job left are read once and each publish is judged by them: the gate
+ * opens for a project whose every planned task on the leg is in them as a success, and closes for
+ * any other naming the task that fell short, so one chain failing, or the job stopping part-way,
+ * holds back only the publishes it leaves unproven. Results that cannot be read prove nothing, and
+ * neither does a job that did not end in time or could not be asked about, nor a run interrupted
+ * while the gate waits: the gate then closes for every project with a chain on the leg. A project
+ * the plan gives no chain on the leg has nothing there to wait for.
  *
- * Asked without a project, or built without a plan, the gate waits for the whole leg: it closes
- * when the leg's job did not succeed, did not end in time, or could not be asked about, and when
- * the run is interrupted while it waits; the run state's word is logged beside it, and when both
- * decide, the run state must also say the leg ended with success.
- *
- * @param options - The leg, the lister, the plan, the reader of the leg's results, the service's reader, who decides, the limits, the clock and the signal
- * @returns A function answering why a publish must not run, or null when it may; it never rejects
+ * @param options - The leg, the lister, the plan, the reader of the leg's results, the limits, the clock and the signal
+ * @returns A function answering why a project's publish must not run, or null when it may; it never rejects
  */
-export function siblingGate(options: GateOptions): (project?: string) => Promise<string | null> {
+export function siblingGate(options: GateOptions): (project: string) => Promise<string | null> {
   const { name, plan, readResults = null } = options
   const rule = PipelineRule.SiblingEnvironment
-  let pending: Promise<string | null> | null = null
   let ending: Promise<Word> | null = null
   let reading: Promise<RunResults> | null = null
-  const decide = async (): Promise<string | null> => {
-    const host = await hostWord(options)
-    const service = await serviceWord(options)
-    options.report?.(`the publishes wait on ${name}: the CI host says ${host.said}, the run state says ${service.said}`)
-    return options.decides === 'host-and-service' ? (host.closed ?? service.closed) : host.closed
-  }
   const ended = (): Promise<Word> => {
     ending ??= hostWord(options).then((host) => {
       const judged = host.ended && host.closed !== null ? ', so each publish is judged by its own chain in the results the job left' : ''
@@ -305,10 +238,6 @@ export function siblingGate(options: GateOptions): (project?: string) => Promise
     }
   }
   return async (project) => {
-    if (project === undefined || plan === undefined) {
-      pending ??= decide()
-      return pending
-    }
     if (chainOn(plan.chains, project, name) === undefined) return null
     const closed = await chainWord(plan, project)
     options.report?.(`the publish of ${project} waited on its chain on ${name}: ${closed ?? 'it may run'}`)
