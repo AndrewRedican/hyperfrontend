@@ -23,9 +23,10 @@ export interface GitClient {
   run(args: readonly string[], token?: string | null, cwd?: string): Promise<GitOutcome>
   /**
    * Runs Git locally, blocking, for at most 20 s and throwing past that: for work on a working tree that talks to no instance. The
-   * variables given are added to its environment, which is how a fixture dates what it writes.
+   * variables given are added to its environment, which is how a fixture dates what it writes, and the input given is what it reads,
+   * which is how a fixture writes many entries or commits in one call.
    */
-  local(args: readonly string[], cwd: string, variables?: Readonly<Record<string, string>>): GitOutcome
+  local(args: readonly string[], cwd: string, variables?: Readonly<Record<string, string>>, input?: string): GitOutcome
   /** Writes a history in a working tree: commits of the files given, each with its message. */
   commit(cwd: string, files: Readonly<Record<string, string | Buffer>>, message: string): void
 }
@@ -69,9 +70,10 @@ export function gitClient(home: string): GitClient {
           GIT_CONFIG_VALUE_1: `Authorization: Basic ${Buffer.from(`x:${token}`).toString('base64')}`,
         }),
   })
-  const local = (args: readonly string[], cwd: string, variables: Readonly<Record<string, string>> = {}): GitOutcome => {
+  const local = (args: readonly string[], cwd: string, variables: Readonly<Record<string, string>> = {}, input?: string): GitOutcome => {
     const result = spawnSync('git', [...args], {
       cwd,
+      ...(input === undefined ? {} : { input }),
       env: { ...env(null), ...variables },
       encoding: 'utf8',
       maxBuffer: 268435456,
