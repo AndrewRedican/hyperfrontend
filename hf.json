@@ -71,7 +71,7 @@
       "inputs": [
         "production",
         "^production",
-        "{workspaceRoot}/assets/media/*/*.json",
+        "readmeMedia",
         {
           "projects": "tool-package",
           "input": "buildExecutor"
@@ -212,6 +212,7 @@
     ],
     "toolchainManifest": ["{projectRoot}/package.json"],
     "documented": [],
+    "readmeMedia": [],
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
     "dependencyState": [
       "{projectRoot}/package.json",
