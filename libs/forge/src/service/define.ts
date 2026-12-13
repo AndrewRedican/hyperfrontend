@@ -13,6 +13,7 @@ import { optionalIdentity, registryToken, requireIdentity } from '@hyperfrontend
 import { excludedClients, tripwire } from '@hyperfrontend/server/shield'
 import { openSqliteStores } from '@hyperfrontend/server/store/sqlite'
 import { hookHandlers } from './api/hooks'
+import { mirrorHandlers } from './api/mirrors'
 import { registryHandlers } from './api/registry'
 import { apiRoutes } from './api/routes'
 import { SYSTEM_CLOCK } from './clock'
@@ -26,6 +27,8 @@ import { checkGitVersion } from './git/version'
 import { webhookSchedule } from './hooks/worker'
 import { bindInstance, countersCollection, LEASE_RENEW_MS, newsOnly, takeInstanceLease } from './instance'
 import { createLimits } from './limits'
+import { mirrorPullSchedule } from './mirror/pull'
+import { mirrorPushSchedule } from './mirror/push'
 import { refsRecorder } from './pushes/record'
 import { createRegistry } from './registry/registry'
 import { limitsOf, tenantOf, tokenPrefixOf } from './settings'
@@ -255,6 +258,7 @@ async function startForge(
             ...profileRoutes(runtime, registry, pages, limits),
             ...apiRoutes(runtime, api, limits, registryHandlers(runtime, registry, extras)),
             ...apiRoutes(runtime, api, limits, hookHandlers(runtime, registry)),
+            ...apiRoutes(runtime, api, limits, mirrorHandlers(runtime, registry)),
           }),
           ...(shield === null ? [] : [tripwire(shield, { signatures: forgeSignatures(settings.namespaces) })]),
         ],
@@ -273,6 +277,8 @@ async function startForge(
     // note: Every schedule that contacts another host starts here, behind the one gate: each adds its own function to the list.
     const outbound = startOutbound(values.outbound.FORGE_OUTBOUND, report, [
       () => startSchedule(webhookSchedule(runtime, registry), { report: newsOnly(report), signal: context.signal, now }),
+      () => startSchedule(mirrorPullSchedule(runtime, registry, record), { report: newsOnly(report), signal: context.signal, now }),
+      () => startSchedule(mirrorPushSchedule(runtime, registry), { report: newsOnly(report), signal: context.signal, now }),
     ])
     return {
       port: handle.port,

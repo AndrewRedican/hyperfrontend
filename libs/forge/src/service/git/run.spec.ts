@@ -102,6 +102,37 @@ describe('createGitRunner', () => {
     expect(refusal).toBe('git-timed-out')
   })
 
+  it('ends a child and rejects once the signal of its call aborts', async () => {
+    const git = standIn('silent')
+    const stop = new AbortController()
+    const call = git.run({ args: [], repository: 'stopped', timeoutMs: CALL_LIMIT_MS, capBytes: 4096, signal: stop.signal })
+    stop.abort()
+    const refusal = await call.catch((error: Error) => error.message)
+    await allClosed(git, 'stopped')
+    expect(refusal).toBe('git-aborted')
+  })
+
+  it('spawns nothing for a call whose signal has already aborted', async () => {
+    const git = standIn('silent')
+    const refusal = await git
+      .run({ args: [], repository: 'never', timeoutMs: CALL_LIMIT_MS, capBytes: 4096, signal: AbortSignal.abort() })
+      .catch((error: Error) => error.message)
+    expect({ refusal, inFlight: git.inFlight('never') }).toEqual({ refusal: 'git-aborted', inFlight: 0 })
+  })
+
+  it('answers a call whose signal aborts only after its child has closed', async () => {
+    const stop = new AbortController()
+    const result = await runner().run({
+      args: ['--version'],
+      repository: null,
+      timeoutMs: CALL_LIMIT_MS,
+      capBytes: 4096,
+      signal: stop.signal,
+    })
+    stop.abort()
+    expect(result.code).toBe(0)
+  })
+
   it('ends a child past its cap and rejects by default', async () => {
     const git = standIn('flood:100000')
     const refusal = await git

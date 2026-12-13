@@ -128,6 +128,13 @@ describe('refsRecorder', () => {
     expect((await built.queue.lease('forge-webhooks', { leaseMs: 60000 }))[0]?.maxAttempts).toBe(8)
   })
 
+  it("enqueues the push mirror's run for ten attempts in all, the policy a run is tried again by", async () => {
+    const built = build()
+    built.answer.lines = lines({ 'refs/heads/main': ONE })
+    await built.record(RECORD, 'push', PERSON)
+    expect((await built.queue.lease('forge-mirror-push', { leaseMs: 60000 }))[0]?.maxAttempts).toBe(10)
+  })
+
   it('writes the refs document last, as read', async () => {
     const built = build()
     built.answer.lines = lines({ 'refs/heads/main': ONE })

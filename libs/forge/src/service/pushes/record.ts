@@ -12,6 +12,7 @@ import { AUDIT } from '../audit'
 import { repositoryDirectory } from '../data-dir'
 import { diffRefs, objectIdBytes, readRefs } from '../git/refs'
 import { hookRetryPolicy } from '../hooks/worker'
+import { mirrorPushRetryPolicy } from '../mirror/push'
 import { writePushEvent } from './event'
 
 /** What recorded the change: a push, a reconciliation or a mirror's pull. */
@@ -62,7 +63,9 @@ export function refsRecorder(
   const wakeMirror = async (record: RepositoryRecord): Promise<void> => {
     if (record.mirror?.direction !== 'push') return
     if (await runtime.stores.keyValue.compareAndSet(tenant, `mirror-pending:${record.id}`, null, encoder.encode('1'))) {
-      await jobs.enqueue('mirror-push', { repository: record.id, path: `${record.namespace}/${record.name}` })
+      // why: the queue keeps the policy a job was enqueued under, so the mirror's is given here as the deliveries' is
+      const policy = { retry: mirrorPushRetryPolicy() }
+      await jobs.enqueue('mirror-push', { repository: record.id, path: `${record.namespace}/${record.name}` }, policy)
     }
   }
   const enqueueEvents = async (record: RepositoryRecord, updates: readonly RefUpdate[], pusher: EventPusher): Promise<number> => {
