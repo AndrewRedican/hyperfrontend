@@ -18,6 +18,9 @@
       }
     }
   },
+  "namedInputs": {
+    "readmeMedia": ["{workspaceRoot}/assets/media/banner-nexus/*.json", "{workspaceRoot}/assets/media/runtimes-nexus/*.json"]
+  },
   "targets": {
     "version": {},
     "version-check": {},
