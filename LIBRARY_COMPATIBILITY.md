@@ -253,7 +253,7 @@ flowchart TB
 | `@hyperfrontend/cryptography` | `2.0.0` |
 | `@hyperfrontend/data-utils` | `1.0.5` |
 | `@hyperfrontend/features` | `0.15.0` |
-| `@hyperfrontend/forge` | `0.3.0` |
+| `@hyperfrontend/forge` | `0.4.0` |
 | `@hyperfrontend/function-utils` | `1.0.5` |
 | `@hyperfrontend/immutable-api-utils` | `1.0.7` |
 | `@hyperfrontend/json-utils` | `1.1.6` |

@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.0](https://github.com/AndrewRedican/hyperfrontend/compare/21da40f96e9417c902e8baa3fdf200be2e9c7c35...0a90d9b6f69975ac3a594df885982fff76ebc4c3) - 2026-12-13
+
+### Features
+
+- serve read-only pages, raw files and rendered readmes
+- mirror a repository from or to another host
+- deliver signed webhooks and serve the hook routes
+
+### Bug Fixes
+
+- return a session's slot when its full body closes
+
 ## [0.3.0](https://github.com/AndrewRedican/hyperfrontend/compare/2212c3043768ce9be5e3fe20ce6df4ac3ffa1539...50c455cec7a70a656728144c38db547cedcdec5d) - 2026-12-12
 
 ### Breaking Changes
