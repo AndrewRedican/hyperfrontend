@@ -18,6 +18,9 @@
       }
     }
   },
+  "namedInputs": {
+    "readmeMedia": ["{workspaceRoot}/assets/media/banner-questions/*.json", "{workspaceRoot}/assets/media/runtimes-questions/*.json"]
+  },
   "targets": {
     "version": {},
     "version-check": {},
