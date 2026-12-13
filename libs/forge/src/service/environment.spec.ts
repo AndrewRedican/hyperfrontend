@@ -122,9 +122,9 @@ describe('the environment', () => {
       'FORGE_GITHUB_TOKEN must be set while FORGE_OUTBOUND is on, since the settings name it.',
     ],
     [
-      'a previous hook secret missing',
-      { FORGE_HOOK_CI_BEFORE: undefined },
-      'FORGE_HOOK_CI_BEFORE must be set while FORGE_OUTBOUND is on, since the settings name it.',
+      'a hook secret missing while outbound work is on',
+      { FORGE_HOOK_CD: undefined },
+      'FORGE_HOOK_CD must be set while FORGE_OUTBOUND is on, since the settings name it.',
     ],
     ['part of the S3 group', { FORGE_BACKUP_S3_BUCKET: 'backups' }, 'must be set together, since a FORGE_BACKUP_S3_ variable is.'],
     [
@@ -134,6 +134,18 @@ describe('the environment', () => {
     ],
   ] as [string, Readonly<Record<string, string | undefined>>, string][])('refuses %s', (_name, over, line) => {
     expect(crossCheck(over)).toContain(line)
+  })
+
+  it('never needs the previous value of a hook secret, so a rotation ends by unsetting it', () => {
+    expect(crossCheck({ FORGE_HOOK_CI_BEFORE: undefined })).toBeNull()
+  })
+
+  it('reads the previous value of a hook secret while it is set', () => {
+    expect(environment.load(BASE).held['FORGE_HOOK_CI_BEFORE']?.reveal()).toBe(BASE.FORGE_HOOK_CI_BEFORE)
+  })
+
+  it('reads no previous value of a hook secret once it is unset', () => {
+    expect(environment.load({ ...BASE, FORGE_HOOK_CI_BEFORE: undefined }).held['FORGE_HOOK_CI_BEFORE']).toBeNull()
   })
 
   it('needs no held secret while outbound work is off', () => {
