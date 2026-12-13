@@ -75,7 +75,7 @@ describe('bundling a service through the builder worker', () => {
   let named: unknown
   let own: unknown
 
-  // why: two real bundles through the builder worker took 22 s on a Linux runner and past 30 s on a Windows one, so the hook gets a bound of its own above the per-test default
+  // why: two real bundles through the builder worker took 22 s on a Linux runner and past 30 s on a Windows one, so the hook states its own bound
   before(
     async () => {
       workspace = createTempDir({ prefix: 'service-settings-bundle-', tree: TREE })
