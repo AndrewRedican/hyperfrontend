@@ -70,6 +70,18 @@ describe('withDefaults', () => {
     assert.equal(withDefaults(SINGLE).testTimeout, 30_000)
   })
 
+  it("gives a test its file's time limit when it declares none of its own", () => {
+    assert.equal(withDefaults({ ...SINGLE, fileTimeout: 300_000 }).testTimeout, 300_000)
+  })
+
+  it("holds a test's limit to the longest Node takes when its file's is longer", () => {
+    assert.equal(withDefaults({ ...SINGLE, fileTimeout: 3_000_000_000 }).testTimeout, 2_147_483_647)
+  })
+
+  it("keeps a declared timeout beside a file's time limit", () => {
+    assert.equal(withDefaults({ ...SINGLE, testTimeout: 5_000, fileTimeout: 300_000 }).testTimeout, 5_000)
+  })
+
   it('keeps a declared timeout', () => {
     assert.equal(withDefaults({ ...SINGLE, testTimeout: 5_000 }).testTimeout, 5_000)
   })
@@ -98,6 +110,14 @@ describe('buildRunPlan', () => {
 
   it('passes the declared timeout', () => {
     assert.equal(planArgs({ ...SINGLE, testTimeout: 1_000 }).includes('--test-timeout=1000'), true)
+  })
+
+  it("passes the file's time limit as the timeout of a test that declares none", () => {
+    assert.equal(planArgs({ ...SINGLE, fileTimeout: 300_000 }).includes('--test-timeout=300000'), true)
+  })
+
+  it('passes thirty seconds where neither limit is declared', () => {
+    assert.equal(planArgs(SINGLE).includes('--test-timeout=30000'), true)
   })
 
   it('never asks Node to enforce a threshold, since it would judge each module evaluation separately', () => {

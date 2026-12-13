@@ -46,7 +46,11 @@ export type TestConfig = {
   coverageThresholds?: CoverageThresholds
   /** Specifier patterns redirected before normal resolution, like Jest's `moduleNameMapper`. */
   moduleNameMapper?: Record<string, string>
-  /** Per-test timeout in milliseconds. */
+  /**
+   * Longest one test or hook may take, in milliseconds. Absent, it is the file's own limit, `fileTimeout`, and 30,000 when that is absent
+   * too. A limit ends a test that hangs: it is not a measure of how fast a test should be, and one that sits close to a test's usual
+   * time fails on a slower or busier machine.
+   */
   testTimeout?: number
   /** Longest a spec file's process may live, in milliseconds, before it is ended and what held it is reported. Absent, a file is never bounded. */
   fileTimeout?: number
@@ -63,6 +67,9 @@ export type TestConfig = {
  * that selects them. Every project inherits these exclusions so no project has to repeat
  * them.
  */
+// note: The longest timeout Node takes for a test: a 32-bit timer.
+const LONGEST_TEST_TIMEOUT = 2_147_483_647
+
 export const BASELINE_COVERAGE_EXCLUDE = ['**/*.spec.ts', '**/*.spec.tsx', '**/*.d.ts', 'test.config.ts']
 
 /**
@@ -73,7 +80,7 @@ export const BASELINE_COVERAGE_EXCLUDE = ['**/*.spec.ts', '**/*.spec.tsx', '**/*
  * @example Seeing what a minimal configuration resolves to
  * ```ts
  * const resolved = withDefaults({ environments: [{ name: 'node', testMatch: ['src/**\/*.spec.ts'] }], coverageInclude: ['src/**\/*.ts'] })
- * resolved.testTimeout // => 30000
+ * resolved.testTimeout // => 30000, or the configuration's fileTimeout when it declares one
  * resolved.coverageExclude // => BASELINE_COVERAGE_EXCLUDE, with a project's own exclusions appended after it
  * ```
  */
@@ -81,6 +88,7 @@ export function withDefaults(config: TestConfig): Required<Pick<TestConfig, 'cov
   return {
     ...config,
     coverageExclude: [...BASELINE_COVERAGE_EXCLUDE, ...(config.coverageExclude ?? [])],
-    testTimeout: config.testTimeout ?? 30_000,
+    // why: a file may be given a limit longer than a timer holds, which the file's own limit clamps and Node's per-test option refuses
+    testTimeout: config.testTimeout ?? Math.min(config.fileTimeout ?? 30_000, LONGEST_TEST_TIMEOUT),
   }
 }

@@ -104,7 +104,7 @@ config:
     fontSize: 12px
 ---
 flowchart TB
-    start["runProjectTests(config, context)"] --> defaults["withDefaults(): baseline excludes, 30 s timeout"]
+    start["runProjectTests(config, context)"] --> defaults["withDefaults(): baseline excludes, a test's timeout"]
     defaults --> loop["for each environment"]
     loop --> plan["buildRunPlan(): --import hooks [dom] [setup…],<br/>--test, coverage flags, two reporters, files"]
     plan --> spawn["spawn node --test"]

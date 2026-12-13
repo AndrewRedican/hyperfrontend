@@ -3,6 +3,7 @@ import type { TransportForge } from './transport'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { dirname, join } from 'node:path'
+import { from } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { entries, freeze, keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
@@ -139,6 +140,12 @@ export async function startPages(root: string, parts: PagesParts = {}, setup: Pa
   // why: a ref's page lists newest first and by name where two are as new, so dates read from the clock would order the refs by how fast the machine made them, differently from one run to the next
   const started = Number(client.local(['show', '--no-patch', '--format=%ct', 'HEAD'], work).stdout.trim())
   const git = (...args: string[]): string => gitAt(`@${started + 120} +0000`, ...args)
+  // why: a call that reads many entries or commits costs one process where a call each would cost thousands, and a process is what a loaded Windows machine is slowest at
+  const feed = (input: string, ...args: string[]): string => {
+    const outcome = client.local(args, work, {}, input)
+    if (outcome.code !== 0) throw createError(`git ${args.join(' ')} failed:\n${outcome.stderr}`)
+    return outcome.stdout.trim()
+  }
   const write = (files: Readonly<Record<string, string | Buffer>>): void => {
     for (const [name, content] of entries(files)) {
       const path = join(work, ...name.split('/'))
@@ -208,15 +215,21 @@ export async function startPages(root: string, parts: PagesParts = {}, setup: Pa
   }
   if (parts.many === true) {
     git('checkout', '--quiet', '-b', 'many', docs)
-    const many: Record<string, string> = {}
-    for (let index = 0; index <= 5000; index++) many[`many/file-${`${index}`.padStart(4, '0')}`] = ''
-    write(many)
+    // how: the 5,001 empty files go into the index alone, as the entries above did: no page reads a working tree
+    const empty = feed('', 'hash-object', '-w', '--stdin')
+    const names = from({ length: 5001 }, (_, index) => `many/file-${`${index}`.padStart(4, '0')}`)
+    feed(names.map((name) => `100644 ${empty}\t${name}\n`).join(''), 'update-index', '--index-info')
     git('commit', '--quiet', '-m', 'add many files')
     branches.push('many')
   }
   if (parts.long === true) {
-    git('checkout', '--quiet', '-b', 'long', docs)
-    for (let index = 1; index <= 51; index++) git('commit', '--quiet', '--allow-empty', '-m', `commit ${index} of a long branch`)
+    // how: the 51 commits are written by one import, each with its parent's tree, the first from the commit of the docs
+    const commits = from({ length: 51 }, (_, index) => {
+      const message = `commit ${index + 1} of a long branch`
+      const head = `commit refs/heads/long\ncommitter Spec <spec@example.com> ${started + 120} +0000\ndata ${message.length + 1}\n${message}\n`
+      return `${head}${index === 0 ? `from ${docs}\n` : ''}`
+    })
+    feed(commits.join(''), 'fast-import', '--quiet')
     branches.push('long')
   }
   if (parts.extra !== undefined) {
