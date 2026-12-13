@@ -1,5 +1,6 @@
 /* lint-disable workspace/lib-require-jsdoc-example */
-import { randomUUID } from 'node:crypto'
+import type { HeldSecret } from '../environment'
+import { createHmac, randomUUID } from 'node:crypto'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 
@@ -82,4 +83,30 @@ export function writePushEvent(input: EventInput): WrittenEvent {
       at: input.at,
     }),
   })
+}
+
+// note: What each value of the signature header starts with, and what separates two: the grammar a receiver's check is written to.
+const SIGNATURE_PREFIX = 'sha256='
+const SIGNATURE_SEPARATOR = ', '
+
+/**
+ * Signs a delivery's body for the header `X-Forge-Signature-256`: one value per secret, each `sha256=` and the HMAC-SHA256 of the exact
+ * bytes of the body, keyed by the UTF-8 bytes of the secret, in lower-case hexadecimal, separated by a comma and a space. A hook's own
+ * secret gives one value, the shape receivers of GitHub's webhooks already verify; its previous value, while a rotation lasts, a second.
+ * A secret is revealed only to key its digest, and nothing of it is in what is answered.
+ *
+ * @param body - The event's JSON text, exactly as it is sent.
+ * @param secrets - The secrets to sign under, the hook's own first.
+ * @returns The header's value.
+ *
+ * @example The header of a delivery while its hook's secret is being rotated
+ * ```typescript
+ * const signature = signPushEvent(job.body, [held['FORGE_HOOK_CI'], held['FORGE_HOOK_CI_BEFORE']])
+ * // 'sha256=<64 hex>, sha256=<64 hex>'
+ * ```
+ */
+export function signPushEvent(body: string, secrets: readonly HeldSecret[]): string {
+  return secrets
+    .map((secret) => `${SIGNATURE_PREFIX}${createHmac('sha256', secret.reveal()).update(body, 'utf8').digest('hex')}`)
+    .join(SIGNATURE_SEPARATOR)
 }

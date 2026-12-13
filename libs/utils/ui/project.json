@@ -19,6 +19,9 @@
       "note": "Some utilities require browser APIs; check individual exports."
     }
   },
+  "namedInputs": {
+    "readmeMedia": ["{workspaceRoot}/assets/media/banner-ui-utils/*.json", "{workspaceRoot}/assets/media/runtimes-ui-utils/*.json"]
+  },
   "targets": {
     "version": {},
     "version-check": {},

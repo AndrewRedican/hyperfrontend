@@ -4,7 +4,7 @@
  * each leg its reports as its tasks start and end and `finalize` again from the file a stopped leg
  * left, and `close` ends the attempt after sending every leg's reports again. Off a CI host, on a run
  * that is neither, or in a job that may not ask for a workload token, nothing is written. What the
- * pipeline asks of the service, the planned commits and a sibling leg's end, needs no credential.
+ * pipeline asks of the service, the planned commits and a change request's earlier runs, needs no credential.
  *
  * @module bin/run-state
  */
@@ -95,8 +95,6 @@ export interface RunStateCommands {
   planned(commits: readonly string[]): Promise<readonly string[]>
   /** What a change run's plan asks the service of the change request's earlier runs. */
   readonly reads: EarlierReads
-  /** The run state's word on how a sibling leg of this attempt ended, null while it has not; null off a CI host. */
-  readonly siblingOutcome: ((leg: string) => Promise<string | null>) | null
 }
 
 /**
@@ -225,9 +223,5 @@ export function runStateCommands(context: RunStateContext): RunStateCommands {
     },
     planned: (commits) => reader.planned(commits),
     reads: reader,
-    siblingOutcome:
-      host === null
-        ? null
-        : async (leg) => (await reader.legs(attemptRefOf(name, host.run))).find((state) => state.leg === leg)?.outcome ?? null,
   }
 }

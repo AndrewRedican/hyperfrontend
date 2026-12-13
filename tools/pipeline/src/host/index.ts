@@ -3,7 +3,7 @@
  *
  * @module @hyperfrontend/pipeline/host
  */
-export type { DefinitionFiles, LibraryFile, RepositoryHostLayout, RunStateService, StatisticsService } from './layout'
+export type { DefinitionFiles, RepositoryHostLayout, RunStateService, StatisticsService } from './layout'
 export type { HostVocabulary } from './vocabulary'
 export { HOST_LAYOUT } from './layout'
 export { HOST_VOCABULARY } from './vocabulary'

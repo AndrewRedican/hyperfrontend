@@ -19,6 +19,12 @@
       "note": "`built-in-copy/websocket` loads without a `WebSocket` global (Node.js before 22); only construction throws there."
     }
   },
+  "namedInputs": {
+    "readmeMedia": [
+      "{workspaceRoot}/assets/media/banner-immutable-api-utils/*.json",
+      "{workspaceRoot}/assets/media/runtimes-immutable-api-utils/*.json"
+    ]
+  },
   "targets": {
     "version": {},
     "version-check": {},

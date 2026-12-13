@@ -19,6 +19,9 @@
       "note": "Needs Node.js 24.24 or later: configurations are TypeScript modules loaded through Node's own type stripping."
     }
   },
+  "namedInputs": {
+    "readmeMedia": ["{workspaceRoot}/assets/media/banner-linter/*.json", "{workspaceRoot}/assets/media/runtimes-linter/*.json"]
+  },
   "targets": {
     "version": {},
     "version-check": {},

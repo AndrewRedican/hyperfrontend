@@ -289,16 +289,6 @@ describe('siblingGate for the publish of one project', () => {
     })
   })
 
-  it('holds a publish to the whole leg when the gate was built without a plan', async () => {
-    const gate = siblingGate({
-      ...limits,
-      name: 'windows',
-      fetchJobs: endedAs('failure').fetchJobs,
-      readResults: reading([ONE_FAILED]).readResults,
-    })
-    expect(await gate('lib-b')).toBe('sibling-environment: windows concluded failure')
-  })
-
   it('reports what the host said of the leg once, then what came of each publish', async () => {
     const lines: string[] = []
     const report = (line: string): void => void lines.push(line)

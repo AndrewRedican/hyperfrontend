@@ -32,7 +32,6 @@ import { baseRecords, buildState, changeSet, formatAffected, selectAffected } fr
 import { createTerminal, taskLogPath } from '@hyperfrontend/workspace/progress'
 import { githubActions } from '../src/host/github/actions'
 import { githubCheckRuns } from '../src/host/github/check-runs'
-import { HOST_LAYOUT } from '../src/host/layout'
 import { chainChecks } from '../src/pipeline/checks'
 import { PipelineTarget, timeLimitMs } from '../src/pipeline/commands'
 import { runEnvironmentPlan } from '../src/pipeline/environment'
@@ -396,8 +395,6 @@ async function runEnvironment(
     fetchJobs: host?.jobs ?? null,
     // why: the results a leg's own run wrote are what says how each of its chains ended; the host's list of jobs says only how the whole leg did
     readResults: hostLegResults(),
-    askService: runState.siblingOutcome,
-    decides: HOST_LAYOUT.runState.gate,
     report: say,
     timeoutMs: SIBLING_TIMEOUT_MS,
     intervalMs: SIBLING_INTERVAL_MS,

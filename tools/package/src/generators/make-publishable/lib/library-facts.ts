@@ -41,10 +41,10 @@ export interface LibraryFactsInput {
 /**
  * Everything the workspace's registrations of one package are written from.
  *
- * The same package is named differently by each surface: the CI workflows
- * know it by a coverage flag, the docs site by a route and a manifest slug,
- * the navigation by its unscoped name. Deriving them once keeps every
- * registration agreeing with the lint rules that check them.
+ * The same package is named differently by each surface: the docs site
+ * knows it by a route and a manifest slug, the navigation by its unscoped
+ * name. Deriving them once keeps every registration agreeing with the lint
+ * rules that check them.
  */
 export interface LibraryFacts {
   /** Nx project name, `lib-data-utils` */

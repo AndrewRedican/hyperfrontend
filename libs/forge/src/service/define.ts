@@ -12,6 +12,8 @@ import { defineEnvironment } from '@hyperfrontend/server/environment'
 import { optionalIdentity, registryToken, requireIdentity } from '@hyperfrontend/server/identity'
 import { excludedClients, tripwire } from '@hyperfrontend/server/shield'
 import { openSqliteStores } from '@hyperfrontend/server/store/sqlite'
+import { hookHandlers } from './api/hooks'
+import { mirrorHandlers } from './api/mirrors'
 import { registryHandlers } from './api/registry'
 import { apiRoutes } from './api/routes'
 import { SYSTEM_CLOCK } from './clock'
@@ -22,8 +24,11 @@ import { defaultKillTree } from './git/end'
 import { createGitRunner } from './git/run'
 import { createAddressTransfers, createPool } from './git/slots'
 import { checkGitVersion } from './git/version'
+import { webhookSchedule } from './hooks/worker'
 import { bindInstance, countersCollection, LEASE_RENEW_MS, newsOnly, takeInstanceLease } from './instance'
 import { createLimits } from './limits'
+import { mirrorPullSchedule } from './mirror/pull'
+import { mirrorPushSchedule } from './mirror/push'
 import { refsRecorder } from './pushes/record'
 import { createRegistry } from './registry/registry'
 import { limitsOf, tenantOf, tokenPrefixOf } from './settings'
@@ -32,6 +37,9 @@ import { forgeSignatures, openForgeShield } from './shield'
 import { createSignIn } from './sign-in'
 import { transportRoutes } from './transport/routes'
 import { profileRoutes } from './web/profile'
+import { createReadme } from './web/readme'
+import { pageRoutes } from './web/routes'
+import { staticRoutes } from './web/static'
 
 // note: The members ForgeOptions has; any other is refused.
 const OPTION_NAMES: readonly string[] = freeze([
@@ -98,8 +106,38 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
   })
 }
 
+/** A schedule as the kernel starts it. */
+type RunningSchedule = ReturnType<typeof startSchedule>
+
 /**
- * Starts an instance: boot steps 1 to 8 of the specification, each failure after the stores were opened releasing what it took in reverse.
+ * Starts the schedules of outbound work, the ones through which an instance contacts another host: webhook deliveries, mirrors and
+ * backups. With `FORGE_OUTBOUND` `off`, the setting of a drill or of a restored copy, none of them starts and none of the functions given
+ * is called, so every job stays queued and nothing is contacted; `outbound-off` is reported once in their place.
+ *
+ * @param outbound - The value of `FORGE_OUTBOUND`.
+ * @param report - The runner's report.
+ * @param starters - One function per schedule, each starting its own; work that contacts another host adds its schedule to this list.
+ * @returns The running schedules, to close when the instance stops; none while outbound work is off.
+ *
+ * @example The webhook deliveries behind the gate
+ * ```typescript
+ * const outbound = startOutbound(values.outbound.FORGE_OUTBOUND, report, [
+ *   () => startSchedule(webhookSchedule(runtime, registry), { report, signal, now }),
+ * ])
+ * ```
+ */
+export function startOutbound(
+  outbound: ForgeValues['outbound']['FORGE_OUTBOUND'],
+  report: ForgeRuntime['report'],
+  starters: readonly (() => RunningSchedule)[]
+): readonly RunningSchedule[] {
+  if (outbound === 'on') return starters.map((start) => start())
+  report({ type: 'failure', code: 'outbound-off', name: 'Error', method: null, route: null, path: null })
+  return []
+}
+
+/**
+ * Starts an instance, each step of the boot in order and each failure after the stores were opened releasing what it took in reverse.
  *
  * @param options - The instance's options.
  * @param values - The environment's values.
@@ -186,6 +224,8 @@ async function startForge(
       report,
     })
     releases.push(() => egress.flush())
+    const readme = createReadme({ module: options.readmeWorker, clock: SYSTEM_CLOCK, report })
+    releases.push(() => readme.close())
     const limits = createLimits(runtime)
     const signIn = createSignIn(runtime, registry.collections, limits)
     const pages = {
@@ -221,7 +261,11 @@ async function startForge(
             ...transportRoutes({ runtime, registry, identity: transport, egress, limits, record }),
             ...signIn.routes,
             ...profileRoutes(runtime, registry, pages, limits),
+            ...pageRoutes({ runtime, registry, identities: pages, egress, limits, readme }),
+            ...staticRoutes(settings.site, options.stylesheet),
             ...apiRoutes(runtime, api, limits, registryHandlers(runtime, registry, extras)),
+            ...apiRoutes(runtime, api, limits, hookHandlers(runtime, registry)),
+            ...apiRoutes(runtime, api, limits, mirrorHandlers(runtime, registry)),
           }),
           ...(shield === null ? [] : [tripwire(shield, { signatures: forgeSignatures(settings.namespaces) })]),
         ],
@@ -237,9 +281,16 @@ async function startForge(
       { name: 'egress', everyMs: 1000, maxTurnMs: 10000, turn: () => egress.flush() },
       { report: newsOnly(report), signal: context.signal, now }
     )
+    // note: Every schedule that contacts another host starts here, behind the one gate: each adds its own function to the list.
+    const outbound = startOutbound(values.outbound.FORGE_OUTBOUND, report, [
+      () => startSchedule(webhookSchedule(runtime, registry), { report: newsOnly(report), signal: context.signal, now }),
+      () => startSchedule(mirrorPullSchedule(runtime, registry, record), { report: newsOnly(report), signal: context.signal, now }),
+      () => startSchedule(mirrorPushSchedule(runtime, registry), { report: newsOnly(report), signal: context.signal, now }),
+    ])
     return {
       port: handle.port,
       close: async () => {
+        for (const schedule of outbound) await schedule.close()
         await renewal.close()
         await counting.close()
         await preparing

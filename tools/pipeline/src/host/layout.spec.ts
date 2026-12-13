@@ -13,26 +13,16 @@ describe('HOST_LAYOUT', () => {
     })
   })
 
-  it('asks of a library the status workflow the generator writes', () => {
-    expect(HOST_LAYOUT.libraryFiles('lib-a', 'libs/a')).toEqual([
-      {
-        path: '.github/workflows/ci-lib-a.yml',
-        content: expect.stringContaining('    with:\n      project-name: lib-a\n      library-path: libs/a\n'),
-      },
-    ])
-  })
-
   it('names the definition of a push to the main branch', () => {
     expect(HOST_LAYOUT.mainDefinition).toBe('.github/workflows/ci-main.yml')
   })
 
-  it('names the run-state service the runs write to at the origin the badges are read from, the host alone deciding the gate', () => {
+  it('names the run-state service the runs write to at the origin the badges are read from', () => {
     expect(HOST_LAYOUT.runState).toEqual({
       service: 'https://runs.hyperfrontend.dev',
       tenant: 'hyperfrontend',
       host: 'github',
       audience: 'hyperfrontend-run-state',
-      gate: 'host',
     })
   })
 

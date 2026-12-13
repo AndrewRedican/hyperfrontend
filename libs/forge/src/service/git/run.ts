@@ -45,6 +45,8 @@ export interface BufferedCall extends GitCall {
   readonly keepStderr?: boolean
   /** Bytes written to the child's input; none when omitted. */
   readonly input?: Uint8Array
+  /** Ends the child and rejects the call with `git-aborted` once it aborts, as a turn told to stop does; a call given one that has aborted spawns nothing. */
+  readonly signal?: AbortSignal
 }
 
 /** What a buffered call resolves to. */
@@ -138,6 +140,7 @@ export function createGitRunner(deps: GitRunnerDeps): GitRunner {
   const end = (child: ChildProcess): void => endChild(child, deps)
   const run = (call: BufferedCall): Promise<GitResult> =>
     createPromise<GitResult>((resolve, reject) => {
+      if (call.signal?.aborted === true) throw createError('git-aborted')
       const child = start(call, [call.input === undefined ? 'ignore' : 'pipe', 'pipe', call.keepStderr === true ? 'pipe' : 'ignore'])
       const output = child.stdout as Readable
       const chunks: Buffer[] = []
@@ -148,6 +151,7 @@ export function createGitRunner(deps: GitRunnerDeps): GitRunner {
         if (settled) return
         settled = true
         deps.clock.clearTimeout(timer)
+        call.signal?.removeEventListener('abort', abort)
         // why: output can still arrive after a cap or a time limit settled the call; the stream keeps flowing without the listener, so the child drains and exits
         output.off('data', collect)
         outcome()
@@ -166,6 +170,11 @@ export function createGitRunner(deps: GitRunnerDeps): GitRunner {
           call.onCap === 'truncate' ? resolve({ code: null, stdout, truncated: true, stderr }) : reject(createError('git-output-too-large'))
         )
       }
+      const abort = (): void => {
+        end(child)
+        settle(() => reject(createError('git-aborted')))
+      }
+      call.signal?.addEventListener('abort', abort, { once: true })
       output.on('data', collect)
       child.stderr?.on('data', (chunk: Buffer) => {
         stderr = `${stderr}${chunk.toString('utf8')}`.slice(-STDERR_KEPT)

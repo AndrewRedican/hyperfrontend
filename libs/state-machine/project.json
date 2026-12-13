@@ -18,6 +18,12 @@
       }
     }
   },
+  "namedInputs": {
+    "readmeMedia": [
+      "{workspaceRoot}/assets/media/banner-state-machine/*.json",
+      "{workspaceRoot}/assets/media/runtimes-state-machine/*.json"
+    ]
+  },
   "targets": {
     "version": {},
     "version-check": {},

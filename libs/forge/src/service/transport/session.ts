@@ -54,7 +54,7 @@ export interface SessionDeps {
 /**
  * Spawns a transfer's child and returns the response body its output streams into: the prefix before its first byte, backpressure both
  * ways, a failure of the child before the head a 500 and after it a cut transfer, and the transfer ceiling cutting a response that every
- * other bound let run. When the body closes, for any reason, the child is ended.
+ * other bound let run. When the body closes, for any reason, the child is ended and what it still writes is discarded, so it closes.
  *
  * @param deps - The runner, the timers and the ceiling.
  * @param call - The child's arguments, repository, protocol, input and prefix.
@@ -93,6 +93,9 @@ export function openSession(deps: SessionDeps, call: SessionCall, ends: SessionE
     ends.childClosed(code)
   })
   body.once('close', () => {
+    // why: a body that closed while it was full left the child's output paused, and a child whose output nobody reads never closes, so whatever waits on its close, its slot among them, would wait for ever
+    forwarding = false
+    output.resume()
     deps.clock.clearTimeout(ceiling)
     deps.git.end(child)
     ends.bodyClosed(bytes)

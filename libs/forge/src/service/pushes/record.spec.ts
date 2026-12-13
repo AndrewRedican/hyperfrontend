@@ -49,7 +49,7 @@ describe('refsRecorder', () => {
         closing: () => answer.closing,
       },
       stores: { audit, keyValue },
-      values: { http: { FORGE_ORIGIN: 'https://git.acme.example' } },
+      values: { http: { FORGE_ORIGIN: 'https://git.acme.example' }, time: { FORGE_HOOK_RETRY_BASE: 30000 } },
       report: (event: ServiceEvent) => events.push(event),
       now: () => 1000,
     } as unknown as ForgeRuntime
@@ -68,7 +68,7 @@ describe('refsRecorder', () => {
     }
     const actions = async () => (await audit.read('forge')).data.map((entry) => [entry.action, entry.detail])
     const codes = () => events.map((event) => event.type === 'failure' && event.code)
-    return { answer, record, collections, jobsOf, actions, codes, keyValue }
+    return { answer, record, collections, jobsOf, actions, codes, keyValue, queue }
   }
 
   /**
@@ -113,6 +113,26 @@ describe('refsRecorder', () => {
         ['push', { path: 'acme/widgets', created: 3, updated: 0, deleted: 0, refs: 'refs/heads/main,refs/notes/x,refs/tags/v1' }],
       ],
     })
+  })
+
+  it('enqueues each event for eight attempts in all, the policy a delivery is tried again by', async () => {
+    const built = build()
+    await built.collections.hooks.put(
+      'forge',
+      `${ID}/${'c'.repeat(32)}`,
+      { schema: 1, url: 'https://hooks.example', events: ['push'], secret: 'ci', createdAt: 0 },
+      null
+    )
+    built.answer.lines = lines({ 'refs/heads/main': ONE })
+    await built.record(RECORD, 'push', PERSON)
+    expect((await built.queue.lease('forge-webhooks', { leaseMs: 60000 }))[0]?.maxAttempts).toBe(8)
+  })
+
+  it("enqueues the push mirror's run for ten attempts in all, the policy a run is tried again by", async () => {
+    const built = build()
+    built.answer.lines = lines({ 'refs/heads/main': ONE })
+    await built.record(RECORD, 'push', PERSON)
+    expect((await built.queue.lease('forge-mirror-push', { leaseMs: 60000 }))[0]?.maxAttempts).toBe(10)
   })
 
   it('writes the refs document last, as read', async () => {

@@ -1,8 +1,8 @@
 /**
  * The one description of what this repository keeps on its host beyond Git: where the repository
- * is, which pipeline definitions decide how a leg runs, the files every publishable library must
- * have there, the services a main run writes to and how the run's jobs are reported there. The
- * only module of the tooling that names files under the host's own directory.
+ * is, which pipeline definitions decide how a leg runs, the services a main run writes to and how
+ * the run's jobs are reported there. The only module of the tooling that names files under the
+ * host's own directory.
  *
  * @module host/layout
  */
@@ -11,14 +11,6 @@ import type { RepositoryAddress } from '@hyperfrontend/forge/address'
 import { repositoryAt } from '@hyperfrontend/forge/hosts'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
-
-/** A file a publishable library must have on the host, with what the generator writes into it. */
-export interface LibraryFile {
-  /** Workspace-relative, forward slashes. */
-  readonly path: string
-  /** The content the generator writes. */
-  readonly content: string
-}
 
 /** The statistics service a main run uploads each size report to. */
 export interface StatisticsService {
@@ -46,8 +38,6 @@ export interface RunStateService {
   readonly host: string
   /** The audience a workload token for the service is asked for. */
   readonly audience: string
-  /** Who decides whether a leg's publishes may run once its siblings ended: the host alone, with the service's word logged beside it, or both. */
-  readonly gate: 'host' | 'host-and-service'
 }
 
 /** The pipeline definitions a change to which reaches past every task. */
@@ -64,14 +54,6 @@ export interface RepositoryHostLayout {
   readonly repository: RepositoryAddress
   /** The pipeline definitions whose change makes every leg run its own steps, and those an inheriting run must not skip past. */
   readonly definitionFiles: DefinitionFiles
-  /**
-   * The files a publishable library must have on the host, with what the generator writes into each.
-   *
-   * @param project - The library's project name
-   * @param libraryPath - The library's workspace-relative root
-   * @returns The files
-   */
-  libraryFiles(project: string, libraryPath: string): readonly LibraryFile[]
   /** The pipeline definition of a push to the main branch, workspace-relative. */
   readonly mainDefinition: string
   /** The run-state service a main run writes to. */
@@ -128,34 +110,6 @@ export function repositoryOf(remote: string): RepositoryAddress {
   return repository
 }
 
-/**
- * The status workflow of a library: it reads the main runs and answers the library's badge.
- *
- * @param project - The library's project name
- * @param libraryPath - The library's workspace-relative root
- * @returns The text of the workflow file
- */
-function statusWorkflow(project: string, libraryPath: string): string {
-  return `name: ${project}
-
-on:
-  workflow_run:
-    workflows: [ci]
-    types: [completed]
-    branches: [main]
-
-permissions:
-  actions: read
-
-jobs:
-  status:
-    uses: ./${HOST_DIRECTORY}/workflows/_lib-status.yml
-    with:
-      project-name: ${project}
-      library-path: ${libraryPath}
-`
-}
-
 /** The repository the remote names. */
 const REPOSITORY = repositoryOf(REMOTE)
 
@@ -166,16 +120,12 @@ export const HOST_LAYOUT: RepositoryHostLayout = freeze({
     everyLeg: freeze([CHANGE_DEFINITION, MAIN_DEFINITION, SHARED_STEPS]),
     inheritance: freeze([CHANGE_DEFINITION, SHARED_STEPS]),
   }),
-  libraryFiles: (project: string, libraryPath: string) =>
-    freeze([{ path: `${HOST_DIRECTORY}/workflows/ci-${project}.yml`, content: statusWorkflow(project, libraryPath) }]),
   mainDefinition: MAIN_DEFINITION,
   runState: freeze({
     service: 'https://runs.hyperfrontend.dev',
     tenant: 'hyperfrontend',
     host: 'github',
     audience: 'hyperfrontend-run-state',
-    // why: a conflict the service stores is permanent and would close every gate, so the host alone decides until the service has run a while
-    gate: 'host',
   }),
   statistics: freeze({ service: 'https://stats.hyperfrontend.dev', audience: 'hyperfrontend-statistics' }),
   phases: freeze({

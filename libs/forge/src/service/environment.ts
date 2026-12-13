@@ -319,9 +319,10 @@ export function environmentShape(settings: ForgeSettings, withShield: boolean): 
 }
 
 /**
- * Checks what the environment's shape cannot: the push timeout within the transfer ceiling, the idle session within its lifetime, the held
- * secrets the settings name present while outbound work is on, the S3 group all or none, and one backup target at most. One TypeError
- * names every variable at fault and never a value.
+ * Checks what the environment's shape cannot: the push timeout within the transfer ceiling, the idle session within its lifetime, each
+ * credential's and hook secret's variable present while outbound work is on, the S3 group all or none, and one backup target at most. A
+ * hook secret's previous variable is never required: it is sent while it is set, so a rotation ends by unsetting it. One TypeError names
+ * every variable at fault and never a value.
  *
  * @param environment - The values the environment loaded to.
  * @param settings - The instance's settings, which name the held secrets.
@@ -340,7 +341,8 @@ export function checkEnvironment(environment: ForgeValues, settings: ForgeSettin
     ...(time.FORGE_PUSH_TIMEOUT > time.FORGE_TRANSFER_CEILING ? ['FORGE_PUSH_TIMEOUT must be at most FORGE_TRANSFER_CEILING.'] : []),
     ...(session.FORGE_SESSION_IDLE > session.FORGE_SESSION_LIFETIME ? ['FORGE_SESSION_IDLE must be at most FORGE_SESSION_LIFETIME.'] : []),
     ...(outbound.FORGE_OUTBOUND === 'on'
-      ? heldVariables(settings)
+      ? [...settings.credentials, ...settings.hookSecrets]
+          .map((entry) => entry.variable)
           .filter((variable) => held[variable] === null)
           .map((variable) => `${variable} must be set while FORGE_OUTBOUND is on, since the settings name it.`)
       : []),

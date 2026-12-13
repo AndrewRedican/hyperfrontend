@@ -11,6 +11,8 @@ import { fromEntries, keys } from '@hyperfrontend/immutable-api-utils/built-in-c
 import { AUDIT } from '../audit'
 import { repositoryDirectory } from '../data-dir'
 import { diffRefs, objectIdBytes, readRefs } from '../git/refs'
+import { hookRetryPolicy } from '../hooks/worker'
+import { mirrorPushRetryPolicy } from '../mirror/push'
 import { writePushEvent } from './event'
 
 /** What recorded the change: a push, a reconciliation or a mirror's pull. */
@@ -45,6 +47,8 @@ export function refsRecorder(
   const { tenant, git, layout } = runtime
   const { collections, jobs } = registry
   const encoder = createTextEncoder()
+  // why: a queue keeps the policy a job was enqueued under, so the deliveries' policy is given here and not where they are sent
+  const retry = hookRetryPolicy(runtime.values.time.FORGE_HOOK_RETRY_BASE)
   const report = (code: string): void => runtime.report({ type: 'failure', code, name: 'Error', method: null, route: null, path: null })
   const audit = (kind: RecordKind, changer: Changer, record: RepositoryRecord, changes: Parameters<typeof AUDIT.push>[3]) => {
     const path = `${record.namespace}/${record.name}`
@@ -59,7 +63,9 @@ export function refsRecorder(
   const wakeMirror = async (record: RepositoryRecord): Promise<void> => {
     if (record.mirror?.direction !== 'push') return
     if (await runtime.stores.keyValue.compareAndSet(tenant, `mirror-pending:${record.id}`, null, encoder.encode('1'))) {
-      await jobs.enqueue('mirror-push', { repository: record.id, path: `${record.namespace}/${record.name}` })
+      // why: the queue keeps the policy a job was enqueued under, so the mirror's is given here as the deliveries' is
+      const policy = { retry: mirrorPushRetryPolicy() }
+      await jobs.enqueue('mirror-push', { repository: record.id, path: `${record.namespace}/${record.name}` }, policy)
     }
   }
   const enqueueEvents = async (record: RepositoryRecord, updates: readonly RefUpdate[], pusher: EventPusher): Promise<number> => {
@@ -83,14 +89,18 @@ export function refsRecorder(
           oversize += 1
           continue
         }
-        await jobs.enqueue('webhooks', {
-          hook: hook.id.slice(record.id.length + 1),
-          repository: record.id,
-          path,
-          delivery: written.delivery,
-          event,
-          body: written.body,
-        })
+        await jobs.enqueue(
+          'webhooks',
+          {
+            hook: hook.id.slice(record.id.length + 1),
+            repository: record.id,
+            path,
+            delivery: written.delivery,
+            event,
+            body: written.body,
+          },
+          { retry }
+        )
       }
     }
     if (oversize > 0) report('event-too-large')
