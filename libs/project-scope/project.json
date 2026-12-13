@@ -18,6 +18,12 @@
       }
     }
   },
+  "namedInputs": {
+    "readmeMedia": [
+      "{workspaceRoot}/assets/media/banner-project-scope/*.json",
+      "{workspaceRoot}/assets/media/runtimes-project-scope/*.json"
+    ]
+  },
   "targets": {
     "version": {},
     "version-check": {},
