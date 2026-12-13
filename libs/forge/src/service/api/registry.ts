@@ -17,7 +17,7 @@ export type ApiHandler = Handler<Identified, Readonly<Record<string, string>>>
 
 /** What the owner's API reports beside the registry's own: the egress budgets and the last backup, from the parts that keep them. */
 export interface StatusExtras {
-  /** This hour's and today's anonymous bytes against each budget, or `null` before Part 6. */
+  /** This hour's and today's anonymous bytes against each budget. */
   readonly budgets: () => unknown
   /** The last backup turn, or `null`. */
   readonly lastBackup: () => unknown

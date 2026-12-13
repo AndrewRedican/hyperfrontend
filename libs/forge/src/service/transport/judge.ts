@@ -125,7 +125,7 @@ export function isVersionTwo(protocol: string | null): boolean {
 }
 
 /**
- * Judges a transport request, steps 3a to 17 of the specification in order; the first that refuses answers, and nothing before the spawn
+ * Judges a transport request, each step in order; the first that refuses answers, and nothing before the spawn
  * runs a child. A lone flush posted to `receive-pack` is Git's probe before a large push, answered at once.
  *
  * @param deps - The runtime, the registry, the identity step and the egress.

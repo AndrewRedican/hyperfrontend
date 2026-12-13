@@ -99,7 +99,7 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 /**
- * Starts an instance: boot steps 1 to 8 of the specification, each failure after the stores were opened releasing what it took in reverse.
+ * Starts an instance, each step of the boot in order and each failure after the stores were opened releasing what it took in reverse.
  *
  * @param options - The instance's options.
  * @param values - The environment's values.

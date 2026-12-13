@@ -159,7 +159,7 @@ export interface MirrorStateSchema {
   readonly schema: 1
 }
 
-/** A mirror's state, by repository id: what Part 9 records. */
+/** A mirror's state, by repository id: what the mirror workers record of each run. */
 export type MirrorState = MirrorStateSchema & Readonly<Record<string, JsonValue>>
 
 /** Every collection of the registry. */

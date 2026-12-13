@@ -19,7 +19,7 @@ export interface Preparation {
   prepared(id: string): void
 }
 
-/** What the pass does to one repository besides its configuration: reconciliation, from Part 6 on. */
+/** What the pass does to one repository besides its configuration: reconciliation. */
 export type PrepareStep = (record: RepositoryRecord) => Promise<void>
 
 /** What the preparation works with. */
