@@ -58,7 +58,7 @@ export function buildRunPlan(config: TestConfig, environment: TestEnvironment, p
     ...(environment.dom ? ['--import', moduleUrl(locateRuntimeEntry('dom', OWN_DIRECTORY))] : []),
     ...setupPaths(environment, projectRoot).flatMap((setup) => ['--import', moduleUrl(setup)]),
     '--test',
-    `--test-timeout=${config.testTimeout ?? 30_000}`,
+    `--test-timeout=${config.testTimeout ?? config.fileTimeout ?? 30_000}`,
     '--experimental-test-coverage',
     ...config.coverageInclude.map((pattern) => `--test-coverage-include=${pattern}`),
     ...(config.coverageExclude ?? []).map((pattern) => `--test-coverage-exclude=${pattern}`),
