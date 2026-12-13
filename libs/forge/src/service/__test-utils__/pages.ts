@@ -148,6 +148,8 @@ export async function startPages(root: string, parts: PagesParts = {}, setup: Pa
     if (pushed.code !== 0) throw createError(`the push of ${refs.join(' ')} failed:\n${pushed.stderr}`)
   }
   const first = git('rev-parse', 'HEAD')
+  // why: Git on Windows refuses a path NTFS cannot hold unless it is told not to protect it, in the index as in a working tree, and a name with `?` is such a path; an instance on Windows still serves a repository that holds one, pushed from elsewhere
+  git('config', 'core.protectNTFS', 'false')
   write({
     'docs/guide.md': '# Guide\n\nsecond line\nthird line\n',
     'docs/README.md': DOCS_README,
