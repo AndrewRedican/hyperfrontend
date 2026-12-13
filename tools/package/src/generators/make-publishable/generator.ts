@@ -1,7 +1,7 @@
 /**
  * This repository's `make-publishable` generator: the packaged one with this repository's build
- * executor and e2e directory, then the compatibility block, the README with its badges, the CI
- * workflow, and the registrations across the repository.
+ * executor and e2e directory, then the compatibility block, the README with its badges, and the
+ * registrations across the repository.
  *
  * @module generators/make-publishable/generator
  */

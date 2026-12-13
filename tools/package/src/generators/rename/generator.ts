@@ -1,7 +1,7 @@
 /**
  * This repository's `rename` generator: the packaged one with the `lib-`/`tool-` prefix kept and
- * the package named under `@hyperfrontend`, then the notes about the e2e directory and the CI
- * workflow the rename leaves behind.
+ * the package named under `@hyperfrontend`, then the note about the e2e directory the rename
+ * leaves behind.
  *
  * @module generators/rename/generator
  */
@@ -10,7 +10,6 @@ import type { Tree } from '@hyperfrontend/workspace/runner'
 import type { RenameGeneratorSchema } from './schema'
 import { formatFiles } from '@hyperfrontend/workspace/generators'
 import { planRename, renameGenerator as rename } from '@hyperfrontend/workspace/generators/rename'
-import { checkCIWorkflow } from '../../lib/ci-helpers'
 import { noteE2EFolderMove } from '../../lib/e2e-helpers'
 import { derivePackageName, deriveProjectName, extractProjectPrefix } from '../../lib/naming-utils'
 
@@ -35,7 +34,6 @@ export async function renameGenerator(tree: Tree, options: RenameGeneratorSchema
   await rename(tree, { project: options.project, newName: newProjectName, packageName, skipFormat: true })
   if (plan.currentPackageName !== undefined)
     noteE2EFolderMove(tree, { currentPackageName: plan.currentPackageName, newPackageName: packageName })
-  checkCIWorkflow(tree, { currentProjectName: options.project, newProjectName })
   if (!options.skipFormat) await formatFiles(tree)
 }
 

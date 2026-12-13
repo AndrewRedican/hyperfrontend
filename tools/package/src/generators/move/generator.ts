@@ -1,7 +1,7 @@
 /**
  * This repository's `move` generator: the packaged one with the project named by its new path
- * and the package named under `@hyperfrontend`, then the notes about the e2e directory and the
- * CI workflow the move leaves behind.
+ * and the package named under `@hyperfrontend`, then the note about the e2e directory the move
+ * leaves behind.
  *
  * @module generators/move/generator
  */
@@ -10,7 +10,6 @@ import type { Tree } from '@hyperfrontend/workspace/runner'
 import type { MoveGeneratorSchema } from './schema'
 import { formatFiles } from '@hyperfrontend/workspace/generators'
 import { moveGenerator as move, planMove } from '@hyperfrontend/workspace/generators/move'
-import { checkCIWorkflow } from '../../lib/ci-helpers'
 import { noteE2EFolderMove } from '../../lib/e2e-helpers'
 import { derivePackageName, deriveProjectNameFromPath } from '../../lib/naming-utils'
 
@@ -46,7 +45,6 @@ export async function moveGenerator(tree: Tree, options: MoveGeneratorSchema): P
   if (plan.updateName && plan.currentPackageName !== undefined) {
     noteE2EFolderMove(tree, { currentPackageName: plan.currentPackageName, newPackageName: packageName })
   }
-  checkCIWorkflow(tree, { currentProjectName: options.project, newProjectName: projectName })
   if (!options.skipFormat) await formatFiles(tree)
 }
 
