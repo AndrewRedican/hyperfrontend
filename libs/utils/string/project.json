@@ -18,6 +18,9 @@
       }
     }
   },
+  "namedInputs": {
+    "readmeMedia": ["{workspaceRoot}/assets/media/banner-string-utils/*.json", "{workspaceRoot}/assets/media/runtimes-string-utils/*.json"]
+  },
   "targets": {
     "version": {},
     "version-check": {},
