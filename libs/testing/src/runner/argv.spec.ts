@@ -74,6 +74,10 @@ describe('withDefaults', () => {
     assert.equal(withDefaults({ ...SINGLE, fileTimeout: 300_000 }).testTimeout, 300_000)
   })
 
+  it("holds a test's limit to the longest Node takes when its file's is longer", () => {
+    assert.equal(withDefaults({ ...SINGLE, fileTimeout: 3_000_000_000 }).testTimeout, 2_147_483_647)
+  })
+
   it("keeps a declared timeout beside a file's time limit", () => {
     assert.equal(withDefaults({ ...SINGLE, testTimeout: 5_000, fileTimeout: 300_000 }).testTimeout, 5_000)
   })

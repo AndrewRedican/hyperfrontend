@@ -67,6 +67,9 @@ export type TestConfig = {
  * that selects them. Every project inherits these exclusions so no project has to repeat
  * them.
  */
+// note: The longest timeout Node takes for a test: a 32-bit timer.
+const LONGEST_TEST_TIMEOUT = 2_147_483_647
+
 export const BASELINE_COVERAGE_EXCLUDE = ['**/*.spec.ts', '**/*.spec.tsx', '**/*.d.ts', 'test.config.ts']
 
 /**
@@ -85,6 +88,7 @@ export function withDefaults(config: TestConfig): Required<Pick<TestConfig, 'cov
   return {
     ...config,
     coverageExclude: [...BASELINE_COVERAGE_EXCLUDE, ...(config.coverageExclude ?? [])],
-    testTimeout: config.testTimeout ?? config.fileTimeout ?? 30_000,
+    // why: a file may be given a limit longer than a timer holds, which the file's own limit clamps and Node's per-test option refuses
+    testTimeout: config.testTimeout ?? Math.min(config.fileTimeout ?? 30_000, LONGEST_TEST_TIMEOUT),
   }
 }

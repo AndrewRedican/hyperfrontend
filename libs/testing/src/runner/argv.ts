@@ -3,6 +3,7 @@ import { globSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { locateRuntimeEntry } from '../lib/locate'
+import { withDefaults } from './config'
 import { normalizePath, relativePath } from './portable-paths'
 
 /**
@@ -58,7 +59,7 @@ export function buildRunPlan(config: TestConfig, environment: TestEnvironment, p
     ...(environment.dom ? ['--import', moduleUrl(locateRuntimeEntry('dom', OWN_DIRECTORY))] : []),
     ...setupPaths(environment, projectRoot).flatMap((setup) => ['--import', moduleUrl(setup)]),
     '--test',
-    `--test-timeout=${config.testTimeout ?? config.fileTimeout ?? 30_000}`,
+    `--test-timeout=${withDefaults(config).testTimeout}`,
     '--experimental-test-coverage',
     ...config.coverageInclude.map((pattern) => `--test-coverage-include=${pattern}`),
     ...(config.coverageExclude ?? []).map((pattern) => `--test-coverage-exclude=${pattern}`),
