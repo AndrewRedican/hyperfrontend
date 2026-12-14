@@ -76,11 +76,12 @@ const ANONYMOUS_BYTES_PER_HOUR = 16 * 1024 * 1024
 const RELAY_BYTES_PER_SECOND = 1024 * 1024
 const RELAY_PASSED_BYTES = 256 * 1024
 
-// note: The waits the steps name, as deadlines of polls: a push mirror, a pull mirror, a backup that waits on the boot's own, and a transport child that outlives its client.
+// note: The waits the steps name, as deadlines of polls: a push mirror, a pull mirror, a backup that waits on the boot's own, a transport child that outlives its client, and the boot's pass over a restored directory.
 const PUSH_MIRROR_MS = 60000
 const PULL_MIRROR_MS = 30000
 const BACKUP_MS = 120000
 const CHILD_GONE_MS = 5000
+const PREPARED_MS = 60000
 
 const consumer = usePackedConsumer({ tarball: process.env.HF_E2E_TARBALL })
 
@@ -631,6 +632,11 @@ describe('@hyperfrontend/forge service', () => {
       intoNew = restore(at('restored'))
 
       forge = await startForge(join(consumer.path, 'forge.mjs'), consumer.path, environment(at('restored'), { FORGE_OUTBOUND: 'off' }))
+      // why: an instance starts before its boot's pass has prepared the repositories it found, and answers 503 `repository-preparing` with `Retry-After` for each the pass has not reached, as a client is told to come back
+      await waitUntil(async () => (await git.run(['ls-remote', urlOf('e2e/private')], owner)).code === 0, {
+        timeout: PREPARED_MS,
+        interval: 100,
+      }).catch(() => undefined)
       await git.ok(['clone', '--quiet', '--mirror', urlOf('e2e/private'), at('clone-restored')], owner)
       second = { refs: await refsIn(at('clone-restored')) }
     })
