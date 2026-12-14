@@ -115,13 +115,24 @@ export function createEgress(deps: EgressDeps): Egress {
       instance: `egress:instance:${windowOf(at, true)}`,
     }
   }
+  const reading = createMap<string, Promise<Count>>()
   const stored = async (key: string, ttlMs: number): Promise<Count> => {
     const known = counts.get(key)
     if (known !== undefined) return known
-    const entry = await store.get(tenant, key).catch(() => null)
-    const count = { bytes: entry === null ? 0 : Number(decoder.decode(entry.value)), dirty: false, stored: true, ttlMs }
-    counts.set(key, count)
-    return count
+    // why: two answers that open a window at once wait on one read, so neither count replaces the other and loses its bytes
+    const pending =
+      reading.get(key) ??
+      store
+        .get(tenant, key)
+        .catch(() => null)
+        .then((entry) => {
+          const count = { bytes: entry === null ? 0 : Number(decoder.decode(entry.value)), dirty: false, stored: true, ttlMs }
+          counts.set(key, count)
+          reading.delete(key)
+          return count
+        })
+    reading.set(key, pending)
+    return pending
   }
   const address = (key: string): Count => {
     const known = counts.get(key)
@@ -136,6 +147,23 @@ export function createEgress(deps: EgressDeps): Egress {
       counts.delete(oldest as string)
     }
     return count
+  }
+  const write = async (key: string, count: Count): Promise<void> => {
+    count.dirty = false
+    await store.set(tenant, key, encoder.encode(`${count.bytes}`), { ttlMs: count.ttlMs }).catch((error: unknown) => {
+      count.dirty = true
+      const window = key.split(':')[2] as string
+      if (failedWindows.has(window)) return
+      failedWindows.set(window, true)
+      deps.report({
+        type: 'failure',
+        code: 'egress-store-failed',
+        name: error instanceof Error ? error.name : 'unknown',
+        method: null,
+        route: null,
+        path: null,
+      })
+    })
   }
   const retryAfter = (windowMs: number): string => `${ceil((windowMs - (deps.now() % windowMs)) / 1000)}`
   return freeze({
@@ -174,23 +202,11 @@ export function createEgress(deps: EgressDeps): Egress {
       }
     },
     flush: async () => {
+      const hour = windowOf(deps.now(), true)
       for (const [key, count] of counts) {
-        if (!count.dirty) continue
-        count.dirty = false
-        await store.set(tenant, key, encoder.encode(`${count.bytes}`), { ttlMs: count.ttlMs }).catch((error: unknown) => {
-          count.dirty = true
-          const window = key.split(':')[2] as string
-          if (failedWindows.has(window)) return
-          failedWindows.set(window, true)
-          deps.report({
-            type: 'failure',
-            code: 'egress-store-failed',
-            name: error instanceof Error ? error.name : 'unknown',
-            method: null,
-            route: null,
-            path: null,
-          })
-        })
+        if (count.dirty) await write(key, count)
+        // why: a repository's or the instance's count of an hour gone by is read no more, so once written it leaves memory; an address's day leaves among the 65,536 kept
+        if (!count.dirty && !key.startsWith('egress:address:') && key.split(':')[2] !== hour) counts.delete(key)
       }
     },
     status: () => {
