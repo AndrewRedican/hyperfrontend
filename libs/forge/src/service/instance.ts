@@ -1,6 +1,6 @@
 /* lint-disable workspace/lib-require-jsdoc-example */
 import type { JsonValue, ServiceEvent, Step } from '@hyperfrontend/server'
-import type { Collection, KeyValueStore, MetadataStore } from '@hyperfrontend/server/store'
+import type { Collection, KeyValueStore, MetadataDocument, MetadataStore } from '@hyperfrontend/server/store'
 import type { DataLayout } from './data-dir'
 import { randomBytes } from 'node:crypto'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
@@ -88,6 +88,20 @@ export function countersCollection(metadata: MetadataStore): Collection<Counters
 }
 
 /**
+ * Writes a new instance id into stores that hold none, or takes the one another process wrote first.
+ *
+ * @param counters - The collection of the counters, whose document `instance` holds the id.
+ * @param tenant - Whose counters document holds the id.
+ * @returns The id the stores hold once the write is over.
+ */
+async function claimInstance(counters: Collection<Counters>, tenant: string): Promise<string> {
+  const instance = randomBytes(16).toString('hex')
+  const written = await counters.put(tenant, 'instance', { schema: 1, repositories: 0, profiles: 0, instance }, null)
+  // why: two processes that boot on empty stores race to write the id before either holds the lease, and the one whose write is refused takes the id that won
+  return ((written ?? (await counters.get(tenant, 'instance'))) as MetadataDocument<Counters>).value.instance
+}
+
+/**
  * Binds the data directory to the stores at boot: a directory without its mark takes the stores' id, a store without the id beside a
  * directory that names one fails the start, and with neither a new id is written to both.
  *
@@ -108,8 +122,7 @@ export async function bindInstance(layout: DataLayout, metadata: MetadataStore, 
       `this data directory belongs to tenant ${mark.tenant} and instance ${mark.instance}; the stores are tenant ${tenant} and instance ${stored.value.instance}`
     )
   }
-  const instance = stored?.value.instance ?? randomBytes(16).toString('hex')
-  if (stored === null) await counters.put(tenant, 'instance', { schema: 1, repositories: 0, profiles: 0, instance }, null)
+  const instance = stored?.value.instance ?? (await claimInstance(counters, tenant))
   if (mark === null) writeInstanceMark(layout, { tenant, instance })
   return instance
 }

@@ -2,7 +2,7 @@ import type { ChildProcess } from 'node:child_process'
 import type { ServiceEvent } from '@hyperfrontend/server'
 import type { GitRunnerDeps } from './run'
 import { execFileSync } from 'node:child_process'
-import { renameSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, jest, waitUntil } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
@@ -24,6 +24,21 @@ const CALL_LIMIT_MS = 60000
  */
 function closed(child: ChildProcess): Promise<number | null> {
   return new Promise((resolve) => child.once('close', (code: number | null) => resolve(code)))
+}
+
+/**
+ * Tells whether a process has ended, by a signal that is delivered to none.
+ *
+ * @param pid - The process id.
+ * @returns `true` once no such process runs.
+ */
+function hasEnded(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return false
+  } catch {
+    return true
+  }
 }
 
 describe('createGitRunner', () => {
@@ -258,6 +273,35 @@ describe('createGitRunner', () => {
     renameSync(repository, temp.resolve('trash', 'r3.git'))
     // why: a child that had to be given up on is reported, so no report says the platform's own way ended it; how long that took is the machine's business
     expect(events).toEqual([])
+  })
+
+  it("ends what a child started along with it, the platform's own way", async () => {
+    const idFile = temp.resolve('started.pid')
+    const git = runner({ command: [process.execPath, STAND_IN, `parent:${idFile}`] })
+    const child = git.spawn({ args: [], repository: null, input: false })
+    child.stdout?.resume()
+    const ended = closed(child)
+    const started = await waitUntil(() => (existsSync(idFile) ? Number(readFileSync(idFile, 'utf8')) : 0), { timeout: WAIT_MS })
+    git.end(child)
+    // why: the child's output closes only once nothing it started holds it, which a signal to the child alone was measured never to bring about
+    await ended
+    expect(await waitUntil(() => hasEnded(started), { timeout: WAIT_MS })).toBe(true)
+  })
+
+  it('signals the group a child leads through the function it is given, off Windows', () => {
+    const signalGroup = jest.fn()
+    const timers: (() => void)[] = []
+    const git = runner({
+      platform: 'linux',
+      signalGroup,
+      clock: { now: () => 0, setTimeout: (callback) => timers.push(callback), clearTimeout: () => undefined },
+    })
+    git.end({ pid: 4242, exitCode: null, signalCode: null, once: () => undefined } as unknown as ChildProcess)
+    timers.forEach((fire) => fire())
+    expect(signalGroup.mock.calls).toEqual([
+      [4242, 'SIGTERM'],
+      [4242, 'SIGKILL'],
+    ])
   })
 
   it('ends a child the Windows way by its tree kill alone when that closes it, on every platform', async () => {

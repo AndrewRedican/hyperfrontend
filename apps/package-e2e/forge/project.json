@@ -9,7 +9,12 @@
       "executor": "@hyperfrontend/workspace:e2e",
       "dependsOn": ["^build"],
       "options": {
-        "formats": ["cjs", "esm", "browser"]
+        "formats": [
+          "cjs",
+          "esm",
+          "browser",
+          { "name": "service", "specs": ["src/service.spec.ts"], "timeoutMs": 600000, "serialOn": ["win32"] }
+        ]
       }
     },
     "audit": {}

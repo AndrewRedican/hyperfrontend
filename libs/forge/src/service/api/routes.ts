@@ -31,6 +31,8 @@ const ROUTES: Readonly<Record<string, readonly [Method, string]>> = freeze({
   listTokens: ['GET', '/tokens'],
   revokeToken: ['DELETE', '/tokens/:id'],
   readAudit: ['GET', '/audit'],
+  listBackups: ['GET', '/backups'],
+  runBackup: ['POST', '/backups'],
 })
 
 /**

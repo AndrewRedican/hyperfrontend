@@ -210,6 +210,18 @@ describe('the readers of the environment', () => {
     })
   })
 
+  it('takes a held secret of the length it was built with', () => {
+    expect(asHeldSecret(8).read('8-chars!')?.reveal()).toBe('8-chars!')
+  })
+
+  it('refuses a held secret shorter than the length it was built with', () => {
+    expect(asHeldSecret(8).read('7-chars')).toBeUndefined()
+  })
+
+  it('names the length it was built with in what it expects', () => {
+    expect(asHeldSecret(8).expected).toBe('a secret of 8 characters or more')
+  })
+
   it('refuses a relative path', () => {
     expect(asAbsolutePath().read('data')).toBeUndefined()
   })

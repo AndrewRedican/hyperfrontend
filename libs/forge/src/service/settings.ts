@@ -132,8 +132,10 @@ export const LIMIT_RANGES: Readonly<Record<keyof ForgeLimits, readonly [min: num
   backupMonths: [0, 1200, 12],
 })
 
-// note: The tenant and the token prefix when the settings name none.
-const DEFAULT_TENANT = 'forge'
+/** The tenant when the settings name none. */
+export const DEFAULT_TENANT = 'forge'
+
+// note: The token prefix when the settings name none.
 const DEFAULT_TOKEN_PREFIX = 'forge_'
 
 /**

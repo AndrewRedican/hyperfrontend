@@ -50,7 +50,7 @@ export interface SpecForgeSetup {
   readonly options?: Partial<ForgeOptions>
   /** The stores; memory stores on the hand clock when omitted. */
   readonly stores?: ForgeStores
-  /** The hand clock; a new one at 2026-12-09 when omitted. */
+  /** The hand clock; a new one at 2025-12-09 when omitted. */
   readonly clock?: HandClock
   /** Sends the stand-in process its stop signal once this settles, for a start that waits; never when omitted. */
   readonly stopWhen?: Promise<void>

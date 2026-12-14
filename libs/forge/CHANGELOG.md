@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.5.0](https://github.com/AndrewRedican/hyperfrontend/compare/6b0c5777bc4345f88e06dd3acd14c90b9ffe52d3...5367f6da5303b7d88082c5e4cb1ec8e31de61919) - 2026-12-14
+
+### Features
+
+- add backups, restore, maintenance and owner tokens
+
+### Bug Fixes
+
+- end a git child's whole process group off windows
+- share an hour's first egress read and drop past hours
+- keep the instance id a racing process claimed first
+- show a commit time no date can hold as seconds
+
 ## [0.4.0](https://github.com/AndrewRedican/hyperfrontend/compare/21da40f96e9417c902e8baa3fdf200be2e9c7c35...4afc525d6c054967e46f6e5025405ffc3f3bde94) - 2026-12-13
 
 ### Features

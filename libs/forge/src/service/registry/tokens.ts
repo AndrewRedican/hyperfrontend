@@ -65,6 +65,9 @@ export interface TokenDeps {
   readonly now: () => number
 }
 
+/** What writing a token works with. */
+export type TokenWriterDeps = Pick<TokenDeps, 'collections' | 'tenant' | 'prefix' | 'audit' | 'now'>
+
 // note: A day in milliseconds, the unit a token's lifetime is asked in.
 const DAY_MS = 86400000
 
@@ -76,13 +79,55 @@ export const SCOPES: Readonly<Record<TokenScope, readonly string[]>> = freeze({
 })
 
 /**
+ * Makes a token, writes its record under its digest and under its maker, and audits it. The token itself is never stored.
+ *
+ * @param deps - The collections, the tenant, the prefix, the audit and the clock.
+ * @param maker - The person it is made for.
+ * @param name - Its name.
+ * @param scopes - The scopes it carries.
+ * @param days - How many days it lives.
+ * @param who - Who made it, or `null` for a command.
+ * @param via - How it was made.
+ * @returns The token, shown once, and its record.
+ */
+export async function writeToken(
+  deps: TokenWriterDeps,
+  maker: TokenMaker,
+  name: string,
+  scopes: readonly string[],
+  days: number,
+  who: AuditActor | null,
+  via: 'form' | 'api' | 'command'
+): Promise<IssuedToken> {
+  const { collections, tenant } = deps
+  const token = `${deps.prefix}${randomBytes(32).toString('base64url')}`
+  const digest = createHash('sha256').update(token).digest('hex')
+  const at = deps.now()
+  const record: TokenRecord = {
+    schema: 1,
+    id: randomBytes(16).toString('hex'),
+    profile: maker.profile,
+    issuer: maker.issuer,
+    subject: maker.subject,
+    name,
+    scopes,
+    createdAt: at,
+    expiresAt: at + days * DAY_MS,
+  }
+  await collections.tokens.put(tenant, digest, record, null)
+  await collections.tokenOwners.put(tenant, `${maker.profile}/${record.id}`, { schema: 1, digest }, null)
+  await deps.audit.append(tenant, AUDIT.token('token.create', who, record.id, record.scopes, record.expiresAt, via))
+  return freeze({ token, record })
+}
+
+/**
  * Builds the token service of an instance.
  *
  * @param deps - The collections, the tenant, the settings, the prefix, the audit and the clock.
  * @returns The service, over the registry's collections.
  */
 export function createTokenService(deps: TokenDeps): TokenService {
-  const { collections, tenant, settings, prefix } = deps
+  const { collections, tenant, settings } = deps
   const recordsOf = async (profile: string): Promise<readonly TokenRecord[]> => {
     const records: TokenRecord[] = []
     let after: string | undefined
@@ -133,33 +178,8 @@ export function createTokenService(deps: TokenDeps): TokenService {
         return known ? { tenant, roles: [] } : null
       },
     }),
-    issue: async (
-      maker: TokenMaker,
-      name: string,
-      scope: TokenScope,
-      days: number,
-      who: AuditActor | null,
-      via: 'form' | 'api' | 'command'
-    ) => {
-      const token = `${prefix}${randomBytes(32).toString('base64url')}`
-      const digest = createHash('sha256').update(token).digest('hex')
-      const at = deps.now()
-      const record: TokenRecord = {
-        schema: 1,
-        id: randomBytes(16).toString('hex'),
-        profile: maker.profile,
-        issuer: maker.issuer,
-        subject: maker.subject,
-        name,
-        scopes: SCOPES[scope],
-        createdAt: at,
-        expiresAt: at + days * DAY_MS,
-      }
-      await collections.tokens.put(tenant, digest, record, null)
-      await collections.tokenOwners.put(tenant, `${maker.profile}/${record.id}`, { schema: 1, digest }, null)
-      await deps.audit.append(tenant, AUDIT.token('token.create', who, record.id, record.scopes, record.expiresAt, via))
-      return freeze({ token, record })
-    },
+    issue: (maker: TokenMaker, name: string, scope: TokenScope, days: number, who: AuditActor | null, via: 'form' | 'api' | 'command') =>
+      writeToken(deps, maker, name, SCOPES[scope], days, who, via),
     revoke: async (tokenId: string, profile: string | null, who: AuditActor | null, via: 'form' | 'api' | 'command') => {
       const entry = await findOwnerEntry(tokenId, profile)
       if (entry === null) return false

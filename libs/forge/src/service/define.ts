@@ -2,7 +2,7 @@ import type { ServiceDefinition, StartedService } from '@hyperfrontend/server'
 import type { ForgeEnvironment, ForgeValues } from './environment'
 import type { PrepareStep } from './prepare'
 import type { ForgeOptions, ForgeRuntime, ForgeStores } from './runtime'
-import { isAbsolute, join } from 'node:path'
+import { isAbsolute } from 'node:path'
 import { createTextEncoder } from '@hyperfrontend/immutable-api-utils/built-in-copy/encoding'
 import { createTypeError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { freeze, hasOwn, keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
@@ -11,11 +11,12 @@ import { health, readiness, router, runService, startSchedule, startService } fr
 import { defineEnvironment } from '@hyperfrontend/server/environment'
 import { optionalIdentity, registryToken, requireIdentity } from '@hyperfrontend/server/identity'
 import { excludedClients, tripwire } from '@hyperfrontend/server/shield'
-import { openSqliteStores } from '@hyperfrontend/server/store/sqlite'
+import { backupHandlers } from './api/backups'
 import { hookHandlers } from './api/hooks'
 import { mirrorHandlers } from './api/mirrors'
 import { registryHandlers } from './api/registry'
 import { apiRoutes } from './api/routes'
+import { openBackups } from './backup/open'
 import { SYSTEM_CLOCK } from './clock'
 import { prepareDataDirectory } from './data-dir'
 import { createEgress } from './egress'
@@ -27,8 +28,10 @@ import { checkGitVersion } from './git/version'
 import { webhookSchedule } from './hooks/worker'
 import { bindInstance, countersCollection, LEASE_RENEW_MS, newsOnly, takeInstanceLease } from './instance'
 import { createLimits } from './limits'
+import { maintenanceSchedule } from './maintenance'
 import { mirrorPullSchedule } from './mirror/pull'
 import { mirrorPushSchedule } from './mirror/push'
+import { openDefaultStores } from './open-stores'
 import { refsRecorder } from './pushes/record'
 import { createRegistry } from './registry/registry'
 import { limitsOf, tenantOf, tokenPrefixOf } from './settings'
@@ -57,10 +60,6 @@ const OPTION_NAMES: readonly string[] = freeze([
   'platform',
   'killTree',
 ])
-
-// note: The bounds a consumer's stores must take, which the default SQLite stores are opened with.
-const DOCUMENT_BYTES = 4194304
-const PAYLOAD_BYTES = 65536
 
 /**
  * Checks the options at definition: no member Forge does not name, a render worker's module given as a `URL` or an absolute path, and a
@@ -169,9 +168,7 @@ async function startForge(
   })
   await checkGitVersion(git)
   const tenant = tenantOf(settings)
-  const stores: ForgeStores =
-    options.openStores?.(layout.root, report) ??
-    openSqliteStores({ path: join(layout.root, 'forge.db'), maxDocumentBytes: DOCUMENT_BYTES, maxPayloadBytes: PAYLOAD_BYTES }, { report })
+  const stores: ForgeStores = options.openStores?.(layout.root, report) ?? openDefaultStores(layout.root, report)
   const releases: (() => Promise<void>)[] = [() => stores.close()]
   const unwind = async (): Promise<void> => {
     for (const release of releases.reverse()) await release()
@@ -238,7 +235,8 @@ async function startForge(
       { clock: { ...SYSTEM_CLOCK, now } }
     )
     const api = requireIdentity([signIn.cookie, bearer], { challenge: `Bearer realm="${settings.site.name}"` })
-    const extras = { budgets: () => egress.status(), lastBackup: () => null }
+    const backing = openBackups(runtime, registry)
+    const extras = { budgets: () => egress.status(), lastBackup: backing.last }
     const transport = optionalIdentity(
       [registryToken(registry.tokens.registry, { scheme: 'Basic', prefix: tokenPrefixOf(settings) }, { clock: { ...SYSTEM_CLOCK, now } })],
       {
@@ -266,13 +264,17 @@ async function startForge(
             ...apiRoutes(runtime, api, limits, registryHandlers(runtime, registry, extras)),
             ...apiRoutes(runtime, api, limits, hookHandlers(runtime, registry)),
             ...apiRoutes(runtime, api, limits, mirrorHandlers(runtime, registry)),
+            ...apiRoutes(runtime, api, limits, backupHandlers(backing)),
           }),
           ...(shield === null ? [] : [tripwire(shield, { signatures: forgeSignatures(settings.namespaces) })]),
         ],
       },
       { report }
     )
-    const preparing = registry.preparation.run()
+    // why: maintenance reconciles and packs what the pass prepared, and a schedule without memory runs its first turn as soon as it is started
+    const maintaining = registry.preparation
+      .run()
+      .then(() => startSchedule(maintenanceSchedule(runtime, registry, record), { report: newsOnly(report), signal: context.signal, now }))
     const renewal = startSchedule(
       { name: 'instance-lease', everyMs: LEASE_RENEW_MS, maxTurnMs: LEASE_RENEW_MS, turn: () => lease.renew() },
       { report: newsOnly(report), signal: context.signal, now }
@@ -286,6 +288,7 @@ async function startForge(
       () => startSchedule(webhookSchedule(runtime, registry), { report: newsOnly(report), signal: context.signal, now }),
       () => startSchedule(mirrorPullSchedule(runtime, registry, record), { report: newsOnly(report), signal: context.signal, now }),
       () => startSchedule(mirrorPushSchedule(runtime, registry), { report: newsOnly(report), signal: context.signal, now }),
+      ...backing.schedules.map((schedule) => () => startSchedule(schedule, { report: newsOnly(report), signal: context.signal, now })),
     ])
     return {
       port: handle.port,
@@ -293,7 +296,7 @@ async function startForge(
         for (const schedule of outbound) await schedule.close()
         await renewal.close()
         await counting.close()
-        await preparing
+        await (await maintaining).close()
         await handle.close()
         await unwind()
       },

@@ -2,7 +2,7 @@ import type { ServiceEvent } from '@hyperfrontend/server'
 import type { KeyValueStore } from '@hyperfrontend/server/store'
 import type { Budgets, EgressSubject } from './egress'
 import { memoryKeyValueStore } from '@hyperfrontend/server/store'
-import { describe, expect, it } from '@hyperfrontend/testing'
+import { createDeferred, describe, expect, it } from '@hyperfrontend/testing'
 import { recordingShield } from './__test-utils__/shield'
 import { createEgress } from './egress'
 
@@ -94,6 +94,43 @@ describe('createEgress', () => {
     await first.egress.flush()
     const second = build({ address: 2 * MIB, repository: 3 * MIB, instance: 8 * MIB }, store)
     expect(await refusalOf(second.egress.check(subject()))).toEqual([503, 'repository-egress-budget', '1800'])
+  })
+
+  it('lets a past hour’s count go once it is written, and reads the store again for that hour', async () => {
+    const store = memoryKeyValueStore()
+    const { egress, clock } = build({ address: null, repository: 2 * MIB, instance: null }, store)
+    await egress.charge(subject(), MIB)
+    clock.now += 3600000
+    await egress.flush()
+    // how: the store's count of the past hour is raised by hand and the clock set back, so only a count read again from the store refuses
+    await store.set('forge', 'egress:repository:2026120912:r', new TextEncoder().encode(`${2 * MIB}`), { ttlMs: 3600000 })
+    clock.now -= 3600000
+    expect(await refusalOf(egress.check(subject()))).toEqual([503, 'repository-egress-budget', '1800'])
+  })
+
+  it('keeps a past hour’s count whose write failed, to write it again', async () => {
+    const memory = memoryKeyValueStore()
+    let failing = true
+    const store: KeyValueStore = { ...memory, set: (...args) => (failing ? Promise.reject(new Error('down')) : memory.set(...args)) }
+    const { egress, clock } = build({ address: null, repository: 2 * MIB, instance: null }, store)
+    await egress.charge(subject(), MIB)
+    clock.now += 3600000
+    await egress.flush()
+    failing = false
+    await egress.flush()
+    expect(new TextDecoder().decode((await memory.get('forge', 'egress:repository:2026120912:r'))?.value)).toBe(`${MIB}`)
+  })
+
+  it('counts both of two answers that open a window at once', async () => {
+    const memory = memoryKeyValueStore()
+    const held = createDeferred<void>()
+    const store: KeyValueStore = { ...memory, get: async (...args) => held.promise.then(() => memory.get(...args)) }
+    const { egress } = build({ address: null, repository: 4 * MIB, instance: null }, store)
+    const both = Promise.all([egress.charge(subject(), MIB), egress.charge(subject(), MIB)])
+    held.resolve()
+    await both
+    await egress.flush()
+    expect(new TextDecoder().decode((await memory.get('forge', 'egress:repository:2026120912:r'))?.value)).toBe(`${2 * MIB}`)
   })
 
   it('keeps an address below 1 MiB in memory and stores it once past', async () => {

@@ -25,6 +25,18 @@ describe('when', () => {
   it('writes nothing for no time', () => {
     expect(when(null)).toBe('')
   })
+
+  it('writes the seconds of a time past the year 9999, which no date holds', () => {
+    expect(when(9000000000000)).toBe('9000000000000 s after the epoch')
+  })
+
+  it('writes the seconds of a time before the year 0', () => {
+    expect(when(-62167219201)).toBe('-62167219201 s after the epoch')
+  })
+
+  it('writes the last second of the year 9999 as a date', () => {
+    expect(when(253402300799)).toBe('9999-12-31 23:59 UTC')
+  })
 })
 
 describe('note', () => {
