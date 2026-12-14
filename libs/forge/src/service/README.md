@@ -178,6 +178,8 @@ A Git client sends a token as the password of Basic authentication; the user nam
 
 The owner's API holds `/status`, `/repositories` with each one's `/collaborators`, `/hooks` and `/mirror`, `/profiles`, `/tokens`, `/audit` and `/backups`; a token needs the [`admin`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-OwnerTokenScope) scope for it. It answers JSON with `"schema": 1`, and a refusal as `{ "schema": 1, "code", "member" }`. A request that finds no free Git child in time is answered 503 with the code `"busy"`, on any route that runs Git.
 
+An instance serves as soon as it has started, before its boot's pass has prepared the repositories it found. The pass walks them in the order of their paths, and until it reaches one, every route about that repository answers 503 `repository-preparing` with `Retry-After: 10`; a record whose directory is missing answers 503 `repository-missing`. `/readyz` does not wait for the pass, so a client that clones at once after a start, as after a restore, comes back as the header says.
+
 ## Pages
 
 The pages are plain HTML with one stylesheet and no script. The [`stylesheet`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-stylesheet) option replaces the stylesheet, at most 65,536 bytes; the settings' [`site.name`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeSite), [`site.links`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeSite) and [`site.robots`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeSite) set the title, the footer and the robots file. The class names below, written as selectors, are the pages' interface to a stylesheet:
