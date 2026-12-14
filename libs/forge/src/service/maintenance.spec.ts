@@ -238,7 +238,10 @@ describe('a turn of maintenance', () => {
   })
 
   it('measures what Git itself counts of a real repository', async () => {
-    const { turn, stored } = await maintained()
+    const { bench, loose, turn, stored } = await maintenanceBench({ root: temp.path })
+    await bench.repository('widgets', null)
+    // why: Git counts loose objects in whole KiB, of their blocks where the platform has them and of their bytes on Windows, where a commit of one short file comes to 0; a hundred files come to more than 1 KiB anywhere, and stay loose under `gc --auto`
+    await loose(bench.directory(MIRRORED_ID), 100)
     await turn()
     expect((await stored('widgets'))?.sizeBytes).toBeGreaterThan(0)
   })
