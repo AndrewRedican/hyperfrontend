@@ -20,6 +20,21 @@ describe('bindInstance', () => {
     })
   })
 
+  it('takes the id another process wrote first into the stores, and marks the directory with it', async () => {
+    const metadata = memoryMetadataStore()
+    const counters = countersCollection(metadata)
+    // how: the other process writes its id between this one's read of no id and its own write, as two boots on empty stores do
+    const racing: typeof metadata = {
+      ...metadata,
+      put: async (tenant, collection, id, value, expected) => {
+        await counters.put('acme', 'instance', { schema: 1, repositories: 0, profiles: 0, instance: ID }, null)
+        return metadata.put(tenant, collection, id, value, expected)
+      },
+    }
+    const instance = await bindInstance(dataLayout(temp.path), racing, 'acme')
+    expect({ instance, mark: readInstanceMark(dataLayout(temp.path)) }).toEqual({ instance: ID, mark: { tenant: 'acme', instance: ID } })
+  })
+
   it('gives a directory without its mark the stores id', async () => {
     const metadata = memoryMetadataStore()
     await countersCollection(metadata).put('acme', 'instance', { schema: 1, repositories: 3, profiles: 1, instance: ID }, null)
