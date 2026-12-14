@@ -28,9 +28,16 @@ const STAND_IN = fileURLToPath(createURL('../__test-utils__/stand-in-git.ts', im
 
 // why: a test that fails before its own close leaves a database open, and a spec file's process that still holds one never exits
 const opened: ForgeStores[] = []
-afterEach(async () => {
+
+/**
+ * Closes the stores a test opened. A suite registers it before its temporary directory, since a suite's hooks run in the order they were
+ * registered: Windows refuses to delete a directory while a file in it is open.
+ *
+ * @returns Once every store is closed.
+ */
+async function closeOpened(): Promise<void> {
   for (const stores of opened.splice(0)) await stores.close()
-})
+}
 
 /**
  * Opens the SQLite stores of a data directory, closed after the test whatever its outcome.
@@ -214,6 +221,7 @@ describe('a restore', () => {
 })
 
 describe('a restore of a set with a database', () => {
+  afterEach(closeOpened)
   const temp = useTempDir()
   const target = (): string => join(temp.path, 'restored')
 
