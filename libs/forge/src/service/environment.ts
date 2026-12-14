@@ -86,13 +86,14 @@ export function asAbsolutePath(): Reader<string> {
  * Reads a secret Forge holds but needs only while some other value says so, as the kernel reads a shield's key: not declared a secret, so
  * that it may be optional, while its value stays behind `reveal` and a problem names the variable alone.
  *
- * @returns The reader, of any text of 16 characters or more.
+ * @param minLength - The fewest characters it takes: 16 when omitted, and 8 for an S3 secret key, since some S3-compatible stores issue keys that short.
+ * @returns The reader, of any text of that length or more.
  */
-export function asHeldSecret(): Reader<HeldSecret> {
+export function asHeldSecret(minLength = 16): Reader<HeldSecret> {
   return freeze({
-    expected: 'a secret of 16 characters or more',
+    expected: `a secret of ${minLength} characters or more`,
     secret: false,
-    read: (raw: string): HeldSecret | undefined => (raw.length >= 16 ? freeze({ reveal: () => raw }) : undefined),
+    read: (raw: string): HeldSecret | undefined => (raw.length >= minLength ? freeze({ reveal: () => raw }) : undefined),
   })
 }
 
@@ -308,7 +309,7 @@ export function environmentShape(settings: ForgeSettings, withShield: boolean): 
       FORGE_BACKUP_S3_BUCKET: nothing(asText()),
       FORGE_BACKUP_S3_PREFIX: nothing(asText()),
       FORGE_BACKUP_S3_ACCESS_KEY_ID: nothing(asText()),
-      FORGE_BACKUP_S3_SECRET_ACCESS_KEY: nothing(asHeldSecret()),
+      FORGE_BACKUP_S3_SECRET_ACCESS_KEY: nothing(asHeldSecret(8)),
       FORGE_BACKUP_S3_CONDITIONAL_PUT: nothing(asWord(['on', 'off'])),
       FORGE_BACKUP_S3_ADDRESSING: nothing(asWord(['path', 'virtual'])),
     },

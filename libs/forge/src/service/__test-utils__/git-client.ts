@@ -19,8 +19,12 @@ export interface GitOutcome {
 
 /** A Git client of its own, isolated from the host's configuration. */
 export interface GitClient {
-  /** Runs Git with a token sent as Basic credentials, or without one, without blocking the process: an instance in it must answer. */
-  run(args: readonly string[], token?: string | null, cwd?: string): Promise<GitOutcome>
+  /**
+   * Runs Git with a token sent as Basic credentials, or without one, without blocking the process: an instance in it must answer. The
+   * input given is what it reads; a call of this kind has no time limit of its own, so it is also how a fixture runs work that a loaded
+   * machine takes long over.
+   */
+  run(args: readonly string[], token?: string | null, cwd?: string, input?: string): Promise<GitOutcome>
   /**
    * Runs Git locally, blocking, for at most 20 s and throwing past that: for work on a working tree that talks to no instance. The
    * variables given are added to its environment, which is how a fixture dates what it writes, and the input given is what it reads,
@@ -85,9 +89,10 @@ export function gitClient(home: string): GitClient {
   }
   return {
     local,
-    run: (args, token = null, cwd = home) =>
+    run: (args, token = null, cwd = home, input = undefined) =>
       createPromise<GitOutcome>((resolve) => {
         const child = spawn('git', [...args], { cwd, env: env(token) })
+        if (input !== undefined) child.stdin.end(input)
         let stdout = ''
         let stderr = ''
         child.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString()))

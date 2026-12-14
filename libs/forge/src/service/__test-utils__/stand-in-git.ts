@@ -9,6 +9,10 @@ if (mode.startsWith('log:')) {
   // how: every call is written to the log, then run by the real Git with the same input, output and exit code
   appendFileSync(mode.slice('log:'.length), `${rest.join(' ')}\n`)
   process.exitCode = spawnSync('git', rest, { stdio: 'inherit' }).status ?? 1
+} else if (mode.startsWith('fail:')) {
+  // how: one subcommand, read after a leading `--git-dir <directory>`, exits 1 with nothing run; every other call is the real Git's
+  const named = rest[0] === '--git-dir' ? rest[2] : rest[0]
+  process.exitCode = named === mode.slice('fail:'.length) ? 1 : (spawnSync('git', rest, { stdio: 'inherit' }).status ?? 1)
 } else if (mode.startsWith('version:')) {
   writeSync(1, `${mode.slice('version:'.length)}\n`)
 } else if (mode === 'silent' || mode.startsWith('silent:')) {
