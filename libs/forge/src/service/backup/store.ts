@@ -71,10 +71,12 @@ export interface BackupStore {
   abandon?(signal: AbortSignal): Promise<void>
 }
 
-/** How a directory is opened for its flush; the file system's own when omitted. */
+/** How a directory is opened and flushed; the file system's own for what is omitted. */
 export interface FlushDeps {
   /** Opens a path for reading and answers its descriptor. */
-  readonly open: (path: string, flags: string) => number
+  readonly open?: (path: string, flags: string) => number
+  /** Flushes what a descriptor holds to its disk. */
+  readonly sync?: (descriptor: number) => void
 }
 
 // note: The most objects one page of a listing holds.
@@ -103,11 +105,14 @@ export function isBackupKey(key: string): boolean {
 }
 
 /**
- * Flushes a directory's entries to its disk where the platform lets a directory be opened, and does nothing where it does not: Windows
- * refuses the open, and flushes a file's entry with the file.
+ * Flushes a directory's entries to its disk where the platform lets a directory be opened and flushed, and does nothing more where it
+ * does not: Windows opens a directory for reading but refuses to flush it, and flushes a file's entry with the file. A directory it
+ * opened is closed whether its flush succeeded or not.
  *
  * @param directory - The directory whose entries were changed.
- * @param deps - How it is opened; the file system's own when omitted.
+ * @param deps - How it is opened and flushed; the file system's own for what is omitted.
+ * @param deps.open - Opens a path for reading and answers its descriptor.
+ * @param deps.sync - Flushes what a descriptor holds to its disk.
  *
  * @example After a file was linked into a directory
  * ```typescript
@@ -115,14 +120,20 @@ export function isBackupKey(key: string): boolean {
  * flushDirectory(dirname(target))
  * ```
  */
-export function flushDirectory(directory: string, deps: FlushDeps = { open: openSync }): void {
+export function flushDirectory(directory: string, { open = openSync, sync = fsyncSync }: FlushDeps = {}): void {
+  let descriptor: number
   try {
-    const descriptor = deps.open(directory, 'r')
-    fsyncSync(descriptor)
-    closeSync(descriptor)
+    descriptor = open(directory, 'r')
   } catch {
     // why: a platform that cannot open a directory keeps its entries with the files themselves, which were flushed when they were written
     return
+  }
+  try {
+    sync(descriptor)
+  } catch {
+    // why: a platform that opens a directory but cannot flush it, as Windows, keeps its entries with the files themselves too
+  } finally {
+    closeSync(descriptor)
   }
 }
 

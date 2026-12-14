@@ -262,26 +262,47 @@ describe('flushDirectory', () => {
   const temp = useTempDir()
 
   it('returns for a directory, whether the platform opens one or not', () => {
-    expect(flushDirectory(temp.path)).toBeUndefined()
+    expect(() => flushDirectory(temp.path)).not.toThrow()
   })
 
   it('returns where a directory cannot be opened', () => {
     const refuse = (): number => {
       throw new Error('EISDIR')
     }
-    expect(flushDirectory(temp.path, { open: refuse })).toBeUndefined()
+    expect(() => flushDirectory(temp.path, { open: refuse })).not.toThrow()
   })
 
-  it('flushes and closes what it opened', () => {
+  /**
+   * Flushes the spec's directory through a descriptor of a file in it, which the spec can watch, and a flush of the spec's own.
+   *
+   * @param sync - What stands in for the file system's flush.
+   * @returns The descriptor it was given.
+   */
+  const flushWith = (sync: (descriptor: number) => void): number => {
     temp.write('file', 'x')
-    const opened: number[] = []
-    flushDirectory(temp.path, {
-      open: () => {
-        opened.push(openSync(temp.resolve('file'), 'r'))
-        return opened[0] as number
-      },
+    const descriptor = openSync(temp.resolve('file'), 'r')
+    flushDirectory(temp.path, { open: () => descriptor, sync })
+    return descriptor
+  }
+
+  it('flushes the descriptor it opened', () => {
+    const synced: number[] = []
+    const descriptor = flushWith((flushed) => {
+      synced.push(flushed)
     })
+    expect(synced).toEqual([descriptor])
+  })
+
+  it('closes what it opened after its flush', () => {
+    const descriptor = flushWith(() => undefined)
     // why: a descriptor that was closed can no longer be read from
-    expect(() => fstatSync(opened[0] as number)).toThrow('EBADF')
+    expect(() => fstatSync(descriptor)).toThrow('EBADF')
+  })
+
+  it('closes what it opened when the flush is refused, as Windows refuses a directory', () => {
+    const descriptor = flushWith(() => {
+      throw new Error('EPERM')
+    })
+    expect(() => fstatSync(descriptor)).toThrow('EBADF')
   })
 })
