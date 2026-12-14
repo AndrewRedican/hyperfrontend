@@ -10,7 +10,7 @@ import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
-import { endChild } from './end'
+import { endChild, signalProcessGroup } from './end'
 import { childEnvironment } from './env'
 
 /** One Git call, as every caller states it. */
@@ -80,7 +80,9 @@ export interface GitRunner {
 }
 
 /** What the runner is built from. */
-export interface GitRunnerDeps extends EndDeps {
+export interface GitRunnerDeps extends Omit<EndDeps, 'signalGroup'> {
+  /** Sends a signal to the group a child leads, off Windows; the system's own when omitted. */
+  readonly signalGroup?: EndDeps['signalGroup']
   /** The command and the arguments before Git's own. */
   readonly command: readonly [string, ...string[]]
   /** The data directory's layout. */
@@ -106,7 +108,8 @@ export function isRepositoryClosing(error: unknown): boolean {
 
 /**
  * Builds the one way an instance runs Git: an argument array and no shell, the children's home as the working directory, an environment
- * built and never inherited, each call that names a repository counted while its child runs.
+ * built and never inherited, each call that names a repository counted while its child runs. Off Windows each child leads a process group
+ * of its own, which is what ending it signals.
  *
  * @param deps - The command, the layout, the service's environment, the outbound route, and how a child is ended.
  * @returns The runner every Git call of the instance goes through.
@@ -115,6 +118,7 @@ export function createGitRunner(deps: GitRunnerDeps): GitRunner {
   const running = createMap<string, number>()
   const closingIds = createSet<string>()
   const [command, ...leading] = deps.command
+  const ending: EndDeps = { ...deps, signalGroup: deps.signalGroup ?? signalProcessGroup }
   const start = (call: GitCall, stdio: readonly ['pipe' | 'ignore', 'pipe', 'pipe' | 'ignore']): ChildProcess => {
     if (call.repository !== null && closingIds.has(call.repository)) throw createError('repository-closing')
     const child = spawn(command, [...leading, ...call.args], {
@@ -129,6 +133,8 @@ export function createGitRunner(deps: GitRunnerDeps): GitRunner {
       }),
       stdio: [...stdio],
       windowsHide: true,
+      // why: off Windows a child leads a process group of its own, so ending it ends what it started too: a fetch's remote helper, a gc's repack
+      detached: deps.platform !== 'win32',
     })
     const { repository } = call
     if (repository !== null) {
@@ -137,7 +143,7 @@ export function createGitRunner(deps: GitRunnerDeps): GitRunner {
     }
     return child
   }
-  const end = (child: ChildProcess): void => endChild(child, deps)
+  const end = (child: ChildProcess): void => endChild(child, ending)
   const run = (call: BufferedCall): Promise<GitResult> =>
     createPromise<GitResult>((resolve, reject) => {
       if (call.signal?.aborted === true) throw createError('git-aborted')
