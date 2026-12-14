@@ -31,11 +31,16 @@ export function addressOf(base: string, word: string, revision: string, path: re
   return escapeHtml([base, word, ...[...revision.split('/'), ...path].map((segment) => encodeURIComponent(segment))].join('/'))
 }
 
+// note: The first and the last second of the years 0 to 9999, which a time in UTC writes with four digits.
+const FIRST_DATED = -62167219200
+const LAST_DATED = 253402300799
+
 /**
  * Writes a time as a person reads it.
  *
  * @param seconds - Seconds since the epoch, or `null` for a time nobody recorded.
- * @returns The date and time in UTC, to the minute; the empty text for none.
+ * @returns The date and time in UTC, to the minute; the empty text for none; the seconds themselves for a time outside the years 0 to
+ * 9999, which Git takes from whoever wrote the commit or the tag.
  *
  * @example A commit's time
  * ```typescript
@@ -43,12 +48,13 @@ export function addressOf(base: string, word: string, revision: string, path: re
  * ```
  */
 export function when(seconds: number | null): string {
-  return seconds === null
-    ? ''
-    : `${createDate(seconds * 1000)
-        .toISOString()
-        .slice(0, 16)
-        .replace('T', ' ')} UTC`
+  if (seconds === null) return ''
+  // why: a date has four digits of year only from 0 to 9999, and a time past what a date holds throws, which would make every page of that history fail
+  if (seconds < FIRST_DATED || seconds > LAST_DATED) return `${seconds} s after the epoch`
+  return `${createDate(seconds * 1000)
+    .toISOString()
+    .slice(0, 16)
+    .replace('T', ' ')} UTC`
 }
 
 /**
