@@ -1,3 +1,317 @@
 # service
 
-The entry holds Forge, a service that hosts bare Git repositories: Git's smart HTTP transport for clone, fetch and push with personal access tokens, a registry of repositories with visibility and collaborators, sign-in through OpenID Connect providers, and an owner's API. It serves read-only pages for trees, files, commits and diffs, delivers a signed webhook for each push, and mirrors a repository from or to another host. Backups are not in this entry yet. It is built on [`@hyperfrontend/server`](https://www.hyperfrontend.dev/docs/libraries/server/), and needs Node.js 24 and Git 2.32.0 or later.
+Forge as a service you run: bare Git repositories served over Git's smart HTTP transport for clone, fetch and push with personal access tokens, a registry of repositories with visibility and collaborators, sign-in through OpenID Connect providers, read-only pages for trees, files, commits and diffs, a signed webhook for each push, a mirror from or to another host, scheduled backups, and an owner's API for everything that changes. It is one process on one volume, built on [`@hyperfrontend/server`](https://www.hyperfrontend.dev/docs/libraries/server/), with its records in SQLite beside the repositories.
+
+It needs Git 2.32.0 or later. The entry loads on Node.js 22.24.0, the package's floor, and an instance that brings stores of its own runs there. The default stores, [`restoreForge`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-restoreForge) and [`issueOwnerToken`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-issueOwnerToken) use `node:sqlite` and need Node.js 24: below it they fail when they are opened, which is at start and not at install.
+
+## Usage
+
+A main that is also its own README render worker, as `forge.mjs`:
+
+```typescript
+import { isReadmeWorker, runForge, serveReadmeWorker } from '@hyperfrontend/forge/service'
+import { parseMarkdown } from '@hyperfrontend/linter/helpers'
+
+const acme = {
+  name: 'acme',
+  label: 'Acme',
+  issuer: 'https://id.acme.example',
+  clientId: 'forge',
+  scopes: ['openid', 'profile'],
+  variable: 'ACME_CLIENT_SECRET',
+}
+
+if (isReadmeWorker()) {
+  serveReadmeWorker(parseMarkdown)
+} else {
+  void runForge({
+    readmeWorker: new URL(import.meta.url),
+    settings: {
+      schema: 1,
+      site: { name: 'Acme Git' },
+      owners: [],
+      namespaces: ['acme'],
+      signIn: [acme],
+      outbound: ['https://ci.acme.example'],
+      credentials: [],
+      hookSecrets: [{ name: 'ci', variable: 'CI_HOOK_SECRET' }],
+    },
+  })
+}
+```
+
+```bash
+export PORT=8080 FORGE_ORIGIN=https://git.acme.example FORGE_DATA_DIR=/var/lib/forge
+export FORGE_SESSION_KEYS="k1:<43 base64url characters>"
+export ACME_CLIENT_SECRET=... CI_HOOK_SECRET=...
+umask 077 && node forge.mjs
+```
+
+[`runForge`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-runForge) is the whole of a process. [`defineForge`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-defineForge) answers the same instance as a definition for the kernel's runner, for a consumer who builds a service with it. Both refuse settings and options that are not valid with one `TypeError` that names every problem; [`settingsProblems`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-settingsProblems) lists the same problems without throwing.
+
+[`owners`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeSettings) may start empty, since an owner is an issuer and the subject that provider gives a person, which is not known before they sign in. Sign in once, read the subject on `/-/profile`, name it in the settings and start again. Until then the owner's API answers 403 to everyone. A person who signs in gets a profile and nothing else: they see public repositories and those an owner added them to.
+
+Without [`readmeWorker`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-readmeWorker) every README is shown as plain text. With it, a README is parsed on a worker thread by the parser the module serves, which is the consumer's to bring: the one of [`@hyperfrontend/linter`](https://www.hyperfrontend.dev/docs/libraries/linter/) above, or any function that answers a tree of [`ReadmeNode`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ReadmeNode). The worker has 2 seconds and a heap of 64 MiB for a README; one that passes either, or is larger than 65,536 bytes, is shown as text.
+
+## What a host provides
+
+| Need              | Value                                                                                                                                                                                                                                   |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Operating system  | Linux, x64 or arm64                                                                                                                                                                                                                     |
+| Node.js           | 24 with the default stores; 22.24.0 with stores of the consumer's own                                                                                                                                                                   |
+| Git               | 2.32.0 or later, found by [`FORGE_GIT`](#environment) or the search path and checked at start                                                                                                                                           |
+| Volume            | Persistent, attached to one instance, at [`FORGE_DATA_DIR`](#environment), with free space of about three times the repositories' size: the repositories, one bundle being staged, and pushes in flight                                 |
+| Memory and CPU    | 3 GB and 1 vCPU at the defaults; less by the sizing rule below                                                                                                                                                                          |
+| Replicas          | One. A lease on the data makes a second process wait at its start, up to 45 seconds, and then fail                                                                                                                                      |
+| Process           | Nothing between the platform's signal and the process, a umask of 077, and at least 35 seconds between the terminate signal and the kill                                                                                                |
+| TLS and proxy     | A TLS terminator that speaks HTTP/1.1 upstream, streams request and response bodies without holding them whole, and allows a body of the largest push and a request of [`FORGE_PUSH_TIMEOUT`](#environment)                             |
+| Forwarded address | [`FORGE_TRUSTED_PROXY_HOPS`](#environment) set to the number of proxies that add to `X-Forwarded-For`, so limits and budgets count the client and not the proxy                                                                         |
+| Outbound          | HTTPS to each sign-in provider, each mirror's host, each hook's origin and the backup store, directly or through a proxy ([`FORGE_GIT_PROXY`](#environment) for a mirror's Git calls, the `fetch` option for webhooks and the S3 store) |
+| Probes            | Readiness on `/readyz`, liveness on `/healthz`                                                                                                                                                                                          |
+
+**Sizing.** Plan about 634 MiB for the service, the README worker and the one background Git child, plus 50 MiB and three objects of [`FORGE_MAX_OBJECT_BYTES`](#environment) for each transport and each page child. The defaults, four and four children at a bound of 50 MiB, come to about 2.2 GB, hence 3 GB. Two and two children at the default bound come to about 1.4 GB, a host of 2 GB. A pull mirror's objects are its source's and are not held to the bound.
+
+**In a container.** An image with Node.js and Git (a Debian or Alpine base with `git` from its packages), the main and the installed package, the volume at [`FORGE_DATA_DIR`](#environment), a user of its own, and `umask 077` set by the entry point. Git is the one thing an image built only for Node.js lacks.
+
+**On a VPS behind a proxy.** A systemd unit that runs the main with `UMask=0077`, `KillSignal=SIGTERM` and `TimeoutStopSec=35`. Caddy streams by default and needs only the address. nginx needs these in the server block, with the body size at least the largest push limit, the two timeouts at least the push timeout, and `FORGE_TRUSTED_PROXY_HOPS=1` in Forge's environment:
+
+```nginx
+location / {
+  proxy_pass http://127.0.0.1:8080;
+  proxy_http_version 1.1;
+  proxy_request_buffering off;
+  proxy_buffering off;
+  client_max_body_size 2g;
+  proxy_read_timeout 900s;
+  proxy_send_timeout 900s;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+}
+```
+
+Without `proxy_request_buffering off` nginx holds a whole push on its disk before Forge sees a byte, so Forge's bounds judge a push the host has already paid for.
+
+**On Kubernetes.** A StatefulSet of one replica with a ReadWriteOnce volume at [`FORGE_DATA_DIR`](#environment), `terminationGracePeriodSeconds: 35`, the two probes, memory by the sizing rule, and an ingress that streams as above (ingress-nginx: `proxy-body-size`, `proxy-request-buffering: "off"`, `proxy-read-timeout`). The lease refuses a second pod on the same data, so an update that starts the new pod before the old one stopped fails its first start and is retried: stop the old pod first.
+
+## Settings
+
+The settings are the part of an instance that is fixed when it is built or started: [`ForgeSettings`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeSettings), whose members' documentation states each shape and bound. A member the type does not name is refused at every depth, so a misspelt limit is a problem and never a silent default. [`tenant`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeSettings) and [`tokenPrefix`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeSettings) are fixed for the life of the instance's data.
+
+| Limit                                                                                            | Range                         | Default |
+| ------------------------------------------------------------------------------------------------ | ----------------------------- | ------- |
+| [`repositories`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeLimits)    | 1 to 100,000                  | 1,000   |
+| [`profiles`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeLimits)        | 1 to 100,000, owners excepted | 10,000  |
+| [`collaborators`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeLimits)   | 1 to 10,000, per repository   | 100     |
+| [`hooks`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeLimits)           | 1 to 100, per repository      | 10      |
+| [`tokens`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeLimits)          | 1 to 1,000 live, per person   | 20      |
+| [`tokenDays`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeLimits)       | 1 to 3,660                    | 366     |
+| [`profileIdleDays`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeLimits) | 30 to 3,660                   | 180     |
+| [`trashDays`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeLimits)       | 1 to 3,660                    | 30      |
+| [`backupDays`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeLimits)      | 1 to 3,660 daily sets         | 30      |
+| [`backupMonths`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeLimits)    | 0 to 1,200 monthly sets       | 12      |
+
+## Options
+
+Beside the settings, [`ForgeOptions`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions) takes the boundaries a consumer may bring, each documented on its member:
+
+- **Stores.** [`openStores`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-openStores) answers any implementation of the kernel's four store interfaces that takes documents of 4 MiB and job payloads of 64 KiB, in place of SQLite in the data directory.
+- **The shield.** [`shield`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-shield) answers the consumer's own, or is `null` for none. Omitted, the two shield variables name a central one, and without them one runs in the process, which forgets what it caught at a restart.
+- **Outbound HTTP.** [`fetch`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-fetch) carries webhooks and the S3 store the environment describes, for an instance behind an outbound proxy.
+- **Backups, pages and Git.** [`backupStore`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-backupStore), [`stylesheet`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-stylesheet), [`readmeWorker`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-readmeWorker) and [`git`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-git), the command Git is started with.
+
+## Environment
+
+The names are fixed, and each is set in the process's environment. A duration is written `250ms`, `30s`, `5m` or `1h`; a count is a decimal integer. A value that is missing or malformed stops the start with every problem named and no value echoed.
+
+| Variable                                                                 | Value                                                                                                                                                               | Default            |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| PORT                                                                     | The port to listen on                                                                                                                                               | required           |
+| HOST                                                                     | The interface to listen on                                                                                                                                          | every interface    |
+| FORGE_ORIGIN                                                             | The instance's public origin, as clone addresses and sign-in redirects write it                                                                                     | required           |
+| FORGE_DATA_DIR                                                           | The data directory, an absolute path                                                                                                                                | required           |
+| FORGE_TRUSTED_PROXY_HOPS                                                 | How many entries of `X-Forwarded-For` are believed, 0 to 8                                                                                                          | 0                  |
+| FORGE_SESSION_KEYS                                                       | The keys sessions are sealed under, `k2:<key>,k1:<key>`, each key 32 bytes in base64url                                                                             | required           |
+| FORGE_SESSION_IDLE, FORGE_SESSION_LIFETIME                               | A session's life without a request, and at most: 10 minutes to 30 days, idle at most life                                                                           | `1h`, `12h`        |
+| FORGE_SIGN_INS_PER_HOUR                                                  | Sign-ins one address may begin in an hour, 10 to 100,000                                                                                                            | 120                |
+| Each sign-in provider's variable                                         | The client's secret at that provider, 8 characters or more                                                                                                          | required if named  |
+| SHIELD_ORIGIN, SHIELD_KEY                                                | A central shield service; read only when the [`shield`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-shield) option is omitted | one in the process |
+| FORGE_GIT                                                                | The Git command                                                                                                                                                     | `git`              |
+| FORGE_GIT_CHILDREN, FORGE_BROWSE_CHILDREN                                | Git children at once for the transport and for the pages, 2 to 64 each                                                                                              | 4, 4               |
+| FORGE_GIT_PROXY                                                          | The proxy a mirror's Git calls go through: an origin, without credentials                                                                                           | none               |
+| FORGE_GIT_CA_FILE                                                        | Certificate authorities a mirror's Git calls trust beside the system's: an absolute path                                                                            | none               |
+| FORGE_REQUESTS_PER_MINUTE, FORGE_CALLER_REQUESTS_PER_MINUTE              | Requests a minute from one address, and from one signed-in caller, 10 to 100,000                                                                                    | 240, 1,200         |
+| FORGE_ANONYMOUS_BYTES_PER_DAY                                            | Bytes a day answered to one address without a credential, 1 MiB to 1 TiB, or off                                                                                    | 1 GiB              |
+| FORGE_REPOSITORY_ANONYMOUS_BYTES_PER_HOUR                                | Bytes an hour answered of one repository without a credential, or off                                                                                               | 1 GiB              |
+| FORGE_ANONYMOUS_BYTES_PER_HOUR                                           | Bytes an hour answered without a credential by the whole instance, or off                                                                                           | 4 GiB              |
+| FORGE_TRANSFER_CEILING                                                   | The longest any transfer may take, 1 minute to 24 hours                                                                                                             | `1h`               |
+| FORGE_PUSH_TIMEOUT                                                       | The longest a push may take, 1 minute to 4 hours, at most the ceiling                                                                                               | `15m`              |
+| FORGE_BACKGROUND_TIMEOUT                                                 | The longest one mirror call or one maintenance call may take, 1 minute to 4 hours                                                                                   | `10m`              |
+| FORGE_BUNDLE_TIMEOUT                                                     | The longest one repository's bundle may take in a backup, 1 minute to 24 hours                                                                                      | `30m`              |
+| FORGE_MIN_FREE_BYTES                                                     | Free space on the volume below which a push, a new repository, a mirror pull and a backup are refused                                                               | 2 GiB              |
+| FORGE_MAX_OBJECT_BYTES                                                   | The largest object a push may hold, 1 MiB to 256 MiB                                                                                                                | 50 MiB             |
+| FORGE_MIRROR_PULL_EVERY                                                  | How often pull mirrors are fetched, 10 seconds to 24 hours                                                                                                          | `60s`              |
+| FORGE_HOOK_RETRY_BASE                                                    | The first wait before a failed delivery is tried again, 1 second to 1 hour                                                                                          | `30s`              |
+| FORGE_BACKUP_EVERY                                                       | How often a backup runs, 1 hour to 7 days                                                                                                                           | `24h`              |
+| FORGE_BACKUP_DIR                                                         | A directory to back up to, an absolute path                                                                                                                         | none               |
+| FORGE_BACKUP_S3_ENDPOINT, FORGE_BACKUP_S3_REGION, FORGE_BACKUP_S3_BUCKET | An S3-compatible store to back up to: all three with the two keys, or none                                                                                          | none               |
+| FORGE_BACKUP_S3_ACCESS_KEY_ID, FORGE_BACKUP_S3_SECRET_ACCESS_KEY         | Its keys; the secret key 8 characters or more                                                                                                                       | none               |
+| FORGE_BACKUP_S3_PREFIX                                                   | What every key starts with inside the bucket                                                                                                                        | nothing            |
+| FORGE_BACKUP_S3_CONDITIONAL_PUT                                          | Set to on to send `If-None-Match: *` with every write, for a provider that honours it                                                                               | off                |
+| FORGE_BACKUP_S3_ADDRESSING                                               | Either path, for `<endpoint>/<bucket>/<key>`, or virtual, for `<bucket>.<endpoint host>/<key>`                                                                      | path               |
+| FORGE_OUTBOUND                                                           | Set to off for a drill or a restored copy: no webhook, mirror or backup runs                                                                                        | on                 |
+| Each credential's and each hook secret's variable                        | The secret, 16 characters or more; required while outbound work is on                                                                                               | required if named  |
+| Each hook secret's previous variable                                     | The secret before a rotation; sent while it is set and never required                                                                                               | none               |
+
+## What it serves
+
+| Path                                                                       | What                                                                    |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `/<namespace>/<name>/info/refs`, `…/git-upload-pack`, `…/git-receive-pack` | Git's smart HTTP transport: `git clone <origin>/<namespace>/<name>.git` |
+| `/`, `/<namespace>`, `/<namespace>/<name>`                                 | The listings and a repository's page                                    |
+| `/<namespace>/<name>/tree/…`, `…/blob/…`, `…/raw/…`                        | A directory, a file as a page, a file's bytes                           |
+| `…/commits/…`, `…/commit/<id>`, `…/compare/…`, `…/branches`, `…/tags`      | History, one commit, a comparison of two revisions, the refs            |
+| `/-/auth/…`, `/-/profile`, `/-/tokens`                                     | Sign-in, a person's profile, and the tokens they make and revoke        |
+| `/-/api/v0/…`                                                              | The owner's API, for an owner's session or an owner's Bearer token      |
+| `/-/forge.css`, `/robots.txt`                                              | The stylesheet and the robots file, the consumer's or the defaults      |
+| `/healthz`, `/readyz`                                                      | The probes                                                              |
+
+A Git client sends a token as the password of Basic authentication; the user name is ignored. A token carries one or more of the scopes `git:read`, `git:write` and [`admin`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-OwnerTokenScope), lives at most [`tokenDays`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeLimits), and is shown once: only its SHA-256 is stored. Public repositories are read without a credential, within the three budgets for anonymous bytes above.
+
+The owner's API holds `/status`, `/repositories` with each one's `/collaborators`, `/hooks` and `/mirror`, `/profiles`, `/tokens`, `/audit` and `/backups`; a token needs the [`admin`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-OwnerTokenScope) scope for it. It answers JSON with `"schema": 1`, and a refusal as `{ "schema": 1, "code", "member" }`. A request that finds no free Git child in time is answered 503 with the code `"busy"`, on any route that runs Git.
+
+## Pages
+
+The pages are plain HTML with one stylesheet and no script. The [`stylesheet`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-stylesheet) option replaces the stylesheet, at most 65,536 bytes; the settings' [`site.name`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeSite), [`site.links`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeSite) and [`site.robots`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeSite) set the title, the footer and the robots file. The class names below, written as selectors, are the pages' interface to a stylesheet:
+
+| Where             | Classes                                                                                            |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| Every page        | `.site` (the header and the footer), `.site-name`, `.note`, `.pages` (the next and previous links) |
+| Listings          | `.repositories`, `.visibility`, `.access`, `.description`                                          |
+| A repository      | `.repository` (its heading and its navigation), `.clone`, `.description`, `.path`, `.readme`       |
+| A directory       | `.tree`, with rows `.dir`, `.file`, `.link` and `.submodule`, and cells `.size` and `.id`          |
+| A file            | `.blob`, holding `.lines` and `.code`; each line number is an anchor `L<n>`                        |
+| History           | `.commits` with cells `.id`, `.subject`, `.author` and `.time`; `.commit` and `.message`; `.refs`  |
+| A diff            | `.diff`, with lines `.meta`, `.hunk`, `.add` and `.del`                                            |
+| A README's tables | `.a-l`, `.a-c` and `.a-r` on aligned cells                                                         |
+| The profile       | `.profile`, `.access`, `.tokens`, `.token` (the form, and a new token shown once), `.sign-out`     |
+
+Two things about the pages are worth knowing before a public instance:
+
+- A file page shows up to 1 MiB of text and spends about 40 bytes of markup on each line, so a 1 MiB file of line feeds is a page of about 40 MB. It is charged to the anonymous budgets like any page.
+- `/-/forge.css` is sent with an entity tag and a day of caching, and a conditional request for it is answered with the whole body, never 304.
+
+## Webhooks and mirrors
+
+A hook posts a signed event for each changed branch or tag; the delivery contract is the page of the [`/forge`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/) entry. A mirror is a repository's one remote, pulled on a schedule or pushed to after each push. Both reach only the origins the settings list in [`outbound`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeSettings):
+
+- A hook's URL is an absolute URL of at most 2,048 characters, with no user or password, whose origin is listed. A listed origin is `https:`, or `http:` on a loopback host.
+- A mirror's URL is the same, and is written exactly as a URL parser writes it back, since Git reads a URL by its own rules and the two agree only on that form. Its credential is one of the settings, sent as Basic to that credential's one origin.
+- The rule compares origins as text and resolves no name. Where a listed name points is the operator's to know.
+- No redirect is followed, by a delivery or by a mirror's Git call.
+
+A delivery that fails is tried again, eight attempts in all, then given up: the queue marks the job dead, and after that an audit entry of the action `"hook.dead"` is written and `hook-dead` reported. A mirror's `"lastError"`, which the API answers, holds the end of what the remote's Git said, with credentials removed and control characters replaced: text the remote chose, to be escaped by any page that shows it.
+
+## Backups
+
+A backup target is one of three: a directory ([`FORGE_BACKUP_DIR`](#environment)), an S3-compatible store (the variables that start [`FORGE_BACKUP_S3_`](#environment)), or a store of the consumer's own (the [`backupStore`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-backupStore) option, a [`BackupStore`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-BackupStore)), which wins over the environment's. [`directoryBackupStore`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-directoryBackupStore) and [`s3BackupStore`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-s3BackupStore) build the first two for a consumer who passes one itself, as an S3 store with a role's temporary keys must be, since the environment cannot hold them. A directory store links each object into place, so its file system must make hard links, as every disk Linux, macOS and Windows format does and FAT does not.
+
+Every [`FORGE_BACKUP_EVERY`](#environment) a turn writes one set: a marker, a bundle of every ref of each repository, a consistent copy of the database, and last a manifest that names each object with its size and SHA-256. A set is complete when its manifest exists, and only then.
+
+| Key                                   | Holds                      |
+| ------------------------------------- | -------------------------- |
+| `started/<set>`                       | The marker, written first  |
+| `sets/<set>/repositories/<id>.bundle` | One repository's bundle    |
+| `sets/<set>/forge.db`                 | The database's copy        |
+| `manifests/<set>.json`                | The manifest, written last |
+
+A set's id is the UTC time its turn started, 17 digits to the millisecond, or one millisecond after the newest set the store holds when that is later, as after a clock set back. After a complete set, retention keeps the newest set of each of the last [`backupDays`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeLimits) days and the oldest of each of the last [`backupMonths`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeLimits) months, always keeps the newest, and deletes the rest; an incomplete set is deleted once it is older than 48 hours.
+
+- **One failing bundle fails the turn.** A set that skipped a repository would read as a backup of it. A repository with no ref is recorded without a bundle, and one deleted during the turn is left out; any other failure, a record whose directory is gone among them, leaves the set incomplete until the cause is removed.
+- **A failed turn is tried again** up to twice, the first time after about 10 minutes. Why the last turn ended is the `"error"` of `"lastBackup"` in the answer of `GET /-/api/v0/status`: `volume-full` (free space under the largest repository and [`FORGE_MIN_FREE_BYTES`](#environment) together), `backup-bundle-failed`, `backup-bundle-unreadable`, `backup-aborted`, `backup-set-id-exhausted` (the store holds a set of the last millisecond an id can name), or the store's own failure. A turn whose store refuses even its first listing has `"set": null`.
+- **What follows a complete set never fails it.** An audit record or a retention the store refuses is reported, `backup-audit-failed` or `backup-retention-failed`, and the set stays complete; a store that refuses deletions keeps every set until the cause is removed.
+- **Stores that cannot copy themselves** (an [`openStores`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-openStores) whose stores have no [`backup`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeStores)) give a set without a database, reported `database-not-backed-up`; that database is the consumer's to back up.
+- **The volume stages one bundle at a time**, then the database's copy. The check before a turn counts the largest repository and [`FORGE_MIN_FREE_BYTES`](#environment), and a repository not measured since it was created counts as nothing, so the floor leaves room for the database's copy.
+
+`GET /-/api/v0/backups` lists the sets a page at a time and names the target (`"own"`, `"directory"`, `"s3"` or `null`), and `POST /-/api/v0/backups` runs a backup now, answering 202 with the set's id, 409 `backup-running` while a turn runs, 409 `backup-off` without a target, and 503 `backup-failed` when the store refuses the turn before its set is named.
+
+[`s3BackupStore`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-s3BackupStore) signs with AWS Signature Version 4 and sends every object with its length and SHA-256, so the provider refuses bytes that differ. An object over [`multipartBytes`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-S3BackupStoreOptions-prop-multipartBytes) (5 GiB, S3's limit for one request) is uploaded in parts of [`partBytes`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-S3BackupStoreOptions-prop-partBytes) (1 GiB); a provider with a smaller limit, or a minimum part size, sets both.
+
+It refuses a key that exists by listing it first, which is enough with one writer, and with [`conditionalPut`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-S3BackupStoreOptions-prop-conditionalPut) also sends `If-None-Match: *`, which some providers refuse. Each backup turn first aborts the multipart uploads a crashed turn left under the prefix, those whose keys have the shape of a backup's; with no prefix that is every such upload in the bucket, so a bucket shared with anything else wants a prefix of its own. [`addressing`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-S3BackupStoreOptions-prop-addressing) is `'path'` for MinIO, Ceph and most others, and `'virtual'` where the bucket is part of the host name, which an endpoint that is an IP address cannot be.
+
+## Restoring
+
+[`restoreForge`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-restoreForge) writes a set into a new data directory, which an instance is then pointed at:
+
+```typescript
+import { directoryBackupStore, restoreForge } from '@hyperfrontend/forge/service'
+
+const summary = await restoreForge({
+  store: directoryBackupStore('/mnt/backups/forge'),
+  set: 'latest',
+  target: '/var/lib/forge-restored',
+})
+// {
+//   set: '20261207020000000',
+//   repositories: [{ path: 'acme/widgets', refs: 12, heads: 'match' }],
+//   database: 'restored',
+// }
+```
+
+- The target must be absent or an empty directory. The set is named by its id or as `'latest'`, the newest complete set.
+- Nothing of the manifest is trusted: every object is checked against its size and SHA-256 before Git or the database reads it, each bundle is verified and its repository checked by `git fsck`, and the restored refs are compared with those the set recorded.
+- A restore that fails part way leaves the target empty; one refused for its target or its set writes nothing. Each refusal is an `Error` of one sentence.
+- Run it as the user the service runs as, since Git refuses a repository another user owns.
+- Start a restored copy that runs beside its original with `FORGE_OUTBOUND=off`: its database holds the original's queued deliveries and mirror runs.
+- A set without a database restores the repositories alone, and the summary says `database: 'absent'`.
+
+With `FORGE_OUTBOUND=off` an instance opens no backup store either, and reports `outbound-off` at every start as a failure: in a drill's log that line is the setting at work, not a fault.
+
+## A token without a sign-in
+
+[`issueOwnerToken`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-issueOwnerToken) writes a token of an owner straight into an instance's stores: how an operator who holds the host gets a credential back, and how a test gets one without a browser. Whoever can run it can already write the data directory, so it grants nothing new.
+
+```typescript
+import { issueOwnerToken } from '@hyperfrontend/forge/service'
+
+const token = await issueOwnerToken({
+  dataDir: '/var/lib/forge',
+  settings,
+  scopes: ['admin'],
+  days: 1,
+  name: 'recovery',
+})
+```
+
+It takes the settings the instance runs with, runs beside a live instance, which accepts the token at once, and audits the action `"token.create"`.
+
+The owner is the first the settings list unless [`owner`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-OwnerTokenOptions-prop-owner) names another, and needs no profile: the token works before that owner has ever signed in.
+
+It refuses:
+
+- settings without an owner, or an owner they do not list;
+- scopes other than one or more of `git:read`, `git:write` and [`admin`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-OwnerTokenScope);
+- days outside 1 to [`tokenDays`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeLimits), and a name that is not 1 to 64 characters;
+- a data directory that holds no instance, or the instance of another tenant: an instance must have started on it once.
+
+## Maintenance and Git children
+
+Every six hours, and once after each start, the instance walks its repositories: under each repository's lock it removes what a cut push or a cut fetch left behind and records any ref that changed without a push, then packs with `git gc --auto` on one thread, then measures the size the API shows. After the walk it empties the trash of repositories deleted more than [`trashDays`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeLimits) ago and removes profiles idle for [`profileIdleDays`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeLimits) that are no owner's, hold no live token and collaborate on nothing. A repository whose call fails is reported `maintenance-failed` and met again at the next turn.
+
+Git runs as child processes in three pools: [`FORGE_GIT_CHILDREN`](#environment) for the transport, [`FORGE_BROWSE_CHILDREN`](#environment) for the pages, and one for mirrors, backups and maintenance, which therefore take turns. Each child is bounded in time, and one that passes its bound is ended with everything it started: off Windows each child leads a process group of its own and the group is signalled, to terminate and then, 2 seconds later, to be killed, unless no process of it is left by then; on Windows its tree is killed, and a child that outlives that is reported `child-unkillable`.
+
+Since each child leads a group of its own, a signal sent to Forge's group, as a terminal's Ctrl-C is, does not reach Git: Forge ends its children when it stops, and a supervisor that kills Forge outright should end the whole service, as systemd's default `KillMode=control-group` and a container's stop do.
+
+## Reports
+
+What an instance reports goes where the kernel's runner writes its lines. The codes this entry adds for an operator to act on:
+
+| Code                      | Means                                                                                                                                                                                      |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `backup-off`              | No backup target is set; reported once at start                                                                                                                                            |
+| `backup-store-option`     | The [`backupStore`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-backupStore) option and a target of the environment are both set; the option is used |
+| `backup-failed`           | A backup started through the API failed; the reason is in the status                                                                                                                       |
+| `database-not-backed-up`  | The stores cannot copy themselves, so the set holds no database                                                                                                                            |
+| `backup-manifest-invalid` | Retention met a manifest it cannot read, and left that set alone                                                                                                                           |
+| `maintenance-failed`      | One repository's maintenance failed in this turn                                                                                                                                           |
+| `hook-dead`               | A delivery was given up after its last attempt                                                                                                                                             |
+| `outbound-off`            | `FORGE_OUTBOUND=off`; reported at every such start                                                                                                                                         |
+| `child-unkillable`        | On Windows, a Git child outlived every way of ending it                                                                                                                                    |
