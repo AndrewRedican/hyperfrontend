@@ -1,9 +1,11 @@
 import type { Reader, Secret, Variable } from '@hyperfrontend/server/environment'
+import type { LineVariables } from '@hyperfrontend/server/lines'
 import type { ShieldVariables } from '@hyperfrontend/server/shield'
 import type { ArtifactHostSettings } from './settings'
 import { isAbsolute } from 'node:path'
 import { freeze, fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { asPort, asSecret, asText, optional, required } from '@hyperfrontend/server/environment'
+import { lineVariables } from '@hyperfrontend/server/lines'
 import { shieldVariables } from '@hyperfrontend/server/shield'
 
 // note: A whole number as a variable writes it: digits alone, no sign, no padding.
@@ -41,6 +43,8 @@ export type ArtifactHostEnvironment = {
   readonly limits: LimitVariables
   /** Where its central shield is, and its key there. */
   readonly shield: ShieldVariables
+  /** Where its lines are kept beside its standard output, and its key there. */
+  readonly logs: LineVariables
   /** The secret of each service key, under the variable its settings name. */
   readonly keys: Readonly<Record<string, Variable<Secret>>>
 }
@@ -103,7 +107,7 @@ export function asDirectory(): Reader<string> {
  * import config from '../service.config'
  *
  * defineEnvironment(environmentShape(config.immutable)).variables.map(({ name }) => name)
- * // => ['PORT', 'HOST', 'ARTIFACT_HOST_TRUSTED_PROXY_HOPS', 'ARTIFACT_HOST_DATA_DIR', 'ARTIFACT_HOST_REQUESTS_PER_MINUTE', 'SHIELD_ORIGIN', 'SHIELD_KEY']
+ * // => ['PORT', 'HOST', 'ARTIFACT_HOST_TRUSTED_PROXY_HOPS', 'ARTIFACT_HOST_DATA_DIR', 'ARTIFACT_HOST_REQUESTS_PER_MINUTE', 'SHIELD_ORIGIN', 'SHIELD_KEY', 'LOGS_ORIGIN', 'LOGS_KEY']
  * ```
  */
 export function environmentShape(settings: ArtifactHostSettings): ArtifactHostEnvironment {
@@ -123,6 +127,8 @@ export function environmentShape(settings: ArtifactHostSettings): ArtifactHostEn
     },
     // why: without both variables the service keeps its exclusions in the process, as it does in development and under its specs
     shield: shieldVariables(),
+    // why: without both variables the service writes to its standard output alone, as it does in development and under its specs
+    logs: lineVariables(),
     keys: fromEntries(settings.keys.map((key) => [key.variable, required(asSecret({ minLength: 32 }))])),
   }
 }
