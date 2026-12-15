@@ -78,7 +78,7 @@ store: { STORE_URL: required(asUrl()) },
 ```
 
 ```ts
-// in the start function, in place of the Quick Start's `ready` and its `listening` flag
+// in the start function, above its return
 const ready = readiness({
   checks: {
     store: async (signal) => {
