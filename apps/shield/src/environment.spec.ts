@@ -10,6 +10,8 @@ describe('environmentShape', () => {
       'HOST',
       'SHIELD_DATA_DIR',
       'SHIELD_RAILWAY_TOKEN',
+      'LOGS_ORIGIN',
+      'LOGS_KEY',
       'SHIELD_KEY_STATISTICS',
       'SHIELD_KEY_RUN_STATE',
       'SHIELD_KEY_ARTIFACT_HOST',
