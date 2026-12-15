@@ -29,6 +29,8 @@ export interface E2eExecutorOptions {
   testDir?: string
   /** Output formats to test */
   formats?: E2eFormat[]
+  /** Longest a spec file's process may live, in milliseconds, before it is ended and what held it is reported; a file is never bounded when unset */
+  fileTimeout?: number
   /** Skip npm pack and install step */
   skipInstall?: boolean
   /** Remove tarball after installation */

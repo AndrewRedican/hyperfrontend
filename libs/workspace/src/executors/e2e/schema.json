@@ -57,6 +57,11 @@
       "description": "What to test: 'cjs', 'esm' and 'browser' run the conventional spec files (browser runs the IIFE and UMD specs against the DOM preload); an object names a suite of the project's own. Defaults to cjs, esm, and browser.",
       "default": ["cjs", "esm", "browser"]
     },
+    "fileTimeout": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Longest a spec file's process may live, in milliseconds, before it is ended and what held it is reported. Unset, a file is never bounded."
+    },
     "skipInstall": {
       "type": "boolean",
       "description": "Skip npm pack and install step (useful if already installed).",
