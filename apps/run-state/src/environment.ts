@@ -135,7 +135,7 @@ export function environmentShape(settings: RunStateSettings): RunStateEnvironmen
     },
     state: {
       RUN_STATE_RETAIN_RUNS: optional(asCount(1, 100000), 500),
-      // why: three hours is longer than the longest job limit of the pipeline that writes here, so an attempt that still runs never reads as abandoned
+      // why: every task a leg starts or ends is a change to its attempt, and the pipeline that writes here ends a task at 75 minutes at the latest, so an attempt that still runs is never silent for three hours however long its jobs may take
       RUN_STATE_ABANDONED_AFTER: optional(asDuration({ minMs: 60000, maxMs: 604800000 }), 10800000),
       RUN_STATE_READS_PER_MINUTE: optional(asCount(1, 1000000), 600),
     },
