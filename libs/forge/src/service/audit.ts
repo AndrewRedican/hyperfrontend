@@ -192,6 +192,7 @@ export const AUDIT = freeze({
    * @param action - `token.create` or `token.revoke`.
    * @param who - The person, or `null` for the command.
    * @param tokenId - The token's id, never the token.
+   * @param profile - The profile id of the person whose token it is: all that says so in a record of the command, which has no actor.
    * @param scopes - What it may do.
    * @param expiresAt - When it stops working.
    * @param via - The form, the API or the command.
@@ -201,10 +202,11 @@ export const AUDIT = freeze({
     action: 'token.create' | 'token.revoke',
     who: AuditActor | null,
     tokenId: string,
+    profile: string,
     scopes: readonly string[],
     expiresAt: number,
     via: 'form' | 'api' | 'command'
-  ): AuditEntry => entryOf(action, who, tokenId, { scopes: scopes.join(' '), 'expires-at': expiresAt, via }),
+  ): AuditEntry => entryOf(action, who, tokenId, { profile, scopes: scopes.join(' '), 'expires-at': expiresAt, via }),
   /**
    * A repository created, changed or deleted.
    *

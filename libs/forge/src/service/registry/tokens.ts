@@ -116,7 +116,7 @@ export async function writeToken(
   }
   await collections.tokens.put(tenant, digest, record, null)
   await collections.tokenOwners.put(tenant, `${maker.profile}/${record.id}`, { schema: 1, digest }, null)
-  await deps.audit.append(tenant, AUDIT.token('token.create', who, record.id, record.scopes, record.expiresAt, via))
+  await deps.audit.append(tenant, AUDIT.token('token.create', who, record.id, record.profile, record.scopes, record.expiresAt, via))
   return freeze({ token, record })
 }
 
@@ -188,7 +188,16 @@ export function createTokenService(deps: TokenDeps): TokenService {
       await collections.tokenOwners.delete(tenant, entry.id, entry.version)
       await deps.audit.append(
         tenant,
-        AUDIT.token('token.revoke', who, tokenId, token?.value.scopes ?? [], token?.value.expiresAt ?? 0, via)
+        // how: the index keeps a token under its person's profile id, a slash and its own id
+        AUDIT.token(
+          'token.revoke',
+          who,
+          tokenId,
+          entry.id.slice(0, -1 - tokenId.length),
+          token?.value.scopes ?? [],
+          token?.value.expiresAt ?? 0,
+          via
+        )
       )
       return true
     },

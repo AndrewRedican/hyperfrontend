@@ -1,13 +1,15 @@
 import type { ForgeOptions } from '../runtime'
 import type { ForgeOwner, ForgeSettings } from '../settings'
-import { resolve } from 'node:path'
+import { statSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { createError, createTypeError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { isSafeInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { SYSTEM_CLOCK } from '../clock'
-import { dataLayout, readInstanceMark } from '../data-dir'
+import { dataLayout, isRestoring, readInstanceMark } from '../data-dir'
+import { bindInstance } from '../instance'
 import { openDefaultStores, unheard } from '../open-stores'
 import { registryCollections } from '../registry/documents'
 import { profileIdOf } from '../registry/profiles'
@@ -16,7 +18,7 @@ import { limitsOf, tenantOf, tokenPrefixOf } from '../settings'
 import { settingsProblems } from '../settings-problems'
 import { isPlainLabel } from '../text'
 
-/** A scope a token carries: reading over Git, writing over Git, or the owner's API. */
+/** A scope a token carries: `git:read` for clone and fetch, `git:write` for push and for clone and fetch too, `admin` for the owner's API and nothing over Git. */
 export type OwnerTokenScope = 'git:read' | 'git:write' | 'admin'
 
 /** What the owner's token command is given. */
@@ -33,7 +35,7 @@ export interface OwnerTokenOptions {
   readonly days: number
   /** The token's name, as the owner's token list shows it: 1 to 64 characters with no control character. */
   readonly name: string
-  /** Opens the stores of an instance that runs on stores of its own, as `ForgeOptions.openStores`; SQLite in the data directory when omitted. */
+  /** Opens the stores of an instance that runs on stores of its own, as `ForgeOptions.openStores`: without it the command looks for SQLite in the data directory, which such an instance does not have, and refuses. */
   readonly openStores?: ForgeOptions['openStores']
 }
 
@@ -74,14 +76,16 @@ function scopesOf(asked: unknown): readonly OwnerTokenScope[] {
 /**
  * Writes a token of an owner straight into the stores of an instance, without a sign-in: how an operator who holds the host gets a
  * credential back, and how a test gets one without a browser. Whoever can run it can already write the data directory, so it grants
- * nothing new. It opens the stores, writes the token's record, audits `token.create` with `via: command` and no actor, and closes the
- * stores; SQLite takes a second process on one file, so it runs beside a live service, which accepts the token at once. An owner needs
- * no profile for it: the token works before that owner has ever signed in. The default stores need Node.js 24.
+ * nothing new. It opens the stores, checks that they hold the instance the data directory belongs to, writes the token's record, audits
+ * `token.create` with `via: command`, no actor and the owner's profile id, and closes the stores; SQLite takes a second process on one
+ * file, so it runs beside a live service, which accepts the token at once. An owner needs no profile for it: the token works before that
+ * owner has ever signed in. It does not count the owner's tokens: `limits.tokens` bounds what a person makes through the pages, and a
+ * way back in must not be refused for tokens that were lost. The default stores need Node.js 24.
  *
  * @param options - The data directory, the settings, the owner, the scopes, the days, the name, and how the stores are opened when they are not SQLite in the data directory.
  * @returns The token, which is stored nowhere: only its SHA-256 is.
  * @throws {TypeError} When the settings are not valid, with every problem.
- * @throws {Error} One sentence that says what was refused: settings without an owner, an owner the settings do not list, scopes, days or a name out of range, a data directory that holds no instance, or one of another tenant.
+ * @throws {Error} One sentence that says what was refused: settings without an owner, an owner the settings do not list, scopes, days or a name out of range, a data directory that holds no instance, no database, an unfinished restore or an instance of another tenant, or stores of another instance.
  *
  * @example A token for the owner's API, of the first owner listed
  * ```typescript
@@ -103,11 +107,21 @@ export async function issueOwnerToken(options: OwnerTokenOptions): Promise<strin
   }
   if (!isPlainLabel(options.name)) throw createError('the name must be 1 to 64 characters with no control character')
   const root = resolve(options.dataDir)
+  const layout = dataLayout(root)
+  if (isRestoring(layout)) {
+    throw createError(
+      'the data directory holds a restore that has not finished: if none is running, restore the set again, into an empty directory'
+    )
+  }
   // why: a mistyped directory would get a database of its own, and a token that works on no instance
-  const mark = readInstanceMark(dataLayout(root))
-  if (mark === null)
-    throw createError('the data directory holds no instance: start the instance on it once, or name the directory it runs on')
+  const mark = readInstanceMark(layout)
+  if (mark === null) {
+    throw createError('the data directory holds no instance: name the directory an instance runs on, or one a backup was restored into')
+  }
   if (mark.tenant !== tenantOf(settings)) throw createError(`the data directory holds the instance of another tenant, ${mark.tenant}`)
+  if (options.openStores === undefined && statSync(join(root, 'forge.db'), { throwIfNoEntry: false }) === undefined) {
+    throw createError('the data directory holds no forge.db: an instance that runs on stores of its own is opened with openStores')
+  }
   const stores = options.openStores?.(root, unheard) ?? openDefaultStores(root, unheard)
   const maker = { profile: profileIdOf(owner.issuer, owner.subject), issuer: owner.issuer, subject: owner.subject }
   const deps = {
@@ -117,7 +131,9 @@ export async function issueOwnerToken(options: OwnerTokenOptions): Promise<strin
     audit: stores.audit,
     now: SYSTEM_CLOCK.now,
   }
-  return writeToken(deps, maker, options.name, scopes, options.days, null, 'command')
+  // why: the directory has its mark, so the binding writes nothing here: it refuses stores that hold no instance or another one
+  return bindInstance(layout, stores.metadata, tenantOf(settings))
+    .then(() => writeToken(deps, maker, options.name, scopes, options.days, null, 'command'))
     .then((issued) => issued.token)
     .finally(() => stores.close())
 }
