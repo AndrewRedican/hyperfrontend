@@ -1,4 +1,5 @@
 import type { IdentityContext } from '@hyperfrontend/server/identity'
+import type { GrantSettings, RepositorySettings } from '../settings'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { COMMIT } from '../__test-utils__/documents'
 import { SETTINGS, TENANT } from '../__test-utils__/run'
@@ -76,6 +77,14 @@ describe('claimMapper', () => {
     ['has a commit outside its shape', { sha: 'main' }],
   ])('maps nobody for a token that %s', (_name, change) => {
     expect(claimMapper(NUMBERED)({ ...MAIN_CLAIMS, ...change }, CONTEXT)).toBeNull()
+  })
+
+  it('reads a repository listed twice as its first entry alone', () => {
+    const [repository] = NUMBERED.repositories as [RepositorySettings]
+    const [grant] = repository.grants as [GrantSettings]
+    const wider = { ...repository, tenant: 'other', grants: [{ ...grant, refPattern: '*', definitionPattern: '*', commitClaim: null }] }
+    const repeating = claimMapper({ ...NUMBERED, repositories: [repository, wider] })
+    expect(repeating({ ...MAIN_CLAIMS, ref: 'refs/heads/feature' }, CONTEXT)).toBeNull()
   })
 
   it('maps nobody for a token that lives longer than its issuer allows', () => {

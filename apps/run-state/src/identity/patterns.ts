@@ -1,5 +1,4 @@
 import type { ClaimPattern } from '../settings'
-import { isSafeInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 
 /** What a claim that matched its pattern gave. */
@@ -10,9 +9,6 @@ export interface PatternMatch {
 
 /** Tests one claim against the pattern it was built from: the match, or null for a claim that does not match whole. */
 export type ClaimMatcher = (claim: string) => PatternMatch | null
-
-// note: The longest claim a pattern is tried on; a longer one matches nothing.
-const LONGEST_CLAIM = 1024
 
 /** One piece of a claim pattern. */
 interface Piece {
@@ -29,24 +25,6 @@ const CHANGE: Piece = { kind: 'change', text: '' }
 // note: A character a change request's id may hold, and the most it may hold.
 const CHANGE_CHARACTER = /^[A-Za-z0-9._-]$/
 const LONGEST_CHANGE = 64
-
-/**
- * Reads a claim as text: a text as it is, a whole number as its digits. An issuer may write an id as either.
- *
- * @param value - The claim as the token's JSON gave it.
- * @returns The text, or null for a claim that is missing, empty, too long or of another type.
- *
- * @example Reading an id an issuer writes as a number
- * ```typescript
- * claimText(1137650466) // => '1137650466'
- * claimText('refs/heads/main') // => 'refs/heads/main'
- * claimText({ id: 7 }) // => null
- * ```
- */
-export function claimText(value: unknown): string | null {
-  const text = isSafeInteger(value) ? `${value as number}` : value
-  return typeof text === 'string' && text.length >= 1 && text.length <= LONGEST_CLAIM ? text : null
-}
 
 /**
  * Builds the test of a claim pattern: `*` stands for any run of characters, `{change}` for one run of letters, digits, `.`, `_` and `-`,
