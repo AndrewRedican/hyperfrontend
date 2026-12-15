@@ -161,6 +161,7 @@ describe('@hyperfrontend/server ESM', () => {
       'asIssuer',
       'asKeyRing',
       'bearerToken',
+      'claimText',
       'createIdentityProvider',
       'createPrincipalForwarder',
       'createSessions',
@@ -169,6 +170,7 @@ describe('@hyperfrontend/server ESM', () => {
       'forwardedPrincipal',
       'identityKey',
       'optionalIdentity',
+      'pinnedClaimMapper',
       'registryToken',
       'requireIdentity',
       'requireRole',
@@ -279,6 +281,56 @@ describe('@hyperfrontend/server ESM', () => {
     expect(statuses).toEqual({ probe: 404, after: 403, other: 200 })
   })
 
+  it('exports the line functions from the lines entry', () => {
+    const names = consumer.run(async () => {
+      const entry = await import('@hyperfrontend/server/lines')
+      return Object.keys(entry)
+        .filter((name) => typeof entry[name] === 'function')
+        .sort()
+    })
+    expect(names).toEqual(['lineVariables', 'openLines', 'shipLines'])
+  })
+
+  it('ships the lines of a service the installed runner runs to a store on a loopback port, the last one included', () => {
+    const shipped = consumer.run(async () => {
+      const { EventEmitter } = await import('node:events')
+      const { createServer } = await import('node:http')
+      const { addressPort, closeServer, defineService, listen, runService } = await import('@hyperfrontend/server')
+      const { defineEnvironment } = await import('@hyperfrontend/server/environment')
+      const { lineVariables, openLines } = await import('@hyperfrontend/server/lines')
+      const lines: string[] = []
+      const store = createServer((request, response) => {
+        let body = ''
+        request.on('data', (chunk: Buffer) => (body += chunk.toString('utf8')))
+        request.on('end', () => {
+          lines.push(...JSON.parse(body).lines.map((entry: Record<string, string>) => entry['line']))
+          response.writeHead(204).end()
+        })
+      })
+      await listen(store, 0, '127.0.0.1')
+      const output = { write: (_text: string, done?: () => void) => done?.() }
+      const fake = Object.assign(new EventEmitter(), {
+        env: { LOGS_ORIGIN: `http://127.0.0.1:${addressPort(store)}`, LOGS_KEY: 'k'.repeat(32) },
+        platform: 'linux',
+        stdout: output,
+        stderr: output,
+        exit: () => undefined,
+      })
+      const job = defineService({
+        environment: defineEnvironment({ logs: lineVariables() }),
+        lines: (values) => openLines(values.logs),
+        start: () => ({ close: async () => undefined }),
+      })
+      const code = runService(job, { process: fake, build: null })
+      await new Promise((resolve) => setImmediate(resolve))
+      fake.emit('SIGTERM')
+      const exit = await code
+      await closeServer(store)
+      return { exit, lines }
+    })
+    expect(shipped).toEqual({ exit: 0, lines: ['started', 'stopping cause=signal signal=SIGTERM', 'stopped'] })
+  })
+
   it('exports the store functions from the store entry', () => {
     const names = consumer.run(async () => {
       const entry = await import('@hyperfrontend/server/store')
@@ -294,6 +346,7 @@ describe('@hyperfrontend/server ESM', () => {
       'memoryBlobStore',
       'memoryJobQueue',
       'memoryKeyValueStore',
+      'memoryLineStore',
       'memoryMetadataStore',
       'rateLimit',
       'storeError',
@@ -304,14 +357,14 @@ describe('@hyperfrontend/server ESM', () => {
     ])
   })
 
-  it('exports the one function of the SQLite entry', () => {
+  it('exports the two functions of the SQLite entry', () => {
     const names = consumer.run(async () => {
       const entry = await import('@hyperfrontend/server/store/sqlite')
       return Object.keys(entry)
         .filter((name) => typeof entry[name] === 'function')
         .sort()
     })
-    expect(names).toEqual(['openSqliteStores'])
+    expect(names).toEqual(['openSqliteLineStore', 'openSqliteStores'])
   })
 
   it('expands a header policy into ordered rules and folds them for a path', () => {

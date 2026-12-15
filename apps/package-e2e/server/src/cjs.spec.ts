@@ -156,6 +156,7 @@ describe('@hyperfrontend/server CJS', () => {
       'asIssuer',
       'asKeyRing',
       'bearerToken',
+      'claimText',
       'createIdentityProvider',
       'createPrincipalForwarder',
       'createSessions',
@@ -164,6 +165,7 @@ describe('@hyperfrontend/server CJS', () => {
       'forwardedPrincipal',
       'identityKey',
       'optionalIdentity',
+      'pinnedClaimMapper',
       'registryToken',
       'requireIdentity',
       'requireRole',
@@ -244,6 +246,19 @@ describe('@hyperfrontend/server CJS', () => {
     ])
   })
 
+  it('exports the line functions from the lines entry', () => {
+    const names = consumer.run(
+      () => {
+        const entry = require('@hyperfrontend/server/lines')
+        return Object.keys(entry)
+          .filter((name) => typeof entry[name] === 'function')
+          .sort()
+      },
+      { kind: 'require' }
+    )
+    expect(names).toEqual(['lineVariables', 'openLines', 'shipLines'])
+  })
+
   it('exports the store functions from the store entry', () => {
     const names = consumer.run(
       () => {
@@ -262,6 +277,7 @@ describe('@hyperfrontend/server CJS', () => {
       'memoryBlobStore',
       'memoryJobQueue',
       'memoryKeyValueStore',
+      'memoryLineStore',
       'memoryMetadataStore',
       'rateLimit',
       'storeError',
@@ -272,7 +288,7 @@ describe('@hyperfrontend/server CJS', () => {
     ])
   })
 
-  it('exports the one function of the SQLite entry', () => {
+  it('exports the two functions of the SQLite entry', () => {
     const names = consumer.run(
       () => {
         const entry = require('@hyperfrontend/server/store/sqlite')
@@ -282,7 +298,7 @@ describe('@hyperfrontend/server CJS', () => {
       },
       { kind: 'require' }
     )
-    expect(names).toEqual(['openSqliteStores'])
+    expect(names).toEqual(['openSqliteLineStore', 'openSqliteStores'])
   })
 
   it('expands a header policy into ordered rules and folds them for a path', () => {
