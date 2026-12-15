@@ -1,6 +1,6 @@
 # hosts
 
-The hosts the package knows: which provider a hostname belongs to, the repository a remote or a page names, and every address of that repository's pages. It is the only entry that names a host, because it is the list of them.
+The hosts the package knows: which provider a hostname belongs to, the repository a remote or a page names, and every address of that repository's pages.
 
 Six are known: GitHub, GitLab, Bitbucket, Azure DevOps, Forgejo (Codeberg is an instance) and Forge. Like the address model it is built on, the entry is pure: no connection, no clock, no Node.js built-in.
 

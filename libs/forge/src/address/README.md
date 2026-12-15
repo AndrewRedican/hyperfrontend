@@ -1,6 +1,6 @@
 # address
 
-Names a repository on any host and the addresses of its pages, without knowing which host it is. It holds the model the rest of the package writes addresses with: a point in history, a repository's address, the ten addresses of its pages, and the contract a host's address scheme meets. It names no host: the schemes of the hosts the package knows are in [`/hosts`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/).
+Names a repository on any host and the addresses of its pages, without knowing which host it is. It holds the model the rest of the package writes addresses with: a point in history, a repository's address, the addresses of its pages, and the contract a host's address scheme meets. It names no host: the schemes of the hosts the package knows are in [`/hosts`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/).
 
 It is pure. Nothing here opens a connection, reads a clock or imports a Node.js built-in.
 
@@ -40,7 +40,7 @@ addresses.issue('12') // => null
 
 ### Write a scheme for a host
 
-A scheme is an object that meets [`AddressScheme`](https://www.hyperfrontend.dev/docs/libraries/forge/address/#api-AddressScheme): which hostnames it claims, how it reads a repository from a remote and from a page, and the [`WebAddresses`](https://www.hyperfrontend.dev/docs/libraries/forge/address/#api-WebAddresses) it writes for one repository. Every member of the addresses answers `string | null`, and `null` means the host has no such page or nobody has confirmed its shape.
+A scheme is an object that meets [`AddressScheme`](https://www.hyperfrontend.dev/docs/libraries/forge/address/#api-AddressScheme): which hostnames it claims, how it reads a repository from a remote and from a page, and the [`WebAddresses`](https://www.hyperfrontend.dev/docs/libraries/forge/address/#api-WebAddresses) it writes for one repository. Every member that writes an address answers `string | null`, and `null` means the host has no such page or nobody has confirmed its shape.
 
 ## What the model fixes
 
