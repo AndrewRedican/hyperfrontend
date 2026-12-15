@@ -45,3 +45,11 @@ railway config apply
 - Use `replicas` for scaling; advanced placement can still specify region names.
 - Use `group("Name", [resources])` to keep large projects organized on the Railway canvas.
 - Secrets imported from Railway are rendered as `preserve()` so existing values are retained without writing secret values to source. Use `railway config pull --omit-preserved-variables` for a smaller import.
+
+## Adding a private service
+
+`shield` and `logs` are the models: no public domain, a `privateNetworkEndpoint` the other services reach at `http://<name>.railway.internal:8080`, and a key per caller.
+
+1. Declare the service with its volume, whose region and size are named, and each key it holds as `preserve()`. A key set by hand that this file does not name is planned for removal, which the provision step refuses, so a key is declared before it is set.
+2. Give each caller the address and its key by reference, as `shieldOf` and `logsOf` do. A reference to a key not yet set reads as empty.
+3. After the merge's deploy, generate each key with `openssl rand -base64 48` and set it on the service that holds it, and nowhere else. A caller reads its key at its next deploy, so redeploy the callers with the `railway-redeploy` workflow.
