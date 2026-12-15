@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "type": "how-to",
+  "title": "How to build a JSON API",
+  "problem": "I need an HTTP API that takes and returns JSON, refuses bad input with a useful answer, can be called from my web page on another origin, and does not fall over when one client sends too many requests.",
+  "outcome": "A service with typed routes, JSON bodies read under a size limit and checked, clear 400, 404 and 422 answers, access for the web page you name, a limit on how often one address may call it, and data that survives a restart.",
+  "priority": "P1",
+  "packages": ["@hyperfrontend/server"],
+  "verification": {
+    "kind": "authored",
+    "verifiedAgainst": "@hyperfrontend/server@0.7.0",
+    "verifiedOn": "2026-12-15"
+  },
+  "complexity": "beginner",
+  "estMinutes": 15,
+  "apis": [
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "route"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "router"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "jsonResponse"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "httpError"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "RequestBody"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "cors"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "rateLimit"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "addressKey"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "health"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "ServiceOptions"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "defineService"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "startService"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "memoryKeyValueStore"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "openSqliteStores"
+    }
+  ],
+  "prerequisites": {
+    "knowledge": ["A TypeScript project that compiles to ES modules", "Node.js 22.24 or later, or Node.js 24 to keep the data in SQLite"]
+  },
+  "related": {
+    "guides": [
+      "put-routes-behind-an-identity-check",
+      "run-a-node-service-under-a-supervisor-and-a-proxy",
+      "test-a-service-from-start-to-exit-code-without-a-process",
+      "run-the-sqlite-stores-in-production"
+    ],
+    "reference": ["/docs/libraries/server", "/docs/libraries/server/store", "/docs/libraries/server/store/sqlite"],
+    "explanation": ["/docs/libraries/server/architecture"]
+  },
+  "keywords": [
+    "REST",
+    "API",
+    "JSON",
+    "route",
+    "path parameter",
+    "request body",
+    "validation",
+    "CORS",
+    "rate limit",
+    "429",
+    "422",
+    "Express alternative"
+  ]
+}
