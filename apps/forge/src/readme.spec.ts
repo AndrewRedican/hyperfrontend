@@ -84,7 +84,7 @@ describe('a README on the linter’s parser', () => {
   })
 
   it('gives up on 64 KiB of unclosed emphasis, or renders it', async () => {
-    expect(await decided('/spec/readme/tree/main/stars')).toMatch(/could not be rendered, so it is shown as text|<p>\*a/)
+    expect(await decided('/spec/readme/tree/main/stars')).toMatch(/could not be rendered, so it is shown as text|<p><em>a<\/em>/)
   })
 
   it('answers its probe all the while the parser is at work', async () => {
