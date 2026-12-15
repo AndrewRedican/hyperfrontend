@@ -1,0 +1,56 @@
+# forgejo
+
+The pull requests of a repository on a Forgejo instance, Codeberg among them. It implements [`ChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ChangeRequests) over Forgejo's REST API, on the global `fetch`: which pull request a branch or a commit belongs to, opening one, and keeping a note on it. It imports no Node.js built-in and calls no command-line tool.
+
+## Usage
+
+```typescript
+import { forgejoChangeRequests, forgejoEnvironment } from '@hyperfrontend/forge/forgejo'
+import { repositoryAt } from '@hyperfrontend/forge/hosts'
+
+const repository = repositoryAt('https://codeberg.org/acme/app.git')
+const { value: changes, reason } = forgejoChangeRequests(forgejoEnvironment(repository, process.env))
+
+if (changes === null) {
+  console.log(reason)
+} else {
+  const request = {
+    headBranch: 'feature/login',
+    baseBranch: 'main',
+    title: 'Add a login page',
+    body: 'Closes the last gap of the sign-in flow.',
+  }
+  const { id, url } = (await changes.find(request.headBranch, request.baseBranch)) ?? (await changes.open(request))
+
+  console.log(url) // => https://codeberg.org/acme/app/pulls/42
+  await changes.setNote(id, 'preview', 'The preview is ready.')
+}
+```
+
+[`forgejoChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/forgejo/#api-forgejoChangeRequests) answers the capability, or `null` with one sentence that says why: no repository, one on another host, no token, or an API over plain HTTP. It asks the host nothing to find out. A call that fails rejects with a [`ForgeError`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ForgeError), whose [`kind`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ForgeError-prop-kind) says whether Forgejo refused, did not answer, or asked to wait.
+
+## The token and the API
+
+[`forgejoEnvironment`](https://www.hyperfrontend.dev/docs/libraries/forge/forgejo/#api-forgejoEnvironment) reads the token from FORGEJO_TOKEN, and the API's root from FORGEJO_API_URL. Both are for the server FORGEJO_SERVER_URL names, which has to be set: no instance is the usual one, so a token without a server could be anyone's. A Forgejo CI job has all three.
+
+A [`HostEnvironment`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-HostEnvironment) written by hand does the same with a token from elsewhere. Without an [`apiRoot`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-HostEnvironment-prop-apiRoot) the API is `/api/v1` below the repository's web origin; an instance mounted below a path needs one. Its repository path must leave the mount out, as an SSH remote does: an HTTPS remote that still holds it answers no capability, with that as the reason. The token has to write repositories and issues, since Forgejo counts a comment as an issue's, and to read its own user.
+
+## What each member asks Forgejo
+
+| Member       | Request                              | Read as                                                                                                                                                                                      |
+| ------------ | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open         | `POST pulls`                         | A second one for the same head and base is refused, with Forgejo's own sentence                                                                                                              |
+| Find         | `GET pulls?state=open&head=<branch>` | Only a head in this repository. One branch may have an open one per base: name the base too, or the one opened last is answered. A server that does not know the filter is read page by page |
+| Get          | `GET pulls/<number>`                 | A head whose branch is deleted, or that was pushed without one, is named by its label                                                                                                        |
+| For a commit | `GET commits/<id>/pull`              | The one whose merge made the commit, and `null` on a server without the route                                                                                                                |
+| Keep a note  | `issues/<number>/comments`           | A comment, edited in its place                                                                                                                                                               |
+
+## Bounds
+
+- **The token goes to one origin.** A redirect is followed on the same origin only, which is what a renamed repository answers, and the address a host gives for a next page is never requested.
+- **An incomplete answer is an error.** A list is read to its end, and one of more than 10,000 records rejects. So does an answer of more than 32 MiB, or a request that takes longer than 30 seconds.
+- **A failure quotes the host**, in one line, with the token cut out.
+- **A note is found by its first line**, the HTML comment `<!-- hyperfrontend-preview -->` for the key preview. A key is lower-case words joined by hyphens. It counts only in a comment of the token's own user, so one kept with another user's token is not replaced. A token without the scope `read:user` is refused, and nothing is written.
+- **Two notes are possible for a moment.** Two calls at the same moment may post two notes; the next call for the key keeps one.
+- **A number may be an issue's.** Forgejo numbers issues and pull requests together, so a note kept on an issue's number is written to the issue.
+- **Comments come in one answer.** Forgejo does not page them, so a pull request whose comments pass 32 MiB rejects.
