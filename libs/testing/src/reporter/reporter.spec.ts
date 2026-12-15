@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict'
-import { describe, it } from 'node:test'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { afterEach, beforeEach, describe, it } from 'node:test'
+import { createTempDir } from '../fs/temp-dir'
+import { NEAR_LIMIT_VAR, READER_VAR, writeStatement } from '../lib/near-limit'
 import hfReporter, { describeProcessEnd } from './index'
 
 /**
@@ -95,5 +99,47 @@ describe('hfReporter', () => {
 
   it('renders nothing for a run with no events', async () => {
     assert.equal(await render([]), '')
+  })
+})
+
+describe('hfReporter handed the limits of a run', () => {
+  const SLOW = {
+    type: 'test:pass',
+    data: { name: 'a slow test', nesting: 0, testNumber: 1, entryFile: resolve('src/slow.spec.ts'), details: { duration_ms: 9_000 } },
+  }
+  const inherited = [NEAR_LIMIT_VAR, READER_VAR].map((name) => ({ name, value: process.env[name] }))
+  let reportPath = ''
+
+  beforeEach(() => {
+    reportPath = createTempDir({ prefix: 'hf-reporter-' }).resolve('near-limit.node.json')
+    process.env[NEAR_LIMIT_VAR] = JSON.stringify({ share: 0.8, testTimeout: 10_000, fileTimeout: null, reportPath })
+  })
+
+  afterEach(() => {
+    for (const { name, value } of inherited) {
+      if (value === undefined) delete process.env[name]
+      else process.env[name] = value
+    }
+  })
+
+  it('ends the output with what passed close to its limit', async () => {
+    assert.match(await render([SLOW]), /passed above 80% of a time limit: 1\n {2}src\/slow\.spec\.ts.*: 9\.0 s of 10\.0 s \(90%\)\n$/)
+  })
+
+  it('writes what passed close to its limit where the runner gathers it', async () => {
+    await render([SLOW])
+    assert.deepEqual(
+      (JSON.parse(readFileSync(reportPath, 'utf8')) as { durationMs: number }[]).map(({ durationMs }) => durationMs),
+      [9_000]
+    )
+  })
+
+  it('says nothing about limits when nothing came close', async () => {
+    assert.equal((await render([PASSED])).includes('time limit'), false)
+  })
+
+  it('keeps what a test says about itself out of the output', async () => {
+    const stated = { type: 'test:diagnostic', data: { message: writeStatement({ limitMs: 60_000 }), nesting: 0 } }
+    assert.equal((await render([PASSED, stated])).includes('hf:test'), false)
   })
 })

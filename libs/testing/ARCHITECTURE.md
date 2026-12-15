@@ -11,7 +11,7 @@ The package is a layer over `node:test`, not a runner of its own. Only the four 
 - **Spec surface** (the root entry): the Jest-shaped API, implemented on `node:test`, `node:assert` and Node's fake clock, plus the helpers suites otherwise write for themselves: typed object mocks, waiting on a condition, and promises a test settles by hand.
 - **Fixtures and stand-ins** ([`/browser`](https://www.hyperfrontend.dev/docs/libraries/testing/browser/), [`/fs`](https://www.hyperfrontend.dev/docs/libraries/testing/fs/), [`/process`](https://www.hyperfrontend.dev/docs/libraries/testing/process/) and [`/consumer`](https://www.hyperfrontend.dev/docs/libraries/testing/consumer/)): linked windows and a driven `ResizeObserver`, temporary directories written from data a spec declares, fakes for a terminal, the standard streams and child processes, and a packed package installed outside the workspace and driven through plain Node children. None of them acts on import.
 - **Preloads** ([`/hooks`](https://www.hyperfrontend.dev/docs/libraries/testing/hooks/) and [`/dom`](https://www.hyperfrontend.dev/docs/libraries/testing/dom/)): modules handed to `node --import` that prepare the process before any spec loads.
-- **Reporter** ([`/reporter`](https://www.hyperfrontend.dev/docs/libraries/testing/reporter/)): Node's spec reporter with its per-evaluation coverage summary held back.
+- **Reporter** ([`/reporter`](https://www.hyperfrontend.dev/docs/libraries/testing/reporter/)): Node's spec reporter with its per-evaluation coverage summary held back, ending with what passed close to its time limit.
 - **Runner and coverage** ([`/runner`](https://www.hyperfrontend.dev/docs/libraries/testing/runner/) and [`/coverage`](https://www.hyperfrontend.dev/docs/libraries/testing/coverage/)): one `node --test` process per configured environment, then the lcov merge, the threshold gate and the completeness check.
 
 ```mermaid
@@ -114,12 +114,14 @@ flowchart TB
     merge --> write["renderLcov() → lcov.info,<br/>paths from the workspace root"]
     merge --> gate["findThresholdShortfalls()"]
     merge --> complete["findUnmeasuredFiles()"]
-    gate --> outcome["RunOutcome: success, failures, coverageTable"]
+    gate --> outcome["RunOutcome: success, failures,<br/>coverageTable, nearLimit"]
     complete --> outcome
     write --> outcome
 ```
 
 Coverage is judged on the merged report and never on Node's own summary. Node measures each evaluation of a module as a script of its own and omits files no test loaded, so every threshold is compared against an lcov merge keyed by file, with records combined per line, per function and per branch, and the include globs are checked against the report for files that never appeared. Node's own threshold flags are never passed, and the [`/reporter`](https://www.hyperfrontend.dev/docs/libraries/testing/reporter/) entry drops the per-evaluation summary Node would print beside the merged table.
+
+The reporter reads the limits of the run from the environment, since it runs in the spawned process, and writes what passed above the project's share of them to a file per environment, which the runner gathers into the outcome. No event of `node:test` carries the limit of a test, and on Node.js 22 an event names the file a test is declared in rather than the spec file that ran it. So a test declared through this package's [`it`](https://www.hyperfrontend.dev/docs/libraries/testing/#api-it) writes both as a diagnostic the reporter takes out of the output. It does so only in a spec file that reporter's own process started, so a run a spec starts with another reporter prints nothing of it.
 
 The runner writes nothing to the terminal. The driver prints the table and the failures and sets the exit code, which is what keeps a command-line protocol out of the package: how a driver finds a configuration and where it reports are the driver's own decisions.
 

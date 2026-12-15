@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
+import { pathToFileURL } from 'node:url'
 import { createTempDir } from '../fs/temp-dir'
 import { workspaceRelativePath } from './portable-paths'
 import { runProjectTests } from './run'
@@ -456,6 +457,85 @@ it('keeps a timer the file never clears', () => {
   it('refuses a file limit that is not a positive whole number before it runs anything', () => {
     const fixture = createFixture({ 'src/double.ts': PASSING_SOURCE, 'src/double.spec.ts': PASSING_SPEC })
     assert.throws(() => run(fixture, { fileTimeout: -1 }), /fileTimeout must be a positive whole number of milliseconds, received -1/)
+  })
+
+  it('names every test and spec file that passed above the share a project states', () => {
+    const fixture = createFixture({ 'src/double.ts': PASSING_SOURCE, 'src/double.spec.ts': PASSING_SPEC })
+    // why: a share this small is passed by whatever takes any time at all, so the outcome rests on no clock
+    const { nearLimit } = run(fixture, { testTimeout: 20_000, fileTimeout: 60_000, nearLimitShare: 1e-9 })
+    assert.deepEqual(
+      nearLimit.map(({ file, test, limitMs }) => ({ file, test, limitMs })).sort((left, right) => left.limitMs - right.limitMs),
+      [
+        { file: 'src/double.spec.ts', test: 'doubles', limitMs: 20_000 },
+        { file: 'src/double.spec.ts', test: null, limitMs: 60_000 },
+      ]
+    )
+  })
+
+  it('measures a test that states its own limit against that limit', () => {
+    const fixture = createFixture({
+      'src/double.ts': PASSING_SOURCE,
+      'src/double.spec.ts': `import { expect, it } from '@hyperfrontend/testing'
+import { double } from './double'
+
+it('doubles', () => {
+  expect(double(2)).toBe(4)
+}, 45_000)
+`,
+    })
+    assert.deepEqual(
+      run(fixture, { nearLimitShare: 1e-9 }).nearLimit.map(({ test, limitMs }) => ({ test, limitMs })),
+      [{ test: 'doubles', limitMs: 45_000 }]
+    )
+  })
+
+  it('names the spec file of a test that a module it imports declares', () => {
+    const fixture = createFixture({
+      'src/double.ts': PASSING_SOURCE,
+      'src/shared-suite.ts': `import { expect, it } from '@hyperfrontend/testing'
+import { double } from './double'
+
+export const declareSuite = (): void => {
+  it('doubles', () => {
+    expect(double(2)).toBe(4)
+  })
+}
+`,
+      'src/double.spec.ts': "import { declareSuite } from './shared-suite'\n\ndeclareSuite()\n",
+    })
+    assert.deepEqual(
+      run(fixture, { nearLimitShare: 1e-9 }).nearLimit.map(({ file }) => file),
+      ['src/double.spec.ts']
+    )
+  })
+
+  it('leaves the output of a run that a spec starts with its own reporter as it is', () => {
+    const fixture = createFixture({
+      'src/double.ts': PASSING_SOURCE,
+      'nested/inner.mjs': "import { it } from '@hyperfrontend/testing'\n\nit('runs inside', () => undefined, 45_000)\n",
+      'src/double.spec.ts': `import { spawnSync } from 'node:child_process'
+import { expect, it } from '@hyperfrontend/testing'
+import { double } from './double'
+
+it('doubles', () => {
+  const { NODE_TEST_CONTEXT: _, ...env } = process.env
+  const argv = ['--import', ${JSON.stringify(pathToFileURL(join(WORKSPACE_ROOT, 'libs/testing/src/hooks/index.ts')).href)}, '--test', '--test-reporter=tap', 'nested/inner.mjs']
+  const { stdout } = spawnSync(process.execPath, argv, { encoding: 'utf8', env })
+  expect({ four: double(2), ran: stdout.includes('runs inside'), marked: stdout.includes('hf:test') }).toEqual({ four: 4, ran: true, marked: false })
+})
+`,
+    })
+    assert.equal(run(fixture).success, true)
+  })
+
+  it('succeeds whatever passed above the share', () => {
+    const fixture = createFixture({ 'src/double.ts': PASSING_SOURCE, 'src/double.spec.ts': PASSING_SPEC })
+    assert.equal(run(fixture, { nearLimitShare: 1e-9 }).success, true)
+  })
+
+  it('refuses a share of a limit that is not above 0 and at most 1 before it runs anything', () => {
+    const fixture = createFixture({ 'src/double.ts': PASSING_SOURCE, 'src/double.spec.ts': PASSING_SPEC })
+    assert.throws(() => run(fixture, { nearLimitShare: 80 }), /nearLimitShare must be above 0 and at most 1, received 80/)
   })
 
   it('clears every mock before each test when the project sets clearMocks', () => {

@@ -2,6 +2,7 @@ import type { TestContext } from 'node:test'
 import type { EachRow } from './each'
 import { describe as nodeDescribe, it as nodeIt } from 'node:test'
 import { resetAssertionCount, verifyAssertionCount } from '../expect/expectation'
+import { READER_VAR, writeStatement } from '../lib/near-limit'
 import { formatTitle, rowArguments } from './each'
 
 /**
@@ -60,6 +61,17 @@ export type DescribeApi = {
 type NodeTestBody = (context: TestContext, done: (result?: unknown) => void) => void | Promise<void>
 
 /**
+ * Tells the run's reporter the limit a test states for itself and the spec file that runs it:
+ * no event of `node:test` carries the first, and on Node.js 22 the second is not there either.
+ *
+ * @param context - The running test.
+ * @param timeoutMs - The limit the test states, when it states one.
+ */
+function stateTest(context: TestContext, timeoutMs?: number): void {
+  if (process.env[READER_VAR] === String(process.ppid)) context.diagnostic(writeStatement({ limitMs: timeoutMs, file: context.filePath }))
+}
+
+/**
  * Adapts a test body to the signature `node:test` calls it with.
  *
  * `node:test` passes a test context first and the completion callback second; the suites
@@ -68,18 +80,21 @@ type NodeTestBody = (context: TestContext, done: (result?: unknown) => void) => 
  * checked once it settles.
  *
  * @param body - The test body as authored.
+ * @param timeoutMs - The limit the test states for itself, when it states one.
  * @returns A body `node:test` can invoke directly.
  */
-function adaptBody(body: TestBody): NodeTestBody {
+function adaptBody(body: TestBody, timeoutMs?: number): NodeTestBody {
   if (body.length === 0) {
-    return async () => {
+    return async (context) => {
+      stateTest(context, timeoutMs)
       resetAssertionCount()
       await (body as unknown as () => unknown)()
       verifyAssertionCount()
     }
   }
 
-  return (_context, done) => {
+  return (context, done) => {
+    stateTest(context, timeoutMs)
     resetAssertionCount()
     body(done)
   }
@@ -127,11 +142,11 @@ function buildEach(declare: (title: string, body: () => unknown, timeoutMs?: num
  */
 export const it: ItApi = Object.assign(
   (title: string, body: TestBody, timeoutMs?: number): void => {
-    nodeIt(title, timeoutOptions(timeoutMs), adaptBody(body))
+    nodeIt(title, timeoutOptions(timeoutMs), adaptBody(body, timeoutMs))
   },
   {
     only: (title: string, body: TestBody, timeoutMs?: number): void => {
-      nodeIt(title, { only: true, ...timeoutOptions(timeoutMs) }, adaptBody(body))
+      nodeIt(title, { only: true, ...timeoutOptions(timeoutMs) }, adaptBody(body, timeoutMs))
     },
     skip: (title: string, body?: TestBody): void => {
       nodeIt(title, { skip: true }, body ? adaptBody(body) : () => undefined)
@@ -141,10 +156,11 @@ export const it: ItApi = Object.assign(
       nodeIt(title, { todo: true }, () => undefined)
     },
     concurrent: (title: string, body: TestBody, timeoutMs?: number): void => {
-      nodeIt(title, { concurrency: true, ...timeoutOptions(timeoutMs) }, adaptBody(body))
+      nodeIt(title, { concurrency: true, ...timeoutOptions(timeoutMs) }, adaptBody(body, timeoutMs))
     },
     failing: (title: string, body: TestBody): void => {
-      nodeIt(title, async () => {
+      nodeIt(title, async (context) => {
+        stateTest(context as TestContext)
         let passed = false
         try {
           await (body as unknown as () => unknown)()
@@ -156,7 +172,7 @@ export const it: ItApi = Object.assign(
       })
     },
     each: buildEach((title, body, timeoutMs) => {
-      nodeIt(title, timeoutOptions(timeoutMs), adaptBody(body as TestBody))
+      nodeIt(title, timeoutOptions(timeoutMs), adaptBody(body as TestBody, timeoutMs))
     }),
   }
 )

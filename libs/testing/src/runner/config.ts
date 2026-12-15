@@ -54,6 +54,11 @@ export type TestConfig = {
   testTimeout?: number
   /** Longest a spec file's process may live, in milliseconds, before it is ended and what held it is reported. Absent, a file is never bounded. */
   fileTimeout?: number
+  /**
+   * The part of its limit, above 0 and at most 1, past which a test or a spec file that passed is named at the end of the run. Absent,
+   * 0.8. It only reports: nothing fails for coming close.
+   */
+  nearLimitShare?: number
   /** Clears every mock's recorded calls before each test, like Jest's `clearMocks`. */
   clearMocks?: boolean
   /** Clears calls and drops implementations on every mock before each test, like Jest's `resetMocks`. */

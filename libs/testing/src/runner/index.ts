@@ -6,6 +6,7 @@
  */
 export type { RunPlan } from './argv'
 export type { CoverageThresholds, TestConfig, TestEnvironment } from './config'
+export type { NearLimit } from './near-limit'
 export type { RunContext, RunOutcome } from './run'
 export {
   buildRunPlan,
