@@ -112,6 +112,17 @@ describe('withCoverage', () => {
     expect(measured(target, outcome, settings, root)).toEqual(outcome)
   })
 
+  it('adds the tests and spec files that passed close to their time limit', () => {
+    const nearLimit = [{ file: 'src/a.spec.ts', test: null, durationMs: 271_400, limitMs: 300_000 }]
+    writeTree(directory.path, { 'coverage/libs/a/near-limit.json': nearLimit })
+    expect(measured('test')).toEqual({ ...SUCCESS, nearLimit })
+  })
+
+  it('adds nothing where nothing came close to its time limit', () => {
+    writeTree(directory.path, { 'coverage/libs/a/near-limit.json': '[]' })
+    expect(measured('test')).toEqual(SUCCESS)
+  })
+
   it('adds nothing where the runner wrote no report', () => {
     expect(measured('test')).toEqual(SUCCESS)
   })

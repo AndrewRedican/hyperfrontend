@@ -9,6 +9,7 @@
 import type { ChildProcess, SpawnOptions } from 'node:child_process'
 import type { CiLog } from '@hyperfrontend/forge'
 import type { CoverageTotals } from '@hyperfrontend/forge/runs'
+import type { NearLimit } from '@hyperfrontend/testing/runner'
 import type { Outcome as OutcomeKind, PlanTask } from './model'
 import { spawn } from 'node:child_process'
 import { closeSync, mkdirSync, openSync, writeSync } from 'node:fs'
@@ -80,6 +81,8 @@ export interface RunOutcome {
   readonly detail: string | null
   /** What a test task that succeeded measured of its project, read as its process exited; absent for any other task. */
   readonly coverage?: CoverageTotals
+  /** The tests and spec files a test task that succeeded passed close to their time limit; absent when there are none. */
+  readonly nearLimit?: readonly NearLimit[]
 }
 
 /** How a task executes. */

@@ -14,6 +14,7 @@ import { ReasonRule } from '@hyperfrontend/workspace/graph'
 import { failureExcerpt, formatDuration } from '@hyperfrontend/workspace/progress'
 import { inheritanceLine, originName } from './inherit'
 import { Outcome } from './model'
+import { nearLimitLines } from './near-limit'
 
 /** The mark of each outcome in a table. */
 const MARKS: Readonly<Record<OutcomeKind, string>> = { success: '✅', failure: '❌', skipped: '⏭️', cancelled: '🚫' }
@@ -40,11 +41,15 @@ const TAGS: Readonly<Record<OutcomeKind, string>> = { success: 'done', failure: 
  */
 export function taskResult(task: PlanTask, result: ScheduleResult, readLog: (path: string) => string): TaskResult {
   const { id, project, target, environment, reasons } = task
-  const { outcome, exitCode, detail, startedAt, endedAt, durationMs, log, coverage } = result
+  const { outcome, exitCode, detail, startedAt, endedAt, durationMs, log, coverage, nearLimit } = result
   const ended: TaskResult = { id, project, target, environment, reasons, outcome, exitCode, detail, startedAt, endedAt, durationMs, log }
   const excerpt = outcome === Outcome.Failure && log !== null ? failureExcerpt(readLog(log)) : null
-  const explained = excerpt === null ? ended : { ...ended, excerpt }
-  return coverage === undefined ? explained : { ...explained, coverage }
+  return {
+    ...ended,
+    ...(excerpt === null ? {} : { excerpt }),
+    ...(coverage === undefined ? {} : { coverage }),
+    ...(nearLimit === undefined ? {} : { nearLimit }),
+  }
 }
 
 /**
@@ -381,6 +386,7 @@ export function runSummary(results: RunResults, plan: Plan | null): string[] {
     '',
     ...publishLines(results.tasks),
     ...failureLines(results.tasks),
+    ...nearLimitLines(results.tasks),
     ...(plan === null ? [] : timelineLines(results, plan)),
   ]
 }
