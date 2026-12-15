@@ -1,8 +1,8 @@
 import type { IdentityContext, Principal } from '@hyperfrontend/server/identity'
-import type { IssuerSettings } from '../settings'
+import type { IssuerSettings, RepositorySettings } from '../settings'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { SETTINGS, TENANT } from '../__test-utils__/run'
-import { callerReference, claimMapper, claimText } from './claims'
+import { callerReference, claimMapper } from './claims'
 
 /** The issuer of the specs' settings. */
 const ISSUER = SETTINGS.issuers[0] as IssuerSettings
@@ -30,19 +30,6 @@ const PUBLISH_CLAIMS = {
 function principalOf(kind: string, subject: string): Principal {
   return { issuer: 'https://issuer.test', subject, tenant: TENANT, roles: [], credential: { kind, id: 'one', scopes: null, via: null } }
 }
-
-describe('claimText', () => {
-  it.each([
-    ['a text', 'refs/heads/main', 'refs/heads/main'],
-    ['a whole number', 42, '42'],
-    ['an empty text', '', null],
-    ['a text over 1024 characters', 'r'.repeat(1025), null],
-    ['an object', { id: 7 }, null],
-    ['a fraction', 4.2, null],
-  ])('reads %s', (_name, value, text) => {
-    expect(claimText(value)).toBe(text)
-  })
-})
 
 describe('claimMapper', () => {
   const mapClaims = claimMapper(ISSUER)
@@ -94,6 +81,19 @@ describe('claimMapper', () => {
   it('holds a token to the lifetime its issuer sets', () => {
     const short = claimMapper({ ...ISSUER, maxTokenLifetimeMs: 60000 })
     expect(short({ ...PUBLISH_CLAIMS, exp: PUBLISH_CLAIMS.iat + 61 }, CONTEXT)).toBeNull()
+  })
+
+  it('holds a token to the repository and to a grant that pins the repository claim to another text', () => {
+    const [repository] = ISSUER.repositories as [RepositorySettings]
+    const grants = [{ name: 'publish', role: 'releases:publish', claims: { repository_id: '43' } }] as const
+    const contradicting = claimMapper({ ...ISSUER, repositories: [{ ...repository, grants }] })
+    expect(['42', '43'].map((id) => contradicting({ ...PUBLISH_CLAIMS, repository_id: id }, CONTEXT))).toEqual([null, null])
+  })
+
+  it('reads a repository listed twice as its first entry alone', () => {
+    const [first, second] = ISSUER.repositories as [RepositorySettings, RepositorySettings]
+    const repeating = claimMapper({ ...ISSUER, repositories: [first, { ...second, repositoryId: first.repositoryId }] })
+    expect(repeating({ ...PUBLISH_CLAIMS, workflow: 'acme/app/other.yml' }, CONTEXT)).toBeNull()
   })
 })
 
