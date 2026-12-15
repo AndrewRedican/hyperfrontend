@@ -1,0 +1,133 @@
+{
+  "slug": "forge-mirror",
+  "asset": "hero.gif",
+  "generatedAt": "2026-12-15T23:13:48.378Z",
+  "sceneHash": "9a6dfc2aff01fcab",
+  "sourceUrl": "stage:mirror",
+  "profile": {
+    "id": "compact",
+    "intent": "the width every package readme is displayed at: npm, GitHub and the documentation site alike",
+    "width": 640,
+    "height": 360,
+    "scale": 2,
+    "fps": 12
+  },
+  "viewport": {
+    "width": 640,
+    "height": 360
+  },
+  "record": {
+    "settleMs": 0,
+    "durationMs": 6700
+  },
+  "startMs": 0,
+  "gif": {
+    "width": 640,
+    "fps": 12,
+    "colours": 56,
+    "lossy": 60,
+    "dither": true,
+    "loop": 0,
+    "maxBytes": 1200000
+  },
+  "encoder": "sharp",
+  "toolVersions": [
+    {
+      "name": "sharp",
+      "version": "8.18.7"
+    }
+  ],
+  "bytes": 149357,
+  "frames": 75,
+  "stills": [
+    {
+      "asset": "poster.webp",
+      "bytes": 15108,
+      "maxBytes": 40000
+    }
+  ],
+  "variants": [
+    {
+      "theme": "portable",
+      "asset": "hero.gif",
+      "bytes": 149357,
+      "maxBytes": 1200000,
+      "frames": 75,
+      "gif": {
+        "width": 640,
+        "fps": 12,
+        "colours": 56,
+        "lossy": 60,
+        "dither": true,
+        "loop": 0,
+        "maxBytes": 1200000
+      },
+      "compromises": [],
+      "stills": [
+        {
+          "asset": "poster.webp",
+          "bytes": 15108,
+          "maxBytes": 40000
+        }
+      ]
+    },
+    {
+      "theme": "dark",
+      "asset": "hero.dark.gif",
+      "bytes": 158798,
+      "maxBytes": 270000,
+      "frames": 75,
+      "gif": {
+        "width": 640,
+        "fps": 12,
+        "colours": 56,
+        "lossy": 60,
+        "dither": true,
+        "loop": 0,
+        "maxBytes": 270000
+      },
+      "compromises": [],
+      "stills": [
+        {
+          "asset": "poster.dark.webp",
+          "bytes": 14122,
+          "maxBytes": 40000
+        }
+      ]
+    },
+    {
+      "theme": "light",
+      "asset": "hero.light.gif",
+      "bytes": 141336,
+      "maxBytes": 270000,
+      "frames": 75,
+      "gif": {
+        "width": 640,
+        "fps": 12,
+        "colours": 56,
+        "lossy": 60,
+        "dither": true,
+        "loop": 0,
+        "maxBytes": 270000
+      },
+      "compromises": [],
+      "stills": [
+        {
+          "asset": "poster.light.webp",
+          "bytes": 14604,
+          "maxBytes": 40000
+        }
+      ]
+    }
+  ],
+  "browser": {
+    "name": "chromium",
+    "version": "156.0.8078.4"
+  },
+  "determinism": {},
+  "console": {
+    "errors": 0,
+    "warnings": 0,
+    "pageErrors": 0
+  }
+}
