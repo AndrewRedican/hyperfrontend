@@ -1,7 +1,16 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
-import { dataLayout, prepareDataDirectory, readInstanceMark, repositoryDirectory, writeInstanceMark } from './data-dir'
+import {
+  dataLayout,
+  isRestoring,
+  markRestoring,
+  prepareDataDirectory,
+  readInstanceMark,
+  repositoryDirectory,
+  unmarkRestoring,
+  writeInstanceMark,
+} from './data-dir'
 
 describe('the data directory', () => {
   const temp = useTempDir()
@@ -33,12 +42,49 @@ describe('the data directory', () => {
     expect(() => prepareDataDirectory(temp.write('file', 'x'))).toThrow('FORGE_DATA_DIR must name an existing directory.')
   })
 
+  it('refuses a directory a restore has not finished', () => {
+    markRestoring(dataLayout(temp.path))
+    expect(() => prepareDataDirectory(temp.path)).toThrow(
+      'FORGE_DATA_DIR holds a restore that has not finished: if none is running, restore the set again, into an empty directory'
+    )
+  })
+
+  it('makes nothing in a directory a restore has not finished', () => {
+    markRestoring(dataLayout(temp.path))
+    expect(() => {
+      try {
+        prepareDataDirectory(temp.path)
+      } catch {
+        throw new Error(readdirSync(temp.path).join())
+      }
+    }).toThrow(/^restore-incomplete$/)
+  })
+
+  it('refuses a second restore the mark of the first', () => {
+    markRestoring(dataLayout(temp.path))
+    expect(() => markRestoring(dataLayout(temp.path))).toThrow('EEXIST')
+  })
+
+  it('is restoring from the mark of a restore to its removal', () => {
+    const layout = dataLayout(temp.path)
+    const before = isRestoring(layout)
+    markRestoring(layout)
+    const during = isRestoring(layout)
+    unmarkRestoring(layout)
+    expect({ before, during, after: isRestoring(layout) }).toEqual({ before: false, during: true, after: false })
+  })
+
   it('names a repository by its id', () => {
     expect(repositoryDirectory(dataLayout(temp.path), 'ab')).toBe(temp.resolve('repositories', 'ab.git'))
   })
 
   it('reads no mark from a directory without one', () => {
     expect(readInstanceMark(dataLayout(temp.path))).toBeNull()
+  })
+
+  it('fails the read of a mark that is there and cannot be read', () => {
+    mkdirSync(dataLayout(temp.path).mark)
+    expect(() => readInstanceMark(dataLayout(temp.path))).toThrow()
   })
 
   it('reads back the mark it wrote', () => {

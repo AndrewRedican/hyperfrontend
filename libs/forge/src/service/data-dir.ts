@@ -23,6 +23,8 @@ export interface DataLayout {
   readonly trash: string
   /** The file that binds the directory to its tenant and its stores. */
   readonly mark: string
+  /** The file a restore writes before anything else and removes after everything else: while it is there, the directory is not a whole instance. */
+  readonly incomplete: string
 }
 
 /** What `instance.json` holds: the tenant and the instance id the directory belongs to. */
@@ -52,6 +54,7 @@ export function dataLayout(root: string): DataLayout {
     tmp: join(root, 'tmp'),
     trash: join(root, 'trash'),
     mark: join(root, 'instance.json'),
+    incomplete: join(root, 'restore-incomplete'),
   })
 }
 
@@ -67,8 +70,52 @@ export function repositoryDirectory(layout: DataLayout, id: string): string {
 }
 
 /**
- * Prepares the data directory at boot: it must exist and be a directory; its subdirectories are made, `tmp/` is emptied and the children's
- * global configuration is written empty.
+ * Marks a directory as one a restore is writing into. It is the first file a restore writes.
+ *
+ * @param layout - The target's layout, whose root exists.
+ */
+export function markRestoring(layout: DataLayout): void {
+  writeFileSync(layout.incomplete, 'A restore began to write into this directory and has not finished.\n', { flag: 'wx', mode: 0o600 })
+}
+
+/**
+ * Removes the mark of a running restore. It is the last thing a restore does, when the directory is whole, or is empty again but for it.
+ *
+ * @param layout - The target's layout.
+ */
+export function unmarkRestoring(layout: DataLayout): void {
+  rmSync(layout.incomplete, { force: true })
+}
+
+/**
+ * Tells whether a restore began in a directory and did not finish: it still runs, or its process ended first. One whose process ended
+ * between its last write and the removal of the mark reads as unfinished too, since nothing tells the two apart.
+ *
+ * @param layout - The data directory's layout.
+ * @returns `true` while the directory has the mark of a running restore.
+ */
+export function isRestoring(layout: DataLayout): boolean {
+  return statSync(layout.incomplete, { throwIfNoEntry: false }) !== undefined
+}
+
+/**
+ * Makes what a data directory holds: its subdirectories, an empty `tmp/`, and the children's global configuration, written empty.
+ *
+ * @param root - The data directory, which exists.
+ * @returns The paths of the directory and of everything under it.
+ */
+export function layDataDirectory(root: string): DataLayout {
+  const layout = dataLayout(root)
+  for (const directory of [layout.repositories, layout.gitHome, layout.hooks, layout.tmp, layout.trash]) {
+    mkdirSync(directory, { recursive: true, mode: 0o700 })
+  }
+  for (const entry of readdirSync(layout.tmp)) rmSync(join(layout.tmp, entry), { recursive: true, force: true })
+  writeFileSync(layout.gitConfig, '', { mode: 0o600 })
+  return layout
+}
+
+/**
+ * Prepares the data directory at boot: it must exist, be a directory and hold no unfinished restore; then what it holds is made.
  *
  * @param root - The data directory, as `FORGE_DATA_DIR` names it.
  * @returns The paths of the directory and of everything under it.
@@ -82,17 +129,17 @@ export function prepareDataDirectory(root: string): DataLayout {
     }
   })()
   if (!isDirectory) throw createTypeError('FORGE_DATA_DIR must name an existing directory.')
-  const layout = dataLayout(root)
-  for (const directory of [layout.repositories, layout.gitHome, layout.hooks, layout.tmp, layout.trash]) {
-    mkdirSync(directory, { recursive: true, mode: 0o700 })
+  if (isRestoring(dataLayout(root))) {
+    throw createError(
+      'FORGE_DATA_DIR holds a restore that has not finished: if none is running, restore the set again, into an empty directory'
+    )
   }
-  for (const entry of readdirSync(layout.tmp)) rmSync(join(layout.tmp, entry), { recursive: true, force: true })
-  writeFileSync(layout.gitConfig, '', { mode: 0o600 })
-  return layout
+  return layDataDirectory(root)
 }
 
 /**
- * Reads the directory's mark.
+ * Reads the directory's mark. Only an absent file is no mark: one that cannot be read fails the read, since a directory taken for an
+ * unmarked one is bound to whatever stores it is started with.
  *
  * @param layout - The data directory's layout.
  * @returns The mark, or `null` when the directory has none.
@@ -101,7 +148,8 @@ export function readInstanceMark(layout: DataLayout): InstanceMark | null {
   let text: string
   try {
     text = readFileSync(layout.mark, 'utf8')
-  } catch {
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     return null
   }
   const value = (() => {
