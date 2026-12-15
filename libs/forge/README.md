@@ -37,7 +37,7 @@
 
 <p align="center">
   <a href="https://www.hyperfrontend.dev/docs/libraries/forge/">
-    <img width="640" height="360" src="https://www.hyperfrontend.dev/media/forge-anvil/hero.gif" alt="An anvil drawn in the package's mark stands on a floor over the repositoryAt chip, a hammer raised beside it; three hollow pieces cut in unlike shapes, a jagged shard over github.com, a stepped block over gitlab.com and a round pebble over codeberg.org, are each thrown in from the left and up onto the anvil, where the hammer swings down, sparks fly and the host's name goes out; what lies on the anvil each time is the same solid bar, glowing white, then amber and violet as it cools to blue, and the three identical bars come to rest in an even row over the RepositoryAddress chip">
+    <img width="640" height="360" src="https://www.hyperfrontend.dev/media/forge-mirror/hero.gif" alt="A laptop, a tall panel over the forge serve chip and a smaller panel over github.com stand on one floor, joined by two wires; a commit leaves the laptop, lands at the top of the branching history in the tall panel, and a copy of it goes on to the small one; then github.com goes dark, its panel an empty dashed outline and the wire to it cut, while two more commits are pushed and land in the tall panel as before and their copies wait at the break; github.com comes back, the copies cross, and both panels hold the same history">
   </a>
 </p>
 
@@ -49,47 +49,43 @@ Host your own Git repositories, control who has access, and mirror them to GitHu
 
 ## What is @hyperfrontend/forge?
 
-[`@hyperfrontend/forge`](https://www.hyperfrontend.dev/docs/libraries/forge/) is becoming a Git host of your own: one that holds your repositories, decides who may read and push them, and keeps a mirror on GitHub or any other host. It starts with what such a host and every tool around it have to agree on, so a tool works with whichever host a repository lives on, be it GitHub, GitLab, Bitbucket, Azure DevOps, Codeberg or a server you run yourself, without its code naming any of them.
+[`@hyperfrontend/forge`](https://www.hyperfrontend.dev/docs/libraries/forge/) is a Git host you run yourself. Start it with one command and it serves your repositories to ordinary `git`, decides who may read and push each one, shows them as web pages, keeps a mirror on GitHub or elsewhere, and backs itself up. It is one Node.js process and one disk: no database server and no container platform.
 
-Today it does one job in full: links. Give it a Git remote and it tells you which repository that is, then writes the correct link to a commit, a comparison of two versions, a file at a line, an issue or a pull request, in the form that host uses.
+It is also the library to reach for when a tool has to work with other people's hosts. Give it a Git remote and it writes the correct link to a commit, a file or a pull request on whichever host that is, and it opens and finds pull requests on GitHub, GitLab and Forgejo through one interface.
 
-For everything else a host does (pull requests, pipeline runs, releases) it defines one TypeScript interface per job, so the same code can run against any host that has an implementation of it. Two of them have an implementation here: pull requests, on GitHub, GitLab and Forgejo, and the state of pipeline runs, through the client of a run-state service. It does not replace `git`, a host's own SDK or a CI system.
+The host keeps and shares code. Issues, pull requests of its own, CI and SSH access are not part of it, so a team that reviews on GitHub keeps reviewing there, on the mirror.
 
 ### Key Features
 
-- **Correct links on any host** - From a Git remote to the link for a commit, a comparison, a file at a line, an issue or a pull request, written the way that host writes it
-- **Five kinds of host, and your own** - GitHub, GitLab, Bitbucket, Azure DevOps and Forgejo servers such as Codeberg are known by hostname, a self-hosted server by its name or by declaring it, and any other host by the formats you pass
-- **Every spelling of a remote** - HTTPS, SSH and the shorthand a package manifest uses, with nested groups and ports read for what they mean
-- **One interface per job a host does** - Pull requests, the machine that runs a pipeline, the state of a pipeline run and releases, each a small TypeScript contract that a host-specific implementation fulfils
-- **No pretend support** - A job a host cannot do is null with a one-sentence reason, so nothing calls a stand-in that quietly does nothing
-- **One error for every host** - A failed call rejects as refused, unavailable or told to wait, recognised across copies of the package without a class
-- **Run state as data** - The model of a pipeline run, its plan, legs and tasks, with the check, the bounds and the paths a writer, a reader and a service share
-- **Runs anywhere JavaScript does** - No Node.js built-in outside the [`/forge`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/) and [`/service`](https://www.hyperfrontend.dev/docs/libraries/forge/service/) entries, no network outside the run-state client and the pull request entries, and browser bundles of the main entry
+- **Your repositories, on your server** - Clone, fetch and push over HTTP with any Git client, with a web page for every file, commit and comparison
+- **Access you decide** - Public and private repositories, collaborators who read or write, sign-in through a provider you choose such as Google, and tokens with a scope and an end date
+- **Mirrors both ways** - Follow a repository hosted elsewhere, or send yours on to GitHub after every push, tried again while GitHub is down
+- **Backups that restore** - Every repository and the database on a schedule, to a directory or any S3-compatible store, each object checked by its digest before a restore uses it
+- **A signed webhook for each push** - So your CI or your deployment can follow your own host, with a function that verifies the signature
+- **Correct links on any host** - From a Git remote to the address of a commit, a comparison, a file at a line or a pull request on GitHub, GitLab or Forgejo, hosted or your own, and fewer of them on Bitbucket and Azure DevOps
+- **Pull requests through one interface** - The same code opens, finds and annotates them on GitHub, GitLab and Forgejo
+- **No pretend support** - A thing a host cannot do is null with a one-sentence reason, so nothing quietly does nothing
 
 ### Architecture Highlights
 
-- **No type is "the host"**: each capability is a contract of its own, and a composition root may take addresses from one host and change requests from another.
-- **An address a host has no page for is a null answer**: a scheme writes the addresses somebody has confirmed and answers null for the rest, so a caller never links to a page that may not exist.
-- **Not there is null, failed is an error**: every asynchronous member resolves null for a thing that does not exist and rejects for everything else.
-- **No entry re-exports another**: a consumer that imports the address model loads nothing of the run model.
+- **A restore is whole or it does not start**: an interrupted one leaves a mark that the service and every command refuse.
+- **Mirrors and webhooks go where you allow**: each reaches an origin named in the settings, and no redirect is followed.
+- **Secrets stay out of the settings**: the file names the variable that holds each one, and a token is stored only as its hash.
+- **You load what you import**: the link and pull request entries use no Node.js built-in and bring none of the service with them.
 
-The [architecture guide](https://www.hyperfrontend.dev/docs/libraries/forge/architecture/) covers the tiers and what each may import, how a hostname is resolved, and why the contracts are cut per capability.
+The [service manual](https://www.hyperfrontend.dev/docs/libraries/forge/service/) covers running an instance, and the [architecture guide](https://www.hyperfrontend.dev/docs/libraries/forge/architecture/) how the host contracts are cut.
 
 ## Why Use @hyperfrontend/forge?
 
-Most tools are written for one Git host: a link template here, an API call there. Supporting a second host, or moving to another, then means finding and changing every one of those places. A host's SDK does not help, because it speaks to that host alone. This package gives a tool one model for all of them, so the host becomes a value the tool is handed and not something its code spells out. What it calls a host for is small in turn: it opens and finds a pull request and keeps a note on one, and it will not review, merge or publish a release for you.
+Your code's only complete copy is often on a host somebody else runs, where an outage, a locked account or a change of terms stops your work. Self-hosting usually means a full platform such as GitLab or Forgejo, with its own database, upgrades and permissions to look after. Forge does the part that protects you, holding and serving the repositories, and leaves out what a platform adds. If you want issues and code review on your own server, use one of those instead.
 
-### A changelog or a manifest that links correctly on any host
+### Leave a host without rewriting your tools
 
-A compare link is three dots on one host, two dots in reverse order on another, and a query on a third. A file link needs the kind of revision on one host and not on the others. The address model takes a revision with its kind and writes what the host expects.
+A changelog generator, a release script or a bot usually spells out one host: a link template here, an API call there. Here the host is a value your tool is handed, so moving a repository changes the remote and not the code.
 
-### A missing capability you can see
+### Start beside what you have
 
-When a host cannot do something, the factory's answer says so in a sentence the tool prints once. The alternative, a stand-in that resolves as if it had worked, hides the gap until someone wonders why nothing happened.
-
-### One definition of a run's state
-
-A pipeline that writes its state, a page that reads it and a service that stores it check a document with the same function against the same bounds, and write a resource's path with the same function. The client reads and writes that state on the global `fetch`, and sends a write again by the service's rule for each answer.
+Nothing has to move on the first day. Let Forge follow a repository on GitHub, and you have a second copy that is served, backed up and current. Make it the one you push to when you are ready.
 
 ## Installation
 
@@ -97,11 +93,58 @@ A pipeline that writes its state, a page that reads it and a service that stores
 npm install @hyperfrontend/forge
 ```
 
-Requires Node.js 22.24 or later. The published package installs no other package.
+Running the service needs Node.js 24 and Git 2.32 or later. The link and pull request entries need Node.js 22.24 or later. The package installs no other package.
 
 ## Quick Start
 
-Read the repository a remote names, then write addresses for it. The same code serves every known host:
+### Host a repository
+
+Describe the instance in a file. A sign-in provider is required, and the first owner listed is who the next command gives a token to:
+
+```json
+{
+  "schema": 1,
+  "site": { "name": "Acme Git" },
+  "owners": [{ "issuer": "https://accounts.google.com", "subject": "your-google-subject" }],
+  "namespaces": ["acme"],
+  "signIn": [
+    {
+      "name": "google",
+      "label": "Google",
+      "issuer": "https://accounts.google.com",
+      "clientId": "your-client-id",
+      "scopes": ["openid", "email"]
+    }
+  ],
+  "outbound": [],
+  "credentials": [],
+  "hookSecrets": []
+}
+```
+
+Save it as `forge.json` and start it. The stand-ins above are enough to try it on your own machine, where nobody signs in:
+
+```bash
+mkdir -p data
+export HOST=127.0.0.1 PORT=8080 FORGE_ORIGIN=http://127.0.0.1:8080 FORGE_DATA_DIR="$PWD/data"
+export FORGE_SESSION_KEYS="k1:$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')"
+npx --no-install forge serve --settings forge.json
+```
+
+In a second terminal with the same variables, make a token, then a repository, and push to it:
+
+```bash
+TOKEN=$(npx --no-install forge token --settings forge.json \
+  --scopes git:write,admin --days 1 --name first)
+curl -X PUT "$FORGE_ORIGIN/-/api/v0/repositories/acme/app" \
+  -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{ "visibility": "public", "defaultBranch": "main" }'
+git push "http://me:$TOKEN@127.0.0.1:8080/acme/app.git" main
+```
+
+Open `http://127.0.0.1:8080/acme/app` to read it. [Host your Git repositories on your own server](https://www.hyperfrontend.dev/docs/guides/host-your-git-repositories-on-your-own-server/) goes from here to a server with a name, HTTPS and people who sign in.
+
+### Link to any host
 
 ```typescript
 import { addressesOf, repositoryAt } from '@hyperfrontend/forge/hosts'
@@ -114,72 +157,34 @@ if (repository !== null) {
   addresses.commit('4f2a9c1')
   // => 'https://github.com/acme/app/commit/4f2a9c1'
 
-  addresses.compare({ kind: 'tag', name: 'v1.1.0' }, { kind: 'tag', name: 'v1.2.0' })
-  // => 'https://github.com/acme/app/compare/v1.1.0...v1.2.0'
-
-  addresses.file({
-    revision: { kind: 'branch', name: 'main' },
-    path: 'src/index.ts',
-    lines: { from: 12, to: null },
-  })
-  // => 'https://github.com/acme/app/blob/main/src/index.ts#L12'
-
   addresses.changeRequest('42')
   // => 'https://github.com/acme/app/pull/42'
 }
 ```
 
-With `git@gitlab.com:acme/app.git` the same calls answer GitLab's addresses, the last one `https://gitlab.com/acme/app/-/merge_requests/42`. A member answers `null` where the host has no such page.
-
-A capability that needs a host's API is taken from a factory, which answers the capability or the reason it is missing:
-
-```typescript
-import type { Capability, Releases } from '@hyperfrontend/forge'
-import { absent, isForgeError } from '@hyperfrontend/forge'
-
-// A factory for a host that has no release pages. One for a host that has them answers present(...).
-const releases: Capability<Releases> = absent('This host has no release pages.')
-
-if (releases.value === null) {
-  console.log(releases.reason)
-} else {
-  try {
-    await releases.value.create({
-      tag: 'v1.2.0',
-      title: 'v1.2.0',
-      notes: 'Fixes.',
-      prerelease: false,
-    })
-  } catch (error) {
-    if (isForgeError(error) && error.kind === 'limited') console.log(`Told to wait ${error.retryAfterMs} ms.`)
-    else throw error
-  }
-}
-```
+With `git@gitlab.com:acme/app.git` the same calls answer GitLab's addresses, the last one `https://gitlab.com/acme/app/-/merge_requests/42`. A host without such a page answers `null`.
 
 ## API Overview
 
-| Entry                                                                                                 | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`@hyperfrontend/forge`](https://www.hyperfrontend.dev/docs/libraries/forge/)                         | [`present`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-present) and [`absent`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-absent), [`forgeError`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-forgeError) and [`isForgeError`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-isForgeError), and the contract types [`ChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ChangeRequests), [`CiHost`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiHost) and [`Releases`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases)                                                                                                     |
-| [`@hyperfrontend/forge/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/)         | The address model, [`parseRemote`](https://www.hyperfrontend.dev/docs/libraries/forge/address/#api-parseRemote), [`originOf`](https://www.hyperfrontend.dev/docs/libraries/forge/address/#api-originOf), [`baseOf`](https://www.hyperfrontend.dev/docs/libraries/forge/address/#api-baseOf) and [`customAddresses`](https://www.hyperfrontend.dev/docs/libraries/forge/address/#api-customAddresses). It names no host                                                                                                                                                                                                                                                                                                           |
-| [`@hyperfrontend/forge/hosts`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/)             | The known hosts: [`hostOf`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/#api-hostOf), [`repositoryAt`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/#api-repositoryAt), [`repositoryOfPage`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/#api-repositoryOfPage), [`addressesOf`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/#api-addressesOf) and [`fromPackageShorthand`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/#api-fromPackageShorthand)                                                                                                                                                                                                               |
-| [`@hyperfrontend/forge/github`](https://www.hyperfrontend.dev/docs/libraries/forge/github/)           | [`githubChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/github/#api-githubChangeRequests): the pull requests of a repository on GitHub as [`ChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ChangeRequests) over the REST API, on the global `fetch`, and [`githubEnvironment`](https://www.hyperfrontend.dev/docs/libraries/forge/github/#api-githubEnvironment), which reads the token from environment variables                                                                                                                                                                                                                                                                 |
-| [`@hyperfrontend/forge/gitlab`](https://www.hyperfrontend.dev/docs/libraries/forge/gitlab/)           | [`gitlabChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/gitlab/#api-gitlabChangeRequests): the merge requests of a project on GitLab as [`ChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ChangeRequests) over the REST API, on the global `fetch`, and [`gitlabEnvironment`](https://www.hyperfrontend.dev/docs/libraries/forge/gitlab/#api-gitlabEnvironment), which reads the token from environment variables                                                                                                                                                                                                                                                                   |
-| [`@hyperfrontend/forge/forgejo`](https://www.hyperfrontend.dev/docs/libraries/forge/forgejo/)         | [`forgejoChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/forgejo/#api-forgejoChangeRequests): the pull requests of a repository on Forgejo, Codeberg among its instances as [`ChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ChangeRequests) over the REST API, on the global `fetch`, and [`forgejoEnvironment`](https://www.hyperfrontend.dev/docs/libraries/forge/forgejo/#api-forgejoEnvironment), which reads the token from environment variables                                                                                                                                                                                                                            |
-| [`@hyperfrontend/forge/runs`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/)               | The run model, [`RunStatus`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-RunStatus), [`RunRecords`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-RunRecords) and [`RunSink`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-RunSink), with [`checkWire`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-checkWire), [`canonicalJson`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-canonicalJson), [`runStatePaths`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-runStatePaths) and [`badgeAddress`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-badgeAddress)                                                    |
-| [`@hyperfrontend/forge/runs/client`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/client/) | [`runStateClient`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/client/#api-runStateClient): [`RunStatus`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-RunStatus) and [`RunRecords`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-RunRecords) over a run-state service's HTTP interface, on the global `fetch`                                                                                                                                                                                                                                                                                                                                                                       |
-| [`@hyperfrontend/forge/forge`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/)             | What a webhook receiver of a Forge instance needs: [`checkPushEvent`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-checkPushEvent) and [`verifyPushSignature`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-verifyPushSignature) for the push event, and the capabilities Forge lacks, each absent with its reason. Node.js only                                                                                                                                                                                                                                                                                                                                                               |
-| [`@hyperfrontend/forge/service`](https://www.hyperfrontend.dev/docs/libraries/forge/service/)         | Forge as a service that hosts Git repositories: [`runForge`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-runForge) and [`defineForge`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-defineForge), the backup stores [`directoryBackupStore`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-directoryBackupStore) and [`s3BackupStore`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-s3BackupStore), and the commands [`restoreForge`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-restoreForge) and [`issueOwnerToken`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-issueOwnerToken). Node.js only, with Git |
+| Entry                                                                                                                                                                                                                       | Use it to                                                                                         |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| [`/service`](https://www.hyperfrontend.dev/docs/libraries/forge/service/)                                                                                                                                                   | Run a Git host, from its command or from code, with backups, restore and owner tokens             |
+| [`/forge`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/)                                                                                                                                                       | Receive its webhooks: check a push event and verify its signature                                 |
+| [`/hosts`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/)                                                                                                                                                       | Turn a remote or a page's address into a repository, and write links for it                       |
+| [`/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/)                                                                                                                                                   | Describe a host of your own, for links in its formats                                             |
+| [`/github`](https://www.hyperfrontend.dev/docs/libraries/forge/github/), [`/gitlab`](https://www.hyperfrontend.dev/docs/libraries/forge/gitlab/), [`/forgejo`](https://www.hyperfrontend.dev/docs/libraries/forge/forgejo/) | Open, find and annotate pull requests on that host                                                |
+| [`/runs`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/), [`/runs/client`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/client/)                                                                      | Describe the state of a pipeline run, and read or write it at a run-state service                 |
+| [root](https://www.hyperfrontend.dev/docs/libraries/forge/)                                                                                                                                                                 | The interfaces a host's implementation fulfils, and the one error every host's failure arrives as |
 
-Each entry's page lists every export. The package's command, [`forge serve --settings forge.json`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#the-command), runs the service entry without code. Which addresses each host writes is a table on the page of the hosts entry.
+Each page lists every export with its types and examples.
 
 ## Limitations
 
-- **Most jobs of a host are contracts only.** Change requests have an implementation for GitHub, GitLab and Forgejo. The CI host, a host's display of run state and releases have none here: something else must implement them against a host's API.
-- **Not every host has every address.** Bitbucket and Azure DevOps write few, Forgejo writes none for the default branch, and Forge has no issues or change requests. Each gap is a `null` answer.
-- **A self-managed host is found by its name or by being declared.** A hostname that carries no host's word resolves to nothing until the caller declares it.
-- **An address read back takes the revision for one segment.** A file on a branch whose name holds a slash reads back with a wrong path, and only the addresses of GitHub, GitLab and Forge are read back at all.
+- **The host runs on Linux.** Windows and macOS are tested for development, and one instance means one process on one disk: there are no replicas.
+- **HTTPS comes from a proxy.** Forge speaks plain HTTP, so a public instance stands behind Caddy, nginx or your platform's edge.
+- **A backup is not encrypted.** Whoever reads the store reads every private repository, so guard it as you guard the disk.
+- **Pull requests work on three hosts.** Bitbucket, Azure DevOps and Forge itself have none here. The interfaces for CI hosts and releases ship without an implementation.
+- **A self-managed host is known by its name or by declaring it.** A hostname that says nothing of its kind resolves to `null` until you say which it is.
 
 ## Compatibility
 
