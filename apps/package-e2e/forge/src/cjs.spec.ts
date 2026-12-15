@@ -92,6 +92,41 @@ describe('@hyperfrontend/forge CJS', () => {
     })
   })
 
+  it("answers each host's change requests for the repository its variables are for", () => {
+    const answers = consumer.run(
+      () => {
+        const { forgejoChangeRequests, forgejoEnvironment } = require('@hyperfrontend/forge/forgejo')
+        const { githubChangeRequests, githubEnvironment } = require('@hyperfrontend/forge/github')
+        const { gitlabChangeRequests, gitlabEnvironment } = require('@hyperfrontend/forge/gitlab')
+        const { repositoryAt } = require('@hyperfrontend/forge/hosts')
+        const variables = {
+          GITHUB_TOKEN: 'a-token',
+          GITLAB_TOKEN: 'a-token',
+          FORGEJO_TOKEN: 'a-token',
+          FORGEJO_SERVER_URL: 'https://codeberg.org',
+        }
+        const reasons = (github, gitlab, forgejo) => ({
+          github: githubChangeRequests(githubEnvironment(repositoryAt(github), variables)).reason,
+          gitlab: gitlabChangeRequests(gitlabEnvironment(repositoryAt(gitlab), variables)).reason,
+          forgejo: forgejoChangeRequests(forgejoEnvironment(repositoryAt(forgejo), variables)).reason,
+        })
+        return {
+          own: reasons('git@github.com:acme/app.git', 'git@gitlab.com:acme/app.git', 'https://codeberg.org/acme/app.git'),
+          other: reasons('git@github.example.com:a/b.git', 'git@gitlab.example.com:a/b.git', 'git@forgejo.example.com:a/b.git'),
+        }
+      },
+      { kind: 'require' }
+    )
+    expect(answers).toEqual({
+      own: { github: null, gitlab: null, forgejo: null },
+      other: {
+        github: expect.stringContaining('There is no token for https://github.example.com'),
+        gitlab: expect.stringContaining('There is no token for https://gitlab.example.com'),
+        forgejo: expect.stringContaining('There is no token for https://forgejo.example.com'),
+      },
+    })
+  })
+
   it('checks a run-state document and writes its path from the runs entry', () => {
     const checked = consumer.run(
       () => {
