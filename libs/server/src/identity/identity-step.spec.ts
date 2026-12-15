@@ -176,6 +176,14 @@ describe('an identity step, an Authorization header nobody claimed', () => {
     expect(told(driven)).toEqual([200, [['auth', 'key']], []])
   })
 
+  it.each([['Digest abc'], ['Negotiate abc']])(
+    'treats %s as absent when ignoreSchemes lists its scheme among others',
+    async (authorization) => {
+      const options = { challenge: null, ignoreSchemes: ['digest', 'negotiate'] }
+      expect(told(await required([scripted('key')], { authorization }, options))).toEqual([200, [['auth', 'key']], []])
+    }
+  )
+
   it('refuses a scheme that is not listed although another is', async () => {
     const options = { challenge: null, ignoreSchemes: ['digest'] }
     expect(told(await required([scripted('key')], { authorization: 'Negotiate abc' }, options))).toEqual([

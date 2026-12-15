@@ -276,6 +276,15 @@ describe('forwardedPrincipal, a gateway and the service behind it', () => {
     expect(await outcomeOf(authenticator, passedOn({ 'forwarded-principal': value }, 'GET', '/reports/a%20b?q=%2F'))).toBe('identified')
   })
 
+  it('identifies the caller of a value signed for the service it was named as', async () => {
+    const clock = handClock()
+    const forBilling = createPrincipalForwarder({ keys: RING, audience: 'billing' }, { clock })
+    const billing = forwardedPrincipal({ keys: RING, audience: 'billing' }, { clock })
+    expect(await outcomeOf(billing, passedOn({ 'forwarded-principal': await forBilling.sign(FORWARDED_CALLER, TARGET) }))).toBe(
+      'identified'
+    )
+  })
+
   it('refuses a value the gateway signed for another service', async () => {
     const { authenticator, clock } = bench()
     const forBilling = createPrincipalForwarder({ keys: RING, audience: 'billing' }, { clock })
@@ -330,6 +339,14 @@ describe('forwardedPrincipal, a gateway and the service behind it', () => {
     const value = await forwarder.sign(FORWARDED_CALLER, TARGET)
     clock.shift(30001)
     expect(await outcomeOf(authenticator, passedOn({ 'forwarded-principal': value }))).toEqual([401, 'forwarded-expired'])
+  })
+
+  it('accepts a lifetime of five minutes when it was told no longest one', async () => {
+    const { authenticator, clock } = bench()
+    const longLived = createPrincipalForwarder({ keys: RING, audience: 'reports', lifetimeMs: 300000 }, { clock })
+    expect(await outcomeOf(authenticator, passedOn({ 'forwarded-principal': await longLived.sign(FORWARDED_CALLER, TARGET) }))).toBe(
+      'identified'
+    )
   })
 
   it('refuses a lifetime longer than the longest it accepts', async () => {

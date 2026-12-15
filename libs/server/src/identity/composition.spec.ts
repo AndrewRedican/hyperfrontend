@@ -168,7 +168,7 @@ const sawCaller = (principal: Principal): ReturnType<typeof jsonResponse> =>
   jsonResponse(200, { who: identityKey(principal), by: credentialKey(principal), via: actor(principal).credential.via })
 
 describe('the barrel', () => {
-  it('exports the twenty functions and the one constant of the entry, and nothing else at run time', async () => {
+  it('exports the twenty-two functions and the one constant of the entry, and nothing else at run time', async () => {
     expect(Object.keys(await import('./index')).sort()).toEqual([
       'FORWARDED_PRINCIPAL_HEADER',
       'actor',
@@ -176,6 +176,7 @@ describe('the barrel', () => {
       'asIssuer',
       'asKeyRing',
       'bearerToken',
+      'claimText',
       'createIdentityProvider',
       'createPrincipalForwarder',
       'createSessions',
@@ -184,6 +185,7 @@ describe('the barrel', () => {
       'forwardedPrincipal',
       'identityKey',
       'optionalIdentity',
+      'pinnedClaimMapper',
       'registryToken',
       'requireIdentity',
       'requireRole',
