@@ -13,6 +13,7 @@
     ".": "./src/index.js",
     "./environment": "./src/environment/index.js",
     "./identity": "./src/identity/index.js",
+    "./lines": "./src/lines/index.js",
     "./manifest": "./src/manifest/index.js",
     "./policy": "./src/policy/index.js",
     "./shield": "./src/shield/index.js",
