@@ -8,10 +8,16 @@
     "@hyperfrontend/immutable-api-utils": "1.0.7",
     "@hyperfrontend/server": "0.7.0"
   },
+  "bin": {
+    "forge": "./bin/forge.mjs"
+  },
   "exports": {
     ".": "./src/index.js",
     "./address": "./src/address/index.js",
     "./forge": "./src/forge/index.js",
+    "./forgejo": "./src/forgejo/index.js",
+    "./github": "./src/github/index.js",
+    "./gitlab": "./src/gitlab/index.js",
     "./hosts": "./src/hosts/index.js",
     "./runs": "./src/runs/index.js",
     "./runs/client": "./src/runs/client/index.js",
