@@ -55,6 +55,17 @@ const FORGE_MAIN = [
   ``,
 ].join('\n')
 
+// note: A second main of the consumer's: it issues an owner's token for the data directory it is given, on the same settings, and prints it.
+const TOKEN_MAIN = [
+  `import { readFileSync } from 'node:fs'`,
+  `import { issueOwnerToken } from '@hyperfrontend/forge/service'`,
+  ``,
+  `const settings = JSON.parse(readFileSync(new URL('./settings.json', import.meta.url), 'utf8'))`,
+  `const scopes = ['git:read', 'git:write', 'admin']`,
+  `process.stdout.write(await issueOwnerToken({ dataDir: process.argv[2], settings, scopes, days: 1, name: 'consumer e2e' }))`,
+  ``,
+].join('\n')
+
 // note: The one paragraph of the README the suite pushes, which the consumer's parser must give back as a `p`.
 const README_TEXT = 'Orchard keeps the code of its presses here.'
 
@@ -195,13 +206,10 @@ describe('@hyperfrontend/forge service', () => {
     let token: string
 
     before(() => {
-      token = consumer.run(
-        async ({ dataDir, settings }) => {
-          const { issueOwnerToken } = await import('@hyperfrontend/forge/service')
-          return issueOwnerToken({ dataDir, settings, scopes: ['git:read', 'git:write', 'admin'], days: 1, name: 'consumer e2e' })
-        },
-        { args: { dataDir: at('data'), settings: settings() } }
-      )
+      // why: what `consumer.run` returns passes through a file, and an owner's credential is never written to one
+      const issued = consumer.node([consumer.write('token.mjs', TOKEN_MAIN), at('data')])
+      if (issued.status !== 0) throw new Error(`the token was not issued.\n${issued.stderr}`)
+      token = issued.stdout
       owner = { token }
       api = ownerApi(forge.origin, token)
     })
