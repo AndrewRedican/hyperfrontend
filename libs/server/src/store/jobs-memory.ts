@@ -1,5 +1,5 @@
 import type { ResolvedRetryPolicy } from '../service/retry'
-import type { JsonValue } from '../service/run'
+import type { JsonValue } from '../service/run-contract'
 import type { EnqueueOptions, JobQueue, JobQueueDeps, JobQueueMemoryOptions, LeasedJob, LeaseOptions } from './contract'
 import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'

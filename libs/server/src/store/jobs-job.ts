@@ -1,5 +1,5 @@
 import type { ResolvedRetryPolicy } from '../service/retry'
-import type { JsonValue } from '../service/run'
+import type { JsonValue } from '../service/run-contract'
 import type { EnqueueOptions, JobQueueOptions, LeasedJob, LeaseOptions } from './contract'
 import type { ArgumentProblem } from './rules'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'

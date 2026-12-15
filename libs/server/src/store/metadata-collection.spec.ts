@@ -1,4 +1,4 @@
-import type { JsonValue } from '../service/run'
+import type { JsonValue } from '../service/run-contract'
 import type { MetadataStore } from './contract'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { handClock } from '../service/__test-utils__/hand-clock'

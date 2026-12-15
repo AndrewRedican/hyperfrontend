@@ -1,4 +1,4 @@
-import type { JsonValue } from '../../service/run'
+import type { JsonValue } from '../../service/run-contract'
 import type { MetadataDocument, MetadataPage, MetadataStore } from '../contract'
 import type { ConformanceApi, MetadataHarness, Opened } from './conformance-api'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'

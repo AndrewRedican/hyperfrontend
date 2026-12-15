@@ -1,4 +1,4 @@
-import type { JsonValue } from '../../service/run'
+import type { JsonValue } from '../../service/run-contract'
 import type { EnqueueOptions, JobQueue, LeasedJob, LeaseOptions } from '../contract'
 import type { ConformanceApi, JobsHarness, Opened } from './conformance-api'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'

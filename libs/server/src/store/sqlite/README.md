@@ -2,6 +2,8 @@
 
 Four of the store interfaces kept in one SQLite file, so that state survives a restart: the key-value store, the audit log, the JSON document store and the job queue, with a backup and one close. Blobs stay in the directory store of the [`/store`](https://www.hyperfrontend.dev/docs/libraries/server/store/) entry. It is for one machine: every call blocks the event loop while it runs.
 
+The store of lines has a file and an opener of its own, [below](#lines).
+
 This entry needs Node.js 24 or later, where the engine `node:sqlite` ships with the runtime. On an earlier version the entry still loads, and opening the stores throws one readable sentence. The store entry and the root entry never import it, so they run on every Node.js the package supports.
 
 ```ts
@@ -56,6 +58,25 @@ A release reads the file of the release after it, so a deploy can be rolled back
 ## Durability
 
 Under the default, `synchronous: 'normal'`, the last transactions can be lost to a power loss, never to a crash of the process. **A store that holds single-use entries or revocations runs with `synchronous: 'full'`**, which flushes at every commit: otherwise a take, a revocation marker or a single-use mark committed just before a power loss can come back. The price is one flush of the volume at every write.
+
+## Lines
+
+[`openSqliteLineStore`](https://www.hyperfrontend.dev/docs/libraries/server/store/sqlite/#api-openSqliteLineStore) keeps the lines of many writers in a second file, away from the four stores: lines come by the tens of thousands and are forgotten, so they share neither a write lock nor a backup with records that are kept. Neither opener accepts the other's file.
+
+```ts
+import { openSqliteLineStore } from '@hyperfrontend/server/store/sqlite'
+
+const lines = openSqliteLineStore({ path: '/var/lib/logs/lines.db' })
+await lines.append('gateway', [{ at: Date.now(), line: 'started port=8080' }])
+await lines.trim({
+  olderThan: Date.now() - 604_800_000,
+  most: 400_000,
+  share: 80_000,
+})
+await lines.close()
+```
+
+Everything above holds for it, but it runs no schedule: the service calls the trim. A trim deletes 500 lines at a time and lets requests through between two batches. The file does not shrink, its freed pages are used again. A query by time or by writer reads an index; one that looks for text reads every line of its window until it has found as many as it may answer, so give it a window.
 
 ## Backup
 

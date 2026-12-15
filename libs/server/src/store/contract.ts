@@ -1,6 +1,6 @@
 import type { Readable, Writable } from 'node:stream'
 import type { RetryPolicy } from '../service/retry'
-import type { JsonValue } from '../service/run'
+import type { JsonValue } from '../service/run-contract'
 
 /** The injectable boundary of a built-in that reads a clock. */
 export interface StoreDeps {

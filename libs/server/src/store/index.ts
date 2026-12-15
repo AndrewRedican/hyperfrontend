@@ -1,5 +1,5 @@
 /**
- * Storage a service keeps its state in: key-value entries, an audit log, blobs, documents and jobs, each an interface with a built-in in memory and, for the audit log and blobs, one on plain files.
+ * Storage a service keeps its state in: key-value entries, an audit log, blobs, documents, jobs and lines of text, each an interface with a built-in in memory, and two with one on plain files.
  *
  * @module @hyperfrontend/server/store
  */
@@ -52,6 +52,7 @@ export type {
   TextStore,
 } from './contract'
 export type { LeaseDeps } from './lease'
+export type { LineQuery, LineSource, LineStore, LineToStore, LineTrim, StoredLine } from './line-store'
 export type { RateLimitDeps, RateLimitOptions, RateLimitSubject } from './rate-limit'
 export type { StoreError, StoreErrorCode } from './store-error'
 export { fileAuditLog } from './audit-file'
@@ -61,6 +62,7 @@ export { memoryBlobStore } from './blob-memory'
 export { memoryJobQueue } from './jobs-memory'
 export { memoryKeyValueStore } from './kv-memory'
 export { storeLease } from './lease'
+export { memoryLineStore } from './line-memory'
 export { typedCollection } from './metadata-collection'
 export { memoryMetadataStore } from './metadata-memory'
 export { rateLimit } from './rate-limit'

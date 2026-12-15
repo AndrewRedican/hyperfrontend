@@ -191,6 +191,7 @@ export function nextOfCounter(database: Database, tenant: string, name: 'audit' 
  * @param handle - The handle, in write-ahead logging.
  * @param path - The database file, for the sentence of a refusal.
  * @param migrations - The scripts of this release, in order; its schema number is their count.
+ * @param applicationId - The id of the opener's files; that of the four stores when left out.
  * @throws {SqliteOpenError} `ERR_STORE_SQLITE_FOREIGN_FILE` for a database another application created, `ERR_STORE_SQLITE_SCHEMA_NEWER` for a file a newer release changed in a way this one cannot read.
  *
  * @example Migrating a file as the open does
@@ -198,9 +199,9 @@ export function nextOfCounter(database: Database, tenant: string, name: 'audit' 
  * const handle = openFile(engine, settings, Date.now, (opened) => migrate(opened, settings.path, MIGRATIONS))
  * ```
  */
-export function migrate(handle: SqliteDatabase, path: string, migrations: readonly string[]): void {
+export function migrate(handle: SqliteDatabase, path: string, migrations: readonly string[], applicationId?: number): void {
   handle.exec('BEGIN IMMEDIATE')
-  if (isForeignFile(handle)) {
+  if (isForeignFile(handle, applicationId)) {
     throw foreignFile(path)
   }
   const { user_version: version } = handle.prepare('PRAGMA user_version').get() as Record<string, number>
@@ -245,7 +246,7 @@ export function openDatabase(
   clock: () => number,
   migrations: readonly string[] = MIGRATIONS
 ): Database {
-  const handle = openFile(engine, settings, clock, (opened) => migrate(opened, settings.path, migrations))
+  const handle = openFile(engine, settings, clock, (opened) => migrate(opened, settings.path, migrations, settings.applicationId))
   const statements = createMap<string, SqliteStatement>()
   let ended = false
 
