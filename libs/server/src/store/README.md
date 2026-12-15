@@ -2,7 +2,7 @@
 
 Storage a service keeps its state in, as six small interfaces: key-value entries, an audit log, blobs, JSON documents, a job queue and lines of text. Each is implemented in memory, the audit log and blobs also on plain files, and all but blobs in SQLite through [`/store/sqlite`](https://www.hyperfrontend.dev/docs/libraries/server/store/sqlite/). A service is written against an interface, so the same code runs on memory in a spec and on a file in production, or on an implementation of its own.
 
-This entry runs on Node.js only. Every operation returns a promise and, but for the line store's, takes a tenant first, the name that keeps one customer's data apart from another's. A service with no customers passes one constant, and so does state that is the service's own, such as what the helpers below keep.
+This entry runs on Node.js only. Every operation returns a promise. Except in the line store, and where a worker leases jobs and hands them back, it takes a tenant first, the name that keeps one customer's data apart from another's. A service with no customers passes one constant, and so does state that is the service's own, such as what the helpers below keep.
 
 ```ts
 import { memoryKeyValueStore } from '@hyperfrontend/server/store'
@@ -111,7 +111,7 @@ Every rejection of a store is a [`StoreError`](https://www.hyperfrontend.dev/doc
 | `store-corrupt`          | 500    | What is on disk is not what the store wrote                                                  |
 | `store-failed`           | 500    | Any other failure of the file system                                                         |
 
-A cursor or a digest that came from a request is the service's to catch: uncaught, it answers 500. An argument outside its rule rejects with `store-argument-invalid` before anything is read or written, and so does an options or a query object with a member its operation does not know: a write given `{ ttl: 300_000 }` in place of `{ ttlMs: 300_000 }` is refused, where it would have written an entry that never expires. The [architecture guide](https://www.hyperfrontend.dev/docs/libraries/server/architecture/#store-failures-and-bounds) has the rule of each argument, every bound and where a store's code shows in the log.
+A cursor or a digest that came from a request is the service's to catch: uncaught, it answers 500. An argument outside its rule rejects with `store-argument-invalid` before anything is read or written, and so does, in every store but the line store, an options or a query object with a member its operation does not know: a write given `{ ttl: 300_000 }` in place of `{ ttlMs: 300_000 }` is refused, where it would have written an entry that never expires. The [architecture guide](https://www.hyperfrontend.dev/docs/libraries/server/architecture/#store-failures-and-bounds) has the rule of each argument, every bound and where a store's code shows in the log.
 
 A factory or a helper checks what it is built with before it returns, and throws one `TypeError` that names every problem on a line of its own. A member of an options object that is no option is one of those problems, so a mistyped option is never left at its default without a word.
 
