@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "type": "how-to",
+  "title": "How to host your Git repositories on your own server",
+  "problem": "The only complete copy of my code is on a host somebody else runs, and the platforms I could run myself bring a database and an upgrade routine I do not want to look after.",
+  "outcome": "A Git host at your own HTTPS address, kept running by systemd, with sign-in, an owner, a first repository people can clone and push to, and a daily backup.",
+  "priority": "P1",
+  "packages": ["@hyperfrontend/forge"],
+  "verification": {
+    "kind": "authored",
+    "verifiedAgainst": "@hyperfrontend/forge@0.5.0",
+    "verifiedOn": "2026-12-15"
+  },
+  "complexity": "intermediate",
+  "estMinutes": 30,
+  "apis": [
+    {
+      "package": "@hyperfrontend/forge",
+      "symbol": "ForgeSettings"
+    }
+  ],
+  "prerequisites": {
+    "knowledge": [
+      "A Linux server you can administer, with 2 GB of memory or more and systemd",
+      "Node.js 24 and Git 2.32 or later on it",
+      "A domain name you can point at the server, and Caddy or another HTTPS proxy",
+      "An account at an OpenID Connect provider where you can register an application, such as Google"
+    ]
+  },
+  "related": {
+    "guides": ["mirror-a-repository-with-github", "run-a-node-service-under-a-supervisor-and-a-proxy"],
+    "reference": ["/docs/libraries/forge/service"],
+    "explanation": ["/docs/libraries/forge/architecture"]
+  },
+  "keywords": [
+    "self-hosted Git",
+    "Git server",
+    "Gitea alternative",
+    "GitLab alternative",
+    "GitHub alternative",
+    "systemd",
+    "Caddy",
+    "nginx",
+    "access token",
+    "private repository",
+    "collaborators",
+    "backup",
+    "OpenID Connect"
+  ]
+}
