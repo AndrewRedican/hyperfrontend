@@ -4,6 +4,12 @@ The hosts the package knows: which provider a hostname belongs to, the repositor
 
 Six are known: GitHub, GitLab, Bitbucket, Azure DevOps, Forgejo (Codeberg is an instance) and Forge. Like the address model it is built on, the entry is pure: no connection, no clock, no Node.js built-in.
 
+<p align="center">
+  <a href="https://www.hyperfrontend.dev/docs/libraries/forge/hosts/">
+    <img width="640" height="360" src="https://www.hyperfrontend.dev/media/forge-anvil/hero.gif" alt="An anvil drawn in the package's mark stands on a floor over the repositoryAt chip, a hammer raised beside it; three hollow pieces cut in unlike shapes, a jagged shard over github.com, a stepped block over gitlab.com and a round pebble over codeberg.org, are each thrown in from the left and up onto the anvil, where the hammer swings down, sparks fly and the host's name goes out; what lies on the anvil each time is the same solid bar, glowing white, then amber and violet as it cools to blue, and the three identical bars come to rest in an even row over the RepositoryAddress chip">
+  </a>
+</p>
+
 ## Usage
 
 ### From a remote to an address
