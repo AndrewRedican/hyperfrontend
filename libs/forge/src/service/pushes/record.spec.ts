@@ -190,7 +190,7 @@ describe('refsRecorder', () => {
     })
   })
 
-  it('overflows past 10,000 refs, reports it once and a reconciliation of the same count nothing', async () => {
+  it('overflows past 10,000 refs, waking the mirror, and reports it once and a reconciliation of the same count nothing', async () => {
     const built = build()
     built.answer.lines = lines(Object.fromEntries(Array.from({ length: 10001 }, (_, index) => [`refs/heads/b${index}`, ONE])))
     await built.record(RECORD, 'push', PERSON)
@@ -200,11 +200,13 @@ describe('refsRecorder', () => {
       codes: built.codes(),
       actions: await built.actions(),
       events: await built.jobsOf('webhooks'),
+      mirror: (await built.jobsOf('mirror-push')).length,
     }).toEqual({
       document: { schema: 1, refs: null, overflow: true, count: 10001, recordedAt: 1000 },
       codes: ['too-many-refs'],
       actions: [['push', { path: 'acme/widgets', truncated: true }]],
       events: [],
+      mirror: 1,
     })
   })
 
