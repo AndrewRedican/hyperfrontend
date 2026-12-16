@@ -3,6 +3,7 @@ import type { Reader, Secret } from '../environment/readers'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { optional } from '../environment/contract'
 import { asOrigin } from '../environment/readers'
+import { isShieldKey } from './key'
 
 /** The variables a service reads to reach its central shield. */
 export type ShieldVariables = {
@@ -13,16 +14,16 @@ export type ShieldVariables = {
 }
 
 /**
- * Reads a service's key at its shield: at least 32 characters. The key is optional, with the origin, and the kernel refuses a secret with a
+ * Reads a service's key at its shield: 32 to 256 characters, as a connection takes it. The key is optional, with the origin, and the kernel refuses a secret with a
  * fallback, so this reader is declared no secret and keeps the text behind `reveal`, as a secret is.
  *
  * @returns A frozen reader that yields the key.
  */
 function asShieldKey(): Reader<Secret> {
   return freeze({
-    expected: 'a key of 32 characters or more',
+    expected: 'a key of 32 to 256 characters',
     secret: false,
-    read: (raw: string): Secret | undefined => (raw.length >= 32 ? freeze({ reveal: () => raw }) : undefined),
+    read: (raw: string): Secret | undefined => (isShieldKey(raw) ? freeze({ reveal: () => raw }) : undefined),
   })
 }
 
