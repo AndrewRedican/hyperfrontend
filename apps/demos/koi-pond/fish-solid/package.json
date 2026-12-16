@@ -30,6 +30,12 @@
     "node": "^22.24.0 || >=24.24.0"
   },
   "overrides": {
+    "@babel/core": {
+      "semver": "6.3.2"
+    },
+    "@babel/helper-compilation-targets": {
+      "semver": "6.3.2"
+    },
     "npm-run-all2": {
       "cross-spawn": "7.1.2",
       "shell-quote": "1.12.0"
