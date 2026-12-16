@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.6.0](https://github.com/AndrewRedican/hyperfrontend/compare/5d3ed5fd5d6539cd85fa2b7f26969eb7acf07f60...6f788102c9adc1b2af530dc24a6a5cc6e7258eee) - 2026-12-16
+
+### Features
+
+- open, find and annotate change requests on three hosts
+- run an instance from a settings file
+
+### Bug Fixes
+
+- wake the push mirror of a repository past the ref bound
+- hold the token command to the directory's own stores
+- refuse an unfinished restore and end the sessions it brings
+
+### Dependency Updates
+
+- **lib-server:** refuse a line query or trim with an unknown member
+- **lib-server:** refuse a shield key too long for its connection
+- **lib-server:** ship a process's lines and keep them in a store that forgets
+- **lib-server:** map workload tokens to callers by pinned claims
+
 ## [0.5.0](https://github.com/AndrewRedican/hyperfrontend/compare/6b0c5777bc4345f88e06dd3acd14c90b9ffe52d3...5367f6da5303b7d88082c5e4cb1ec8e31de61919) - 2026-12-14
 
 ### Features

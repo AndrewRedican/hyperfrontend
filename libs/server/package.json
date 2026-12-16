@@ -1,6 +1,6 @@
 {
   "name": "@hyperfrontend/server",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Build Node.js HTTP services that start, stop and fail cleanly, with sign-in, storage and scheduled jobs built in.",
   "license": "MIT",
   "type": "module",

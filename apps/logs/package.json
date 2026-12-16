@@ -6,6 +6,6 @@
   "private": true,
   "dependencies": {
     "@hyperfrontend/immutable-api-utils": "1.0.7",
-    "@hyperfrontend/server": "0.7.0"
+    "@hyperfrontend/server": "0.8.0"
   }
 }

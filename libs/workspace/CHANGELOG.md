@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.11.0](https://github.com/AndrewRedican/hyperfrontend/compare/6b0c5777bc4345f88e06dd3acd14c90b9ffe52d3...6f788102c9adc1b2af530dc24a6a5cc6e7258eee) - 2026-12-16
+
+### Features
+
+- end an e2e spec file that outlives its limit
+
+### Dependency Updates
+
+- **lib-testing:** name what passed close to its time limit
+
 ## [0.10.1](https://github.com/AndrewRedican/hyperfrontend/compare/21da40f96e9417c902e8baa3fdf200be2e9c7c35...4afc525d6c054967e46f6e5025405ffc3f3bde94) - 2026-12-13
 
 ### Dependency Updates

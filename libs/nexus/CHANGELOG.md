@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.0.1](https://github.com/AndrewRedican/hyperfrontend/compare/21da40f96e9417c902e8baa3fdf200be2e9c7c35...6f788102c9adc1b2af530dc24a6a5cc6e7258eee) - 2026-12-16
+
+### Dependency Updates
+
+- **lib-testing:** name what passed close to its time limit
+- **lib-testing:** give a wait twenty seconds by default
+
 ## [4.0.0](https://github.com/AndrewRedican/hyperfrontend/compare/1de61db98e4fb143d671656221295fc1a281fde0...8d749ae67ef0b05bc4c95fc6936207f993cf0c18) - 2026-12-12
 
 ### Breaking Changes
