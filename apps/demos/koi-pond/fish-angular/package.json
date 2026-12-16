@@ -22,21 +22,20 @@
   },
   "devDependencies": {
     "@analogjs/vite-plugin-angular": "2.8.1",
-    "@angular/build": "22.2.3",
+    "@angular/build": "22.3.1",
     "@angular/compiler-cli": "22.2.3",
     "@tsconfig/node24": "24.0.5",
     "@types/node": "24.19.2",
     "@types/three": "0.185.4",
     "npm-run-all2": "9.0.3",
     "typescript": "6.0.3",
-    "vite": "8.3.4"
+    "vite": "8.3.8"
   },
   "engines": {
     "node": "^22.24.0 || >=24.24.0"
   },
   "overrides": {
     "@angular/build": {
-      "vite": "8.3.4",
       "fast-uri": "3.1.9"
     },
     "beasties": {
