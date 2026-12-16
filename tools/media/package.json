@@ -7,7 +7,7 @@
     "@hyperfrontend/immutable-api-utils": "1.0.2",
     "@hyperfrontend/logging": "1.0.1",
     "playwright-core": "1.64.1",
-    "sharp": "0.35.5"
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@types/node": "25.9.9",
