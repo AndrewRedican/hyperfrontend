@@ -1,29 +1,8 @@
 import type { ClaimMapper, Principal } from '@hyperfrontend/server/identity'
 import type { IssuerSettings } from '../settings'
-import { isSafeInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { entries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { pinnedClaimMapper } from '@hyperfrontend/server/identity'
 import { DEFAULT_TOKEN_LIFETIME_MS, KEY_HOST, workloadReference } from '../settings'
-
-// note: The longest claim read as text; a longer one matches nothing.
-const LONGEST_CLAIM = 1024
-
-/**
- * Reads a claim as text: a text as it is, a whole number as its digits. An issuer may write an id as either.
- *
- * @param value - The claim as the token's JSON gave it.
- * @returns The text, or null for a claim that is missing, empty, too long or of another type.
- *
- * @example Reading an id an issuer writes as a number
- * ```typescript
- * claimText(1137650466) // => '1137650466'
- * claimText('refs/heads/main') // => 'refs/heads/main'
- * claimText({ id: 7 }) // => null
- * ```
- */
-export function claimText(value: unknown): string | null {
-  const text = isSafeInteger(value) ? `${value as number}` : value
-  return typeof text === 'string' && text.length >= 1 && text.length <= LONGEST_CLAIM ? text : null
-}
 
 /**
  * Builds the mapping of one issuer's verified claims to who is calling: the repository by its immutable id, then the first grant whose every
@@ -44,27 +23,25 @@ export function claimText(value: unknown): string | null {
  * ```
  */
 export function claimMapper(issuer: IssuerSettings): ClaimMapper {
-  const longestMs = issuer.maxTokenLifetimeMs ?? DEFAULT_TOKEN_LIFETIME_MS
-  return (claims) => {
-    const { iat, exp } = claims
-    if (typeof iat !== 'number' || ((exp as number) - iat) * 1000 > longestMs) {
-      return null
-    }
-    const repositoryId = claimText(claims[issuer.repositoryClaim])
-    const repository = issuer.repositories.find((candidate) => candidate.repositoryId === repositoryId)
-    const grant = repository?.grants.find((candidate) =>
-      entries(candidate.claims).every(([claim, pin]) => claimText(claims[claim]) === pin)
-    )
-    if (repository === undefined || grant === undefined) {
-      return null
-    }
-    return {
-      tenant: repository.tenant,
-      subject: workloadReference(issuer.host, repository.repositoryId, grant.name),
-      roles: [grant.role],
-      scopes: [],
-    }
-  }
+  const ids = issuer.repositories.map(({ repositoryId }) => repositoryId)
+  return pinnedClaimMapper({
+    maxLifetimeMs: issuer.maxTokenLifetimeMs ?? DEFAULT_TOKEN_LIFETIME_MS,
+    grants: issuer.repositories
+      // why: a repository listed twice is who its first entry says, so a token that entry's grants refuse is not tried on another's
+      .filter(({ repositoryId }, index) => ids.indexOf(repositoryId) === index)
+      .flatMap(({ repositoryId, tenant, grants }) =>
+        grants.map((grant) => ({
+          claims: [
+            { claim: issuer.repositoryClaim, value: repositoryId },
+            ...entries(grant.claims).map(([claim, value]) => ({ claim, value })),
+          ],
+          subject: workloadReference(issuer.host, repositoryId, grant.name),
+          tenant,
+          roles: [grant.role],
+          scopes: [],
+        }))
+      ),
+  })
 }
 
 /**

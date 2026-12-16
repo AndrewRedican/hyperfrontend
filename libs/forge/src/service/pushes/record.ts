@@ -34,7 +34,8 @@ const EVENT_BYTES = 8192
 /**
  * Builds the recording of a repository's refs: read them, diff them against the document, audit the change, enqueue each hook's events and
  * the push mirror's job, then write the document last, so a crash repeats the jobs rather than losing them. Past 10,000 refs or 2 MiB of
- * document the record overflows: no event, no mirror job, the count kept.
+ * document the record overflows: no event, the count kept. The push mirror is woken all the same, since its run has bounds of its own and
+ * leaves the reason in the mirror's state when the repository is past them.
  *
  * @param runtime - The running instance.
  * @param registry - The registry whose documents and queues it writes.
@@ -126,6 +127,7 @@ export function refsRecorder(
       if (kind === 'reconcile' && recorded?.overflow === true && recorded.count === count) return
       await audit(kind, changer, record, null)
       if (recorded?.overflow !== true || recorded.count !== count) report('too-many-refs')
+      await wakeMirror(record)
       await write({ schema: 1, refs: null, overflow: true, count, recordedAt: runtime.now() })
       return
     }

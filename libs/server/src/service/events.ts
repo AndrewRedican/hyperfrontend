@@ -23,6 +23,10 @@ export interface RequestEvent {
   readonly outcome: RequestOutcome
   /** Whole milliseconds from the request's arrival to its end, on the injected clock; never negative. */
   readonly durationMs: number
+  /** The address the request came from, when whoever reports the event adds it, as a gateway does for the services behind it. The kernel adds none: an address is personal data, and a service behind a gateway has nothing to say of it. */
+  readonly client?: string
+  /** The host the request was sent to, when whoever reports the event adds it. The kernel adds none. */
+  readonly host?: string
   /** What steps annotated, `route` excluded. A rendered `HttpError` adds its code under `failure`. */
   readonly annotations: Readonly<Record<string, string | number | boolean>>
 }
@@ -330,6 +334,8 @@ export function formatEvent(event: ServiceEvent): string {
     ...field('status', event.status),
     ...field('outcome', event.outcome),
     ...field('ms', event.durationMs),
+    ...field('client', event.client),
+    ...field('host', event.host),
     ...annotationFields(event.annotations),
   ].join(' ')
 }

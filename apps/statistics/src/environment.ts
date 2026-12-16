@@ -2,6 +2,7 @@ import type { Reader, Secret } from '@hyperfrontend/server/environment'
 import { isAbsolute } from 'node:path'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { asCorsOrigin, asDuration, asList, asPort, asText, defineEnvironment, optional, required } from '@hyperfrontend/server/environment'
+import { lineVariables } from '@hyperfrontend/server/lines'
 import { shieldVariables } from '@hyperfrontend/server/shield'
 import { MIN_REQUEST_GAP_MS } from './collector/model'
 import { asLogLevel } from './log-level'
@@ -107,6 +108,8 @@ export const environmentShape = {
   },
   // why: without both variables the service keeps its exclusions in the process, as it does in development and under its specs
   shield: shieldVariables(),
+  // why: without both variables the service writes to its standard output alone, as it does in development and under its specs
+  logs: lineVariables(),
   log: {
     // why: at `log` a collection that brought something new and one that failed are written, and the hourly turn that found nothing new, an `info` line, is not
     STATISTICS_LOG_LEVEL: optional(asLogLevel(), 'log'),

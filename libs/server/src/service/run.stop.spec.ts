@@ -1,5 +1,5 @@
 import type { ServiceClock } from './clock'
-import type { ProcessOutput, RunContext, ServiceDefinition, StartedService } from './run'
+import type { ProcessOutput, RunContext, ServiceDefinition, StartedService } from './run-contract'
 import { EventEmitter } from 'node:events'
 import { createDeferred, describe, expect, flushPromises, it } from '@hyperfrontend/testing'
 import { runService } from './run'

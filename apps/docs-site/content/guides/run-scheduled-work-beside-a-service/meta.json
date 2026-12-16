@@ -40,7 +40,11 @@
     ]
   },
   "related": {
-    "guides": ["run-a-node-service-under-a-supervisor-and-a-proxy", "test-a-service-from-start-to-exit-code-without-a-process"],
+    "guides": [
+      "run-background-jobs-from-a-queue",
+      "run-a-node-service-under-a-supervisor-and-a-proxy",
+      "test-a-service-from-start-to-exit-code-without-a-process"
+    ],
     "reference": [
       "/docs/libraries/server",
       "/docs/libraries/server/store",

@@ -9,11 +9,13 @@
       "executor": "@hyperfrontend/workspace:e2e",
       "dependsOn": ["^build"],
       "options": {
+        "fileTimeout": 900000,
         "formats": [
           "cjs",
           "esm",
           "browser",
-          { "name": "service", "specs": ["src/service.spec.ts"], "timeoutMs": 600000, "serialOn": ["win32"] }
+          { "name": "service", "specs": ["src/service.spec.ts"], "timeoutMs": 600000, "serialOn": ["win32"] },
+          { "name": "command", "specs": ["src/command.spec.ts"], "timeoutMs": 600000, "serialOn": ["win32"] }
         ]
       }
     },

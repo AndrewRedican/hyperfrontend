@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "type": "how-to",
+  "title": "How to make a tool work with any Git host",
+  "problem": "My release script and changelog generator have GitHub written into them, so they break for a project on GitLab, Forgejo or a server of our own.",
+  "outcome": "One script that reads the repository from its Git remote, writes the right links, and opens or finds a pull request on GitHub, GitLab or Forgejo.",
+  "priority": "P1",
+  "packages": ["@hyperfrontend/forge"],
+  "verification": {
+    "kind": "authored",
+    "verifiedAgainst": "@hyperfrontend/forge@0.5.0",
+    "verifiedOn": "2026-12-15"
+  },
+  "complexity": "beginner",
+  "estMinutes": 10,
+  "apis": [
+    {
+      "package": "@hyperfrontend/forge",
+      "symbol": "repositoryAt"
+    },
+    {
+      "package": "@hyperfrontend/forge",
+      "symbol": "addressesOf"
+    },
+    {
+      "package": "@hyperfrontend/forge",
+      "symbol": "githubChangeRequests"
+    },
+    {
+      "package": "@hyperfrontend/forge",
+      "symbol": "githubEnvironment"
+    },
+    {
+      "package": "@hyperfrontend/forge",
+      "symbol": "gitlabChangeRequests"
+    },
+    {
+      "package": "@hyperfrontend/forge",
+      "symbol": "gitlabEnvironment"
+    },
+    {
+      "package": "@hyperfrontend/forge",
+      "symbol": "forgejoChangeRequests"
+    },
+    {
+      "package": "@hyperfrontend/forge",
+      "symbol": "forgejoEnvironment"
+    },
+    {
+      "package": "@hyperfrontend/forge",
+      "symbol": "ChangeRequests"
+    }
+  ],
+  "prerequisites": {
+    "knowledge": [
+      "A TypeScript project that compiles to ES modules",
+      "Node.js 22.24 or later",
+      "A token of the host that may open pull requests, for the last two steps"
+    ]
+  },
+  "related": {
+    "guides": ["publish-release-notes-from-your-changelog", "mirror-a-repository-with-github"],
+    "reference": [
+      "/docs/libraries/forge/hosts",
+      "/docs/libraries/forge/github",
+      "/docs/libraries/forge/gitlab",
+      "/docs/libraries/forge/forgejo"
+    ],
+    "explanation": ["/docs/libraries/forge/architecture"]
+  },
+  "keywords": [
+    "GitHub",
+    "GitLab",
+    "Forgejo",
+    "Gitea",
+    "Codeberg",
+    "Bitbucket",
+    "pull request",
+    "merge request",
+    "commit link",
+    "permalink",
+    "changelog links",
+    "release script",
+    "bot"
+  ]
+}

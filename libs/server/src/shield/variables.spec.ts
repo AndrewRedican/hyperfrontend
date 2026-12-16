@@ -17,7 +17,14 @@ describe('shieldVariables', () => {
     expect(environment.load({ SHIELD_KEY: 'k'.repeat(32) }).shield.SHIELD_KEY?.reveal()).toBe('k'.repeat(32))
   })
 
-  it('refuses a key shorter than 32 characters', () => {
-    expect(environment.check({ SHIELD_KEY: 'short' }).map((problem) => problem.name)).toEqual(['SHIELD_KEY'])
+  it('takes the longest key a connection takes', () => {
+    expect(environment.check({ SHIELD_KEY: 'k'.repeat(256) })).toEqual([])
+  })
+
+  it.each([
+    ['shorter than 32 characters', 'k'.repeat(31)],
+    ['longer than 256 characters', 'k'.repeat(257)],
+  ])('refuses a key %s', (_name, key) => {
+    expect(environment.check({ SHIELD_KEY: key }).map((problem) => problem.name)).toEqual(['SHIELD_KEY'])
   })
 })

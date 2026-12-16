@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "type": "how-to",
+  "title": "How to collect the logs of every service",
+  "problem": "My log lines are spread over several services and deployments, and finding out what happened means opening each one, if the old output is still there at all.",
+  "outcome": "One private service that keeps the lines of all the others for a week and answers by time, service and text, with a key for each sender and a limit that stops one noisy service from pushing out the rest.",
+  "priority": "P1",
+  "packages": ["@hyperfrontend/server"],
+  "verification": {
+    "kind": "authored",
+    "verifiedAgainst": "@hyperfrontend/server@0.7.0",
+    "verifiedOn": "2026-12-16"
+  },
+  "complexity": "intermediate",
+  "estMinutes": 20,
+  "apis": [
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "openLines"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "lineVariables"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "openSqliteLineStore"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "LineStore"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "requireIdentity"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "requireRole"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "serviceKey"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "guard"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "chain"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "startSchedule"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "asSecret"
+    }
+  ],
+  "prerequisites": {
+    "knowledge": [
+      "Services on @hyperfrontend/server defined with defineService and run through runService",
+      "A private network the services share",
+      "Node.js 24 or later for the service that keeps the lines"
+    ]
+  },
+  "related": {
+    "guides": ["put-routes-behind-an-identity-check", "run-scheduled-work-beside-a-service", "run-the-sqlite-stores-in-production"],
+    "reference": [
+      "/docs/libraries/server",
+      "/docs/libraries/server/lines",
+      "/docs/libraries/server/store",
+      "/docs/libraries/server/store/sqlite",
+      "/docs/libraries/server/identity"
+    ],
+    "explanation": ["/docs/libraries/server/architecture"]
+  },
+  "keywords": [
+    "logs",
+    "logging",
+    "log aggregation",
+    "centralized logging",
+    "log shipping",
+    "log retention",
+    "observability",
+    "search logs",
+    "multiple services",
+    "Loki alternative"
+  ]
+}

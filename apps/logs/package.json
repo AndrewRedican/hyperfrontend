@@ -1,0 +1,11 @@
+{
+  "name": "@hyperfrontend/logs",
+  "version": "0.0.0",
+  "description": "Keeps every service's lines for a bounded time in one private place: sent by the services as they write them, each under the name of its own key, and read by the operator.",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@hyperfrontend/immutable-api-utils": "1.0.7",
+    "@hyperfrontend/server": "0.8.0"
+  }
+}

@@ -213,7 +213,7 @@ return {
 }
 ```
 
-A lease requires `maxTurnMs`, so that a turn that hangs cannot hold every replica out. A replica that did not run the first turn becomes ready once it reads the record, within the lease time of 30 seconds. The lease keeps turns apart in the ordinary case and is not a guarantee: a process paused for longer than the lease time can overlap the next turn, so work that must never run twice belongs on a [`JobQueue`](/docs/libraries/server/store#api-JobQueue).
+A lease requires `maxTurnMs`, so that a turn that hangs cannot hold every replica out. A replica that did not run the first turn becomes ready once it reads the record, within the lease time of 30 seconds. The lease keeps turns apart in the ordinary case and is not a guarantee: a process paused for longer than the lease time can overlap the next turn, so work that must never run twice belongs on a [`JobQueue`](/docs/libraries/server/store#api-JobQueue), which [a guide of its own](/docs/guides/run-background-jobs-from-a-queue) sets up.
 
 ## Check it worked
 

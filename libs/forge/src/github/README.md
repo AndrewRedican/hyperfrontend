@@ -1,0 +1,55 @@
+# github
+
+The pull requests of a repository on GitHub or on a GitHub Enterprise Server. It implements [`ChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ChangeRequests) over GitHub's REST API, on the global `fetch`: which pull request a branch or a commit belongs to, opening one, and keeping a note on it. It imports no Node.js built-in and calls no command-line tool.
+
+## Usage
+
+```typescript
+import { githubChangeRequests, githubEnvironment } from '@hyperfrontend/forge/github'
+import { repositoryAt } from '@hyperfrontend/forge/hosts'
+
+const repository = repositoryAt('git@github.com:acme/app.git')
+const { value: changes, reason } = githubChangeRequests(githubEnvironment(repository, process.env))
+
+if (changes === null) {
+  console.log(reason)
+} else {
+  const request = {
+    headBranch: 'feature/login',
+    baseBranch: 'main',
+    title: 'Add a login page',
+    body: 'Closes the last gap of the sign-in flow.',
+  }
+  const { id, url } = (await changes.find(request.headBranch, request.baseBranch)) ?? (await changes.open(request))
+
+  console.log(url) // => https://github.com/acme/app/pull/42
+  await changes.setNote(id, 'preview', 'The preview is ready.')
+}
+```
+
+[`githubChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/github/#api-githubChangeRequests) answers the capability, or `null` with one sentence that says why: no repository, one on another host, no token, or an API over plain HTTP. It asks the host nothing to find out. A call that fails rejects with a [`ForgeError`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ForgeError), whose [`kind`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ForgeError-prop-kind) says whether GitHub refused, did not answer, or asked to wait.
+
+## The token and the API
+
+[`githubEnvironment`](https://www.hyperfrontend.dev/docs/libraries/forge/github/#api-githubEnvironment) reads the token from GITHUB_TOKEN and the API's root from GITHUB_API_URL, both for the server GITHUB_SERVER_URL names, or github.com without it. GH_TOKEN is for github.com alone, where it comes first. For a repository anywhere else it answers no token, so a remote with a look-alike name is never sent yours.
+
+A [`HostEnvironment`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-HostEnvironment) written by hand does the same with a token from elsewhere. Without an [`apiRoot`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-HostEnvironment-prop-apiRoot) the API is `https://api.github.com` for github.com, and `/api/v3` below the web origin of any other server. The token has to read and write pull requests.
+
+## What each member asks GitHub
+
+| Member       | Request                                      | Read as                                                                                                                                                                |
+| ------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open         | `POST pulls`                                 | A second one for the same head and base is refused, with GitHub's own sentence                                                                                         |
+| Find         | `GET pulls?state=open&head=<owner>:<branch>` | Only a head in this repository, whose present owner is asked for once. One branch may have an open one per base: name the base too, or the one opened last is answered |
+| Get          | `GET pulls/<number>`                         | Merged once it has a merge time. A head whose repository was deleted is a fork's                                                                                       |
+| For a commit | `GET commits/<id>/pulls`                     | The merged one of this repository whose merge commit it is. One merged by hand as a squash or a rebase is closed on GitHub, so the answer is `null`                    |
+| Keep a note  | `issues/<number>/comments`                   | A comment, edited in its place                                                                                                                                         |
+
+## Bounds
+
+- **The token goes to one origin.** A redirect is followed on the same origin only, which is what a renamed repository answers, and the address a host gives for a next page is never requested.
+- **An incomplete answer is an error.** A list is read to its end, and one of more than 10,000 records rejects. So does an answer of more than 32 MiB, or a request that takes longer than 30 seconds.
+- **A failure quotes the host**, in one line, with the token cut out.
+- **A note is found by its first line**, the HTML comment `<!-- hyperfrontend-preview -->` for the key preview. A key is lower-case words joined by hyphens. It counts only in a comment of an app's bot, or of an owner, a member or a collaborator of the repository: a stranger's is left alone. Other apps and collaborators still pass, and a token with write access edits theirs under their name.
+- **Two notes are possible for a moment.** Two calls at the same moment may post two notes; the next call for the key keeps one.
+- **A number may be an issue's.** GitHub numbers issues and pull requests together, so a note kept on an issue's number is written to the issue.

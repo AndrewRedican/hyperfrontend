@@ -1,7 +1,7 @@
 import type { ReleaseFileSystem } from '../manifest/release-files'
 import type { ServiceClock } from './clock'
-import type { ProcessOutput, RunDeps, ServiceDefinition } from './run'
 import type { ServiceBuildStamp } from './run-build'
+import type { ProcessOutput, RunDeps, ServiceDefinition } from './run-contract'
 import { createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { join } from 'node:path'

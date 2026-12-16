@@ -1,7 +1,7 @@
 {
   "name": "@hyperfrontend/server",
-  "version": "0.7.0",
-  "description": "A small HTTP kernel for Node.js: a service is a list of steps that return responses, run as a process with fixed exit codes, one started line and a graceful stop.",
+  "version": "0.8.0",
+  "description": "Build Node.js HTTP services that start, stop and fail cleanly, with sign-in, storage and scheduled jobs built in.",
   "license": "MIT",
   "type": "module",
   "dependencies": {
@@ -13,6 +13,7 @@
     ".": "./src/index.js",
     "./environment": "./src/environment/index.js",
     "./identity": "./src/identity/index.js",
+    "./lines": "./src/lines/index.js",
     "./manifest": "./src/manifest/index.js",
     "./policy": "./src/policy/index.js",
     "./shield": "./src/shield/index.js",

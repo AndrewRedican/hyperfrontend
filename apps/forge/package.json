@@ -1,0 +1,13 @@
+{
+  "name": "@hyperfrontend/forge-instance",
+  "version": "0.0.0",
+  "description": "This repository's own Forge: its Git repositories, served, mirrored and backed up.",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@hyperfrontend/forge": "0.6.0",
+    "@hyperfrontend/immutable-api-utils": "1.0.7",
+    "@hyperfrontend/linter": "0.4.0",
+    "@hyperfrontend/server": "0.8.0"
+  }
+}

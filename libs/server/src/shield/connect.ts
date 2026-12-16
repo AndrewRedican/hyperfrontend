@@ -13,6 +13,7 @@ import { systemClock } from '../service/clock'
 import { emitEvent, errorName } from '../service/events'
 import { checkOptions, integerProblems } from '../service/option-checks'
 import { compileExclusions, readSnapshot } from './exclusions'
+import { isShieldKey } from './key'
 import { defineReasons } from './reasons'
 import { createLocalExclusions } from './shield'
 
@@ -134,9 +135,7 @@ function optionProblems(given: Readonly<Record<string, unknown>>): string[] {
     ...(typeof origin === 'string' && isOrigin(origin)
       ? []
       : ['"origin" must be an http or https URL with no path, query or trailing slash.']),
-    ...(typeof given['key'] === 'string' && given['key'].length >= 32 && given['key'].length <= 256
-      ? []
-      : ['"key" must be 32 to 256 characters.']),
+    ...(isShieldKey(given['key']) ? [] : ['"key" must be 32 to 256 characters.']),
     ...(typeof given['service'] === 'string' && SERVICE_NAME.test(given['service'])
       ? []
       : ['"service" must be 1 to 64 letters, digits and "-".']),

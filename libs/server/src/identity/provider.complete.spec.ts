@@ -118,6 +118,23 @@ describe('complete, a whole sign-in', () => {
     })
   })
 
+  it('signs a person in under the issuer, the client id and the redirect address it was built with', async () => {
+    const registered = { client_id: 'billing', redirect_uri: 'https://billing.example/signed-in' }
+    const bench = providerBench({
+      provider: { issuer: 'https://login.example/people', clientId: registered.client_id, redirectUri: registered.redirect_uri },
+      discovery: { token_endpoint_auth_methods_supported: ['client_secret_post'] },
+    })
+    const begun = await bench.begin()
+    const result = await failureOf(bench.provider.complete(bench.answer(begun), recordingContext()))
+    const exchanged = Object.fromEntries(new URLSearchParams(bench.tokenCalls()[0]?.body ?? ''))
+    expect({ issuer: bench.provider.issuer, result, asked: Object.fromEntries(begun.url.searchParams), exchanged }).toEqual({
+      issuer: 'https://login.example/people',
+      result: 'resolved',
+      asked: expect.objectContaining(registered),
+      exchanged: expect.objectContaining(registered),
+    })
+  })
+
   it('proves itself with client_secret_basic by default', async () => {
     const { bench } = await finished()
     expect(bench.tokenCalls()[0]?.headers['Authorization']).toBe(
@@ -161,6 +178,15 @@ describe('complete, a whole sign-in', () => {
     expect(bench.tokenCalls()[0]?.timeoutMs).toBe(700)
   })
 
+  it('fetches the discovery document and the key set under the bounds it was told', async () => {
+    const { bench } = await finished({ provider: { documents: { timeoutMs: 900, maxBytes: 20000 } } })
+    const fetched = bench.fetch.calls.filter(({ method }) => method === 'GET')
+    expect(fetched.map(({ url, timeoutMs, maxBytes }) => ({ url, timeoutMs, maxBytes }))).toEqual([
+      { url: `${ISSUER}/.well-known/openid-configuration`, timeoutMs: 900, maxBytes: 20000 },
+      { url: `${ISSUER}/jwks`, timeoutMs: 900, maxBytes: 20000 },
+    ])
+  })
+
   it('fetches the key set from the address the document names, once for two sign-ins', async () => {
     const bench = providerBench()
     await bench.provider.complete(bench.answer(await bench.begin()), recordingContext())
@@ -176,6 +202,16 @@ describe('complete, a whole sign-in', () => {
     const begun = await bench.begin()
     bench.clock.shift(599999)
     expect(await failureOf(bench.provider.complete(bench.answer(begun), recordingContext()))).toBe('resolved')
+  })
+
+  it.each([
+    ['completes a flow until the millisecond before the lifetime it was told', 59999, 'resolved'],
+    ['refuses a flow from the end of the lifetime it was told', 60000, MISSING],
+  ])('%s', async (_name, elapsed, expected) => {
+    const bench = providerBench({ provider: { flowLifetimeMs: 60000 } })
+    const begun = await bench.begin()
+    bench.clock.shift(elapsed)
+    expect(await failureOf(bench.provider.complete(bench.answer(begun), recordingContext()))).toEqual(expected)
   })
 
   it('completes a flow a replica on a rotated ring began', async () => {
@@ -469,6 +505,13 @@ describe('complete, checks 5 to 10: the answer was this flow`s, and every failur
   it('applies the clock tolerance it was told to the id token', async () => {
     const { result } = await finished({ provider: { clockSkewMs: 0 }, claims: { exp: 1700000000 } })
     expect(result).toEqual(TOKEN_INVALID)
+  })
+
+  it.each([
+    ['takes an id token that expired 59 seconds ago', 1699999941, 'resolved'],
+    ['refuses an id token that expired a minute ago', 1699999940, TOKEN_INVALID],
+  ])('%s when it was told no clock tolerance', async (_name, exp, expected) => {
+    expect((await finished({ claims: { exp } })).result).toEqual(expected)
   })
 
   it('answers 503 with the clearing line when the key set cannot be had, and reports it', async () => {

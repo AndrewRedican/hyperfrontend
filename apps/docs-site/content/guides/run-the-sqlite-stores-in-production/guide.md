@@ -156,7 +156,7 @@ return {
 }
 ```
 
-Close the schedule first, then the listener, then the stores. A service that starts its schedule beside its listener and closes it ahead of the listener: e.g. [apps/statistics/src/statistics.ts#L115-L162](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/statistics/src/statistics.ts#L115-L162).
+Close the schedule first, then the listener, then the stores. A service that starts its schedule beside its listener and closes it ahead of the listener: e.g. [apps/statistics/src/statistics.ts#L132-L190](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/statistics/src/statistics.ts#L132-L190).
 
 A backup is a complete copy of the database as of one moment, in one file: every entry, record, document and job of every tenant, the writes that are still in the [write-ahead log](https://www.sqlite.org/wal.html) included. The blobs of a [`directoryBlobStore`](/docs/libraries/server/store#api-directoryBlobStore) and the logs of a [`fileAuditLog`](/docs/libraries/server/store#api-fileAuditLog) are directories of their own, copied with a file tool.
 

@@ -216,6 +216,7 @@ const coreLibraries: NavItem[] = [
       { slug: 'architecture', href: '/docs/libraries/server/architecture' },
       { slug: 'environment', href: '/docs/libraries/server/environment' },
       { slug: 'identity', href: '/docs/libraries/server/identity' },
+      { slug: 'lines', href: '/docs/libraries/server/lines' },
       { slug: 'manifest', href: '/docs/libraries/server/manifest' },
       { slug: 'policy', href: '/docs/libraries/server/policy' },
       { slug: 'shield', href: '/docs/libraries/server/shield' },
@@ -258,6 +259,9 @@ const supportingLibraries: NavItem[] = [
       { slug: 'architecture', href: '/docs/libraries/forge/architecture' },
       { slug: 'address', href: '/docs/libraries/forge/address' },
       { slug: 'forge', href: '/docs/libraries/forge/forge' },
+      { slug: 'forgejo', href: '/docs/libraries/forge/forgejo' },
+      { slug: 'github', href: '/docs/libraries/forge/github' },
+      { slug: 'gitlab', href: '/docs/libraries/forge/gitlab' },
       { slug: 'hosts', href: '/docs/libraries/forge/hosts' },
       {
         slug: 'runs',

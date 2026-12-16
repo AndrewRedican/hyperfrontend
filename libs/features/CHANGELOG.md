@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.15.1](https://github.com/AndrewRedican/hyperfrontend/compare/21da40f96e9417c902e8baa3fdf200be2e9c7c35...bc2c1ad2a66d5e6a718844388bc2e870e7b7ece6) - 2026-12-16
+
+### Dependency Updates
+
+- **lib-testing:** name what passed close to its time limit
+- **lib-testing:** give a wait twenty seconds by default
+- **lib-server:** ship a process's lines and keep them in a store that forgets
+
 ## [0.15.0](https://github.com/AndrewRedican/hyperfrontend/compare/f1487eaf529b72111b95fc29074c6be83fdbc770...8d749ae67ef0b05bc4c95fc6936207f993cf0c18) - 2026-12-12
 
 ### Breaking Changes

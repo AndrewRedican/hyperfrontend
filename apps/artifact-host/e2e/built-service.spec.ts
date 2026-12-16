@@ -228,9 +228,9 @@ describe('the built artifact host, sealed with a stand-in issuer', () => {
 
     it('publishes the three shells the docs site vendors, at the digests recorded for them', () => {
       expect(shells.map((shell) => shell.release)).toEqual([
-        '74aa9ac95a2c2a146289dab02caf027afe9a9e3f4dea89ce87411b51d70cabce',
-        '3abbb0866a4b2a2970224017ae0335c36140b9a60f3397451337c86351c90cfb',
-        '96c1838208e097720058ccb8399ee061d4d8f68bf4e562552661fbe6778d763c',
+        'be483603cd16eeb3530ce60bddf879cd551abe4d994298f0b392b0c77bec1ac8',
+        'd8477d593334a79e30607ae410fb3355e4f7f9e500e35b9eaa218c7bc46e2522',
+        '5d3b1cefdd6f1c06802bbfc5aa6ed3a86de61690a4980def1f8517c3b5da61ff',
       ])
     })
 

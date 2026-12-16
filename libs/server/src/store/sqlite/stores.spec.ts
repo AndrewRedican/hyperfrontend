@@ -29,8 +29,8 @@ describe('openSqliteStores', () => {
     expect(engine()).toBeDefined()
   })
 
-  it('exports the one function of the entry', async () => {
-    expect(Object.keys(await import('./index'))).toEqual(['openSqliteStores'])
+  it('exports the two functions of the entry', async () => {
+    expect(Object.keys(await import('./index'))).toEqual(['openSqliteLineStore', 'openSqliteStores'])
   })
 
   it('SQ-1 throws the written sentence on a Node.js below the floor, and touches no file', () => {

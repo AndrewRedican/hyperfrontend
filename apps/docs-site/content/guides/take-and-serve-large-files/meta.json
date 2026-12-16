@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "type": "how-to",
+  "title": "How to take and serve large files",
+  "problem": "I want users to upload and download large files, or to download a long export, and my service runs out of memory or cuts slow uploads off when it handles them like any other body.",
+  "outcome": "An upload route that streams to disk under a size limit and never leaves half a file, a download route that streams back, an export produced while it is sent, and a proxy that lets them through.",
+  "priority": "P1",
+  "packages": ["@hyperfrontend/server"],
+  "verification": {
+    "kind": "authored",
+    "verifiedAgainst": "@hyperfrontend/server@0.7.0",
+    "verifiedOn": "2026-12-16"
+  },
+  "complexity": "intermediate",
+  "estMinutes": 15,
+  "apis": [
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "RequestBody"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "RouteOptions"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "route"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "router"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "httpError"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "jsonResponse"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "ServiceResponse"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "defineService"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "startService"
+    }
+  ],
+  "prerequisites": {
+    "knowledge": [
+      "A service on @hyperfrontend/server defined with defineService and run through runService",
+      "A TypeScript project that compiles to ES modules",
+      "Node.js 22.24 or later"
+    ]
+  },
+  "related": {
+    "guides": ["build-a-json-api", "put-routes-behind-an-identity-check", "run-a-node-service-under-a-supervisor-and-a-proxy"],
+    "reference": ["/docs/libraries/server"],
+    "explanation": ["/docs/libraries/server/architecture"]
+  },
+  "keywords": [
+    "upload",
+    "download",
+    "file upload",
+    "stream",
+    "streaming response",
+    "large file",
+    "memory",
+    "CSV export",
+    "413",
+    "client_max_body_size",
+    "Content-Length",
+    "checksum",
+    "multer alternative"
+  ]
+}

@@ -1,10 +1,23 @@
 import assert from 'node:assert/strict'
-import { afterEach, describe, it } from 'node:test'
+import { afterEach, describe, it, mock } from 'node:test'
 import { useFakeTimers, useRealTimers } from '../mock/timers'
+import { realTimers } from './real-timers'
 import { waitFor, waitUntil } from './wait-for'
 
+/**
+ * Lets every deadline the wait sets pass at once, so a wait that states no timeout of its own
+ * runs out without the test living through it.
+ */
+function passDeadlinesAtOnce(): void {
+  const { setTimeout: start } = realTimers
+  mock.method(realTimers, 'setTimeout', (callback: () => void) => start(callback, 0))
+}
+
 describe('waitFor', () => {
-  afterEach(() => useRealTimers())
+  afterEach(() => {
+    useRealTimers()
+    mock.restoreAll()
+  })
 
   it('resolves with the value of a callback that passes at once', async () => {
     assert.equal(await waitFor(() => 'ready'), 'ready')
@@ -55,6 +68,14 @@ describe('waitFor', () => {
     )
   })
 
+  it('gives a callback twenty seconds when no timeout is stated', async () => {
+    passDeadlinesAtOnce()
+    await assert.rejects(
+      waitFor(() => new Promise(() => undefined)),
+      /waitFor timed out after 20000ms/
+    )
+  })
+
   it('advances the fake clock between attempts', async () => {
     useFakeTimers()
     let fired = false
@@ -73,6 +94,8 @@ describe('waitFor', () => {
 })
 
 describe('waitUntil', () => {
+  afterEach(() => mock.restoreAll())
+
   it('resolves with the first truthy value', async () => {
     let attempts = 0
     const value = await waitUntil(() => (++attempts >= 3 ? { attempts } : null), { interval: 1 })
@@ -87,6 +110,14 @@ describe('waitUntil', () => {
     await assert.rejects(
       waitUntil(() => false, { timeout: 20, interval: 5 }),
       /waitUntil timed out after 20ms/
+    )
+  })
+
+  it('gives a predicate twenty seconds when no timeout is stated', async () => {
+    passDeadlinesAtOnce()
+    await assert.rejects(
+      waitUntil(() => new Promise(() => undefined)),
+      /waitUntil timed out after 20000ms/
     )
   })
 

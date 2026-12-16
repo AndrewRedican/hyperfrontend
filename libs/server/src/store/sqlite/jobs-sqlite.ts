@@ -1,6 +1,6 @@
 import type { FailureEvent } from '../../service/events'
 import type { ResolvedRetryPolicy } from '../../service/retry'
-import type { JsonValue } from '../../service/run'
+import type { JsonValue } from '../../service/run-contract'
 import type { EnqueueOptions, JobQueue, LeasedJob, LeaseOptions, RetryOutcome } from '../contract'
 import type { Database } from './database'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'

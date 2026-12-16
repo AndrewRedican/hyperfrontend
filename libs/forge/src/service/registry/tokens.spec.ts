@@ -11,18 +11,20 @@ const CONTEXT = {} as BaseContext
 /**
  * Builds a token service over memory stores.
  *
- * @returns The service and its collections.
+ * @returns The service, its collections and its audit log.
  */
 function service() {
   const collections = registryCollections(memoryMetadataStore())
+  const audit = memoryAuditLog()
   return {
     collections,
+    audit,
     tokens: createTokenService({
       collections,
       tenant: 'forge',
       settings: OWNED,
       prefix: 'forge_',
-      audit: memoryAuditLog(),
+      audit,
       now: () => 1000,
     }),
   }
@@ -94,5 +96,15 @@ describe('createTokenService', () => {
     const record = await collections.tokens.get('forge', owner?.value.digest as string)
     await collections.tokens.delete('forge', owner?.value.digest as string, record?.version as number)
     expect(await tokens.revoke(issued.record.id, ALICE.profile, null, 'form')).toBe(true)
+  })
+
+  it('audits whose token was made and whose was revoked, though nobody is named as the actor', async () => {
+    const { tokens, audit } = service()
+    const issued = await tokens.issue(ALICE, 'ci', 'read', 1, null, 'command')
+    await tokens.revoke(issued.record.id, null, null, 'api')
+    expect((await audit.read('forge')).data.map(({ action, actor, detail }) => [action, actor, detail['profile']])).toEqual([
+      ['token.revoke', null, ALICE.profile],
+      ['token.create', null, ALICE.profile],
+    ])
   })
 })

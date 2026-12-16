@@ -112,6 +112,46 @@ A gateway that has verified a caller passes it on with [`createPrincipalForwarde
 
 A forwarded caller is good for one method, path and query of one receiving service, for thirty seconds. Given a store, the receiver accepts it once; without one it can be presented again for the same request until it expires. The body of the request is not bound either way. A gateway removes a `Forwarded-Principal` header a client sent from every request it passes on, signed or not.
 
+### Admit the jobs of a CI host
+
+A CI host signs a token for each job, and its claims say which repository, ref and workflow the job ran from. [`pinnedClaimMapper`](https://www.hyperfrontend.dev/docs/libraries/server/identity/#api-pinnedClaimMapper) turns such claims into a caller: each grant pins claims to whole texts and names who a token that has them all is.
+
+```ts
+import { bearerToken, createTokenVerifier, pinnedClaimMapper, requireIdentity } from '@hyperfrontend/server/identity'
+
+const releaseJob = {
+  claims: [
+    { claim: 'repository_id', value: '1137650466' },
+    { claim: 'ref', value: 'refs/heads/main' },
+    { claim: 'workflow_ref', value: 'acme/app/.github/workflows/release.yml@refs/heads/main' },
+  ],
+  subject: 'ci:1137650466:release',
+  tenant: 'acme',
+  roles: ['publisher'],
+  scopes: [],
+}
+
+const jobs = createTokenVerifier({
+  issuers: [
+    {
+      issuer: 'https://ci.example',
+      audience: 'releases',
+      jwksUri: 'https://ci.example/keys',
+      mapClaims: pinnedClaimMapper({ maxLifetimeMs: 600000, grants: [releaseJob] }),
+    },
+  ],
+})
+const callers = requireIdentity([bearerToken(jobs)], { challenge: null })
+```
+
+A public CI host signs tokens for every repository it runs, so each grant pins the host's immutable id of the repository: a grant that pins the ref alone admits the main branch of anyone's. It pins the workflow definition as well, because a ref says which branch a job ran for and not which workflow it ran. On GitHub Actions a [`pull_request_target`](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request_target) or [`issue_comment`](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#issue_comment) workflow runs for the default branch and can be started by someone without write access, so without that pin any such workflow that can ask for a token is the release job.
+
+GitLab writes the ref as a bare name, so a tag named main and a branch named main have the same one. A grant for its tokens pins [`ref_type`](https://docs.gitlab.com/ci/secrets/id_token_authentication/#token-payload) to the text branch and [`ref_protected`](https://docs.gitlab.com/ci/secrets/id_token_authentication/#token-payload) to the text true beside the project's id and the ref, and the pipeline definition by [`ci_config_ref_uri`](https://docs.gitlab.com/ci/secrets/id_token_authentication/#token-payload).
+
+The first grant that holds decides. A pin has no wildcard, and it is compared with a text or a whole number only: a claim that is a boolean, a list, an object or null matches no pin, so a grant that pins one admits nobody. Taking the pin out is not the repair, since the grant then admits more than was meant. Pin a claim that says the same as text, or check it in a rule of the service's own. A service with such a rule, or one that reads a run's number off the token, calls the mapper first and adds to its answer, reading each further claim with [`claimText`](https://www.hyperfrontend.dev/docs/libraries/server/identity/#api-claimText).
+
+A token that does not say when it was issued, or that lives longer than [`maxLifetimeMs`](https://www.hyperfrontend.dev/docs/libraries/server/identity/#api-PinnedClaimMapperOptions-prop-maxLifetimeMs), is nobody, and the log shows the same code for it as for a token no grant matches: `token-unmapped`. When a token with the right claims is refused, compare its lifetime first. The option is in **milliseconds**, where a token writes its times in seconds: 600000 is ten minutes, and 600 is refused when the service starts, but 3600 is taken and means 3.6 seconds. A host whose tokens live an hour, as GitLab's do when the job's timeout is an hour, needs 3600000.
+
 ### Refuse in a handler
 
 [`requireIdentity`](https://www.hyperfrontend.dev/docs/libraries/server/identity/#api-requireIdentity) lets only an identified caller through. [`optionalIdentity`](https://www.hyperfrontend.dev/docs/libraries/server/identity/#api-optionalIdentity) lets a request without a credential through as nobody, and a handler behind it turns a caller away with the refusal that belongs to its step, a [`Refuse`](https://www.hyperfrontend.dev/docs/libraries/server/identity/#api-Refuse), which answers 401, 403 or 404 by who is calling and whether the thing must stay hidden.

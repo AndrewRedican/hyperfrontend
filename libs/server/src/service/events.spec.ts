@@ -428,6 +428,16 @@ describe('formatEvent', () => {
     expect(written('"'.repeat(300))).toBe(`"${'\\"'.repeat(256)}"`)
   })
 
+  it('writes the client and the host of a request ahead of its annotations, when the event carries them', () => {
+    expect(formatEvent(requestEvent({ client: '2001:db8::7', host: 'runs.example.com', annotations: { cache: 'hit' } }))).toBe(
+      'request method=GET route=hello status=200 outcome=sent ms=3 client=2001:db8::7 host=runs.example.com cache=hit'
+    )
+  })
+
+  it('quotes a host that is not a bare word', () => {
+    expect(formatEvent(requestEvent({ host: 'a b' }))).toBe('request method=GET route=hello status=200 outcome=sent ms=3 host="a b"')
+  })
+
   it('quotes an annotation name that is not a bare word', () => {
     expect(formatEvent(requestEvent({ annotations: { 'a b': 1 } }))).toBe(
       'request method=GET route=hello status=200 outcome=sent ms=3 "a b"=1'

@@ -500,6 +500,18 @@ describe('begin', () => {
     expect(context.reports.map(([code]) => code)).toEqual(['discovery-failed'])
   })
 
+  it('rejects 503 when the provider signs under none of the algorithms it was told', async () => {
+    const bench = providerBench({
+      provider: { algorithms: ['ES256'] },
+      discovery: { id_token_signing_alg_values_supported: ['RS256'] },
+    })
+    expect(await failureOf(bench.provider.begin({}, recordingContext()))).toEqual({
+      status: 503,
+      code: 'identity-unavailable',
+      cookie: null,
+    })
+  })
+
   it('rejects 503 when the document names a loopback token endpoint for a public issuer', async () => {
     const bench = providerBench({ discovery: { token_endpoint: 'http://127.0.0.1:2375/containers/create' } })
     expect(await failureOf(bench.provider.begin({}, recordingContext()))).toEqual({

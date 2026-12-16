@@ -1,5 +1,5 @@
 import type { IdentityContext } from '@hyperfrontend/server/identity'
-import type { IssuerSettings } from '../settings'
+import type { IssuerSettings, RepositorySettings } from '../settings'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { mainClaims, SETTINGS } from '../__test-utils__/run-statistics'
 import { claimMapper, tokenIssuers } from './claims'
@@ -44,6 +44,12 @@ describe('claimMapper', () => {
     ['a life longer than ten minutes', { iat: 1000, exp: 1601 }],
   ])('maps a token of %s to nobody', (_case, claims) => {
     expect(claimMapper(ISSUER)({ ...issued(), ...claims }, CONTEXT)).toBeNull()
+  })
+
+  it('reads a repository listed twice as its first entry alone', () => {
+    const [repository] = ISSUER.repositories as [RepositorySettings]
+    const repeating = claimMapper({ ...ISSUER, repositories: [{ ...repository, grants: [] }, repository] })
+    expect(repeating(issued(), CONTEXT)).toBeNull()
   })
 })
 

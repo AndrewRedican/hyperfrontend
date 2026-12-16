@@ -11,6 +11,7 @@ const config: TestConfig = {
     'src/**/index.ts',
     // why: a declaration-only module erases to nothing at run time, so no test can load it.
     'src/service/contract.ts',
+    'src/service/run-contract.ts',
     'src/service/schedule-contract.ts',
     'src/store/contract.ts',
     'src/identity/types.ts',

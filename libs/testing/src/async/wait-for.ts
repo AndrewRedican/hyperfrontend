@@ -5,11 +5,17 @@ import { realTimers, sleep } from './real-timers'
  * How long `waitFor` and `waitUntil` keep trying, and how often.
  */
 export type WaitOptions = {
-  /** Milliseconds of real time before giving up. Defaults to 1000. */
+  /**
+   * Milliseconds of real time before giving up. Defaults to 20000, which a passing wait never spends: it returns as soon as its
+   * condition holds. State a shorter one where running out of time is what the test is about.
+   */
   timeout?: number
   /** Milliseconds between attempts. Defaults to 50. */
   interval?: number
 }
+
+// why: a loaded runner has held one test for 5.8 seconds that takes a quarter of one alone, so the default outlasts such a stall several times over; it stays below the 30 seconds a test is given by default, so a condition that never holds is reported by the wait, which names it, and not by the test's limit
+const DEFAULT_TIMEOUT_MS = 20_000
 
 /**
  * An attempt that succeeded.
@@ -79,7 +85,7 @@ async function poll<TValue>(
   options: WaitOptions,
   describe: (last: unknown, timeout: number) => unknown
 ): Promise<TValue> {
-  const timeout = options.timeout ?? 1000
+  const timeout = options.timeout ?? DEFAULT_TIMEOUT_MS
   const interval = options.interval ?? 50
   const started = performance.now()
   let last: unknown

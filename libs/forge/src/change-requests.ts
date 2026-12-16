@@ -49,10 +49,13 @@ export interface NewChangeRequest {
  * and opening one. Every member resolves `null` for a change request that is not there and rejects with a `ForgeError` for a call that failed.
  */
 export interface ChangeRequests {
-  /** Opens one. Rejects `refused` when the host will not, an open one for the same head included: a caller asks `find` first. */
+  /** Opens one. Rejects `refused` when the host will not, an open one for the same head and base included: a caller asks `find` with both first. */
   open(request: NewChangeRequest): Promise<ChangeRequest>
-  /** The open change request whose head is a branch of this repository, never a fork's branch of the same name. */
-  find(headBranch: string): Promise<ChangeRequest | null>
+  /**
+   * The open change request whose head is a branch of this repository, never a fork's branch of the same name. One head may have an open one
+   * per base: with a base, the one proposed to it; without, the one opened last.
+   */
+  find(headBranch: string, baseBranch?: string): Promise<ChangeRequest | null>
   /** The change request a host names by an id. */
   get(id: string): Promise<ChangeRequest | null>
   /** The change request whose merge put a commit on its base branch. Null for a commit pushed directly, and where the host cannot say. */

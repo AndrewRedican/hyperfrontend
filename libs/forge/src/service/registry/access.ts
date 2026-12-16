@@ -88,8 +88,8 @@ export async function accessOf(
 }
 
 /**
- * Narrows a level by a token's scopes: with `git:write` it is at most `write`, with only `git:read` at most `read`, with neither `none`. A
- * session, whose scopes are `null`, narrows nothing.
+ * Narrows a level by a token's scopes: with `git:write` it is at most `write`, which takes in `read` whether or not the token has `git:read`
+ * too; with only `git:read` at most `read`; with neither `none`. A session, whose scopes are `null`, narrows nothing.
  *
  * @param level - The caller's level.
  * @param scopes - The credential's scopes, or `null`.

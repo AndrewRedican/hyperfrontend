@@ -1,8 +1,10 @@
 import type { Reader, Secret, Variable } from '@hyperfrontend/server/environment'
+import type { LineVariables } from '@hyperfrontend/server/lines'
 import type { ShieldSettings } from './settings'
 import { isAbsolute } from 'node:path'
 import { freeze, fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { asPort, asText, optional, required } from '@hyperfrontend/server/environment'
+import { lineVariables } from '@hyperfrontend/server/lines'
 
 /** Where the service listens. */
 export type HttpVariables = {
@@ -32,6 +34,8 @@ export type ShieldEnvironment = {
   readonly data: DataVariables
   /** What it asks the platform with. */
   readonly edge: EdgeVariables
+  /** Where its lines are kept beside its standard output, and its key there. */
+  readonly logs: LineVariables
   /** The key of each caller, under the variable its settings name. */
   readonly keys: Readonly<Record<string, Variable<Secret | null>>>
 }
@@ -108,7 +112,7 @@ export function asCallerKey(): Reader<Secret> {
  * import config from '../service.config'
  *
  * defineEnvironment(environmentShape(config.immutable)).variables.map(({ name }) => name)
- * // => ['PORT', 'HOST', 'SHIELD_DATA_DIR', 'SHIELD_RAILWAY_TOKEN', 'SHIELD_KEY_STATISTICS', 'SHIELD_KEY_RUN_STATE', 'SHIELD_KEY_ARTIFACT_HOST', 'SHIELD_KEY_FORGE', 'SHIELD_KEY_OPERATOR']
+ * // => ['PORT', 'HOST', 'SHIELD_DATA_DIR', 'SHIELD_RAILWAY_TOKEN', 'LOGS_ORIGIN', 'LOGS_KEY', 'SHIELD_KEY_STATISTICS', 'SHIELD_KEY_RUN_STATE', 'SHIELD_KEY_ARTIFACT_HOST', 'SHIELD_KEY_FORGE', 'SHIELD_KEY_OPERATOR']
  * ```
  */
 export function environmentShape(settings: ShieldSettings): ShieldEnvironment {
@@ -126,6 +130,8 @@ export function environmentShape(settings: ShieldSettings): ShieldEnvironment {
       // why: the edge is optional, so the token is too, and the kernel refuses a secret with a fallback: this reader keeps the text behind `reveal` instead
       SHIELD_RAILWAY_TOKEN: optional<Secret | null>(asToken(), null),
     },
+    // why: without both variables the service writes to its standard output alone, as it does in development and under its specs
+    logs: lineVariables(),
     // why: a caller whose key is not set yet cannot call, and the shield still boots, so its first deploy never waits on the keys being set by hand
     keys: fromEntries(settings.callers.map((caller) => [caller.variable, optional<Secret | null>(asCallerKey(), null)])),
   }

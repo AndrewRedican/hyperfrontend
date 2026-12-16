@@ -13,6 +13,7 @@ const config: TestConfig = {
     'src/address/types.ts',
     'src/change-requests.ts',
     'src/ci-host.ts',
+    'src/host-environment.ts',
     'src/releases.ts',
     'src/runs/contracts.ts',
     'src/runs/model.ts',

@@ -13,12 +13,14 @@ import { promiseAll } from '@hyperfrontend/immutable-api-utils/built-in-copy/pro
 import { defineService, health, readiness, router, startSchedule, startService } from '@hyperfrontend/server'
 import { defineEnvironment } from '@hyperfrontend/server/environment'
 import { credentialKey, requireIdentity, serviceKey } from '@hyperfrontend/server/identity'
+import { openLines } from '@hyperfrontend/server/lines'
 import { defineReasons } from '@hyperfrontend/server/shield'
 import { rateLimit } from '@hyperfrontend/server/store'
 import { pushEdge } from './edge'
 import { environmentShape } from './environment'
 import { githubMetaRanges } from './host/github/meta'
 import { openKin } from './kin'
+import { withoutUnchangedLists } from './lines'
 import { createPolicy } from './policy'
 import { consumerRoutes } from './routes/consumers'
 import { operatorRoutes } from './routes/operator'
@@ -106,6 +108,7 @@ export function defineShield(deps: ShieldDeps): ServiceDefinition<ShieldEnvironm
     environment: defineEnvironment(environmentShape(settings)),
     // why: a built service refuses to boot unless the section it runs with is the one it was built with, so the section of the configuration is handed over whole
     immutable: settings,
+    lines: (values, { report }) => withoutUnchangedLists(openLines(values.logs, { report })),
     start: async (values, context) => {
       const problems = settingsProblems(settings)
       if (problems.length > 0) {

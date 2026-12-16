@@ -13,7 +13,7 @@ export default function ServerPage() {
       packageName="@hyperfrontend/server"
       slug="server"
       category="core"
-      fallbackDescription="A small HTTP kernel for Node.js: a service is a list of steps that return responses, run as a process with fixed exit codes, one started line and a graceful stop."
+      fallbackDescription="Build Node.js HTTP services that start, stop and fail cleanly, with sign-in, storage and scheduled jobs built in."
     />
   )
 }

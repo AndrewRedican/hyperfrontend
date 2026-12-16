@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "type": "how-to",
+  "title": "How to mirror a repository with GitHub",
+  "problem": "I want my repository on my own server and on GitHub at the same time, so that an outage or a locked account on one side does not stop my work, and I do not want everybody to push twice.",
+  "outcome": "One repository held in two places and kept in step by Forge, in the direction you choose, with a way to see when the two disagree.",
+  "priority": "P1",
+  "packages": ["@hyperfrontend/forge"],
+  "verification": {
+    "kind": "authored",
+    "verifiedAgainst": "@hyperfrontend/forge@0.5.0",
+    "verifiedOn": "2026-12-15"
+  },
+  "complexity": "intermediate",
+  "estMinutes": 15,
+  "apis": [
+    {
+      "package": "@hyperfrontend/forge",
+      "symbol": "ForgeSettings"
+    },
+    {
+      "package": "@hyperfrontend/forge",
+      "symbol": "ForgeCredential"
+    }
+  ],
+  "prerequisites": {
+    "knowledge": [
+      "A running Forge instance you own, and a token of yours with the scope admin",
+      "Access to the settings file and the environment of that instance",
+      "A repository on GitHub, and the right to make an access token for it"
+    ]
+  },
+  "related": {
+    "guides": ["host-your-git-repositories-on-your-own-server", "make-a-tool-work-with-any-git-host"],
+    "reference": ["/docs/libraries/forge/service"],
+    "explanation": ["/docs/libraries/forge/architecture"]
+  },
+  "keywords": [
+    "mirror",
+    "GitHub mirror",
+    "push mirror",
+    "pull mirror",
+    "replicate",
+    "outage",
+    "migrate from GitHub",
+    "fine-grained token",
+    "diverged"
+  ]
+}

@@ -1,5 +1,5 @@
 import type { EnvironmentShape } from '../environment/contract'
-import type { ServiceDefinition, StartedService } from './run'
+import type { ServiceDefinition, StartedService } from './run-contract'
 import type { FatalFields } from './run-lines'
 import { isInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { LONGEST_TIMER_MS } from './clock'
@@ -23,12 +23,12 @@ export const FLUSH_MS = 2000
 export const FAULT_LIMIT = 8
 
 // note: Every member a definition has.
-const MEMBERS: readonly string[] = ['environment', 'start', 'immutable', 'startTimeoutMs', 'stopTimeoutMs']
+const MEMBERS: readonly string[] = ['environment', 'start', 'lines', 'immutable', 'startTimeoutMs', 'stopTimeoutMs']
 
 /** A definition read once, so that nothing of a run reads a member of it a second time. */
 export interface DefinitionReading<Shape extends EnvironmentShape> {
-  /** The environment, the start function and the immutable section as plain members, or `null` for a definition that cannot be run. */
-  readonly service: Pick<ServiceDefinition<Shape>, 'environment' | 'start' | 'immutable'> | null
+  /** The environment, the start function, the opener of the sink and the immutable section as plain members, or `null` for a definition that cannot be run. */
+  readonly service: Pick<ServiceDefinition<Shape>, 'environment' | 'start' | 'lines' | 'immutable'> | null
   /** Time allowed for the start, in milliseconds: the definition's own, or the default. */
   readonly startTimeoutMs: number
   /** Time allowed for the stop, in milliseconds: the definition's own, or the default. */
@@ -86,6 +86,7 @@ export function definitionProblems(value: unknown): readonly string[] {
       ? []
       : ['"environment" must be an environment contract; build it with defineEnvironment().']),
     ...(typeof value['start'] === 'function' ? [] : ['"start" must be a function.']),
+    ...(value['lines'] === undefined || typeof value['lines'] === 'function' ? [] : ['"lines" must be a function.']),
     ...timeProblems(value, 'startTimeoutMs'),
     ...timeProblems(value, 'stopTimeoutMs'),
   ]
@@ -113,16 +114,16 @@ export function readDefinition<Shape extends EnvironmentShape>(value: unknown): 
     if (!isObject(value)) {
       return { ...refused, detail: listLines(definitionProblems(value)) }
     }
-    const { environment, start, immutable, startTimeoutMs, stopTimeoutMs } = value
+    const { environment, start, lines, immutable, startTimeoutMs, stopTimeoutMs } = value
     const problems = [
-      ...definitionProblems({ environment, start, startTimeoutMs, stopTimeoutMs }),
+      ...definitionProblems({ environment, start, lines, startTimeoutMs, stopTimeoutMs }),
       ...unknownOptionProblems(value, MEMBERS),
     ]
     if (problems.length > 0) {
       return { ...refused, detail: listLines(problems) }
     }
     return {
-      service: { environment, start, immutable } as Pick<ServiceDefinition<Shape>, 'environment' | 'start' | 'immutable'>,
+      service: { environment, start, lines, immutable } as Pick<ServiceDefinition<Shape>, 'environment' | 'start' | 'lines' | 'immutable'>,
       startTimeoutMs: (startTimeoutMs as number | undefined) ?? START_TIMEOUT_MS,
       stopTimeoutMs: (stopTimeoutMs as number | undefined) ?? STOP_TIMEOUT_MS,
       fields: {},

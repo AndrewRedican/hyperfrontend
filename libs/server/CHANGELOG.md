@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.0](https://github.com/AndrewRedican/hyperfrontend/compare/21da40f96e9417c902e8baa3fdf200be2e9c7c35...bc2c1ad2a66d5e6a718844388bc2e870e7b7ece6) - 2026-12-16
+
+### Features
+
+- refuse a line query or trim with an unknown member
+- ship a process's lines and keep them in a store that forgets
+- map workload tokens to callers by pinned claims
+
+### Bug Fixes
+
+- refuse a shield key too long for its connection
+
 ## [0.7.0](https://github.com/AndrewRedican/hyperfrontend/compare/f1487eaf529b72111b95fc29074c6be83fdbc770...8d749ae67ef0b05bc4c95fc6936207f993cf0c18) - 2026-12-12
 
 ### Breaking Changes

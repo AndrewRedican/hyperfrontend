@@ -7,6 +7,7 @@ import type { StatisticsSettings } from './settings'
 import type { ReportBlobs } from './state/blobs'
 import { chain, cors, defineService, health, readiness, route, router, startService } from '@hyperfrontend/server'
 import { bearerToken, createTokenVerifier, requireIdentity, requireRole } from '@hyperfrontend/server/identity'
+import { openLines } from '@hyperfrontend/server/lines'
 import { excludedClients, openShield, reportRefusals, tripwire } from '@hyperfrontend/server/shield'
 import { badgeRoutes } from './badges/routes'
 import { answerDownloads } from './downloads'
@@ -100,6 +101,7 @@ export function defineStatistics(deps: StatisticsDeps): ServiceDefinition<typeof
     environment,
     // why: a built service refuses to boot unless the section it runs with is the one it was built with, so the section of the configuration is handed over whole
     immutable: settings,
+    lines: (values, { report }) => openLines(values.logs, { report }),
     start: async (values, context) => {
       const repositoryFacts = repositoryFactsFor({
         repository: settings.repository,

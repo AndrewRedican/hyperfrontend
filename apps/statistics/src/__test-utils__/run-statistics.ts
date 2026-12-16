@@ -126,6 +126,8 @@ export interface RunningStatistics {
   readonly lines: string[]
   /** The line of every turn of any schedule reported so far, in order */
   readonly turns: string[]
+  /** Everything written to either standard stream so far, one entry per write */
+  readonly written: string[]
   /** Everything written to standard error so far, one entry per write */
   readonly standardError: string[]
   /** The stores it runs on */
@@ -300,6 +302,7 @@ export async function runStatistics(npm: FakeNpm, options: RunOptions = {}): Pro
     get turns(): string[] {
       return run.written.filter((entry) => entry.startsWith('turn '))
     },
+    written: run.written,
     standardError: run.standardError,
     stores: run.stores,
     token: (claims) => run.issuer.sign(mainClaims({ jti: `token-${(signed += 1)}`, ...claims })),

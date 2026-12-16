@@ -11,6 +11,8 @@ export interface OpenSettings {
   readonly busyTimeoutMs: number
   /** How much is flushed at a commit. */
   readonly synchronous: 'normal' | 'full'
+  /** What marks the file as the opener's own; the mark of the four stores when omitted. */
+  readonly applicationId?: number
 }
 
 // note: The engine's result for a database another connection holds, and for a table one holds.
@@ -72,11 +74,12 @@ export function openFailure(path: string, error: unknown): SqliteOpenError {
 }
 
 /**
- * Tells whether a file is a database another application created: one that holds a table and whose application id is not the stores' own.
+ * Tells whether a file is a database another application created: one that holds a table and whose application id is not the opener's own.
  * The tables are read first and the id second, inside the transaction of whoever calls: read the other way round, a process that looked while
  * another's first migration committed between the two would call a new file foreign.
  *
  * @param handle - The handle, inside a transaction.
+ * @param applicationId - The id of the opener's files; that of the four stores when left out.
  * @returns `true` for a foreign file; `false` for an empty file and for one of the stores' own.
  *
  * @example Checking a file before anything of it is changed
@@ -86,10 +89,10 @@ export function openFailure(path: string, error: unknown): SqliteOpenError {
  * handle.exec('COMMIT')
  * ```
  */
-export function isForeignFile(handle: SqliteDatabase): boolean {
+export function isForeignFile(handle: SqliteDatabase, applicationId: number = APPLICATION_ID): boolean {
   const hasTables = handle.prepare('SELECT 1 AS present FROM sqlite_schema LIMIT 1').get() !== undefined
   const { application_id: id } = handle.prepare('PRAGMA application_id').get() as Record<string, unknown>
-  return hasTables && id !== APPLICATION_ID
+  return hasTables && id !== applicationId
 }
 
 /**
@@ -111,15 +114,15 @@ export function foreignFile(path: string): SqliteOpenError {
  * Checks that the file is the stores' own or new, in one read transaction, before anything of it is changed.
  *
  * @param handle - The handle, on which nothing but the busy timeout was set.
- * @param path - The database file.
+ * @param settings - The path and the application id.
  * @throws {SqliteOpenError} `ERR_STORE_SQLITE_FOREIGN_FILE` for a database another application created.
  */
-function refuseForeignFile(handle: SqliteDatabase, path: string): void {
+function refuseForeignFile(handle: SqliteDatabase, settings: OpenSettings): void {
   handle.exec('BEGIN')
-  const foreign = isForeignFile(handle)
+  const foreign = isForeignFile(handle, settings.applicationId)
   handle.exec('COMMIT')
   if (foreign) {
-    throw foreignFile(path)
+    throw foreignFile(settings.path)
   }
 }
 
@@ -200,7 +203,7 @@ export function openFile(
   try {
     handle = new engine.DatabaseSync(path)
     handle.exec(`PRAGMA busy_timeout = ${waitMs}`)
-    refuseForeignFile(handle, path)
+    refuseForeignFile(handle, settings)
     enterWriteAheadLogging(handle, path, waitMs, now)
     handle.exec(`PRAGMA synchronous = ${synchronous === 'full' ? 'FULL' : 'NORMAL'}`)
     migrate(handle)

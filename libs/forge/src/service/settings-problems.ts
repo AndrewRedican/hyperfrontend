@@ -307,8 +307,9 @@ function limitProblems(limits: unknown): string[] {
 }
 
 /**
- * Lists every problem of an instance's settings, one line each, and refuses any member the settings do not name, at every depth: a
- * misspelt limit is a problem, never a silent default.
+ * Lists the problems of an instance's settings, one line each, and refuses any member the settings do not name, at every depth: a
+ * misspelt limit is a problem, never a silent default. An entry with a missing or an unknown member is reported for that alone, so
+ * another reading of the mended settings may name more.
  *
  * @param settings - The settings as written: the immutable section of a configuration, of any shape.
  * @returns One line per problem; none for valid settings.

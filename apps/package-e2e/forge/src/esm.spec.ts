@@ -108,6 +108,72 @@ describe('@hyperfrontend/forge ESM', () => {
     })
   })
 
+  it('reads a change request from each host over the API of its repository', () => {
+    const read = consumer.run(async () => {
+      const { forgejoChangeRequests } = await import('@hyperfrontend/forge/forgejo')
+      const { githubChangeRequests } = await import('@hyperfrontend/forge/github')
+      const { gitlabChangeRequests } = await import('@hyperfrontend/forge/gitlab')
+      const { repositoryAt } = await import('@hyperfrontend/forge/hosts')
+      const side = { ref: 'feature/login', sha: '4f2a9c1', repo: { id: 1 } }
+      const pull = { number: 42, title: 'Add a login page', state: 'open', merged_at: null, head: side, base: { ...side, ref: 'main' } }
+      const merge = {
+        iid: 42,
+        title: 'Add a login page',
+        state: 'opened',
+        sha: '4f2a9c1',
+        source_branch: 'feature/login',
+        target_branch: 'main',
+        source_project_id: 1,
+        target_project_id: 1,
+        web_url: 'https://gitlab.com/acme/app/-/merge_requests/42',
+      }
+      const asked = []
+      const changesOn = (factory, remote, record) =>
+        factory({
+          repository: repositoryAt(remote),
+          token: 'a-token',
+          fetch: async (address) => {
+            asked.push(address)
+            return new Response(JSON.stringify(record))
+          },
+        }).value
+      const answers = [
+        await changesOn(githubChangeRequests, 'git@github.com:acme/app.git', {
+          ...pull,
+          html_url: 'https://github.com/acme/app/pull/42',
+          labels: [{ name: 'feature' }],
+        }).get('42'),
+        await changesOn(gitlabChangeRequests, 'git@gitlab.com:acme/app.git', { ...merge, labels: ['feature'] }).get('42'),
+        await changesOn(forgejoChangeRequests, 'https://codeberg.org/acme/app.git', {
+          ...pull,
+          html_url: 'https://codeberg.org/acme/app/pulls/42',
+          labels: [{ name: 'feature' }],
+        }).get('42'),
+      ]
+      return { asked, answers }
+    })
+    const answer = {
+      id: '42',
+      title: 'Add a login page',
+      state: 'open',
+      head: { branch: 'feature/login', commit: '4f2a9c1', fork: false },
+      base: { branch: 'main' },
+      labels: ['feature'],
+    }
+    expect(read).toEqual({
+      asked: [
+        'https://api.github.com/repos/acme/app/pulls/42',
+        'https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests/42',
+        'https://codeberg.org/api/v1/repos/acme/app/pulls/42',
+      ],
+      answers: [
+        { ...answer, url: 'https://github.com/acme/app/pull/42' },
+        { ...answer, url: 'https://gitlab.com/acme/app/-/merge_requests/42' },
+        { ...answer, url: 'https://codeberg.org/acme/app/pulls/42' },
+      ],
+    })
+  })
+
   it('checks a run-state document and writes its path from the runs entry', () => {
     const checked = consumer.run(async () => {
       const { badgeAddress, canonicalJson, checkWire, runStatePaths } = await import('@hyperfrontend/forge/runs')

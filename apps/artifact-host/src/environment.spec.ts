@@ -47,6 +47,8 @@ describe('environmentShape', () => {
         'ARTIFACT_HOST_REQUESTS_PER_MINUTE',
         'SHIELD_ORIGIN',
         'SHIELD_KEY',
+        'LOGS_ORIGIN',
+        'LOGS_KEY',
       ],
     ],
     [
@@ -60,6 +62,8 @@ describe('environmentShape', () => {
         'ARTIFACT_HOST_REQUESTS_PER_MINUTE',
         'SHIELD_ORIGIN',
         'SHIELD_KEY',
+        'LOGS_ORIGIN',
+        'LOGS_KEY',
         'ARTIFACT_HOST_KEY_LOCAL',
       ],
     ],

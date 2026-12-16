@@ -1,19 +1,5 @@
 import { describe, expect, it } from '@hyperfrontend/testing'
-import { claimText, compilePattern } from './patterns'
-
-describe('claimText', () => {
-  it.each([
-    ['a text', 'refs/heads/main', 'refs/heads/main'],
-    ['a whole number', 1137650466, '1137650466'],
-    ['an empty text', '', null],
-    ['a text over 1024 characters', 'a'.repeat(1025), null],
-    ['a fraction', 1.5, null],
-    ['an object', { id: 7 }, null],
-    ['a missing claim', undefined, null],
-  ])('reads %s', (_name, value, expected) => {
-    expect(claimText(value)).toBe(expected)
-  })
-})
+import { compilePattern } from './patterns'
 
 describe('compilePattern', () => {
   it.each([

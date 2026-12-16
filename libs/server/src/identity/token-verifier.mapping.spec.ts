@@ -57,6 +57,16 @@ describe('createTokenVerifier, two issuers', () => {
     await verifier.verify(tokenOf(clock, { alg: 'ES256', kid: 'b1' }, { iss: ISSUER_B, aud: 'reports-b' }, KEY_B), recordingContext())
     expect(provider.calls.map((call) => call.url)).toEqual([JWKS_A, JWKS_B])
   })
+
+  it('fetches the key set of every issuer under the bounds it was told', async () => {
+    const { verifier, clock, provider } = verifierBench({ keySets: { timeoutMs: 900, maxBytes: 20000 } })
+    await verifier.verify(tokenOf(clock, ES256, {}, KEY_A), recordingContext())
+    await verifier.verify(tokenOf(clock, { alg: 'ES256', kid: 'b1' }, { iss: ISSUER_B, aud: 'reports-b' }, KEY_B), recordingContext())
+    expect(provider.calls.map(({ url, timeoutMs, maxBytes }) => ({ url, timeoutMs, maxBytes }))).toEqual([
+      { url: JWKS_A, timeoutMs: 900, maxBytes: 20000 },
+      { url: JWKS_B, timeoutMs: 900, maxBytes: 20000 },
+    ])
+  })
 })
 
 describe('createTokenVerifier, the mapping', () => {

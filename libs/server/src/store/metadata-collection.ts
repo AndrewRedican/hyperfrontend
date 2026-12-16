@@ -1,4 +1,4 @@
-import type { JsonValue } from '../service/run'
+import type { JsonValue } from '../service/run-contract'
 import type { Collection, MetadataDocument, MetadataListQuery, MetadataPage, MetadataStore } from './contract'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { refuseOptions } from '../service/option-checks'

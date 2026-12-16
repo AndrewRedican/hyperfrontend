@@ -2,6 +2,7 @@ import type { ForgeStores } from '../runtime'
 import type { ForgeSettings } from '../settings'
 import type { OwnerTokenOptions } from './token'
 import { createHash } from 'node:crypto'
+import { readdirSync } from 'node:fs'
 import { posix, relative, sep } from 'node:path'
 import { after, afterEach } from 'node:test'
 import { describe, expect, it } from '@hyperfrontend/testing'
@@ -9,7 +10,8 @@ import { createTempDir, useTempDir } from '@hyperfrontend/testing/fs'
 import { OWNED, startOwned } from '../__test-utils__/owner'
 import { SETTINGS } from '../__test-utils__/service'
 import { memoryStores } from '../__test-utils__/stores'
-import { dataLayout, writeInstanceMark } from '../data-dir'
+import { dataLayout, markRestoring, prepareDataDirectory, writeInstanceMark } from '../data-dir'
+import { bindInstance, countersCollection } from '../instance'
 import { openDefaultStores } from '../open-stores'
 import { registryCollections } from '../registry/documents'
 import { profileIdOf } from '../registry/profiles'
@@ -18,6 +20,9 @@ import { issueOwnerToken } from './token'
 
 const SECOND = { issuer: 'https://one.test', subject: 'owner-2' }
 const TWO_OWNERS: ForgeSettings = { ...OWNED, owners: [...OWNED.owners, SECOND] }
+
+// note: The id of the instance the marked directories and the stores handed over both name.
+const INSTANCE = 'a'.repeat(32)
 
 // note: The data directories the commands write into, each with the mark of an instance of its settings' tenant.
 const MARKED = createTempDir()
@@ -33,7 +38,7 @@ let made = 0
 function markedDirectory(tenant: string): string {
   made += 1
   const directory = MARKED.mkdir(String(made))
-  writeInstanceMark(dataLayout(directory), { tenant, instance: 'a'.repeat(32) })
+  writeInstanceMark(dataLayout(directory), { tenant, instance: INSTANCE })
   return directory
 }
 
@@ -63,14 +68,23 @@ interface Handed {
 }
 
 /**
- * Builds memory stores the command opens through `openStores`, and a command's options that are all valid.
+ * Builds memory stores of one instance the command opens through `openStores`, its data directory, and a command's options that are all valid.
  *
  * @param settings - The settings; those with one owner when omitted.
  * @param audit - What an append to the audit answers; the audit's own when omitted.
+ * @param instance - The id the stores hold; the directory's own when omitted, none when `null`.
  * @returns The stores, the options, and what the command did with the stores.
  */
-function handed(settings: ForgeSettings = OWNED, audit?: () => Promise<never>): Handed {
+function handed(settings: ForgeSettings = OWNED, audit?: () => Promise<never>, instance: string | null = INSTANCE): Handed {
   const memory = memoryStores(() => 1000)
+  if (instance !== null) {
+    void countersCollection(memory.metadata).put(
+      tenantOf(settings),
+      'instance',
+      { schema: 1, repositories: 0, profiles: 0, instance },
+      null
+    )
+  }
   const inner: ForgeStores = audit === undefined ? memory : { ...memory, audit: { ...memory.audit, append: audit } }
   const seen: Handed = {
     stores: inner,
@@ -176,7 +190,7 @@ describe('issueOwnerToken', () => {
     expect((record?.expiresAt ?? 0) - (record?.createdAt ?? 0)).toBe(7 * 86400000)
   })
 
-  it('audits token.create with via command and no actor', async () => {
+  it('audits token.create with via command, no actor and the profile id of the owner', async () => {
     const { stores, options } = handed()
     const record = await recordOf(stores, await issueOwnerToken(options))
     expect((await stores.audit.read('forge')).data.map(({ action, actor, target, detail }) => ({ action, actor, target, detail }))).toEqual(
@@ -185,7 +199,12 @@ describe('issueOwnerToken', () => {
           action: 'token.create',
           actor: null,
           target: record?.id,
-          detail: { scopes: 'admin', 'expires-at': record?.expiresAt, via: 'command' },
+          detail: {
+            profile: profileIdOf('https://one.test', 'owner-1'),
+            scopes: 'admin',
+            'expires-at': record?.expiresAt,
+            via: 'command',
+          },
         },
       ]
     )
@@ -201,6 +220,12 @@ describe('issueOwnerToken', () => {
     const seen = handed()
     await issueOwnerToken(seen.options)
     expect(seen.closed).toBe(1)
+  })
+
+  it('issues a token beside as many as limits.tokens allows', async () => {
+    const { options } = handed({ ...OWNED, limits: { tokens: 1 } })
+    await issueOwnerToken(options)
+    expect(await refusalOf(issueOwnerToken(options))).toBeNull()
   })
 
   it('closes the stores when the write fails', async () => {
@@ -280,7 +305,7 @@ describe('issueOwnerToken, refusing', () => {
 
   it('refuses a data directory that holds no instance', async () => {
     expect(await refusalOf(issueOwnerToken({ ...handed().options, dataDir: MARKED.mkdir('empty') }))).toBe(
-      'the data directory holds no instance: start the instance on it once, or name the directory it runs on'
+      'the data directory holds no instance: name the directory an instance runs on, or one a backup was restored into'
     )
   })
 
@@ -288,6 +313,50 @@ describe('issueOwnerToken, refusing', () => {
     expect(await refusalOf(issueOwnerToken({ ...handed().options, dataDir: markedDirectory('acme') }))).toBe(
       'the data directory holds the instance of another tenant, acme'
     )
+  })
+
+  it('refuses a data directory a restore has not finished', async () => {
+    const { options } = handed()
+    markRestoring(dataLayout(options.dataDir))
+    expect(await refusalOf(issueOwnerToken(options))).toBe(
+      'the data directory holds a restore that has not finished: if none is running, restore the set again, into an empty directory'
+    )
+  })
+
+  it('refuses stores of another instance than the directory’s', async () => {
+    expect(await refusalOf(issueOwnerToken(handed(OWNED, undefined, 'd'.repeat(32)).options))).toBe(
+      `this data directory belongs to tenant forge and instance ${INSTANCE}; the stores are tenant forge and instance ${'d'.repeat(32)}`
+    )
+  })
+
+  it('writes no token into stores of another instance', async () => {
+    const { stores, options } = handed(OWNED, undefined, 'd'.repeat(32))
+    await refusalOf(issueOwnerToken(options))
+    expect((await registryCollections(stores.metadata).tokens.list('forge')).data).toEqual([])
+  })
+
+  it('closes the stores of another instance', async () => {
+    const seen = handed(OWNED, undefined, 'd'.repeat(32))
+    await refusalOf(issueOwnerToken(seen.options))
+    expect(seen.closed).toBe(1)
+  })
+
+  it('refuses stores that hold no instance', async () => {
+    expect(await refusalOf(issueOwnerToken(handed(OWNED, undefined, null).options))).toBe(
+      `the stores hold no instance; this data directory belongs to tenant forge and instance ${INSTANCE}`
+    )
+  })
+
+  it('refuses a data directory without forge.db when it is given no way to open stores', async () => {
+    expect(await refusalOf(issueOwnerToken({ ...handed().options, openStores: undefined }))).toBe(
+      'the data directory holds no forge.db: an instance that runs on stores of its own is opened with openStores'
+    )
+  })
+
+  it('makes no forge.db in a data directory without one', async () => {
+    const { options } = handed()
+    await refusalOf(issueOwnerToken({ ...options, openStores: undefined }))
+    expect(readdirSync(options.dataDir)).toEqual(['instance.json'])
   })
 
   it('opens no stores for a command it refuses', async () => {
@@ -313,7 +382,7 @@ describe('issueOwnerToken, on an instance', () => {
   }
 
   it('writes into SQLite in the data directory when it is given no way to open stores', async () => {
-    writeInstanceMark(dataLayout(temp.path), { tenant: 'forge', instance: 'a'.repeat(32) })
+    await bindInstance(prepareDataDirectory(temp.path), sqlite().metadata, 'forge')
     const token = await issueOwnerToken({ dataDir: temp.path, settings: OWNED, scopes: ['git:read'], days: 1, name: 'recovery' })
     expect(await recordOf(sqlite(), token)).toMatchObject({ name: 'recovery', scopes: ['git:read'] })
   })
@@ -329,7 +398,12 @@ describe('issueOwnerToken, on an instance', () => {
   it('issues a token the owner API refuses when it lacks the admin scope', async () => {
     const { api, forge } = await startOwned({ dataDir: temp.path })
     const stores = { ...forge.stores, close: async () => undefined }
-    const token = await issueOwnerToken({ ...handed().options, scopes: ['git:read', 'git:write'], openStores: () => stores })
+    const token = await issueOwnerToken({
+      ...handed().options,
+      dataDir: temp.path,
+      scopes: ['git:read', 'git:write'],
+      openStores: () => stores,
+    })
     const answer = await api('GET', '/status', `Bearer ${token}`)
     await forge.stop()
     expect(answer.status).toBe(403)
@@ -338,7 +412,7 @@ describe('issueOwnerToken, on an instance', () => {
   it('issues a token of an owner who never signed in, which the owner API accepts', async () => {
     const { api, forge } = await startOwned({ dataDir: temp.path, settings: TWO_OWNERS })
     const stores = { ...forge.stores, close: async () => undefined }
-    const token = await issueOwnerToken({ ...handed(TWO_OWNERS).options, owner: SECOND, openStores: () => stores })
+    const token = await issueOwnerToken({ ...handed(TWO_OWNERS).options, dataDir: temp.path, owner: SECOND, openStores: () => stores })
     const answer = await api('GET', '/status', `Bearer ${token}`)
     await forge.stop()
     expect(answer.status).toBe(200)

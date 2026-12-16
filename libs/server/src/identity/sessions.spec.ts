@@ -71,6 +71,12 @@ describe('createSessions', () => {
     expect([sessionBench({ store: true }).sessions.revocable, sessionBench().sessions.revocable]).toEqual([true, false])
   })
 
+  it('draws the id of a session from the injected source', async () => {
+    const randomBytes = (length: number): Uint8Array => new Uint8Array(length).fill(7)
+    const { session } = await createSessions({ keys: ringOf('k1') }, { clock: handClock(), randomBytes }).issue(WHO, recordingContext())
+    expect(session.id).toBe(Buffer.alloc(16, 7).toString('base64url'))
+  })
+
   it('refuses a clock below the floor of a wall clock when it is built', () => {
     const monotonic = { now: () => 5000, setTimeout: () => 0, clearTimeout: () => undefined }
     expect(() => createSessions({ keys: ringOf('k1') }, { clock: monotonic })).toThrow(

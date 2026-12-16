@@ -1,6 +1,6 @@
 import type { ServiceClock } from './clock'
 import type { RequestEvent } from './events'
-import type { ProcessOutput, RunContext, RunDeps, ServiceDefinition, StartedService } from './run'
+import type { ProcessOutput, RunContext, RunDeps, ServiceDefinition, StartedService } from './run-contract'
 import { EventEmitter } from 'node:events'
 import { createDeferred, describe, expect, flushPromises, it } from '@hyperfrontend/testing'
 import { defineEnvironment, optional, required } from '../environment/contract'

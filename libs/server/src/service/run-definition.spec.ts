@@ -55,6 +55,10 @@ describe('definitionProblems', () => {
       expect(definitionProblems(definition({ startTimeoutMs: 2147483647, stopTimeoutMs: 2147483647 }))).toEqual([])
     })
 
+    it.each([null, {}, 'stdout'])('refuses a "lines" that is %j', (lines) => {
+      expect(definitionProblems(definition({ lines }))).toEqual(['"lines" must be a function.'])
+    })
+
     it('leaves the immutable section unjudged, whatever it is', () => {
       expect(definitionProblems(definition({ immutable: () => undefined }))).toEqual([])
     })
@@ -161,7 +165,7 @@ describe('readDefinition', () => {
     expect(readDefinition(null).detail).toEqual(['  - the definition must be an object.'])
   })
 
-  it.each(['environment', 'start', 'immutable', 'startTimeoutMs', 'stopTimeoutMs'])(
+  it.each(['environment', 'start', 'lines', 'immutable', 'startTimeoutMs', 'stopTimeoutMs'])(
     'gives the name of what the %s getter threw, and nothing of its message',
     (name) => {
       expect(readDefinition(withGetter(name, boom))).toEqual({
@@ -174,7 +178,7 @@ describe('readDefinition', () => {
     }
   )
 
-  it.each(['environment', 'start', 'immutable', 'startTimeoutMs', 'stopTimeoutMs'])('reads the %s member once', (name) => {
+  it.each(['environment', 'start', 'lines', 'immutable', 'startTimeoutMs', 'stopTimeoutMs'])('reads the %s member once', (name) => {
     const reads: string[] = []
     readDefinition(withGetter(name, () => (reads.push(name), undefined)))
     expect(reads).toEqual([name])

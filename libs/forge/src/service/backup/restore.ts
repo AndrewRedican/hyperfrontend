@@ -10,13 +10,22 @@ import { pipeline } from 'node:stream/promises'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { SYSTEM_CLOCK } from '../clock'
-import { prepareDataDirectory, repositoryDirectory, writeInstanceMark } from '../data-dir'
+import {
+  dataLayout,
+  isRestoring,
+  layDataDirectory,
+  markRestoring,
+  repositoryDirectory,
+  unmarkRestoring,
+  writeInstanceMark,
+} from '../data-dir'
 import { defaultKillTree } from '../git/end'
 import { createGitRunner } from '../git/run'
 import { checkGitVersion } from '../git/version'
 import { countersCollection, LEASE_NAME } from '../instance'
 import { openDefaultStores, unheard } from '../open-stores'
 import { DEFAULT_TENANT } from '../settings'
+import { dropTokens, endSessions } from './restore-credentials'
 import { everyObject, fetchManifest, headsDigest, SET_ID, SET_KEYS, setsOf } from './set'
 
 /** What a restore is given. */
@@ -31,6 +40,12 @@ export interface RestoreOptions {
   readonly git?: readonly [string, ...string[]]
   /** The tenant of the instance the set came from, whose lease entry is deleted; `forge` when omitted. */
   readonly tenant?: string
+  /**
+   * What becomes of the access tokens in the set's database. `keep`, when omitted, restores them as the set holds them, so one revoked
+   * after the backup works again until it is revoked again. `drop` deletes every one, and each person makes new ones. A set without a
+   * database holds no token, so neither word changes anything there.
+   */
+  readonly tokens?: 'keep' | 'drop'
 }
 
 /** One repository a restore brought back. */
@@ -163,15 +178,16 @@ async function restoreRepository(
 
 /**
  * Restores a set's database: downloaded and checked, put in place, its lease entry deleted so that an instance started on the target
- * takes the lease at once and never waits out the one its original held, and the target bound to the instance the database names.
+ * takes the lease at once and never waits out the one its original held, the sessions of everyone it knows ended, its tokens deleted when
+ * the restore drops them, and the target bound to the instance the database names.
  *
- * @param store - The backup store.
+ * @param options - What the restore was given.
  * @param layout - The target's layout.
  * @param set - The set's id.
  * @param object - The database's copy as the manifest names it.
- * @param tenant - The tenant of the instance the set came from.
  */
-async function restoreDatabase(store: BackupStore, layout: DataLayout, set: string, object: StoredObject, tenant: string): Promise<void> {
+async function restoreDatabase(options: RestoreOptions, layout: DataLayout, set: string, object: StoredObject): Promise<void> {
+  const { store, tenant = DEFAULT_TENANT } = options
   const staged = join(layout.tmp, 'forge.db')
   await download(store, SET_KEYS.database(set), object, staged)
   renameSync(staged, join(layout.root, 'forge.db'))
@@ -180,6 +196,8 @@ async function restoreDatabase(store: BackupStore, layout: DataLayout, set: stri
     await stores.keyValue.delete(tenant, `lease/${LEASE_NAME}`)
     const counters = await countersCollection(stores.metadata).get(tenant, 'instance')
     if (counters === null) throw createError(`the set's database holds no instance of the tenant ${tenant}`)
+    await endSessions(stores, tenant)
+    if (options.tokens === 'drop') await dropTokens(stores, tenant)
     writeInstanceMark(layout, { tenant, instance: counters.value.instance })
   } finally {
     await stores.close()
@@ -187,7 +205,7 @@ async function restoreDatabase(store: BackupStore, layout: DataLayout, set: stri
 }
 
 /**
- * Restores a set into a target that is an empty directory.
+ * Restores a set into a target that holds nothing but the mark of a running restore.
  *
  * @param options - What the restore was given.
  * @param manifest - The set's manifest.
@@ -195,7 +213,7 @@ async function restoreDatabase(store: BackupStore, layout: DataLayout, set: stri
  * @returns What was restored.
  */
 async function restoreInto(options: RestoreOptions, manifest: BackupManifest, target: string): Promise<RestoreSummary> {
-  const layout = prepareDataDirectory(target)
+  const layout = layDataDirectory(target)
   const git = createGitRunner({
     command: options.git ?? ['git'],
     layout,
@@ -209,9 +227,7 @@ async function restoreInto(options: RestoreOptions, manifest: BackupManifest, ta
   await checkGitVersion(git)
   const repositories: RestoredRepository[] = []
   for (const entry of manifest.repositories) repositories.push(await restoreRepository(options.store, git, layout, manifest.set, entry))
-  if (manifest.database !== null) {
-    await restoreDatabase(options.store, layout, manifest.set, manifest.database, options.tenant ?? DEFAULT_TENANT)
-  }
+  if (manifest.database !== null) await restoreDatabase(options, layout, manifest.set, manifest.database)
   return freeze({ set: manifest.set, repositories, database: manifest.database === null ? 'absent' : 'restored' })
 }
 
@@ -222,15 +238,25 @@ async function restoreInto(options: RestoreOptions, manifest: BackupManifest, ta
  * database reads it. Each repository is restored from its bundle ref for ref, so the refs under `refs/remotes/` survive, checked by
  * `fsck`, and compared with the refs the set recorded. With the database come the registry, the profiles, the tokens' digests, the
  * queued jobs and the instance's id; the lease its original held is deleted. A set made on stores that cannot copy themselves holds no
- * database, and the consumer restores its own stores. No repository configuration is written: the instance applies it at its boot. A
- * restore that fails once it has begun to write leaves the target an empty directory, so nothing half restored can be started; one
- * refused before that, for its target or its set, writes nothing and makes no target. It runs as the user the service will run as,
- * since Git refuses a repository another user owns. An instance started on a restored copy beside its original runs with
- * `FORGE_OUTBOUND=off`: the database holds the original's queued deliveries and mirror runs.
+ * database, and the consumer restores its own stores. No repository configuration is written: the instance applies it at its boot. It
+ * runs as the user the service will run as, since Git refuses a repository another user owns. An instance started on a restored copy
+ * beside its original runs with `FORGE_OUTBOUND=off`: the database holds the original's queued deliveries and mirror runs.
  *
- * @param options - The store, the set, the target, and the `git` executable and the tenant when they are not the defaults.
+ * A restored database is the past, and what was undone since the backup is back: a collaborator removed, a repository made private or
+ * deleted, a hook or a mirror taken away, a token revoked. The sessions of everyone with a profile in the set are ended, so a cookie
+ * signed out of after the backup opens nothing; someone who first signed in after the backup has no profile in it, and a new key in
+ * `FORGE_SESSION_KEYS`, without the old one, is what ends theirs. Tokens are kept unless `tokens` is `drop`: revoke again those that were
+ * revoked since. A set holds neither the settings nor any secret of the environment, so an instance on the target is given its own.
+ *
+ * The first file written into the target says that a restore is running, and it is the last thing removed. A restore that fails leaves
+ * the target an empty directory. One whose process is ended leaves that file, and then no instance starts on the directory, no token is
+ * written into it and no restore goes into it until it is emptied; so it is even when the process was ended after the last write and
+ * before the removal, since nothing tells that directory from a partial one. A restore refused before it writes, for its options, its
+ * target or its set, makes no target.
+ *
+ * @param options - The store, the set, the target, what becomes of the tokens, and the `git` executable and the tenant when they are not the defaults.
  * @returns The set, each repository with its refs, and whether a database was restored.
- * @throws {Error} One sentence that says what was refused: a target that holds files, a set that is no id, a store without a complete set, a set without a manifest, an object that is missing, misnamed or differs, a bundle Git refuses, refs that differ.
+ * @throws {Error} One sentence that says what was refused: a `tokens` that is neither word, a target that holds files or an unfinished restore, a set that is no id, a store without a complete set, a set without a manifest, an object that is missing, misnamed or differs, a bundle Git refuses, refs that differ.
  *
  * @example The newest set of a directory of backups, into a new data directory
  * ```typescript
@@ -241,16 +267,35 @@ async function restoreInto(options: RestoreOptions, manifest: BackupManifest, ta
  * ```
  */
 export async function restoreForge(options: RestoreOptions): Promise<RestoreSummary> {
+  // why: a misspelt word that was read as keep would leave a revoked token working
+  if (options.tokens !== undefined && options.tokens !== 'keep' && options.tokens !== 'drop')
+    throw createError('tokens must be keep or drop')
   const target = resolve(options.target)
+  const layout = dataLayout(target)
+  if (isRestoring(layout)) {
+    throw createError(
+      'the target holds a restore that has not finished: if none is running, delete what it holds, or restore into another directory'
+    )
+  }
   const found = statSync(target, { throwIfNoEntry: false })
   if (found !== undefined && !(found.isDirectory() && readdirSync(target).length === 0)) {
     throw createError('the target holds files; restore into an empty directory')
   }
   const manifest = await manifestOf(options.store, options.set)
   mkdirSync(target, { recursive: true, mode: 0o700 })
-  return restoreInto(options, manifest, target).catch((error: unknown) => {
-    // why: a target with some repositories and no database, or a database and no mark, would start as an instance that lost data
-    for (const entry of readdirSync(target)) rmSync(join(target, entry), { recursive: true, force: true })
-    throw error
-  })
+  markRestoring(layout)
+  return restoreInto(options, manifest, target).then(
+    (summary) => {
+      unmarkRestoring(layout)
+      return summary
+    },
+    (error: unknown) => {
+      // why: a target with some repositories and no database, or a database and no mark, would start as an instance that lost data; the mark of the restore goes last, for a process ended while it deletes
+      for (const entry of readdirSync(target).filter((name) => join(target, name) !== layout.incomplete)) {
+        rmSync(join(target, entry), { recursive: true, force: true })
+      }
+      unmarkRestoring(layout)
+      throw error
+    }
+  )
 }

@@ -1,9 +1,11 @@
 import type { Reader, Secret, Variable } from '@hyperfrontend/server/environment'
+import type { LineVariables } from '@hyperfrontend/server/lines'
 import type { ShieldVariables } from '@hyperfrontend/server/shield'
 import type { RunStateSettings } from './settings'
 import { isAbsolute } from 'node:path'
 import { freeze, fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { asCorsOrigin, asDuration, asList, asPort, asSecret, asText, optional, required } from '@hyperfrontend/server/environment'
+import { lineVariables } from '@hyperfrontend/server/lines'
 import { shieldVariables } from '@hyperfrontend/server/shield'
 
 // note: A whole number as a variable writes it: digits alone, no sign, no padding.
@@ -53,6 +55,8 @@ export type RunStateEnvironment = {
   readonly state: StateVariables
   /** Where its central shield is, and its key there. */
   readonly shield: ShieldVariables
+  /** Where its lines are kept beside its standard output, and its key there. */
+  readonly logs: LineVariables
   /** The secret of each service key, under the variable its settings name. */
   readonly keys: Readonly<Record<string, Variable<Secret>>>
 }
@@ -135,12 +139,14 @@ export function environmentShape(settings: RunStateSettings): RunStateEnvironmen
     },
     state: {
       RUN_STATE_RETAIN_RUNS: optional(asCount(1, 100000), 500),
-      // why: three hours is longer than the longest job limit of the pipeline that writes here, so an attempt that still runs never reads as abandoned
+      // why: every task a leg starts or ends is a change to its attempt, and the pipeline that writes here ends a task at 75 minutes at the latest, so an attempt that still runs is never silent for three hours however long its jobs may take
       RUN_STATE_ABANDONED_AFTER: optional(asDuration({ minMs: 60000, maxMs: 604800000 }), 10800000),
       RUN_STATE_READS_PER_MINUTE: optional(asCount(1, 1000000), 600),
     },
     // why: without both variables the service keeps its exclusions in the process, as it does in development and under its specs
     shield: shieldVariables(),
+    // why: without both variables the service writes to its standard output alone, as it does in development and under its specs
+    logs: lineVariables(),
     keys: fromEntries(settings.keys.map((key) => [key.variable, required(asSecret({ minLength: 32 }))])),
   }
 }

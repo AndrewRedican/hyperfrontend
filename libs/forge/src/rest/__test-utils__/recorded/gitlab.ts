@@ -1,0 +1,186 @@
+/**
+ * Public records of GitLab's REST API, fetched without an account on 2026-12-15 and trimmed to the members around those the adapter reads.
+ * Every person in them is replaced; a title, a branch, a label, an id and an address are as they were answered.
+ * A note is not shown without an account, so its shape is from the documentation of the notes API.
+ *
+ * @module rest/__test-utils__/recorded/gitlab
+ */
+import type { HostRecord } from '../../record'
+
+/** An open merge request from a branch of the project itself, as `GET /projects/gitlab-org%2Fcli/merge_requests` listed it. */
+export const GITLAB_OPEN: HostRecord = {
+  id: 587737489,
+  iid: 4746,
+  project_id: 34675721,
+  title: 'Draft: feat(minder): match OpenCode tool calls against the policy snapshot',
+  state: 'opened',
+  created_at: '2026-12-14T07:51:12.778Z',
+  updated_at: '2026-12-14T07:51:16.370Z',
+  merged_at: null,
+  closed_at: null,
+  target_branch: 'main',
+  source_branch: '634680-opencode-policy-hook',
+  source_project_id: 34675721,
+  target_project_id: 34675721,
+  labels: ['Category:AI Governance', 'devops::security governance', 'group::ai governance', 'section::sec', 'type::feature'],
+  draft: true,
+  sha: '758631261db9065c89bed78d0a11811f9eb6a060',
+  merge_commit_sha: null,
+  squash_commit_sha: null,
+  web_url: 'https://gitlab.com/gitlab-org/cli/-/merge_requests/4746',
+  squash: true,
+  author: {
+    id: 1001,
+    username: 'a-person',
+    name: 'A Person',
+  },
+  description: 'The description.',
+}
+
+/** An open merge request from a fork, as the same route listed it. */
+export const GITLAB_FORK: HostRecord = {
+  id: 587608495,
+  iid: 4740,
+  project_id: 34675721,
+  title: 'chore(deps): update module software.sslmate.com/src/go-pkcs12 to v0.8.0',
+  state: 'opened',
+  created_at: '2026-12-14T02:09:02.863Z',
+  updated_at: '2026-12-14T04:08:18.698Z',
+  merged_at: null,
+  closed_at: null,
+  target_branch: 'main',
+  source_branch: 'renovate/software.sslmate.com-src-go-pkcs12-0.x',
+  source_project_id: 57963790,
+  target_project_id: 34675721,
+  labels: [
+    'automation:bot-authored',
+    'automation:bot-no-updates',
+    'category:gitlab cli',
+    'deps-risk::high',
+    'devops::ai clients',
+    'gitlab-bot::category::project-rules',
+    'gitlab-bot::manual-approve',
+    'gitlab-bot::risk::high',
+    'group::developer clients',
+    'maintenance::dependency',
+    'section::ai',
+    'type::maintenance',
+  ],
+  draft: false,
+  sha: 'f7683aa2b45994acbca9a7b96fd78ef113486db5',
+  merge_commit_sha: null,
+  squash_commit_sha: null,
+  web_url: 'https://gitlab.com/gitlab-org/cli/-/merge_requests/4740',
+  squash: false,
+  author: {
+    id: 1001,
+    username: 'a-person',
+    name: 'A Person',
+  },
+  description: 'The description.',
+}
+
+/** A merged merge request, squashed, as `GET /projects/gitlab-org%2Fcli/repository/commits/<its merge commit>/merge_requests` listed it. */
+export const GITLAB_MERGED: HostRecord = {
+  id: 586686742,
+  iid: 4733,
+  project_id: 34675721,
+  title: 'docs(artifact-central): apply the publish --go help-text wording',
+  state: 'merged',
+  created_at: '2026-12-11T16:52:38.165Z',
+  updated_at: '2026-12-11T17:16:55.164Z',
+  merged_at: '2026-12-11T17:16:55.586Z',
+  closed_at: null,
+  target_branch: 'main',
+  source_branch: 'a-person/8861-publish-help-wording',
+  source_project_id: 34675721,
+  target_project_id: 34675721,
+  labels: [
+    'Technical Writing',
+    'category:gitlab cli',
+    'code-risk::low',
+    'devops::ai clients',
+    'docs-risk::low',
+    'documentation',
+    'gitlab-bot::auto-approve',
+    'gitlab-bot::category::project-rules',
+    'gitlab-bot::risk::low',
+    'group::developer clients',
+    'section::ai',
+    'type::maintenance',
+  ],
+  draft: false,
+  sha: 'ce76f96915144e94fd1ef50b99d50e80c27d1510',
+  merge_commit_sha: '7b8d72b7faab5e740842fc50d48425279a33e0bf',
+  squash_commit_sha: 'a48016d622eeaefed0b0c85c22a4f9b9c3515c0e',
+  web_url: 'https://gitlab.com/gitlab-org/cli/-/merge_requests/4733',
+  squash: true,
+  author: {
+    id: 1001,
+    username: 'a-person',
+    name: 'A Person',
+  },
+  description: 'The description.',
+}
+
+/** A merge request closed without a merge, as `GET /projects/gitlab-org%2Fcli/merge_requests?state=closed` listed it. */
+export const GITLAB_CLOSED: HostRecord = {
+  id: 587555024,
+  iid: 4736,
+  project_id: 34675721,
+  title: 'chore(deps): bump golangci-lint to v2.16.0',
+  state: 'closed',
+  created_at: '2026-12-13T22:43:30.381Z',
+  updated_at: '2026-12-14T01:26:54.140Z',
+  merged_at: null,
+  closed_at: '2026-12-14T01:26:53.847Z',
+  target_branch: 'main',
+  source_branch: 'bump-golangci-lint-2.16.0',
+  source_project_id: 34675721,
+  target_project_id: 34675721,
+  labels: [
+    'category:gitlab cli',
+    'deps-risk::medium',
+    'devops::ai clients',
+    'gitlab-bot::category::project-rules',
+    'gitlab-bot::manual-approve',
+    'gitlab-bot::risk::medium',
+    'group::developer clients',
+    'maintenance::dependency',
+    'section::ai',
+    'specs-risk::low',
+    'tooling-risk::medium',
+    'type::maintenance',
+  ],
+  draft: false,
+  sha: '4c0c66ae46871ea780edddbe0b07e045fd22ad19',
+  merge_commit_sha: null,
+  squash_commit_sha: null,
+  web_url: 'https://gitlab.com/gitlab-org/cli/-/merge_requests/4736',
+  squash: true,
+  author: {
+    id: 1001,
+    username: 'a-person',
+    name: 'A Person',
+  },
+  description: 'The description.',
+}
+
+/** A note, in the shape the documentation gives `GET /projects/:id/merge_requests/:iid/notes`. */
+export const GITLAB_NOTE: HostRecord = {
+  id: 301,
+  type: null,
+  body: 'A note.',
+  author: {
+    id: 1001,
+    username: 'a-person',
+    name: 'A Person',
+  },
+  created_at: '2026-12-14T09:22:45Z',
+  updated_at: '2026-12-14T09:22:45Z',
+  system: false,
+  noteable_type: 'MergeRequest',
+  resolvable: false,
+  confidential: false,
+  internal: false,
+}

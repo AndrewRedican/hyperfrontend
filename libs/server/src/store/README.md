@@ -1,8 +1,8 @@
 # store
 
-Storage a service keeps its state in, as five small interfaces: key-value entries, an audit log, blobs, JSON documents and a job queue. Each is implemented in memory, the audit log and blobs also on plain files, and four of them in one SQLite file through [`/store/sqlite`](https://www.hyperfrontend.dev/docs/libraries/server/store/sqlite/). A service is written against an interface, so the same code runs on memory in a spec and on a file in production, or on an implementation of its own.
+Storage a service keeps its state in, as six small interfaces: key-value entries, an audit log, blobs, JSON documents, a job queue and lines of text. Each is implemented in memory, the audit log and blobs also on plain files, and all but blobs in SQLite through [`/store/sqlite`](https://www.hyperfrontend.dev/docs/libraries/server/store/sqlite/). A service is written against an interface, so the same code runs on memory in a spec and on a file in production, or on an implementation of its own.
 
-This entry runs on Node.js only. Every operation takes a tenant first, the name that keeps one customer's data apart from another's, and returns a promise. A service with no customers passes one constant, and so does state that is the service's own, such as what the helpers below keep.
+This entry runs on Node.js only. Every operation returns a promise. Except in the line store, and where a worker leases jobs and hands them back, it takes a tenant first, the name that keeps one customer's data apart from another's. A service with no customers passes one constant, and so does state that is the service's own, such as what the helpers below keep.
 
 ```ts
 import { memoryKeyValueStore } from '@hyperfrontend/server/store'
@@ -24,10 +24,11 @@ const again = await store.take('acme', 'code/41c2') // null: of two callers, one
 | [`BlobStore`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-BlobStore)         | Immutable bytes under their SHA-256                          | [`memoryBlobStore`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-memoryBlobStore)         | [`directoryBlobStore`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-directoryBlobStore) |
 | [`MetadataStore`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-MetadataStore) | JSON documents written against the version that was read     | [`memoryMetadataStore`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-memoryMetadataStore) | SQLite                                                                                                    |
 | [`JobQueue`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-JobQueue)           | Jobs delivered at least once, leased to one worker at a time | [`memoryJobQueue`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-memoryJobQueue)           | SQLite                                                                                                    |
+| [`LineStore`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-LineStore)         | Lines of text from many writers, trimmed by age and count    | [`memoryLineStore`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-memoryLineStore)         | SQLite, in a file of its own                                                                              |
 
-The SQLite implementations are one file opened through the [`/store/sqlite`](https://www.hyperfrontend.dev/docs/libraries/server/store/sqlite/) entry, which needs Node.js 24 or later. Everything on this page runs on every Node.js the package supports.
+The SQLite implementations are one file, and a second for the lines, opened through the [`/store/sqlite`](https://www.hyperfrontend.dev/docs/libraries/server/store/sqlite/) entry, which needs Node.js 24 or later. Everything on this page runs on every Node.js the package supports.
 
-A memory store lives in one process and is bounded: past its bound a write rejects with `store-full`. The file and SQLite ones are for one machine, and none ships for a networked database: a service that needs one implements the interface. The memory and file implementations hold no timer and no handle between two operations, so they have nothing to close; the SQLite stores have one close. A file a store creates gets the mode the process's mask allows, so on a host shared with other users the service runs under a restrictive mask, such as 077.
+A memory store lives in one process and is bounded: past its bound a write rejects with `store-full`. The memory store of lines alone has no bound but its trim. The file and SQLite ones are for one machine, and none ships for a networked database: a service that needs one implements the interface. The memory and file implementations hold no timer and no handle between two operations, so they have nothing to close; the SQLite stores have one close per file. A file a store creates gets the mode the process's mask allows, so on a host shared with other users the service runs under a restrictive mask, such as 077.
 
 Every audit log is append-only by its interface, which has no update and no delete, and none claims tamper evidence: whoever can write the volume or the database can rewrite a log unseen.
 
@@ -61,6 +62,36 @@ Four helpers put a key-value store to work, each with a section below:
 | [`storeMemory`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-storeMemory)         | A schedule's record, so that its interval survives a restart        |
 | [`storeLease`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-storeLease)           | A schedule's lease, so that a turn runs in one of several replicas  |
 | [`tenantTextStore`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-tenantTextStore) | The text store identity keeps revocations and single-use marks in   |
+
+## Lines
+
+The line store keeps what services log, such as the lines the [`/lines`](https://www.hyperfrontend.dev/docs/libraries/server/lines/) entry ships, and answers one question across all of them. It is asked by time, by writer and by text, and it forgets:
+
+```ts
+import { memoryLineStore } from '@hyperfrontend/server/store'
+
+const lines = memoryLineStore()
+const now = Date.now()
+const line = 'request method=GET route=runs status=502 outcome=sent ms=31'
+await lines.append('gateway', [{ at: now, line }])
+
+// the newest 200 of the last hour, oldest first
+const failed = await lines.query({
+  since: now - 3_600_000,
+  contains: 'status=5',
+  limit: 200,
+})
+
+const removed = await lines.trim({
+  olderThan: now - 604_800_000,
+  most: 400_000,
+  share: 80_000,
+})
+```
+
+A trim removes every line past the age. Then, only if more lines than the count are left, it takes each writer's oldest lines down to its share, so a writer that floods the store loses its own history and no other writer's. Make the share the count divided by the number of writers: writers all within their share lose nothing, even above the count. Both numbers count lines and not bytes, so size the disk for that many of your longest lines.
+
+A line is kept as it is given, half a character that stands alone excepted, which becomes U+FFFD. One given twice is kept twice. Nothing trims by itself: call it from a schedule.
 
 ## Failures
 

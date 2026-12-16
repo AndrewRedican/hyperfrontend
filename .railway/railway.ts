@@ -6,6 +6,7 @@ export default defineRailway(() => {
   const hyperfrontend = github('AndrewRedican/hyperfrontend', { checkSuites: false, rootDirectory: '/' })
   // why: a push trigger cannot be switched off in the file, so every service watches a path no commit touches and Railway never queues a build of its own
   const pipelineOwned = ['/.railway/pipeline-deploys/**']
+  // why: each build command installs with `npm i`, never `npm ci`: Railpack mounts its build cache on node_modules/.cache, and `npm ci` first deletes everything under node_modules, which fails on a mount point
 
   const koiVue = service('koi-vue', {
     source: hyperfrontend,
@@ -15,7 +16,7 @@ export default defineRailway(() => {
       builder: 'RAILPACK',
       watchPatterns: pipelineOwned,
     },
-    start: 'npx -y @hyperfrontend/features@0.14.0 serve --root dist/apps/demos/koi-pond/site/fish-vue --host 0.0.0.0',
+    start: 'npx -y @hyperfrontend/features@0.15.0 serve --root dist/apps/demos/koi-pond/site/fish-vue --host 0.0.0.0',
     healthcheck: '/',
     deploy: { limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
     cdn: { enabled: true, purgeOnDeploy: 'html' },
@@ -30,7 +31,7 @@ export default defineRailway(() => {
       builder: 'RAILPACK',
       watchPatterns: pipelineOwned,
     },
-    start: 'npx -y @hyperfrontend/features@0.14.0 serve --root dist/apps/demos/koi-pond/site --host 0.0.0.0',
+    start: 'npx -y @hyperfrontend/features@0.15.0 serve --root dist/apps/demos/koi-pond/site --host 0.0.0.0',
     healthcheck: '/',
     deploy: { limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
     cdn: { enabled: true, purgeOnDeploy: 'html' },
@@ -44,7 +45,7 @@ export default defineRailway(() => {
       builder: 'RAILPACK',
       watchPatterns: pipelineOwned,
     },
-    start: 'npx -y @hyperfrontend/features@0.14.0 serve --root dist/apps/demos/heartbeat/app --host 0.0.0.0',
+    start: 'npx -y @hyperfrontend/features@0.15.0 serve --root dist/apps/demos/heartbeat/app --host 0.0.0.0',
     healthcheck: '/',
     cdn: { enabled: true, purgeOnDeploy: 'html' },
     replicas: { 'europe-west4-drams3a': 1 },
@@ -58,7 +59,7 @@ export default defineRailway(() => {
       builder: 'RAILPACK',
       watchPatterns: pipelineOwned,
     },
-    start: 'npx -y @hyperfrontend/features@0.14.0 serve --root dist/apps/demos/koi-pond/site/fish-angular --host 0.0.0.0',
+    start: 'npx -y @hyperfrontend/features@0.15.0 serve --root dist/apps/demos/koi-pond/site/fish-angular --host 0.0.0.0',
     healthcheck: '/',
     deploy: { limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
     cdn: { enabled: true, purgeOnDeploy: 'html' },
@@ -72,7 +73,7 @@ export default defineRailway(() => {
       builder: 'RAILPACK',
       watchPatterns: pipelineOwned,
     },
-    start: 'npx -y @hyperfrontend/features@0.14.0 serve --root dist/apps/demos/koi-pond/site/fish-solid --host 0.0.0.0',
+    start: 'npx -y @hyperfrontend/features@0.15.0 serve --root dist/apps/demos/koi-pond/site/fish-solid --host 0.0.0.0',
     healthcheck: '/',
     deploy: { limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
     cdn: { enabled: true, purgeOnDeploy: 'html' },
@@ -87,7 +88,7 @@ export default defineRailway(() => {
       builder: 'RAILPACK',
       watchPatterns: pipelineOwned,
     },
-    start: 'npx -y @hyperfrontend/features@0.14.0 serve --root dist/apps/demos/koi-pond/site/fish-lit --host 0.0.0.0',
+    start: 'npx -y @hyperfrontend/features@0.15.0 serve --root dist/apps/demos/koi-pond/site/fish-lit --host 0.0.0.0',
     healthcheck: '/',
     deploy: { limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
     cdn: { enabled: true, purgeOnDeploy: 'html' },
@@ -102,7 +103,7 @@ export default defineRailway(() => {
       builder: 'RAILPACK',
       watchPatterns: pipelineOwned,
     },
-    start: 'npx -y @hyperfrontend/features@0.14.0 serve --root dist/apps/demos/koi-pond/site/fish-preact --host 0.0.0.0',
+    start: 'npx -y @hyperfrontend/features@0.15.0 serve --root dist/apps/demos/koi-pond/site/fish-preact --host 0.0.0.0',
     healthcheck: '/',
     deploy: { limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
     cdn: { enabled: true, purgeOnDeploy: 'html' },
@@ -117,7 +118,7 @@ export default defineRailway(() => {
       builder: 'RAILPACK',
       watchPatterns: pipelineOwned,
     },
-    start: 'npx -y @hyperfrontend/features@0.14.0 serve --root dist/apps/demos/clock/app --host 0.0.0.0',
+    start: 'npx -y @hyperfrontend/features@0.15.0 serve --root dist/apps/demos/clock/app --host 0.0.0.0',
     healthcheck: '/',
     cdn: { enabled: true, purgeOnDeploy: 'html' },
     replicas: { 'europe-west4-drams3a': 1 },
@@ -132,7 +133,7 @@ export default defineRailway(() => {
       builder: 'RAILPACK',
       watchPatterns: pipelineOwned,
     },
-    start: 'npx -y @hyperfrontend/features@0.14.0 serve --root dist/apps/demos/koi-pond/site/fish-svelte --host 0.0.0.0',
+    start: 'npx -y @hyperfrontend/features@0.15.0 serve --root dist/apps/demos/koi-pond/site/fish-svelte --host 0.0.0.0',
     healthcheck: '/',
     deploy: { limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
     cdn: { enabled: true, purgeOnDeploy: 'html' },
@@ -147,7 +148,7 @@ export default defineRailway(() => {
       builder: 'RAILPACK',
       watchPatterns: pipelineOwned,
     },
-    start: 'npx -y @hyperfrontend/features@0.14.0 serve --root dist/apps/demos/koi-pond/site/fish-react --host 0.0.0.0',
+    start: 'npx -y @hyperfrontend/features@0.15.0 serve --root dist/apps/demos/koi-pond/site/fish-react --host 0.0.0.0',
     healthcheck: '/',
     deploy: { limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
     cdn: { enabled: true, purgeOnDeploy: 'html' },
@@ -162,7 +163,7 @@ export default defineRailway(() => {
       builder: 'RAILPACK',
       watchPatterns: pipelineOwned,
     },
-    start: 'npx -y @hyperfrontend/features@0.14.0 serve --root dist/apps/demos/koi-pond/site/fish-vanilla --host 0.0.0.0',
+    start: 'npx -y @hyperfrontend/features@0.15.0 serve --root dist/apps/demos/koi-pond/site/fish-vanilla --host 0.0.0.0',
     healthcheck: '/',
     deploy: { limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
     cdn: { enabled: true, purgeOnDeploy: 'html' },
@@ -176,6 +177,12 @@ export default defineRailway(() => {
   const shieldOf = (variable: string): Record<string, string> => ({
     SHIELD_ORIGIN: 'http://shield.railway.internal:8080',
     SHIELD_KEY: `\${{shield.${variable}}}`,
+  })
+
+  // why: every service sends its lines to the log service over the private network, under a key that is the log service's own variable, referenced so the secret lives in one place; while it reads as empty the service writes to its standard output alone
+  const logsOf = (variable: string): Record<string, string> => ({
+    LOGS_ORIGIN: 'http://logs.railway.internal:8080',
+    LOGS_KEY: `\${{logs.${variable}}}`,
   })
 
   // why: the download history, the facts and the size reports are one SQLite file and a directory of blobs that must outlive every deploy, and a built service refuses to boot beside files its build did not write, so both live on a volume of their own
@@ -200,6 +207,7 @@ export default defineRailway(() => {
       // why: the token is set in the dashboard and never written here, and a variable this file does not name would be planned for removal, which the provision step refuses
       STATISTICS_REPOSITORY_TOKEN: preserve(),
       ...shieldOf('SHIELD_KEY_STATISTICS'),
+      ...logsOf('LOGS_KEY_STATISTICS'),
     },
     volumeMounts: { '/data': statisticsData },
     // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
@@ -227,6 +235,7 @@ export default defineRailway(() => {
       // why: the edge hands the service an X-Forwarded-For of exactly the client and the edge's own address, so reads are counted by the client only two hops back
       RUN_STATE_TRUSTED_PROXY_HOPS: '2',
       ...shieldOf('SHIELD_KEY_RUN_STATE'),
+      ...logsOf('LOGS_KEY_RUN_STATE'),
     },
     volumeMounts: { '/data': runStateData },
     // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
@@ -252,6 +261,7 @@ export default defineRailway(() => {
       // why: the edge hands the service an X-Forwarded-For of exactly the client and the edge's own address, so requests are counted by the client only two hops back
       ARTIFACT_HOST_TRUSTED_PROXY_HOPS: '2',
       ...shieldOf('SHIELD_KEY_ARTIFACT_HOST'),
+      ...logsOf('LOGS_KEY_ARTIFACT_HOST'),
     },
     volumeMounts: { '/data': artifactHostData },
     // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
@@ -279,14 +289,48 @@ export default defineRailway(() => {
       SHIELD_KEY_STATISTICS: preserve(),
       SHIELD_KEY_RUN_STATE: preserve(),
       SHIELD_KEY_ARTIFACT_HOST: preserve(),
+      SHIELD_KEY_FORGE: preserve(),
       SHIELD_KEY_OPERATOR: preserve(),
       SHIELD_RAILWAY_TOKEN: preserve(),
+      ...logsOf('LOGS_KEY_SHIELD'),
     },
     volumeMounts: { '/data': shieldData },
     // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
     deploy: { drainingSeconds: 20, limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
     // why: the shield has no public domain: only the services of this project reach it, by this name on the private network
     networking: { privateNetworkEndpoint: 'shield' },
+    // why: one SQLite file belongs to one process, so a second replica is never added
+    replicas: { 'europe-west4-drams3a': 1 },
+  })
+  // why: the lines of a week are one SQLite file that must outlive every deploy, so it lives on a volume of its own
+  const logsData = volume('logs-data', volumeSettings)
+  const logs = service('logs', {
+    source: hyperfrontend,
+    build: {
+      buildCommand: 'npm i && npx hf run-many -t build -p service-logs',
+      buildEnvironment: 'V3',
+      builder: 'RAILPACK',
+      watchPatterns: pipelineOwned,
+    },
+    // why: a built service is started by node itself, so the platform's terminate signal reaches the process and it drains before it exits
+    start: 'node dist/apps/logs/main.cjs',
+    // why: the readiness probe asks the store, so a deploy is not taken until the file on the volume is open
+    healthcheck: '/readyz',
+    env: {
+      LOGS_DATA_DIR: '/data',
+      // why: the keys are set by hand and never written here, and a variable this file does not name would be planned for removal, which the provision step refuses
+      LOGS_KEY_STATISTICS: preserve(),
+      LOGS_KEY_RUN_STATE: preserve(),
+      LOGS_KEY_ARTIFACT_HOST: preserve(),
+      LOGS_KEY_SHIELD: preserve(),
+      LOGS_KEY_FORGE: preserve(),
+      LOGS_KEY_OPERATOR: preserve(),
+    },
+    volumeMounts: { '/data': logsData },
+    // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
+    deploy: { drainingSeconds: 20, limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
+    // why: the lines hold the addresses and paths of clients, so the service has no public domain: only the services of this project reach it, by this name on the private network
+    networking: { privateNetworkEndpoint: 'logs' },
     // why: one SQLite file belongs to one process, so a second replica is never added
     replicas: { 'europe-west4-drams3a': 1 },
   })
@@ -311,6 +355,8 @@ export default defineRailway(() => {
       artifactHost,
       shieldData,
       shield,
+      logsData,
+      logs,
     ],
   })
 })

@@ -12,12 +12,13 @@ import { existsSync, readFileSync, unlinkSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
-import { parse, stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
+import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { entries, fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { shimCommand } from '@hyperfrontend/project-scope/core/process'
 import { readSources } from '../../hooks/index'
 import { logger } from '../shared/logger'
 import { BUILD_TARGET, buildOutputOf, resolveFromWorkspace } from '../shared/workspace'
+import { isFileTimeout, suiteEnvironment } from './suite-environment'
 
 /**
  * Slice of `package.json` we need when locating a built artifact's tarball.
@@ -242,10 +243,10 @@ export function formatRun(format: E2eFormat, platform: string): FormatRun | unde
  * @param testDir - The test project directory
  * @param format - The format to test: a built-in name, or a suite the project declares
  * @param workspaceRoot - The root directory of the workspace
- * @param tarballPath - The packed tarball the suites may install into an isolated consumer, when one was packed
+ * @param environment - What the suites' processes read beside the process's own environment
  * @returns True if tests passed, false otherwise
  */
-function runNodeTests(testDir: string, format: E2eFormat, workspaceRoot: string, tarballPath: string | undefined): boolean {
+function runNodeTests(testDir: string, format: E2eFormat, workspaceRoot: string, environment: Readonly<Record<string, string>>): boolean {
   const run = formatRun(format, process.platform)
   if (!run) {
     logger.error(`Unknown e2e format "${String(format)}"`)
@@ -288,13 +289,7 @@ function runNodeTests(testDir: string, format: E2eFormat, workspaceRoot: string,
       cwd: workspaceRoot,
       encoding: 'utf-8',
       stdio: 'inherit',
-      env: {
-        ...process.env,
-        HF_TEST_WORKSPACE_ROOT: workspaceRoot,
-        HF_TEST_ALIASES: stringify(testingAliases(workspaceRoot)),
-        // why: the suites that drive the package under plain Node install this tarball into a directory outside the workspace, so they get its path rather than guessing it from the project's manifest.
-        ...(tarballPath ? { HF_E2E_TARBALL: tarballPath } : {}),
-      },
+      env: { ...process.env, ...environment },
     })
     logger.info(`${run.name} tests passed`)
     return true
@@ -349,6 +344,12 @@ export async function e2eExecutor(options: E2eExecutorOptions, context: Executor
     return { success: false }
   }
 
+  // why: a limit that cannot be honoured stops the run before it packs or installs anything
+  if (options.fileTimeout !== undefined && !isFileTimeout(options.fileTimeout)) {
+    logger.error(`fileTimeout takes a positive whole number of milliseconds, got ${String(options.fileTimeout)}`)
+    return { success: false }
+  }
+
   const projectRoot = projectConfig.root
   const testDir = options.testDir ? join(workspaceRoot, options.testDir) : join(workspaceRoot, projectRoot)
 
@@ -385,9 +386,15 @@ export async function e2eExecutor(options: E2eExecutorOptions, context: Executor
 
   const formats = options.formats ?? ['cjs', 'esm', 'browser']
   const results: boolean[] = []
+  const environment = suiteEnvironment({
+    workspaceRoot,
+    aliases: testingAliases(workspaceRoot),
+    tarballPath,
+    fileTimeout: options.fileTimeout,
+  })
 
   for (const format of formats) {
-    const success = runNodeTests(testDir, format, workspaceRoot, tarballPath)
+    const success = runNodeTests(testDir, format, workspaceRoot, environment)
     results.push(success)
   }
 

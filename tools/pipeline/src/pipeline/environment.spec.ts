@@ -356,6 +356,13 @@ describe('runEnvironmentPlan with a report', () => {
     ])
   })
 
+  it('carries what a task passed close to its time limit into its result', async () => {
+    const nearLimit = [{ file: 'src/a.spec.ts', test: null, durationMs: 271_400, limitMs: 300_000 }]
+    expect(
+      (await ran(PLAN, { 'lib-b:test': { nearLimit } }, { checks: null })).results.tasks.find((item) => item.id === 'lib-b:test')
+    ).toEqual(expect.objectContaining({ nearLimit }))
+  })
+
   it("carries a task's coverage into its result", async () => {
     const lines = { covered: 1, total: 2 }
     const coverage = { lines, branches: lines, functions: lines }

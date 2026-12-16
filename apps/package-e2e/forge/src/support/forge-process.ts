@@ -74,10 +74,11 @@ function inheritedEnvironment(): NodeJS.ProcessEnv {
  * @param main - The absolute path of the main.
  * @param directory - The directory the process runs from.
  * @param variables - The variables set for it.
+ * @param args - The main's arguments.
  * @returns The process and readers of what it writes.
  */
-function startMain(main: string, directory: string, variables: NodeJS.ProcessEnv): Service {
-  const child = spawn(process.execPath, [main], {
+function startMain(main: string, directory: string, variables: NodeJS.ProcessEnv, args: readonly string[]): Service {
+  const child = spawn(process.execPath, [main, ...args], {
     cwd: directory,
     env: { ...inheritedEnvironment(), ...variables },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -151,14 +152,20 @@ export function freePort(): Promise<number> {
  * @param main - The absolute path of the consumer's main.
  * @param directory - The directory the process runs from.
  * @param variables - The variables beside the port and the origin, which this adds.
+ * @param args - The main's arguments; none when omitted.
  * @returns The process and its origin.
  */
-export async function startForge(main: string, directory: string, variables: NodeJS.ProcessEnv): Promise<StartedForge> {
+export async function startForge(
+  main: string,
+  directory: string,
+  variables: NodeJS.ProcessEnv,
+  args: readonly string[] = []
+): Promise<StartedForge> {
   let last: Service | undefined
   for (let attempt = 0; attempt < PORT_ATTEMPTS; attempt++) {
     const port = await freePort()
     const origin = `http://127.0.0.1:${port}`
-    const service = startMain(main, directory, { ...variables, PORT: String(port), HOST: '127.0.0.1', FORGE_ORIGIN: origin })
+    const service = startMain(main, directory, { ...variables, PORT: String(port), HOST: '127.0.0.1', FORGE_ORIGIN: origin }, args)
     last = service
     const outcome = await waitUntil(
       () => {

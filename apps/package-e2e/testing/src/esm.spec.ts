@@ -453,7 +453,7 @@ describe('@hyperfrontend/testing ESM', () => {
       }).toEqual({ success: true, failures: [], tabled: true })
     })
 
-    it('writes the merged lcov.info naming the file from the workspace root, beside the per-environment report', () => {
+    it('writes the merged lcov.info naming the file from the workspace root, beside the per-environment and the near-limit reports', () => {
       const report = runInstalledRunner(consumer, {
         environments: [{ name: 'node', testMatch: ['src/math.spec.ts'] }],
         coverageInclude: ['src/math.ts'],
@@ -461,7 +461,7 @@ describe('@hyperfrontend/testing ESM', () => {
       // why: lcov names files with forward slashes on every platform, so the expected path is built as a portable one.
       const mathSource = posix.join(consumerProjectPath('project'), 'src', 'math.ts')
       expect({ files: report.coverageFiles, names: report.lcov.includes(`SF:${mathSource}\n`) }).toEqual({
-        files: ['lcov.info', 'lcov.node.info'],
+        files: ['lcov.info', 'lcov.node.info', 'near-limit.json', 'near-limit.node.json'],
         names: true,
       })
     })

@@ -34,7 +34,9 @@ createServer((request, response) => {
 
 ## The delivery
 
-An instance sends one delivery per changed branch or tag:
+An instance sends one delivery per changed branch or tag, for the first 100 changes of a push. A repository of more than 10,000 refs sends none, so a receiver that must see every change also reads the refs now and then.
+
+A delivery is:
 
 - A POST request to the hook's URL. The body is the event's JSON text, UTF-8, at most 8,192 bytes, written once and sent unchanged on every attempt.
 - `Content-Type: application/json`.

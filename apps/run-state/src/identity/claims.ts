@@ -1,12 +1,15 @@
-import type { ClaimMapper } from '@hyperfrontend/server/identity'
+import type { ClaimMapper, PinnedClaimMapper } from '@hyperfrontend/server/identity'
 import type { GrantSettings, IssuerSettings } from '../settings'
 import type { ClaimMatcher } from './patterns'
 import { isRunStateName } from '@hyperfrontend/forge/runs'
+import { claimText, pinnedClaimMapper } from '@hyperfrontend/server/identity'
 import { DEFAULT_TOKEN_LIFETIME_MS } from '../settings'
-import { claimText, compilePattern } from './patterns'
+import { compilePattern } from './patterns'
 
-/** A grant with its two patterns ready to test a claim. */
+/** A grant with what a token must pass for it: the pin of its repository, then its two patterns. */
 interface CompiledGrant {
+  /** Answers the grant's caller for a token of its repository that lives no longer than it may. */
+  readonly callerOf: PinnedClaimMapper
   /** The grant as the settings write it. */
   readonly grant: GrantSettings
   /** The test of the ref claim. */
@@ -75,36 +78,40 @@ function grantScopes(compiled: CompiledGrant, claims: Readonly<Record<string, un
  * ```
  */
 export function claimMapper(issuer: IssuerSettings): ClaimMapper {
-  const repositories = issuer.repositories.map((repository) => ({
-    repository,
-    grants: repository.grants.map((grant) => ({
-      grant,
-      ref: compilePattern(grant.refPattern),
-      definition: compilePattern(grant.definitionPattern),
-    })),
-  }))
-  const longestMs = issuer.maxTokenLifetimeMs ?? DEFAULT_TOKEN_LIFETIME_MS
+  const ids = issuer.repositories.map(({ repositoryId }) => repositoryId)
+  const grants: readonly CompiledGrant[] = issuer.repositories
+    // why: a repository listed twice is who its first entry says, so a token that entry's grants refuse is not tried on another's
+    .filter(({ repositoryId }, index) => ids.indexOf(repositoryId) === index)
+    .flatMap(({ repositoryId, tenant, grants: granted }) =>
+      granted.map((grant) => ({
+        grant,
+        callerOf: pinnedClaimMapper({
+          maxLifetimeMs: issuer.maxTokenLifetimeMs ?? DEFAULT_TOKEN_LIFETIME_MS,
+          grants: [
+            {
+              claims: [{ claim: issuer.repositoryClaim, value: repositoryId }],
+              subject: grantSubject(issuer.host, repositoryId, grant.name),
+              tenant,
+              roles: [grant.role],
+              scopes: [],
+            },
+          ],
+        }),
+        ref: compilePattern(grant.refPattern),
+        definition: compilePattern(grant.definitionPattern),
+      }))
+    )
   return (claims) => {
-    const { iat, exp } = claims
-    if (typeof iat !== 'number' || ((exp as number) - iat) * 1000 > longestMs) {
-      return null
-    }
-    const repositoryId = claimText(claims[issuer.repositoryClaim])
-    const found = repositories.find(({ repository }) => repository.repositoryId === repositoryId)
     const run = claimText(claims[issuer.runClaim]) ?? ''
     const attempt = issuer.attemptClaim === null ? '*' : (claimText(claims[issuer.attemptClaim]) ?? '')
-    if (found === undefined || !isRunStateName('run', run) || (issuer.attemptClaim !== null && !isRunStateName('attempt', attempt))) {
+    if (!isRunStateName('run', run) || (issuer.attemptClaim !== null && !isRunStateName('attempt', attempt))) {
       return null
     }
-    for (const compiled of found.grants) {
-      const scopes = grantScopes(compiled, claims)
-      if (scopes !== null) {
-        return {
-          tenant: found.repository.tenant,
-          subject: grantSubject(issuer.host, found.repository.repositoryId, compiled.grant.name),
-          roles: [compiled.grant.role],
-          scopes: [`run:${issuer.host}/${run}:${attempt}`, ...scopes],
-        }
+    for (const compiled of grants) {
+      const caller = compiled.callerOf(claims)
+      const scopes = caller === null ? null : grantScopes(compiled, claims)
+      if (caller !== null && scopes !== null) {
+        return { ...caller, scopes: [`run:${issuer.host}/${run}:${attempt}`, ...scopes] }
       }
     }
     return null

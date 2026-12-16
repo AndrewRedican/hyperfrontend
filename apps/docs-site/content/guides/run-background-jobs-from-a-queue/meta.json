@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "type": "how-to",
+  "title": "How to run background jobs from a queue",
+  "problem": "A request starts work that is slow or that can fail, such as sending an email, and I want to answer at once, have the work done soon after, and not lose it when the provider is down or my service restarts.",
+  "outcome": "A route that adds a job and answers 202, a worker beside the service that does the jobs one by one, failed jobs tried again with growing waits, and a queue that survives a restart without a broker to run.",
+  "priority": "P1",
+  "packages": ["@hyperfrontend/server"],
+  "verification": {
+    "kind": "authored",
+    "verifiedAgainst": "@hyperfrontend/server@0.7.0",
+    "verifiedOn": "2026-12-16"
+  },
+  "complexity": "intermediate",
+  "estMinutes": 15,
+  "apis": [
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "JobQueue"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "openSqliteStores"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "RetryPolicy"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "startSchedule"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "TurnContext"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "defineService"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "startService"
+    },
+    {
+      "package": "@hyperfrontend/server",
+      "symbol": "httpError"
+    }
+  ],
+  "prerequisites": {
+    "knowledge": [
+      "A service on @hyperfrontend/server defined with defineService and run through runService",
+      "A TypeScript project that compiles to ES modules",
+      "Node.js 24 or later, for the queue kept in SQLite"
+    ]
+  },
+  "related": {
+    "guides": ["build-a-json-api", "run-scheduled-work-beside-a-service", "run-the-sqlite-stores-in-production"],
+    "reference": ["/docs/libraries/server", "/docs/libraries/server/store", "/docs/libraries/server/store/sqlite"],
+    "explanation": ["/docs/libraries/server/architecture"]
+  },
+  "keywords": [
+    "job queue",
+    "background job",
+    "worker",
+    "task queue",
+    "retry",
+    "backoff",
+    "dead letter",
+    "idempotency",
+    "at least once",
+    "async processing",
+    "email",
+    "BullMQ alternative"
+  ]
+}

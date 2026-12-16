@@ -7,6 +7,7 @@
  */
 
 import type { CoverageTotals } from '@hyperfrontend/forge/runs'
+import type { NearLimit } from '@hyperfrontend/testing/runner'
 import type { ReasonRule } from '@hyperfrontend/workspace/graph'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 
@@ -240,6 +241,8 @@ export interface TaskResult {
   readonly inherited?: Origin
   /** What a test task that succeeded measured of its project; absent for any other task. */
   readonly coverage?: CoverageTotals
+  /** The tests and spec files a test task that succeeded passed close to their time limit; absent when there are none. */
+  readonly nearLimit?: readonly NearLimit[]
 }
 
 /** A task that had started and not ended when a results file was written. */

@@ -26,6 +26,8 @@ interface Bench {
 interface BenchOptions {
   /** How the token arrives; `Bearer` when omitted. */
   readonly scheme?: 'Basic' | 'Bearer'
+  /** What every token starts with; `hfp_` when omitted. */
+  readonly prefix?: string
   /** What `find` returns, or a function it runs; a sound record without an expiry when omitted. */
   readonly found?: unknown
   /** What `resolve` returns, or a function it runs; a sound owner when omitted. */
@@ -64,7 +66,7 @@ const bench = (options: BenchOptions = {}): Bench => {
     },
   } as unknown as TokenRegistry
   return {
-    authenticator: registryToken(registry, { scheme: options.scheme ?? 'Bearer', prefix: 'hfp_' }, { clock }),
+    authenticator: registryToken(registry, { scheme: options.scheme ?? 'Bearer', prefix: options.prefix ?? 'hfp_' }, { clock }),
     clock,
     finds,
     resolves,
@@ -238,6 +240,14 @@ describe('registryToken, what it claims', () => {
 })
 
 describe('registryToken, a token under the scheme Bearer', () => {
+  it.each([
+    ['the shortest token under a short prefix', 'hf_', 20],
+    ['the longest token under the longest prefix', `${'h'.repeat(15)}_`, 200],
+  ])('identifies the caller of %s', async (_label, prefix, length) => {
+    const reading = await readWith(bench({ prefix }), { authorization: `Bearer ${prefix}${'a'.repeat(length)}` })
+    expect(reading).toEqual(expect.objectContaining({ outcome: 'identified' }))
+  })
+
   it('identifies the person who made the token, with the record as credential and the owner as tenant and roles', async () => {
     expect(await readWith(bench(), { authorization: `Bearer ${TOKEN}` })).toStrictEqual({
       outcome: 'identified',

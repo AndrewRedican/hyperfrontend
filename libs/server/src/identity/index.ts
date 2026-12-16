@@ -4,6 +4,7 @@
  * @module @hyperfrontend/server/identity
  */
 export type { ForwardedPrincipalOptions } from './forwarded-principal'
+export type { ClaimGrant, ClaimPin, PinnedClaimMapper, PinnedClaimMapperOptions } from './pinned-claims'
 export type { ForwardedRequest, PrincipalForwarder, PrincipalForwarderOptions } from './principal-forwarder'
 export type { IdentityProviderOptions } from './provider'
 export type { RegistryOwner, RegistryRecord, RegistryTokenOptions, TokenRegistry } from './registry-token'
@@ -67,6 +68,7 @@ export { forwardedPrincipal } from './forwarded-principal'
 export { optionalIdentity, requireIdentity } from './identity-step'
 export { asIssuer } from './issuer'
 export { asKeyRing } from './key-ring'
+export { claimText, pinnedClaimMapper } from './pinned-claims'
 export { actor, credentialKey, identityKey } from './principal'
 export { createPrincipalForwarder } from './principal-forwarder'
 export { createIdentityProvider } from './provider'

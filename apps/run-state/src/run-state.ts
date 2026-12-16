@@ -12,6 +12,7 @@ import { fromEntries, keys } from '@hyperfrontend/immutable-api-utils/built-in-c
 import { chain, cors, defineService, guard, health, readiness, route, router, startService } from '@hyperfrontend/server'
 import { defineEnvironment } from '@hyperfrontend/server/environment'
 import { bearerToken, createTokenVerifier, requireIdentity, requireRole, serviceKey } from '@hyperfrontend/server/identity'
+import { openLines } from '@hyperfrontend/server/lines'
 import { excludedClients, openShield, reportRefusals, tripwire } from '@hyperfrontend/server/shield'
 import { environmentShape } from './environment'
 import { createTrust } from './identity/trust'
@@ -137,6 +138,7 @@ export function defineRunState(deps: RunStateDeps): ServiceDefinition<RunStateEn
     environment: defineEnvironment(environmentShape(settings)),
     // why: a built service refuses to boot unless the section it runs with is the one it was built with, so the section of the configuration is handed over whole
     immutable: settings,
+    lines: (values, { report }) => openLines(values.logs, { report }),
     start: async (values, context) => {
       const problems = settingsProblems(settings)
       if (problems.length > 0) {

@@ -1,5 +1,5 @@
 /**
- * A small HTTP kernel for Node.js: a service is a list of steps that return responses, run as a process with fixed exit codes, one started line and a graceful stop.
+ * Build Node.js HTTP services that start, stop and fail cleanly, with sign-in, storage and scheduled jobs built in.
  *
  * @module @hyperfrontend/server
  */
@@ -26,8 +26,17 @@ export type { HttpError } from './service/http-error'
 export type { ResolvedRetryPolicy, RetryPolicy } from './service/retry'
 export type { PathParams } from './service/route-pattern'
 export type { Method, Route, RouteOptions, RouterOptions } from './service/router'
-export type { JsonValue, ProcessOutput, RunContext, RunDeps, ServiceDefinition, ServiceProcess, StartedService } from './service/run'
 export type { ServiceBuildSeal, ServiceBuildStamp } from './service/run-build'
+export type {
+  JsonValue,
+  LinesContext,
+  ProcessOutput,
+  RunContext,
+  RunDeps,
+  ServiceDefinition,
+  ServiceProcess,
+  StartedService,
+} from './service/run-contract'
 export type { Lease, ScheduleMemory } from './service/schedule-contract'
 export type { Schedule, ScheduleDeps, ScheduleOptions, TurnContext } from './service/schedule-options'
 export type { ServiceDeps, ServiceHandle, ServiceOptions } from './service/service'
