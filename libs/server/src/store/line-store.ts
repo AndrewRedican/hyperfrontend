@@ -1,7 +1,8 @@
 import type { ArgumentProblem } from './rules'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
+import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { isIntegerBetween } from '../service/option-checks'
-import { firstProblem, routeNameProblem } from './rules'
+import { firstProblem, routeNameProblem, unknownMemberProblem } from './rules'
 
 /** One line as a writer hands it over. */
 export interface LineToStore {
@@ -21,7 +22,7 @@ export interface StoredLine {
   readonly line: string
 }
 
-/** Which lines a query asks for. Every condition given must hold. */
+/** Which lines a query asks for. Every condition given must hold. A member that is none of these rejects the query with `store-argument-invalid`. */
 export interface LineQuery {
   /** The first moment asked for, in milliseconds since the epoch; a line written at it matches. No bound when omitted. */
   readonly since?: number
@@ -47,7 +48,7 @@ export interface LineSource {
   readonly newest: number
 }
 
-/** What a store keeps when it forgets. */
+/** What a store keeps when it forgets. A member that is none of these rejects the trim with `store-argument-invalid`. */
 export interface LineTrim {
   /** Every line written before this moment goes, in milliseconds since the epoch. */
   readonly olderThan: number
@@ -102,6 +103,10 @@ const LONGEST_STORED = 262144
 // note: The most lines one query answers, and the longest text it looks for, in UTF-16 units.
 const MOST_ANSWERED = 10000
 const LONGEST_SOUGHT = 1024
+
+// note: The members a query and a trim may hold.
+const QUERY_MEMBERS: readonly string[] = freeze(['since', 'until', 'source', 'contains', 'limit'])
+const TRIM_MEMBERS: readonly string[] = freeze(['olderThan', 'most', 'share'])
 
 /**
  * Judges a whole number that may not be omitted.
@@ -164,6 +169,7 @@ export function lineAppendProblem(source: unknown, lines: unknown): ArgumentProb
 export function lineQueryProblem(query: LineQuery): ArgumentProblem {
   const { since = 0, until = 0, source, contains = '', limit } = query
   return firstProblem(
+    unknownMemberProblem(query, QUERY_MEMBERS),
     integerProblem(since, 0, LATEST_MS),
     integerProblem(until, 0, LATEST_MS),
     source === undefined ? null : routeNameProblem(source),
@@ -186,6 +192,7 @@ export function lineQueryProblem(query: LineQuery): ArgumentProblem {
  */
 export function lineTrimProblem(trim: LineTrim): ArgumentProblem {
   return firstProblem(
+    unknownMemberProblem(trim, TRIM_MEMBERS),
     integerProblem(trim.olderThan, 0, LATEST_MS),
     integerProblem(trim.most, 0, LATEST_MS),
     integerProblem(trim.share, 0, LATEST_MS)

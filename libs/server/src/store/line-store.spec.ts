@@ -41,6 +41,7 @@ describe('lineQueryProblem', () => {
     ['a writer outside its rule', { limit: 1, source: 'a b' }],
     ['a text that is none', { limit: 1, contains: 7 }],
     ['a text past the longest', { limit: 1, contains: 'a'.repeat(1025) }],
+    ['a filter under a mistyped name', { limit: 1, sources: 'gateway' }],
   ] as [string, Record<string, unknown>][])('refuses %s', (_name, query) => {
     expect(lineQueryProblem(query as unknown as LineQuery)).toBe(INVALID)
   })
@@ -55,6 +56,7 @@ describe('lineTrimProblem', () => {
     ['no age', { most: 1, share: 1 }],
     ['no count', { olderThan: 1, share: 1 }],
     ['no share', { olderThan: 1, most: 1 }],
+    ['a member a trim does not know', { olderThan: 1, most: 1, share: 1, source: 'gateway' }],
   ] as [string, Record<string, unknown>][])('refuses %s', (_name, trim) => {
     expect(lineTrimProblem(trim as unknown as LineTrim)).toBe(INVALID)
   })
