@@ -30,6 +30,12 @@
     "node": "^22.24.0 || >=24.24.0"
   },
   "overrides": {
+    "@babel/core": {
+      "semver": "6.3.2"
+    },
+    "@babel/helper-compilation-targets": {
+      "semver": "6.3.2"
+    },
     "css-select": {
       "css-what": "8.1.0"
     },
