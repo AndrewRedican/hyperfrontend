@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "refreshedAt": "2026-12-15T22:52:17.400Z",
-  "frontier": "2026-12-14",
+  "refreshedAt": "2026-12-18T04:23:07.188Z",
+  "frontier": "2026-12-16",
   "revalidationDays": 7,
   "packages": {
     "@hyperfrontend/nexus": {
