@@ -16,7 +16,7 @@
     "@types/node": "24.19.2",
     "@types/three": "0.185.4",
     "typescript": "6.0.3",
-    "vite": "8.3.4"
+    "vite": "8.3.8"
   },
   "engines": {
     "node": "^22.24.0 || >=24.24.0"
