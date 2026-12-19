@@ -37,13 +37,13 @@ A [`HostEnvironment`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Ho
 
 ## What each member asks GitHub
 
-| Member       | Request                                      | Read as                                                                                                                                                                |
-| ------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Open         | `POST pulls`                                 | A second one for the same head and base is refused, with GitHub's own sentence                                                                                         |
-| Find         | `GET pulls?state=open&head=<owner>:<branch>` | Only a head in this repository, whose present owner is asked for once. One branch may have an open one per base: name the base too, or the one opened last is answered |
-| Get          | `GET pulls/<number>`                         | Merged once it has a merge time. A head whose repository was deleted is a fork's                                                                                       |
-| For a commit | `GET commits/<id>/pulls`                     | The merged one of this repository whose merge commit it is. One merged by hand as a squash or a rebase is closed on GitHub, so the answer is `null`                    |
-| Keep a note  | `issues/<number>/comments`                   | A comment, edited in its place                                                                                                                                         |
+| Member       | Request                                      | Read as                                                                                                                                                                                                                                 |
+| ------------ | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open         | `POST pulls`                                 | A second one for the same head and base is refused, with GitHub's own sentence                                                                                                                                                          |
+| Find         | `GET pulls?state=open&head=<owner>:<branch>` | Only a head in this repository, whose present owner is asked for once. One branch may have an open one per base: name the base too, or the one opened last is answered                                                                  |
+| Get          | `GET pulls/<number>`                         | Merged once it has a merge time. A head whose repository was deleted is a fork's                                                                                                                                                        |
+| For a commit | `GET commits/<id>/pulls`                     | The merged one of this repository whose merge commit it is. One merged by hand as a squash or a rebase is closed on GitHub, so the answer is `null`. For a few seconds after a merge GitHub may not know it yet, and answers `null` too |
+| Keep a note  | `issues/<number>/comments`                   | A comment, edited in its place                                                                                                                                                                                                          |
 
 ## Bounds
 

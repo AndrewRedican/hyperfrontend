@@ -68,7 +68,10 @@ export interface ChangeRequests {
   find(headBranch: string, baseBranch?: string): Promise<ChangeRequest | null>
   /** The change request a host names by an id. */
   get(id: string): Promise<ChangeRequest | null>
-  /** The change request whose merge put a commit on its base branch. Null for a commit pushed directly, and where the host cannot say. */
+  /**
+   * The change request whose merge put a commit on its base branch. Null for a commit pushed directly, and where the host cannot say,
+   * which may last a few seconds after the merge.
+   */
   forCommit(commit: string): Promise<ChangeRequest | null>
   /** Keeps at most one note per key on a change request: replaces it, or removes it when the body is null. */
   setNote(id: string, key: string, body: string | null): Promise<void>

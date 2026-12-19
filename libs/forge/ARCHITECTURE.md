@@ -140,6 +140,19 @@ Every member of [`WebAddresses`](https://www.hyperfrontend.dev/docs/libraries/fo
 
 [`/hosts`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/) is the only entry of the contract tier that names a host, because it is the list of them; an adapter's entry names its own. A consumer imports the contract tier anywhere and an adapter only at its composition root.
 
+### 7. A host's difference is said, never smoothed over
+
+Each member of a contract means the same on every host: the same arguments, a `null` for the same absence, the same three kinds of failure. Where a host answers differently, its adapter says so in its README and keeps the host's behaviour. No adapter waits, retries or widens a rule to look like another host, because a caller that cannot see a delay or a borrowed permission cannot reason about it. The differences a caller meets:
+
+| Where                          | GitHub                                                                                            | GitLab                       | Forgejo                                                |
+| ------------------------------ | ------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------ |
+| The token                      | Reads and writes pull requests                                                                    | The scope named api          | Writes repositories and issues, and reads its own user |
+| The server, when none is named | github.com                                                                                        | gitlab.com                   | None: FORGEJO_SERVER_URL is required                   |
+| A commit's change request      | May answer `null` for a few seconds after the merge, and does for one squashed or rebased by hand | Also finds a squashed commit | The one whose merge made the commit                    |
+| Whose note a call replaces     | An app's bot, or an owner, a member or a collaborator of the repository                           | The token's own user         | The token's own user                                   |
+
+Every host marks a note with the same HTML comment, `<!-- forge-note:<key> -->`, and every factory takes the prefix as an option, so the notes of two tools on one change request never meet.
+
 ## Module Composition
 
 | Module                             | Responsibility                                                                                                                                                                                                |
