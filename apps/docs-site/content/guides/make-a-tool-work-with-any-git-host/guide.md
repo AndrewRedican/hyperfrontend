@@ -10,6 +10,12 @@ The steps build one script with [`@hyperfrontend/forge`](/docs/libraries/forge).
 npm install @hyperfrontend/forge
 ```
 
+The script uses Node.js's `process` and `node:child_process`. From TypeScript 6 the compiler loads no `@types` package unless the project names it, so name Node's types in `tsconfig.json`:
+
+```json
+{ "compilerOptions": { "types": ["node"] } }
+```
+
 Hand the remote to [`repositoryAt`](/docs/libraries/forge/hosts#api-repositoryAt). It reads the HTTPS and the SSH form, and answers `null` for a host it does not know:
 
 ```ts
@@ -68,6 +74,14 @@ export const { value: changes, reason } =
 ```
 
 The token is read from `GITHUB_TOKEN`, `GITLAB_TOKEN` or `FORGEJO_TOKEN`. For a server of your own, name it as well, in `GITHUB_SERVER_URL`, `CI_SERVER_URL` or `FORGEJO_SERVER_URL`, so that a token is never sent to another one; Forgejo always needs it. When something is missing, `changes` is `null` and `reason` is a sentence you can print.
+
+What the token must be allowed:
+
+| Host    | Token                                                                                                                  |
+| ------- | ---------------------------------------------------------------------------------------------------------------------- |
+| GitHub  | A fine-grained token with "Pull requests: read and write", which covers the comments                                   |
+| GitLab  | The scope `api`                                                                                                        |
+| Forgejo | The scopes `write:repository`, `write:issue` and `read:user`: a note is recognised by its author, the token's own user |
 
 ## 4. Open a pull request, or find the one that is open
 
