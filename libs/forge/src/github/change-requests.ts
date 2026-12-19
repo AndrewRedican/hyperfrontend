@@ -1,5 +1,5 @@
 import type { Capability } from '../capability'
-import type { ChangeRequests } from '../change-requests'
+import type { ChangeRequestOptions, ChangeRequests } from '../change-requests'
 import type { HostEnvironment } from '../host-environment'
 import type { HostDialect } from '../rest/change-requests'
 import type { HostProfile } from '../rest/open-host'
@@ -7,6 +7,7 @@ import type { PageSize } from '../rest/pages'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { absent, present } from '../capability'
 import { changeRequestsOver } from '../rest/change-requests'
+import { notePrefixOf } from '../rest/notes'
 import { openHost } from '../rest/open-host'
 import { firstRecord } from '../rest/pages'
 import { idAt, namesAt, pageAt, textAt, valueAt } from '../rest/record'
@@ -95,7 +96,9 @@ const DIALECT: HostDialect = freeze<HostDialect>({
  * member is called. The token needs to read and write pull requests; notes are comments, which the same permission covers.
  *
  * @param environment - The repository, the token, and where the API is when that does not follow from the repository's address.
+ * @param options - The prefix of the notes' markers, `forge-note:` when omitted.
  * @returns The capability, absent with its reason without a token, a repository of GitHub's, or an API reached over HTTPS.
+ * @throws {TypeError} `Invalid change request options:` for a member that is no option or a prefix of the wrong form.
  *
  * @example Opening a pull request for a branch that has none
  * ```typescript
@@ -114,7 +117,8 @@ const DIALECT: HostDialect = freeze<HostDialect>({
  * }
  * ```
  */
-export function githubChangeRequests(environment: HostEnvironment): Capability<ChangeRequests> {
+export function githubChangeRequests(environment: HostEnvironment, options?: ChangeRequestOptions): Capability<ChangeRequests> {
+  const notePrefix = notePrefixOf(options)
   const { value: rest, reason } = openHost(environment, PROFILE)
-  return rest === null ? absent(reason) : present(changeRequestsOver(rest, DIALECT))
+  return rest === null ? absent(reason) : present(changeRequestsOver(rest, DIALECT, notePrefix))
 }

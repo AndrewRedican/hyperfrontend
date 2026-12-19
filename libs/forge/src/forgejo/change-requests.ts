@@ -1,5 +1,5 @@
 import type { Capability } from '../capability'
-import type { ChangeRequests } from '../change-requests'
+import type { ChangeRequestOptions, ChangeRequests } from '../change-requests'
 import type { HostEnvironment } from '../host-environment'
 import type { HostDialect } from '../rest/change-requests'
 import type { HostProfile } from '../rest/open-host'
@@ -9,6 +9,7 @@ import { absent, present } from '../capability'
 import { jsonOf } from '../rest/answer'
 import { writtenByToken } from '../rest/authors'
 import { changeRequestsOver } from '../rest/change-requests'
+import { notePrefixOf } from '../rest/notes'
 import { openHost } from '../rest/open-host'
 import { idAt, namesAt, pageAt, textAt, valueAt } from '../rest/record'
 
@@ -88,7 +89,9 @@ const DIALECT: HostDialect = freeze<HostDialect>({
  * counts as an issue's. It also needs `read:user`, since a note is known by its author.
  *
  * @param environment - The repository, the token, and where the API is when the instance is mounted below a path.
+ * @param options - The prefix of the notes' markers, `forge-note:` when omitted.
  * @returns The capability, absent with its reason without a token, a repository of Forgejo's, or an API reached over HTTPS.
+ * @throws {TypeError} `Invalid change request options:` for a member that is no option or a prefix of the wrong form.
  *
  * @example Finding which pull request a commit on the main branch came from
  * ```typescript
@@ -102,7 +105,8 @@ const DIALECT: HostDialect = freeze<HostDialect>({
  * // => the pull request whose merge made the commit, or null for one that was pushed directly
  * ```
  */
-export function forgejoChangeRequests(environment: HostEnvironment): Capability<ChangeRequests> {
+export function forgejoChangeRequests(environment: HostEnvironment, options?: ChangeRequestOptions): Capability<ChangeRequests> {
+  const notePrefix = notePrefixOf(options)
   const { value: rest, reason } = openHost(environment, PROFILE)
-  return rest === null ? absent(reason) : present(changeRequestsOver(rest, DIALECT))
+  return rest === null ? absent(reason) : present(changeRequestsOver(rest, DIALECT, notePrefix))
 }

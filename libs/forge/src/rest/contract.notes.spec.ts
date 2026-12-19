@@ -1,9 +1,12 @@
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { HOSTS } from './__test-utils__/hosts'
-import { standInFor } from './__test-utils__/stand-in'
+import { environmentAt, standInFor } from './__test-utils__/stand-in'
 
-// note: The line the version check of this repository has posted its notes with, which the key `version-check` has to find.
-const MARKER = '<!-- hyperfrontend-version-check -->'
+// note: The line a note of the key `version-check` starts with under the default prefix.
+const MARKER = '<!-- forge-note:version-check -->'
+
+// note: The line the version check of this repository has posted its notes with, which the prefix `hyperfrontend-` has to find.
+const SET_MARKER = '<!-- hyperfrontend-version-check -->'
 
 for (const host of HOSTS) {
   const { id } = host.expected.open
@@ -44,11 +47,35 @@ for (const host of HOSTS) {
     })
 
     it('leaves a note of another key, a quotation and a marker further down alone', async () => {
-      const others = ['<!-- hyperfrontend-version-check-2 -->\nA.', `> ${MARKER}\n> B.`, `C.\n${MARKER}`, `${MARKER} D.`]
+      const others = ['<!-- forge-note:version-check-2 -->\nA.', `${SET_MARKER}\nB.`, `> ${MARKER}\n> C.`, `D.\n${MARKER}`, `${MARKER} E.`]
       const { changes, noted } = await standInFor(host, { notes: others })
       await changes.setNote(id, 'version-check', null)
       expect(noted()).toEqual(others)
     })
+
+    it('replaces a note kept under the prefix it is opened with', async () => {
+      const { changes, noted } = await standInFor(host, {
+        notes: [`${SET_MARKER}\nEarlier.`, `${MARKER}\nOther.`],
+        adapter: { notePrefix: 'hyperfrontend-' },
+      })
+      await changes.setNote(id, 'version-check', 'Later.')
+      expect(noted()).toEqual([`${SET_MARKER}\nLater.`, `${MARKER}\nOther.`])
+    })
+
+    for (const options of [
+      { notePrefix: '' },
+      { notePrefix: '-x' },
+      { notePrefix: 'X-' },
+      { notePrefix: 'a b' },
+      { notePrefix: 'a>' },
+      { notePrefix: 'a'.repeat(33) },
+      { notePrefix: 7 },
+      { prefix: 'a-' },
+    ]) {
+      it(`refuses the options ${JSON.stringify(options).slice(0, 24)} when opened`, () => {
+        expect(() => host.factory(environmentAt(host, 'http://127.0.0.1:9'), options as never)).toThrow('Invalid change request options:')
+      })
+    }
 
     for (const key of ['', 'a--b', 'x --><b>', 'Version', 'a\nb', `${'a'.repeat(65)}`]) {
       it(`refuses the key ${JSON.stringify(key.slice(0, 12))}, unasked`, async () => {

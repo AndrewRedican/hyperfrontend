@@ -14,6 +14,7 @@ import { refuseBrowser } from './browser'
 import { feed } from './feed'
 import { isVersionTwo, judgeTransfer } from './judge'
 import { createPackCheck } from './pack-check'
+import { explainedRefusal } from './refusal'
 import { pkt, refusalReport } from './report'
 import { openSession } from './session'
 
@@ -137,7 +138,7 @@ export function transportRoutes(deps: TransportRoutesDeps): Readonly<Record<stri
   const handler =
     (which: TransportRoute): Handler<MaybeIdentified, Readonly<Record<string, string>>> =>
     async (request, context) => {
-      const judged = await judgeTransfer(deps, request, context, which)
+      const judged = await judgeTransfer(deps, request, context, which).catch((error: unknown) => explainedRefusal(error, context))
       return 'held' in judged ? transfer(deps, judged) : judged
     }
   const idle = { readIdleTimeoutMs: 30000, streamIdleTimeoutMs: 30000 }

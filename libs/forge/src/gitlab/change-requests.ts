@@ -1,5 +1,5 @@
 import type { Capability } from '../capability'
-import type { ChangeRequest, ChangeRequests } from '../change-requests'
+import type { ChangeRequest, ChangeRequestOptions, ChangeRequests } from '../change-requests'
 import type { HostEnvironment } from '../host-environment'
 import type { HostDialect } from '../rest/change-requests'
 import type { HostProfile } from '../rest/open-host'
@@ -9,6 +9,7 @@ import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { absent, present } from '../capability'
 import { writtenByToken } from '../rest/authors'
 import { changeRequestsOver } from '../rest/change-requests'
+import { notePrefixOf } from '../rest/notes'
 import { openHost } from '../rest/open-host'
 import { firstRecord } from '../rest/pages'
 import { idAt, namesAt, pageAt, textAt, valueAt } from '../rest/record'
@@ -122,7 +123,9 @@ const DIALECT: HostDialect = freeze<HostDialect>({
  * start of a line of a description or a note, so text from somebody else belongs in a fenced block.
  *
  * @param environment - The project, the token, and where the API is when the instance is mounted below a path.
+ * @param options - The prefix of the notes' markers, `forge-note:` when omitted.
  * @returns The capability, absent with its reason without a token, a project of GitLab's, or an API reached over HTTPS.
+ * @throws {TypeError} `Invalid change request options:` for a member that is no option or a prefix of the wrong form.
  *
  * @example Keeping one note on a merge request, and removing it once it no longer holds
  * ```typescript
@@ -136,7 +139,8 @@ const DIALECT: HostDialect = freeze<HostDialect>({
  * await changes?.setNote('42', 'version-check', null) // removes it
  * ```
  */
-export function gitlabChangeRequests(environment: HostEnvironment): Capability<ChangeRequests> {
+export function gitlabChangeRequests(environment: HostEnvironment, options?: ChangeRequestOptions): Capability<ChangeRequests> {
+  const notePrefix = notePrefixOf(options)
   const { value: rest, reason } = openHost(environment, PROFILE)
-  return rest === null ? absent(reason) : present(changeRequestsOver(rest, DIALECT))
+  return rest === null ? absent(reason) : present(changeRequestsOver(rest, DIALECT, notePrefix))
 }

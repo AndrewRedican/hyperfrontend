@@ -44,6 +44,16 @@ export interface NewChangeRequest {
   readonly body: string
 }
 
+/** What a host's change requests are opened with, beside its environment. */
+export interface ChangeRequestOptions {
+  /**
+   * What the marker of every note starts with, before its key: 1 to 32 lower-case letters, digits, hyphens and colons, the first a letter
+   * or a digit. `forge-note:` when omitted, so a note of the key `checks` starts `<!-- forge-note:checks -->`. Notes kept under one prefix
+   * are not found under another.
+   */
+  readonly notePrefix?: string
+}
+
 /**
  * The few things asked of a host's proposed changes: which one a branch or a commit belongs to, what it carries, a note kept on it,
  * and opening one. Every member resolves `null` for a change request that is not there and rejects with a `ForgeError` for a call that failed.
@@ -58,7 +68,10 @@ export interface ChangeRequests {
   find(headBranch: string, baseBranch?: string): Promise<ChangeRequest | null>
   /** The change request a host names by an id. */
   get(id: string): Promise<ChangeRequest | null>
-  /** The change request whose merge put a commit on its base branch. Null for a commit pushed directly, and where the host cannot say. */
+  /**
+   * The change request whose merge put a commit on its base branch. Null for a commit pushed directly, and where the host cannot say,
+   * which may last a few seconds after the merge.
+   */
   forCommit(commit: string): Promise<ChangeRequest | null>
   /** Keeps at most one note per key on a change request: replaces it, or removes it when the body is null. */
   setNote(id: string, key: string, body: string | null): Promise<void>

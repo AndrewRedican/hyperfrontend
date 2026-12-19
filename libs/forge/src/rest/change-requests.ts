@@ -83,9 +83,10 @@ function bodyOf(row: HostRecord): string {
  *
  * @param rest - The calls of the repository's API.
  * @param dialect - What the host does its own way.
+ * @param notePrefix - What the marker of every note starts with.
  * @returns The contract, over the host's API.
  */
-export function changeRequestsOver(rest: HostRest, dialect: HostDialect): ChangeRequests {
+export function changeRequestsOver(rest: HostRest, dialect: HostDialect, notePrefix: string): ChangeRequests {
   const { requests } = dialect
   // why: a call that names no status as nothing there never resolves null, here and below
   const own: OwnRepository = keptOnceKnown(async () => jsonOf((await rest({ method: 'GET', path: '' })) as RestAnswer) as HostRecord)
@@ -140,7 +141,8 @@ export function changeRequestsOver(rest: HostRest, dialect: HostDialect): Change
           remove: (note) => rest({ method: 'DELETE', path: `${one}/${note}`, absent: [404] }),
         },
         key,
-        body
+        body,
+        notePrefix
       )
     },
   })

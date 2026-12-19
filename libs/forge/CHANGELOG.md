@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.0](https://github.com/AndrewRedican/hyperfrontend/compare/1a04a4f96068dbc7f94944e657a64f19237e066b...e6896b4f3fe7fe9601a75a492818763a438c542c) - 2026-12-19
+
+### Breaking Changes
+
+- **BREAKING** make the note marker neutral and settable
+
+### Features
+
+- explain why a git push is refused
+- **BREAKING** make the note marker neutral and settable
+
 ## [0.6.0](https://github.com/AndrewRedican/hyperfrontend/compare/5d3ed5fd5d6539cd85fa2b7f26969eb7acf07f60...bc2c1ad2a66d5e6a718844388bc2e870e7b7ece6) - 2026-12-16
 
 ### Features
