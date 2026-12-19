@@ -36,4 +36,23 @@ describe('the transport', () => {
       audit: expect.arrayContaining(['push']),
     })
   })
+
+  it('tells a Git client why it may not push', async () => {
+    const { forge, api, owner } = await startOwned({ dataDir: temp.mkdir('data') })
+    await api('PUT', '/repositories/acme/widgets', owner, { visibility: 'public', defaultBranch: 'main' })
+    const made = await forge.send(
+      'POST',
+      '/-/tokens',
+      { Cookie: owner, Origin: ORIGIN, 'Content-Type': 'application/x-www-form-urlencoded' },
+      'name=reader&scope=read&days=1'
+    )
+    const token = /<pre class="token">([^<]+)<\/pre>/.exec(made.body)?.[1] as string
+    const client = gitClient(temp.mkdir('client'))
+    const work = temp.mkdir('work')
+    client.local(['init', '--quiet', '--initial-branch=main'], work)
+    client.commit(work, { 'README.md': 'Widgets\n' }, 'first')
+    const pushed = await client.run(['push', `${forge.origin}/acme/widgets.git`, 'main'], token, work)
+    await forge.stop()
+    expect(pushed.stderr).toContain('remote: You may read this repository but not push to it')
+  })
 })

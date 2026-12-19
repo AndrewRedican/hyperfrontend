@@ -129,7 +129,7 @@ describe('the transport refusing before it spawns', () => {
     const answer = await transport.forge.send('GET', '/acme/public/info/refs?service=git-upload-pack', basic(adminToken))
     expect({ status: answer.status, body: answer.body, spawned: transport.calls().filter((call) => call.includes('pack')) }).toEqual({
       status: 403,
-      body: 'Forbidden',
+      body: 'This token has neither the git:read nor the git:write scope, so it cannot reach a repository.\n',
       spawned: [],
     })
   })
@@ -147,19 +147,31 @@ describe('the transport refusing before it spawns', () => {
     const hidden = await transport.forge.send('GET', '/acme/private/info/refs?service=git-upload-pack', basic(aliceToken))
     const readOnly = await transport.forge.send('GET', '/acme/public/info/refs?service=git-receive-pack', basic(aliceToken))
     const narrowed = await transport.forge.send('GET', '/acme/public/info/refs?service=git-receive-pack', basic(readToken))
-    expect({ hidden: hidden.status, readOnly: readOnly.status, narrowed: narrowed.status }).toEqual({
-      hidden: 404,
-      readOnly: 403,
-      narrowed: 403,
-    })
+    const cannotWrite = [
+      403,
+      'You may read this repository but not push to it: a push needs a token with the git:write scope, and write access for its owner.\n',
+    ]
+    expect({
+      hidden: [hidden.status, hidden.body],
+      readOnly: [readOnly.status, readOnly.body],
+      narrowed: [narrowed.status, narrowed.body],
+    }).toEqual({ hidden: [404, 'Not Found'], readOnly: cannotWrite, narrowed: cannotWrite })
   })
 
   it('refuses a write to a repository its mirror pulls', async () => {
     const answer = await transport.forge.send('GET', '/mirrors/pulled/info/refs?service=git-receive-pack', basic(transport.token))
-    expect({ status: answer.status, spawned: transport.calls().filter((call) => call.includes('pack')) }).toEqual({
+    expect({ status: answer.status, body: answer.body, spawned: transport.calls().filter((call) => call.includes('pack')) }).toEqual({
       status: 403,
+      body: 'This repository is a pull mirror and takes no pushes: push to the repository it mirrors.\n',
       spawned: [],
     })
+  })
+
+  it('logs the code of a refusal it explains', async () => {
+    await transport.forge.send('GET', '/mirrors/pulled/info/refs?service=git-receive-pack', basic(transport.token))
+    expect(transport.forge.written.some((line) => line.includes('route=git.info-refs') && line.includes('failure=mirror-read-only'))).toBe(
+      true
+    )
   })
 
   it("answers Git's probe of a lone flush without a child, a lock or a record", async () => {
