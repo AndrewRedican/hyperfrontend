@@ -54,7 +54,7 @@ curl -X PUT "$FORGE/-/api/v0/repositories/acme/app/mirror" \
   -d '{ "direction": "pull", "url": "https://github.com/acme/app.git", "credential": "github" }'
 ```
 
-Within a minute Forge holds every branch and tag, and it looks again each minute; [`FORGE_MIRROR_PULL_EVERY`](/docs/libraries/forge/service#environment) changes that. GitHub is the truth here: a branch deleted there is deleted on Forge, and a push to Forge is refused.
+Within a minute Forge holds every branch and tag, though not GitHub's pull request refs (`refs/pull/*`), and it looks again each minute; [`FORGE_MIRROR_PULL_EVERY`](/docs/libraries/forge/service#environment) changes that. GitHub is the truth here: a branch deleted there is deleted on Forge, and a push to Forge is refused.
 
 Stop here if people keep pushing to GitHub.
 
@@ -84,7 +84,7 @@ Push a commit to the side people push to, wait a minute, and read the mirror's s
 curl -s -H "authorization: Bearer $ADMIN" "$FORGE/-/api/v0/repositories/acme/app/mirror"
 ```
 
-`lastError` is `null`, `lastSuccessAt` is recent, and `divergedCount` is 0. Then compare the two. Both print the same commit:
+`lastError` is `null`, `lastSuccessAt` is recent, and `divergedCount` is 0. On a mirror that pushes, `lastMirrored` lists each branch and tag with the commit last sent; a mirror that pulls leaves it empty. Then compare the two. Both print the same commit:
 
 ```bash
 git ls-remote https://github.com/acme/app.git main

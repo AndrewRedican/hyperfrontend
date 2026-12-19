@@ -8,8 +8,8 @@
   "packages": ["@hyperfrontend/forge"],
   "verification": {
     "kind": "authored",
-    "verifiedAgainst": "@hyperfrontend/forge@0.5.0",
-    "verifiedOn": "2026-12-15"
+    "verifiedAgainst": "@hyperfrontend/forge@0.6.0",
+    "verifiedOn": "2026-12-19"
   },
   "complexity": "intermediate",
   "estMinutes": 15,
