@@ -56,7 +56,7 @@ describe('gitlabChangeRequests', () => {
 
   it('passes over a note GitLab wrote itself', async () => {
     const asked: string[] = []
-    const system = { ...GITLAB_NOTE, author: { id: 7 }, body: '<!-- hyperfrontend-version-check -->', system: true }
+    const system = { ...GITLAB_NOTE, author: { id: 7 }, body: '<!-- forge-note:version-check -->', system: true }
     await answering([system], asked).setNote('4746', 'version-check', null)
     expect(asked).toEqual([
       'GET https://gitlab.com/api/v4/projects/acme%2Fteam%2Fapp/merge_requests/4746/notes?sort=asc&order_by=created_at&per_page=100&page=1',

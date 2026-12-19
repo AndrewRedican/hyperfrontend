@@ -1,5 +1,5 @@
 import type { Capability } from '../../capability'
-import type { ChangeRequest, ChangeRequests } from '../../change-requests'
+import type { ChangeRequest, ChangeRequestOptions, ChangeRequests } from '../../change-requests'
 import type { HostEnvironment } from '../../host-environment'
 import type { HostRecord } from '../record'
 import type { ReceivedRequest } from './server'
@@ -33,7 +33,7 @@ export interface HostCase {
   /** The path of the repository the cases speak for. */
   readonly path: string
   /** The factory under test. */
-  readonly factory: (environment: HostEnvironment) => Capability<ChangeRequests>
+  readonly factory: (environment: HostEnvironment, options?: ChangeRequestOptions) => Capability<ChangeRequests>
   /** The API's root below the origin of an instance, with the repository's routes. */
   readonly base: string
   /** The path the repository had before it was renamed. */

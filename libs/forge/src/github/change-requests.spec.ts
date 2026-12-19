@@ -63,7 +63,7 @@ describe('githubChangeRequests', () => {
     ['NONE', 'User', false],
   ] as const) {
     it(`${isOurs ? 'removes' : 'leaves'} a marked comment of a ${type} who is ${association}`, async () => {
-      const comment = { ...GITHUB_COMMENT, author_association: association, user: { type }, body: '<!-- hyperfrontend-version-check -->' }
+      const comment = { ...GITHUB_COMMENT, author_association: association, user: { type }, body: '<!-- forge-note:version-check -->' }
       const { environment } = answering([comment])
       const methods: string[] = []
       const { value } = githubChangeRequests({

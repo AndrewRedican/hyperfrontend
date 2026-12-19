@@ -44,6 +44,16 @@ export interface NewChangeRequest {
   readonly body: string
 }
 
+/** What a host's change requests are opened with, beside its environment. */
+export interface ChangeRequestOptions {
+  /**
+   * What the marker of every note starts with, before its key: 1 to 32 lower-case letters, digits, hyphens and colons, the first a letter
+   * or a digit. `forge-note:` when omitted, so a note of the key `checks` starts `<!-- forge-note:checks -->`. Notes kept under one prefix
+   * are not found under another.
+   */
+  readonly notePrefix?: string
+}
+
 /**
  * The few things asked of a host's proposed changes: which one a branch or a commit belongs to, what it carries, a note kept on it,
  * and opening one. Every member resolves `null` for a change request that is not there and rejects with a `ForgeError` for a call that failed.

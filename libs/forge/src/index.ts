@@ -4,7 +4,14 @@
  * @module @hyperfrontend/forge
  */
 export type { Absent, Capability, Present } from './capability'
-export type { ChangeRequest, ChangeRequestBase, ChangeRequestHead, ChangeRequests, NewChangeRequest } from './change-requests'
+export type {
+  ChangeRequest,
+  ChangeRequestBase,
+  ChangeRequestHead,
+  ChangeRequestOptions,
+  ChangeRequests,
+  NewChangeRequest,
+} from './change-requests'
 export type { ChangeRun, CiHost, CiLog, CiRun, HostJob, StartRunRequest } from './ci-host'
 export type { ForgeError, ForgeErrorOptions } from './error'
 export type { HostEnvironment, HostFetch, HostRequestInit, HostResponse, HostResponseHeaders } from './host-environment'

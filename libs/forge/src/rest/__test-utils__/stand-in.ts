@@ -1,5 +1,5 @@
 /* lint-disable workspace/lib-require-jsdoc-example */
-import type { ChangeRequests } from '../../change-requests'
+import type { ChangeRequestOptions, ChangeRequests } from '../../change-requests'
 import type { HostEnvironment } from '../../host-environment'
 import type { HostRecord } from '../record'
 import type { HostCase } from './hosts'
@@ -27,6 +27,8 @@ export interface StandInOptions {
   readonly ignoresBranch?: boolean
   /** Answers a request in place of the host; undefined leaves it to the host. */
   readonly instead?: (request: ReceivedRequest) => SentAnswer | undefined
+  /** The options the adapter is opened with. */
+  readonly adapter?: ChangeRequestOptions
 }
 
 /** A host on loopback that serves recorded records, and the adapter that speaks to it. */
@@ -138,7 +140,10 @@ export async function standInFor(host: HostCase, options: StandInOptions = {}): 
     const route = request.urlPath.startsWith(host.base) ? request.urlPath.slice(host.base.length) : ''
     return answerNotes(request, route, origin) ?? answerRequests(request, route, origin) ?? { status: 404, body: { message: 'Not Found' } }
   })
-  const { value, reason } = host.factory(environmentAt(options.isRenamed ? { ...host, path: host.formerPath } : host, loopback.origin))
+  const { value, reason } = host.factory(
+    environmentAt(options.isRenamed ? { ...host, path: host.formerPath } : host, loopback.origin),
+    options.adapter
+  )
   if (value === null) throw createError(reason)
   return { ...loopback, changes: value, noted: () => notes.map((note) => note.body) }
 }

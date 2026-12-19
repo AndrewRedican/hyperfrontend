@@ -1,5 +1,8 @@
 /* lint-disable workspace/lib-require-jsdoc-example */
+import type { ChangeRequestOptions } from '../change-requests'
 import type { ForgeError } from '../error'
+import { createTypeError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
+import { keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { forgeError, isForgeError } from '../error'
 
 /** A note on a change request, as far as it is read. */
@@ -28,19 +31,48 @@ const WORD = /^[a-z0-9]+$/
 // note: The longest key.
 const MAX_KEY = 64
 
+// note: A marker's prefix: lower-case letters, digits, hyphens and colons, the first a letter or a digit, so it holds nothing that could end the comment.
+const PREFIX = /^[a-z0-9][a-z0-9:-]{0,31}$/
+
+/** The prefix of a note's marker when the options name none. */
+export const DEFAULT_NOTE_PREFIX = 'forge-note:'
+
+/**
+ * Reads the prefix of the notes' markers from a host's change-request options.
+ *
+ * @param options - The options a factory was given, or none.
+ * @returns The prefix, `forge-note:` when none is named.
+ * @throws {TypeError} `Invalid change request options:` and one line per problem: a member that is no option, or a prefix of the wrong form.
+ */
+export function notePrefixOf(options: ChangeRequestOptions | undefined): string {
+  const given = (options ?? {}) as Readonly<Record<string, unknown>>
+  const problems = [
+    ...keys(given)
+      .filter((name) => name !== 'notePrefix')
+      .map((name) => `"${name}" is no option.`),
+    ...(given['notePrefix'] === undefined || (typeof given['notePrefix'] === 'string' && PREFIX.test(given['notePrefix']))
+      ? []
+      : ['"notePrefix" must be 1 to 32 lower-case letters, digits, hyphens and colons, the first a letter or a digit.']),
+  ]
+  if (problems.length > 0)
+    throw createTypeError(['Invalid change request options:', ...problems.map((problem) => `  - ${problem}`)].join('\n'))
+  return (given['notePrefix'] as string | undefined) ?? DEFAULT_NOTE_PREFIX
+}
+
 /**
  * Writes the line a note of a key starts with: an HTML comment, which no host shows.
  *
  * @param key - What the note is about, in words joined by hyphens.
+ * @param prefix - What the marker starts with, as {@link notePrefixOf} read it.
  * @returns The line, without its end.
  */
-export function noteMarker(key: string): string {
+export function noteMarker(key: string, prefix: string): string {
   if (key.length > MAX_KEY || !key.split('-').every((word) => WORD.test(word))) {
     throw forgeError('refused', `A note's key is at most ${MAX_KEY} lower-case letters, digits and single hyphens between them.`, {
       detail: 'note-key',
     })
   }
-  return `<!-- hyperfrontend-${key} -->`
+  return `<!-- ${prefix}${key} -->`
 }
 
 /**
@@ -80,9 +112,10 @@ async function refusalOf(act: () => Promise<unknown>): Promise<ForgeError | null
  * @param routes - The notes of the change request.
  * @param key - What the note is about, in words joined by hyphens.
  * @param body - The Markdown to keep, or null to remove it.
+ * @param prefix - What the marker starts with.
  */
-export async function keepNote(routes: NoteRoutes, key: string, body: string | null): Promise<void> {
-  const marker = noteMarker(key)
+export async function keepNote(routes: NoteRoutes, key: string, body: string | null, prefix: string): Promise<void> {
+  const marker = noteMarker(key, prefix)
   const notes = (await routes.list()).filter((note) => isMarked(note.body, marker))
   let kept = false
   let refusal: ForgeError | null = null
