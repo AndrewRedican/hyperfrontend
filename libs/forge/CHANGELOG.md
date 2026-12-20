@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.0](https://github.com/AndrewRedican/hyperfrontend/compare/153b9bec43de226323ea31790f44287fd1ff759e...a51a3d5c825c278ad3614b5ba0173c92a4199b98) - 2026-12-20
+
+### Features
+
+- add queued runs and near-limit entries to run contract
+
 ## [0.7.0](https://github.com/AndrewRedican/hyperfrontend/compare/1a04a4f96068dbc7f94944e657a64f19237e066b...e6896b4f3fe7fe9601a75a492818763a438c542c) - 2026-12-19
 
 ### Breaking Changes

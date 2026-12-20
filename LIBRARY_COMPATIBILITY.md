@@ -254,7 +254,7 @@ flowchart TB
 | `@hyperfrontend/cryptography` | `2.0.0` |
 | `@hyperfrontend/data-utils` | `1.0.5` |
 | `@hyperfrontend/features` | `0.15.1` |
-| `@hyperfrontend/forge` | `0.7.0` |
+| `@hyperfrontend/forge` | `0.8.0` |
 | `@hyperfrontend/function-utils` | `1.0.5` |
 | `@hyperfrontend/immutable-api-utils` | `1.0.7` |
 | `@hyperfrontend/json-utils` | `1.1.6` |
@@ -273,4 +273,4 @@ flowchart TB
 | `@hyperfrontend/time-utils` | `1.1.2` |
 | `@hyperfrontend/ui-utils` | `0.0.14` |
 | `@hyperfrontend/versioning` | `0.13.0` |
-| `@hyperfrontend/workspace` | `0.11.0` |
+| `@hyperfrontend/workspace` | `0.12.0` |

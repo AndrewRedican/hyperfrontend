@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.12.0](https://github.com/AndrewRedican/hyperfrontend/compare/1a04a4f96068dbc7f94944e657a64f19237e066b...a51a3d5c825c278ad3614b5ba0173c92a4199b98) - 2026-12-20
+
+### Breaking Changes
+
+- **BREAKING** **lib-forge:** make the note marker neutral and settable
+
+### Features
+
+- open change requests on push and add hf watch
+
+### Dependency Updates
+
+- **lib-forge:** add queued runs and near-limit entries to run contract
+- **BREAKING** **lib-forge:** make the note marker neutral and settable
+
 ## [0.11.0](https://github.com/AndrewRedican/hyperfrontend/compare/6b0c5777bc4345f88e06dd3acd14c90b9ffe52d3...bc2c1ad2a66d5e6a718844388bc2e870e7b7ece6) - 2026-12-16
 
 ### Features
