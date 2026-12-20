@@ -32,6 +32,10 @@ export interface RunBounds {
   readonly taskReports: number
   /** How many phases an attempt may have. */
   readonly phases: number
+  /** How many tests that passed close to their time limit one task's report may list. */
+  readonly nearLimitEntries: number
+  /** How many queued runs a list of them may hold. */
+  readonly queuedRuns: number
   /** How far ahead of the checker's clock a time may be. */
   readonly aheadMs: number
   /** How far before the attempt a time may be. */
@@ -59,6 +63,8 @@ export const RUN_BOUNDS: RunBounds = freeze({
   taskNeeds: 64,
   taskReports: 500,
   phases: 16,
+  nearLimitEntries: 20,
+  queuedRuns: 100,
   aheadMs: 300000,
   behindMs: 86400000,
   originBehindMs: 608400000,

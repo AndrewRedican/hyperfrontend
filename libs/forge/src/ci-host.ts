@@ -36,6 +36,8 @@ export interface CiRun {
   readonly actor: string | null
   /** The change request the run checks. Null on any other run. */
   readonly change: ChangeRun | null
+  /** The address of the page of the job this process runs in; absent or null where the host has none or did not hand it over. */
+  readonly jobUrl?: string | null
 }
 
 /** A job of the run, as the host itself knows it. */
@@ -52,6 +54,12 @@ export interface HostJob {
    * that was cancelled. Null until it ended.
    */
   readonly outcome: 'success' | 'failure' | 'cancelled' | 'skipped' | null
+  /** The address of the job's page; absent or null where the host has none. */
+  readonly url?: string | null
+  /** When the job started, in milliseconds since the epoch, on the host's clock; absent or null until it started. */
+  readonly startedAt?: number | null
+  /** When the job ended, in milliseconds since the epoch, on the host's clock; absent or null until it ended. */
+  readonly endedAt?: number | null
 }
 
 /** How a host marks a log. */

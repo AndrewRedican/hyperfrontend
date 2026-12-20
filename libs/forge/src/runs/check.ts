@@ -43,8 +43,9 @@ function problem(code: WireProblem['code'], member: string | null): WireProblem 
 
 /**
  * Checks a document a write of run state carries against the shape and the bounds of its kind: `header` (a run's header), `plan`,
- * `leg` (a leg's report), `tasks` (the reports of some tasks of a leg), `phase` (a phase's report), `end` (an attempt's end) and `graph`.
- * A member the document has beyond its kind's is left alone. The service runs it before it stores anything, and a writer can run it first.
+ * `leg` (a leg's report), `tasks` (the reports of some tasks of a leg), `phase` (a phase's report), `end` (an attempt's end) and `graph`;
+ * or the list of runs the host has queued (`queued`), which a service answers and a write never carries. A member the document has beyond
+ * its kind's is left alone. The service runs it before it stores anything, and a writer can run it first.
  *
  * @param kind - Which document the value should be.
  * @param value - A parsed JSON document.

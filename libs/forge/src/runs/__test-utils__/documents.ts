@@ -1,5 +1,16 @@
 /* lint-disable workspace/lib-require-jsdoc-example */
-import type { AttemptEnd, EndedLegReport, EndedTaskReport, GraphDocument, Origin, RunHeader, RunPlan, RunTask, TaskReports } from '../model'
+import type {
+  AttemptEnd,
+  EndedLegReport,
+  EndedTaskReport,
+  GraphDocument,
+  Origin,
+  QueuedRuns,
+  RunHeader,
+  RunPlan,
+  RunTask,
+  TaskReports,
+} from '../model'
 import { parse, stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 
 /** A commit id of 40 characters. */
@@ -102,6 +113,24 @@ export const END: AttemptEnd = { schema: 1, outcome: 'success', legs: { linux: '
 
 /** A graph document that holds. */
 export const GRAPH: GraphDocument = { schema: 1, commit: COMMIT, generatedAt: NOW, body: { projects: [] } }
+
+/** A list of one queued run that holds. */
+export const QUEUED: QueuedRuns = {
+  schema: 1,
+  runs: [
+    {
+      ref: { host: 'ci', run: '8128', attempt: 1 },
+      commit: COMMIT,
+      branch: 'pack-outside',
+      change: { id: '218', title: 'Pack the tarball outside the build', branch: 'pack-outside' },
+      trigger: 'change',
+      workflow: '.ci/workflows/change.yml',
+      url: `${RUN_PAGES}8128`,
+      actor: 'octocat',
+      queuedAt: NOW,
+    },
+  ],
+}
 
 /**
  * Copies a document with one member replaced, wherever in the document the member is.

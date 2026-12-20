@@ -29,6 +29,8 @@ export interface ChangeLink {
   readonly id: string
   /** Its title, or null where the writer did not know it. */
   readonly title: string | null
+  /** The short name of the branch that holds the change; absent or null where the writer did not know it. */
+  readonly branch?: string | null
 }
 
 /** What a run is. Written once per attempt; which attempt is in the path, never in the body. */
@@ -167,6 +169,8 @@ export interface RunningLegReport extends Wire {
   readonly node: string
   /** What the leg stands on, or null. */
   readonly tested: Tested | null
+  /** The address of the page of the job that runs the leg; absent or null where the writer did not know it. */
+  readonly url?: string | null
 }
 
 /** A leg that ended. */
@@ -185,6 +189,8 @@ export interface EndedLegReport extends Wire {
   readonly node: string
   /** What the leg stood on, or null. */
   readonly tested: Tested | null
+  /** The address of the page of the job that ran the leg; absent or null where the writer did not know it. */
+  readonly url?: string | null
 }
 
 /** What a leg's job says of the leg: that it started, or how it ended. */
@@ -220,6 +226,20 @@ export interface EndedTaskReport {
   readonly inherited: Origin | null
   /** What a test task measured of its project, from the merged report its runner wrote; absent or null for any other task. */
   readonly coverage?: CoverageTotals | null
+  /** The tests that passed close to their time limit, the highest share of the limit first; absent or null where none did. */
+  readonly nearLimit?: readonly NearLimitEntry[] | null
+}
+
+/** A test that passed close to its time limit. */
+export interface NearLimitEntry {
+  /** The spec file it is in, or null where the runner did not name one. */
+  readonly file: string | null
+  /** The test's name, or null for the file as a whole. */
+  readonly test: string | null
+  /** How long it took, in milliseconds. */
+  readonly durationMs: number
+  /** The limit it ran under, in milliseconds. */
+  readonly limitMs: number
 }
 
 /** Lines, branches or functions: how many a run executed of how many there are. */
@@ -271,6 +291,8 @@ export interface RunningPhaseReport extends Wire {
   readonly state: 'running'
   /** When the phase started. */
   readonly startedAt: number
+  /** The address of the page of the phase's job; absent or null where the writer did not know it. */
+  readonly url?: string | null
 }
 
 /** A phase that ended. */
@@ -285,6 +307,8 @@ export interface EndedPhaseReport extends Wire {
   readonly startedAt: number | null
   /** When the phase ended. */
   readonly endedAt: number
+  /** The address of the page of the phase's job; absent or null where the writer did not know it. */
+  readonly url?: string | null
 }
 
 /** A job of the run that is not a leg: the plan, a check, the tags, the release. */
@@ -503,4 +527,32 @@ export interface PlannedCommits extends Wire {
 export interface LegList extends Wire {
   /** The legs, own and carried, in plan order. */
   readonly legs: readonly LegState[]
+}
+
+/** A run the host has queued and that has not opened an attempt yet. */
+export interface QueuedRun {
+  /** The attempt the run will open. */
+  readonly ref: AttemptRef
+  /** The commit the run is for. */
+  readonly commit: string
+  /** The short name of the branch the run is for, or null where the host names none. */
+  readonly branch: string | null
+  /** The change request the run checks, or null. */
+  readonly change: ChangeLink | null
+  /** What started the run. */
+  readonly trigger: RunTrigger
+  /** The workflow's file, as the host names it. */
+  readonly workflow: string
+  /** The address of the run's page on its host, or null. */
+  readonly url: string | null
+  /** Who started the try, as the host names them. */
+  readonly actor: string | null
+  /** When the host queued the try, in milliseconds since the epoch, on the host's clock. */
+  readonly queuedAt: number
+}
+
+/** The runs the host has queued that have not opened an attempt yet, as the service answers them. */
+export interface QueuedRuns extends Wire {
+  /** The queued runs, newest first. */
+  readonly runs: readonly QueuedRun[]
 }

@@ -33,6 +33,8 @@ export interface RunStatePaths {
   readonly coverageBadge: string
   /** The graph the newest main run planned from. */
   readonly graph: string
+  /** The runs the host has queued that have not opened an attempt yet. */
+  readonly queued: string
 }
 
 /**
@@ -75,6 +77,7 @@ export function runStatePaths(tenant: string): RunStatePaths {
     badge: `${root}/badge.svg`,
     coverageBadge: `${root}/coverage.svg`,
     graph: `${root}/graph`,
+    queued: `${root}/queued`,
   })
 }
 

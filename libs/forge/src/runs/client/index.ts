@@ -4,6 +4,9 @@
  * @module @hyperfrontend/forge/runs/client
  */
 export type {
+  AttemptChanged,
+  AttemptSince,
+  AttemptUnchanged,
   RunStateClient,
   RunStateClientDeps,
   RunStateClientOptions,

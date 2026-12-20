@@ -23,6 +23,7 @@ describe('runStatePaths', () => {
       badge: paths.badge,
       coverageBadge: paths.coverageBadge,
       graph: paths.graph,
+      queued: paths.queued,
     }).toEqual({
       runs: '/v1/acme-app/runs',
       run: '/v1/acme-app/runs/ci/8127',
@@ -39,6 +40,7 @@ describe('runStatePaths', () => {
       badge: '/v1/acme-app/badge.svg',
       coverageBadge: '/v1/acme-app/coverage.svg',
       graph: '/v1/acme-app/graph',
+      queued: '/v1/acme-app/queued',
     })
   })
 
