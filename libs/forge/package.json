@@ -14,6 +14,7 @@
   "exports": {
     ".": "./src/index.js",
     "./address": "./src/address/index.js",
+    "./any-host": "./src/any-host/index.js",
     "./forge": "./src/forge/index.js",
     "./forgejo": "./src/forgejo/index.js",
     "./github": "./src/github/index.js",

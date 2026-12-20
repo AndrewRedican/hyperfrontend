@@ -70,6 +70,7 @@
       "@hyperfrontend/features/server": ["libs/features/src/server/index.ts"],
       "@hyperfrontend/forge": ["libs/forge/src/index.ts"],
       "@hyperfrontend/forge/address": ["libs/forge/src/address/index.ts"],
+      "@hyperfrontend/forge/any-host": ["libs/forge/src/any-host/index.ts"],
       "@hyperfrontend/forge/forge": ["libs/forge/src/forge/index.ts"],
       "@hyperfrontend/forge/forgejo": ["libs/forge/src/forgejo/index.ts"],
       "@hyperfrontend/forge/github": ["libs/forge/src/github/index.ts"],
