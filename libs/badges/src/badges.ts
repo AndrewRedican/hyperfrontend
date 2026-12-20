@@ -14,12 +14,14 @@ export interface LineCount {
   readonly total: number
 }
 
-/** The figure a size badge shows: the root entry's bundle minified, or the packed size where the root has no ESM entry. */
+/** The figure a size badge shows: the entries' bundles minified, smallest to largest, or the packed size where no entry is ESM. */
 export interface SizeHeadline {
   /** Which figure it is. */
   readonly kind: 'min' | 'packed'
-  /** The figure, in bytes. */
+  /** The figure, in bytes: the largest entry's bundle minified, or the packed size. */
   readonly bytes: number
+  /** The smallest other entry's bundle minified, in bytes, which the badge shows the figure from; null for one figure. */
+  readonly smallest: number | null
 }
 
 // ref: the grounds shared by several badges, shields' lightgrey, brightgreen and blue as its badge-maker 6.0.0 draws them
@@ -205,25 +207,26 @@ export function treeShakingBadge(sideEffectsFree: boolean | null, theme: Theme):
 }
 
 /**
- * Draws a package's size badge: the root entry's bundle minified, labelled `minified size`, or the packed size, labelled `packed size`,
- * in decimal units, on blue.
+ * Draws a package's size badge: the entries' bundles minified, labelled `size`, as one figure or as the smallest to the largest joined
+ * by an en dash, or the packed size, labelled `packed`, in decimal units, on blue.
  *
  * @param headline - The figure, or null while no verified report is held.
  * @param theme - The look.
  * @returns The image, as SVG text.
  *
- * @example The size of an entry minified
+ * @example One entry, and several
  * ```typescript
- * sizeBadge({ kind: 'min', bytes: 52418 }, 'plain').includes('<title>minified size: 52.4 kB</title>') // => true
+ * sizeBadge({ kind: 'min', bytes: 52418, smallest: null }, 'plain').includes('<title>size: 52.4 kB</title>') // => true
+ * sizeBadge({ kind: 'min', bytes: 326997, smallest: 715 }, 'plain').includes('<title>size: 715 B–327 kB</title>') // => true
  * ```
  */
 export function sizeBadge(headline: SizeHeadline | null, theme: Theme): string {
-  if (headline === null) return drawBadge({ label: 'minified size', value: 'pending', ground: GREY, mark: null }, theme)
-  const label = headline.kind === 'min' ? 'minified size' : 'packed size'
-  const part =
-    isSafeInteger(headline.bytes) && headline.bytes >= 0
-      ? { value: formatBytes(headline.bytes), ground: BLUE }
-      : { value: INVALID, ground: GREY }
+  if (headline === null) return drawBadge({ label: 'size', value: 'pending', ground: GREY, mark: null }, theme)
+  const label = headline.kind === 'min' ? 'size' : 'packed'
+  const figures = headline.smallest === null ? [headline.bytes] : [headline.smallest, headline.bytes]
+  const part = figures.every((bytes) => isSafeInteger(bytes) && bytes >= 0)
+    ? { value: figures.map(formatBytes).join('–'), ground: BLUE }
+    : { value: INVALID, ground: GREY }
   return drawBadge({ label, mark: null, ...part }, theme)
 }
 
