@@ -168,6 +168,10 @@ curl -X PUT "$FORGE/-/api/v0/repositories/acme/app/collaborators/their-profile-i
 
 They make their own token and push with it.
 
+## 10. Review changes as pull requests on GitHub, if you want to
+
+Forge holds branches; pull requests and CI stay on GitHub. Mirror the repository to GitHub with a mirror that pushes, as [How to mirror a repository with GitHub](/docs/guides/mirror-a-repository-with-github) shows, and let [`hf push`](/docs/guides/open-a-pull-request-when-you-push) open each branch's pull request there, as that guide's last step does.
+
 ## Check it worked
 
 Clone the repository into a new directory with your `write` token, and ask the instance how it is:
