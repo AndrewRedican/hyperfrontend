@@ -37,6 +37,12 @@ export const TENANT = 'acme-app'
 /** The secret of the one service key of the specs' settings. */
 export const KEY_SECRET = 'a-service-key-of-at-least-32-characters'
 
+/** The secret of the webhook of the specs' repository on the host `ci`. */
+export const WEBHOOK_SECRET = 'a-webhook-secret-of-at-least-32-characters'
+
+/** The workflow files whose runs the specs' webhook lists. */
+export const WORKFLOWS: readonly string[] = ['.ci/workflows/change.yml', '.ci/workflows/main.yml']
+
 /** The settings a spec's service is built with: an issuer that numbers its tries, one that does not, a key, a public and a private tenant. */
 export const SETTINGS: RunStateSettings = {
   issuers: [
@@ -56,6 +62,7 @@ export const SETTINGS: RunStateSettings = {
           runPagePrefix: RUN_PAGES,
           phases: ['plan', 'release'],
           coverageLeg: 'linux',
+          webhook: { variable: 'RUN_STATE_WEBHOOK_ACME', workflows: WORKFLOWS },
           grants: [
             {
               name: 'main',
@@ -302,6 +309,7 @@ function launch(options: RunOptions): Launched {
       RUN_STATE_ALLOWED_ORIGINS: SITE,
       RUN_STATE_DATA_DIR: '/nowhere',
       RUN_STATE_KEY_KEYED: KEY_SECRET,
+      RUN_STATE_WEBHOOK_ACME: WEBHOOK_SECRET,
       ...options.env,
     },
     platform: process.platform,

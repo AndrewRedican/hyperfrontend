@@ -24,6 +24,8 @@ export type CollectionName =
   | 'status'
   | 'coverage'
   | 'graph'
+  | 'queued'
+  | 'completed'
 
 /** A run: when the service first heard of it, which kind of writer opened it, and the attempts it was told of. */
 export interface StoredRun {
@@ -149,4 +151,10 @@ export interface StoredCoverage {
   readonly coverage: ProjectCoverage
   /** The attempt the coverage is from. */
   readonly origin: StoredOrigin
+}
+
+/** A run the host said ended, under `<host>/<run>/<attempt>`, held so that its queued run is not stored again by a delivery that came late. */
+export interface StoredCompleted {
+  /** When the service was told, on the service's clock. */
+  readonly completedAt: number
 }

@@ -15,7 +15,7 @@ export interface RestRequest {
   /** Whether the path hangs from the API's root in place of the repository's routes. */
   readonly fromRoot?: boolean
   /** What a write sends, as JSON. */
-  readonly body?: Readonly<Record<string, string>>
+  readonly body?: Readonly<Record<string, unknown>>
   /** The refusals that say the thing asked for is not there. */
   readonly absent?: readonly number[]
 }

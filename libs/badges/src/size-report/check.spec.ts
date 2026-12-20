@@ -29,7 +29,11 @@ describe('checkSizeReport', () => {
   })
 
   it('holds a report with a packed headline', () => {
-    expect(checkSizeReport(altered('headline', { kind: 'packed', entry: null, bytes: 4096 }))).toBeNull()
+    expect(checkSizeReport(altered('headline', { kind: 'packed', entry: null, bytes: 4096, smallest: null }))).toBeNull()
+  })
+
+  it('holds a minified headline that names its smallest other entry', () => {
+    expect(checkSizeReport(altered('headline.smallest', { entry: './common', bytes: 271 }))).toBeNull()
   })
 
   it('leaves a member it does not know alone', () => {
@@ -86,9 +90,21 @@ describe('checkSizeReport', () => {
     ['another brotli quality', 'measuredWith.brotliQuality', 4, 'measuredWith.brotliQuality'],
     ['a headline of another kind', 'headline.kind', 'gzip', 'headline.kind'],
     ['a minified headline with no entry', 'headline.entry', null, 'headline.entry'],
-    ['a packed headline naming an entry', 'headline', { kind: 'packed', entry: '.', bytes: 1 }, 'headline.entry'],
+    ['a packed headline naming an entry', 'headline', { kind: 'packed', entry: '.', bytes: 1, smallest: null }, 'headline.entry'],
     ['a headline that is not an object', 'headline', 'min', 'headline'],
     ['a negative headline', 'headline.bytes', -1, 'headline.bytes'],
+    ['a headline with no smallest', 'headline.smallest', REMOVED, 'headline.smallest'],
+    ['a smallest that is not an object', 'headline.smallest', 271, 'headline.smallest'],
+    ['a smallest with no entry', 'headline.smallest', { bytes: 271 }, 'headline.smallest.entry'],
+    ['a smallest of the largest entry', 'headline.smallest', { entry: '.', bytes: 271 }, 'headline.smallest'],
+    ['a smallest that holds no code', 'headline.smallest', { entry: './types', bytes: 0 }, 'headline.smallest'],
+    ['a smallest larger than the largest', 'headline.smallest', { entry: './common', bytes: 901 }, 'headline.smallest'],
+    [
+      'a packed headline naming a smallest',
+      'headline',
+      { kind: 'packed', entry: null, bytes: 1, smallest: { entry: '.', bytes: 1 } },
+      'headline.smallest',
+    ],
     ['files that are not an array', 'files', {}, 'files'],
     ['a file that is not an object', 'files[1]', 'bin/tool', 'files[1]'],
     ['a file with no path', 'files[0].path', REMOVED, 'files[0].path'],
@@ -111,10 +127,21 @@ describe('checkSizeReport', () => {
     ['a bundle that is not an object', 'entries[0].bundle', 900, 'entries[0].bundle'],
     ['a bundle with no files', 'entries[0].bundle.files', REMOVED, 'entries[0].bundle.files'],
     ['a bundle naming a file with an empty path', 'entries[0].bundle.files[1]', '', 'entries[0].bundle.files[1]'],
+    ['a bundle with no rendered sizes', 'entries[0].bundle.rendered', REMOVED, 'entries[0].bundle.rendered'],
+    ['a bundle with fewer rendered sizes than files', 'entries[0].bundle.rendered', [1400], 'entries[0].bundle.rendered'],
+    ['a bundle with more rendered sizes than files', 'entries[0].bundle.rendered', [1400, 800, 1], 'entries[0].bundle.rendered'],
+    ['a rendered size that is not a count', 'entries[0].bundle.rendered[1]', 1.5, 'entries[0].bundle.rendered[1]'],
+    ['a bundle with no external specifiers', 'entries[0].bundle.external', REMOVED, 'entries[0].bundle.external'],
+    ['external specifiers that are not an array', 'entries[0].bundle.external', 'node:path', 'entries[0].bundle.external'],
+    ['an external specifier that is empty', 'entries[0].bundle.external[0]', '', 'entries[0].bundle.external[0]'],
     ['exports that are not an array', 'entries[0].exports', {}, 'entries[0].exports'],
     ['an export with no name', 'entries[0].exports[0].name', REMOVED, 'entries[0].exports[0].name'],
     ['an export with a negative size', 'entries[0].exports[0].minBrotli', -1, 'entries[0].exports[0].minBrotli'],
     ['an export with files that are not an array', 'entries[0].exports[0].files', 'index.mjs', 'entries[0].exports[0].files'],
+    ['an export with no rendered size of its file', 'entries[0].exports[0].rendered', [], 'entries[0].exports[0].rendered'],
+    ['an export with a rendered size that is text', 'entries[0].exports[0].rendered[0]', '650', 'entries[0].exports[0].rendered[0]'],
+    ['an export with no external specifiers', 'entries[0].exports[0].external', REMOVED, 'entries[0].exports[0].external'],
+    ['an export with an external specifier that is a number', 'entries[0].exports[0].external[0]', 7, 'entries[0].exports[0].external[0]'],
     ['a negative count of unfollowed specifiers', 'unfollowed', -1, 'unfollowed'],
   ]
 
@@ -147,6 +174,24 @@ describe('checkSizeReport', () => {
       code: 'invalid',
       member: 'entries[0].exports',
     })
+  })
+
+  it('refuses more external specifiers of one bundle than the bound', () => {
+    expect(checkSizeReport(altered('entries[0].bundle.external', new Array(SIZE_BOUNDS.external + 1).fill('node:path')))).toEqual({
+      code: 'invalid',
+      member: 'entries[0].bundle.external',
+    })
+  })
+
+  it('refuses more external specifiers of one export than the bound', () => {
+    expect(checkSizeReport(altered('entries[0].exports[0].external', new Array(SIZE_BOUNDS.external + 1).fill('node:path')))).toEqual({
+      code: 'invalid',
+      member: 'entries[0].exports[0].external',
+    })
+  })
+
+  it('holds as many external specifiers of one bundle as the bound', () => {
+    expect(checkSizeReport(altered('entries[0].bundle.external', new Array(SIZE_BOUNDS.external).fill('node:path')))).toBeNull()
   })
 
   it('holds the bounds of files, entries and exports exactly', () => {
@@ -187,13 +232,20 @@ describe('checkSizeFailure', () => {
 })
 
 describe('ANALYSER_FORMAT', () => {
-  it('is the first format', () => {
-    expect(ANALYSER_FORMAT).toBe(1)
+  it('is the second format, whose headline spans the entries rather than the root alone', () => {
+    expect(ANALYSER_FORMAT).toBe(2)
   })
 })
 
 describe('SIZE_BOUNDS', () => {
   it('holds the bounds of a report', () => {
-    expect(SIZE_BOUNDS).toEqual({ reportBytes: 8 * 1024 * 1024, files: 20_000, entries: 256, exports: 2_000, nameCharacters: 512 })
+    expect(SIZE_BOUNDS).toEqual({
+      reportBytes: 8 * 1024 * 1024,
+      files: 20_000,
+      entries: 256,
+      exports: 2_000,
+      external: 1_000,
+      nameCharacters: 512,
+    })
   })
 })

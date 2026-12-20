@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "type": "how-to",
+  "title": "How to open a pull request when you push",
+  "problem": "Every branch takes two steps to propose: a push, then a pull request opened by hand in the host's page or a second CLI, with a title and a description typed again.",
+  "outcome": "One hf push that pushes the branch and opens its pull request or merge request on GitHub, GitLab or Forgejo, with your title and description, and finds the one already open on the next push.",
+  "priority": "P1",
+  "packages": ["@hyperfrontend/workspace", "@hyperfrontend/forge"],
+  "verification": {
+    "kind": "authored",
+    "verifiedAgainst": "@hyperfrontend/workspace@0.12.0",
+    "verifiedOn": "2026-12-20"
+  },
+  "complexity": "beginner",
+  "estMinutes": 10,
+  "apis": [
+    { "package": "@hyperfrontend/workspace", "symbol": "defineHooks" },
+    { "package": "@hyperfrontend/workspace", "symbol": "HooksConfig" },
+    { "package": "@hyperfrontend/workspace", "symbol": "ChangeRequestSettings" }
+  ],
+  "prerequisites": {
+    "knowledge": [
+      "A Git repository whose push remote is on GitHub, GitLab or Forgejo",
+      "Node.js 24.24 or later",
+      "A token of the host that may open pull requests, or a Git credential helper that holds one"
+    ]
+  },
+  "related": {
+    "guides": [
+      "replace-commitizen-and-commitlint",
+      "make-a-tool-work-with-any-git-host",
+      "mirror-a-repository-with-github",
+      "release-libraries-from-their-commits"
+    ],
+    "reference": ["/docs/libraries/workspace/git-hooks", "/docs/libraries/forge/hosts"]
+  },
+  "keywords": [
+    "pull request",
+    "merge request",
+    "git push",
+    "hf push",
+    "GitHub",
+    "GitLab",
+    "Forgejo",
+    "Codeberg",
+    "credential helper",
+    "gh pr create"
+  ]
+}

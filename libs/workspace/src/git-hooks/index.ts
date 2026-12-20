@@ -5,7 +5,16 @@
  */
 
 export type { HooksSession } from './command'
-export type { GitHook, HookName, HooksConfig, HookStep, LocalHooksConfig } from './config'
+export type {
+  ChangeRequestSettings,
+  GitHook,
+  HookLists,
+  HookName,
+  HooksConfig,
+  HookStep,
+  LocalHooksConfig,
+  RunStateSettings,
+} from './config'
 export type { LoadedHooks } from './load'
 export type { Launch } from './program'
 export type { HookHost, HookRun } from './run'

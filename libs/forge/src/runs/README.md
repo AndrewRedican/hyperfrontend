@@ -22,7 +22,7 @@ checkWire('tasks', { schema: 1, tasks: [{ id: 'lib-app:test', state: 'running' }
 // => { code: 'invalid', member: 'tasks[0].startedAt' }
 ```
 
-A member a document has beyond its kind's is left alone, so a document written by a newer writer still holds. [`RUN_BOUNDS`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-RUN_BOUNDS) has every number the check uses, for a writer that cuts its batches by size.
+A member a document has beyond its kind's is left alone, so a document written by a newer writer still holds. The list of runs a host has queued that have not opened an attempt yet, which a service answers and no write carries, is checked as the kind [`queued`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-WireKind). [`RUN_BOUNDS`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-RUN_BOUNDS) has every number the check uses, for a writer that cuts its batches by size.
 
 ### Compare two documents
 
@@ -69,3 +69,4 @@ badgeAddress('https://runs.example.com', 'acme-app', null, { kind: 'coverage', t
 - A thing reported ended in two different ways is marked as a conflict, and reads as a failure in every answer. A reader that takes a success as a proof never takes a contradicted one.
 - A time a writer put in a document orders nothing: the times a list is ordered by are stamped by the service, on its own clock.
 - Every text member is plain text with no control character. A reader shows it as text, never as markup.
+- A member a service of an older contract stored a document without may arrive later, and fills it in rather than contradicting it: a task's end sent again with its coverage or the tests that passed close to their time limit, a leg's end sent again with its job's page, and a main run opened again with the change request whose merge made its commit. Each fills only what the stored document lacks. A task or leg end that differs in anything else is a conflict, and a later open that names another merge changes nothing.

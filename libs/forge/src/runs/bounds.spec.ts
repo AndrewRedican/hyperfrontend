@@ -27,8 +27,13 @@ describe('RUN_BOUNDS', () => {
         taskNeeds: 64,
         taskReports: 500,
         phases: 16,
+        nearLimitEntries: 20,
       })
     )
+  })
+
+  it('holds a list of queued runs to a hundred', () => {
+    expect(RUN_BOUNDS.queuedRuns).toBe(100)
   })
 
   it('holds the window of a time: five minutes ahead, a day behind, and seven days and an hour for an inherited task', () => {

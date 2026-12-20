@@ -76,6 +76,25 @@ git remote set-url origin https://git.acme.example/acme/app.git
 
 From now on, change branches on Forge only. When somebody merges a pull request on GitHub, its branch moves there and not on Forge, and Forge will not overwrite it. Fetch that branch from GitHub and push it to Forge to bring the two together.
 
+## 6. Open the pull request from the command line, if you want to
+
+Pull requests live on GitHub, so open them there with [`hf push`](/docs/guides/open-a-pull-request-when-you-push) through a second remote. Add it once in each clone:
+
+```bash
+git remote add github https://github.com/acme/app.git
+git fetch github
+git remote set-head github --auto
+```
+
+Push the branch to Forge first, then the same commit to GitHub with `hf push`. The branch reaches GitHub at the commit Forge holds, so the mirror finds the two equal, and the pull request opens on GitHub:
+
+```bash
+git push -u origin feature/login
+npx hf push --change-request github feature/login --title="Add a login page"
+```
+
+That push signs in to GitHub as you, not as the mirror: your own token needs "Contents: read and write" to push and "Pull requests: read and write" to open.
+
 ## Check it worked
 
 Push a commit to the side people push to, wait a minute, and read the mirror's state:

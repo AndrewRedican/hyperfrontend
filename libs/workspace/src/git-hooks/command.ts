@@ -2,17 +2,24 @@
  * The two commands the hooks add to the command line. `hooks run <hook>` is what a stub starts,
  * and by hand it rehearses the hook without committing or pushing; `push` runs the steps the
  * configuration lists under `push` and then pushes, so a commit those steps make is part of what
- * the push carries.
+ * the push carries. A push of the current branch then finds or opens its change request on the
+ * host, when `--change-request` or the settings ask for it; any other push opens nothing.
  *
  * @module git-hooks/command
  */
 
 import type { ProgressSink } from '../progress/terminal'
 import type { HookName, HookStep } from './config'
+import type { LoadedHooks } from './load'
 import type { HookHost } from './run'
 import type { SkipSources } from './skips'
 import { spawn } from 'node:child_process'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
+import { credentialOf } from '../change-requests/credential'
+import { readPushFlags } from '../change-requests/flags'
+import { gitReader } from '../change-requests/git'
+import { untilInterrupted } from '../change-requests/interrupt'
+import { openAfterPush, opensChangeRequest } from '../change-requests/push'
 import { createTerminal } from '../progress/terminal'
 import { asksForHelp, readFlag } from '../runner/overrides'
 import { refusal } from '../runner/refusal'
@@ -27,7 +34,8 @@ import { fullyStaged, gitIn, restage } from './staged'
 export const HOOKS_USAGE = 'usage: hf hooks run <hook> [--only=<step[,step]>] [--skip=<step[,step]>] [arguments of the hook ...]'
 
 /** What the command line expects. */
-export const PUSH_USAGE = 'usage: hf push [arguments of git push ...]'
+export const PUSH_USAGE =
+  'usage: hf push [--change-request | --no-change-request] [--base=<branch>] [--title=<text>] [--body-file=<path>] [arguments of git push ...]'
 
 /** Where a command of the hooks runs and writes. */
 export interface HooksSession {
@@ -131,10 +139,11 @@ function processHost(session: HooksSession): HookHost {
  *
  * @param request - The hook, Git's arguments and the steps selected or skipped
  * @param session - The workspace root and the stream written to
+ * @param loaded - The configuration and this clone's preferences
  * @returns The exit code: 0 when every step that ran succeeded or the hook has none, 1 otherwise
  */
-async function runNamed(request: RunRequest, session: HooksSession): Promise<number> {
-  const { config, local } = await loadHooks(session.root)
+async function runNamed(request: RunRequest, session: HooksSession, loaded: LoadedHooks): Promise<number> {
+  const { config, local } = loaded
   const host = processHost(session)
   const sources: SkipSources = { env: process.env, local, only: request.only, skip: request.skip }
   for (const line of unknownSkips(config, sources)) host.terminal.line(line)
@@ -160,25 +169,32 @@ async function runNamed(request: RunRequest, session: HooksSession): Promise<num
  * ```
  */
 export function runHooksCommand(argv: readonly string[], session: HooksSession): Promise<number> {
-  return runNamed(parseRun(argv), session)
+  const request = parseRun(argv)
+  return loadHooks(session.root).then((loaded) => runNamed(request, session, loaded))
 }
 
 /**
  * Runs `push`: the configuration's `push` steps, then `git push` with the arguments given. The
- * pre-push hook then runs as on any push, on the commits the push carries. Asked for help, it
- * prints its usage and runs nothing.
+ * pre-push hook then runs as on any push, on the commits the push carries. When both succeeded
+ * and the push was of the current branch, its change request is found, or opened with
+ * `--title`, the text `--body-file` names (`-` is standard input), or the branch's commits, to
+ * `--base` or the remote's default branch; one line says which. Asked for help, it prints its
+ * usage and runs nothing.
  *
- * @param argv - The arguments after `push`, passed to `git push`
+ * @param argv - The arguments after `push`: its own flags, and the rest passed to `git push`
  * @param session - The workspace root and the stream written to
- * @returns The exit code of the first step that failed, else of `git push`
- * @throws {Error} A refusal for a configuration it cannot load
+ * @returns The exit code of the first step that failed, else of `git push`, else 1 for a change request that could not be opened
+ * @throws {Error} A refusal for a flag written without its `=`, a flag of a change request on a push that opens none, a body file that cannot be read, or a configuration it cannot load
  *
- * @example Pushing a branch for the first time
+ * @example Pushing a branch for the first time and opening its pull request
  * ```typescript
  * import { runPushCommand } from '@hyperfrontend/workspace/git-hooks'
  *
- * const code = await runPushCommand(['--set-upstream', 'origin', 'feature'], { root: process.cwd(), sink: process.stderr })
- * // => 0 once the push steps succeeded and git pushed
+ * const code = await runPushCommand(['--set-upstream', 'origin', 'feature', '--change-request', '--body-file=PR.md'], {
+ *   root: process.cwd(),
+ *   sink: process.stderr,
+ * })
+ * // => 0 once the push steps succeeded, git pushed, and the line hf push: change request <url> was written
  * ```
  */
 export async function runPushCommand(argv: readonly string[], session: HooksSession): Promise<number> {
@@ -186,6 +202,23 @@ export async function runPushCommand(argv: readonly string[], session: HooksSess
     session.sink.write(`${PUSH_USAGE}\n`)
     return 0
   }
-  const code = await runNamed({ hook: PUSH_STEPS, args: [], only: [], skip: [] }, session)
-  return code === 0 ? started(session.root, 'git', ['push', ...argv], {}) : code
+  const flags = readPushFlags(argv)
+  const { root, sink } = session
+  const loaded = await loadHooks(root)
+  opensChangeRequest(flags, loaded.config.changeRequests)
+  const stepped = await runNamed({ hook: PUSH_STEPS, args: [], only: [], skip: [] }, session, loaded)
+  if (stepped !== 0) return stepped
+  const pushed = await started(root, 'git', ['push', ...flags.rest], {})
+  if (pushed !== 0) return pushed
+  const settings = loaded.config.changeRequests
+  return untilInterrupted((signal) =>
+    openAfterPush({
+      flags,
+      settings,
+      git: gitReader(root),
+      variables: process.env,
+      credential: (origin) => credentialOf(root, origin, { signal, patienceMs: settings?.credentialTimeoutMs }),
+      say: (line) => void sink.write(`${line}\n`),
+    })
+  )
 }

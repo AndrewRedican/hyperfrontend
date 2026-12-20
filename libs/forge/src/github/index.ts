@@ -1,7 +1,9 @@
 /**
- * GitHub as a host of the forge contracts: the pull requests of a repository over the REST API, on the global fetch, and the environment variables its token is read from.
+ * GitHub as a host of the forge contracts: a repository's pull requests over the REST API, the variables its token is read from, the check of its webhooks, and the CI job a process runs in.
  *
  * @module @hyperfrontend/forge/github
  */
 export { githubChangeRequests } from './change-requests'
+export { githubActionsHost } from './ci-host'
 export { githubEnvironment } from './environment'
+export { verifyGithubWebhook } from './webhook'

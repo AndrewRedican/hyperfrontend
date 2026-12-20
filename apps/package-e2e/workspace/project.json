@@ -18,7 +18,8 @@
           { "name": "generators", "specs": ["src/generators.spec.ts"], "timeoutMs": 900000 },
           { "name": "hooks", "specs": ["src/hooks.spec.ts"], "timeoutMs": 300000 },
           { "name": "overrides", "specs": ["src/overrides.spec.ts"], "timeoutMs": 300000 },
-          { "name": "service", "specs": ["src/service.spec.ts"], "timeoutMs": 300000 }
+          { "name": "service", "specs": ["src/service.spec.ts"], "timeoutMs": 300000 },
+          { "name": "change-requests", "specs": ["src/change-requests.spec.ts"], "timeoutMs": 300000 }
         ]
       }
     },

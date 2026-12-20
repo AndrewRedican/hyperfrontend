@@ -99,8 +99,32 @@ function misnamed(named: string, call: WriteCall, allowed: readonly string[], me
 }
 
 /**
+ * Tells whether an ended leg's report only adds the address of its job's page to an end that has none, every other member equal. Such a report
+ * fills the end in rather than contradicting it, before the attempt ends or after: the closing job sends every leg's end again, and a service
+ * that was replaced while the run went may have stored the first without the address its writer sent.
+ *
+ * @param held - The leg's report as stored.
+ * @param report - The report that arrived.
+ * @returns `true` for an end that differs from the stored end only by carrying the address it lacks.
+ *
+ * @example
+ * ```typescript
+ * fillsLegMeasures(ended, { ...ended, url }) // => true, where `ended` has no address
+ * fillsLegMeasures(ended, { ...ended, endedAt: 0, url }) // => false
+ * ```
+ */
+export function fillsLegMeasures(held: LegReport, report: LegReport): boolean {
+  if (held.state !== 'ended' || report.state !== 'ended' || 'url' in held || report.url === undefined || report.url === null) {
+    return false
+  }
+  // how: a member that is undefined is left out of the canonical text, as an absent one is
+  return canonicalJson(held) === canonicalJson({ ...report, url: undefined })
+}
+
+/**
  * Writes a leg's report by the rule that a leg holds one end: a start creates the leg or changes nothing, an end ends it, the same end again
- * changes nothing, and an end that differs from the one held marks the leg as contradicted and leaves the first as it is.
+ * changes nothing, and an end that differs from the one held marks the leg as contradicted and leaves the first as it is. An end that only
+ * brings the address of its job's page to an end held without one fills it in, even after the attempt has ended.
  *
  * @param call - The write, whose body should be a leg's report and whose path names the leg.
  * @returns The outcome: taken, or refused with `attempt-unknown`, `plan-unknown` or a failed check.
@@ -126,6 +150,9 @@ export async function reportLeg(call: WriteCall): Promise<WriteOutcome> {
       return wrong
     }
     const held = own(attempt.legs, report.leg)
+    if (held !== undefined && fillsLegMeasures(held.report, report)) {
+      return { outcome: taken(true), next: { ...attempt, legs: { ...attempt.legs, [report.leg]: { ...held, report } } } }
+    }
     const verdict = judge(held, report)
     if (verdict === 'same') {
       return { outcome: taken(false) }

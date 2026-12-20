@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "type": "tutorial",
+  "title": "From an empty folder to a released package",
+  "problem": "Taking a library from its first commit to npm usually means six tools that each keep their own configuration and have to be kept agreeing: a task runner such as nx or turborepo, changesets, eslint, jest, commitlint and husky.",
+  "outcome": "A library built, linted and tested by one workspace, committed through a guided prompt and a checked message, versioned and proposed in a pull request by one push, checked in CI where the change reaches, then merged, packed for npm with its changelog and released with notes taken from that changelog.",
+  "priority": "P0",
+  "packages": [
+    "@hyperfrontend/workspace",
+    "@hyperfrontend/versioning",
+    "@hyperfrontend/linter",
+    "@hyperfrontend/testing",
+    "@hyperfrontend/builder",
+    "@hyperfrontend/forge"
+  ],
+  "verification": {
+    "kind": "authored",
+    "verifiedAgainst": "@hyperfrontend/workspace@0.12.0",
+    "verifiedOn": "2026-12-20"
+  },
+  "complexity": "beginner",
+  "estMinutes": 45,
+  "apis": [
+    { "package": "@hyperfrontend/workspace", "symbol": "defineHooks" },
+    { "package": "@hyperfrontend/workspace", "symbol": "HookStep" },
+    { "package": "@hyperfrontend/workspace", "symbol": "HooksConfig" },
+    { "package": "@hyperfrontend/builder", "symbol": "BuildConfig" },
+    { "package": "@hyperfrontend/versioning", "symbol": "parseChangelog" },
+    { "package": "@hyperfrontend/versioning", "symbol": "getEntryByVersion" },
+    { "package": "@hyperfrontend/versioning", "symbol": "serializeChangelog" }
+  ],
+  "prerequisites": {
+    "knowledge": [
+      "Node.js 24.24 or later",
+      "git",
+      "A GitHub account, and the GitHub CLI signed in to it (gh auth status)",
+      "An empty folder"
+    ]
+  },
+  "related": {
+    "guides": [
+      "set-up-a-monorepo-and-test-only-what-changed",
+      "lint-a-project-with-hyperfrontend-linter",
+      "publish-a-typescript-library-to-npm",
+      "replace-commitizen-and-commitlint",
+      "open-a-pull-request-when-you-push",
+      "one-coverage-comment-on-every-pull-request",
+      "release-libraries-from-their-commits",
+      "publish-release-notes-from-your-changelog"
+    ],
+    "reference": [
+      "/docs/libraries/workspace",
+      "/docs/libraries/workspace/cli",
+      "/docs/libraries/workspace/git-hooks",
+      "/docs/libraries/workspace/executors/version-batch",
+      "/docs/libraries/versioning/bin",
+      "/docs/libraries/versioning/changelog",
+      "/docs/libraries/builder/models"
+    ],
+    "explanation": ["/docs/libraries/workspace/architecture"]
+  },
+  "keywords": [
+    "monorepo",
+    "first release",
+    "npm publish",
+    "changelog",
+    "release notes",
+    "pull request",
+    "hf push",
+    "git hooks",
+    "conventional commits",
+    "cz",
+    "cl",
+    "affected",
+    "CI",
+    "nx",
+    "turborepo",
+    "changesets",
+    "husky",
+    "commitlint",
+    "eslint",
+    "jest"
+  ]
+}

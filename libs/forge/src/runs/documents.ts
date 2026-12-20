@@ -25,8 +25,8 @@ import {
   variants,
 } from './rules'
 
-/** A document a write carries, by the short name of what it says. */
-export type WireKind = 'header' | 'plan' | 'leg' | 'tasks' | 'phase' | 'end' | 'graph'
+/** A document a write carries, or the list of queued runs a read answers, by the short name of what it says. */
+export type WireKind = 'header' | 'plan' | 'leg' | 'tasks' | 'phase' | 'end' | 'graph' | 'queued'
 
 /** What a kind of document is held to. */
 export interface DocumentRule {
@@ -62,12 +62,14 @@ const count = integer(0, MAX_SAFE_INTEGER)
 
 const anyInteger = integer(MIN_SAFE_INTEGER, MAX_SAFE_INTEGER)
 
-const changeLink = shape({ id: named('change'), title: nullable(text(256)) })
+const changeLink = shape({ id: named('change'), title: nullable(text(256)), branch: optional(nullable(text(255))) })
+
+const attemptRef = shape({ host: named('host'), run: named('run'), attempt: integer(1, 999) })
 
 const tested = shape({ tree: objectId, head: nullable(objectId), base: nullable(objectId), merge: nullable(objectId) })
 
 const origin = shape({
-  ref: nullable(shape({ host: named('host'), run: named('run'), attempt: integer(1, 999) })),
+  ref: nullable(attemptRef),
   commit: nullable(objectId),
   url: nullable(pageAddress),
   tree: objectId,
@@ -153,9 +155,25 @@ const coverageCount = both(shape({ covered: integer(0, COVERAGE_MAX), total: int
 
 const coverage = optional(nullable(shape({ lines: coverageCount, branches: coverageCount, functions: coverageCount })))
 
+const nearLimit = optional(
+  nullable(
+    list(shape({ file: nullable(text(512)), test: nullable(text(512)), durationMs: count, limitMs: count }), RUN_BOUNDS.nearLimitEntries)
+  )
+)
+
+const jobPage = optional(nullable(pageAddress))
+
 const leg = variants('state', {
-  running: shape({ leg: named('leg'), startedAt: time, node: nodeRelease, tested: nullable(tested) }),
-  ended: shape({ leg: named('leg'), startedAt: time, endedAt: time, complete: flag, node: nodeRelease, tested: nullable(tested) }),
+  running: shape({ leg: named('leg'), startedAt: time, node: nodeRelease, tested: nullable(tested), url: jobPage }),
+  ended: shape({
+    leg: named('leg'),
+    startedAt: time,
+    endedAt: time,
+    complete: flag,
+    node: nodeRelease,
+    tested: nullable(tested),
+    url: jobPage,
+  }),
 })
 
 const taskReport = variants('state', {
@@ -169,6 +187,7 @@ const taskReport = variants('state', {
     endedAt: nullable(time),
     inherited: nullable(origin),
     coverage,
+    nearLimit,
   }),
 })
 
@@ -176,8 +195,20 @@ const taskReport = variants('state', {
 const phaseName = text(POSITIVE_INFINITY, 1)
 
 const phase = variants('state', {
-  running: shape({ phase: phaseName, startedAt: time }),
-  ended: shape({ phase: phaseName, outcome: oneOf(ENDS), startedAt: nullable(time), endedAt: time }),
+  running: shape({ phase: phaseName, startedAt: time, url: jobPage }),
+  ended: shape({ phase: phaseName, outcome: oneOf(ENDS), startedAt: nullable(time), endedAt: time, url: jobPage }),
+})
+
+const queuedRun = shape({
+  ref: attemptRef,
+  commit: objectId,
+  branch: nullable(text(255)),
+  change: nullable(changeLink),
+  trigger: oneOf(TRIGGERS),
+  workflow: text(255, 1),
+  url: nullable(pageAddress),
+  actor: nullable(text(128)),
+  queuedAt: time,
 })
 
 /** What each kind of document a write carries is held to. */
@@ -192,4 +223,6 @@ export const DOCUMENTS: Readonly<Record<WireKind, DocumentRule>> = freeze({
     rule: shape({ outcome: oneOf(ENDS), legs: nullable(table(named('leg'), oneOf(ENDS), RUN_BOUNDS.planLegs)) }),
   },
   graph: { maxBytes: RUN_BOUNDS.graphBytes, rule: shape({ commit: objectId, generatedAt: time, body: present }) },
+  // note: A read's answer, never a write's body: its size follows from how many runs it may hold.
+  queued: { maxBytes: POSITIVE_INFINITY, rule: shape({ runs: list(queuedRun, RUN_BOUNDS.queuedRuns) }) },
 })

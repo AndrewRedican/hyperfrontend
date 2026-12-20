@@ -159,20 +159,20 @@ describe('blocksInheritance', () => {
         'tools/pipeline/src/pipeline/deep/module.ts',
         'libs/workspace/bin/hf.mjs',
         'libs/workspace/src/bin/hf.ts',
+        'libs/forge/src/github/ci-host.ts',
+        'libs/forge/src/github/ci-calls.ts',
+        'libs/forge/src/rest/ci-run.ts',
+        'libs/forge/src/rest/ci-options.ts',
+        'libs/forge/src/rest/workload-token.ts',
       ].filter((path) => !blocksInheritance(path))
     ).toEqual([])
   })
 
   it('counts the files that decide how an environment is checked out, installed and started', () => {
     expect(
-      [
-        '.github/workflows/ci-pr.yml',
-        '.github/actions/setup-monorepo/action.yml',
-        '.github/actions/version-check/action.yml',
-        '.npmrc',
-        '.nvmrc',
-        '.gitattributes',
-      ].filter((path) => !blocksInheritance(path))
+      ['.github/workflows/ci-pr.yml', '.github/actions/setup-monorepo/action.yml', '.npmrc', '.nvmrc', '.gitattributes'].filter(
+        (path) => !blocksInheritance(path)
+      )
     ).toEqual([])
   })
 

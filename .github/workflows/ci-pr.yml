@@ -91,26 +91,22 @@ jobs:
     if: needs.plan.outputs.has-work == 'true'
     permissions:
       contents: read # Read-only - no commits
-      pull-requests: write # For failure comments
+      pull-requests: write # why: the note that says how to fix a version is kept on the pull request, and removed once the versions pass
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 0
-          # Uses default GITHUB_TOKEN - no PAT needed for read-only validation
 
       - name: Setup
         uses: ./.github/actions/setup-monorepo
 
       - name: Validate versions
-        id: version-check
-        uses: ./.github/actions/version-check
-        with:
-          base-ref: origin/${{ github.base_ref }}
-          head-ref: HEAD
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          pr-number: ${{ github.event.pull_request.number }}
-          comment-on-success: 'false'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BASE_REF: ${{ github.base_ref }} # why: the base branch's name reaches the script as a variable, never as text spliced into it
+        # why: each library the change reaches is checked and never bumped; a note that cannot be kept is a warning, and the outcome is the versions' alone
+        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts version-check --base "origin/$BASE_REF" --head HEAD
 
   environment:
     name: ${{ matrix.os }}
@@ -163,6 +159,7 @@ jobs:
       - name: Run
         env:
           GITHUB_TOKEN: ${{ github.token }} # why: the chain check runs are created through the API; GitHub sets no token in the environment by itself
+          HF_JOB_CHECK_RUN_ID: ${{ job.check_run_id }} # why: the leg writes the address of this job's page into its results, and every report of the leg carries it
         # why: exec makes node the step's own process, so a cancel or the time limit signals the run itself, which stops its tasks and settles its check runs before the settle step reads them
         run: exec node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts run --environment ${{ matrix.os }} --summary --checks
 
@@ -170,6 +167,7 @@ jobs:
         if: always()
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          HF_JOB_CHECK_RUN_ID: ${{ job.check_run_id }}
         # why: a job killed by its time limit or a cancel writes no final results and leaves its check runs in progress; this ends the tasks it was running as cancelled, sends the leg's end and completes the check runs from the partial record
         run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts finalize --environment ${{ matrix.os }} --summary
 

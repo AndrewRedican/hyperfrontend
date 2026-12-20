@@ -60,6 +60,8 @@ export interface EnvironmentRunOptions {
   readonly log: CiLog | null
   /** The workflow run the results are written by, or null. */
   readonly identity: RunIdentity | null
+  /** The address of the page of the job the results are written by, or null where the CI host handed none; null when left out. */
+  readonly jobUrl?: string | null
   /** The Node.js release the tasks run on, as `process.version` names it. */
   readonly node: string
   /** The clock. */
@@ -112,6 +114,7 @@ export async function runEnvironmentPlan(options: EnvironmentRunOptions): Promis
       running: [...running.values()],
       tested: plan.tested,
       run: options.identity,
+      jobUrl: options.jobUrl ?? null,
       node: options.node,
     }
   }

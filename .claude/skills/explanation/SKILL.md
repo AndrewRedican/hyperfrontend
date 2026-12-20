@@ -65,7 +65,8 @@ Delete:
 - tangential concepts;
 - repeated conclusions;
 - throat-clearing;
-- prose whose only purpose is transition.
+- prose whose only purpose is transition;
+- absences the reader would not assume; gaps go under `_/`.
 
 ## Checklist
 

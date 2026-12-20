@@ -5,31 +5,38 @@
  * job that always runs: `verdict` says whether the run passed from how the jobs it needs ended. Of
  * the plan job and the legs: `graph-state` builds the graph and hands its digest on, or compares it.
  * Of a change run: `budget` runs the binary budget check, an overrun allowed by the approval label
- * the pull request carries now.
+ * the pull request carries now, and `version-check` checks the version of each library the change
+ * reaches, keeping a note on the pull request where one is not the version called for. Of a native
+ * build: `attach` attaches files to the release of a tag.
  *
  * @module bin/jobs
  */
 
-import type { CiHost } from '@hyperfrontend/forge'
+import type { Capability, ChangeRequests, ChangeRun, CiHost } from '@hyperfrontend/forge'
 import type { Envelope, GraphBody } from '@hyperfrontend/workspace/graph'
 import type { Environment, RunResults } from '../src/pipeline/model'
+import type { VersionNote } from '../src/release/version-check'
 import { execFileSync } from 'node:child_process'
-import { posix } from 'node:path'
+import { existsSync } from 'node:fs'
+import { posix, resolve } from 'node:path'
 import { addressesOf } from '@hyperfrontend/forge/hosts'
 import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { values } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { buildState, stateStatus } from '@hyperfrontend/workspace/graph'
-import { githubLabels } from '../src/host/github/labels'
+import { CREDENTIAL_VARIABLES } from '../src/host/github/actions'
 import { neededJobs } from '../src/host/github/needs'
 import { githubReleases } from '../src/host/github/releases'
 import { HOST_LAYOUT } from '../src/host/layout'
+import { runCommand } from '../src/pipeline/execute'
 import { Environment as Environments } from '../src/pipeline/model'
 import { verdictOf } from '../src/pipeline/verdict'
+import { fileAsset } from '../src/release/asset'
 import { cutReleases } from '../src/release/cut'
 import { nativeDispatches } from '../src/release/native'
 import { recentTags, releaseOf } from '../src/release/notes'
 import { publishedProjects, tagsToCreate } from '../src/release/tags'
+import { versionCheck, versionChecker } from '../src/release/version-check'
 
 /** Where the pipeline keeps its files, workspace-relative. */
 const PIPELINE_DIRECTORY = '.hf/pipeline'
@@ -53,6 +60,25 @@ export interface JobContext {
   readonly say: (line: string) => void
   /** Reads a workspace-relative file, or answers null where it is absent. */
   readonly readText: (path: string) => string | null
+  /** The host's change requests, or the reason there are none. */
+  readonly changes: Capability<ChangeRequests>
+}
+
+/** The note key the version check keeps its note under. */
+const VERSION_NOTE = 'version-check'
+
+/**
+ * The note the version check keeps on the change request a run checks.
+ *
+ * @param changes - The host's change requests, or the reason there are none
+ * @param change - The change request the run checks, or null
+ * @returns The note, under the version check's key, or the reason none can be kept
+ */
+function versionNoteOf(changes: Capability<ChangeRequests>, change: ChangeRun | null): VersionNote | string {
+  if (change === null) return 'the run checks no change request'
+  const { value: requests, reason } = changes
+  if (requests === null) return reason
+  return { branch: change.headBranch, set: (body) => requests.setNote(change.id, VERSION_NOTE, body) }
 }
 
 /** A project of the graph the plan was made from: its name and its root. */
@@ -85,16 +111,20 @@ export interface JobCommands {
   graphState(expect: string | undefined): boolean
   /** Runs the binary budget check against the change request's base; answers whether it passed. */
   budget(): Promise<boolean>
+  /** Checks the version of each of the given libraries, keeping the change request's note; answers whether every version is valid. */
+  versionCheck(projects: () => readonly string[]): Promise<boolean>
+  /** Attaches files to the release of a tag, each replacing one of the same name; answers whether every one was attached. */
+  attach(tag: string, files: readonly string[]): Promise<boolean>
 }
 
 /**
  * The commands of the jobs around the legs, on the pipeline's host and workspace.
  *
  * @param context - The workspace, the host and where lines go
- * @returns What `tag`, `release`, `dispatch-native`, `verdict`, `graph-state` and `budget` call
+ * @returns What `tag`, `release`, `dispatch-native`, `verdict`, `graph-state`, `budget`, `version-check` and `attach` call
  */
 export function jobCommands(context: JobContext): JobCommands {
-  const { root, host, say, readText } = context
+  const { root, host, say, readText, changes } = context
   const git = (args: readonly string[]): string => execFileSync('git', [...args], { cwd: root, encoding: 'utf8' })
   const warn = (line: string): void => say(host?.log.annotation?.('warning', line) ?? line)
   const projects = (): readonly ProjectRoot[] => {
@@ -211,9 +241,9 @@ export function jobCommands(context: JobContext): JobCommands {
     },
     budget: async () => {
       const change = host?.run.change ?? null
-      const labels = githubLabels(process.env, fetch)
-      // why: the label is read when the job runs, so running the job again after labelling the pull request sees it; where it cannot be read an overrun fails
-      const approved = change !== null && labels !== null && (await labels(change.id)).includes(HOST_LAYOUT.budgetApprovalLabel)
+      // why: the label is read when the job runs, so running the job again after labelling the pull request sees it; a host that cannot be asked rejects, which fails the step
+      const labels = change === null || changes.value === null ? [] : ((await changes.value.get(change.id))?.labels ?? [])
+      const approved = labels.includes(HOST_LAYOUT.budgetApprovalLabel)
       if (approved) say(`the pull request carries ${HOST_LAYOUT.budgetApprovalLabel}, so an overrun is allowed`)
       const base = change === null ? 'origin/main' : `origin/${change.baseBranch}`
       try {
@@ -225,6 +255,39 @@ export function jobCommands(context: JobContext): JobCommands {
       } catch {
         return false
       }
+    },
+    versionCheck: (projects) =>
+      versionCheck({
+        projects,
+        // why: the check needs none of the job's credentials, on a CI host or off one, where a shell may hold a token too
+        check: versionChecker({ root, withhold: host?.credentialVariables ?? CREDENTIAL_VARIABLES, run: runCommand }),
+        note: versionNoteOf(changes, host?.run.change ?? null),
+        say,
+        warn,
+      }),
+    attach: async (tag, files) => {
+      if (files.length === 0) {
+        say('attach needs at least one file')
+        return false
+      }
+      // why: a pattern the shell found nothing for reaches the command as it was written, and names no file
+      const missing = files.filter((file) => !existsSync(resolve(root, file)))
+      if (missing.length > 0) {
+        say(`no such file: ${missing.join(', ')}`)
+        return false
+      }
+      const { value: releases, reason } = githubReleases(process.env, fetch)
+      const attachFile = releases?.attach ?? null
+      if (attachFile === null) {
+        warn(`No file is attached: ${reason ?? 'the host keeps no files on a release'}`)
+        return false
+      }
+      for (const file of files) {
+        const asset = fileAsset(resolve(root, file))
+        await attachFile(tag, asset)
+        say(`attached ${asset.name} to ${tag}`)
+      }
+      return true
     },
   }
 }

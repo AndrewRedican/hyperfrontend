@@ -1,6 +1,6 @@
 import type { CiHost } from '../../ci-host'
 import type { RunRecords, RunStatus, RunStatusWriter } from '../contracts'
-import type { AttemptRef, TaskReport } from '../model'
+import type { AttemptRef, AttemptState, QueuedRun, TaskReport } from '../model'
 
 /** What the client hands its `fetch`: the global `fetch` takes it as it is. */
 export interface RunStateRequestInit {
@@ -96,10 +96,44 @@ export interface RunStateWriter extends RunStatusWriter {
   settle(patienceMs?: number): Promise<readonly UndeliveredWrite[]>
 }
 
+/** What a read of an attempt against the tag of an earlier read answers: that nothing changed, or the attempt as it is now. */
+export type AttemptSince = AttemptUnchanged | AttemptChanged
+
+/** The attempt is as the tag the read was given says. */
+export interface AttemptUnchanged {
+  /** Always false. */
+  readonly changed: false
+}
+
+/** The attempt as it is now, with the tag a later read sends. */
+export interface AttemptChanged {
+  /** Always true. */
+  readonly changed: true
+  /** The attempt, or null where the service holds none. */
+  readonly state: AttemptState | null
+  /** The answer's entity tag, or null where it carried none. */
+  readonly tag: string | null
+}
+
 /** The run state of one repository on a run-state service: its reads, and its writes where the caller may write. */
 export interface RunStateClient extends RunStatus, RunRecords {
   /** The service's name for the CI host the client writes for. */
   readonly host: string
+  /**
+   * Reads the runs the host has queued that have not opened an attempt yet, newest first. A service that holds none answers an empty list.
+   *
+   * @returns The queued runs.
+   */
+  queued(): Promise<readonly QueuedRun[]>
+  /**
+   * Reads an attempt unless it is as an earlier read left it: the tag of that read is sent as `If-None-Match`, and an answer of 304 is
+   * `{ changed: false }`. A failure rejects with a `ForgeError`, as every read does.
+   *
+   * @param ref - The attempt.
+   * @param tag - The tag an earlier read answered, or null to read the attempt whatever it is.
+   * @returns Whether the attempt changed, and how it is now when it did.
+   */
+  attemptSince(ref: AttemptRef, tag: string | null): Promise<AttemptSince>
   /**
    * The writes of the run, or null where the caller holds no credential that may write. Each member queues its write and resolves at
    * once; `settle` waits for them.

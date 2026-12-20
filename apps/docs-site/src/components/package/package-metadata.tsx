@@ -115,6 +115,7 @@ export function PackageMetadata({ packageName, facts, licenseHref, changelogHref
             href={sizeHref}
             label={`${packageName} size: what npm ships and what a bundle pays, version by version`}
             tone="neutral"
+            icon={<SizeMark />}
           >
             Size
           </MetadataPill>
@@ -199,6 +200,35 @@ function ChangelogMark() {
       <circle cx="4.5" cy="6.5" r="1.1" fill="currentColor" stroke="none" />
       <circle cx="4.5" cy="12" r="1.1" fill="currentColor" stroke="none" />
       <circle cx="4.5" cy="17.5" r="1.1" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
+/**
+ * A box split into blocks of unequal size: where a package's bytes are.
+ *
+ * The same idea as the map of a package's contents on its size page, drawn in
+ * the fewest strokes that still read as parts of a whole at the size a pill
+ * gives them.
+ * Centred in its box top to bottom, and it inherits the pill's colour.
+ * @returns The size mark.
+ */
+function SizeMark() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="3.5" y="4.5" width="17" height="15" rx="1.6" />
+      <path d="M11 4.5v15" />
+      <path d="M11 11.5h9.5" />
+      <path d="M15.8 11.5v8" />
     </svg>
   )
 }

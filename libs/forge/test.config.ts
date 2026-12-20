@@ -19,6 +19,7 @@ const config: TestConfig = {
     'src/runs/model.ts',
     'src/runs/client/types.ts',
     'src/service/runtime.ts',
+    'src/webhook.ts',
     // why: a sample a spec starts from is test scaffolding, and what it holds is asserted by the specs that use it.
     'src/**/__test-utils__/**',
   ],

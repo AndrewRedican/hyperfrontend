@@ -38,7 +38,7 @@ describe('the drawn images', () => {
     license: () => licenseBadge('MIT', 'dark'),
     node: () => nodeBadge('>=18.0.0', 'plain'),
     treeShaking: () => treeShakingBadge(true, 'plain'),
-    size: () => sizeBadge({ kind: 'min', bytes: 52418 }, 'plain'),
+    size: () => sizeBadge({ kind: 'min', bytes: 52418, smallest: null }, 'plain'),
     stars: () => starsBadge(12, 'plain'),
     contributors: () => contributorsBadge(4, 'plain'),
   }
@@ -175,18 +175,30 @@ describe('treeShakingBadge', () => {
 describe('sizeBadge', () => {
   it('labels each kind of headline and draws it in decimal units on blue', () => {
     expect([
-      shown(sizeBadge({ kind: 'min', bytes: 52418 }, 'plain')),
-      shown(sizeBadge({ kind: 'packed', bytes: 29_140_327 }, 'dark')),
+      shown(sizeBadge({ kind: 'min', bytes: 52418, smallest: null }, 'plain')),
+      shown(sizeBadge({ kind: 'packed', bytes: 29_140_327, smallest: null }, 'dark')),
     ]).toEqual([
-      { title: 'minified size: 52.4 kB', ground: '#007ec6' },
-      { title: 'packed size: 29.1 MB', ground: '#007ec6' },
+      { title: 'size: 52.4 kB', ground: '#007ec6' },
+      { title: 'packed: 29.1 MB', ground: '#007ec6' },
     ])
   })
 
+  it('draws the entries of a package of several from the smallest to the largest', () => {
+    expect(shown(sizeBadge({ kind: 'min', bytes: 326_997, smallest: 715 }, 'plain'))).toEqual({
+      title: 'size: 715 B–327 kB',
+      ground: '#007ec6',
+    })
+  })
+
   it('shows pending while no report is held and invalid for a figure out of shape', () => {
-    expect([shown(sizeBadge(null, 'plain')), shown(sizeBadge({ kind: 'packed', bytes: -3 }, 'plain'))]).toEqual([
-      { title: 'minified size: pending', ground: '#939393' },
-      { title: 'packed size: invalid', ground: '#939393' },
+    expect([
+      shown(sizeBadge(null, 'plain')),
+      shown(sizeBadge({ kind: 'packed', bytes: -3, smallest: null }, 'plain')),
+      shown(sizeBadge({ kind: 'min', bytes: 900, smallest: 1.5 }, 'plain')),
+    ]).toEqual([
+      { title: 'size: pending', ground: '#939393' },
+      { title: 'packed: invalid', ground: '#939393' },
+      { title: 'size: invalid', ground: '#939393' },
     ])
   })
 })

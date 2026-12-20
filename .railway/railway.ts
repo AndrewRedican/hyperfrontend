@@ -234,6 +234,8 @@ export default defineRailway(() => {
       RUN_STATE_ALLOWED_ORIGINS: 'https://www.hyperfrontend.dev,https://docs-site-*-hyperfrontend.vercel.app',
       // why: the edge hands the service an X-Forwarded-For of exactly the client and the edge's own address, so reads are counted by the client only two hops back
       RUN_STATE_TRUSTED_PROXY_HOPS: '2',
+      // why: the webhook's secret is set on Railway once the webhook is made on the host, and never written here; a variable this file does not name would be planned for removal, which the provision step refuses
+      RUN_STATE_GITHUB_WEBHOOK_SECRET: preserve(),
       ...shieldOf('SHIELD_KEY_RUN_STATE'),
       ...logsOf('LOGS_KEY_RUN_STATE'),
     },

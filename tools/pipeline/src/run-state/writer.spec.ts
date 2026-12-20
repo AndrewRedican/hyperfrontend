@@ -187,7 +187,7 @@ describe('closeAttempt', () => {
     })
     expect(sent).toEqual([
       `open ${stringify([HEADER])}`,
-      `phase ${stringify([{ schema: 1, phase: 'plan', state: 'ended', outcome: 'failure', startedAt: null, endedAt: 9000 }])}`,
+      `phase ${stringify([{ schema: 1, phase: 'plan', state: 'ended', outcome: 'failure', startedAt: null, endedAt: 9000, url: null }])}`,
       `close ${stringify([{ schema: 1, outcome: 'failure', legs: {} }])}`,
     ])
   })

@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.0](https://github.com/AndrewRedican/hyperfrontend/compare/153b9bec43de226323ea31790f44287fd1ff759e...dca9ebfbd36fd059a8eab44e1ad64f9a0b603c9e) - 2026-12-20
+
+### Features
+
+- read the CI job on GitHub, GitLab and Forgejo
+- verify a webhook from GitHub, GitLab, Forgejo or Forge
+- add queued runs and near-limit entries to run contract
+
 ## [0.7.0](https://github.com/AndrewRedican/hyperfrontend/compare/1a04a4f96068dbc7f94944e657a64f19237e066b...e6896b4f3fe7fe9601a75a492818763a438c542c) - 2026-12-19
 
 ### Breaking Changes

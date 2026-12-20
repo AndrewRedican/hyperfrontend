@@ -91,17 +91,77 @@ describe('analyseTarball', () => {
     ])
   })
 
-  it("heads the report with the root bundle's minified size", async () => {
-    const report = await analyseTarball(packageTarball(EVERY_ROLE))
-    expect(report.headline).toEqual({ kind: 'min', entry: '.', bytes: report.entries[0]?.bundle?.min })
+  it('records of each bundle the bytes rendered of each file it retains and the specifiers it leaves external', async () => {
+    const report = await analyseTarball(
+      packageTarball({
+        'package.json': { name: 'outward', version: '1.0.0', sideEffects: false, exports: { '.': { import: './index.mjs' } } },
+        'index.mjs': "import { join } from 'node:path'\nexport { part } from './part.mjs'\nexport const joined = () => join('a', 'b')\n",
+        'part.mjs': "export const part = 'a part'\n",
+      })
+    )
+    const [joined, part] = ["const joined = () => join('a', 'b');", "const part = 'a part';"].map((text) => Buffer.byteLength(text))
+    expect(report.entries[0]).toEqual(
+      expect.objectContaining({
+        bundle: expect.objectContaining({ files: ['index.mjs', 'part.mjs'], rendered: [joined, part], external: ['node:path'] }),
+        exports: [
+          expect.objectContaining({ name: 'joined', files: ['index.mjs'], rendered: [joined], external: ['node:path'] }),
+          expect.objectContaining({ name: 'part', files: ['part.mjs'], rendered: [part], external: [] }),
+        ],
+      })
+    )
   })
 
-  it('heads a package whose root has no import condition with its packed size', async () => {
+  it('heads the report with its largest entry minified and its smallest other entry', async () => {
+    const report = await analyseTarball(packageTarball(EVERY_ROLE))
+    const [root, tools] = report.entries.map((entry) => entry.bundle?.min ?? 0)
+    expect(report.headline).toEqual({ kind: 'min', entry: '.', bytes: root, smallest: { entry: './tools', bytes: tools } })
+  })
+
+  it('heads a package whose root is a facade by its largest entry, and passes over an entry of types alone', async () => {
+    const report = await analyseTarball(
+      packageTarball({
+        'package.json': {
+          name: 'facade',
+          version: '1.0.0',
+          sideEffects: false,
+          exports: {
+            '.': { import: './index.mjs' },
+            './types': { import: './types.mjs' },
+            './more': { import: './more.mjs' },
+            './heavy': { import: './heavy.mjs' },
+          },
+        },
+        'index.mjs': 'export const one = 1\n',
+        'types.mjs': 'export {}\n',
+        'more.mjs': 'export const two = 2, three = 3\n',
+        'heavy.mjs': "export const words = 'an entry that holds more code than the root does'.split(' ')\n",
+      })
+    )
+    const [root, types, , heavy] = report.entries.map((entry) => entry.bundle?.min ?? null)
+    expect([types, report.headline]).toEqual([0, { kind: 'min', entry: './heavy', bytes: heavy, smallest: { entry: '.', bytes: root } }])
+  })
+
+  it('heads a package of one entry that holds code with that entry alone', async () => {
+    const report = await analyseTarball(
+      packageTarball({
+        'package.json': {
+          name: 'single',
+          version: '1.0.0',
+          exports: { '.': { import: './index.mjs' }, './types': { import: './types.mjs' } },
+        },
+        'index.mjs': 'export const one = 1\n',
+        'types.mjs': 'export {}\n',
+      })
+    )
+    expect(report.headline).toEqual({ kind: 'min', entry: '.', bytes: report.entries[0]?.bundle?.min, smallest: null })
+  })
+
+  it('heads a package with no import condition with its packed size', async () => {
     const tarball = packageTarball({
       'package.json': { name: 'plain', version: '1.0.0', exports: { require: './index.cjs' } },
       'index.cjs': 'exports.a = 1\n',
     })
-    expect((await analyseTarball(tarball)).headline).toEqual({ kind: 'packed', entry: null, bytes: tarball.length })
+    expect((await analyseTarball(tarball)).headline).toEqual({ kind: 'packed', entry: null, bytes: tarball.length, smallest: null })
   })
 
   it('skips an import condition whose file the package does not hold', async () => {

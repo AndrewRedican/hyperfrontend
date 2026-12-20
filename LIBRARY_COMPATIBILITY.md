@@ -38,7 +38,7 @@ Every library runs on Linux, macOS and Windows, and is typechecked, linted, test
 **Notes**
 
 - `@hyperfrontend/features`: Support is per entry point: `/host` and `/hostee` are browser runtimes, `/cli`, `/server`, and `/generators` are Node-only, and the root entry is DOM-free and runs anywhere. TypeScript `feature.config.*` and `*.contract.*` files are imported natively, with Node.js stripping their types, so they are limited to erasable syntax (no enums, namespaces or parameter properties).
-- `@hyperfrontend/forge`: Support is per entry point: the root entry, `/address`, `/hosts`, `/github`, `/gitlab`, `/forgejo`, `/runs` and `/runs/client` import no Node.js built-in and run on Node.js, in a browser and in a web worker; `/forge` is Node-only, since it checks a signature with `node:crypto`; and `/service` is Node-only, from Node.js 24, since it opens the SQLite stores.
+- `@hyperfrontend/forge`: Support is per entry point: the root entry, `/address`, `/hosts`, `/github`, `/gitlab`, `/forgejo`, `/any-host`, `/runs` and `/runs/client` import no Node.js built-in and run on Node.js, in a browser and in a web worker; verifying a webhook needs `crypto.subtle`, which a browser gives only to a secure context; `/forge` is Node-only, since it checks a signature with `node:crypto`; and `/service` is Node-only, from Node.js 24, since it opens the SQLite stores.
 - `@hyperfrontend/immutable-api-utils`: `built-in-copy/websocket` loads without a `WebSocket` global (Node.js before 22); only construction throws there.
 - `@hyperfrontend/linter`: Needs Node.js 24.24 or later: configurations are TypeScript modules loaded through Node's own type stripping.
 - `@hyperfrontend/server`: Support is per entry point, of which there are nine: the root entry (both request contracts and the service runner), `/identity`, `/lines`, `/manifest`, `/shield` and `/store` are Node-only; `/store/sqlite` is Node-only, from Node.js 24; and `/policy` and `/environment` import no Node.js built-in, so they also run in a browser or a web worker once a bundler includes them. The package publishes no browser bundle of its own.
@@ -132,7 +132,7 @@ A library that runs on Node.js declares its floor by the [Node.js support policy
 | `@hyperfrontend/time-utils` | `@hyperfrontend/immutable-api-utils` |
 | `@hyperfrontend/ui-utils` | `@hyperfrontend/data-utils`, `@hyperfrontend/function-utils`, `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/list-utils`, `@hyperfrontend/logging`, `@hyperfrontend/random-generator-utils` |
 | `@hyperfrontend/versioning` | `@hyperfrontend/forge`, `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/json-utils`, `@hyperfrontend/logging`, `@hyperfrontend/project-scope`, `@hyperfrontend/questions` |
-| `@hyperfrontend/workspace` | `@hyperfrontend/builder`, `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/json-utils`, `@hyperfrontend/linter`, `@hyperfrontend/logging`, `@hyperfrontend/project-scope`, `@hyperfrontend/testing` (peer), `@hyperfrontend/versioning` |
+| `@hyperfrontend/workspace` | `@hyperfrontend/builder`, `@hyperfrontend/forge`, `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/json-utils`, `@hyperfrontend/linter`, `@hyperfrontend/logging`, `@hyperfrontend/project-scope`, `@hyperfrontend/testing` (peer), `@hyperfrontend/versioning` |
 
 Solid edges are runtime dependencies; dotted edges are peer dependencies.
 
@@ -236,6 +236,7 @@ flowchart TB
     versioning --> project_scope
     versioning --> questions
     workspace --> builder
+    workspace --> forge
     workspace --> immutable_api_utils
     workspace --> json_utils
     workspace --> linter
@@ -253,7 +254,7 @@ flowchart TB
 | `@hyperfrontend/cryptography` | `2.0.0` |
 | `@hyperfrontend/data-utils` | `1.0.5` |
 | `@hyperfrontend/features` | `0.15.1` |
-| `@hyperfrontend/forge` | `0.7.0` |
+| `@hyperfrontend/forge` | `0.8.0` |
 | `@hyperfrontend/function-utils` | `1.0.5` |
 | `@hyperfrontend/immutable-api-utils` | `1.0.7` |
 | `@hyperfrontend/json-utils` | `1.1.6` |
@@ -272,4 +273,4 @@ flowchart TB
 | `@hyperfrontend/time-utils` | `1.1.2` |
 | `@hyperfrontend/ui-utils` | `0.0.14` |
 | `@hyperfrontend/versioning` | `0.13.0` |
-| `@hyperfrontend/workspace` | `0.11.0` |
+| `@hyperfrontend/workspace` | `0.12.0` |

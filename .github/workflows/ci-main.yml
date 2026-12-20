@@ -28,6 +28,7 @@ jobs:
       contents: read
       checks: write # why: the plan is shown as the `pipeline plan` check run beside the commit
       id-token: write # why: the attempt is opened and the plan written to the run-state service with a workload token
+      pull-requests: read # why: the attempt is opened with the pull request whose merge made the commit, where the host already says
     outputs:
       environments: ${{ steps.plan.outputs.environments }}
       has-work: ${{ steps.plan.outputs.has-work }}
@@ -42,6 +43,8 @@ jobs:
         uses: ./.github/actions/setup-monorepo
 
       - name: Open run state
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # why: the pull request whose merge made the commit is asked of the API
         # why: the first write is the first thing the run does after the installation it needs, before anything else that can fail
         run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts open --main
 
@@ -127,6 +130,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }} # why: the wait for the Windows and macOS jobs, the read of the results they uploaded and the chain check runs go through the API; GitHub sets no token in the environment by itself
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }} # why: the deploy tasks inside the Linux run send the commit to the demo's Railway service with a project token of the production environment
+          HF_JOB_CHECK_RUN_ID: ${{ job.check_run_id }} # why: the leg writes the address of this job's page into its results, and every report of the leg carries it
         # why: each publish inside the Linux run is held to its own project's chain on Windows and macOS and to nothing else of those environments: once their jobs end, a job that did not succeed is judged chain by chain from the results it uploaded, so one chain failing there holds back its own package and the packages that depend on it, and no other; the publish executor still skips versions already on npm
         # why: exec makes node the step's own process, so a cancel or the time limit signals the run itself, which stops its tasks and settles its check runs before the settle step reads them
         run: exec node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts run --environment ${{ matrix.os }} --summary --checks --wait-for "windows,macos"
@@ -135,6 +139,7 @@ jobs:
         if: always()
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          HF_JOB_CHECK_RUN_ID: ${{ job.check_run_id }}
         # why: a job killed by its time limit or a cancel writes no final results and leaves its check runs in progress; this ends the tasks it was running as cancelled, sends the leg's end and completes the check runs from the partial record
         run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts finalize --environment ${{ matrix.os }} --summary
 
@@ -178,6 +183,7 @@ jobs:
       contents: read
       actions: read # why: the run's jobs are listed to end the attempt, and listed again with the results each leg uploaded as the publish gate reads them
       id-token: write # why: the attempt is ended in the run-state service with a workload token
+      pull-requests: read # why: the pull request whose merge made the commit is asked again, minutes after the merge, when the host surely says
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2

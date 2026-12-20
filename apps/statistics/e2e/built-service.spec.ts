@@ -182,7 +182,7 @@ describe('the built statistics service, sealed with a stand-in issuer and fakes 
       ['/v1/badges/@hyperfrontend/nexus/license.svg', 'license: MIT'],
       ['/v1/badges/@hyperfrontend/nexus/node.svg', 'node: &gt;=18.0.0'],
       ['/v1/badges/@hyperfrontend/nexus/tree-shaking.svg', 'tree shakeable: ✓'],
-      ['/v1/badges/@hyperfrontend/nexus/size.svg', 'minified size: 52.4 kB'],
+      ['/v1/badges/@hyperfrontend/nexus/size.svg', 'size: 52.4 kB'],
       ['/v1/repository/badges/stars.svg', 'stars: 12'],
       ['/v1/repository/badges/contributors.svg', 'all contributors: 4'],
       ['/v1/repository/badges/license.svg', 'license: MIT'],
@@ -195,7 +195,7 @@ describe('the built statistics service, sealed with a stand-in issuer and fakes 
       expect(answer.packages.find((entry) => entry.package === '@hyperfrontend/nexus')?.size).toEqual({
         version: '1.0.0',
         format: ANALYSER_FORMAT,
-        headline: { kind: 'min', entry: '.', bytes: 52418 },
+        headline: { kind: 'min', entry: '.', bytes: 52418, smallest: null },
       })
     })
 
@@ -247,7 +247,7 @@ describe('the built statistics service, sealed with a stand-in issuer and fakes 
     })
 
     it('draws the size it held', () => {
-      expect(titleOf(size)).toBe('minified size: 52.4 kB')
+      expect(titleOf(size)).toBe('size: 52.4 kB')
     })
 
     it('serves the report it held', () => {

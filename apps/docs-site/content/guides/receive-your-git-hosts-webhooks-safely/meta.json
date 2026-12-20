@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "type": "how-to",
+  "title": "How to receive your Git host's webhooks safely",
+  "problem": "I want my Git host's events to do something useful, such as telling the team's chat that CI failed on main, but a webhook receiver is a public address: anyone can post a forged event to it, a large body can fill its memory, a flood can drown it, the host sends the same delivery again, and a stop in the middle of a request loses it.",
+  "outcome": "A service that takes GitHub's, GitLab's or Forgejo's event for a finished CI run, reads it under a size limit, refuses any delivery the host did not sign, checks the members it uses, counts deliveries per watched repository, posts each failure on the watched branch to a chat once however often it is redelivered, and finishes the delivery in hand before it stops.",
+  "priority": "P1",
+  "packages": ["@hyperfrontend/forge", "@hyperfrontend/server", "@hyperfrontend/json-utils", "@hyperfrontend/logging"],
+  "verification": {
+    "kind": "authored",
+    "verifiedAgainst": "@hyperfrontend/forge@0.8.0",
+    "verifiedOn": "2026-12-20"
+  },
+  "complexity": "intermediate",
+  "estMinutes": 30,
+  "apis": [
+    { "package": "@hyperfrontend/forge", "symbol": "verifyWebhook" },
+    { "package": "@hyperfrontend/forge", "symbol": "verifyGitlabWebhook" },
+    { "package": "@hyperfrontend/server", "symbol": "defineService" },
+    { "package": "@hyperfrontend/server", "symbol": "runService" },
+    { "package": "@hyperfrontend/server", "symbol": "startService" },
+    { "package": "@hyperfrontend/server", "symbol": "ServiceOptions" },
+    { "package": "@hyperfrontend/server", "symbol": "route" },
+    { "package": "@hyperfrontend/server", "symbol": "RouteOptions" },
+    { "package": "@hyperfrontend/server", "symbol": "Handler" },
+    { "package": "@hyperfrontend/server", "symbol": "router" },
+    { "package": "@hyperfrontend/server", "symbol": "RequestBody" },
+    { "package": "@hyperfrontend/server", "symbol": "BaseContext" },
+    { "package": "@hyperfrontend/server", "symbol": "httpError" },
+    { "package": "@hyperfrontend/server", "symbol": "jsonResponse" },
+    { "package": "@hyperfrontend/server", "symbol": "defineEnvironment" },
+    { "package": "@hyperfrontend/server", "symbol": "asSecret" },
+    { "package": "@hyperfrontend/server", "symbol": "Reader" },
+    { "package": "@hyperfrontend/server", "symbol": "rateLimit" },
+    { "package": "@hyperfrontend/server", "symbol": "memoryKeyValueStore" },
+    { "package": "@hyperfrontend/server", "symbol": "KeyValueStore" },
+    { "package": "@hyperfrontend/server", "symbol": "KeyValueWriteOptions" },
+    { "package": "@hyperfrontend/json-utils", "symbol": "createValidator" },
+    { "package": "@hyperfrontend/json-utils", "symbol": "Schema" },
+    { "package": "@hyperfrontend/logging", "symbol": "logger" },
+    { "package": "@hyperfrontend/logging", "symbol": "Logger" }
+  ],
+  "prerequisites": {
+    "knowledge": [
+      "A repository on GitHub, on GitLab 19.0 or later, or on Forgejo, whose webhooks you may manage and whose CI reports its runs",
+      "A chat channel with an incoming webhook that takes a JSON body with a text member, such as Slack's or Mattermost's",
+      "An https address the host can reach, in front of the service",
+      "A TypeScript project that compiles to ES modules, on Node.js 22.24 or later"
+    ]
+  },
+  "related": {
+    "guides": [
+      "test-a-service-from-start-to-exit-code-without-a-process",
+      "run-a-node-service-under-a-supervisor-and-a-proxy",
+      "build-a-json-api",
+      "run-the-sqlite-stores-in-production"
+    ],
+    "reference": [
+      "/docs/libraries/forge/any-host",
+      "/docs/libraries/forge/gitlab",
+      "/docs/libraries/server",
+      "/docs/libraries/server/store",
+      "/docs/libraries/utils/json"
+    ],
+    "explanation": ["/docs/libraries/server/architecture"]
+  },
+  "keywords": [
+    "webhook",
+    "webhook signature",
+    "HMAC",
+    "X-Hub-Signature-256",
+    "X-Forgejo-Signature",
+    "X-Gitlab-Token",
+    "signing token",
+    "Standard Webhooks",
+    "webhook-id",
+    "X-GitHub-Delivery",
+    "redelivery",
+    "replay",
+    "idempotency",
+    "deduplicate",
+    "rate limit",
+    "body size limit",
+    "413",
+    "graceful shutdown",
+    "workflow_run",
+    "pipeline event",
+    "CI failed notification",
+    "Slack",
+    "Mattermost"
+  ]
+}

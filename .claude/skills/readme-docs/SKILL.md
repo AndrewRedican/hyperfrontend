@@ -93,6 +93,7 @@ Inline code is a **name** (a package, a `/subpath`, an export, a member, a bundl
 - **Saying it twice.** A claim or rationale lives in one section. A never-cut caveat may repeat where a reader could otherwise miss it.
 - **Padding clauses** and marketing adjectives. State the property.
 - **Em dashes**, and spaced hyphens standing in for them. Use a colon, semicolon, parentheses or a full stop.
+- **Absences.** "No package publishes X yet" plants what the reader never assumed. Keep a negative only when it names a limit of an API they call, or a mistake they would otherwise make; record gaps under `_/`.
 
 Test a sentence by deleting it. If the reader loses something needed now, restore it.
 
@@ -152,4 +153,5 @@ No quota per class. Length is a reason to run the placement test, never a verdic
 - [ ] Examples parse and typecheck; no claim exceeds the code
 - [ ] `TAGLINES` entry updated when the description's idea changed
 - [ ] Every path the README names is tracked
+- [ ] No absence stated that the reader would not have assumed
 - [ ] Diff holds only justified changes

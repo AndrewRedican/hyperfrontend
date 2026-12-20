@@ -11,6 +11,9 @@ const ISSUER = SETTINGS.issuers[0] as IssuerSettings
 /** Its first repository. */
 const REPOSITORY = ISSUER.repositories[0] as IssuerSettings['repositories'][number]
 
+/** That repository without its webhook. */
+const UNHOOKED: IssuerSettings['repositories'][number] = { ...REPOSITORY, webhook: undefined }
+
 /** That repository's main grant. */
 const GRANT = REPOSITORY.grants[0] as GrantSettings
 
@@ -113,19 +116,54 @@ describe('settingsProblems', () => {
         [withIssuer({ attemptClaim: 'run attempt' }), '"issuers[0]" must name its claims in visible ASCII.'],
         [withIssuer({ maxTokenLifetimeMs: 999 }), '"issuers[0].maxTokenLifetimeMs" must be null or at least 1000.'],
         [withIssuer({ maxTokenLifetimeMs: 1000.5 }), '"issuers[0].maxTokenLifetimeMs" must be null or at least 1000.'],
-        [withIssuer({ repositories: [REPOSITORY, { ...REPOSITORY, repositoryId: '44' }] }), 'An issuer must list each tenant once.'],
-        [
-          withIssuer({ repositories: [REPOSITORY, { ...REPOSITORY, tenant: 'acme-other' }] }),
-          'An issuer must list each repository id once.',
-        ],
+        [withIssuer({ repositories: [REPOSITORY, { ...UNHOOKED, repositoryId: '44' }] }), 'An issuer must list each tenant once.'],
+        [withIssuer({ repositories: [REPOSITORY, { ...UNHOOKED, tenant: 'acme-other' }] }), 'An issuer must list each repository id once.'],
         [withRepository({ coverageLeg: 'Linux', tenant: 'acme-solo' }), '"issuers[0].repositories[0].coverageLeg" must be a leg\'s name.'],
         [
           {
             ...SETTINGS,
-            issuers: [ISSUER, { ...(SETTINGS.issuers[1] as IssuerSettings), repositories: [{ ...REPOSITORY, coverageLeg: 'macos' }] }],
+            issuers: [ISSUER, { ...(SETTINGS.issuers[1] as IssuerSettings), repositories: [{ ...UNHOOKED, coverageLeg: 'macos' }] }],
           },
           'Every repository of one tenant must name the same "coverageLeg".',
         ],
+        [
+          withIssuer({ repositories: [REPOSITORY, { ...REPOSITORY, tenant: 'acme-other', repositoryId: '44' }] }),
+          "Each repository's webhook must have a variable of its own.",
+        ],
+        [
+          {
+            ...SETTINGS,
+            issuers: [
+              ISSUER,
+              {
+                ...(SETTINGS.issuers[1] as IssuerSettings),
+                repositories: [{ ...UNHOOKED, tenant: 'acme-other', webhook: REPOSITORY.webhook }],
+              },
+            ],
+          },
+          "Each repository's webhook must have a variable of its own.",
+        ],
+        [
+          withRepository({ webhook: { variable: 'run_state_webhook', workflows: ['ci.yml'] } }),
+          '"issuers[0].repositories[0].webhook.variable" must be the name of an environment variable.',
+        ],
+        [
+          withRepository({ webhook: { variable: 'RUN_STATE_WEBHOOK', workflows: [] } }),
+          '"issuers[0].repositories[0].webhook.workflows" must be at least one workflow file in visible ASCII, each listed once.',
+        ],
+        [
+          withRepository({ webhook: { variable: 'RUN_STATE_WEBHOOK', workflows: ['ci.yml', 'ci.yml'] } }),
+          '"issuers[0].repositories[0].webhook.workflows" must be at least one workflow file in visible ASCII, each listed once.',
+        ],
+        [
+          withRepository({ webhook: { variable: 'RUN_STATE_WEBHOOK', workflows: ['ci .yml'] } }),
+          '"issuers[0].repositories[0].webhook.workflows" must be at least one workflow file in visible ASCII, each listed once.',
+        ],
+        [
+          withRepository({ webhook: { variable: 'RUN_STATE_WEBHOOK', workflows: 'ci.yml' as unknown as readonly string[] } }),
+          '"issuers[0].repositories[0].webhook.workflows" must be at least one workflow file in visible ASCII, each listed once.',
+        ],
+        [withRepository({ webhook: { variable: KEY.variable, workflows: ['ci.yml'] } }), "A webhook's variable must be no key's variable."],
         [withKey({ name: 'Keyed' }), '"keys[0].name" must be 1 to 32 lowercase letters, digits and hyphens.'],
         [withKey({ variable: 'run_state_key' }), '"keys[0].variable" must be the name of an environment variable.'],
         [withKey({ host: 'Keyed' }), '"keys[0].host" must be a host\'s name.'],

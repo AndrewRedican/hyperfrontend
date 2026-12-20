@@ -23,6 +23,30 @@ const { runs } = await client.runs({ change: '218', limit: 5 })
 const newest = runs[0] === undefined ? null : await client.attempt(runs[0].ref)
 ```
 
+### Follow a run as it goes
+
+Two reads belong to the client alone, beyond the contracts. `queued()` answers the runs the host has queued that have not opened an attempt yet, newest first, so a reader can show a run before its first write. `attemptSince(ref, tag)` reads an attempt only where it changed since the read that answered the tag: it sends the tag as `If-None-Match`, and a 304 answers `{ changed: false }`. Polling with it every five seconds, the age the service lets an answer be kept, costs one small answer per unchanged poll.
+
+```typescript
+import { runStateClient } from '@hyperfrontend/forge/runs/client'
+
+const client = runStateClient({
+  service: 'https://runs.example.com',
+  tenant: 'acme-app',
+  host: 'ci',
+  audience: 'acme-run-state',
+  ciHost: null,
+})
+const ref = { host: 'ci', run: '8127', attempt: 1 }
+
+let tag: string | null = null
+const read = await client.attemptSince(ref, tag)
+if (read.changed) {
+  tag = read.tag
+  // read.state is the attempt as it is now, or null where the service holds none
+}
+```
+
 ### Write it from a CI job
 
 [`write`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/client/#api-RunStateClient-prop-write) is `null` off a CI host, and on one that issues no workload token where no [`serviceKey`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/client/#api-RunStateClientOptions-prop-serviceKey) was given. Each write is queued and resolves at once, so reporting a task never holds the task up. [`settle`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/client/#api-RunStateWriter) waits for every write given, for fifteen minutes unless told otherwise, and answers each one it could not deliver.

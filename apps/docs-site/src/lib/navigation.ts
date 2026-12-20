@@ -258,6 +258,7 @@ const supportingLibraries: NavItem[] = [
     children: [
       { slug: 'architecture', href: '/docs/libraries/forge/architecture' },
       { slug: 'address', href: '/docs/libraries/forge/address' },
+      { slug: 'any-host', href: '/docs/libraries/forge/any-host' },
       { slug: 'forge', href: '/docs/libraries/forge/forge' },
       { slug: 'forgejo', href: '/docs/libraries/forge/forgejo' },
       { slug: 'github', href: '/docs/libraries/forge/github' },

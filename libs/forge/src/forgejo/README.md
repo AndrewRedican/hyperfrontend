@@ -1,6 +1,6 @@
 # forgejo
 
-The pull requests of a repository on a Forgejo instance, Codeberg among them. It implements [`ChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ChangeRequests) over Forgejo's REST API, on the global `fetch`: which pull request a branch or a commit belongs to, opening one, and keeping a note on it. It imports no Node.js built-in and calls no command-line tool.
+The pull requests of a repository on a Forgejo instance, Codeberg among them, and the CI job a process runs in. It implements [`ChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ChangeRequests) over Forgejo's REST API, on the global `fetch`: which pull request a branch or a commit belongs to, opening one, and keeping a note on it. It imports no Node.js built-in and calls no command-line tool.
 
 ## Usage
 
@@ -28,6 +28,65 @@ if (changes === null) {
 ```
 
 [`forgejoChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/forgejo/#api-forgejoChangeRequests) answers the capability, or `null` with one sentence that says why: no repository, one on another host, no token, or an API over plain HTTP. It asks the host nothing to find out. A call that fails rejects with a [`ForgeError`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ForgeError), whose [`kind`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ForgeError-prop-kind) says whether Forgejo refused, did not answer, or asked to wait.
+
+## Verifying a webhook
+
+[`verifyForgejoWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/forgejo/#api-verifyForgejoWebhook) checks that `X-Forgejo-Signature` is the HMAC-SHA-256 of the body under the webhook's secret, in hexadecimal with no prefix, comparing in constant time over Web Crypto. A runtime without `crypto.subtle`, such as a browser page outside a secure context, makes it reject; every other failure is `false`.
+
+```typescript
+import { verifyForgejoWebhook } from '@hyperfrontend/forge/forgejo'
+import { httpError, jsonResponse, route } from '@hyperfrontend/server'
+
+const secret = process.env.WEBHOOK_SECRET ?? ''
+
+const forgejoEvents = route('POST', '/hooks/forgejo', async (request) => {
+  const body = await request.body.bytes(65536)
+  if (!(await verifyForgejoWebhook(request.headers, body, secret))) throw httpError(401, 'signature-invalid')
+  const event = await request.body.json(65536)
+  return jsonResponse(202, { received: event !== null })
+})
+```
+
+- **Gitea is taken too.** Gitea sends only `X-Gitea-Signature`, which is read when Forgejo's header is absent; a Forgejo header that is present, even empty, is never passed over. A Forgejo delivery also carries GitHub's header, with GitHub's scheme.
+- **Pass the bytes as they arrived.** A body parsed and serialised again is other bytes, and fails.
+- **Verify before parsing**, and parse only what was verified: those bytes, or a decoding of exactly those bytes. Above, the JSON parse reads the same memoised bytes.
+- **The limit on the body is yours**, set where it is read.
+- **Refuse a delivery you have seen**, by a digest of the body: a genuine delivery sent again passes every check. Not by `X-Forgejo-Delivery`, which a replay from Forgejo's own page sends anew with the same body (Forgejo 17.0.4), and which is outside the signature.
+- **Rotate your own secret** by trying each secret you hold in turn.
+
+## The CI job
+
+[`forgejoActionsHost`](https://www.hyperfrontend.dev/docs/libraries/forge/forgejo/#api-forgejoActionsHost) reads the [`CiHost`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiHost) of a Forgejo Actions job from its variables, only those named FORGEJO\_. It imports no file system: you hand it [`CiFiles`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiFiles), and `node:fs` gives both in one line.
+
+```typescript
+import { appendFileSync, readFileSync } from 'node:fs'
+import { forgejoActionsHost } from '@hyperfrontend/forge/forgejo'
+
+const files = { readText: (path: string) => readFileSync(path, 'utf8'), append: (path: string, text: string) => appendFileSync(path, text) }
+const { value: ci, reason } = forgejoActionsHost(process.env, { files, legs: ['linux'] })
+
+if (ci === null) {
+  console.log(reason) // => not a Forgejo Actions job, on a laptop
+} else {
+  console.log(ci.run.change?.checkout) // => head: Forgejo tests the head, not a merge
+  console.log(await ci.jobs?.())
+}
+```
+
+| Part of the job         | What Forgejo hands                                                                                                                                    |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The run                 | Its id, attempt, number and page, the commit, the ref and the event that started it                                                                   |
+| A pull request          | The event's payload, read once: the number, the branches, the labels, the title and whether it is a fork's                                            |
+| Folding                 | The markers Forgejo documents in the log                                                                                                              |
+| Values for later jobs   | One append to the file FORGEJO_OUTPUT names                                                                                                           |
+| Summary                 | The file FORGEJO_STEP_SUMMARY names                                                                                                                   |
+| Jobs and starting a run | The REST API with FORGEJO_TOKEN. A job named in [`legs`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiHostOptions-prop-legs) is that leg |
+| Workload token          | The identity provider, asked per audience where the workflow enables it                                                                               |
+
+- **The head is checked out, not a merge**, and Forgejo lists no annotations and names no page of the job, so those are `null`. A job's page is in its entry of the jobs.
+- **Forgejo Runner 7 or later** sets the variables read here. A summary shows from Forgejo 17 with Forgejo Runner 13.2.
+- **A fork's pull request gets no workload token.** Forgejo turns the identity provider off for it.
+- **A value for a later job may not span lines**, nor a name hold anything but letters, digits, `_` and `-`: the batch is refused before anything is written.
 
 ## The token and the API
 

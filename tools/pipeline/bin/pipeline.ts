@@ -6,6 +6,7 @@
  * `run [--plan <file>] [--environment linux|windows|macos] [--parallel <n>] [--heavy <n>] [--local] [--no-inherit] [--results <file>] [--summary] [--checks] [--wait-for <job>[,<job>]]`,
  * `finalize [--environment linux|windows|macos] [--summary]`, `open [--main]`, `close [--main]`, `verdict --require <job>[,<job>]`,
  * `graph-state [--expect <digest>]`, `tag`, `release [--lookback <n>]`, `dispatch-native --tags <tag>[,<tag>]`, `budget`,
+ * `version-check [--base <ref>] [--head <ref>]`, `attach --tag <tag> <file> [<file> ...]`,
  * `affected --target <target> [--base <ref>] [--head <ref>] [--json|--explain|--projects]`,
  * `summary --results <file> [--plan <file>] [--summary]`,
  * `rehearse [--plan <file> | --from <dir> | --main --all] [--fail <leg>:<task>]... [--stop <leg>:<task>]... [--lose <leg>]...`,
@@ -18,19 +19,21 @@ import type { ChangeSet, WorkspaceGraph } from '@hyperfrontend/workspace/graph'
 import type { CheckRecords, ChainChecks } from '../src/pipeline/checks'
 import type { Environment, Plan, RunResults } from '../src/pipeline/model'
 import type { PreviousSource } from '../src/pipeline/previous'
+import type { Affected } from './affected'
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readFileSync } from 'node:fs'
 import { availableParallelism, totalmem } from 'node:os'
-import { dirname, isAbsolute, join } from 'node:path'
+import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
-import { parse, stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
+import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { findUpwardWhere } from '@hyperfrontend/project-scope/core'
-import { baseRecords, buildState, changeSet, formatAffected, selectAffected } from '@hyperfrontend/workspace/graph'
+import { baseRecords, buildState, changeSet, formatAffected } from '@hyperfrontend/workspace/graph'
 import { createTerminal, taskLogPath } from '@hyperfrontend/workspace/progress'
 import { githubActions } from '../src/host/github/actions'
+import { githubChanges } from '../src/host/github/change-requests'
 import { githubCheckRuns } from '../src/host/github/check-runs'
 import { chainChecks } from '../src/pipeline/checks'
 import { PipelineTarget, timeLimitMs } from '../src/pipeline/commands'
@@ -48,6 +51,7 @@ import { behindGate, publishGate } from '../src/pipeline/publish-gate'
 import { npmProbe, registryDrift } from '../src/pipeline/registry'
 import { planSummary, runSummary } from '../src/pipeline/report'
 import { runIdentity, testedOrNull } from '../src/pipeline/tested'
+import { affectedOf } from './affected'
 import { baseOfChange, earlierOf } from './earlier'
 import { jobCommands } from './jobs'
 import {
@@ -64,6 +68,7 @@ import {
 import { hostLegResults, replayCommands } from './replay'
 import { runStateCommands } from './run-state'
 import { measuredOf, sizeTasks } from './size-tasks'
+import { workspaceFiles } from './workspace-files'
 
 /** Where the pipeline keeps its files, workspace-relative. */
 const PIPELINE_DIRECTORY = '.hf/pipeline'
@@ -77,6 +82,8 @@ if (root === null) throw createError('run from inside the workspace: no hf.json 
 const [command] = positionals
 // context: the composition root: the CI host the process runs on, or null on a developer's machine
 const { value: host } = githubActions(process.env, fetch)
+// context: the change requests of the repository the job runs for; nothing is asked until a command calls a member
+const changeRequests = githubChanges(process.env, fetch)
 
 /**
  * Writes a line to standard output.
@@ -105,31 +112,12 @@ function summarise(lines: readonly string[]): void {
   if (values.summary) host?.summary?.(`${lines.join('\n')}\n\n`)
 }
 
-const readText = (path: string): string | null => (existsSync(resolvePath(path)) ? readFileSync(resolvePath(path), 'utf8') : null)
-const runState = runStateCommands({ root, host, say, notice, readText })
-const jobs = jobCommands({ root, host, say, readText })
+const { resolvePath, readText, writeJson, readJsonFile, readJsonIfPresent } = workspaceFiles(root)
+const runState = runStateCommands({ root, host, say, notice, readText, changes: changeRequests })
+const jobs = jobCommands({ root, host, say, readText, changes: changeRequests })
 const replay = replayCommands({ root, host, say, summarise, planNow: () => plan(true) })
-
-/**
- * Writes a JSON file, creating its directory.
- *
- * @param path - The path, workspace-relative
- * @param value - What to write
- */
-function writeJson(path: string, value: unknown): void {
-  mkdirSync(dirname(resolvePath(path)), { recursive: true })
-  writeFileSync(resolvePath(path), `${stringify(value, null, 2)}\n`)
-}
-
-/**
- * A path of the command line: absolute as given, else under the workspace root.
- *
- * @param path - The path as the command line names it
- * @returns The absolute path
- */
-function resolvePath(path: string): string {
-  return isAbsolute(path) ? path : join(root as string, path)
-}
+const affected = (target: string): Affected =>
+  affectedOf({ root, graph: graphOf(), base: values.base ?? 'main', head: values.head ?? null, target })
 
 /**
  * Whether a revision exists and is an ancestor of the head.
@@ -295,26 +283,6 @@ function emitPlan(planned: Plan, out: string): void {
 }
 
 /**
- * Reads a JSON file of the workspace.
- *
- * @param path - The path, workspace-relative
- * @returns The value
- */
-function readJsonFile<Value>(path: string): Value {
-  return parse(readFileSync(resolvePath(path), 'utf8')) as Value
-}
-
-/**
- * Reads a JSON file of the workspace when it is there.
- *
- * @param path - The path, workspace-relative
- * @returns The value, or null when the file is absent
- */
-function readJsonIfPresent<Value>(path: string): Value | null {
-  return existsSync(resolvePath(path)) ? readJsonFile<Value>(path) : null
-}
-
-/**
  * The commit the run's state belongs to: the head of the change request on a change run.
  *
  * @returns The CI host's commit of the run, or undefined off a host
@@ -421,6 +389,7 @@ async function runEnvironment(
     write: (snapshot) => writeJson(resultsPath, snapshot),
     log: host?.log ?? null,
     identity: runIdentity(host?.run ?? null, commitOf()),
+    jobUrl: host?.run.jobUrl ?? null,
     node: process.version,
     now: dateNow,
     signal: controller.signal,
@@ -563,13 +532,16 @@ if (command === 'plan') {
   exitWith(jobs.dispatchNative(values.tags ?? ''))
 } else if (command === 'budget') {
   exitWith(jobs.budget())
+} else if (command === 'version-check') {
+  exitWith(jobs.versionCheck(() => affected('version-check').projects))
+} else if (command === 'attach') {
+  if (values.tag === undefined) throw createError('attach needs --tag <tag> and the files to attach')
+  exitWith(jobs.attach(values.tag, positionals.slice(1)))
 } else if (command === 'affected') {
   if (values.target === undefined) throw createError('affected needs --target <target>')
-  const changes = changeSet(root, values.base ?? 'main', values.head ?? null)
-  const set = selectAffected({ graph: graphOf(), changes, targets: [values.target], ...baseRecords(root, changes) }).get(values.target)
-  if (set === undefined) throw createError(`no target ${values.target}`)
+  const { set, projects } = affected(values.target)
   if (values.json) say(stringify(set, null, 2))
-  else if (values.projects) for (const decision of set.selected) say(decision.task.slice(0, decision.task.lastIndexOf(':')))
+  else if (values.projects) for (const project of projects) say(project)
   else for (const line of formatAffected(set, values.explain ? 'explain' : 'tasks')) say(line)
 } else if (command === 'summary') {
   if (values.results === undefined) throw createError('summary needs --results <file>')

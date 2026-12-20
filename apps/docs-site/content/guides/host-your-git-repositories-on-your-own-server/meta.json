@@ -28,7 +28,7 @@
     ]
   },
   "related": {
-    "guides": ["mirror-a-repository-with-github", "run-a-node-service-under-a-supervisor-and-a-proxy"],
+    "guides": ["mirror-a-repository-with-github", "open-a-pull-request-when-you-push", "run-a-node-service-under-a-supervisor-and-a-proxy"],
     "reference": ["/docs/libraries/forge/service"],
     "explanation": ["/docs/libraries/forge/architecture"]
   },

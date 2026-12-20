@@ -1,6 +1,6 @@
 import type { WireKind } from './documents'
 import { describe, expect, it } from '@hyperfrontend/testing'
-import { COMMIT, END, GRAPH, HEADER, LEG, NOW, PLAN, RUN_PAGES, TASKS, TREE, withMember } from './__test-utils__/documents'
+import { COMMIT, END, GRAPH, HEADER, LEG, NOW, PLAN, QUEUED, RUN_PAGES, TASKS, TREE, withMember } from './__test-utils__/documents'
 import { RUN_BOUNDS } from './bounds'
 import { checkWire } from './check'
 
@@ -14,6 +14,7 @@ const SAMPLES: readonly (readonly [WireKind, unknown])[] = [
   ['phase', PHASE],
   ['end', END],
   ['graph', GRAPH],
+  ['queued', QUEUED],
 ]
 
 describe('checkWire', () => {

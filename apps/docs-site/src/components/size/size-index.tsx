@@ -1,11 +1,13 @@
 'use client'
 
 import type { SizeOfPackage } from '@/lib/size/report'
+import { PackageIcon } from '@/components/package/package-icon'
 import { STATISTICS_ORIGIN } from '@/lib/site'
+import { headlineText } from '@/lib/size/format'
 import { readSizePackages } from '@/lib/size/report'
-import { formatSize } from '@/lib/size/views'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
+import { Chevron } from './size-parts'
 
 /** A package the index lists. */
 export interface SizeIndexEntry {
@@ -45,19 +47,25 @@ export function SizeIndex({ entries }: SizeIndexProps) {
   }, [])
 
   return (
-    <ul className="mt-8 divide-y divide-slate-200 dark:divide-slate-800">
+    <ul className="size-explorer size-index">
       {entries.map((entry) => {
         const size = sizes.find((candidate) => candidate.name === entry.packageName)?.size ?? null
         return (
-          <li key={entry.packageName} className="flex items-baseline justify-between gap-4 py-3">
-            <Link href={entry.href} className="font-medium text-slate-900 hover:underline dark:text-white">
-              {entry.packageName}
+          <li key={entry.packageName}>
+            <Link href={entry.href} className="size-index__row">
+              <PackageIcon packageName={entry.packageName} className="size-index__mark" />
+              <span className="size-index__name">{entry.packageName}</span>
+              {size === null ? null : (
+                <>
+                  <span className="size-index__figure">
+                    {headlineText(size.headline)}
+                    <span>{size.headline.kind === 'packed' ? 'packed' : 'min'}</span>
+                  </span>
+                  <span className="size-index__version">{size.version}</span>
+                </>
+              )}
+              <Chevron />
             </Link>
-            <span className="font-mono text-sm text-slate-600 dark:text-slate-400">
-              {size === null
-                ? ''
-                : `${formatSize(size.headline.bytes)} ${size.headline.kind === 'min' ? 'minified' : 'packed'}, ${size.version}`}
-            </span>
           </li>
         )
       })}

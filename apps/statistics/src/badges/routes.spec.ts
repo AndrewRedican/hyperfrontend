@@ -68,7 +68,7 @@ describe('the badges of a service that has read npm and GitHub', () => {
     ['license', 'license: MIT'],
     ['node', 'node: &gt;=18.0.0'],
     ['tree-shaking', 'tree shakeable: ✓'],
-    ['size', 'minified size: pending'],
+    ['size', 'size: pending'],
   ])('draws the package badge %s', async (name, title) => {
     expect(titleOf((await badge(running, `/v1/badges/@hyperfrontend/nexus/${name}.svg`)).image)).toBe(title)
   })

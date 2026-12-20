@@ -15,6 +15,7 @@ export type {
   SizedFile,
   SizeFailure,
   SizeFailureReason,
+  SizeHeadlineEntry,
   SizeHeadlineFigure,
   SizeMeasuredWith,
   SizeReport,

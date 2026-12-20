@@ -1,5 +1,7 @@
-import type { CollectionName, StoredAttempt, StoredOrigin } from './documents'
+import type { QueuedRun } from '@hyperfrontend/forge/runs'
+import type { CollectionName, StoredAttempt, StoredCompleted, StoredOrigin } from './documents'
 import type { Held, Listed, StateStore } from './store'
+import { RUN_BOUNDS } from '@hyperfrontend/forge/runs'
 
 /** What an index keeps of a run: its key. */
 export interface IndexEntry {
@@ -112,4 +114,82 @@ export async function retain(state: StateStore, kind: 'main' | 'change', keep: n
       }
     }
   } while (page.more)
+}
+
+/** How long a queued run, and a run the host said ended, are held: six hours, longer than a main run waits for the one before it and runs. */
+export const QUEUED_FOR_MS = 21600000
+
+/** How many runs the host said ended a tenant holds at most. */
+export const MOST_COMPLETED = 200
+
+/**
+ * Lists every document of a collection.
+ *
+ * @param state - The tenant's documents.
+ * @param collection - `queued` or `completed`.
+ * @returns Every document, in ascending order of id.
+ */
+async function everyOf<Value>(state: StateStore, collection: 'queued' | 'completed'): Promise<Held<Value>[]> {
+  let page = await state.list<Value>(collection, '', PAGE)
+  const found = [...page.data]
+  while (page.more) {
+    page = await state.list<Value>(collection, '', PAGE, (found[found.length - 1] as Held<Value>).id)
+    found.push(...page.data)
+  }
+  return found
+}
+
+/**
+ * Removes every document of a collection that is past its six hours, then the oldest of the rest past a count.
+ *
+ * @param state - The tenant's documents.
+ * @param collection - `queued` or `completed`.
+ * @param since - When a document's six hours start.
+ * @param most - How many documents are kept.
+ * @param now - The service's clock.
+ * @returns The documents kept, newest first.
+ */
+async function prune<Value>(
+  state: StateStore,
+  collection: 'queued' | 'completed',
+  since: (value: Value) => number,
+  most: number,
+  now: number
+): Promise<Held<Value>[]> {
+  const kept: Held<Value>[] = []
+  for (const held of await everyOf<Value>(state, collection)) {
+    if (since(held.value) + QUEUED_FOR_MS <= now) {
+      await state.remove(collection, held)
+    } else {
+      kept.push(held)
+    }
+  }
+  kept.sort((left, right) => since(right.value) - since(left.value))
+  for (const held of kept.slice(most)) {
+    await state.remove(collection, held)
+  }
+  return kept.slice(0, most)
+}
+
+/**
+ * Holds the runs the host has queued, and the runs it said ended, to six hours and to their counts: a queued run is dropped six hours after
+ * the host queued it, a run that ended six hours after the service was told, and past 100 queued runs and 200 ended ones the oldest go first.
+ * Every read and write of the list runs it, so nothing is dropped on a timer.
+ *
+ * @param state - The tenant's documents.
+ * @param now - The service's clock, in milliseconds since the epoch.
+ * @returns The queued runs that are kept, newest first.
+ *
+ * @example Reading the list as it stands
+ * ```typescript
+ * declare const state: StateStore
+ *
+ * const runs = await retainQueued(state, Date.now())
+ * runs.length <= 100 // => true
+ * ```
+ */
+export async function retainQueued(state: StateStore, now: number): Promise<QueuedRun[]> {
+  await prune<StoredCompleted>(state, 'completed', (held) => held.completedAt, MOST_COMPLETED, now)
+  const kept = await prune<QueuedRun>(state, 'queued', (run) => run.queuedAt, RUN_BOUNDS.queuedRuns, now)
+  return kept.map((held) => held.value)
 }

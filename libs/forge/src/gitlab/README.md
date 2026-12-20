@@ -1,6 +1,6 @@
 # gitlab
 
-The merge requests of a project on GitLab, self-managed or not. It implements [`ChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ChangeRequests) over GitLab's REST API, on the global `fetch`: which merge request a branch or a commit belongs to, opening one, and keeping a note on it. It imports no Node.js built-in and calls no command-line tool.
+The merge requests of a project on GitLab, self-managed or not, and the CI job a process runs in. It implements [`ChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ChangeRequests) over GitLab's REST API, on the global `fetch`: which merge request a branch or a commit belongs to, opening one, and keeping a note on it. It imports no Node.js built-in and calls no command-line tool.
 
 ## Usage
 
@@ -28,6 +28,74 @@ if (changes === null) {
 ```
 
 [`gitlabChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/gitlab/#api-gitlabChangeRequests) answers the capability, or `null` with one sentence that says why: no repository, one on another host, no token, or an API over plain HTTP. It asks the host nothing to find out. A call that fails rejects with a [`ForgeError`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ForgeError), whose [`kind`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ForgeError-prop-kind) says whether GitLab refused, did not answer, or asked to wait.
+
+## Verifying a webhook
+
+[`verifyGitlabWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/gitlab/#api-verifyGitlabWebhook) takes either of GitLab's two secrets, and the secret you pass decides which it checks, never the request. Every comparison takes constant time over Web Crypto. A runtime without `crypto.subtle`, such as a browser page outside a secure context, makes it reject; every other failure is `false`.
+
+```typescript
+import { verifyGitlabWebhook } from '@hyperfrontend/forge/gitlab'
+import { httpError, jsonResponse, route } from '@hyperfrontend/server'
+
+// why: the signing token as GitLab shows it, whsec_ and all
+const signingToken = process.env.WEBHOOK_SIGNING_TOKEN ?? ''
+
+const gitlabEvents = route('POST', '/hooks/gitlab', async (request) => {
+  const body = await request.body.bytes(65536)
+  if (!(await verifyGitlabWebhook(request.headers, body, signingToken))) throw httpError(401, 'signature-invalid')
+  const event = await request.body.json(65536)
+  return jsonResponse(202, { received: event !== null })
+})
+```
+
+**The signing token** (GitLab 19.0 and later) is the one to use. Pass it as GitLab shows it, whsec\_ and all. It signs `webhook-id`, `webhook-timestamp` and the body, as Standard Webhooks does, and the delivery's time must be within 300 seconds of your clock either way, so keep the clock synchronised. The options set another tolerance or clock. A delivery sent again inside that window passes, so refuse a `webhook-id` you have seen, keeping each for twice the tolerance.
+
+**The secret token** is for instances older than 19.0, and is GitLab's weaker mode: `X-Gitlab-Token` carries it in plain text and covers no part of the body, so only HTTPS keeps the body from being changed. It is a password in a header: keep request logging off that header. A secret token must not begin with whsec\_.
+
+**Never hold both kinds in one list of secrets.** Trying the token when the signature fails lets whoever holds the token, which travels with every delivery, forge any body by leaving the signature out. To move to the signing token without a window:
+
+1. Add a signing token to the webhook on GitLab and keep the secret token, so every delivery carries both.
+2. Give your receiver the whsec\_ value in place of the secret token.
+3. Remove the secret token from the webhook.
+
+- **Pass the bytes as they arrived.** A body parsed and serialised again is other bytes, and fails.
+- **Verify before parsing**, and parse only what was verified: those bytes, or a decoding of exactly those bytes. Above, the JSON parse reads the same memoised bytes.
+- **The limit on the body is yours**, set where it is read.
+- **Rotate your own secret** by trying each one you hold in turn, all of one kind.
+
+## The CI job
+
+[`gitlabCiHost`](https://www.hyperfrontend.dev/docs/libraries/forge/gitlab/#api-gitlabCiHost) reads the [`CiHost`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiHost) of a GitLab CI job from its variables. It imports no file system: you hand it [`CiFiles`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiFiles), and `node:fs` gives both in one line.
+
+```typescript
+import { appendFileSync, readFileSync } from 'node:fs'
+import { gitlabCiHost } from '@hyperfrontend/forge/gitlab'
+
+const files = { readText: (path: string) => readFileSync(path, 'utf8'), append: (path: string, text: string) => appendFileSync(path, text) }
+// in .gitlab-ci.yml: artifacts: { reports: { dotenv: handoff.env } }
+const { value: ci, reason } = gitlabCiHost(process.env, { files, handOffFile: 'handoff.env' })
+
+if (ci === null) {
+  console.log(reason) // => not a GitLab CI job, on a laptop
+} else {
+  console.log(ci.log.group('Coverage', ['lines 93.4%']).join('\n'))
+  ci.handOff({ COVERAGE: '93.4' })
+}
+```
+
+| Part of the job       | What GitLab hands                                                                                                                                                                             |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The run               | The pipeline's id, number and page, the job's page, the commit, the branch or the tag, and the pipeline's source                                                                              |
+| A merge request       | Its variables: the number, the branches, the labels, the title and whether it is a fork's. A merged results or merge train pipeline tests the merge, any other the source's commit            |
+| Folding               | A collapsed section of the log, stamped by the clock                                                                                                                                          |
+| Values for later jobs | One append to the dotenv report the job declares, named by [`handOffFile`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiHostOptions-prop-handOffFile)                            |
+| Workload token        | The ID token the job declares for an audience, in the variable [`idTokenVariables`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiHostOptions-prop-idTokenVariables) names for it |
+
+- **No summary, no annotation list, no jobs, no starting a run.** GitLab shows no summary and lists no annotations, and what a job token may call is set per project, so those members are `null`.
+- **An attempt from GitLab 19.3.** It is the job's own retries plus one; before 19.3 a retried job reads as attempt 1.
+- **Handing off needs the report's file**, and keeps to a dotenv report's rules: a name of letters, digits and `_`, no value that spans lines, and GitLab's limit of 5 KB on the file. An empty batch writes nothing.
+- **An ID token is fixed for the job.** Its audience is declared under id_tokens in the job's definition and it lasts the job's timeout, so asking again answers the same token.
+- **A list handed on cannot drive a matrix.** GitLab's `parallel:matrix` is fixed in the definition; a later job reads the list as a variable.
 
 ## The token and the API
 

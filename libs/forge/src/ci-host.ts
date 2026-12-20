@@ -1,3 +1,5 @@
+import type { HostFetch } from './host-environment'
+
 /** The change request a run checks, as the host handed it to the run when the run started. */
 export interface ChangeRun {
   /** The host's name for the change request, as text. */
@@ -14,6 +16,8 @@ export interface ChangeRun {
   readonly labels: readonly string[] | null
   /** What the host checked out: the head itself, or its merge into the base, whose two parents are the base and the head. */
   readonly checkout: 'head' | 'merged'
+  /** The title as the host handed it when the run started; absent or null where the host hands none. */
+  readonly title?: string | null
 }
 
 /** The run a process belongs to, as its host names it. */
@@ -36,6 +40,8 @@ export interface CiRun {
   readonly actor: string | null
   /** The change request the run checks. Null on any other run. */
   readonly change: ChangeRun | null
+  /** The address of the page of the job this process runs in; absent or null where the host has none or did not hand it over. */
+  readonly jobUrl?: string | null
 }
 
 /** A job of the run, as the host itself knows it. */
@@ -52,6 +58,12 @@ export interface HostJob {
    * that was cancelled. Null until it ended.
    */
   readonly outcome: 'success' | 'failure' | 'cancelled' | 'skipped' | null
+  /** The address of the job's page; absent or null where the host has none. */
+  readonly url?: string | null
+  /** When the job started, in milliseconds since the epoch, on the host's clock; absent or null until it started. */
+  readonly startedAt?: number | null
+  /** When the job ended, in milliseconds since the epoch, on the host's clock; absent or null until it ended. */
+  readonly endedAt?: number | null
 }
 
 /** How a host marks a log. */
@@ -95,4 +107,30 @@ export interface CiHost {
   readonly jobs: (() => Promise<readonly HostJob[]>) | null
   /** The environment variables through which the host hands a job its credentials and the means to ask for more. */
   readonly credentialVariables: readonly string[]
+}
+
+/** How an adapter reads and writes the files a CI host names in its variables. `node:fs` is one; the adapter imports none. */
+export interface CiFiles {
+  /** The whole text of a file, as UTF-8. Throws where the file cannot be read. */
+  readText(path: string): string
+  /** Appends text to a file, creating it where it is missing. */
+  append(path: string, text: string): void
+}
+
+/** What a CI host adapter is given beside the variables. Each member names the hosts that read it; the others ignore it. */
+export interface CiHostOptions {
+  /** Reads the event's payload and writes the outputs and the summary. Every host. */
+  readonly files: CiFiles
+  /** Sends a request: listing the jobs, starting a run, asking for a workload token. The global `fetch` when left out. GitHub and Forgejo. */
+  readonly fetch?: HostFetch
+  /** The job names that are legs: a job of the run so named is that leg. None when left out. GitHub and Forgejo. */
+  readonly legs?: readonly string[]
+  /** The clock, in milliseconds since the epoch. `dateNow` of `@hyperfrontend/immutable-api-utils/built-in-copy/date` when left out. GitLab, for its log sections. */
+  readonly now?: () => number
+  /** The variable the workflow hands a step the job's check run id in (`${{ job.check_run_id }}`). No job page when left out. GitHub. */
+  readonly checkRunVariable?: string
+  /** The file the job declares under `artifacts:reports:dotenv`. Handing off throws when left out. GitLab. */
+  readonly handOffFile?: string
+  /** For each audience, the variable the job's `id_tokens` declares for it. No workload token when left out. GitLab. */
+  readonly idTokenVariables?: Readonly<Record<string, string>>
 }

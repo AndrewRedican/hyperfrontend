@@ -1,7 +1,21 @@
 import type { RunPlan } from '@hyperfrontend/forge/runs'
 import { describe, expect, it } from '@hyperfrontend/testing'
-import { CHANGE_HEADER, COMMIT, END, ended, endedTask, NOW, OTHER_COMMIT, PLAN, RUN_PAGES, TREE } from '../__test-utils__/documents'
-import { endOf, headerOf, legReportOf, planOf, taskReportOf } from './contract-members'
+import {
+  CHANGE_HEADER,
+  COMMIT,
+  END,
+  ended,
+  endedPhase,
+  endedTask,
+  NOW,
+  OTHER_COMMIT,
+  PLAN,
+  RUN_PAGES,
+  running,
+  runningPhase,
+  TREE,
+} from '../__test-utils__/documents'
+import { endOf, headerOf, legReportOf, phaseReportOf, planOf, taskReportOf } from './contract-members'
 
 /**
  * Adds a member the contract does not name to a document.
@@ -103,5 +117,50 @@ describe('the members of the contract', () => {
 
   it("copies an end with the host's word for each leg", () => {
     expect(endOf(extra(END))).toStrictEqual(END)
+  })
+
+  it("copies a change request's branch", () => {
+    const change = { id: '218', title: 'x', branch: 'count-reads' }
+    expect(headerOf({ ...CHANGE_HEADER, change: extra(change) }).change).toStrictEqual(change)
+  })
+
+  it("keeps a change request's branch of null apart from none", () => {
+    expect([
+      headerOf({ ...CHANGE_HEADER, change: { id: '218', title: 'x', branch: null } }).change,
+      headerOf({ ...CHANGE_HEADER, change: { id: '218', title: 'x' } }).change,
+    ]).toStrictEqual([
+      { id: '218', title: 'x', branch: null },
+      { id: '218', title: 'x' },
+    ])
+  })
+
+  it.each([
+    ['a leg that ended', ended('linux'), legReportOf],
+    ['a leg that started', running('linux'), legReportOf],
+    ['a phase that ended', endedPhase('plan'), phaseReportOf],
+    ['a phase that started', runningPhase('plan'), phaseReportOf],
+  ] as [string, object, (report: never) => unknown][])("copies the address of the job's page of %s", (_title, report, copy) => {
+    const sent = { ...report, url: `${RUN_PAGES}8127/job/5` }
+    expect(copy(extra(sent) as never)).toStrictEqual(sent)
+  })
+
+  it.each([
+    ['a leg', ended('linux'), legReportOf],
+    ['a phase', endedPhase('plan'), phaseReportOf],
+  ] as [string, object, (report: never) => unknown][])('keeps the page of %s of null apart from none', (_title, report, copy) => {
+    expect([copy({ ...report, url: null } as never), copy(report as never)]).toStrictEqual([{ ...report, url: null }, report])
+  })
+
+  it('copies the tests that passed close to their limit with their members alone', () => {
+    const entry = { file: 'src/a.spec.ts', test: 'reads', durationMs: 280000, limitMs: 300000 }
+    const report = { ...endedTask('forge:test'), nearLimit: [entry] }
+    expect(taskReportOf(extra({ ...report, nearLimit: [extra(entry)] }))).toStrictEqual(report)
+  })
+
+  it('keeps a near-limit list of null apart from none', () => {
+    expect([taskReportOf({ ...endedTask('forge:test'), nearLimit: null }), taskReportOf(endedTask('forge:test'))]).toStrictEqual([
+      { ...endedTask('forge:test'), nearLimit: null },
+      endedTask('forge:test'),
+    ])
   })
 })

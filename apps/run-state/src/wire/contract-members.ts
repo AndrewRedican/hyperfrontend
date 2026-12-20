@@ -5,6 +5,7 @@ import type {
   CoverageTotals,
   GraphDocument,
   LegReport,
+  NearLimitEntry,
   Origin,
   PhaseReport,
   PlanReason,
@@ -17,13 +18,28 @@ import type {
 import { fromEntries, keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 
 /**
- * Copies a change request's link with the members the contract names.
+ * Copies a change request's link with the members the contract names, its branch only where the writer sent one, null included.
  *
  * @param link - The link of a checked header, or null.
  * @returns The copy, or null.
  */
 function changeLink(link: ChangeLink | null): ChangeLink | null {
-  return link === null ? null : { id: link.id, title: link.title }
+  if (link === null) {
+    return null
+  }
+  const { id, title, branch } = link
+  return branch === undefined ? { id, title } : { id, title, branch }
+}
+
+/**
+ * Lays the address of a job's page over a copied report, where the writer sent one, null included, so an absent member stays absent.
+ *
+ * @param copy - The report, copied with its other members.
+ * @param url - The member as the writer sent it.
+ * @returns The copy, with the address where one was sent.
+ */
+function withUrl<Report extends object>(copy: Report, url: string | null | undefined): Report {
+  return url === undefined ? copy : { ...copy, url }
 }
 
 /**
@@ -150,11 +166,11 @@ export function planOf(plan: RunPlan): RunPlan {
  * ```
  */
 export function legReportOf(report: LegReport): LegReport {
-  const { leg, startedAt, node } = report
+  const { leg, startedAt, node, url } = report
   const tested = testedOf(report.tested)
   return report.state === 'running'
-    ? { schema: 1, leg, state: 'running', startedAt, node, tested }
-    : { schema: 1, leg, state: 'ended', startedAt, endedAt: report.endedAt, complete: report.complete, node, tested }
+    ? withUrl({ schema: 1, leg, state: 'running', startedAt, node, tested }, url)
+    : withUrl({ schema: 1, leg, state: 'ended', startedAt, endedAt: report.endedAt, complete: report.complete, node, tested }, url)
 }
 
 /**
@@ -174,10 +190,24 @@ export function taskReportOf(report: TaskReport): TaskReport {
   if (report.state === 'running') {
     return { id: report.id, state: 'running', startedAt: report.startedAt }
   }
-  const { id, outcome, exitCode, detail, startedAt, endedAt, coverage } = report
+  const { id, outcome, exitCode, detail, startedAt, endedAt, coverage, nearLimit } = report
   const ended = { id, state: 'ended', outcome, exitCode, detail, startedAt, endedAt, inherited: originOf(report.inherited) } as const
   // why: a resend is compared with what is held by its canonical text, so an absent member and a null one are kept apart, as they were sent
-  return coverage === undefined ? ended : { ...ended, coverage: coverage === null ? null : coverageOf(coverage) }
+  return {
+    ...ended,
+    ...(coverage === undefined ? {} : { coverage: coverage === null ? null : coverageOf(coverage) }),
+    ...(nearLimit === undefined ? {} : { nearLimit: nearLimit === null ? null : nearLimit.map(nearLimitOf) }),
+  }
+}
+
+/**
+ * Copies one test that passed close to its limit with the members the contract names and no other.
+ *
+ * @param entry - An entry that passed the check of task reports.
+ * @returns The four members alone.
+ */
+function nearLimitOf(entry: NearLimitEntry): NearLimitEntry {
+  return { file: entry.file, test: entry.test, durationMs: entry.durationMs, limitMs: entry.limitMs }
 }
 
 /**
@@ -205,9 +235,10 @@ function coverageOf(coverage: CoverageTotals): CoverageTotals {
  * ```
  */
 export function phaseReportOf(report: PhaseReport): PhaseReport {
+  const { phase, startedAt, url } = report
   return report.state === 'running'
-    ? { schema: 1, phase: report.phase, state: 'running', startedAt: report.startedAt }
-    : { schema: 1, phase: report.phase, state: 'ended', outcome: report.outcome, startedAt: report.startedAt, endedAt: report.endedAt }
+    ? withUrl({ schema: 1, phase, state: 'running', startedAt }, url)
+    : withUrl({ schema: 1, phase, state: 'ended', outcome: report.outcome, startedAt, endedAt: report.endedAt }, url)
 }
 
 /**

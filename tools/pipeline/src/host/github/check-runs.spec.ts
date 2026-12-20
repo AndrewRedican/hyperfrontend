@@ -75,7 +75,7 @@ describe('githubCheckRuns', () => {
     })
     const id = await api?.create('lib-a (linux)', 'abc')
     const [url, init] = seen[0] as [string, FetchInit]
-    expect({ id, url, method: init.method, body: parse(init.body ?? '') }).toEqual({
+    expect({ id, url, method: init.method, body: parse((init.body as string | undefined) ?? '') }).toEqual({
       id: '7',
       url: 'https://api.github.com/repos/o/r/check-runs',
       method: 'POST',
@@ -94,7 +94,7 @@ describe('githubCheckRuns', () => {
   ])('files the check runs of %j under the run and attempt that wrote them', async (run, expected) => {
     const bodies: { external_id?: string }[] = []
     const api = githubChecks({ GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'o/r', ...run }, async (_url: string, init: FetchInit) => {
-      bodies.push(parse(init.body ?? '') as { external_id?: string })
+      bodies.push(parse((init.body as string | undefined) ?? '') as { external_id?: string })
       return respond(201, { id: 7 })
     })
     await api?.create('lib-a (linux)', 'abc')
@@ -114,7 +114,7 @@ describe('githubCheckRuns', () => {
     })
     await api?.update(7, { title: 'one of two', summary: 'table' })
     const [url, init] = seen[0] as [string, FetchInit]
-    expect({ url, method: init.method, body: parse(init.body ?? '') }).toEqual({
+    expect({ url, method: init.method, body: parse((init.body as string | undefined) ?? '') }).toEqual({
       url: 'https://api.github.com/repos/o/r/check-runs/7',
       method: 'PATCH',
       body: { status: 'in_progress', output: { title: 'one of two', summary: 'table' } },
@@ -132,7 +132,7 @@ describe('githubCheckRuns', () => {
     )
     await api?.complete(7, 'success', { title: 'done', summary: 'table' })
     const [url, init] = seen[0] as [string, FetchInit]
-    expect({ url, method: init.method, body: parse(init.body ?? '') }).toEqual({
+    expect({ url, method: init.method, body: parse((init.body as string | undefined) ?? '') }).toEqual({
       url: 'https://api.example/repos/o/r/check-runs/7',
       method: 'PATCH',
       body: expect.objectContaining({ status: 'completed', conclusion: 'success', output: { title: 'done', summary: 'table' } }),
@@ -147,7 +147,7 @@ describe('githubCheckRuns', () => {
     })
     await api?.publish('pipeline plan', 'abc', 'success', { title: '2 chains, 5 tasks', summary: 'plan' })
     const [url, init] = seen[0] as [string, FetchInit]
-    expect({ requests: seen.length, url, method: init.method, body: parse(init.body ?? '') }).toEqual({
+    expect({ requests: seen.length, url, method: init.method, body: parse((init.body as string | undefined) ?? '') }).toEqual({
       requests: 1,
       url: 'https://api.github.com/repos/o/r/check-runs',
       method: 'POST',
@@ -308,7 +308,7 @@ describe('githubCheckRuns', () => {
   it('clips a summary longer than a check run holds', async () => {
     const bodies: { output: Output }[] = []
     const api = githubChecks({ GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'o/r' }, async (_url: string, init: FetchInit) => {
-      bodies.push(parse(init.body ?? '') as { output: Output })
+      bodies.push(parse((init.body as string | undefined) ?? '') as { output: Output })
       return respond(200, {})
     })
     await api?.update(7, { title: 't', summary: 'x'.repeat(CHECK_TEXT_LIMIT + 1) })

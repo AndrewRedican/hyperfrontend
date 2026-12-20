@@ -217,4 +217,76 @@ describe('@hyperfrontend/forge CJS', () => {
       notices: 1,
     })
   })
+
+  it("verifies GitHub's published test delivery from the any-host entry", () => {
+    const verified = consumer.run(
+      () => {
+        const { verifyWebhook } = require('@hyperfrontend/forge/any-host')
+        const headers = { 'X-Hub-Signature-256': 'sha256=757107ea0eb2509fc211221cce984b8a37570b6d7586c22c46f4379c8b043e17' }
+        return verifyWebhook('github', headers, 'Hello, World!', "It's a Secret to Everybody")
+      },
+      { kind: 'require' }
+    )
+    expect(verified).toBe(true)
+  })
+
+  it('verifies a signed GitLab delivery from the gitlab entry', () => {
+    const verified = consumer.run(
+      () => {
+        const { verifyGitlabWebhook } = require('@hyperfrontend/forge/gitlab')
+        const headers = {
+          'webhook-id': 'msg_p5jXN8AQM9LWM0D4loKWxJek',
+          'webhook-timestamp': '1614265330',
+          'webhook-signature': 'v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=',
+        }
+        return verifyGitlabWebhook(headers, '{"test": 2432232314}', 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw', { now: 1614265330000 })
+      },
+      { kind: 'require' }
+    )
+    expect(verified).toBe(true)
+  })
+
+  it('reads a Forgejo Actions job from the any-host entry', () => {
+    const id = consumer.run(
+      () => {
+        const { ciHostOf } = require('@hyperfrontend/forge/any-host')
+        const variables = {
+          FORGEJO_ACTIONS: 'true',
+          GITHUB_ACTIONS: 'true',
+          FORGEJO_RUN_ID: '9001',
+          FORGEJO_EVENT_NAME: 'push',
+          FORGEJO_SHA: '4f2a9c1',
+          FORGEJO_REF: 'refs/heads/main',
+        }
+        const texts = new Map()
+        const files = {
+          readText: (path) => texts.get(path) ?? '',
+          append: (path, text) => void texts.set(path, (texts.get(path) ?? '') + text),
+        }
+        return ciHostOf(variables, { files }).value?.run.id ?? null
+      },
+      { kind: 'require' }
+    )
+    expect(id).toBe('9001')
+  })
+
+  it('turns a Forgejo Actions job away from the github entry', () => {
+    const reason = consumer.run(
+      () => {
+        const { githubActionsHost } = require('@hyperfrontend/forge/github')
+        const variables = {
+          FORGEJO_ACTIONS: 'true',
+          GITHUB_ACTIONS: 'true',
+          FORGEJO_RUN_ID: '9001',
+          FORGEJO_EVENT_NAME: 'push',
+          FORGEJO_SHA: '4f2a9c1',
+          FORGEJO_REF: 'refs/heads/main',
+        }
+        const files = { readText: () => '', append: () => undefined }
+        return githubActionsHost(variables, { files }).reason
+      },
+      { kind: 'require' }
+    )
+    expect(reason).toBe('a Forgejo Actions job, which forgejoActionsHost reads')
+  })
 })

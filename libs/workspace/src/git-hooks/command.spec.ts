@@ -96,6 +96,7 @@ describe('the commands of the hooks', () => {
       ['another subcommand', ['install'], 'the hooks are run with hf hooks run <hook>'],
       ['no hook', ['run'], 'name the hook to run: pre-commit, commit-msg, pre-push, push'],
       ['a hook that is not one', ['run', 'post-merge'], 'name the hook to run: pre-commit, commit-msg, pre-push, push'],
+      ['the settings of the change requests', ['run', 'changeRequests'], 'name the hook to run: pre-commit, commit-msg, pre-push, push'],
       ['a flag it does not take', ['run', 'pre-push', '--force'], 'hooks run takes --only=<steps> and --skip=<steps>, got --force'],
       ['a flag without its steps', ['run', 'pre-push', '--only'], 'hooks run takes --only=<steps> and --skip=<steps>, got --only'],
     ])('refuses %s', (_, argv, message) => {
@@ -211,7 +212,11 @@ describe('the commands of the hooks', () => {
 
     it.each([['--help'], ['-h']])('prints its usage for %s and runs nothing', async (flag) => {
       expect([await ran(runPushCommand, [flag]), started()]).toEqual([
-        { code: 0, written: 'usage: hf push [arguments of git push ...]\n' },
+        {
+          code: 0,
+          written:
+            'usage: hf push [--change-request | --no-change-request] [--base=<branch>] [--title=<text>] [--body-file=<path>] [arguments of git push ...]\n',
+        },
         [],
       ])
     })

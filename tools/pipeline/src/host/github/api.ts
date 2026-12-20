@@ -22,6 +22,8 @@ export interface GitHubEnvironment {
   readonly GITHUB_SERVER_URL?: string
   /** The run id. */
   readonly GITHUB_RUN_ID?: string
+  /** The id of the check run of the job, which is the id its page is addressed by; handed to a step by the workflow, never set by GitHub itself. */
+  readonly HF_JOB_CHECK_RUN_ID?: string
   /** The number the run shows. */
   readonly GITHUB_RUN_NUMBER?: string
   /** Which attempt of the run this is, counted from 1. */
@@ -64,8 +66,10 @@ export interface FetchInit {
   readonly method?: string
   /** The headers. */
   readonly headers: Readonly<Record<string, string>>
-  /** The body. */
-  readonly body?: string
+  /** The body: a text, or bytes as they are read, which go with their exact `content-length` and `duplex: 'half'`. */
+  readonly body?: string | ReadableStream<Uint8Array>
+  /** `half` for a body of bytes as they are read, which `fetch` asks for. */
+  readonly duplex?: 'half'
 }
 
 /** Performs one request; `fetch` unless a test supplies another. */
