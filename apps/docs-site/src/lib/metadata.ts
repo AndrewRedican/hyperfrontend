@@ -366,7 +366,7 @@ export function getSizeMetadata(slug: string): Metadata {
   }
 
   const title = `Size of ${entry.packageName}`
-  const description = `What ${entry.packageName} ships and what a bundle pays for it: every file, each entry and each export alone, minified and compressed, version by version.`
+  const description = `The bundle size of every entry point and export of ${entry.packageName}, and its publish size by format and by file, minified and compressed, version by version.`
   return {
     title,
     description,

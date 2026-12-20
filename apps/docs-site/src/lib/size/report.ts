@@ -1,5 +1,6 @@
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { isSafeInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
+import { entries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 
 /**
  * The size reports the statistics service serves, read for the size pages.
@@ -31,6 +32,8 @@ export interface SizeFile {
   readonly owner: string | null
   /** `esm`, `cjs`, `iife`, `umd`, `script`, or null for a file that is no code. */
   readonly format: string | null
+  /** Whether its name ends `.min.js`. */
+  readonly minified: boolean
   /** Its bytes. */
   readonly raw: number
   /** gzip at level 9, or null for an executable. */
@@ -45,6 +48,10 @@ export interface SizeFile {
 export interface SizeBundle extends LoadedSizes {
   /** The package's files it keeps. */
   readonly files: readonly string[]
+  /** The bytes rollup rendered of each kept file before minification, in the order of `files`; null in a report of format 1. */
+  readonly rendered: readonly number[] | null
+  /** The bare specifiers it imports and leaves external; null in a report of format 1. */
+  readonly external: readonly string[] | null
 }
 
 /** One export of an entry taken alone. */
@@ -57,6 +64,8 @@ export interface SizeExport extends SizeBundle {
 export interface SizeEntry {
   /** The subpath, `.` for the root. */
   readonly subpath: string
+  /** The subpath's targets by condition, in the manifest's order. */
+  readonly conditions: readonly (readonly [string, string])[]
   /** The entry with every export kept, or null without an `import` condition. */
   readonly bundle: SizeBundle | null
   /** Each export alone, or null without an `import` condition. */
@@ -65,10 +74,22 @@ export interface SizeEntry {
 
 /** The figure a size badge shows. */
 export interface SizeHeadline {
-  /** `min`: the root entry's bundle minified; `packed`: the tarball. */
+  /** `min`: the largest entry's bundle minified, the root's in a report of format 1; `packed`: the tarball, where no entry is ESM. */
   readonly kind: 'min' | 'packed'
   /** The figure, in bytes. */
   readonly bytes: number
+  /** The smallest other entry whose bundle holds code, minified, in bytes; null for one figure, as every report of format 1 has. */
+  readonly smallest: number | null
+}
+
+/** The toolchain a report was measured with. */
+export interface SizeToolchain {
+  /** The version of rollup. */
+  readonly rollup: string
+  /** The version of terser. */
+  readonly terser: string
+  /** The version of Node.js. */
+  readonly node: string
 }
 
 /** One version's size analysis, as the pages draw it. */
@@ -85,6 +106,8 @@ export interface SizeReportView {
   readonly fileCount: number
   /** The analyser's format. */
   readonly format: number
+  /** What it was measured with, or null where the report names none. */
+  readonly toolchain: SizeToolchain | null
   /** The badge's figure. */
   readonly headline: SizeHeadline
   /** Every file. */
@@ -185,7 +208,17 @@ function loadedOf(value: unknown): LoadedSizes | null {
 function bundleOf(value: unknown): SizeBundle | null {
   const loaded = loadedOf(value)
   if (loaded === null || !isMembers(value) || !isArray(value['files'])) return null
-  return { ...loaded, files: (value['files'] as readonly unknown[]).filter((file): file is string => typeof file === 'string') }
+  const files = (value['files'] as readonly unknown[]).filter((file): file is string => typeof file === 'string')
+  const rendered = isArray(value['rendered']) ? (value['rendered'] as readonly unknown[]).flatMap((bytes) => countOf(bytes) ?? []) : []
+  return {
+    ...loaded,
+    files,
+    // why: a share is drawn from rendered bytes only where every kept file has one
+    rendered: files.length > 0 && rendered.length === files.length ? rendered : null,
+    external: isArray(value['external'])
+      ? (value['external'] as readonly unknown[]).filter((specifier): specifier is string => typeof specifier === 'string')
+      : null,
+  }
 }
 
 /**
@@ -198,7 +231,9 @@ function headlineOf(value: unknown): SizeHeadline | null {
   if (!isMembers(value)) return null
   const bytes = countOf(value['bytes'])
   const kind = value['kind']
-  return bytes !== null && (kind === 'min' || kind === 'packed') ? { kind, bytes } : null
+  // why: a headline of format 1 names no smallest entry, and one that names it out of shape is drawn as the one figure it holds
+  const smallest = isMembers(value['smallest']) ? countOf(value['smallest']['bytes']) : null
+  return bytes !== null && (kind === 'min' || kind === 'packed') ? { kind, bytes, smallest } : null
 }
 
 /**
@@ -217,6 +252,7 @@ function fileOf(value: unknown): SizeFile | null {
     role: textOf(value['role']) ?? 'other',
     owner: textOf(value['owner']),
     format: textOf(value['format']),
+    minified: value['minified'] === true,
     raw,
     gzip: countOf(value['gzip']),
     brotli: countOf(value['brotli']),
@@ -239,7 +275,21 @@ function entryOf(value: unknown): SizeEntry | null {
         return bundle === null || name === null ? [] : [{ ...bundle, name }]
       })
     : null
-  return { subpath: value['subpath'] as string, bundle: bundleOf(value['bundle']), exports }
+  const conditions = isMembers(value['conditions'])
+    ? entries(value['conditions']).flatMap(([condition, target]) => (typeof target === 'string' ? [[condition, target] as const] : []))
+    : []
+  return { subpath: value['subpath'] as string, conditions, bundle: bundleOf(value['bundle']), exports }
+}
+
+/**
+ * The toolchain a report names.
+ *
+ * @param value - The report's `measuredWith`
+ * @returns The three versions, or null where any is missing
+ */
+function toolchainOf(value: Members): SizeToolchain | null {
+  const [rollup, terser, node] = [textOf(value['rollup']), textOf(value['terser']), textOf(value['node'])]
+  return rollup === null || terser === null || node === null ? null : { rollup, terser, node }
 }
 
 /**
@@ -266,8 +316,19 @@ export function readSizeReport(value: unknown): SizeReportView | null {
   )
     return null
   const files = isArray(value['files']) ? (value['files'] as readonly unknown[]).flatMap((item) => fileOf(item) ?? []) : []
-  const entries = isArray(value['entries']) ? (value['entries'] as readonly unknown[]).flatMap((item) => entryOf(item) ?? []) : []
-  return { name, version, packed, unpacked, fileCount, format, headline, files, entries }
+  const listed = isArray(value['entries']) ? (value['entries'] as readonly unknown[]).flatMap((item) => entryOf(item) ?? []) : []
+  return {
+    name,
+    version,
+    packed,
+    unpacked,
+    fileCount,
+    format,
+    toolchain: toolchainOf(value['measuredWith']),
+    headline,
+    files,
+    entries: listed,
+  }
 }
 
 /**

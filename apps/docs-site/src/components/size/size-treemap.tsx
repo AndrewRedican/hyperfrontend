@@ -1,200 +1,229 @@
 'use client'
 
-import type { SizeReportView } from '@/lib/size/report'
-import type { Hierarchy, SizeNode } from '@/lib/size/views'
-import { formatSize, loadedTree, shippedTree, squarify } from '@/lib/size/views'
-import { useEffect, useMemo, useState } from 'react'
-import { floor, max } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
+import type { ContentNode } from '@/lib/size/contents'
+import type { Tile, TileMove } from '@/lib/size/treemap'
+import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react'
+import { formatShare, formatSize } from '@/lib/size/format'
+import { moveTile, treemap } from '@/lib/size/treemap'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { max, min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
+
+/** How the map is measured out, in pixels. */
+const LAYOUT = { header: 24, inset: 3, room: 30, least: 3 } as const
+
+/** The keys that move between tiles. */
+const MOVES: readonly string[] = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
+
+/** The width below which the map is drawn for a phone: shorter, so the page below it stays in reach. */
+const NARROW = 520
+
+/** Where the pointer is over the map, and the tile under it. */
+interface Hover {
+  /** The index of the tile under the pointer */
+  index: number
+  /** The pointer's offset from the map's left edge */
+  x: number
+  /** The pointer's offset from the map's top edge */
+  y: number
+}
 
 /** Props for {@link SizeTreemap}. */
 export interface SizeTreemapProps {
-  /** The report drawn */
-  report: SizeReportView
+  /** The node in view, whose nodes fill the map */
+  focus: ContentNode
+  /** Which of a node's three figures sizes it */
+  metric: 0 | 1 | 2
+  /** The whole tarball's figure, which every share is of */
+  whole: number
+  /** The id of the selected file, or null */
+  selected: string | null
+  /** Called with a folder to bring into view, or a file to select */
+  onPick: (node: ContentNode) => void
+  /** Called to step back out to the node above */
+  onBack: () => void
 }
-
-/** The metrics of each hierarchy, in the order a box's figures hold them. */
-const METRICS: Readonly<Record<Hierarchy, readonly string[]>> = {
-  shipped: ['raw', 'gzip', 'brotli'],
-  loaded: ['minified', 'min+gzip', 'min+brotli'],
-}
-
-/** What each hierarchy shows, for its toggle. */
-const HIERARCHY_LABELS: Readonly<Record<Hierarchy, string>> = { shipped: 'What npm ships', loaded: 'What a bundle pays' }
-
-/** The roles a box takes its colour from, with the label the legend gives each. */
-const LEGEND: readonly (readonly [string, string])[] = [
-  ['own', 'own code'],
-  ['shared', 'shared between entries'],
-  ['workspace', 'bundled workspace packages'],
-  ['npm', 'bundled npm packages'],
-  ['types', 'declarations'],
-  ['docs', 'docs'],
-  ['binary', 'executables'],
-  ['other', 'everything else'],
-]
-
-/** The drawing's size, in its own units. */
-const WIDTH = 960
-const HEIGHT = 420
 
 /**
- * The class that colours a box: its role where the palette has one, else the neutral of everything else.
+ * What a tile is labelled: its node's name, a folder's ending in a slash the way a path writes one. A vendored package's scope is left
+ * to the readout, since every tile beside it shares it and a tile has little room.
  *
- * @param role - A file's role, or a group's
- * @returns The class name
+ * @param node - The tile's node
+ * @returns The label
  */
-function roleClass(role: string): string {
-  return LEGEND.some(([known]) => known === role) ? `size-role-${role}` : 'size-role-other'
+function labelOf(node: ContentNode): string {
+  const name = node.label.startsWith('@') && node.label.includes('/') ? node.label.slice(node.label.indexOf('/') + 1) : node.label
+  return node.file === null ? `${name}/` : name
 }
 
 /**
- * The squarified treemap of a report, with two hierarchies a toggle switches
- * between, each with its own three metrics, so a shipped and a loaded figure
- * are never offered together. A box is entered with a click or Enter, and
- * left by the breadcrumb or Escape; each level is also a table for a screen
- * reader, which is where the figures of boxes too small to label are read.
- * @param props - See {@link SizeTreemapProps}.
- * @param props.report - The report drawn
- * @returns The treemap with its controls, legend and table.
+ * What a tile is called to assistive technology.
+ *
+ * @param node - The tile's node
+ * @param size - Its figure, as text
+ * @param share - Its share of the tarball, as text
+ * @returns The name
  */
-export function SizeTreemap({ report }: SizeTreemapProps) {
-  const [hierarchy, setHierarchy] = useState<Hierarchy>('shipped')
-  const [metric, setMetric] = useState(0)
-  const [path, setPath] = useState<readonly SizeNode[]>([])
-  const [hovered, setHovered] = useState<SizeNode | null>(null)
-  const root = useMemo(() => (hierarchy === 'shipped' ? shippedTree(report) : loadedTree(report)), [hierarchy, report])
-  const level = path[path.length - 1] ?? root
-  const boxes = squarify(level.children, (node) => node.sizes[metric] ?? 0, WIDTH, HEIGHT)
-  const metricName = METRICS[hierarchy][metric] as string
+function nameOf(node: ContentNode, size: string, share: string): string {
+  return node.file === null
+    ? `${node.label}, ${size}, ${share} of the package, ${filesOf(node)}. Open`
+    : `${node.label}, ${size}, ${share} of the package`
+}
+
+/**
+ * How many files a folder holds, in words.
+ *
+ * @param node - A folder's node
+ * @returns The count, such as `12 files`
+ */
+function filesOf(node: ContentNode): string {
+  return `${node.files} ${node.files === 1 ? 'file' : 'files'}`
+}
+
+/**
+ * The contents of a tarball as a map: every tile's area is its share of the bytes in view.
+ *
+ * Two levels are drawn at once. A tile with room shows its own nodes inside
+ * it under a header, so the shape of a folder is read before it is opened;
+ * a press on a header or a folder brings it into view, and a press on a file
+ * selects it. A tile's colour is the kind of bytes it holds, and a folder's
+ * name ends in a slash, the way a path writes one.
+ *
+ * The map is one tab stop. The arrow keys move between tiles by where they
+ * sit, Enter opens or selects the one in focus, and Escape steps back out.
+ * Hovering reads a tile out beside the pointer; nothing is only there, since
+ * the same rows are in the table the map is paired with.
+ * @param props - See {@link SizeTreemapProps}.
+ * @param props.focus - The node in view
+ * @param props.metric - Which figure sizes a node
+ * @param props.whole - The whole tarball's figure
+ * @param props.selected - The id of the selected file
+ * @param props.onPick - Called with a folder to open or a file to select
+ * @param props.onBack - Called to step back out
+ * @returns The map.
+ */
+export function SizeTreemap({ focus, metric, whole, selected, onPick, onBack }: SizeTreemapProps) {
+  const frameRef = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+  const [active, setActive] = useState(0)
+  const [hover, setHover] = useState<Hover | null>(null)
+  const refocus = useRef<string | null>(null)
+  const drawn = useRef<ContentNode | null>(null)
+  const height = width < NARROW ? 340 : 420
+  const tiles = useMemo(() => (width === 0 ? [] : treemap(focus, metric, { width, height }, LAYOUT)), [focus, metric, width, height])
 
   useEffect(() => {
-    setPath([])
-  }, [root])
-
-  useEffect(() => {
-    const leave = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') setPath((current) => current.slice(0, -1))
-    }
-    window.addEventListener('keydown', leave)
-    return () => window.removeEventListener('keydown', leave)
+    const frame = frameRef.current
+    if (frame === null) return
+    const measure = (): void => setWidth(frame.clientWidth)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(frame)
+    return () => observer.disconnect()
   }, [])
 
-  const enter = (node: SizeNode): void => {
-    if (node.children.length > 0) setPath([...path, node])
+  useEffect(() => {
+    // why: the tiles are redrawn by a resize too, which moves nothing; only a step to another node resets where the reader is
+    if (drawn.current === focus || tiles.length === 0) return
+    drawn.current = focus
+    // why: a step taken from the keyboard keeps the keyboard in the map: stepping in lands on the first tile, stepping out on the folder left
+    const target = refocus.current
+    refocus.current = null
+    const index =
+      target === null
+        ? 0
+        : max(
+            tiles.findIndex((tile) => tile.node.id === target),
+            0
+          )
+    setActive(index)
+    setHover(null)
+    if (target !== null) frameRef.current?.querySelector<HTMLElement>(`[data-tile="${index}"]`)?.focus()
+  }, [focus, tiles])
+
+  const onKeyDown = (event: KeyboardEvent, index: number): void => {
+    if (event.key === 'Escape' || event.key === 'Backspace') {
+      event.preventDefault()
+      // why: at the top there is nowhere to step back to, and nothing to bring the focus back from
+      if (focus.id === '') return
+      refocus.current = focus.id
+      onBack()
+      return
+    }
+    if (!MOVES.includes(event.key)) return
+    event.preventDefault()
+    const next = moveTile(tiles, index, event.key as TileMove, LAYOUT.header)
+    setActive(next)
+    frameRef.current?.querySelector<HTMLElement>(`[data-tile="${next}"]`)?.focus()
   }
 
+  const onPointerMove = (event: PointerEvent, index: number): void => {
+    const box = frameRef.current?.getBoundingClientRect()
+    // why: a touch has no hover to read out, and its press already opens or selects
+    if (box === undefined || event.pointerType === 'touch') return
+    setHover({ index, x: event.clientX - box.left, y: event.clientY - box.top })
+  }
+
+  const hovered = hover === null ? undefined : tiles[hover.index]
+  const current = tiles[active] === undefined ? 0 : active
+
   return (
-    <div>
-      <div className="flex flex-wrap items-center gap-3 text-sm" role="group" aria-label="Treemap controls">
-        {(['shipped', 'loaded'] as const).map((kind) => (
-          <button
-            key={kind}
-            type="button"
-            aria-pressed={hierarchy === kind}
-            className={`rounded-md border px-3 py-1 ${hierarchy === kind ? 'border-slate-900 font-semibold dark:border-white' : 'border-slate-300 dark:border-slate-600'}`}
-            onClick={() => {
-              setHierarchy(kind)
-              setMetric(0)
-            }}
-          >
-            {HIERARCHY_LABELS[kind]}
-          </button>
-        ))}
-        <label className="ml-auto flex items-center gap-2">
-          Sized by
-          <select
-            className="rounded-md border border-slate-300 bg-transparent px-2 py-1 dark:border-slate-600"
-            value={metric}
-            onChange={(event) => setMetric(Number(event.target.value))}
-          >
-            {METRICS[hierarchy].map((name, index) => (
-              <option key={name} value={index}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
+    <div ref={frameRef} className="size-map" style={{ height }} role="group" aria-label={`${focus.label}, by size`}>
+      {/* why: keyed by the node in view, so stepping in or out redraws the tiles as one new picture and they ease in together */}
+      <div key={focus.id} className="size-map__tiles">
+        {tiles.map((tile: Tile, index) => {
+          const size = formatSize(tile.node.sizes[metric])
+          const share = formatShare(tile.node.sizes[metric], whole)
+          const folder = tile.node.file === null
+          const box = { width: tile.width - 2, height: tile.height - 2 }
+          // why: a label is drawn only where it fits whole enough to read; a smaller tile is read by hover, by focus, or in the table
+          const labelled = tile.headed || (box.width >= 46 && box.height >= 20)
+          const figured = tile.headed ? box.width >= 150 : box.width >= 64 && box.height >= 38
+          return (
+            <button
+              key={tile.node.id}
+              type="button"
+              className="size-map__tile"
+              data-tile={index}
+              data-category={tile.node.category}
+              data-depth={tile.depth}
+              data-headed={tile.headed}
+              data-folder={folder}
+              data-selected={tile.node.id === selected}
+              tabIndex={index === current ? 0 : -1}
+              aria-label={nameOf(tile.node, size, share)}
+              style={{ left: tile.x + 1, top: tile.y + 1, ...box } as CSSProperties}
+              onClick={(event) => {
+                // why: a click with no pointer behind it came from Enter or Space
+                if (event.detail === 0 && folder) refocus.current = ''
+                onPick(tile.node)
+              }}
+              onFocus={() => setActive(index)}
+              onKeyDown={(event) => onKeyDown(event, index)}
+              onPointerMove={(event) => onPointerMove(event, index)}
+              onPointerLeave={() => setHover(null)}
+            >
+              {labelled ? (
+                <span className="size-map__label">
+                  <span className="size-map__name">{labelOf(tile.node)}</span>
+                  {figured ? <span className="size-map__figure">{size}</span> : null}
+                </span>
+              ) : null}
+            </button>
+          )
+        })}
       </div>
 
-      <nav className="mt-3 text-sm" aria-label="Treemap level">
-        <button type="button" className="underline" onClick={() => setPath([])}>
-          {root.name}
-        </button>
-        {path.map((node, index) => (
-          <span key={`${node.name}-${index}`}>
-            {' / '}
-            <button type="button" className="underline" onClick={() => setPath(path.slice(0, index + 1))}>
-              {node.name}
-            </button>
-          </span>
-        ))}
-      </nav>
-
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="mt-2 w-full" role="img" aria-label={`Treemap of ${level.name} by ${metricName}`}>
-        {boxes.map(({ item, x, y, width, height }) => (
-          <g
-            key={item.name}
-            className={`${roleClass(item.role)} cursor-pointer`}
-            tabIndex={item.children.length > 0 ? 0 : -1}
-            role={item.children.length > 0 ? 'button' : undefined}
-            aria-label={`${item.name}, ${formatSize(item.sizes[metric] ?? 0)} ${metricName}`}
-            onClick={() => enter(item)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') enter(item)
-            }}
-            onMouseEnter={() => setHovered(item)}
-            onMouseLeave={() => setHovered(null)}
-          >
-            <rect x={x + 1} y={y + 1} width={max(width - 2, 0)} height={max(height - 2, 0)} rx={4} fill="var(--size-role)" />
-            {width > 90 && height > 28 && (
-              <text x={x + 8} y={y + 20} className="fill-white text-[13px] font-medium" pointerEvents="none">
-                {item.name.length > width / 8 ? `${item.name.slice(0, floor(width / 8) - 1)}…` : item.name}
-              </text>
-            )}
-          </g>
-        ))}
-      </svg>
-
-      <p className="mt-2 min-h-6 text-sm text-slate-600 dark:text-slate-400" aria-live="polite">
-        {hovered === null
-          ? 'Point at a box for its sizes; a box with more inside opens on a click or Enter, and Escape goes back up.'
-          : `${hovered.name} (${hovered.role}): ${METRICS[hierarchy].map((name, index) => `${name} ${formatSize(hovered.sizes[index] ?? 0)}`).join(', ')}`}
-      </p>
-
-      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-700 dark:text-slate-300" aria-label="Legend">
-        {LEGEND.map(([role, label]) => (
-          <li key={role} className="flex items-center gap-1.5">
-            <span className={`${roleClass(role)} inline-block h-3 w-3 rounded-sm`} style={{ backgroundColor: 'var(--size-role)' }} />
-            {label}
-          </li>
-        ))}
-      </ul>
-
-      <table className="sr-only">
-        <caption>{`${level.name}, ${HIERARCHY_LABELS[hierarchy].toLowerCase()}`}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Box</th>
-            <th scope="col">Role</th>
-            {METRICS[hierarchy].map((name) => (
-              <th key={name} scope="col">
-                {name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {level.children.map((node) => (
-            <tr key={node.name}>
-              <th scope="row">{node.name}</th>
-              <td>{node.role}</td>
-              {node.sizes.map((size, index) => (
-                <td key={METRICS[hierarchy][index]}>{formatSize(size)}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {hover !== null && hovered !== undefined ? (
+        <div
+          className="size-map__tip"
+          role="presentation"
+          style={{ left: max(8, min(hover.x + 14, width - 228)), top: hover.y > height - 96 ? hover.y - 84 : hover.y + 18 }}
+        >
+          <strong>{`${hovered.node.label}${hovered.node.file === null ? '/' : ''}`}</strong>
+          <span>{`${formatSize(hovered.node.sizes[metric])} · ${formatShare(hovered.node.sizes[metric], whole)} of the package`}</span>
+          {hovered.node.file === null ? <span>{`${filesOf(hovered.node)} · press to open`}</span> : null}
+        </div>
+      ) : null}
     </div>
   )
 }
