@@ -2,6 +2,7 @@ import type { QueuedRun } from '@hyperfrontend/forge/runs'
 import type { Route, ServiceRequest, ServiceResponse, Step, StepContext } from '@hyperfrontend/server'
 import type { MetadataStore } from '@hyperfrontend/server/store'
 import type { Queueing } from '../../writes/queued'
+import { verifyGithubWebhook } from '@hyperfrontend/forge/github'
 import { checkWire, isRunStateName } from '@hyperfrontend/forge/runs'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
@@ -10,7 +11,6 @@ import { stateStore } from '../../state/store'
 import { complete, enqueue } from '../../writes/queued'
 import { attemptId } from '../../writes/support'
 import { attemptOf, queuedRunOf } from './delivery'
-import { isSignedDelivery } from './signature'
 
 /** A repository whose host tells the service of the runs it queues: its settings, and the webhook's secret. */
 export interface DeliveryHook {
@@ -138,6 +138,26 @@ async function apply(service: DeliveryService, hook: DeliveryHook, payload: Memb
 }
 
 /**
+ * Finds the repository whose secret signed a delivery, asking each of the tenant's in the order of the settings.
+ *
+ * @param hooks - The tenant's repositories whose secret is set.
+ * @param headers - The delivery's headers.
+ * @param body - The delivery's body, as it arrived.
+ * @returns The first repository whose secret signed it, or undefined for none.
+ */
+async function signerOf(
+  hooks: readonly DeliveryHook[],
+  headers: ServiceRequest['headers'],
+  body: Uint8Array
+): Promise<DeliveryHook | undefined> {
+  for (const hook of hooks) {
+    // why: one at a time and the first that matches, as the settings order them
+    if (await verifyGithubWebhook(headers, body, hook.secret)) return hook
+  }
+  return undefined
+}
+
+/**
  * Builds the route the CI host delivers its workflow runs' events to: `POST /v1/{tenant}/hosts/github/events`, signed with the secret of the
  * repository's webhook. It takes no workload token, so it is counted by repository instead: 120 deliveries a minute. Each check ends the
  * request: 404 for a tenant no repository with a secret is set for, 413 for a body over 256 KiB, 401 for a signature no such repository's
@@ -168,7 +188,7 @@ export function githubEventRoutes(service: DeliveryService): Record<string, Rout
       throw httpError(404, 'not-found')
     }
     const body = await request.body.bytes(MAX_DELIVERY_BYTES)
-    const hook = hooks.find(({ secret }) => isSignedDelivery(request.headers['x-hub-signature-256'], body, secret))
+    const hook = await signerOf(hooks, request.headers, body)
     if (hook === undefined) {
       throw httpError(401, 'signature-invalid')
     }
