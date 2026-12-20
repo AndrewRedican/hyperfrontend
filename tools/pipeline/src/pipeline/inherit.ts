@@ -28,6 +28,15 @@ const PIPELINE_TEST_UTILITIES = `${PIPELINE_SOURCES}__test-utils__/`
 /** The files a task is started through: the command line that plans, runs and records, the workspace's own command line every project task starts, and the floor probe. */
 const TASK_ENTRIES: readonly string[] = ['tools/pipeline/bin/pipeline.ts', 'tools/pipeline/bin/pipeline-options.ts', HF_ENTRY, PROBE_SCRIPT]
 
+/** The files of `@hyperfrontend/forge` that read the GitHub job the pipeline runs in: the run and attempt a success names, and which tree it tested. */
+const CI_HOST_SOURCES: readonly string[] = [
+  'libs/forge/src/github/ci-host.ts',
+  'libs/forge/src/github/ci-calls.ts',
+  'libs/forge/src/rest/ci-run.ts',
+  'libs/forge/src/rest/ci-options.ts',
+  'libs/forge/src/rest/workload-token.ts',
+]
+
 /** The directories of the code right behind those entries, each ending in a slash; their specs are left out. */
 const TASK_SOURCES: readonly string[] = [PIPELINE_SOURCES, 'tools/pipeline/src/host/', 'libs/workspace/src/bin/']
 
@@ -63,7 +72,7 @@ export interface InheritOptions {
 
 /**
  * Whether nothing is inherited across a change to a file: one that decides what a task id runs
- * or what a recorded success means (the pipeline's own code, the command line every task is
+ * or what a recorded success means (the pipeline's own code, the forge files that read its job, the command line every task is
  * started through, the floor probe), or how an environment is checked out, installed and started
  * (the pull request workflow, its actions, the npm, Node.js and git attribute files). No task
  * reads these as an input, so the selection cannot say what a change to one reaches.
@@ -72,7 +81,7 @@ export interface InheritOptions {
  * @returns True for such a file; specs and the pipeline's test utilities are left out
  */
 export function blocksInheritance(path: string): boolean {
-  if (TASK_ENTRIES.includes(path)) return true
+  if ([...TASK_ENTRIES, ...CI_HOST_SOURCES].includes(path)) return true
   if (ENVIRONMENT_FILES.some((entry) => (entry.endsWith('/') ? path.startsWith(entry) : path === entry))) return true
   return (
     TASK_SOURCES.some((directory) => path.startsWith(directory)) && !path.endsWith('.spec.ts') && !path.startsWith(PIPELINE_TEST_UTILITIES)

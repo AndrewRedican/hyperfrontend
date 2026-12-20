@@ -159,6 +159,11 @@ describe('blocksInheritance', () => {
         'tools/pipeline/src/pipeline/deep/module.ts',
         'libs/workspace/bin/hf.mjs',
         'libs/workspace/src/bin/hf.ts',
+        'libs/forge/src/github/ci-host.ts',
+        'libs/forge/src/github/ci-calls.ts',
+        'libs/forge/src/rest/ci-run.ts',
+        'libs/forge/src/rest/ci-options.ts',
+        'libs/forge/src/rest/workload-token.ts',
       ].filter((path) => !blocksInheritance(path))
     ).toEqual([])
   })
