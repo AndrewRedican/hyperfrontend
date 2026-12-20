@@ -11,7 +11,7 @@ import { failureLine } from './task'
  * A report of the package with one entry.
  *
  * @param version - The version measured
- * @param min - The root bundle's minified bytes, the headline
+ * @param min - The root bundle's minified bytes, the headline as the only entry
  * @param format - The analyser's format
  * @returns A report of `@acme/a` with a root entry and a CommonJS one
  */
@@ -20,13 +20,13 @@ function reportOf(version: string, min: number, format = ANALYSER_FORMAT): SizeR
     schema: 1,
     subject: { name: '@acme/a', version, integrity: 'sha512-x', packed: 2000, unpacked: 9000, files: 4 },
     measuredWith: { format, rollup: '4', terser: '5', node: 'v24.0.0', gzipLevel: 9, brotliQuality: 11 },
-    headline: { kind: 'min', entry: '.', bytes: min },
+    headline: { kind: 'min', entry: '.', bytes: min, smallest: null },
     files: [],
     entries: [
       {
         subpath: '.',
         conditions: { import: './index.mjs' },
-        bundle: { min, minGzip: 500, minBrotli: 400, files: ['index.mjs'] },
+        bundle: { min, minGzip: 500, minBrotli: 400, files: ['index.mjs'], rendered: [min * 2], external: [] },
         exports: [],
       },
       { subpath: './cjs', conditions: { require: './index.cjs' }, bundle: null, exports: null },
@@ -210,7 +210,7 @@ describe('sizeComparison', () => {
       '',
       '| | this change | 1.0.0, verified | difference |',
       '| --- | ---: | ---: | ---: |',
-      '| minified size | 1.50 kB | 2.00 kB | -500 B |',
+      '| largest entry minified | 1.50 kB | 2.00 kB | -500 B |',
       '| packed | 2.00 kB | 2.00 kB | +0 B |',
       '| `.` minified | 1.50 kB | 2.00 kB | -500 B |',
       '| `.` min+gzip | 500 B | 500 B | +0 B |',
@@ -226,7 +226,7 @@ describe('sizeComparison', () => {
   })
 
   it('shows the change alone where statistics holds no verified report, and a packed headline as such', () => {
-    const packed: SizeReport = { ...reportOf('1.1.0', 1500), headline: { kind: 'packed', entry: null, bytes: 2000 } }
+    const packed: SizeReport = { ...reportOf('1.1.0', 1500), headline: { kind: 'packed', entry: null, bytes: 2000, smallest: null } }
     expect(sizeComparison(packed, null).slice(2, 5)).toEqual([
       '| | this change | no verified report | difference |',
       '| --- | ---: | ---: | ---: |',

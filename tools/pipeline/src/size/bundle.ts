@@ -1,7 +1,8 @@
 /**
  * An entry of a package as a bundler takes it: rollup over the tarball's own files with the
  * manifest's `sideEffects` honoured and every bare specifier external, then terser. The same,
- * for each export of the entry alone.
+ * for each export of the entry alone. Each bundle records the files it retained, the bytes
+ * rollup rendered of each and the specifiers it leaves external.
  *
  * @module size/bundle
  */
@@ -13,6 +14,7 @@ import { rollup } from 'rollup'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { entries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { loadedOf, minified } from './measure'
 import { resolveRelative } from './reach'
 
@@ -26,7 +28,7 @@ export interface BundledEntry {
 
 /** One rollup run, measured. */
 interface Bundled {
-  /** The minified bundle's loaded sizes and the files it retained. */
+  /** The minified bundle's loaded sizes, the files it retained, the bytes rendered of each and the specifiers it leaves external. */
   readonly sized: SizedBundle
   /** The names the bundle exports. */
   readonly exported: readonly string[]
@@ -120,7 +122,7 @@ function packagePlugin(read: (path: string) => string | null, alone: string | nu
  * @param sideEffects - The manifest's `sideEffects`, as rollup asks it.
  * @param cache - What an earlier bundle of the same package parsed, or undefined.
  * @param alone - The text of the module that re-exports one name, or null.
- * @returns The bundle's loaded sizes and retained files, its exports and what rollup parsed.
+ * @returns The bundle's loaded sizes, retained files, rendered bytes and external specifiers, its exports and what rollup parsed.
  */
 async function bundleOnce(
   input: string,
@@ -139,17 +141,29 @@ async function bundleOnce(
   const { output } = await build.generate({ format: 'es', inlineDynamicImports: true })
   await build.close()
   const chunk = output[0] as OutputChunk
-  const files = entries(chunk.modules)
+  const retained = entries(chunk.modules)
     .filter(([id, module]) => id.startsWith(ROOT) && module.renderedLength > 0)
-    .map(([id]) => id.slice(ROOT.length))
-    .sort()
-  return { sized: { ...loadedOf(await minified(chunk.code, 'esm')), files }, exported: chunk.exports, cache: build.cache }
+    // why: rollup counts `renderedLength` in UTF-16 code units and a report holds bytes; a module that rendered anything has its code
+    .map(([id, module]) => [id.slice(ROOT.length), Buffer.byteLength(module.code as string)] as const)
+    .sort(([left], [right]) => (left < right ? -1 : 1))
+  return {
+    sized: {
+      ...loadedOf(await minified(chunk.code, 'esm')),
+      files: retained.map(([path]) => path),
+      rendered: retained.map(([, bytes]) => bytes),
+      // why: with dynamic imports inlined the chunk is the only one, so each import it keeps, static or dynamic, is of an external id
+      external: [...createSet([...chunk.imports, ...chunk.dynamicImports])].sort(),
+    },
+    exported: chunk.exports,
+    cache: build.cache,
+  }
 }
 
 /**
  * Bundles one entry as a bundler takes it, every export kept, and then each export alone with rollup's cache of the first: the loaded
- * sizes of each and the package's files each retains. Bare specifiers, which name peer dependencies, Node.js built-ins and the package's
- * own dependencies, stay external.
+ * sizes of each, the package's files each retains, sorted by path, and the bytes rollup rendered of each file after tree-shaking and
+ * before minification. Bare specifiers, which name peer dependencies, Node.js built-ins and the package's own dependencies, stay
+ * external, and each bundle names the ones its retained code uses a binding of or imports dynamically, sorted and each once.
  *
  * @param target - The entry's ESM file, a path inside the package.
  * @param read - The text of a file of the package, or null for a path it does not hold.
@@ -161,6 +175,16 @@ async function bundleOnce(
  * declare const read: (path: string) => string | null
  *
  * (await bundleEntry('index.mjs', read, false)).bundle.files // => ['_shared/a.mjs', 'index.mjs']
+ * ```
+ *
+ * @example What rollup rendered of each file, and what the bundle leaves external
+ * ```typescript
+ * declare const read: (path: string) => string | null
+ *
+ * const { bundle, exports } = await bundleEntry('index.mjs', read, false)
+ * bundle.rendered // => [1840, 312], of '_shared/a.mjs' and 'index.mjs'
+ * bundle.external // => ['node:fs', 'node:path']
+ * exports.map((alone) => [alone.name, alone.external]) // => [['join', ['node:path']], ['version', []]]
  * ```
  */
 export async function bundleEntry(target: string, read: (path: string) => string | null, sideEffects: unknown): Promise<BundledEntry> {

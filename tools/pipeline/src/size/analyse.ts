@@ -1,12 +1,12 @@
 /**
  * The size analysis of one published version: every file's shipped sizes and role, the loaded
  * sizes of what a consumer loads, each entry as a bundler takes it, each export alone, and the
- * headline a badge shows.
+ * headline a badge shows: the entries minified, from the smallest that holds code to the largest.
  *
  * @module size/analyse
  */
 
-import type { SizedEntry, SizedFile, SizeReport } from '@hyperfrontend/badges/size-report'
+import type { SizedBundle, SizedEntry, SizedFile, SizeHeadlineFigure, SizeReport } from '@hyperfrontend/badges/size-report'
 import type { PackedFile } from './tarball'
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
@@ -44,6 +44,12 @@ interface Manifest {
   readonly sideEffects?: unknown
 }
 
+/** An entry with an `import` condition, which the analysis bundled. */
+interface BundledEntry extends SizedEntry {
+  /** The entry bundled, every export kept. */
+  readonly bundle: SizedBundle
+}
+
 // note: the version of terser the analysis minifies with, read from its own manifest as the working directory resolves it
 const TERSER_VERSION = (createRequire(`${process.cwd()}${sep}`)('terser/package.json') as TerserManifest).version
 
@@ -64,6 +70,29 @@ async function eachOnCores<Item, Answer>(items: readonly Item[], run: (item: Ite
 }
 
 /**
+ * The figure a size badge shows. A consumer pays for the entries it imports, so a package of several entries is headed by its largest
+ * entry minified and its smallest other entry that holds code, an entry of types alone being free; the root alone would head a package
+ * whose root is a facade, or holds types only, with a figure no import of it costs.
+ *
+ * @param entries - Every entry, in the manifest's order; the first of equal entries is taken.
+ * @param packed - The bytes of the tarball, which head a package of no ESM entry.
+ * @returns The largest entry and the smallest other, or the packed size.
+ */
+function headlineOf(entries: readonly SizedEntry[], packed: number): SizeHeadlineFigure {
+  const bundled = entries.filter((entry): entry is BundledEntry => entry.bundle !== null)
+  if (bundled.length === 0) return { kind: 'packed', entry: null, bytes: packed, smallest: null }
+  const largest = bundled.reduce((top, entry) => (entry.bundle.min > top.bundle.min ? entry : top))
+  const others = bundled.filter((entry) => entry !== largest && entry.bundle.min > 0)
+  const smallest = others.length === 0 ? null : others.reduce((low, entry) => (entry.bundle.min < low.bundle.min ? entry : low))
+  return {
+    kind: 'min',
+    entry: largest.subpath,
+    bytes: largest.bundle.min,
+    smallest: smallest === null ? null : { entry: smallest.subpath, bytes: smallest.bundle.min },
+  }
+}
+
+/**
  * Analyses a tarball npm serves for a published version, deterministically: the same tarball and toolchain give the same report. Files
  * are sorted by path, entries keep the manifest's order and exports are sorted by name.
  *
@@ -75,7 +104,7 @@ async function eachOnCores<Item, Answer>(items: readonly Item[], run: (item: Ite
  * ```typescript
  * declare const tarball: Buffer
  *
- * (await analyseTarball(tarball)).headline // => { kind: 'min', entry: '.', bytes: 52418 }
+ * (await analyseTarball(tarball)).headline // => { kind: 'min', entry: './service', bytes: 326997, smallest: { entry: '.', bytes: 715 } }
  * ```
  */
 export async function analyseTarball(tarball: Buffer): Promise<SizeReport> {
@@ -123,7 +152,6 @@ export async function analyseTarball(tarball: Buffer): Promise<SizeReport> {
       exports: bundled?.exports ?? null,
     })
   }
-  const root = entries.find((entry) => entry.subpath === '.')?.bundle ?? null
   return {
     schema: 1,
     subject: {
@@ -142,7 +170,7 @@ export async function analyseTarball(tarball: Buffer): Promise<SizeReport> {
       gzipLevel: 9,
       brotliQuality: 11,
     },
-    headline: root === null ? { kind: 'packed', entry: null, bytes: packed.packed } : { kind: 'min', entry: '.', bytes: root.min },
+    headline: headlineOf(entries, packed.packed),
     files,
     entries,
     unfollowed: reached.unfollowed,

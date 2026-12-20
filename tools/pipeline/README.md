@@ -189,7 +189,7 @@ It is plain JavaScript with no dependencies, so the CI job runs it without insta
 
 ## Size analysis
 
-`src/size/` measures a package the way a consumer meets it and writes a size report in the format `@hyperfrontend/badges/size-report` defines: every file of the tarball with its raw, gzip and brotli sizes, its role and format; every file a consumer loads minified alone with terser; each `exports` entry bundled by rollup with every export kept, and each export alone, with the files each retains; the headline the size badge shows, the root entry's bundle minified or, without one, the packed size.
+`src/size/` measures a package the way a consumer meets it and writes a size report in the format `@hyperfrontend/badges/size-report` defines: every file of the tarball with its raw, gzip and brotli sizes, its role and format; every file a consumer loads minified alone with terser; each `exports` entry bundled by rollup with every export kept, and each export alone, with the files each retains, the bytes rollup rendered of each file after tree-shaking and before minification, and the specifiers each leaves external (Node.js built-ins, peer dependencies and the package's own dependencies); the headline the size badge shows, the largest entry's bundle minified with the smallest other entry whose bundle holds code or, without an ESM entry, the packed size. A consumer pays for the entries it imports, so the root alone would head a package whose root is a facade or holds types only with a figure no import of it costs.
 
 ```bash
 node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/size.ts lib-nexus

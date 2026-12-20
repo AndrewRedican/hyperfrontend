@@ -1,7 +1,10 @@
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { bundleEntry, moduleSideEffects } from './bundle'
 
-/** A package's files by path: an entry with a heavy and a light export, a module with a side effect, and an external import. */
+/**
+ * A package's files by path: an entry with a heavy and a light export, a module with a side effect, an entry whose import runs before it
+ * and holds a character of two bytes, and an entry of external imports, static, dynamic, both and unused.
+ */
 const FILES: Readonly<Record<string, string>> = {
   'index.mjs':
     "import './effect.mjs'\nexport { heavy } from './heavy.mjs'\nexport const light = () => 1\nexport { default } from './default.mjs'\nexport * as ns from './ns.mjs'\n",
@@ -14,6 +17,20 @@ const FILES: Readonly<Record<string, string>> = {
   'dynamic.mjs': "export const later = () => import('./ns.mjs')\n",
   'broken.mjs': "export { gone } from './missing.mjs'\n",
   'warns.mjs': 'export const self = this\n',
+  'first.mjs': "import { second } from './second.mjs'\nexport const first = `${second}é`\n",
+  'second.mjs': "export const second = 'runs before the entry that imports it'\n",
+  'outside.mjs': [
+    "import { z } from 'zeta'",
+    "import { join } from 'node:path'",
+    "import { a } from 'alpha'",
+    "import { unused } from 'unused'",
+    "import 'effect-alone'",
+    'export const paths = () => join(a, z)',
+    "export const later = () => import('node:fs')",
+    "export const again = () => import('node:path')",
+    'export const plain = 1',
+    '',
+  ].join('\n'),
 }
 
 /**
@@ -75,6 +92,44 @@ describe('bundleEntry', () => {
 
   it('inlines a dynamic import into the one bundle', async () => {
     expect((await bundleEntry('dynamic.mjs', read, false)).bundle.files).toEqual(['dynamic.mjs', 'ns.mjs'])
+  })
+
+  it('records the bytes rollup rendered of each retained file, in the order of the files', async () => {
+    const { files, rendered } = (await bundleEntry('first.mjs', read, false)).bundle
+    expect({ files, rendered }).toEqual({
+      files: ['first.mjs', 'second.mjs'],
+      rendered: ['const first = `${second}é`;', "const second = 'runs before the entry that imports it';"].map((text) =>
+        Buffer.byteLength(text)
+      ),
+    })
+  })
+
+  it('records of a file only the bytes an export alone keeps of it', async () => {
+    const { exports } = await bundleEntry('outside.mjs', read, false)
+    expect(exports.map(({ name, files, rendered }) => [name, files, rendered])).toEqual([
+      ['again', ['outside.mjs'], [Buffer.byteLength("const again = () => import('node:path');")]],
+      ['later', ['outside.mjs'], [Buffer.byteLength("const later = () => import('node:fs');")]],
+      ['paths', ['outside.mjs'], [Buffer.byteLength('const paths = () => join(a, z);')]],
+      ['plain', ['outside.mjs'], [Buffer.byteLength('const plain = 1;')]],
+    ])
+  })
+
+  it('records the specifiers a bundle leaves external, static and dynamic, sorted and each once', async () => {
+    expect((await bundleEntry('outside.mjs', read, false)).bundle.external).toEqual(['alpha', 'node:fs', 'node:path', 'zeta'])
+  })
+
+  it('records only the specifiers whose imports retained code uses, where every module may have side effects too', async () => {
+    expect((await bundleEntry('outside.mjs', read, undefined)).bundle.external).toEqual(['alpha', 'node:fs', 'node:path', 'zeta'])
+  })
+
+  it('leaves out of an export alone the external specifiers its code does not use', async () => {
+    const { exports } = await bundleEntry('outside.mjs', read, false)
+    expect(exports.map(({ name, external }) => [name, external])).toEqual([
+      ['again', ['node:path']],
+      ['later', ['node:fs']],
+      ['paths', ['alpha', 'node:path', 'zeta']],
+      ['plain', []],
+    ])
   })
 
   it('bundles a module rollup warns about', async () => {

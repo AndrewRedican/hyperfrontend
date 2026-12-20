@@ -1,5 +1,6 @@
 import type { Fetched, SizeTaskDeps, SizeTaskOptions } from './task'
 import { createHash } from 'node:crypto'
+import { ANALYSER_FORMAT } from '@hyperfrontend/badges/size-report'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { describe, expect, it } from '@hyperfrontend/testing'
@@ -93,17 +94,17 @@ describe('runSizeTask', () => {
   })
 
   it.each([
-    ['a verified report of the current format', { version: '1.2.3', format: 1, state: 'verified' }],
-    ['a failure of the current format', { version: '1.2.3', format: 1, state: 'failed' }],
+    ['a verified report of the current format', { version: '1.2.3', format: ANALYSER_FORMAT, state: 'verified' }],
+    ['a failure of the current format', { version: '1.2.3', format: ANALYSER_FORMAT, state: 'failed' }],
   ])('answers size-held where statistics holds %s', async (_, entry) => {
     const { deps } = standIn({ ...MEASURABLE, 'https://stats.test/v1/sizes/@acme/sample': json(200, { schema: 1, versions: [entry] }) })
     expect(await runSizeTask(OPTIONS, deps)).toBe('size-held')
   })
 
   it.each([
-    ['an unverified report', { version: '1.2.3', format: 1, state: 'unverified' }],
-    ['a refused report', { version: '1.2.3', format: 1, state: 'refused' }],
-    ['a report of another version', { version: '1.2.2', format: 1, state: 'verified' }],
+    ['an unverified report', { version: '1.2.3', format: ANALYSER_FORMAT, state: 'unverified' }],
+    ['a refused report', { version: '1.2.3', format: ANALYSER_FORMAT, state: 'refused' }],
+    ['a report of another version', { version: '1.2.2', format: ANALYSER_FORMAT, state: 'verified' }],
     ['a report with no format', { version: '1.2.3', state: 'verified' }],
   ])('measures where statistics holds only %s', async (_, entry) => {
     const { deps } = standIn({ ...MEASURABLE, 'https://stats.test/v1/sizes/@acme/sample': json(200, { schema: 1, versions: [entry] }) })

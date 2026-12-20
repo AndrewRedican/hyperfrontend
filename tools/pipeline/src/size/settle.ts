@@ -238,7 +238,7 @@ function row(label: string, now: number | null, before: number | null): string {
  * @returns The Markdown lines
  */
 export function sizeComparison(report: SizeReport, before: SizeReport | null): string[] {
-  const label = report.headline.kind === 'min' ? 'minified size' : 'packed size'
+  const label = report.headline.kind === 'min' ? 'largest entry minified' : 'packed size'
   const bundleOf = (from: SizeReport | null, subpath: string): SizeReport['entries'][number]['bundle'] =>
     from?.entries.find((entry) => entry.subpath === subpath)?.bundle ?? null
   const formatNote =
