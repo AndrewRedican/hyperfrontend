@@ -5,6 +5,7 @@ import type { DownloadsSnapshot, PackageDownloads } from '@/lib/downloads'
 import type { Trend } from '@/lib/npm-downloads/aggregate'
 import { MediaLightbox } from '@/components/media/media-lightbox'
 import { PackageIcon } from '@/components/package/package-icon'
+import { SelectMenu } from '@/components/select-menu'
 import { formatArticleDate } from '@/lib/article-format'
 import { buildDownloadsHref, formatCompactCount, formatExactCount, readDownloadsFocus } from '@/lib/downloads-route'
 import { GRANULARITY_LABELS } from '@/lib/downloads-view'
@@ -115,22 +116,20 @@ export function DownloadsDashboard({ snapshot }: DownloadsDashboardProps) {
   return (
     <div className="downloads">
       <div className="downloads__controls">
-        <label htmlFor="downloads-focus" className="text-sm font-medium text-slate-600 dark:text-slate-400">
+        <span id="downloads-focus-label" className="text-sm font-medium text-slate-600 dark:text-slate-400">
           Focus
-        </label>
-        <select
+        </span>
+        <SelectMenu
           id="downloads-focus"
+          labelledBy="downloads-focus-label"
+          className="downloads__focus-select"
           value={focused ?? ''}
-          onChange={(event) => setFocus(event.target.value === '' ? null : event.target.value)}
-          className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-transparent focus:outline-hidden focus:ring-2 focus:ring-primary-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-        >
-          <option value="">Whole ecosystem</option>
-          {snapshot.packages.map((entry) => (
-            <option key={entry.package} value={entry.package}>
-              {entry.package}
-            </option>
-          ))}
-        </select>
+          onChange={(value) => setFocus(value === '' ? null : value)}
+          options={[
+            { value: '', label: 'Whole ecosystem' },
+            ...snapshot.packages.map((entry) => ({ value: entry.package, label: entry.package })),
+          ]}
+        />
         {focused !== null ? (
           <button
             type="button"

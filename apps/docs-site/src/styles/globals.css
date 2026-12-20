@@ -955,6 +955,10 @@
     margin-top: 2rem;
   }
 
+  .downloads__focus-select {
+    width: 19rem;
+  }
+
   .downloads__heading {
     display: flex;
     align-items: center;
