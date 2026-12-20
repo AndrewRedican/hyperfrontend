@@ -113,8 +113,14 @@ jobs:
 
       - name: Attach binary to GitHub Release
         if: steps.support.outputs.supported == 'true' && inputs.release-tag != ''
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
-        with:
-          tag_name: ${{ inputs.release-tag }}
-          files: dist/${{ inputs.library-path }}/bin/${{ inputs.bin-name }}.${{ matrix.platform }}*
-          fail_on_unmatched_files: true
+        # why: bash expands the pattern on every runner; the Windows runner's default shell hands it to a native command as it is written
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # why: the inputs reach the script as variables, never as text spliced into it
+          RELEASE_TAG: ${{ inputs.release-tag }}
+          LIBRARY_PATH: ${{ inputs.library-path }}
+          BIN_NAME: ${{ inputs.bin-name }}
+          PLATFORM: ${{ matrix.platform }}
+        # why: each file replaces one of the same name on the tag's release; a pattern that matched nothing names no file and is refused
+        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts attach --tag "$RELEASE_TAG" "dist/$LIBRARY_PATH/bin/$BIN_NAME.$PLATFORM"*
