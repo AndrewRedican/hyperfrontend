@@ -290,6 +290,7 @@ export const LIBRARIES: LibraryInfo[] = [
     entryPoints: [
       'libs/forge/src/index.ts',
       'libs/forge/src/address/index.ts',
+      'libs/forge/src/any-host/index.ts',
       'libs/forge/src/forge/index.ts',
       'libs/forge/src/forgejo/index.ts',
       'libs/forge/src/github/index.ts',
