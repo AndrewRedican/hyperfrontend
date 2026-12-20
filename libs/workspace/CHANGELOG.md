@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.12.0](https://github.com/AndrewRedican/hyperfrontend/compare/1a04a4f96068dbc7f94944e657a64f19237e066b...243631bd68081b0ed0f087e01dc86fb464dfde55) - 2026-12-20
+## [0.12.0](https://github.com/AndrewRedican/hyperfrontend/compare/1a04a4f96068dbc7f94944e657a64f19237e066b...ad83a4d1c63ddaa8b93de436e341c3e45b7e9e0a) - 2026-12-20
 
 ### Breaking Changes
 
@@ -14,6 +14,8 @@ All notable changes to this project will be documented in this file.
 
 ### Dependency Updates
 
+- **lib-forge:** read the CI job on GitHub, GitLab and Forgejo
+- **lib-forge:** verify a webhook from GitHub, GitLab, Forgejo or Forge
 - **lib-forge:** add queued runs and near-limit entries to run contract
 - **BREAKING** **lib-forge:** make the note marker neutral and settable
 
