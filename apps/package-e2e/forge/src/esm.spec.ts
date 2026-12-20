@@ -323,4 +323,42 @@ describe('@hyperfrontend/forge ESM', () => {
     })
     expect(verified).toBe(true)
   })
+
+  it('reads a Forgejo Actions job from the any-host entry', () => {
+    const id = consumer.run(async () => {
+      const { ciHostOf } = await import('@hyperfrontend/forge/any-host')
+      const variables = {
+        FORGEJO_ACTIONS: 'true',
+        GITHUB_ACTIONS: 'true',
+        FORGEJO_RUN_ID: '9001',
+        FORGEJO_EVENT_NAME: 'push',
+        FORGEJO_SHA: '4f2a9c1',
+        FORGEJO_REF: 'refs/heads/main',
+      }
+      const texts = new Map<string, string>()
+      const files = {
+        readText: (path: string): string => texts.get(path) ?? '',
+        append: (path: string, text: string): void => void texts.set(path, (texts.get(path) ?? '') + text),
+      }
+      return ciHostOf(variables, { files }).value?.run.id ?? null
+    })
+    expect(id).toBe('9001')
+  })
+
+  it('turns a Forgejo Actions job away from the github entry', () => {
+    const reason = consumer.run(async () => {
+      const { githubActionsHost } = await import('@hyperfrontend/forge/github')
+      const variables = {
+        FORGEJO_ACTIONS: 'true',
+        GITHUB_ACTIONS: 'true',
+        FORGEJO_RUN_ID: '9001',
+        FORGEJO_EVENT_NAME: 'push',
+        FORGEJO_SHA: '4f2a9c1',
+        FORGEJO_REF: 'refs/heads/main',
+      }
+      const files = { readText: (): string => '', append: (): void => undefined }
+      return githubActionsHost(variables, { files }).reason
+    })
+    expect(reason).toBe('a Forgejo Actions job, which forgejoActionsHost reads')
+  })
 })
