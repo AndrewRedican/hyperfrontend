@@ -7,7 +7,8 @@ const BINARY_BUDGET = 'tools/pipeline/scripts/check-binary-budget.mjs'
  * The Git hooks of this repository: per hook, named steps that run in order, the first failure
  * ending the hook. `npm install` installs them through the root `prepare` script, and
  * `npx hf hooks run pre-push` rehearses a push without pushing. `npx hf push` runs the `push`
- * steps and then pushes. A clone leaves steps out in an untracked hooks.local.config.ts:
+ * steps, pushes, and opens the branch's pull request; `npx hf watch` follows its run on the
+ * run-state service named below. A clone leaves steps out in an untracked hooks.local.config.ts:
  * `export default defineLocalHooks({ skip: ['pipeline'] })`.
  */
 export default defineHooks({
@@ -68,4 +69,7 @@ export default defineHooks({
       failText: 'The version batch failed, so nothing was pushed. Read the output above; the working tree is as it was before the batch.',
     },
   ],
+  changeRequests: {
+    runState: { origin: 'https://runs.hyperfrontend.dev', tenant: 'hyperfrontend', host: 'github' },
+  },
 })
