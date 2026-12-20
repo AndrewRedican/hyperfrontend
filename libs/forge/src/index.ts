@@ -12,7 +12,7 @@ export type {
   ChangeRequests,
   NewChangeRequest,
 } from './change-requests'
-export type { ChangeRun, CiHost, CiLog, CiRun, HostJob, StartRunRequest } from './ci-host'
+export type { ChangeRun, CiFiles, CiHost, CiHostOptions, CiLog, CiRun, HostJob, StartRunRequest } from './ci-host'
 export type { ForgeError, ForgeErrorOptions } from './error'
 export type { HostEnvironment, HostFetch, HostRequestInit, HostResponse, HostResponseHeaders } from './host-environment'
 export type { NewRelease, Release, ReleaseAsset, Releases } from './releases'

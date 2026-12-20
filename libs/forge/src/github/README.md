@@ -1,6 +1,6 @@
 # github
 
-The pull requests of a repository on GitHub or on a GitHub Enterprise Server. It implements [`ChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ChangeRequests) over GitHub's REST API, on the global `fetch`: which pull request a branch or a commit belongs to, opening one, and keeping a note on it. It imports no Node.js built-in and calls no command-line tool.
+The pull requests of a repository on GitHub or on a GitHub Enterprise Server, and the CI job a process runs in. It implements [`ChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ChangeRequests) over GitHub's REST API, on the global `fetch`: which pull request a branch or a commit belongs to, opening one, and keeping a note on it. It imports no Node.js built-in and calls no command-line tool.
 
 ## Usage
 
@@ -52,6 +52,40 @@ const githubEvents = route('POST', '/hooks/github', async (request) => {
 - **The limit on the body is yours**, set where it is read.
 - **Refuse a delivery you have seen**: a genuine delivery sent again passes every check. GitHub sends a redelivery with the same `X-GitHub-Delivery`, but that header is outside the signature, so whoever holds a copy can resend it under a new one. A digest of the body is the key nobody can change.
 - **Rotate your own secret** by trying each secret you hold in turn.
+
+## The CI job
+
+[`githubActionsHost`](https://www.hyperfrontend.dev/docs/libraries/forge/github/#api-githubActionsHost) reads the [`CiHost`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiHost) of a GitHub Actions job from its variables. It imports no file system: you hand it [`CiFiles`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiFiles), and `node:fs` gives both in one line.
+
+```typescript
+import { appendFileSync, readFileSync } from 'node:fs'
+import { githubActionsHost } from '@hyperfrontend/forge/github'
+
+const files = { readText: (path: string) => readFileSync(path, 'utf8'), append: (path: string, text: string) => appendFileSync(path, text) }
+const { value: ci, reason } = githubActionsHost(process.env, { files, checkRunVariable: 'JOB_CHECK_RUN_ID' })
+
+if (ci === null) {
+  console.log(reason) // => not a GitHub Actions job, on a laptop
+} else if (ci.run.change !== null) {
+  ci.summary?.(`Checked ${ci.run.change.headBranch} at ${ci.run.change.head}\n`)
+}
+```
+
+| Part of the job         | What GitHub hands                                                                                                                                                                   |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The run                 | Its id, attempt, number and page, the commit, the ref and the event that started it                                                                                                 |
+| A pull request          | The event's payload, read once: the number, the branches, the labels, the title and whether it is a fork's. GitHub tests the merge                                                  |
+| The job's page          | The check run id the workflow hands a step, in the variable [`checkRunVariable`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiHostOptions-prop-checkRunVariable) names |
+| Folding and annotations | Workflow commands in the log                                                                                                                                                        |
+| Values for later jobs   | One append to the file GITHUB_OUTPUT names                                                                                                                                          |
+| Summary                 | The file GITHUB_STEP_SUMMARY names                                                                                                                                                  |
+| Jobs and starting a run | The REST API with GITHUB_TOKEN. A job named in [`legs`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiHostOptions-prop-legs) is that leg                                |
+| Workload token          | The identity provider, asked per audience where the job has the permission                                                                                                          |
+
+- **The workflow hands over the check run id.** No variable names the job's page: give a step `JOB_CHECK_RUN_ID: ${{ job.check_run_id }}` and name that variable.
+- **A fork's pull request gets no workload token.** GitHub gives its job no permission to ask.
+- **A value for a later job may not span lines**, nor a name hold anything but letters, digits, `_` and `-`: the batch is refused before anything is written, so a pull request's title handed on cannot add outputs of its own.
+- **A Forgejo or a Gitea job is turned away**, though it sets GitHub's variables too. Read it with [`forgejoActionsHost`](https://www.hyperfrontend.dev/docs/libraries/forge/forgejo/#api-forgejoActionsHost), or let [`ciHostOf`](https://www.hyperfrontend.dev/docs/libraries/forge/any-host/#api-ciHostOf) choose.
 
 ## The token and the API
 

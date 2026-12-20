@@ -1,6 +1,6 @@
 # gitlab
 
-The merge requests of a project on GitLab, self-managed or not. It implements [`ChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ChangeRequests) over GitLab's REST API, on the global `fetch`: which merge request a branch or a commit belongs to, opening one, and keeping a note on it. It imports no Node.js built-in and calls no command-line tool.
+The merge requests of a project on GitLab, self-managed or not, and the CI job a process runs in. It implements [`ChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ChangeRequests) over GitLab's REST API, on the global `fetch`: which merge request a branch or a commit belongs to, opening one, and keeping a note on it. It imports no Node.js built-in and calls no command-line tool.
 
 ## Usage
 
@@ -62,6 +62,40 @@ const gitlabEvents = route('POST', '/hooks/gitlab', async (request) => {
 - **Verify before parsing**, and parse only what was verified: those bytes, or a decoding of exactly those bytes. Above, the JSON parse reads the same memoised bytes.
 - **The limit on the body is yours**, set where it is read.
 - **Rotate your own secret** by trying each one you hold in turn, all of one kind.
+
+## The CI job
+
+[`gitlabCiHost`](https://www.hyperfrontend.dev/docs/libraries/forge/gitlab/#api-gitlabCiHost) reads the [`CiHost`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiHost) of a GitLab CI job from its variables. It imports no file system: you hand it [`CiFiles`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiFiles), and `node:fs` gives both in one line.
+
+```typescript
+import { appendFileSync, readFileSync } from 'node:fs'
+import { gitlabCiHost } from '@hyperfrontend/forge/gitlab'
+
+const files = { readText: (path: string) => readFileSync(path, 'utf8'), append: (path: string, text: string) => appendFileSync(path, text) }
+// in .gitlab-ci.yml: artifacts: { reports: { dotenv: handoff.env } }
+const { value: ci, reason } = gitlabCiHost(process.env, { files, handOffFile: 'handoff.env' })
+
+if (ci === null) {
+  console.log(reason) // => not a GitLab CI job, on a laptop
+} else {
+  console.log(ci.log.group('Coverage', ['lines 93.4%']).join('\n'))
+  ci.handOff({ COVERAGE: '93.4' })
+}
+```
+
+| Part of the job       | What GitLab hands                                                                                                                                                                             |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The run               | The pipeline's id, number and page, the job's page, the commit, the branch or the tag, and the pipeline's source                                                                              |
+| A merge request       | Its variables: the number, the branches, the labels, the title and whether it is a fork's. A merged results or merge train pipeline tests the merge, any other the source's commit            |
+| Folding               | A collapsed section of the log, stamped by the clock                                                                                                                                          |
+| Values for later jobs | One append to the dotenv report the job declares, named by [`handOffFile`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiHostOptions-prop-handOffFile)                            |
+| Workload token        | The ID token the job declares for an audience, in the variable [`idTokenVariables`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiHostOptions-prop-idTokenVariables) names for it |
+
+- **No summary, no annotation list, no jobs, no starting a run.** GitLab shows no summary and lists no annotations, and what a job token may call is set per project, so those members are `null`.
+- **An attempt from GitLab 19.3.** It is the job's own retries plus one; before 19.3 a retried job reads as attempt 1.
+- **Handing off needs the report's file**, and keeps to a dotenv report's rules: a name of letters, digits and `_`, no value that spans lines, and GitLab's limit of 5 KB on the file. An empty batch writes nothing.
+- **An ID token is fixed for the job.** Its audience is declared under id_tokens in the job's definition and it lasts the job's timeout, so asking again answers the same token.
+- **A list handed on cannot drive a matrix.** GitLab's `parallel:matrix` is fixed in the definition; a later job reads the list as a variable.
 
 ## The token and the API
 
