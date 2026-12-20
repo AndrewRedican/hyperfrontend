@@ -212,7 +212,7 @@ Commands:
   show projects [--with-target=<target>] [--json]      List the projects
   graph <command>                                      Print and explain the workspace graph
   hooks run <hook> [--only=<steps>] [--skip=<steps>]   Run the steps of a Git hook, as its stub does
-  push [arguments of git push]                         Run the steps that come before a push, push, then open a change request
+  push [arguments of git push]                         Run the steps that come before a push, push, then open a change request if asked
   watch [--branch=<branch>] [--commit=<sha>] [--once]  Follow the run of the last pushed commit until it ends
 `
 

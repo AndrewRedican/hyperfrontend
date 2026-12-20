@@ -5,9 +5,9 @@ import { readPushFlags } from './flags'
 describe('readPushFlags', () => {
   const dir = useTempDir({ tree: { 'PR.md': '## What\n\nA page.\n' } })
 
-  it('opens a change request with the commits for title and body unless told otherwise', () => {
+  it('leaves opening to the settings, and title and body to the commits, when no flag of its own is given', () => {
     expect(readPushFlags(['-u', 'origin', 'feature'])).toEqual({
-      open: true,
+      open: null,
       base: null,
       title: null,
       body: null,
@@ -17,7 +17,15 @@ describe('readPushFlags', () => {
 
   it('reads its own flags out of the arguments, wherever they stand, and reads the body file', () => {
     expect(
-      readPushFlags(['-u', '--base=release', 'origin', '--title=Add a page: the runs', 'feature', `--body-file=${dir.resolve('PR.md')}`])
+      readPushFlags([
+        '--change-request',
+        '-u',
+        '--base=release',
+        'origin',
+        '--title=Add a page: the runs',
+        'feature',
+        `--body-file=${dir.resolve('PR.md')}`,
+      ])
     ).toEqual({
       open: true,
       base: 'release',
@@ -29,6 +37,14 @@ describe('readPushFlags', () => {
 
   it('opens nothing under --no-change-request', () => {
     expect(readPushFlags(['--no-change-request', 'origin'])).toEqual(expect.objectContaining({ open: false, rest: ['origin'] }))
+  })
+
+  it('opens under --change-request', () => {
+    expect(readPushFlags(['--change-request', 'origin'])).toEqual(expect.objectContaining({ open: true, rest: ['origin'] }))
+  })
+
+  it.each([[['--change-request', '--no-change-request']], [['--no-change-request', '--change-request']]])('refuses %j together', (argv) => {
+    expect(() => readPushFlags(argv)).toThrow('--change-request and --no-change-request cannot both be given')
   })
 
   it('leaves a flag of git push that only starts like its own', () => {

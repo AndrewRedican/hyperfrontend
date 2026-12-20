@@ -116,7 +116,7 @@ npx hf push --set-upstream origin feature
 
 ## Change requests
 
-When the push steps and the push succeed, `hf push` finds the change request (a pull request or a merge request) of the branch it pushed, or opens one, and says so in one line:
+When asked, `hf push` finds the change request (a pull request or a merge request) of the branch it pushed once the push steps and the push succeed, or opens one, and says so in one line. It asks for one under `--change-request`, or on every push once [`changeRequests.open`](https://www.hyperfrontend.dev/docs/libraries/workspace/git-hooks/#api-ChangeRequestSettings-prop-open) is `true` in the settings below; a push asks for none otherwise:
 
 ```text
 hf push: change request https://github.com/acme/app/pull/42
@@ -126,14 +126,19 @@ It opens one only for a push of the current branch to its own name: `hf push`, `
 
 | Flag                  | What it does                                                                               |
 | --------------------- | ------------------------------------------------------------------------------------------ |
-| `--no-change-request` | Pushes and opens nothing                                                                   |
+| `--change-request`    | Opens one for this push, whatever the settings say                                         |
+| `--no-change-request` | Pushes and opens nothing, whatever the settings say                                        |
 | `--base=<branch>`     | The branch the change is proposed to; the remote's default branch otherwise                |
 | `--title=<text>`      | The title; the only commit's subject, or the oldest commit's, otherwise                    |
 | `--body-file=<path>`  | The body, read from the file or from standard input for `-`; made of the commits otherwise |
 
-The four flags take their value after `=` and are read before the push steps run, so a mistyped flag or an unreadable file stops the command before a step commits. A change request that is already open is found and left as it is; its body is not rewritten.
+The last three take their value after `=`. All five are read before the push steps run, so a mistyped flag, an unreadable file, or `--base`, `--title` or `--body-file` on a push that opens nothing stops the command before a step commits. A change request that is already open is found and left as it is; its body is not rewritten.
 
-The host is known by the remote's address. A host whose name says nothing, such as a self-hosted Forgejo, is declared in the settings below. The token comes from the adapter's own variables (GH_TOKEN or GITHUB_TOKEN, GITLAB_TOKEN, FORGEJO_TOKEN, each only for its own server), else from Git's credential helper for the host's web origin, asked without a prompt and given ten seconds. It is never printed or written. Without one, the line says where a token comes from and the command still exits 0; a host that refuses or does not answer ends it with 1, after the push. A clone of a fork, whose push remote is the fork, opens its change request inside the fork.
+The host is known by the remote's address. A host whose name says nothing, such as a self-hosted Forgejo, is declared in the settings below.
+
+The token comes from the adapter's own variables (GH_TOKEN or GITHUB_TOKEN, GITLAB_TOKEN, FORGEJO_TOKEN, each only for its own server), else from Git's credential helper for the host's web origin, asked without a prompt and given ten seconds, or the [`credentialTimeoutMs`](https://www.hyperfrontend.dev/docs/libraries/workspace/git-hooks/#api-ChangeRequestSettings-prop-credentialTimeoutMs) of the settings. A token kept anywhere else reaches `hf push` through a helper of the host's own, such as `git config credential.https://code.example.com.helper '!f() { echo username=token; echo "password=$MY_TOKEN"; }; f'`, so it goes to that host only. It is never printed or written.
+
+Without one, the line says where a token comes from and the command still exits 0; a host that refuses or does not answer ends it with 1, after the push. A clone of a fork, whose push remote is the fork, opens its change request inside the fork.
 
 `hf watch` follows the run of the branch's last pushed commit on a run-state service, one line per change, until it ends: the change request's own run first, else a main run of the commit. `--commit=<sha>` follows another commit the repository holds, named by its whole or short id in either case, and `--once` prints the state without waiting. Ctrl-C ends it with 130 at once, ending a credential helper or a read still in flight.
 
@@ -150,12 +155,13 @@ export default defineHooks({
   changeRequests: {
     open: true,
     hosts: { 'code.example.com': { kind: 'forgejo' } },
+    credentialTimeoutMs: 30_000,
     runState: { origin: 'https://runs.example.com', tenant: 'acme', host: 'github' },
   },
 })
 ```
 
-`open: false` turns opening off for every push, [`hosts`](https://www.hyperfrontend.dev/docs/libraries/workspace/git-hooks/#api-ChangeRequestSettings-prop-hosts) declares hosts by lower-case hostname, with an origin where theirs is not `https` on the default port, and [`runState`](https://www.hyperfrontend.dev/docs/libraries/workspace/git-hooks/#api-ChangeRequestSettings-prop-runState) names the service `hf watch` reads, its name for the repository and its name for the CI host.
+`open: true` turns opening on for every push, [`hosts`](https://www.hyperfrontend.dev/docs/libraries/workspace/git-hooks/#api-ChangeRequestSettings-prop-hosts) declares hosts by lower-case hostname, with an origin where theirs is not `https` on the default port, [`credentialTimeoutMs`](https://www.hyperfrontend.dev/docs/libraries/workspace/git-hooks/#api-ChangeRequestSettings-prop-credentialTimeoutMs) gives a slow credential helper from 1 to 120 seconds, and [`runState`](https://www.hyperfrontend.dev/docs/libraries/workspace/git-hooks/#api-ChangeRequestSettings-prop-runState) names the service `hf watch` reads, its name for the repository and its name for the CI host.
 
 ## Building on the parts
 

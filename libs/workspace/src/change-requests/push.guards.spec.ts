@@ -19,7 +19,7 @@ describe('the pushes hf push opens a change request for', () => {
 
   beforeEach(async () => {
     host = await startForgejo()
-    repository().configure({ changeRequests: { hosts: { 'code.test': { kind: 'forgejo', origin: host.origin } } } })
+    repository().configure({ changeRequests: { open: true, hosts: { 'code.test': { kind: 'forgejo', origin: host.origin } } } })
     repository().git(['tag', 'v1'])
     // why: a remote takes push options only where it says it does
     repository().git(['--git-dir', repository().bare, 'config', 'receive.advertisePushOptions', 'true'])

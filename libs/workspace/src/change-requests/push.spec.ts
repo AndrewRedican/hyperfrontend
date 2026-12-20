@@ -18,7 +18,7 @@ describe('hf push and the change request', () => {
   const repository = useRepository()
 
   /**
-   * Starts a stand-in host and declares the remote's host as it.
+   * Starts a stand-in host, declares the remote's host as it and turns opening on.
    *
    * @param settings - Settings beside the declared host
    * @param start - The stand-in's pull requests and answers
@@ -26,7 +26,9 @@ describe('hf push and the change request', () => {
    */
   async function hostAt(settings: Record<string, unknown> = {}, ...start: Parameters<typeof startForgejo>): Promise<Forgejo> {
     const host = await startForgejo(...start)
-    repository().configure({ changeRequests: { hosts: { 'code.test': { kind: 'forgejo', origin: host.origin } }, ...settings } })
+    repository().configure({
+      changeRequests: { open: true, hosts: { 'code.test': { kind: 'forgejo', origin: host.origin } }, ...settings },
+    })
     return host
   }
 
@@ -146,7 +148,7 @@ describe('hf push and the change request', () => {
 
   it('says why it opens nothing on a host nobody claims', async () => {
     repository().configure({})
-    expect(await push(['-u', 'origin', 'feature'])).toEqual({
+    expect(await push(['--change-request', '-u', 'origin', 'feature'])).toEqual({
       code: 0,
       written:
         'hf push: pushed; no change request: the remote is on a host nobody claims; declare it under changeRequests.hosts in hooks.config.ts\n',
@@ -155,14 +157,14 @@ describe('hf push and the change request', () => {
 
   it('says a Forge instance has no change requests', async () => {
     repository().configure({ changeRequests: { hosts: { 'code.test': { kind: 'forge' } } } })
-    expect((await push(['-u', 'origin', 'feature'])).written).toBe(
+    expect((await push(['--change-request', '-u', 'origin', 'feature'])).written).toBe(
       "hf push: pushed; no change request: Forge v0 has no change requests; they are on the mirror's host\n"
     )
   })
 
   it('says a host of a kind without an adapter has no change requests here', async () => {
     repository().configure({ changeRequests: { hosts: { 'code.test': { kind: 'bitbucket' } } } })
-    expect((await push(['-u', 'origin', 'feature'])).written).toBe(
+    expect((await push(['--change-request', '-u', 'origin', 'feature'])).written).toBe(
       'hf push: pushed; no change request: bitbucket has no change-request adapter\n'
     )
   })
@@ -217,6 +219,36 @@ describe('hf push and the change request', () => {
     })
   })
 
+  it('opens nothing and says nothing where the settings leave opening out', async () => {
+    const host = await startForgejo()
+    repository().configure({ changeRequests: { hosts: { 'code.test': { kind: 'forgejo', origin: host.origin } } } })
+    expect({ pushed: await push(['-u', 'origin', 'feature']), received: host.received }).toEqual({
+      pushed: { code: 0, written: '' },
+      received: [],
+    })
+  })
+
+  it('opens a change request under --change-request where the settings turn opening off', async () => {
+    const host = await hostAt({ open: false })
+    expect(await push(['--change-request', '-u', 'origin', 'feature'])).toEqual({
+      code: 0,
+      written: `hf push: change request ${host.origin}/acme/app/pulls/1\n`,
+    })
+  })
+
+  it('refuses a title on a push that opens nothing', async () => {
+    await hostAt({ open: false })
+    await expect(push(['--title=Add a page', '-u', 'origin', 'feature'])).rejects.toThrow(
+      '--title opens nothing by itself: add --change-request, or set changeRequests.open to true in hooks.config.ts'
+    )
+  })
+
+  it('refuses a title on a push that opens nothing before the branch is pushed', async () => {
+    await hostAt({ open: false })
+    await push(['--title=Add a page', '-u', 'origin', 'feature']).catch(() => null)
+    expect(repository().git(['--git-dir', repository().bare, 'branch', '--list', 'feature'])).toBe('')
+  })
+
   it('pushes the branch it opens the change request for', async () => {
     await hostAt()
     await push(['-u', 'origin', 'feature'])
@@ -250,7 +282,7 @@ describe('hf push and the change request', () => {
     const host = await startForgejo()
     repository().configure({
       push: [{ name: 'mark', run: ['node', '-e', "require('node:fs').writeFileSync('marked', '')"] }],
-      changeRequests: { hosts: { 'code.test': { kind: 'forgejo', origin: host.origin } } },
+      changeRequests: { open: true, hosts: { 'code.test': { kind: 'forgejo', origin: host.origin } } },
     })
     await push(['-u', 'origin', 'feature'])
     expect(existsSync(join(repository().root, 'marked'))).toBe(true)

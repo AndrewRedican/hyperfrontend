@@ -51,6 +51,7 @@ describe('checkHooks on the settings of the change requests', () => {
   /** Settings that use every field. */
   const SETTINGS = {
     open: false,
+    credentialTimeoutMs: 30_000,
     hosts: { 'code.example.com': { kind: 'forgejo', origin: 'http://code.example.com:3000' }, 'git.example.org': { kind: 'forge' } },
     runState: { origin: 'https://runs.example.com', tenant: 'acme', host: 'github' },
   }
@@ -71,8 +72,16 @@ describe('checkHooks on the settings of the change requests', () => {
 
   it.each([
     ['settings that are not an object', [], 'changeRequests is an object'],
-    ['a field they do not take', { draft: true }, 'changeRequests has no field draft; it takes open, hosts, runState'],
+    ['a field they do not take', { draft: true }, 'changeRequests has no field draft; it takes open, hosts, credentialTimeoutMs, runState'],
     ['an open that is not a flag', { open: 'yes' }, 'changeRequests.open is true or false'],
+    [
+      'a credential timeout that is not a number',
+      { credentialTimeoutMs: '30s' },
+      'changeRequests.credentialTimeoutMs is a whole number of milliseconds from 1000 to 120000',
+    ],
+    ['a credential timeout below a second', { credentialTimeoutMs: 999 }, 'changeRequests.credentialTimeoutMs is a whole number'],
+    ['a credential timeout above two minutes', { credentialTimeoutMs: 120_001 }, 'changeRequests.credentialTimeoutMs is a whole number'],
+    ['a credential timeout with a fraction', { credentialTimeoutMs: 1500.5 }, 'changeRequests.credentialTimeoutMs is a whole number'],
     ['hosts that are not an object', { hosts: ['code.example.com'] }, 'changeRequests.hosts is an object of hosts by hostname'],
     ['a hostname in capitals', { hosts: { 'Code.example.com': { kind: 'forgejo' } } }, 'every key is a lower-case hostname'],
     ['a hostname with a port', { hosts: { 'code.example.com:3000': { kind: 'forgejo' } } }, 'every key is a lower-case hostname'],

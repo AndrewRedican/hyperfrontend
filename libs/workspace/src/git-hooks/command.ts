@@ -3,7 +3,7 @@
  * and by hand it rehearses the hook without committing or pushing; `push` runs the steps the
  * configuration lists under `push` and then pushes, so a commit those steps make is part of what
  * the push carries. A push of the current branch then finds or opens its change request on the
- * host, unless `--no-change-request` or the settings say not to; any other push opens nothing.
+ * host, when `--change-request` or the settings ask for it; any other push opens nothing.
  *
  * @module git-hooks/command
  */
@@ -19,7 +19,7 @@ import { credentialOf } from '../change-requests/credential'
 import { readPushFlags } from '../change-requests/flags'
 import { gitReader } from '../change-requests/git'
 import { untilInterrupted } from '../change-requests/interrupt'
-import { openAfterPush } from '../change-requests/push'
+import { openAfterPush, opensChangeRequest } from '../change-requests/push'
 import { createTerminal } from '../progress/terminal'
 import { asksForHelp, readFlag } from '../runner/overrides'
 import { refusal } from '../runner/refusal'
@@ -35,7 +35,7 @@ export const HOOKS_USAGE = 'usage: hf hooks run <hook> [--only=<step[,step]>] [-
 
 /** What the command line expects. */
 export const PUSH_USAGE =
-  'usage: hf push [--no-change-request] [--base=<branch>] [--title=<text>] [--body-file=<path>] [arguments of git push ...]'
+  'usage: hf push [--change-request | --no-change-request] [--base=<branch>] [--title=<text>] [--body-file=<path>] [arguments of git push ...]'
 
 /** Where a command of the hooks runs and writes. */
 export interface HooksSession {
@@ -184,13 +184,13 @@ export function runHooksCommand(argv: readonly string[], session: HooksSession):
  * @param argv - The arguments after `push`: its own flags, and the rest passed to `git push`
  * @param session - The workspace root and the stream written to
  * @returns The exit code of the first step that failed, else of `git push`, else 1 for a change request that could not be opened
- * @throws {Error} A refusal for a flag written without its `=`, a body file that cannot be read, or a configuration it cannot load
+ * @throws {Error} A refusal for a flag written without its `=`, a flag of a change request on a push that opens none, a body file that cannot be read, or a configuration it cannot load
  *
  * @example Pushing a branch for the first time and opening its pull request
  * ```typescript
  * import { runPushCommand } from '@hyperfrontend/workspace/git-hooks'
  *
- * const code = await runPushCommand(['--set-upstream', 'origin', 'feature', '--body-file=PR.md'], {
+ * const code = await runPushCommand(['--set-upstream', 'origin', 'feature', '--change-request', '--body-file=PR.md'], {
  *   root: process.cwd(),
  *   sink: process.stderr,
  * })
@@ -205,17 +205,19 @@ export async function runPushCommand(argv: readonly string[], session: HooksSess
   const flags = readPushFlags(argv)
   const { root, sink } = session
   const loaded = await loadHooks(root)
+  opensChangeRequest(flags, loaded.config.changeRequests)
   const stepped = await runNamed({ hook: PUSH_STEPS, args: [], only: [], skip: [] }, session, loaded)
   if (stepped !== 0) return stepped
   const pushed = await started(root, 'git', ['push', ...flags.rest], {})
   if (pushed !== 0) return pushed
+  const settings = loaded.config.changeRequests
   return untilInterrupted((signal) =>
     openAfterPush({
       flags,
-      settings: loaded.config.changeRequests,
+      settings,
       git: gitReader(root),
       variables: process.env,
-      credential: (origin) => credentialOf(root, origin, { signal }),
+      credential: (origin) => credentialOf(root, origin, { signal, patienceMs: settings?.credentialTimeoutMs }),
       say: (line) => void sink.write(`${line}\n`),
     })
   )

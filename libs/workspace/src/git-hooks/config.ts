@@ -11,6 +11,7 @@ import type { DeclaredHosts } from '@hyperfrontend/forge/hosts'
 import { isKnownHost, KNOWN_HOSTS } from '@hyperfrontend/forge/hosts'
 import { isRunStateName } from '@hyperfrontend/forge/runs'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
+import { isInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { entries, freeze, keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { parseURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
@@ -63,10 +64,12 @@ export interface RunStateSettings {
 
 /** What `hf push` and `hf watch` know of the repository's host and its runs. */
 export interface ChangeRequestSettings {
-  /** Whether `hf push` opens a change request for the branch it pushed; true when left out. */
+  /** Whether `hf push` opens a change request for the branch it pushed; false when left out, and `--change-request` opens one for a single push. */
   readonly open?: boolean
   /** Hosts whose name does not say what software they run, by lower-case hostname. */
   readonly hosts?: DeclaredHosts
+  /** How long `hf push` waits for Git's credential helper, in milliseconds, from 1000 to 120000; 10000 when left out. */
+  readonly credentialTimeoutMs?: number
   /** Where `hf watch` reads runs from; it needs it. */
   readonly runState?: RunStateSettings
 }
@@ -90,7 +93,10 @@ const HOOK_NAMES: readonly string[] = [...GIT_HOOKS, PUSH_STEPS]
 const CHANGE_REQUESTS = 'changeRequests'
 
 /** What the settings of the change requests may hold. */
-const SETTINGS_FIELDS = ['open', 'hosts', 'runState']
+const SETTINGS_FIELDS = ['open', 'hosts', 'credentialTimeoutMs', 'runState']
+
+/** The shortest and the longest wait for Git's credential helper, in milliseconds. */
+const CREDENTIAL_TIMEOUT_MS = { min: 1000, max: 120_000 }
 
 /** What a declared host may hold. */
 const HOST_FIELDS = ['kind', 'origin']
@@ -227,6 +233,15 @@ function checkChangeRequests(settings: unknown): void {
   if (!isRecord(settings)) throw refusal(`${CHANGE_REQUESTS} is an object`)
   onlyFields(CHANGE_REQUESTS, settings, SETTINGS_FIELDS)
   if (settings['open'] !== undefined && typeof settings['open'] !== 'boolean') throw refusal(`${CHANGE_REQUESTS}.open is true or false`)
+  const timeout = settings['credentialTimeoutMs']
+  if (
+    timeout !== undefined &&
+    !(isInteger(timeout) && (timeout as number) >= CREDENTIAL_TIMEOUT_MS.min && (timeout as number) <= CREDENTIAL_TIMEOUT_MS.max)
+  ) {
+    throw refusal(
+      `${CHANGE_REQUESTS}.credentialTimeoutMs is a whole number of milliseconds from ${CREDENTIAL_TIMEOUT_MS.min} to ${CREDENTIAL_TIMEOUT_MS.max}`
+    )
+  }
   const { hosts, runState } = settings
   if (hosts !== undefined) {
     if (!isRecord(hosts)) throw refusal(`${CHANGE_REQUESTS}.hosts is an object of hosts by hostname`)

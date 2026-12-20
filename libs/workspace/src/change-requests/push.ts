@@ -11,6 +11,7 @@ import type { PushFlags } from './flags'
 import type { GitRead } from './git'
 import type { CredentialSource } from './host'
 import { isForgeError } from '@hyperfrontend/forge'
+import { refusal } from '../runner/refusal'
 import { pushRemoteOf } from './git'
 import { changeRequestsAt } from './host'
 import { proposalOf } from './proposal'
@@ -54,6 +55,32 @@ export function failureOf(error: unknown): string {
 }
 
 /**
+ * Answers whether a push opens a change request: the flag when one was given, else the settings, and no when neither says.
+ * Run before the push steps, so a flag that would open nothing is refused before a step commits.
+ *
+ * @param flags - The flags of `hf push`
+ * @param settings - The settings of `hooks.config.ts`, if it has any
+ * @returns True when the push opens a change request
+ * @throws {Error} A refusal for `--base`, `--title` or `--body-file` on a push that opens nothing
+ *
+ * @example A repository that has not turned opening on
+ * ```typescript
+ * opensChangeRequest(readPushFlags(['--change-request']), undefined) // => true
+ * opensChangeRequest(readPushFlags([]), undefined) // => false
+ * opensChangeRequest(readPushFlags(['--title=Add a login page']), undefined) // throws: --title opens nothing by itself
+ * ```
+ */
+export function opensChangeRequest(flags: PushFlags, settings: ChangeRequestSettings | undefined): boolean {
+  const opens = flags.open ?? settings?.open === true
+  const named = [flags.base === null ? null : '--base', flags.title === null ? null : '--title', flags.body === null ? null : '--body-file']
+  const given = named.find((flag) => flag !== null)
+  if (!opens && given !== undefined) {
+    throw refusal(`${given} opens nothing by itself: add --change-request, or set changeRequests.open to true in hooks.config.ts`)
+  }
+  return opens
+}
+
+/**
  * Finds or opens the change request of the branch a push sent, once the push succeeded.
  *
  * @param context - The flags, the settings, the repository, the variables, the credential helper and the sink
@@ -63,7 +90,7 @@ export function failureOf(error: unknown): string {
  * ```typescript
  * const git = gitReader(process.cwd())
  * await openAfterPush({
- *   flags: readPushFlags(['-u', 'origin', 'feature/login']),
+ *   flags: readPushFlags(['--change-request', '-u', 'origin', 'feature/login']),
  *   settings: undefined,
  *   git,
  *   variables: process.env,
@@ -75,7 +102,7 @@ export function failureOf(error: unknown): string {
  */
 export async function openAfterPush(context: PushedContext): Promise<number> {
   const { flags, settings, git, say } = context
-  const target = flags.open && settings?.open !== false ? pushTarget(flags.rest, git) : null
+  const target = opensChangeRequest(flags, settings) ? pushTarget(flags.rest, git) : null
   if (target === null) return 0
   const { branch } = target
   const skipped = (reason: string): number => {

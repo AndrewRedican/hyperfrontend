@@ -215,7 +215,7 @@ describe('the commands of the hooks', () => {
         {
           code: 0,
           written:
-            'usage: hf push [--no-change-request] [--base=<branch>] [--title=<text>] [--body-file=<path>] [arguments of git push ...]\n',
+            'usage: hf push [--change-request | --no-change-request] [--base=<branch>] [--title=<text>] [--body-file=<path>] [arguments of git push ...]\n',
         },
         [],
       ])
