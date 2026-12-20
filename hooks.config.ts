@@ -70,6 +70,7 @@ export default defineHooks({
     },
   ],
   changeRequests: {
+    open: true,
     runState: { origin: 'https://runs.hyperfrontend.dev', tenant: 'hyperfrontend', host: 'github' },
   },
 })
