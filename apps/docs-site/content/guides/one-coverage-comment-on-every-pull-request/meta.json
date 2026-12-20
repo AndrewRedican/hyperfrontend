@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "type": "tutorial",
+  "title": "One coverage comment on every pull request, on any host",
+  "problem": "Coverage on a pull request usually means a paid bot with access to your code, or a script that reads each host's CI variables and API by hand and posts a new comment on every push.",
+  "outcome": "A CI step that tests only the projects a pull request reaches, merges their coverage into one table, fails under a threshold, and keeps the table as the pull request's one comment, edited in place on every push, from the same script on GitHub, GitLab and Forgejo.",
+  "priority": "P1",
+  "packages": ["@hyperfrontend/forge", "@hyperfrontend/testing", "@hyperfrontend/workspace"],
+  "verification": {
+    "kind": "authored",
+    "verifiedAgainst": "@hyperfrontend/forge@0.8.0",
+    "verifiedOn": "2026-12-20"
+  },
+  "complexity": "intermediate",
+  "estMinutes": 40,
+  "apis": [
+    { "package": "@hyperfrontend/testing", "symbol": "mergeLcov" },
+    { "package": "@hyperfrontend/testing", "symbol": "renderCoverageTable" },
+    { "package": "@hyperfrontend/testing", "symbol": "overallTotals" },
+    { "package": "@hyperfrontend/testing", "symbol": "percentOf" },
+    { "package": "@hyperfrontend/testing", "symbol": "findThresholdShortfalls" },
+    { "package": "@hyperfrontend/forge", "symbol": "ciHostOf" },
+    { "package": "@hyperfrontend/forge", "symbol": "CiRun" },
+    { "package": "@hyperfrontend/forge", "symbol": "repositoryAt" },
+    { "package": "@hyperfrontend/forge", "symbol": "githubChangeRequests" },
+    { "package": "@hyperfrontend/forge", "symbol": "gitlabChangeRequests" },
+    { "package": "@hyperfrontend/forge", "symbol": "forgejoChangeRequests" },
+    { "package": "@hyperfrontend/forge", "symbol": "githubEnvironment" },
+    { "package": "@hyperfrontend/forge", "symbol": "gitlabEnvironment" },
+    { "package": "@hyperfrontend/forge", "symbol": "forgejoEnvironment" },
+    { "package": "@hyperfrontend/forge", "symbol": "ChangeRequests" }
+  ],
+  "prerequisites": {
+    "knowledge": [
+      "Node.js 24 or later, and git",
+      "An empty repository on GitHub, GitLab, or a Forgejo instance such as Codeberg, that you can push to",
+      "An empty directory"
+    ]
+  },
+  "related": {
+    "guides": [
+      "set-up-a-monorepo-and-test-only-what-changed",
+      "make-a-tool-work-with-any-git-host",
+      "open-a-pull-request-when-you-push",
+      "run-typescript-tests-on-node-test"
+    ],
+    "reference": ["/docs/libraries/testing/coverage", "/docs/libraries/forge/any-host", "/docs/libraries/workspace/cli"],
+    "explanation": ["/docs/libraries/forge/architecture"]
+  },
+  "keywords": [
+    "coverage",
+    "coverage comment",
+    "pull request comment",
+    "merge request note",
+    "Codecov alternative",
+    "lcov",
+    "GitHub Actions",
+    "GitLab CI",
+    "Forgejo Actions",
+    "Codeberg",
+    "affected",
+    "job summary",
+    "coverage threshold"
+  ]
+}
