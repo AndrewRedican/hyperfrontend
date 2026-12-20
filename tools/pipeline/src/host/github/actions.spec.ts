@@ -13,6 +13,7 @@ import {
   githubJobs,
   group,
   hostJobOf,
+  jobUrlOf,
   runUrlOf,
 } from './actions'
 import { githubHeaders } from './api'
@@ -102,12 +103,17 @@ describe('githubActions', () => {
       attempt: 2,
       sequence: 7,
       url: 'https://github.com/o/r/actions/runs/42',
+      jobUrl: null,
       commit: 'abc',
       ref: 'refs/heads/main',
       trigger: 'push',
       actor: 'someone',
       change: null,
     })
+  })
+
+  it('reads the page of the job from the check run id the workflow hands the step', () => {
+    expect(hostOf({ ...PUSH, HF_JOB_CHECK_RUN_ID: '9001' }).run.jobUrl).toBe('https://github.com/o/r/actions/runs/42/job/9001')
   })
 
   it('reads the run of a pull request from its event, whose head is the commit', () => {
@@ -230,7 +236,7 @@ describe('githubActions', () => {
     })
     await host.startRun?.({ pipeline: 'native-builder', branch: 'main', inputs: { 'release-tag': 'v1' } })
     const [url, init] = seen[0] as [string, FetchInit]
-    expect({ url, method: init.method, body: parse(init.body ?? '') }).toEqual({
+    expect({ url, method: init.method, body: parse((init.body as string | undefined) ?? '') }).toEqual({
       url: 'https://api.github.com/repos/o/r/actions/workflows/native-builder.yml/dispatches',
       method: 'POST',
       body: { ref: 'main', inputs: { 'release-tag': 'v1' } },
@@ -385,34 +391,88 @@ describe('hostJobOf', () => {
   it.each([
     [
       { name: 'windows', status: 'queued', conclusion: null },
-      { name: 'windows', leg: 'windows', state: 'waiting', outcome: null },
+      { name: 'windows', leg: 'windows', state: 'waiting', outcome: null, url: null, startedAt: null, endedAt: null },
     ],
     [
       { name: 'windows', status: 'in_progress', conclusion: null },
-      { name: 'windows', leg: 'windows', state: 'running', outcome: null },
+      { name: 'windows', leg: 'windows', state: 'running', outcome: null, url: null, startedAt: null, endedAt: null },
     ],
     [
       { name: 'windows', status: 'completed', conclusion: 'success' },
-      { name: 'windows', leg: 'windows', state: 'ended', outcome: 'success' },
+      { name: 'windows', leg: 'windows', state: 'ended', outcome: 'success', url: null, startedAt: null, endedAt: null },
     ],
     [
       { name: 'macos', status: 'completed', conclusion: 'cancelled' },
-      { name: 'macos', leg: 'macos', state: 'ended', outcome: 'cancelled' },
+      { name: 'macos', leg: 'macos', state: 'ended', outcome: 'cancelled', url: null, startedAt: null, endedAt: null },
     ],
     [
       { name: 'macos', status: 'completed', conclusion: 'skipped' },
-      { name: 'macos', leg: 'macos', state: 'ended', outcome: 'skipped' },
+      { name: 'macos', leg: 'macos', state: 'ended', outcome: 'skipped', url: null, startedAt: null, endedAt: null },
     ],
     [
       { name: 'status', status: 'completed', conclusion: 'neutral' },
-      { name: 'status', leg: null, state: 'ended', outcome: 'failure' },
+      { name: 'status', leg: null, state: 'ended', outcome: 'failure', url: null, startedAt: null, endedAt: null },
     ],
     [
       { name: 'plan', status: 'completed', conclusion: 'timed_out' },
-      { name: 'plan', leg: null, state: 'ended', outcome: 'failure' },
+      { name: 'plan', leg: null, state: 'ended', outcome: 'failure', url: null, startedAt: null, endedAt: null },
     ],
   ])('reads %j as %j', (job, expected) => {
-    expect(hostJobOf(job)).toEqual(expected)
+    expect(hostJobOf(job, 1)).toEqual(expected)
+  })
+
+  it("reads a job's page and when it started and ended", () => {
+    const job = {
+      name: 'plan',
+      status: 'completed',
+      conclusion: 'success',
+      html_url: 'https://github.com/o/r/actions/runs/42/job/9001',
+      started_at: '2026-12-20T10:00:00Z',
+      completed_at: '2026-12-20T10:01:30Z',
+      run_attempt: 2,
+    }
+    expect(hostJobOf(job, 2)).toEqual({
+      name: 'plan',
+      leg: null,
+      state: 'ended',
+      outcome: 'success',
+      url: 'https://github.com/o/r/actions/runs/42/job/9001',
+      startedAt: 1797760800000,
+      endedAt: 1797760890000,
+    })
+  })
+
+  it('reads a time the host wrote that is no time as none', () => {
+    expect(hostJobOf({ name: 'plan', status: 'in_progress', conclusion: null, started_at: 'soon', run_attempt: 1 }, 1).startedAt).toBeNull()
+  })
+
+  it('reads no times of a job kept from an earlier attempt, and still its page', () => {
+    const job = {
+      name: 'plan',
+      status: 'completed',
+      conclusion: 'success',
+      html_url: 'https://github.com/o/r/actions/runs/42/job/9001',
+      started_at: '2026-12-18T10:00:00Z',
+      completed_at: '2026-12-18T10:01:30Z',
+      run_attempt: 1,
+    }
+    expect(hostJobOf(job, 2)).toEqual(
+      expect.objectContaining({ url: 'https://github.com/o/r/actions/runs/42/job/9001', startedAt: null, endedAt: null })
+    )
+  })
+})
+
+describe('jobUrlOf', () => {
+  it.each([
+    [{ GITHUB_REPOSITORY: 'o/r', GITHUB_RUN_ID: '42' }, null],
+    [{ GITHUB_REPOSITORY: 'o/r', GITHUB_RUN_ID: '42', HF_JOB_CHECK_RUN_ID: '' }, null],
+    [{ GITHUB_RUN_ID: '42', HF_JOB_CHECK_RUN_ID: '9001' }, null],
+    [
+      { GITHUB_REPOSITORY: 'o/r', GITHUB_RUN_ID: '42', HF_JOB_CHECK_RUN_ID: '9001', GITHUB_SERVER_URL: 'https://ghe.test' },
+      'https://ghe.test/o/r/actions/runs/42/job/9001',
+    ],
+  ])('reads %j as %j', (env, expected) => {
+    expect(jobUrlOf(env)).toBe(expected)
   })
 })
 
@@ -444,11 +504,28 @@ describe('githubJobs', () => {
     })
     expect({ jobs: await list?.(), requests: requests.length }).toEqual({
       jobs: [
-        { name: 'linux', leg: 'linux', state: 'ended', outcome: 'success' },
-        { name: 'b', leg: null, state: 'waiting', outcome: null },
+        { name: 'linux', leg: 'linux', state: 'ended', outcome: 'success', url: null, startedAt: null, endedAt: null },
+        { name: 'b', leg: null, state: 'waiting', outcome: null, url: null, startedAt: null, endedAt: null },
       ],
       requests: 2,
     })
+  })
+
+  it("keeps the times of the jobs of the run's own attempt only, as the job hands its attempt", async () => {
+    const times = { started_at: '2026-12-20T10:00:00Z', completed_at: '2026-12-20T10:01:30Z' }
+    const list = githubJobs({ ...env, GITHUB_RUN_ATTEMPT: '2' }, async () =>
+      respond(200, {
+        total_count: 2,
+        jobs: [
+          { name: 'plan', status: 'completed', conclusion: 'success', run_attempt: 1, ...times },
+          { name: 'linux', status: 'completed', conclusion: 'success', run_attempt: 2, ...times },
+        ],
+      })
+    )
+    expect((await list?.())?.map((job) => [job.name, job.startedAt])).toEqual([
+      ['plan', null],
+      ['linux', 1797760800000],
+    ])
   })
 
   it('stops on an empty page', async () => {

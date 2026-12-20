@@ -1,6 +1,7 @@
-import type { CiRun } from '@hyperfrontend/forge'
+import type { ChangeRequest, CiRun } from '@hyperfrontend/forge'
 import type { Plan, PlanReason, RunResults, TaskResult } from '../pipeline/model'
 import { checkWire, RUN_BOUNDS } from '@hyperfrontend/forge/runs'
+import { from as arrayFrom } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import {
   attemptRefOf,
@@ -8,6 +9,7 @@ import {
   graphDocumentOf,
   legEndedOf,
   legStartedOf,
+  mergedLinkOf,
   runHeaderOf,
   runPlanOf,
   taskEndedOf,
@@ -133,7 +135,7 @@ describe('attemptRefOf', () => {
 
 describe('runHeaderOf', () => {
   it('says what the run is, with the title clipped and no merge known', () => {
-    expect(runHeaderOf(RUN, `feat: ${'x'.repeat(300)}`, null, 1500)).toEqual({
+    expect(runHeaderOf(RUN, `feat: ${'x'.repeat(300)}`, null, 1500, null)).toEqual({
       schema: 1,
       commit: COMMIT,
       ref: 'refs/heads/main',
@@ -148,26 +150,59 @@ describe('runHeaderOf', () => {
     })
   })
 
-  it('names the change request of a change run, and no title where the commit and the host have none', () => {
-    expect(runHeaderOf(CHANGE_RUN, null, null, 1500)).toEqual(expect.objectContaining({ change: { id: '218', title: null }, title: null }))
+  it('names the change request of a change run with its branch, and no title where the commit and the host have none', () => {
+    expect(runHeaderOf(CHANGE_RUN, null, null, 1500, null)).toEqual(
+      expect.objectContaining({ change: { id: '218', title: null, branch: 'b' }, title: null })
+    )
+  })
+
+  it("clips the change request's branch to the contract's bound", () => {
+    const run: CiRun = { ...CHANGE_RUN, change: { ...(CHANGE_RUN.change as NonNullable<CiRun['change']>), headBranch: 'b'.repeat(300) } }
+    expect(runHeaderOf(run, null, null, 1500, null).change?.branch).toBe('b'.repeat(255))
+  })
+
+  it('links the change request whose merge made the commit', () => {
+    expect(runHeaderOf(RUN, null, null, 1500, { id: '217', title: 'Forge service' }).merges).toEqual({ id: '217', title: 'Forge service' })
+  })
+
+  it('writes a header with a merged change request the contract accepts', () => {
+    expect(checkWire('header', runHeaderOf(RUN, 'feat: a', null, 1500, { id: '217', title: 'Forge service' }))).toBeNull()
   })
 
   it('carries the title of the change request beside the title of the commit, each clipped', () => {
-    expect(runHeaderOf(CHANGE_RUN, `chore: ${'y'.repeat(300)}`, `Forge\tservice ${'x'.repeat(300)}`, 1500)).toEqual(
-      expect.objectContaining({ change: { id: '218', title: `Forge service ${'x'.repeat(242)}` }, title: `chore: ${'y'.repeat(249)}` })
+    expect(runHeaderOf(CHANGE_RUN, `chore: ${'y'.repeat(300)}`, `Forge\tservice ${'x'.repeat(300)}`, 1500, null)).toEqual(
+      expect.objectContaining({
+        change: { id: '218', title: `Forge service ${'x'.repeat(242)}`, branch: 'b' },
+        title: `chore: ${'y'.repeat(249)}`,
+      })
     )
   })
 
   it('names no change request on a run that checks none, whatever title it is given', () => {
-    expect(runHeaderOf(RUN, null, 'Forge service', 1500).change).toBeNull()
+    expect(runHeaderOf(RUN, null, 'Forge service', 1500, null).change).toBeNull()
   })
 
   it('writes a header the contract accepts', () => {
-    expect(checkWire('header', runHeaderOf(RUN, 'feat: a', null, 1500))).toBeNull()
+    expect(checkWire('header', runHeaderOf(RUN, 'feat: a', null, 1500, null))).toBeNull()
   })
 
   it('writes a header of a change run the contract accepts', () => {
-    expect(checkWire('header', runHeaderOf(CHANGE_RUN, 'feat: a', 'x'.repeat(300), 1500))).toBeNull()
+    expect(checkWire('header', runHeaderOf(CHANGE_RUN, 'feat: a', 'x'.repeat(300), 1500, null))).toBeNull()
+  })
+})
+
+describe('mergedLinkOf', () => {
+  it('links a change request by its id and its title, clipped', () => {
+    const request: ChangeRequest = {
+      id: '217',
+      url: 'https://ci.example/pulls/217',
+      title: `Forge\nservice ${'x'.repeat(300)}`,
+      state: 'merged',
+      head: { branch: 'feature', commit: COMMIT, fork: false },
+      base: { branch: 'main' },
+      labels: [],
+    }
+    expect(mergedLinkOf(request)).toEqual({ id: '217', title: `Forge service ${'x'.repeat(242)}` })
   })
 })
 
@@ -246,6 +281,24 @@ describe('legStartedOf and legEndedOf', () => {
     ])
   })
 
+  it('carry the page of the job the results file names', () => {
+    const results: RunResults = { ...RESULTS, jobUrl: 'https://ci.example/runs/991/job/5' }
+    expect([legStartedOf(results, 'v0.0.0').url, legEndedOf(results, 'v0.0.0').url]).toEqual([
+      'https://ci.example/runs/991/job/5',
+      'https://ci.example/runs/991/job/5',
+    ])
+  })
+
+  it('carry no page member where the results file names none', () => {
+    const reports = [legStartedOf({ ...RESULTS, jobUrl: null }, 'v0.0.0'), legEndedOf(RESULTS, 'v0.0.0')]
+    expect(reports.filter((report) => 'url' in report)).toEqual([])
+  })
+
+  it('write reports with a job page the contract accepts', () => {
+    const results: RunResults = { ...RESULTS, jobUrl: 'https://ci.example/runs/991/job/5' }
+    expect([checkWire('leg', legStartedOf(results, 'v0.0.0')), checkWire('leg', legEndedOf(results, 'v0.0.0'))]).toEqual([null, null])
+  })
+
   it('name the release given where the results name none, starting', () => {
     expect(legStartedOf({ ...RESULTS, node: undefined }, 'v22.0.0').node).toBe('v22.0.0')
   })
@@ -283,6 +336,41 @@ describe('taskStartedOf and taskEndedOf', () => {
 
   it('writes reports the contract accepts', () => {
     expect(checkWire('tasks', { schema: 1, tasks: [taskStartedOf('lib-a:test', 2000), taskEndedOf(ENDED, 'github')] })).toBeNull()
+  })
+
+  it('lists the tests passed close to their limit, the highest share first, with their names clipped', () => {
+    const nearLimit = [
+      { file: 'src/a.spec.ts', test: null, durationMs: 250, limitMs: 300 },
+      { file: `src/${'f'.repeat(600)}`, test: `t\u0001${'t'.repeat(600)}`, durationMs: 29, limitMs: 30 },
+      { file: null, test: 'b', durationMs: 9, limitMs: 10 },
+    ]
+    expect(taskEndedOf({ ...ENDED, nearLimit }, 'github').nearLimit).toEqual([
+      { file: `src/${'f'.repeat(508)}`, test: `t ${'t'.repeat(510)}`, durationMs: 29, limitMs: 30 },
+      { file: null, test: 'b', durationMs: 9, limitMs: 10 },
+      { file: 'src/a.spec.ts', test: null, durationMs: 250, limitMs: 300 },
+    ])
+  })
+
+  it("lists at most the contract's bound of tests passed close to their limit, keeping the closest", () => {
+    const nearLimit = arrayFrom({ length: RUN_BOUNDS.nearLimitEntries + 5 }, (_, index) => ({
+      file: 'src/a.spec.ts',
+      test: `t${index}`,
+      durationMs: 800 + index,
+      limitMs: 1000,
+    }))
+    const listed = taskEndedOf({ ...ENDED, nearLimit }, 'github').nearLimit ?? []
+    expect(listed.map((entry) => entry.test)).toEqual(
+      arrayFrom({ length: RUN_BOUNDS.nearLimitEntries }, (_, index) => `t${RUN_BOUNDS.nearLimitEntries + 4 - index}`)
+    )
+  })
+
+  it('carries no near-limit member for a task with no entries', () => {
+    expect('nearLimit' in taskEndedOf({ ...ENDED, nearLimit: [] }, 'github')).toBe(false)
+  })
+
+  it('writes a report with tests passed close to their limit the contract accepts', () => {
+    const nearLimit = [{ file: 'src/a.spec.ts', test: 'a', durationMs: 250, limitMs: 300 }]
+    expect(checkWire('tasks', { schema: 1, tasks: [taskEndedOf({ ...ENDED, nearLimit }, 'github')] })).toBeNull()
   })
 })
 

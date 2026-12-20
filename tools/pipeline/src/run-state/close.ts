@@ -46,8 +46,8 @@ function legOutcomeOf(job: HostJob | undefined): EndOutcome {
  * @param jobs - The run's jobs as the host lists them, or null where the host cannot be asked
  * @param layout - Which jobs count, and the phase each maps to
  * @param planned - The legs the plan planned; none for a plan that failed or planned nothing
- * @param readAt - When the list was read: the end of every phase reported from it
- * @returns The phases and the end
+ * @param readAt - When the list was read: the end of a phase whose job the host gives no end
+ * @returns The phases, each with its job's start, end and page where the host gives them, and the end
  */
 export function closingOf(jobs: readonly HostJob[] | null, layout: ClosingJobs, planned: readonly string[], readAt: number): Closing {
   if (jobs === null) return { phases: [], end: { schema: 1, outcome: 'failure', legs: null } }
@@ -56,7 +56,19 @@ export function closingOf(jobs: readonly HostJob[] | null, layout: ClosingJobs, 
   const phases: EndedPhaseReport[] = ended.flatMap((job) => {
     const phase = job.leg === null ? layout.phases[job.name] : undefined
     const outcome = job.outcome as EndOutcome
-    return phase === undefined ? [] : [{ schema: 1, phase, state: 'ended', outcome, startedAt: null, endedAt: readAt } as const]
+    return phase === undefined
+      ? []
+      : [
+          {
+            schema: 1,
+            phase,
+            state: 'ended',
+            outcome,
+            startedAt: job.startedAt ?? null,
+            endedAt: job.endedAt ?? readAt,
+            url: job.url ?? null,
+          } as const,
+        ]
   })
   const legs: Record<string, EndOutcome> = {}
   for (const leg of planned) legs[leg] = legOutcomeOf(counted.find((job) => job.leg === leg))

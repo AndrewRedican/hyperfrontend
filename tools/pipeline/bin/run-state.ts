@@ -2,15 +2,16 @@
  * What the pipeline's commands write to the run-state service on a main run and a change run:
  * `open` opens the attempt, `plan` writes the plan and, on a main run, the graph the explorer draws,
  * each leg its reports as its tasks start and end and `finalize` again from the file a stopped leg
- * left, and `close` ends the attempt after sending every leg's reports again. Off a CI host, on a run
+ * left, and `close` ends the attempt after sending every leg's reports again. On a main run, `open` and
+ * `close` also ask the host which change request the commit merged. Off a CI host, on a run
  * that is neither, or in a job that may not ask for a workload token, nothing is written. What the
  * pipeline asks of the service, the planned commits and a change request's earlier runs, needs no credential.
  *
  * @module bin/run-state
  */
 
-import type { CiHost, HostJob } from '@hyperfrontend/forge'
-import type { AttemptRef, GraphDocument, RunHeader } from '@hyperfrontend/forge/runs'
+import type { Capability, ChangeRequests, CiHost, HostJob } from '@hyperfrontend/forge'
+import type { AttemptRef, ChangeLink, GraphDocument, RunHeader } from '@hyperfrontend/forge/runs'
 import type { Envelope, GraphBody } from '@hyperfrontend/workspace/graph'
 import type { RunReport } from '../src/pipeline/environment'
 import type { RunOutcome } from '../src/pipeline/execute'
@@ -26,6 +27,7 @@ import { HOST_LAYOUT } from '../src/host/layout'
 import { explorerDocument } from '../src/pipeline/explorer'
 import { withCoverage } from '../src/run-state/coverage'
 import { withheldVariables } from '../src/run-state/credentials'
+import { mergesOf } from '../src/run-state/merges'
 import { targetSettingsOf } from '../src/run-state/targets'
 import { attemptRefOf, graphDocumentOf, runHeaderOf, runPlanOf } from '../src/run-state/wire'
 import { closeAttempt, endLeg, legReport, openAttempt, sendLeg, undeliveredLines } from '../src/run-state/writer'
@@ -51,6 +53,8 @@ export interface RunStateContext {
   readonly notice: (message: string) => void
   /** Reads a workspace-relative file, or answers null where it is absent. */
   readonly readText: (path: string) => string | null
+  /** The host's change requests, which a main run asks which change request its commit merged. */
+  readonly changes: Capability<ChangeRequests>
 }
 
 /** The run's report as an option of the environment's run: absent where nothing is written. */
@@ -104,7 +108,7 @@ export interface RunStateCommands {
  * @returns What `open`, `plan`, `run`, `finalize` and `close` call
  */
 export function runStateCommands(context: RunStateContext): RunStateCommands {
-  const { root, host, say, notice, readText } = context
+  const { root, host, say, notice, readText, changes } = context
   const readJson = <Value>(path: string): Value | null => {
     const text = readText(path)
     return text === null ? null : (parse(text) as Value)
@@ -124,14 +128,14 @@ export function runStateCommands(context: RunStateContext): RunStateCommands {
     return { writer: client.write, ref: attemptRefOf(name, host.run), putGraph: client.putGraph }
   }
 
-  const headerOf = (run: CiHost['run']): RunHeader => {
+  const headerOf = (run: CiHost['run'], merges: ChangeLink | null = null): RunHeader => {
     let title: string | null = null
     try {
       title = execFileSync('git', ['log', '-1', '--format=%s', run.commit], { cwd: root, encoding: 'utf8' }).trim() || null
     } catch {
       // why: a checkout without the commit still opens the attempt, with no title
     }
-    return runHeaderOf(run, title, host?.changeTitle ?? null, dateNow())
+    return runHeaderOf(run, title, host?.changeTitle ?? null, dateNow(), merges)
   }
 
   const settle = async (target: AttemptWriter | null): Promise<void> => {
@@ -141,11 +145,14 @@ export function runStateCommands(context: RunStateContext): RunStateCommands {
 
   const runOf = (): CiHost['run'] => (host as CiHost).run
 
+  // why: only a main run's commit is a merge, and a leg sends null: the service fills the link in from the first open that carries one
+  const mergesOfRun = async (main: boolean): Promise<ChangeLink | null> => (main ? mergesOf(changes, runOf().commit, notice) : null)
+
   return {
     open: async (main) => {
       const target = writerOf(main)
       if (target === null) return
-      openAttempt(target, headerOf(runOf()), null)
+      openAttempt(target, headerOf(runOf(), await mergesOfRun(main)), null)
       await settle(target)
     },
     writePlan: async (planned) => {
@@ -209,8 +216,9 @@ export function runStateCommands(context: RunStateContext): RunStateCommands {
       } catch (error) {
         notice(`the run's jobs could not be listed: ${error instanceof Error ? error.message : String(error)}`)
       }
+      const merges = await mergesOfRun(main)
       const end = closeAttempt(target, {
-        header: headerOf(runOf()),
+        header: headerOf(runOf(), merges),
         plan: planned === null ? null : runPlanOf(planned, target.ref.host),
         results,
         jobs,

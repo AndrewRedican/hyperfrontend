@@ -5,12 +5,14 @@
  * @module run-state/wire
  */
 
-import type { CiRun } from '@hyperfrontend/forge'
+import type { ChangeRequest, CiRun } from '@hyperfrontend/forge'
 import type {
   AttemptRef,
+  ChangeLink,
   EndedLegReport,
   EndedTaskReport,
   GraphDocument,
+  NearLimitEntry,
   Origin as WireOrigin,
   PlanReason as WireReason,
   RunChain,
@@ -20,6 +22,7 @@ import type {
   RunPlan,
   Tested as WireTested,
 } from '@hyperfrontend/forge/runs'
+import type { NearLimit } from '@hyperfrontend/testing/runner'
 import type { Origin, Plan, PlanReason, RunResults, TaskResult, Tested } from '../pipeline/model'
 import { RUN_BOUNDS } from '@hyperfrontend/forge/runs'
 import { createTextEncoder } from '@hyperfrontend/immutable-api-utils/built-in-copy/encoding'
@@ -34,7 +37,7 @@ const REASONS = 5
 const REASON_PATH = 16
 
 /** The longest text of each member the contract bounds, in characters. */
-const TEXT = { rule: 64, file: 512, path: 200, message: 512, detail: 512, title: 256 } as const
+const TEXT = { rule: 64, file: 512, path: 200, message: 512, detail: 512, title: 256, branch: 255, test: 512 } as const
 
 /**
  * A text the contract accepts: every control character a space, and at most `max` characters.
@@ -64,22 +67,46 @@ export function attemptRefOf(host: string, run: CiRun): AttemptRef {
 }
 
 /**
+ * The change request whose merge made a commit, as a run's header links it.
+ *
+ * @param request - The change request as the host answered it
+ * @returns Its id and its title, clipped
+ */
+export function mergedLinkOf(request: ChangeRequest): ChangeLink {
+  return { id: request.id, title: clipText(request.title, TEXT.title) }
+}
+
+/**
  * What the run is, as the first write of an attempt says it.
  *
  * @param run - The run as the CI host describes it
  * @param title - The first line of the commit's message, or null
  * @param changeTitle - The title of the change request the run checks, or null where the host handed none
  * @param startedAt - When this try started, on the writer's clock
+ * @param merges - The change request whose merge made the commit, or null where it was not asked or not found
  * @returns The first write of an attempt
  */
-export function runHeaderOf(run: CiRun, title: string | null, changeTitle: string | null, startedAt: number): RunHeader {
+export function runHeaderOf(
+  run: CiRun,
+  title: string | null,
+  changeTitle: string | null,
+  startedAt: number,
+  merges: ChangeLink | null
+): RunHeader {
   return {
     schema: 1,
     commit: run.commit,
     ref: run.ref,
     trigger: run.trigger,
-    change: run.change === null ? null : { id: run.change.id, title: changeTitle === null ? null : clipText(changeTitle, TEXT.title) },
-    merges: null,
+    change:
+      run.change === null
+        ? null
+        : {
+            id: run.change.id,
+            title: changeTitle === null ? null : clipText(changeTitle, TEXT.title),
+            branch: clipText(run.change.headBranch, TEXT.branch),
+          },
+    merges,
     actor: run.actor,
     title: title === null ? null : clipText(title, TEXT.title),
     url: run.url,
@@ -171,6 +198,23 @@ export function runPlanOf(plan: Plan, host: string): RunPlan {
   }
 }
 
+/** The address of a leg's job page as a leg's report carries it. */
+interface JobPage {
+  /** The page, present only where the results file names one. */
+  readonly url?: string
+}
+
+/**
+ * The page of the job that ran a leg, from its results file: no member where the file names none, so a report sent again from an older
+ * file, or from a job that was not handed the page, is the text the leg sent and never contradicts an end stored without one.
+ *
+ * @param results - The leg's results, as its file holds them
+ * @returns The member, or none
+ */
+function jobPageOf(results: RunResults): JobPage {
+  return typeof results.jobUrl === 'string' ? { url: results.jobUrl } : {}
+}
+
 /**
  * The report that a leg started, from its results.
  *
@@ -186,6 +230,7 @@ export function legStartedOf(results: RunResults, node: string): RunningLegRepor
     startedAt: results.startedAt,
     node: results.node ?? node,
     tested: testedOf(results.tested),
+    ...jobPageOf(results),
   }
 }
 
@@ -206,6 +251,7 @@ export function legEndedOf(results: RunResults, node: string): EndedLegReport {
     complete: results.complete,
     node: results.node ?? node,
     tested: testedOf(results.tested),
+    ...jobPageOf(results),
   }
 }
 
@@ -221,7 +267,27 @@ export function taskStartedOf(id: string, startedAt: number): RunningTaskReport 
 }
 
 /**
- * The report of how a task ended, from its entry of the results file, the coverage it measured included where the entry holds it.
+ * The tests a task passed close to their time limit, as the contract bounds them: the highest share of the limit first, at most
+ * `RUN_BOUNDS.nearLimitEntries`, each name clipped.
+ *
+ * @param entries - What the task's entry of the results file holds
+ * @returns The entries the report carries
+ */
+function nearLimitOf(entries: readonly NearLimit[]): NearLimitEntry[] {
+  return [...entries]
+    .sort((left, right) => right.durationMs / right.limitMs - left.durationMs / left.limitMs)
+    .slice(0, RUN_BOUNDS.nearLimitEntries)
+    .map((entry) => ({
+      file: entry.file === null ? null : clipText(entry.file, TEXT.file),
+      test: entry.test === null ? null : clipText(entry.test, TEXT.test),
+      durationMs: entry.durationMs,
+      limitMs: entry.limitMs,
+    }))
+}
+
+/**
+ * The report of how a task ended, from its entry of the results file, the coverage it measured and the tests it passed close to their
+ * time limit included where the entry holds them.
  *
  * @param result - The task's entry
  * @param host - The service's name for the CI host
@@ -238,7 +304,12 @@ export function taskEndedOf(result: TaskResult, host: string): EndedTaskReport {
     endedAt: result.endedAt,
     inherited: originOf(host, result.inherited),
   }
-  return result.coverage === undefined ? report : { ...report, coverage: result.coverage }
+  const nearLimit = result.nearLimit ?? []
+  return {
+    ...report,
+    ...(result.coverage === undefined ? {} : { coverage: result.coverage }),
+    ...(nearLimit.length === 0 ? {} : { nearLimit: nearLimitOf(nearLimit) }),
+  }
 }
 
 /**

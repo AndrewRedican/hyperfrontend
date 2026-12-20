@@ -11,6 +11,7 @@ import type { Capability, ChangeRun, CiHost, CiRun, HostJob, StartRunRequest } f
 import type { FetchLike, GitHubEnvironment } from './api'
 import { appendFileSync, readFileSync } from 'node:fs'
 import { absent, present } from '@hyperfrontend/forge'
+import { dateParse } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { parse, stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { isSafeInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
@@ -54,6 +55,14 @@ interface ListedJob {
   readonly status: string
   /** The conclusion once completed, else null. */
   readonly conclusion: string | null
+  /** The job's page. */
+  readonly html_url?: unknown
+  /** When the job started, as an ISO 8601 time, or null before it did. */
+  readonly started_at?: unknown
+  /** When the job completed, as an ISO 8601 time, or null before it did. */
+  readonly completed_at?: unknown
+  /** The attempt of the run the job ran in: an earlier one for a job that "re-run failed jobs" kept from it. */
+  readonly run_attempt?: unknown
 }
 
 /** One page of the jobs endpoint, as far as it is read. */
@@ -160,6 +169,18 @@ export function runUrlOf(env: GitHubEnvironment): string | null {
 }
 
 /**
+ * The address of the page of the job a step runs in, from the check run id the workflow hands the step.
+ *
+ * @param env - The workflow environment
+ * @returns The job's page, or null when the environment lacks the repository, the run id or the check run id
+ */
+export function jobUrlOf(env: GitHubEnvironment): string | null {
+  const run = runUrlOf(env)
+  const job = env.HF_JOB_CHECK_RUN_ID
+  return run === null || job === undefined || job === '' ? null : `${run}/job/${job}`
+}
+
+/**
  * Text from a payload field.
  *
  * @param value - The field
@@ -241,6 +262,7 @@ function runOf(env: GitHubEnvironment): CiRun | string {
     attempt: Number(env.GITHUB_RUN_ATTEMPT ?? '1'),
     sequence: isSafeInteger(sequence) && sequence > 0 ? sequence : null,
     url: runUrlOf(env),
+    jobUrl: jobUrlOf(env),
     commit,
     ref: change === null ? textOf(env.GITHUB_REF) : null,
     trigger,
@@ -250,17 +272,38 @@ function runOf(env: GitHubEnvironment): CiRun | string {
 }
 
 /**
+ * A time of the jobs endpoint.
+ *
+ * @param value - The field, an ISO 8601 time or null
+ * @returns Milliseconds since the epoch, or null where the field holds no time
+ */
+function timeOf(value: unknown): number | null {
+  if (typeof value !== 'string') return null
+  const time = dateParse(value)
+  return isSafeInteger(time) ? time : null
+}
+
+/**
  * A job as the contract reads it.
  *
  * @param job - The job as the endpoint lists it
- * @returns Its name, leg, state and outcome
+ * @param attempt - The attempt of the run the list is read for
+ * @returns Its name, leg, state and outcome, its page, and when it started and ended where it ran in this attempt: a job kept from an
+ * earlier attempt ran before this attempt began, by more than an attempt's times may be
  */
-export function hostJobOf(job: ListedJob): HostJob {
+export function hostJobOf(job: ListedJob, attempt: number): HostJob {
   const leg = job.name in RUNNERS ? job.name : null
-  if (job.status !== 'completed') return { name: job.name, leg, state: job.status === 'in_progress' ? 'running' : 'waiting', outcome: null }
+  const own = job.run_attempt === attempt
+  const page = {
+    url: textOf(job.html_url),
+    startedAt: own ? timeOf(job.started_at) : null,
+    endedAt: own ? timeOf(job.completed_at) : null,
+  }
+  if (job.status !== 'completed')
+    return { name: job.name, leg, state: job.status === 'in_progress' ? 'running' : 'waiting', outcome: null, ...page }
   const { conclusion } = job
   const outcome = conclusion === 'success' || conclusion === 'cancelled' || conclusion === 'skipped' ? conclusion : 'failure'
-  return { name: job.name, leg, state: 'ended', outcome }
+  return { name: job.name, leg, state: 'ended', outcome, ...page }
 }
 
 /**
@@ -273,12 +316,13 @@ export function hostJobOf(job: ListedJob): HostJob {
 export function githubJobs(env: GitHubEnvironment, request: FetchLike): (() => Promise<readonly HostJob[]>) | null {
   const { GITHUB_TOKEN: token, GITHUB_REPOSITORY: repository, GITHUB_RUN_ID: run } = env
   if (token === undefined || repository === undefined || run === undefined) return null
+  const attempt = Number(env.GITHUB_RUN_ATTEMPT ?? '1')
   const from = async (page: number, listed: readonly HostJob[]): Promise<readonly HostJob[]> => {
     const url = `${apiUrlOf(env)}/repos/${repository}/actions/runs/${run}/jobs?per_page=${PAGE_SIZE}&page=${page}`
     const response = await request(url, { headers: githubHeaders(token) })
     if (!response.ok) throw createError(`listing the run's jobs answered ${response.status}`)
     const body = parse(await response.text()) as JobsPage
-    const jobs = [...listed, ...body.jobs.map(hostJobOf)]
+    const jobs = [...listed, ...body.jobs.map((job) => hostJobOf(job, attempt))]
     return jobs.length >= body.total_count || body.jobs.length === 0 ? jobs : from(page + 1, jobs)
   }
   return () => from(1, [])

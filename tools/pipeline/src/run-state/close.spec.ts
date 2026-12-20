@@ -44,7 +44,7 @@ const NO_TAG: readonly HostJob[] = [
  * @returns The report
  */
 function phase(phase: string, outcome: 'success' | 'failure' | 'cancelled'): object {
-  return { schema: 1, phase, state: 'ended', outcome, startedAt: null, endedAt: READ_AT }
+  return { schema: 1, phase, state: 'ended', outcome, startedAt: null, endedAt: READ_AT, url: null }
 }
 
 describe('closingOf', () => {
@@ -130,6 +130,26 @@ describe('closingOf', () => {
       phases: [],
       end: { schema: 1, outcome: 'failure', legs: { linux: 'failure' } },
     })
+  })
+
+  it("reports a phase with its job's start, end and page where the host gives them", () => {
+    const listed: HostJob[] = [{ ...job('plan', 'success'), url: 'https://ci.example/runs/1/job/2', startedAt: 4000, endedAt: 5000 }]
+    expect(closingOf(listed, LAYOUT, [], READ_AT).phases).toEqual([
+      {
+        schema: 1,
+        phase: 'plan',
+        state: 'ended',
+        outcome: 'success',
+        startedAt: 4000,
+        endedAt: 5000,
+        url: 'https://ci.example/runs/1/job/2',
+      },
+    ])
+  })
+
+  it('reports a phase whose job the host gives no times or page as started at no known time and ended when the list was read', () => {
+    const listed: HostJob[] = [{ ...job('plan', 'success'), url: null, startedAt: null, endedAt: null }]
+    expect(closingOf(listed, LAYOUT, [], READ_AT).phases).toEqual([phase('plan', 'success')])
   })
 
   it('ends the run as a failure with no word for the legs where the host cannot be asked', () => {

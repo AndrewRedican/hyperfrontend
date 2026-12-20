@@ -144,8 +144,15 @@ describe('runEnvironmentPlan', () => {
       running: [],
       tested: PLAN.tested,
       run: { id: 8, attempt: 1, sha: 'abc', url: null },
+      jobUrl: null,
       node: 'v24.18.0',
     })
+  })
+
+  it('writes the page of the job the CI host handed into the results', async () => {
+    const written: RunResults[] = []
+    await ran(PLAN, {}, { jobUrl: 'https://ci.example/runs/8/job/77', write: (results) => written.push(results) })
+    expect(written.map((results) => results.jobUrl)).toEqual(new Array<string>(written.length).fill('https://ci.example/runs/8/job/77'))
   })
 
   it('rewrites the results as every task starts and ends, and creates, rewrites and completes the check run of each chain', async () => {

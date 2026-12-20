@@ -287,6 +287,8 @@ export interface RunResults {
   readonly tested?: Tested
   /** The workflow run that wrote the file, or null for a run on this machine. */
   readonly run?: RunIdentity | null
+  /** The address of the page of the job that wrote the file, or null where the CI host handed none; absent from a file written before runs recorded it. */
+  readonly jobUrl?: string | null
   /** The Node.js release the tasks ran on, as `process.version` names it. */
   readonly node?: string
   /** True when the run planned the working tree itself and ran it at once, as the hook does: only then is the tested tree surely the tree the tasks ran on outside a workflow. */
