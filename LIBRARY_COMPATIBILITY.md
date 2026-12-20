@@ -132,7 +132,7 @@ A library that runs on Node.js declares its floor by the [Node.js support policy
 | `@hyperfrontend/time-utils` | `@hyperfrontend/immutable-api-utils` |
 | `@hyperfrontend/ui-utils` | `@hyperfrontend/data-utils`, `@hyperfrontend/function-utils`, `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/list-utils`, `@hyperfrontend/logging`, `@hyperfrontend/random-generator-utils` |
 | `@hyperfrontend/versioning` | `@hyperfrontend/forge`, `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/json-utils`, `@hyperfrontend/logging`, `@hyperfrontend/project-scope`, `@hyperfrontend/questions` |
-| `@hyperfrontend/workspace` | `@hyperfrontend/builder`, `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/json-utils`, `@hyperfrontend/linter`, `@hyperfrontend/logging`, `@hyperfrontend/project-scope`, `@hyperfrontend/testing` (peer), `@hyperfrontend/versioning` |
+| `@hyperfrontend/workspace` | `@hyperfrontend/builder`, `@hyperfrontend/forge`, `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/json-utils`, `@hyperfrontend/linter`, `@hyperfrontend/logging`, `@hyperfrontend/project-scope`, `@hyperfrontend/testing` (peer), `@hyperfrontend/versioning` |
 
 Solid edges are runtime dependencies; dotted edges are peer dependencies.
 
@@ -236,6 +236,7 @@ flowchart TB
     versioning --> project_scope
     versioning --> questions
     workspace --> builder
+    workspace --> forge
     workspace --> immutable_api_utils
     workspace --> json_utils
     workspace --> linter

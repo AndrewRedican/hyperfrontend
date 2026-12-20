@@ -6,6 +6,7 @@
   "type": "module",
   "dependencies": {
     "@hyperfrontend/builder": "0.8.0",
+    "@hyperfrontend/forge": "0.7.0",
     "@hyperfrontend/immutable-api-utils": "1.0.7",
     "@hyperfrontend/json-utils": "1.1.6",
     "@hyperfrontend/linter": "0.4.0",
