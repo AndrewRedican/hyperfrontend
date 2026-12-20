@@ -4983,3 +4983,293 @@
 .dark .size-role-other {
   --size-role: #6f6f6f;
 }
+
+@layer components {
+  /* A control that shows one chosen value and opens a list to choose another: the version picker of a size page and the focus of the
+     downloads page. The control and its list are drawn in the site's own surfaces, so both follow the theme where a native list
+     follows the operating system's. */
+  .select-menu {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
+  }
+
+  .select-menu__control {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.625rem;
+    width: 100%;
+    min-width: 7.5rem;
+    height: 2.25rem;
+    padding: 0 0.625rem 0 0.75rem;
+    border: 1px solid var(--color-slate-300);
+    border-radius: 0.5rem;
+    background-color: var(--color-white);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: var(--color-slate-900);
+    cursor: pointer;
+    transition:
+      border-color 0.15s ease,
+      background-color 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+
+  .select-menu__control:hover {
+    border-color: var(--color-slate-400);
+    background-color: var(--color-slate-50);
+  }
+
+  .select-menu[data-open='true'] > .select-menu__control {
+    border-color: var(--color-primary-500);
+    box-shadow: 0 0 0 3px rgb(59 130 246 / 0.2);
+  }
+
+  .select-menu__control:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .dark .select-menu__control {
+    border-color: var(--color-slate-700);
+    background-color: var(--color-slate-900);
+    color: var(--color-white);
+  }
+
+  .dark .select-menu__control:hover {
+    border-color: var(--color-slate-500);
+    background-color: var(--color-slate-800);
+  }
+
+  .dark .select-menu[data-open='true'] > .select-menu__control {
+    border-color: var(--color-primary-400);
+    box-shadow: 0 0 0 3px rgb(96 165 250 / 0.25);
+  }
+
+  .select-menu__control > svg:first-child {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    color: var(--color-slate-500);
+  }
+
+  .select-menu__value {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The caret turns over while the list is open, so the control says which way the next press goes. */
+  .select-menu__caret {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    color: var(--color-slate-500);
+    transition: transform 0.18s ease;
+  }
+
+  .select-menu[data-open='true'] .select-menu__caret {
+    transform: rotate(180deg);
+  }
+
+  .dark .select-menu__caret {
+    color: var(--color-slate-400);
+  }
+
+  .select-menu__list {
+    position: absolute;
+    z-index: 80;
+    min-width: 100%;
+    max-width: calc(100vw - 1rem);
+    max-height: min(20rem, 60vh);
+    margin: 0;
+    padding: 0.25rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    list-style: none;
+    border: 1px solid var(--color-slate-200);
+    border-radius: 0.75rem;
+    background-color: var(--color-white);
+    box-shadow:
+      0 12px 32px -12px rgb(15 23 42 / 0.28),
+      0 2px 6px -2px rgb(15 23 42 / 0.12);
+    transform-origin: top;
+    animation: select-menu-in 0.12s ease-out;
+  }
+
+  .select-menu__list[data-side='above'] {
+    transform-origin: bottom;
+  }
+
+  .dark .select-menu__list {
+    border-color: var(--color-slate-700);
+    background-color: var(--color-slate-900);
+    box-shadow:
+      0 12px 32px -12px rgb(0 0 0 / 0.7),
+      0 2px 6px -2px rgb(0 0 0 / 0.5);
+  }
+
+  @keyframes select-menu-in {
+    from {
+      opacity: 0;
+      transform: scaleY(0.96);
+    }
+  }
+
+  .select-menu__option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4375rem 0.75rem 0.4375rem 0.5rem;
+    border-radius: 0.5rem;
+    font-size: var(--text-sm);
+    color: var(--color-slate-700);
+    white-space: nowrap;
+    cursor: pointer;
+    scroll-margin: 0.25rem;
+  }
+
+  .select-menu__option[data-active='true'] {
+    background-color: var(--color-slate-100);
+    color: var(--color-slate-900);
+  }
+
+  .select-menu__option[aria-selected='true'] {
+    font-weight: 600;
+    color: var(--color-slate-900);
+  }
+
+  .select-menu__option[aria-disabled='true'] {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .dark .select-menu__option {
+    color: var(--color-slate-300);
+  }
+
+  .dark .select-menu__option[data-active='true'] {
+    background-color: var(--color-slate-800);
+    color: var(--color-white);
+  }
+
+  .dark .select-menu__option[aria-selected='true'] {
+    color: var(--color-white);
+  }
+
+  .select-menu__check {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    color: var(--color-primary-600);
+    visibility: hidden;
+  }
+
+  .dark .select-menu__check {
+    color: var(--color-primary-400);
+  }
+
+  .select-menu__option[aria-selected='true'] > .select-menu__check {
+    visibility: visible;
+  }
+
+  .select-menu__label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .select-menu__hint {
+    margin-left: 1rem;
+    font-size: var(--text-xs);
+    font-weight: 400;
+    color: var(--color-slate-500);
+  }
+
+  .dark .select-menu__hint {
+    color: var(--color-slate-400);
+  }
+
+  /* A row of choices of which one is on. The chosen one is a raised chip on a sunken track. */
+  .segmented {
+    display: inline-flex;
+    gap: 0.125rem;
+    padding: 0.1875rem;
+    border: 1px solid var(--color-slate-200);
+    border-radius: 0.5rem;
+    background-color: var(--color-slate-100);
+  }
+
+  .segmented__option {
+    height: 1.75rem;
+    padding: 0 0.75rem;
+    border-radius: 0.3125rem;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: var(--color-slate-600);
+    cursor: pointer;
+    transition:
+      color 0.15s ease,
+      background-color 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+
+  .segmented__option:hover {
+    color: var(--color-slate-900);
+  }
+
+  .segmented__option[aria-checked='true'] {
+    background-color: var(--color-white);
+    color: var(--color-slate-900);
+    box-shadow:
+      0 1px 2px rgb(15 23 42 / 0.16),
+      0 0 0 1px rgb(15 23 42 / 0.04);
+  }
+
+  .dark .segmented {
+    border-color: var(--color-slate-700);
+    background-color: var(--color-slate-800);
+  }
+
+  .dark .segmented__option {
+    color: var(--color-slate-400);
+  }
+
+  .dark .segmented__option:hover {
+    color: var(--color-white);
+  }
+
+  .dark .segmented__option[aria-checked='true'] {
+    background-color: var(--color-slate-600);
+    color: var(--color-white);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  }
+
+  /* A finger needs more room than a pointer: both controls grow to a comfortable press. */
+  @media (pointer: coarse) {
+    .select-menu__control {
+      height: 2.5rem;
+    }
+
+    .select-menu__option {
+      padding-block: 0.625rem;
+    }
+
+    .segmented__option {
+      height: 2rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .select-menu__caret,
+    .select-menu__list {
+      transition: none;
+      animation: none;
+    }
+  }
+}
