@@ -29,6 +29,40 @@ if (changes === null) {
 
 [`gitlabChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/gitlab/#api-gitlabChangeRequests) answers the capability, or `null` with one sentence that says why: no repository, one on another host, no token, or an API over plain HTTP. It asks the host nothing to find out. A call that fails rejects with a [`ForgeError`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ForgeError), whose [`kind`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ForgeError-prop-kind) says whether GitLab refused, did not answer, or asked to wait.
 
+## Verifying a webhook
+
+[`verifyGitlabWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/gitlab/#api-verifyGitlabWebhook) takes either of GitLab's two secrets, and the secret you pass decides which it checks, never the request. Every comparison takes constant time over Web Crypto. A runtime without `crypto.subtle`, such as a browser page outside a secure context, makes it reject; every other failure is `false`.
+
+```typescript
+import { verifyGitlabWebhook } from '@hyperfrontend/forge/gitlab'
+import { httpError, jsonResponse, route } from '@hyperfrontend/server'
+
+// why: the signing token as GitLab shows it, whsec_ and all
+const signingToken = process.env.WEBHOOK_SIGNING_TOKEN ?? ''
+
+const gitlabEvents = route('POST', '/hooks/gitlab', async (request) => {
+  const body = await request.body.bytes(65536)
+  if (!(await verifyGitlabWebhook(request.headers, body, signingToken))) throw httpError(401, 'signature-invalid')
+  const event = await request.body.json(65536)
+  return jsonResponse(202, { received: event !== null })
+})
+```
+
+**The signing token** (GitLab 19.0 and later) is the one to use. Pass it as GitLab shows it, whsec\_ and all. It signs `webhook-id`, `webhook-timestamp` and the body, as Standard Webhooks does, and the delivery's time must be within 300 seconds of your clock either way, so keep the clock synchronised. The options set another tolerance or clock. A delivery sent again inside that window passes, so refuse a `webhook-id` you have seen, keeping each for twice the tolerance.
+
+**The secret token** is for instances older than 19.0, and is GitLab's weaker mode: `X-Gitlab-Token` carries it in plain text and covers no part of the body, so only HTTPS keeps the body from being changed. It is a password in a header: keep request logging off that header. A secret token must not begin with whsec\_.
+
+**Never hold both kinds in one list of secrets.** Trying the token when the signature fails lets whoever holds the token, which travels with every delivery, forge any body by leaving the signature out. To move to the signing token without a window:
+
+1. Add a signing token to the webhook on GitLab and keep the secret token, so every delivery carries both.
+2. Give your receiver the whsec\_ value in place of the secret token.
+3. Remove the secret token from the webhook.
+
+- **Pass the bytes as they arrived.** A body parsed and serialised again is other bytes, and fails.
+- **Verify before parsing**, and parse only what was verified: those bytes, or a decoding of exactly those bytes. Above, the JSON parse reads the same memoised bytes.
+- **The limit on the body is yours**, set where it is read.
+- **Rotate your own secret** by trying each one you hold in turn, all of one kind.
+
 ## The token and the API
 
 [`gitlabEnvironment`](https://www.hyperfrontend.dev/docs/libraries/forge/gitlab/#api-gitlabEnvironment) reads the token from GITLAB_TOKEN, and the API's root from CI_API_V4_URL. Both are for the server CI_SERVER_URL names, or gitlab.com without it. For a project anywhere else it answers no token. The token a CI job is given by itself is not read: GitLab lets it neither open a merge request nor write a note.

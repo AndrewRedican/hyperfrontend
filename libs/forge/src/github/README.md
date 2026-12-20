@@ -29,6 +29,30 @@ if (changes === null) {
 
 [`githubChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/github/#api-githubChangeRequests) answers the capability, or `null` with one sentence that says why: no repository, one on another host, no token, or an API over plain HTTP. It asks the host nothing to find out. A call that fails rejects with a [`ForgeError`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ForgeError), whose [`kind`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ForgeError-prop-kind) says whether GitHub refused, did not answer, or asked to wait.
 
+## Verifying a webhook
+
+[`verifyGithubWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/github/#api-verifyGithubWebhook) checks that `X-Hub-Signature-256` is `sha256=` and the HMAC-SHA-256 of the body under the webhook's secret, comparing in constant time over Web Crypto. A runtime without `crypto.subtle`, such as a browser page outside a secure context, makes it reject; every other failure is `false`.
+
+```typescript
+import { verifyGithubWebhook } from '@hyperfrontend/forge/github'
+import { httpError, jsonResponse, route } from '@hyperfrontend/server'
+
+const secret = process.env.WEBHOOK_SECRET ?? ''
+
+const githubEvents = route('POST', '/hooks/github', async (request) => {
+  const body = await request.body.bytes(65536)
+  if (!(await verifyGithubWebhook(request.headers, body, secret))) throw httpError(401, 'signature-invalid')
+  const event = await request.body.json(65536)
+  return jsonResponse(202, { received: event !== null })
+})
+```
+
+- **Pass the bytes as they arrived.** A body parsed and serialised again is other bytes, and fails.
+- **Verify before parsing**, and parse only what was verified: those bytes, or a decoding of exactly those bytes. Above, the JSON parse reads the same memoised bytes.
+- **The limit on the body is yours**, set where it is read.
+- **Refuse a delivery you have seen**: a genuine delivery sent again passes every check. GitHub sends a redelivery with the same `X-GitHub-Delivery`, but that header is outside the signature, so whoever holds a copy can resend it under a new one. A digest of the body is the key nobody can change.
+- **Rotate your own secret** by trying each secret you hold in turn.
+
 ## The token and the API
 
 [`githubEnvironment`](https://www.hyperfrontend.dev/docs/libraries/forge/github/#api-githubEnvironment) reads the token from GITHUB_TOKEN and the API's root from GITHUB_API_URL, both for the server GITHUB_SERVER_URL names, or github.com without it. GH_TOKEN is for github.com alone, where it comes first. For a repository anywhere else it answers no token, so a remote with a look-alike name is never sent yours.

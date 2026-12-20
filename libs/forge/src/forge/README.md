@@ -97,6 +97,8 @@ esac
 
 A shell comparison does not take constant time, so use it to check a delivery by hand, not in a receiver.
 
+[`verifyForgeWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-verifyForgeWebhook) does the first step for a receiver: given the request's headers, it reads `X-Forge-Signature-256` itself, compares every value in constant time over Web Crypto and refuses an empty secret, and it runs wherever `crypto.subtle` exists. [`verifyPushSignature`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-verifyPushSignature) stays for a caller on Node.js that has the header in hand.
+
 ### Rotating a secret
 
 While a secret is being rotated, the instance sends two values: one under the new secret and one under the previous. Set the hook secret's previous variable to the old value and its variable to the new one, move the receiver to the new secret, then remove the previous variable. A receiver holding either secret accepts every delivery throughout, so there is no moment when both sides must change at once.

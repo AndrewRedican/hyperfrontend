@@ -29,6 +29,31 @@ if (changes === null) {
 
 [`forgejoChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/forgejo/#api-forgejoChangeRequests) answers the capability, or `null` with one sentence that says why: no repository, one on another host, no token, or an API over plain HTTP. It asks the host nothing to find out. A call that fails rejects with a [`ForgeError`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ForgeError), whose [`kind`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ForgeError-prop-kind) says whether Forgejo refused, did not answer, or asked to wait.
 
+## Verifying a webhook
+
+[`verifyForgejoWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/forgejo/#api-verifyForgejoWebhook) checks that `X-Forgejo-Signature` is the HMAC-SHA-256 of the body under the webhook's secret, in hexadecimal with no prefix, comparing in constant time over Web Crypto. A runtime without `crypto.subtle`, such as a browser page outside a secure context, makes it reject; every other failure is `false`.
+
+```typescript
+import { verifyForgejoWebhook } from '@hyperfrontend/forge/forgejo'
+import { httpError, jsonResponse, route } from '@hyperfrontend/server'
+
+const secret = process.env.WEBHOOK_SECRET ?? ''
+
+const forgejoEvents = route('POST', '/hooks/forgejo', async (request) => {
+  const body = await request.body.bytes(65536)
+  if (!(await verifyForgejoWebhook(request.headers, body, secret))) throw httpError(401, 'signature-invalid')
+  const event = await request.body.json(65536)
+  return jsonResponse(202, { received: event !== null })
+})
+```
+
+- **Gitea is taken too.** Gitea sends only `X-Gitea-Signature`, which is read when Forgejo's header is absent; a Forgejo header that is present, even empty, is never passed over. A Forgejo delivery also carries GitHub's header, with GitHub's scheme.
+- **Pass the bytes as they arrived.** A body parsed and serialised again is other bytes, and fails.
+- **Verify before parsing**, and parse only what was verified: those bytes, or a decoding of exactly those bytes. Above, the JSON parse reads the same memoised bytes.
+- **The limit on the body is yours**, set where it is read.
+- **Refuse a delivery you have seen**, by a digest of the body: a genuine delivery sent again passes every check. Not by `X-Forgejo-Delivery`, which a replay from Forgejo's own page sends anew with the same body (Forgejo 17.0.4), and which is outside the signature.
+- **Rotate your own secret** by trying each secret you hold in turn.
+
 ## The token and the API
 
 [`forgejoEnvironment`](https://www.hyperfrontend.dev/docs/libraries/forge/forgejo/#api-forgejoEnvironment) reads the token from FORGEJO_TOKEN, and the API's root from FORGEJO_API_URL. Both are for the server FORGEJO_SERVER_URL names, which has to be set: no instance is the usual one, so a token without a server could be anyone's. A Forgejo CI job has all three.
