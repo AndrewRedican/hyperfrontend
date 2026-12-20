@@ -459,7 +459,7 @@ describe('@hyperfrontend/forge service', () => {
   describe('step 7: a webhook that fails once', () => {
     let created: ApiAnswer
     let seen: Delivery[]
-    let checks: { signed: boolean; event: string | null; delivery: string | null }[]
+    let checks: { signed: boolean; webhook: boolean[]; event: string | null; delivery: string | null }[]
 
     before(async () => {
       created = await api('POST', '/repositories/e2e/public/hooks', { url: `${hooks.origin}/pushed`, events: ['push'], secret: 'e2e' })
@@ -468,15 +468,22 @@ describe('@hyperfrontend/forge service', () => {
       seen = hooks.deliveries.slice(0, 2)
       checks = consumer.run(
         async ({ deliveries, secret }) => {
-          const { checkPushEvent, verifyPushSignature } = await import('@hyperfrontend/forge/forge')
-          return deliveries.map((delivery) => {
+          const { checkPushEvent, verifyForgeWebhook, verifyPushSignature } = await import('@hyperfrontend/forge/forge')
+          const checked: { signed: boolean; webhook: boolean[]; event: string | null; delivery: string | null }[] = []
+          for (const delivery of deliveries) {
             const event = checkPushEvent(JSON.parse(delivery.body))
-            return {
+            const headers = { 'x-forge-signature-256': delivery.signature }
+            checked.push({
               signed: verifyPushSignature(delivery.body, delivery.signature, secret),
+              webhook: [
+                await verifyForgeWebhook(headers, delivery.body, secret),
+                await verifyForgeWebhook(headers, delivery.body, `${secret}-x`),
+              ],
               event: event?.event ?? null,
               delivery: event?.delivery ?? null,
-            }
-          })
+            })
+          }
+          return checked
         },
         { args: { deliveries: seen, secret: HOOK_SECRET } }
       )
@@ -492,6 +499,13 @@ describe('@hyperfrontend/forge service', () => {
 
     it('signs both attempts with the hook’s secret', () => {
       expect(checks.map((check) => check.signed)).toEqual([true, true])
+    })
+
+    it('verifies both attempts from their headers with the webhook verifier, and refuses them under another secret', () => {
+      expect(checks.map((check) => check.webhook)).toEqual([
+        [true, false],
+        [true, false],
+      ])
     })
 
     it('sends an event the package’s own check takes', () => {
