@@ -4,7 +4,7 @@ Git hooks owned by the workspace: a typed configuration of named steps per hook,
 
 ## Configuration
 
-The hooks live in `hooks.config.ts` at the workspace root, declared with [`defineHooks`](https://www.hyperfrontend.dev/docs/libraries/workspace/git-hooks/#api-defineHooks). Each of `pre-commit`, `commit-msg` and `pre-push` is a list of named steps that run in order, and the first step that fails ends the hook. A fourth list, named push, holds the steps `hf push` runs before it pushes.
+The hooks live in `hooks.config.ts` at the workspace root, declared with [`defineHooks`](https://www.hyperfrontend.dev/docs/libraries/workspace/git-hooks/#api-defineHooks). Each of `pre-commit`, `commit-msg` and `pre-push` is a list of named steps that run in order, and the first step that fails ends the hook. A fourth list, named push, holds the steps `hf push` runs before it pushes, and the settings of its change requests sit beside them (see Change requests).
 
 ```ts
 import { defineHooks } from '@hyperfrontend/workspace/git-hooks'
@@ -113,6 +113,49 @@ npx hf hooks run pre-push --only=version-check
 ```bash
 npx hf push --set-upstream origin feature
 ```
+
+## Change requests
+
+When the push steps and the push succeed, `hf push` finds the change request (a pull request or a merge request) of the branch it pushed, or opens one, and says so in one line:
+
+```text
+hf push: change request https://github.com/acme/app/pull/42
+```
+
+It opens one only for a push of the current branch to its own name: `hf push`, `hf push -u <remote>`, or `hf push -u <remote> <branch>` (or HEAD), on a configured remote. A push of anything else (a tag, another branch, a refspec with a colon, an address as the remote, `--dry-run`, `--delete`, `--tags`, `--all`, `--branches`, `--mirror`, `--prune`, `--repo`, `-n` or `-d` in a bundle of short options) pushes as `git push` would and opens nothing, and so does a push where push.default sends the branch to an upstream of another name. A push of the base branch opens nothing either.
+
+| Flag                  | What it does                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------ |
+| `--no-change-request` | Pushes and opens nothing                                                                   |
+| `--base=<branch>`     | The branch the change is proposed to; the remote's default branch otherwise                |
+| `--title=<text>`      | The title; the only commit's subject, or the oldest commit's, otherwise                    |
+| `--body-file=<path>`  | The body, read from the file or from standard input for `-`; made of the commits otherwise |
+
+The four flags take their value after `=` and are read before the push steps run, so a mistyped flag or an unreadable file stops the command before a step commits. A change request that is already open is found and left as it is; its body is not rewritten.
+
+The host is known by the remote's address. A host whose name says nothing, such as a self-hosted Forgejo, is declared in the settings below. The token comes from the adapter's own variables (GH_TOKEN or GITHUB_TOKEN, GITLAB_TOKEN, FORGEJO_TOKEN, each only for its own server), else from Git's credential helper for the host's web origin, asked without a prompt and given ten seconds. It is never printed or written. Without one, the line says where a token comes from and the command still exits 0; a host that refuses or does not answer ends it with 1, after the push. A clone of a fork, whose push remote is the fork, opens its change request inside the fork.
+
+`hf watch` follows the run of the branch's last pushed commit on a run-state service, one line per change, until it ends: the change request's own run first, else a main run of the commit. `--commit=<sha>` follows another commit the repository holds, named by its whole or short id in either case, and `--once` prints the state without waiting. Ctrl-C ends it with 130 at once, ending a credential helper or a read still in flight.
+
+```bash
+npx hf watch
+```
+
+The settings live under [`changeRequests`](https://www.hyperfrontend.dev/docs/libraries/workspace/git-hooks/#api-HooksConfig-prop-changeRequests) in `hooks.config.ts`, beside the hooks:
+
+```ts
+import { defineHooks } from '@hyperfrontend/workspace/git-hooks'
+
+export default defineHooks({
+  changeRequests: {
+    open: true,
+    hosts: { 'code.example.com': { kind: 'forgejo' } },
+    runState: { origin: 'https://runs.example.com', tenant: 'acme', host: 'github' },
+  },
+})
+```
+
+`open: false` turns opening off for every push, [`hosts`](https://www.hyperfrontend.dev/docs/libraries/workspace/git-hooks/#api-ChangeRequestSettings-prop-hosts) declares hosts by lower-case hostname, with an origin where theirs is not `https` on the default port, and [`runState`](https://www.hyperfrontend.dev/docs/libraries/workspace/git-hooks/#api-ChangeRequestSettings-prop-runState) names the service `hf watch` reads, its name for the repository and its name for the CI host.
 
 ## Building on the parts
 

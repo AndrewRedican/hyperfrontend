@@ -1,14 +1,19 @@
 /**
  * What `hooks.config.ts` and `hooks.local.config.ts` hold: per hook, the named steps that run in
- * order, and per clone, the steps it does not run. Both are checked when they are defined and
+ * order, what `hf push` and `hf watch` need to know of the repository's host and its run-state
+ * service, and per clone, the steps it does not run. Both are checked when they are defined and
  * again when they are loaded, so a file written without the helpers is read the same way.
  *
  * @module git-hooks/config
  */
 
+import type { DeclaredHosts } from '@hyperfrontend/forge/hosts'
+import { isKnownHost, KNOWN_HOSTS } from '@hyperfrontend/forge/hosts'
+import { isRunStateName } from '@hyperfrontend/forge/runs'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
-import { entries, freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { entries, freeze, keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
+import { parseURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
 import { refusal } from '../runner/refusal'
 
 /** The Git hooks a workspace configures, in the order a commit and a push reach them. */
@@ -43,8 +48,34 @@ export interface HookStep {
   readonly passArgs?: boolean
 }
 
-/** A workspace's hooks: the steps of each, in the order they run. */
-export type HooksConfig = { readonly [Hook in HookName]?: readonly HookStep[] }
+/** The steps of each hook, in the order they run. */
+export type HookLists = { readonly [Hook in HookName]?: readonly HookStep[] }
+
+/** The run-state service `hf watch` reads a commit's runs from. */
+export interface RunStateSettings {
+  /** The service's origin: `https:`, or `http:` on loopback. */
+  readonly origin: string
+  /** The service's name for the repository. */
+  readonly tenant: string
+  /** The service's name for the CI host the runs are written by. */
+  readonly host: string
+}
+
+/** What `hf push` and `hf watch` know of the repository's host and its runs. */
+export interface ChangeRequestSettings {
+  /** Whether `hf push` opens a change request for the branch it pushed; true when left out. */
+  readonly open?: boolean
+  /** Hosts whose name does not say what software they run, by lower-case hostname. */
+  readonly hosts?: DeclaredHosts
+  /** Where `hf watch` reads runs from; it needs it. */
+  readonly runState?: RunStateSettings
+}
+
+/** A workspace's hooks: the steps of each, in the order they run, and the settings of the change requests. */
+export interface HooksConfig extends HookLists {
+  /** What `hf push` and `hf watch` know of the repository's host and its runs. No hook: no step list reads it. */
+  readonly changeRequests?: ChangeRequestSettings
+}
 
 /** What one clone changes about the workspace's hooks. */
 export interface LocalHooksConfig {
@@ -54,6 +85,21 @@ export interface LocalHooksConfig {
 
 /** The lists of steps a configuration may hold. */
 const HOOK_NAMES: readonly string[] = [...GIT_HOOKS, PUSH_STEPS]
+
+/** The member of a configuration that holds the settings of the change requests, beside the hooks. */
+const CHANGE_REQUESTS = 'changeRequests'
+
+/** What the settings of the change requests may hold. */
+const SETTINGS_FIELDS = ['open', 'hosts', 'runState']
+
+/** What a declared host may hold. */
+const HOST_FIELDS = ['kind', 'origin']
+
+/** What the run-state settings may hold. */
+const RUN_STATE_FIELDS = ['origin', 'tenant', 'host']
+
+/** The hostnames of loopback, as a parsed URL writes them. */
+const LOOPBACK = /^(?:localhost|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|\[::1\])$/
 
 /** What a step may hold. */
 const STEP_FIELDS = ['name', 'run', 'env', 'failText', 'stageFixed', 'passArgs']
@@ -110,11 +156,91 @@ function checkedStep(hook: string, step: unknown): string {
 }
 
 /**
+ * Refuses a member a settings object does not take.
+ *
+ * @param at - Where the object is, for the refusal
+ * @param value - The object
+ * @param fields - What it may hold
+ * @throws {Error} A refusal naming the first member it does not take
+ */
+function onlyFields(at: string, value: Record<string, unknown>, fields: readonly string[]): void {
+  const unknown = keys(value).find((field) => !fields.includes(field))
+  if (unknown !== undefined) throw refusal(`${at} has no field ${unknown}; it takes ${fields.join(', ')}`)
+}
+
+/**
+ * Reads a text as a web origin of one of the protocols allowed.
+ *
+ * @param value - What a field holds
+ * @param secure - Whether plain `http:` is refused off loopback
+ * @returns True for an origin with nothing after it, `https:` or allowed `http:`
+ */
+function isOrigin(value: unknown, secure: boolean): boolean {
+  const url = typeof value === 'string' ? parseURL(value) : null
+  if (url === null || url.origin !== value) return false
+  return url.protocol === 'https:' || (url.protocol === 'http:' && (!secure || LOOPBACK.test(url.hostname)))
+}
+
+/**
+ * Refuses a declared host that `hostOf` could not look up or whose origin is not a web origin.
+ *
+ * @param hostname - The key it is declared under
+ * @param host - What the key holds
+ * @throws {Error} A refusal naming the field that is wrong, never echoing a value
+ */
+function checkHost(hostname: string, host: unknown): void {
+  // how: a parsed URL lower-cases its hostname and cuts off a port, a path and a user, so only a lower-case hostname comes back as it went in
+  if (parseURL(`http://${hostname}`)?.hostname !== hostname) {
+    throw refusal(`${CHANGE_REQUESTS}.hosts: every key is a lower-case hostname, with no port or path`)
+  }
+  const at = `${CHANGE_REQUESTS}.hosts.${hostname}`
+  if (!isRecord(host)) throw refusal(`${at} is an object with a kind`)
+  onlyFields(at, host, HOST_FIELDS)
+  if (typeof host['kind'] !== 'string' || !isKnownHost(host['kind'])) throw refusal(`${at}.kind is one of ${KNOWN_HOSTS.join(', ')}`)
+  if (host['origin'] !== undefined && !isOrigin(host['origin'], false)) throw refusal(`${at}.origin is an http: or https: origin`)
+}
+
+/**
+ * Refuses run-state settings a client could not be built from.
+ *
+ * @param runState - What the field holds
+ * @throws {Error} A refusal naming the field that is wrong, never echoing a value
+ */
+function checkRunState(runState: unknown): void {
+  const at = `${CHANGE_REQUESTS}.runState`
+  if (!isRecord(runState)) throw refusal(`${at} is an object with an origin, a tenant and a host`)
+  onlyFields(at, runState, RUN_STATE_FIELDS)
+  if (!isOrigin(runState['origin'], true)) throw refusal(`${at}.origin is an https: origin, or http: on loopback`)
+  for (const name of ['tenant', 'host'] as const) {
+    const value = runState[name]
+    if (typeof value !== 'string' || !isRunStateName(name, value)) throw refusal(`${at}.${name} is not a name the run-state service takes`)
+  }
+}
+
+/**
+ * Refuses settings of the change requests that `hf push` or `hf watch` could not use.
+ *
+ * @param settings - What the member holds
+ * @throws {Error} A refusal naming the field that is wrong, never echoing a value
+ */
+function checkChangeRequests(settings: unknown): void {
+  if (!isRecord(settings)) throw refusal(`${CHANGE_REQUESTS} is an object`)
+  onlyFields(CHANGE_REQUESTS, settings, SETTINGS_FIELDS)
+  if (settings['open'] !== undefined && typeof settings['open'] !== 'boolean') throw refusal(`${CHANGE_REQUESTS}.open is true or false`)
+  const { hosts, runState } = settings
+  if (hosts !== undefined) {
+    if (!isRecord(hosts)) throw refusal(`${CHANGE_REQUESTS}.hosts is an object of hosts by hostname`)
+    for (const [hostname, host] of entries(hosts)) checkHost(hostname, host)
+  }
+  if (runState !== undefined) checkRunState(runState)
+}
+
+/**
  * Reads a value as a hooks configuration.
  *
  * @param value - What `hooks.config.ts` exports
  * @returns The configuration
- * @throws {Error} A refusal naming the hook it does not know, or the step that could not run or share its name
+ * @throws {Error} A refusal naming the hook it does not know, the step that could not run or share its name, or the setting that is wrong
  *
  * @example Reading what a configuration file exports
  * ```typescript
@@ -122,11 +248,16 @@ function checkedStep(hook: string, step: unknown): string {
  *
  * checkHooks({ 'pre-push': [{ name: 'lint', run: ['hf', 'affected', '-t', 'lint'] }] }) // => the same object
  * checkHooks({ 'post-merge': [] }) // throws: post-merge is not a hook this configures; the hooks are pre-commit, commit-msg, pre-push, push
+ * checkHooks({ changeRequests: { open: 'yes' } }) // throws: changeRequests.open is true or false
  * ```
  */
 export function checkHooks(value: unknown): HooksConfig {
   if (!isRecord(value)) throw refusal('the hooks are an object with a list of steps per hook')
   for (const [hook, steps] of entries(value)) {
+    if (hook === CHANGE_REQUESTS) {
+      checkChangeRequests(steps)
+      continue
+    }
     if (!HOOK_NAMES.includes(hook)) throw refusal(`${hook} is not a hook this configures; the hooks are ${HOOK_NAMES.join(', ')}`)
     if (!isArray(steps)) throw refusal(`${hook} takes a list of steps`)
     const names = steps.map((step) => checkedStep(hook, step))
@@ -161,9 +292,9 @@ export function checkLocalHooks(value: unknown): LocalHooksConfig {
  * Declares the hooks of a workspace, in `hooks.config.ts` at its root. Each hook is a list of
  * named steps that run in order; the first that fails ends the hook.
  *
- * @param config - The steps of each hook
+ * @param config - The steps of each hook, and the settings of the change requests
  * @returns The configuration, checked
- * @throws {Error} A refusal naming the hook it does not know, or the step that could not run or share its name
+ * @throws {Error} A refusal naming the hook it does not know, the step that could not run or share its name, or the setting that is wrong
  *
  * @example Formatting what is committed and checking what is pushed
  * ```typescript
@@ -178,6 +309,19 @@ export function checkLocalHooks(value: unknown): LocalHooksConfig {
  *       failText: 'A check failed. Each task wrote its log under .hf/logs.',
  *     },
  *   ],
+ * })
+ * ```
+ *
+ * @example A repository on a self-hosted Forgejo whose runs `hf watch` follows
+ * ```typescript
+ * import { defineHooks } from '@hyperfrontend/workspace/git-hooks'
+ *
+ * export default defineHooks({
+ *   push: [{ name: 'version', run: ['hf', 'run', 'workspace:version:all'] }],
+ *   changeRequests: {
+ *     hosts: { 'code.example.com': { kind: 'forgejo' } },
+ *     runState: { origin: 'https://runs.example.com', tenant: 'acme', host: 'forgejo' },
+ *   },
  * })
  * ```
  */
@@ -219,6 +363,8 @@ export function defineLocalHooks(config: LocalHooksConfig): LocalHooksConfig {
  */
 export function stepNames(config: HooksConfig): ReadonlySet<string> {
   return createSet(
-    entries(config).flatMap(([hook, steps]) => (steps as readonly HookStep[]).flatMap((step) => [step.name, `${hook}:${step.name}`]))
+    entries(config)
+      .filter(([hook]) => hook !== CHANGE_REQUESTS)
+      .flatMap(([hook, steps]) => (steps as readonly HookStep[]).flatMap((step) => [step.name, `${hook}:${step.name}`]))
   )
 }

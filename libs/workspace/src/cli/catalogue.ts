@@ -6,7 +6,9 @@
  * runs prettier; `generate <generator> [...] [--dry-run]` runs a generator over the workspace;
  * `show projects [--with-target=<target>] [--json]` lists the projects; `graph <command>` prints
  * and persists the graph; `hooks run <hook>` runs the steps of a Git hook; `push` runs the steps
- * that come before a push, then pushes. Each answers `--help` or `-h` with its usage and runs
+ * that come before a push, then pushes and finds or opens the branch's change request; `watch
+ * [--branch=<branch>] [--commit=<sha>] [--once]` follows the run of a commit on the run-state
+ * service until it is over. Each answers `--help` or `-h` with its usage and runs
  * nothing. The dispatch answers `run` itself and reads this table for every other word, so a
  * command added here changes nothing a task passes through.
  *
@@ -25,6 +27,7 @@ import { pathToFileURL } from 'node:url'
 import { max } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { hasOwn } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { commitChanges, createFsTree } from '@hyperfrontend/project-scope/vfs'
+import { runWatchCommand, WATCH_USAGE } from '../change-requests/watch'
 import { HOOKS_USAGE, PUSH_USAGE, runHooksCommand, runPushCommand } from '../git-hooks/command'
 import { selectAffected } from '../graph/affected/select'
 import { changeSet } from '../graph/changes'
@@ -192,6 +195,7 @@ export const COMMANDS: Readonly<Record<string, readonly [Command, string]>> = {
   // why: Git's own arguments follow the hook's name, and a help word read among them would skip the hook and exit cleanly
   hooks: answeringHelp(runHooksCommand, HOOKS_USAGE, 2),
   push: answeringHelp(runPushCommand, PUSH_USAGE),
+  watch: answeringHelp(runWatchCommand, WATCH_USAGE),
 }
 
 /** What the command line prints about itself. */
@@ -208,7 +212,8 @@ Commands:
   show projects [--with-target=<target>] [--json]      List the projects
   graph <command>                                      Print and explain the workspace graph
   hooks run <hook> [--only=<steps>] [--skip=<steps>]   Run the steps of a Git hook, as its stub does
-  push [arguments of git push]                         Run the steps that come before a push, then push
+  push [arguments of git push]                         Run the steps that come before a push, push, then open a change request
+  watch [--branch=<branch>] [--commit=<sha>] [--once]  Follow the run of the last pushed commit until it ends
 `
 
 /**

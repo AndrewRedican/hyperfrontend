@@ -39,7 +39,7 @@ function entryOf(name: string): readonly [Command, string] {
 }
 
 describe('isOwnCommand', () => {
-  it.each(['run', 'run-many', 'affected', 'format', 'generate', 'show', 'graph', 'hooks', 'push'])('owns %s', (word) => {
+  it.each(['run', 'run-many', 'affected', 'format', 'generate', 'show', 'graph', 'hooks', 'push', 'watch'])('owns %s', (word) => {
     expect(isOwnCommand(word)).toBe(true)
   })
 
