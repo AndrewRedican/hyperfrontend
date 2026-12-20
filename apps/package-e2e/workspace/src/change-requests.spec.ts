@@ -206,7 +206,8 @@ describe('hf push', () => {
     const run = hf(['push', '--help'])
     expect({ status: run.status, stdout: run.stdout }).toEqual({
       status: 0,
-      stdout: 'usage: hf push [--no-change-request] [--base=<branch>] [--title=<text>] [--body-file=<path>] [arguments of git push ...]\n',
+      stdout:
+        'usage: hf push [--change-request | --no-change-request] [--base=<branch>] [--title=<text>] [--body-file=<path>] [arguments of git push ...]\n',
     })
   })
 })
