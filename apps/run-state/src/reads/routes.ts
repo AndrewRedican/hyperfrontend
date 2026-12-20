@@ -1,4 +1,4 @@
-import type { AttemptRef, GraphDocument, PlannedCommits, ProjectStatus, RunPlan } from '@hyperfrontend/forge/runs'
+import type { AttemptRef, GraphDocument, PlannedCommits, ProjectStatus, QueuedRuns, RunPlan } from '@hyperfrontend/forge/runs'
 import type { Route, ServiceRequest } from '@hyperfrontend/server'
 import type { MetadataStore } from '@hyperfrontend/server/store'
 import type { Place, Trust } from '../identity/trust'
@@ -10,6 +10,7 @@ import { isRunStateName } from '@hyperfrontend/forge/runs'
 import { parseInt } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { httpError, route } from '@hyperfrontend/server'
 import { runSummary } from '../state/derive'
+import { retainQueued } from '../state/retention'
 import { stateStore } from '../state/store'
 import { answerJson } from './cache'
 import { attemptView, legsView, listView, loadFamily, resultsView } from './views'
@@ -68,7 +69,8 @@ function shaped(holds: boolean): void {
 
 /**
  * Builds the routes of every JSON read: a list of runs, one run, one attempt with its plan, its legs and the results of a leg, which commits a
- * main run published a plan for, a project's status with its coverage, and the graph; the badges are drawn by `badgeRoutes`. No read needs a
+ * main run published a plan for, a project's status with its coverage, the graph, and the runs the host has queued that have not opened an
+ * attempt yet; the badges are drawn by `badgeRoutes`. No read needs a
  * credential. A tenant the settings do not mark public answers 404 to every read, as one that does not exist does, and a name that fails its
  * shape answers 400. Every JSON answer carries a weak entity tag and says how long it may be kept.
  *
@@ -216,6 +218,10 @@ export function readRoutes(service: ReadService): Record<string, Route> {
       }
       const document: GraphDocument = held.value.document
       return answerJson(request, document, 60)
+    }),
+    queued: route('GET', '/v1/:tenant/queued', async (request) => {
+      const answer: QueuedRuns = { schema: 1, runs: await retainQueued(open(request), service.now()) }
+      return answerJson(request, answer, 5)
     }),
   }
 }

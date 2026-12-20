@@ -2,11 +2,12 @@ import type { Step } from '@hyperfrontend/server'
 import type { Identified } from '@hyperfrontend/server/identity'
 import type { KeyValueStore } from '@hyperfrontend/server/store'
 import type { WriteLimitSettings } from './settings'
+import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { credentialKey } from '@hyperfrontend/server/identity'
 import { addressKey } from '@hyperfrontend/server/shield'
 import { rateLimit } from '@hyperfrontend/server/store'
 
-/** The three counts the service holds requests to. */
+/** The counts the service holds requests to. */
 export interface Limits {
   /** Counts every read against the client's address. A request that is no read, and a badge's, passes uncounted. */
   readonly reads: Step
@@ -14,6 +15,8 @@ export interface Limits {
   readonly perCredential: Step<Identified>
   /** Counts a write against the run its path names. The service asks it only for a write that ends nothing. */
   readonly perRun: Step
+  /** Counts a delivery of the CI host against the repository whose secret signed it: the one route that takes no credential to count by. */
+  deliveries(tenant: string, repositoryId: string): Step
 }
 
 /** What the limits are built from. */
@@ -44,13 +47,17 @@ function isBadge(path: string): boolean {
 // note: The tenant the count of an address is kept under: a read has no caller, so the service uses a name of its own.
 const SERVICE_TENANT = 'run-state'
 
+// note: How many deliveries one repository's webhook may make a minute: far above the few events a run sends, far below what floods a store.
+const DELIVERIES_PER_MINUTE = 120
+
 /**
- * Builds the service's three counts on one key-value store. Every write is counted per credential, so no holder of a run's credential can
+ * Builds the service's counts on one key-value store. Every write is counted per credential, so no holder of a run's credential can
  * spend another holder's allowance. A second count per run applies only to a write that ends nothing, so the reports a contradiction depends
- * on cannot be starved through a count that is shared. Reads are counted by client address.
+ * on cannot be starved through a count that is shared. Reads are counted by client address, and the CI host's deliveries by the repository
+ * whose secret signed them, 120 a minute.
  *
  * @param options - The store, the numbers and the clock.
- * @returns The three steps.
+ * @returns The three steps, and the count of each repository's deliveries.
  *
  * @example The counts of a service on a memory store
  * ```typescript
@@ -63,7 +70,21 @@ const SERVICE_TENANT = 'run-state'
  */
 export function createLimits(options: LimitOptions): Limits {
   const { store, writes, now } = options
+  const deliveries = createMap<string, Step>()
   return {
+    deliveries: (tenant, repositoryId) => {
+      const key = `${tenant} ${repositoryId}`
+      const found = deliveries.get(key)
+      if (found !== undefined) {
+        return found
+      }
+      const counted = rateLimit(
+        { name: 'deliveries', store, limit: DELIVERIES_PER_MINUTE, perMs: 60000, subject: () => ({ tenant, key: repositoryId }) },
+        { now }
+      )
+      deliveries.set(key, counted)
+      return counted
+    },
     reads: rateLimit(
       {
         name: 'reads',

@@ -1,8 +1,10 @@
 import type { RunContext, ServiceDefinition } from '@hyperfrontend/server'
+import type { Secret } from '@hyperfrontend/server/environment'
 import type { IdentityDeps } from '@hyperfrontend/server/identity'
 import type { ShieldConnectionDeps } from '@hyperfrontend/server/shield'
 import type { AuditLog, KeyValueStore, MetadataStore } from '@hyperfrontend/server/store'
 import type { RunStateEnvironment } from './environment'
+import type { DeliveryHook } from './host/github/events'
 import type { RunStateSettings } from './settings'
 import type { WriteKind, WriteService } from './writes/route'
 import { RUN_BOUNDS } from '@hyperfrontend/forge/runs'
@@ -15,6 +17,7 @@ import { bearerToken, createTokenVerifier, requireIdentity, requireRole, service
 import { openLines } from '@hyperfrontend/server/lines'
 import { excludedClients, openShield, reportRefusals, tripwire } from '@hyperfrontend/server/shield'
 import { environmentShape } from './environment'
+import { githubEventRoutes } from './host/github/events'
 import { createTrust } from './identity/trust'
 import { createLimits } from './limits'
 import { badgeCache } from './reads/badge-cache'
@@ -84,6 +87,24 @@ function endsAny(body: unknown): boolean {
 }
 
 /**
+ * Lists the repositories whose host may tell the service of the runs it queues: each with a webhook in the settings whose secret is set.
+ *
+ * @param settings - The structural settings.
+ * @param secrets - The secret of each webhook, under the variable its settings name, or null where it is not set.
+ * @returns The repositories, with what a delivery is held to.
+ */
+function hooksOf(settings: RunStateSettings, secrets: Readonly<Record<string, Secret | null>>): DeliveryHook[] {
+  return settings.issuers.flatMap((issuer) =>
+    issuer.repositories.flatMap(({ tenant, repositoryId, runPagePrefix, webhook }) => {
+      const secret = webhook === undefined ? null : (secrets[webhook.variable] as Secret | null)
+      return webhook === undefined || secret === null
+        ? []
+        : [{ tenant, host: issuer.host, repositoryId, runPagePrefix, workflows: webhook.workflows, secret: secret.reveal() }]
+    })
+  )
+}
+
+/**
  * Lists every kind of write the service takes, each with its path, its rule and its size.
  *
  * @returns The method, the pattern and the kind of each write, by the route's name.
@@ -120,7 +141,8 @@ function writeKinds(): Readonly<Record<string, readonly ['PUT' | 'POST', string,
  * A write is made by a workload of a CI host, proved by a signed token of the host's issuer, or by a service key where a host issues none.
  * The token's claims decide which repository, which run and which try it may write, and whether it writes main runs or change runs; nothing
  * of that is read from a body. Every write is safe to send twice, a thing holds at most one end, and an end that differs from the one held
- * is kept as a conflict that reads as a failure. A read needs no credential.
+ * is kept as a conflict that reads as a failure. A read needs no credential. The CI host may also tell the service, through a signed webhook,
+ * of the runs it has queued before any of them writes.
  *
  * The service opens its stores before it listens and closes them after its listener, so no request in flight meets a closed store.
  *
@@ -189,6 +211,12 @@ export function defineRunState(deps: RunStateDeps): ServiceDefinition<RunStateEn
       const reads = readRoutes({ ...service, abandonedAfterMs: values.state.RUN_STATE_ABANDONED_AFTER })
       const cache = badgeCache({ now: deps.now, redrawMs: BADGE_REDRAW_MS, most: BADGE_CACHE_SIZE })
       const badges = badgeRoutes({ ...service, held, cache, abandonedAfterMs: values.state.RUN_STATE_ABANDONED_AFTER })
+      const events = githubEventRoutes({
+        metadata: service.metadata,
+        now: deps.now,
+        hooks: hooksOf(settings, values.webhooks),
+        deliveries: service.limits.deliveries,
+      })
       const shield = openShield(
         { service: 'run-state', origin: values.shield.SHIELD_ORIGIN, key: values.shield.SHIELD_KEY },
         { ...deps.shield, report: context.report }
@@ -204,7 +232,7 @@ export function defineRunState(deps: RunStateDeps): ServiceDefinition<RunStateEn
             excludedClients(shield),
             cors({ origins: values.site.RUN_STATE_ALLOWED_ORIGINS, headers: ['If-None-Match'] }),
             reportRefusals(shield, service.limits.reads),
-            router({ ...reads, ...badges, ...writes }),
+            router({ ...reads, ...badges, ...events, ...writes }),
             tripwire(shield),
           ],
         },

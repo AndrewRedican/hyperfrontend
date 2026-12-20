@@ -59,6 +59,8 @@ export type RunStateEnvironment = {
   readonly logs: LineVariables
   /** The secret of each service key, under the variable its settings name. */
   readonly keys: Readonly<Record<string, Variable<Secret>>>
+  /** The secret of each repository's webhook, under the variable its settings name, or null where it is not set. */
+  readonly webhooks: Readonly<Record<string, Variable<Secret | null>>>
 }
 
 /**
@@ -107,8 +109,26 @@ export function asDirectory(): Reader<string> {
 }
 
 /**
+ * Reads a webhook's secret: at least 32 characters. The secret is optional, so that the service boots before it is set, and the kernel refuses a
+ * secret with a fallback, so this reader is declared no secret and keeps the text behind `reveal`, as a secret is.
+ *
+ * @returns A frozen reader that yields the secret.
+ *
+ * @example Reading a secret long enough, and one too short
+ * ```typescript
+ * asWebhookSecret().read('a-webhook-secret-of-at-least-32-characters')?.reveal() // => 'a-webhook-secret-of-at-least-32-characters'
+ * asWebhookSecret().read('short') // => undefined
+ * ```
+ */
+export function asWebhookSecret(): Reader<Secret> {
+  const secret = asSecret({ minLength: 32 })
+  return freeze({ expected: secret.expected, secret: false, read: (raw: string): Secret | undefined => secret.read(raw) })
+}
+
+/**
  * Declares the variables the service reads, by group: where it listens and how many proxies stand in front of it, which sites may read it
- * from a browser, where it keeps its data, how much it keeps and how it reads silence, and the secret of each service key the settings name.
+ * from a browser, where it keeps its data, how much it keeps and how it reads silence, the secret of each service key the settings name, and
+ * the secret of each repository's webhook, which may be left unset.
  *
  * @param settings - The structural settings, whose keys each name the variable their secret is read from.
  * @returns The declaration, for the kernel's environment.
@@ -148,5 +168,13 @@ export function environmentShape(settings: RunStateSettings): RunStateEnvironmen
     // why: without both variables the service writes to its standard output alone, as it does in development and under its specs
     logs: lineVariables(),
     keys: fromEntries(settings.keys.map((key) => [key.variable, required(asSecret({ minLength: 32 }))])),
+    // why: a repository's webhook is set up on its host after the service that takes it is deployed, so the service boots without its secret and takes no delivery until it is set
+    webhooks: fromEntries(
+      settings.issuers.flatMap((issuer) =>
+        issuer.repositories.flatMap(({ webhook }) =>
+          webhook === undefined ? [] : [[webhook.variable, optional<Secret | null>(asWebhookSecret(), null)] as const]
+        )
+      )
+    ),
   }
 }

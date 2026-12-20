@@ -145,7 +145,16 @@ export function writeHandler(service: WriteService, kind: WriteKind): Handler<Id
     const bytes = (await request.body.bytes(kind.maxBytes)).length
     const run = async (): Promise<ServiceResponse> => {
       const state = stateStore(service.metadata, names.tenant)
-      const outcome = await kind.rule({ state, writer, ref: names.ref, now: service.now(), body, bytes, part: names.part })
+      const outcome = await kind.rule({
+        state,
+        writer,
+        ref: names.ref,
+        now: service.now(),
+        body,
+        bytes,
+        part: names.part,
+        annotate: (key, value) => context.annotate(key, value),
+      })
       if (isRefused(outcome)) {
         return refuse(outcome)
       }

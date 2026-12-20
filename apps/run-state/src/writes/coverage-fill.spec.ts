@@ -1,17 +1,21 @@
-import type { CoverageTotals, EndedTaskReport, ProjectStatus } from '@hyperfrontend/forge/runs'
+import type { CoverageTotals, EndedTaskReport, NearLimitEntry, ProjectStatus } from '@hyperfrontend/forge/runs'
 import type { Running, Session } from '../__test-utils__/run'
 import type { StoredTasks } from '../state/documents'
 import { after, before } from 'node:test'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { ended, endedTask, running, runningTask } from '../__test-utils__/documents'
 import { runRunState, TENANT } from '../__test-utils__/run'
-import { fillsCoverage } from './tasks'
+import { fillsMeasures } from './tasks'
 
 const COVERAGE: CoverageTotals = {
   lines: { covered: 9, total: 10 },
   branches: { covered: 3, total: 4 },
   functions: { covered: 5, total: 5 },
 }
+
+const ENTRY: NearLimitEntry = { file: 'src/server.spec.ts', test: 'serves', durationMs: 280000, limitMs: 300000 }
+
+const NEAR: readonly NearLimitEntry[] = [ENTRY]
 
 /**
  * The end of a test task with coverage.
@@ -23,29 +27,51 @@ function covered(outcome: EndedTaskReport['outcome'] = 'success'): EndedTaskRepo
   return { ...endedTask('server:test', outcome), coverage: COVERAGE }
 }
 
-describe('fillsCoverage', () => {
+describe('fillsMeasures', () => {
   it('fills an end in with the coverage it lacked', () => {
-    expect(fillsCoverage(endedTask('server:test'), covered())).toBe(true)
+    expect(fillsMeasures(endedTask('server:test'), covered())).toBe(true)
   })
 
   it('takes an end that differs in anything but coverage for no fill', () => {
-    expect(fillsCoverage(endedTask('server:test'), covered('failure'))).toBe(false)
+    expect(fillsMeasures(endedTask('server:test'), covered('failure'))).toBe(false)
   })
 
   it('never replaces coverage that is held', () => {
-    expect(fillsCoverage(covered(), { ...covered(), coverage: { ...COVERAGE, lines: { covered: 10, total: 10 } } })).toBe(false)
+    expect(fillsMeasures(covered(), { ...covered(), coverage: { ...COVERAGE, lines: { covered: 10, total: 10 } } })).toBe(false)
   })
 
   it('takes an end without coverage for no fill', () => {
-    expect(fillsCoverage(endedTask('server:test'), { ...endedTask('server:test'), coverage: null })).toBe(false)
+    expect(fillsMeasures(endedTask('server:test'), { ...endedTask('server:test'), coverage: null })).toBe(false)
   })
 
   it('takes a start for no fill', () => {
-    expect(fillsCoverage(endedTask('server:test'), runningTask('server:test'))).toBe(false)
+    expect(fillsMeasures(endedTask('server:test'), runningTask('server:test'))).toBe(false)
   })
 
   it('fills in no task that has not ended', () => {
-    expect(fillsCoverage(runningTask('server:test'), covered())).toBe(false)
+    expect(fillsMeasures(runningTask('server:test'), covered())).toBe(false)
+  })
+
+  it('fills an end in with the near-limit list it lacked', () => {
+    expect(fillsMeasures(endedTask('server:test'), { ...endedTask('server:test'), nearLimit: NEAR })).toBe(true)
+  })
+
+  it('fills an end in with both measures it lacked', () => {
+    expect(fillsMeasures(endedTask('server:test'), { ...covered(), nearLimit: NEAR })).toBe(true)
+  })
+
+  it('fills in the near-limit list beside coverage that is held', () => {
+    expect(fillsMeasures(covered(), { ...covered(), nearLimit: NEAR })).toBe(true)
+  })
+
+  it('never replaces a near-limit list that is held, null included', () => {
+    expect(fillsMeasures({ ...endedTask('server:test'), nearLimit: null }, { ...endedTask('server:test'), nearLimit: NEAR })).toBe(false)
+  })
+
+  it('takes an end whose held coverage differs for no fill of the near-limit list', () => {
+    expect(fillsMeasures(covered(), { ...covered(), coverage: { ...COVERAGE, lines: { covered: 1, total: 10 } }, nearLimit: NEAR })).toBe(
+      false
+    )
   })
 })
 
@@ -113,6 +139,41 @@ describe('an end sent again with the coverage the service stored it without', ()
     expect(status.coverage).toEqual(
       expect.objectContaining({ leg: 'linux', totals: COVERAGE, ref: expect.objectContaining({ run: session.ref.run }) })
     )
+  })
+
+  it('stores the near-limit list beside the end and marks no conflict', async () => {
+    const session = await endedWithoutCoverage()
+    await session.tasks('linux', [{ ...endedTask('server:test'), nearLimit: NEAR }])
+    expect(await storedTask(session)).toEqual({
+      report: { ...endedTask('server:test'), nearLimit: NEAR },
+      conflict: false,
+      contradiction: null,
+    })
+  })
+
+  it('fills the end in after the attempt has ended, and marks the attempt with no conflict', async () => {
+    const session = await endedWithoutCoverage()
+    await session.end()
+    const answer = await session.tasks('linux', [{ ...covered(), nearLimit: NEAR }])
+    expect({ answer: answer.body, task: await storedTask(session) }).toEqual({
+      answer: { schema: 1, applied: true, conflicts: [] },
+      task: { report: { ...covered(), nearLimit: NEAR }, conflict: false, contradiction: null },
+    })
+  })
+
+  it('keeps a report of another task that arrived between the end and its fill', async () => {
+    const session = await endedWithoutCoverage()
+    await session.tasks('linux', [endedTask('forge:test')])
+    await session.tasks('linux', [{ ...endedTask('server:test'), nearLimit: NEAR }])
+    const stored = (await service.stores.metadata.get(TENANT, 'tasks', `ci/${session.ref.run}/1/linux`))?.value as unknown as StoredTasks
+    expect(stored.tasks.map(({ report }) => report)).toEqual([{ ...endedTask('server:test'), nearLimit: NEAR }, endedTask('forge:test')])
+  })
+
+  it('still contradicts a near-limit list that differs from the one held', async () => {
+    const session = await endedWithoutCoverage()
+    await session.tasks('linux', [{ ...endedTask('server:test'), nearLimit: NEAR }])
+    await session.tasks('linux', [{ ...endedTask('server:test'), nearLimit: [{ ...ENTRY, durationMs: 1 }] }])
+    expect((await storedTask(session))?.conflict).toBe(true)
   })
 
   it('still contradicts an end that changes the outcome as it brings coverage', async () => {

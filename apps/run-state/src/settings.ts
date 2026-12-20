@@ -24,6 +24,14 @@ export type GrantSettings = {
   readonly commitClaim: string | null
 }
 
+/** The webhook through which a repository's host tells the service of the runs it queues. */
+export type WebhookSettings = {
+  /** The environment variable the webhook's secret is read from. Unset, the service takes no delivery for the repository. */
+  readonly variable: string
+  /** The workflow files whose runs are listed, as the host names them; a run of any other is ignored. */
+  readonly workflows: readonly string[]
+}
+
 /** One repository an issuer's workloads may write. */
 export type RepositorySettings = {
   /** The value the repository claim must have, as text: the issuer's immutable id of the repository. */
@@ -38,6 +46,8 @@ export type RepositorySettings = {
   readonly grants: readonly GrantSettings[]
   /** The leg whose test tasks' coverage the coverage badges and a project's status read; every repository of one tenant names the same. */
   readonly coverageLeg: string
+  /** The webhook of the repository's host, where it tells the service of the runs it queues; none when left out. */
+  readonly webhook?: WebhookSettings
 }
 
 /** One issuer of workload tokens: a CI host. */
@@ -177,6 +187,27 @@ function grantProblems(at: string, grant: GrantSettings): string[] {
 }
 
 /**
+ * Lists what is wrong with a repository's webhook.
+ *
+ * @param at - The path of the webhook's settings.
+ * @param webhook - The webhook as given.
+ * @returns One line per problem.
+ */
+function webhookProblems(at: string, webhook: WebhookSettings): string[] {
+  const { workflows } = webhook
+  return [
+    ...unless(VARIABLE.test(webhook.variable), `"${at}.variable" must be the name of an environment variable.`),
+    ...unless(
+      isArray(workflows) &&
+        workflows.length >= 1 &&
+        workflows.every((workflow) => VISIBLE.test(workflow)) &&
+        createSet(workflows).size === workflows.length,
+      `"${at}.workflows" must be at least one workflow file in visible ASCII, each listed once.`
+    ),
+  ]
+}
+
+/**
  * Lists what is wrong with one issuer, its repositories and their grants.
  *
  * @param at - The path of the issuer.
@@ -204,6 +235,7 @@ function issuerProblems(at: string, issuer: IssuerSettings): string[] {
         ...unless(/^[!-~]{1,64}$/.test(repository.repositoryId), `"${here}.repositoryId" must be 1 to 64 visible ASCII characters.`),
         ...placeProblems(here, repository),
         ...unless(isRunStateName('leg', repository.coverageLeg), `"${here}.coverageLeg" must be a leg's name.`),
+        ...(repository.webhook === undefined ? [] : webhookProblems(`${here}.webhook`, repository.webhook)),
         ...unless(
           createSet(repository.grants.map((grant) => grant.name)).size === repository.grants.length,
           `"${here}.grants" must name each grant once.`
@@ -215,7 +247,8 @@ function issuerProblems(at: string, issuer: IssuerSettings): string[] {
 }
 
 /**
- * Lists what is wrong with the settings as a whole: a host named twice, a repository written twice under one host, a limit that counts nothing.
+ * Lists what is wrong with the settings as a whole: a host named twice, a repository written twice under one host, a webhook's secret two
+ * repositories share, a limit that counts nothing.
  *
  * @param settings - The settings as given.
  * @returns One line per problem.
@@ -223,6 +256,7 @@ function issuerProblems(at: string, issuer: IssuerSettings): string[] {
 function wholeProblems(settings: RunStateSettings): string[] {
   const hosts = [...settings.issuers.map((issuer) => issuer.host), ...settings.keys.map((key) => key.host)]
   const repositories = settings.issuers.flatMap((issuer) => issuer.repositories)
+  const webhooks = repositories.flatMap(({ webhook }) => (webhook === undefined ? [] : [webhook.variable]))
   const { perCredential, perRun } = settings.writeLimits
   return [
     ...unless(createSet(hosts).size === hosts.length, 'Each issuer and each key must have a host name of its own.'),
@@ -239,6 +273,12 @@ function wholeProblems(settings: RunStateSettings): string[] {
       'An issuer must list each repository id once.'
     ),
     ...unless(createSet(settings.keys.map((key) => key.name)).size === settings.keys.length, 'Each key must have a name of its own.'),
+    ...unless(
+      repositories.every(({ webhook }) => webhook === undefined || settings.keys.every((key) => key.variable !== webhook.variable)),
+      "A webhook's variable must be no key's variable."
+    ),
+    // why: a delivery is matched to its repository by the secret that signed it, so a secret two repositories share would let either's webhook write the other's runs
+    ...unless(createSet(webhooks).size === webhooks.length, "Each repository's webhook must have a variable of its own."),
     ...unless(
       createSet(repositories.map(({ tenant, coverageLeg }) => `${tenant} ${coverageLeg}`)).size ===
         createSet(repositories.map(({ tenant }) => tenant)).size,

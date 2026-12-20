@@ -136,7 +136,7 @@ describe('openAttempt', () => {
   it('compares with the attempt another write stored first between its read and its own write', async () => {
     const base = stateStore(memoryMetadataStore(), TENANT)
     const ref = { host: 'ci', run: '1', attempt: 1 }
-    const call = { state: base, writer: WRITER, ref, now: NOW, body: MAIN_HEADER, bytes: 512, part: '' }
+    const call = { state: base, writer: WRITER, ref, now: NOW, body: MAIN_HEADER, bytes: 512, part: '', annotate: () => undefined }
     await openAttempt(call)
     let hidden = true
     const late: StateStore = {

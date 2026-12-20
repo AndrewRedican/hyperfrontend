@@ -34,10 +34,34 @@ Every path in the table follows `/v1/{tenant}`, where the tenant is the service'
 | `GET /badge.svg?theme=`                         | The repository's build: its newest main attempt that ended           |
 | `GET /coverage.svg?theme=`                      | The repository's lines, summed over the projects of the newest graph |
 | `GET /graph`                                    | The newest graph                                                     |
+| `GET /queued`                                   | The runs the host has queued that have not opened an attempt yet     |
+| `POST /hosts/github/events`                     | Takes a signed `workflow_run` delivery of the host's webhook         |
 
 Reads need no credential, and a tenant the settings do not mark public answers `404` to every read. Every read carries a weak entity tag and answers `304` to a reader that holds it. `GET /healthz` and `GET /readyz` answer the platform.
 
 A badge's query takes `project` and `theme` (`dark`, for the root README's look) at most once each, and nothing else; any other query answers `400` with no image. The service keeps in memory the names of the projects it holds a status or a coverage of, and answers any other name with an image made at boot, without reading its store. A held name's image is drawn again at most every 30 seconds, and at most 4,096 images are kept. A test task of a main run carries its coverage in its ended report; the leg whose coverage a tenant's badges read is the repository's `coverageLeg` in the settings. No badge read is counted against a client's address.
+
+## Queued runs
+
+Only the host knows of a run before its first job writes, so the host tells the service through a webhook of its own: GitHub's `workflow_run` event, signed with the webhook's secret. A repository in the settings with a `webhook` names the variable that secret is read from, which no other repository names, and the workflow files whose runs are listed; this repository's lists `ci-pr.yml` and `ci-main.yml`. Make the webhook on the host with the content type `application/json`, the `Workflow runs` event alone, the address `https://<service>/v1/<tenant>/hosts/github/events`, and the secret of the variable.
+
+A delivery takes no workload token. It is checked in this order, and each answer ends it:
+
+| Answer | When                                                                                              |
+| ------ | ------------------------------------------------------------------------------------------------- |
+| `404`  | No repository of the tenant has a webhook whose secret is set                                     |
+| `413`  | The body is over 256 KiB                                                                          |
+| `401`  | `X-Hub-Signature-256` is no HMAC-SHA-256 of the body under any such repository's secret           |
+| `403`  | A `workflow_run` body names another repository than the one whose secret signed it                |
+| `429`  | The repository's webhook made more than 120 deliveries this minute                                |
+| `204`  | A `ping`, or any event but `workflow_run`                                                         |
+| `204`  | The run is of a workflow that is not listed, or its action is neither `requested` nor `completed` |
+| `422`  | The run does not hold to the run model, with the member that fails                                |
+| `202`  | `requested` listed the run, or `completed` took it off                                            |
+| `204`  | `requested` for a run already listed, whose attempt is open, or that the host already said ended  |
+| `204`  | `completed` for a run that was not listed                                                         |
+
+A run stays on the list until its attempt opens, the host says it ended, or six hours pass from when the host queued it. A run the host said ended is held for six hours, so a `requested` that arrives after its `completed` lists nothing. A tenant holds at most 100 queued runs and 200 ended ones, the oldest dropped first. A delivery lost while the service redeploys is not sent again, and leaves its run listed for at most those six hours. Every run listed or taken off writes one log line, `queued=stored` or `queued=removed` with the attempt as `run=<host>/<run>/<attempt>`: the delivery's line, or the line of the open that took the run off. A delivery that changed no list writes neither.
 
 ## Environment
 
@@ -52,7 +76,7 @@ A badge's query takes `project` and `theme` (`dark`, for the root README's look)
 | `RUN_STATE_ABANDONED_AFTER`    | `3h`      | How long an attempt without an end may be silent before it reads as abandoned                                                                                                                 |
 | `RUN_STATE_READS_PER_MINUTE`   | `600`     | How many reads one address may make a minute                                                                                                                                                  |
 
-A service key of the settings adds one required variable, the one the key names, for its secret of at least 32 characters; none is configured. Started without a variable it requires, or with a malformed one, the service names the variable, starts nothing and exits with code 78.
+A service key of the settings adds one required variable, the one the key names, for its secret of at least 32 characters; none is configured. A repository's webhook adds one optional variable, the one it names, for its secret of at least 32 characters: unset, the service starts and answers every delivery for the tenant `404`. This repository's is `RUN_STATE_GITHUB_WEBHOOK_SECRET`. Started without a variable it requires, or with a malformed one, the service names the variable, starts nothing and exits with code 78.
 
 ## Running it
 
@@ -67,7 +91,7 @@ That runs it from its sources on Node.js 24, with its store in `/tmp/run-state`.
 npx hf run service-run-state:test
 ```
 
-A built service starts with `node dist/apps/run-state/main.cjs`. A build seals the issuers it trusts, so the end-to-end suite builds the same sources a second time, sealed with a stand-in issuer whose key set it serves on the loopback interface. It starts that build under Node.js, writes a whole main run through the published client, reads it back and through the badge, stops the service with `SIGTERM` and starts it again on the same data:
+A built service starts with `node dist/apps/run-state/main.cjs`. A build seals the issuers it trusts, so the end-to-end suite builds the same sources a second time, sealed with a stand-in issuer whose key set it serves on the loopback interface. It starts that build under Node.js, writes a whole main run through the published client, reads it back and through the badge, delivers one signed queued run and reads the list back, stops the service with `SIGTERM` and starts it again on the same data:
 
 ```bash
 npx hf run service-run-state:e2e

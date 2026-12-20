@@ -4,6 +4,7 @@ import type { WriteCall, WriteOutcome } from './support'
 import { canonicalJson } from '@hyperfrontend/forge/runs'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { max } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
+import { fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { isStoreError } from '@hyperfrontend/server/store'
 import { own } from '../state/derive'
@@ -50,33 +51,35 @@ export function tallyOf(tasks: readonly StoredTask[]): Tally {
   }
 }
 
+// note: The members an end may bring that a service of an older contract stored it without.
+const MEASURES = ['coverage', 'nearLimit'] as const
+
 /**
- * Tells whether a report only adds coverage to an end that has none: every other member equal. Such a report fills the end in rather than
- * contradicting it, before the leg ends or after: a writer reports an end at once and again when the run closes, and a service that was
- * replaced between the two may have stored the first without the coverage its writer sent.
+ * Tells whether a report only adds what a task measured to an end that lacks it: its coverage, the tests that passed close to their limit, or
+ * both, each where the stored end has none, and every other member equal. Such a report fills the end in rather than contradicting it, before
+ * the leg ends or after: a writer reports an end at once and again when the run closes, and a service that was replaced between the two may
+ * have stored the first without the members its writer sent.
  *
  * @param held - The task's report as stored.
  * @param report - The report that arrived.
- * @returns `true` for an end that differs from the stored end only by carrying coverage.
+ * @returns `true` for an end that differs from the stored end only by carrying measures it lacks.
  *
  * @example
  * ```typescript
- * fillsCoverage(ended, { ...ended, coverage }) // => true, where `ended` has no coverage
- * fillsCoverage(ended, { ...ended, outcome: 'failure', coverage }) // => false
+ * fillsMeasures(ended, { ...ended, coverage }) // => true, where `ended` has no coverage
+ * fillsMeasures(ended, { ...ended, coverage, nearLimit }) // => true, where `ended` has neither
+ * fillsMeasures(ended, { ...ended, outcome: 'failure', coverage }) // => false
  * ```
  */
-export function fillsCoverage(held: TaskReport, report: TaskReport): boolean {
-  if (
-    held.state !== 'ended' ||
-    report.state !== 'ended' ||
-    'coverage' in held ||
-    report.coverage === undefined ||
-    report.coverage === null
-  ) {
+export function fillsMeasures(held: TaskReport, report: TaskReport): boolean {
+  if (held.state !== 'ended' || report.state !== 'ended') {
     return false
   }
+  const filled = MEASURES.filter((member) => !(member in held) && report[member] !== undefined && report[member] !== null)
   // how: a member that is undefined is left out of the canonical text, as an absent one is
-  return canonicalJson(held) === canonicalJson({ ...report, coverage: undefined })
+  return (
+    filled.length > 0 && canonicalJson(held) === canonicalJson({ ...report, ...fromEntries(filled.map((member) => [member, undefined])) })
+  )
 }
 
 /**
@@ -99,11 +102,13 @@ function apply(held: readonly StoredTask[], reports: readonly TaskReport[], clos
   for (const report of reports) {
     const index = at.get(report.id)
     const stored = index === undefined ? undefined : tasks[index]
-    if (stored !== undefined && fillsCoverage(stored.report, report)) {
+    if (stored !== undefined && fillsMeasures(stored.report, report)) {
       tasks[index as number] = { ...stored, report }
       applied = true
-      if ((report as EndedTaskReport).outcome === 'success' && (report as EndedTaskReport).inherited === null) {
-        covered.push(report as EndedTaskReport)
+      const end = report as EndedTaskReport
+      // why: coverage the end already held was counted when it was stored, so only coverage this fill brings is
+      if (end.outcome === 'success' && end.inherited === null && end.coverage && !('coverage' in stored.report)) {
+        covered.push(end)
       }
       continue
     }

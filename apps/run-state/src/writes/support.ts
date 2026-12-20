@@ -21,6 +21,8 @@ export interface WriteCall {
   readonly bytes: number
   /** The leg or the phase the path names, for a write of one. */
   readonly part: string
+  /** Adds a member to the request's log line. */
+  readonly annotate: (key: string, value: string) => void
 }
 
 /** A write that was taken: whether it changed anything, and what it contradicted. */

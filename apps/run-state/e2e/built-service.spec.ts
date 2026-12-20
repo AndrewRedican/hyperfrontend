@@ -2,12 +2,12 @@
  * The built service, end to end: built from its own sources by the service executor, sealed with settings whose one issuer is a stand-in
  * that serves its key set on the loopback interface, started as the platform starts it under plain Node.js on a SQLite store in a
  * directory of its own, written a whole main run by the published client with workload tokens of that issuer, read back through the client
- * and the badge, stopped with SIGTERM, and started again on the same directory.
+ * and the badge, told of a queued run by a signed delivery of the host's webhook, stopped with SIGTERM, and started again on the same directory.
  *
  * @module service-run-state/e2e
  */
 
-import type { AttemptRef, AttemptState } from '@hyperfrontend/forge/runs'
+import type { AttemptRef, AttemptState, QueuedRun } from '@hyperfrontend/forge/runs'
 import type { RunStateClient, UndeliveredWrite } from '@hyperfrontend/forge/runs/client'
 import type { ChildExit } from '@hyperfrontend/testing/process'
 import type { StandInIssuer } from '../src/__test-utils__/issuer'
@@ -21,7 +21,7 @@ import { after, before } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { badgeAddress, runStatePaths } from '@hyperfrontend/forge/runs'
 import { runStateClient } from '@hyperfrontend/forge/runs/client'
-import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
+import { createDate, dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { entries, fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
@@ -46,7 +46,8 @@ import {
   runningTask,
 } from '../src/__test-utils__/documents'
 import { standInIssuers } from '../src/__test-utils__/issuer'
-import { ciClaims, SETTINGS, SITE, TENANT } from '../src/__test-utils__/run'
+import { ciClaims, SETTINGS, SITE, TENANT, WEBHOOK_SECRET } from '../src/__test-utils__/run'
+import { delivery, deliveryHeaders, workflowRun } from '../src/host/github/__test-utils__/deliveries'
 import { buildWithSettings } from './__test-utils__/build'
 import { serveIssuer } from './__test-utils__/issuer'
 import { discard, ended, lines, started, startService } from './__test-utils__/process'
@@ -121,6 +122,22 @@ function clientOf(origin: string, issuer: StandInIssuer | null): RunStateClient 
 }
 
 /**
+ * Delivers the host's word that it queued run 3 of the change workflow, signed with the webhook's secret, at the real clock.
+ *
+ * @param origin - The service's address.
+ * @returns The status the service answered.
+ */
+async function deliverQueued(origin: string): Promise<number> {
+  const body = stringify(delivery('requested', workflowRun(3, { run_started_at: createDate(dateNow()).toISOString() })))
+  const response = await fetch(new URL(`/v1/${TENANT}/hosts/github/events`, origin), {
+    method: 'POST',
+    headers: deliveryHeaders(body),
+    body,
+  })
+  return response.status
+}
+
+/**
  * Writes the whole main run through the client, each write after the one before it has been delivered, as the pipeline's legs write theirs.
  *
  * @param client - A client that may write.
@@ -167,6 +184,8 @@ describe('the built run-state service, sealed with a stand-in issuer', () => {
   let reader: RunStateClient
   let undelivered: readonly UndeliveredWrite[]
   let held: AttemptState | null
+  let delivered: number
+  let queued: readonly QueuedRun[]
 
   before(async () => {
     mkdirSync(join(ROOT, 'tmp'), { recursive: true })
@@ -174,11 +193,17 @@ describe('the built run-state service, sealed with a stand-in issuer', () => {
     served = await serveIssuer()
     built = await buildWithSettings(ROOT, work.path, settingsFor(served.issuer))
     data = work.mkdir('data')
-    service = startService(built.directory, { RUN_STATE_DATA_DIR: data, RUN_STATE_ALLOWED_ORIGINS: SITE })
+    service = startService(built.directory, {
+      RUN_STATE_DATA_DIR: data,
+      RUN_STATE_ALLOWED_ORIGINS: SITE,
+      RUN_STATE_WEBHOOK_ACME: WEBHOOK_SECRET,
+    })
     first = await started(service)
     reader = clientOf(first.origin, null)
     undelivered = await writeMainRun(clientOf(first.origin, served.issuer))
     held = await reader.attempt(REF)
+    delivered = await deliverQueued(first.origin)
+    queued = await reader.queued()
   })
 
   after(async () => {
@@ -280,6 +305,14 @@ describe('the built run-state service, sealed with a stand-in issuer', () => {
       expect(await (await fetch(badgeAddress(first.origin, TENANT, PROJECT, { kind: 'coverage' }))).text()).toEqual(
         expect.stringContaining('<title>coverage: 98.3%</title>')
       )
+    })
+
+    it('takes a signed delivery of a run the host queued', () => {
+      expect(delivered).toBe(202)
+    })
+
+    it('reads the queued run through the client', () => {
+      expect(queued.map(({ ref }) => ref)).toEqual([{ host: 'ci', run: '3', attempt: 1 }])
     })
 
     it('refuses a write whose token a key outside the served set signed', async () => {

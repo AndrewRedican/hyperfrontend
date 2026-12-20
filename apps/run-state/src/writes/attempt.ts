@@ -4,7 +4,8 @@ import type { Held } from '../state/store'
 import type { Refused, WriteCall, WriteOutcome } from './support'
 import { headerOf } from '../wire/contract-members'
 import { ensureListed } from './listing'
-import { attemptId, checkBody, refused, taken } from './support'
+import { dequeue } from './queued'
+import { attemptId, checkBody, isRefused, refused, taken } from './support'
 
 /**
  * Holds a header to what the writer's credential says: the kind of run it may open, the change request its ref names, the commit it carries,
@@ -45,9 +46,53 @@ function compare(call: WriteCall, held: StoredAttempt, header: RunHeader): Write
 }
 
 /**
+ * Tells whether a later open of an attempt brings the change request whose merge made its commit, where the stored header has none. Such an
+ * open fills the stored `merges` in and changes nothing else: the host may name the merge only seconds after the run started, so a later
+ * writer can know what the first did not. A null or a different `merges` changes nothing, and is no conflict.
+ *
+ * @param held - The header as stored.
+ * @param header - The header that arrived, with the members the contract names alone.
+ * @returns `true` for a header that brings `merges` to a stored header without it.
+ *
+ * @example
+ * ```typescript
+ * fillsMerges({ ...header, merges: null }, { ...header, merges: { id: '217', title: null } }) // => true
+ * fillsMerges({ ...header, merges: { id: '216', title: null } }, { ...header, merges: { id: '217', title: null } }) // => false
+ * ```
+ */
+export function fillsMerges(held: RunHeader, header: RunHeader): boolean {
+  return held.merges === null && header.merges !== null
+}
+
+/**
+ * Answers an open of an attempt that is already there: a header that names another run is refused, and one that brings `merges` to a stored
+ * header without it fills it in, compared and set against the version read, as every other write to an attempt's document is.
+ *
+ * @param call - The write.
+ * @param held - The attempt as stored when it was read.
+ * @param header - The header that arrived.
+ * @returns A write that changed nothing, one that filled `merges` in, or the refusal of a header that names another run.
+ */
+async function reopen(call: WriteCall, held: StoredAttempt, header: RunHeader): Promise<WriteOutcome> {
+  const compared = compare(call, held, header)
+  if (isRefused(compared)) {
+    return compared
+  }
+  const filled = await call.state.change<StoredAttempt, boolean>('attempts', attemptId(call.ref), (found) => {
+    // why: an attempt is removed only with its whole run, long after its last write, so the one read above is still there
+    const stored = found as StoredAttempt
+    return fillsMerges(stored.header, header)
+      ? { next: { ...stored, header: { ...stored.header, merges: header.merges } }, result: true }
+      : { result: false }
+  })
+  return taken(filled)
+}
+
+/**
  * Opens an attempt, or changes nothing where it is open: the first write of a run. It creates the run's document first, lists the run in the
  * indexes from the time that document holds, and writes the attempt last, so a write that failed halfway and is sent again, and two writes
- * that race, list the run once.
+ * that race, list the run once. A later open fills in `merges` where the stored header has none. The open that creates the attempt takes it
+ * off the list of runs the host has queued, after the attempt is written, and annotates its log line where it did.
  *
  * @param call - The write, whose body should be a run's header.
  * @returns 201 for the write that created the attempt, 200 for one that found it equal, or the refusal.
@@ -94,7 +139,7 @@ export async function openAttempt(call: WriteCall): Promise<WriteOutcome> {
   }
   await ensureListed(state, ref, run, held === null ? header : held.value.header)
   if (held !== null) {
-    return compare(call, held.value, header)
+    return reopen(call, held.value, header)
   }
   const attempt: StoredAttempt = {
     header,
@@ -111,8 +156,13 @@ export async function openAttempt(call: WriteCall): Promise<WriteOutcome> {
     contradiction: null,
   }
   if (await state.create('attempts', attemptId(ref), attempt)) {
+    // why: the run comes off the list only once the attempt is written, so a delivery of its queueing that races this open finds one or the other
+    if (await dequeue(state, ref, now)) {
+      call.annotate('queued', 'removed')
+      call.annotate('run', attemptId(ref))
+    }
     return taken(true, [], 201)
   }
   // why: another write of the same attempt came first, so this one is compared with what that one stored
-  return compare(call, ((await state.read<StoredAttempt>('attempts', attemptId(ref))) as Held<StoredAttempt>).value, header)
+  return reopen(call, ((await state.read<StoredAttempt>('attempts', attemptId(ref))) as Held<StoredAttempt>).value, header)
 }
