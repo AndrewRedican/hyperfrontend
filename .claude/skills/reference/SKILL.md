@@ -74,7 +74,8 @@ Delete:
 - persuasion;
 - history;
 - opinions;
-- speculative guidance.
+- speculative guidance;
+- absences the reader would not assume (a limit of what they call stays).
 
 Link outward when useful.
 
