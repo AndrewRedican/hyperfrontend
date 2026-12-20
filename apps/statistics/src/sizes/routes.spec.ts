@@ -160,7 +160,7 @@ describe('a report written, then read', () => {
           state: 'verified',
           reason: null,
           publishedAt: '2026-09-11T09:00:00.000Z',
-          headline: { kind: 'min', entry: '.', bytes: 52418 },
+          headline: { kind: 'min', entry: '.', bytes: 52418, smallest: null },
           packed: 216683,
           unpacked: 971080,
           files: 2,
@@ -184,7 +184,15 @@ describe('a report written, then read', () => {
       await send(running, 'PUT', `${NEXUS}/1.0.0`, { token: running.token(), body: reportText() })
       return (await send(running, 'GET', '/v1/badges/@hyperfrontend/nexus/size.svg')).text
     })
-    expect(image).toContain('<title>minified size: 52.4 kB</title>')
+    expect(image).toContain('<title>size: 52.4 kB</title>')
+  })
+
+  it('draws the size badge of a package of several entries from the smallest to the largest', async () => {
+    const image = await whileRunning(npmKnowing(), {}, async (running) => {
+      await send(running, 'PUT', `${NEXUS}/1.0.0`, { token: running.token(), body: reportText({ smallest: 715 }) })
+      return (await send(running, 'GET', '/v1/badges/@hyperfrontend/nexus/size.svg')).text
+    })
+    expect(image).toContain('<title>size: 715 B–52.4 kB</title>')
   })
 
   it('lists the newest verified report among the packages', async () => {
@@ -193,7 +201,7 @@ describe('a report written, then read', () => {
       const answer = JSON.parse((await send(running, 'GET', '/v1/packages')).text) as { packages: { package: string; size: unknown }[] }
       return answer.packages.find((entry) => entry.package === '@hyperfrontend/nexus')?.size
     })
-    expect(size).toEqual({ version: '1.0.0', format: ANALYSER_FORMAT, headline: { kind: 'min', entry: '.', bytes: 52418 } })
+    expect(size).toEqual({ version: '1.0.0', format: ANALYSER_FORMAT, headline: { kind: 'min', entry: '.', bytes: 52418, smallest: null } })
   })
 
   it('answers 404 to a read of a report npm has not confirmed', async () => {
@@ -276,7 +284,34 @@ describe('the size entries on a volume', () => {
       { stores },
       async (running) => (await send(running, 'GET', '/v1/badges/@hyperfrontend/nexus/size.svg')).text
     )
-    expect(image).toContain('<title>minified size: 52.4 kB</title>')
+    expect(image).toContain('<title>size: 52.4 kB</title>')
+  })
+
+  it('draws one figure from a verified entry of format 1, whose headline names no smallest entry', async () => {
+    const stores = memoryStores()
+    const entry = {
+      format: 1,
+      state: 'verified',
+      blob: 'c'.repeat(64),
+      integrity: tarballIntegrity(1),
+      headline: { kind: 'min', entry: '.', bytes: 715 },
+      packed: 838676,
+      unpacked: 3241187,
+      files: 114,
+      npm: null,
+      reason: null,
+      detail: null,
+      receivedAt: 'then',
+    }
+    await stores.metadata.put(TENANT, SIZES, '@hyperfrontend/nexus/0.9.0', entry, null)
+    const npm = npmKnowing()
+    npm.mode = 'silent'
+    const image = await whileRunning(
+      npm,
+      { stores },
+      async (running) => (await send(running, 'GET', '/v1/badges/@hyperfrontend/nexus/size.svg')).text
+    )
+    expect(image).toContain('<title>size: 715 B</title>')
   })
 
   it('lists a version npm has given no time for with none', async () => {

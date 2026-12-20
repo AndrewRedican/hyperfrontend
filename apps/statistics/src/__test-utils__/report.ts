@@ -15,6 +15,8 @@ export interface ReportOptions {
   readonly integrity?: string
   /** The headline in bytes; 52418 when omitted. */
   readonly bytes?: number
+  /** The headline's smallest other entry in bytes; none when omitted. */
+  readonly smallest?: number
 }
 
 /**
@@ -62,7 +64,12 @@ export function reportText(options: ReportOptions = {}): string {
       gzipLevel: 9,
       brotliQuality: 11,
     },
-    headline: { kind: 'min', entry: '.', bytes: options.bytes ?? 52418 },
+    headline: {
+      kind: 'min',
+      entry: '.',
+      bytes: options.bytes ?? 52418,
+      smallest: options.smallest === undefined ? null : { entry: './common', bytes: options.smallest },
+    },
     files: [
       {
         path: 'index.mjs',
@@ -93,8 +100,18 @@ export function reportText(options: ReportOptions = {}): string {
       {
         subpath: '.',
         conditions: { import: './index.mjs' },
-        bundle: { min: 52418, minGzip: 15483, minBrotli: 13864, files: ['index.mjs'] },
-        exports: [{ name: 'run', min: 50882, minGzip: 15051, minBrotli: 13500, files: ['index.mjs'] }],
+        bundle: { min: 52418, minGzip: 15483, minBrotli: 13864, files: ['index.mjs'], rendered: [118204], external: ['node:crypto'] },
+        exports: [
+          {
+            name: 'run',
+            min: 50882,
+            minGzip: 15051,
+            minBrotli: 13500,
+            files: ['index.mjs'],
+            rendered: [114730],
+            external: ['node:crypto'],
+          },
+        ],
       },
     ],
     unfollowed: 0,

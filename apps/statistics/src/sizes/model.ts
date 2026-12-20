@@ -3,14 +3,24 @@ import { parseInt } from '@hyperfrontend/immutable-api-utils/built-in-copy/numbe
 /** The collection a version's size entry is kept in, one document a version under `<package>/<version>`. */
 export const SIZES = 'sizes'
 
+/** One entry's bundle minified, as a headline names it. */
+export type StoredHeadlineEntry = {
+  /** The subpath. */
+  readonly entry: string
+  /** The bundle minified, in bytes. */
+  readonly bytes: number
+}
+
 /** The figure a size badge shows, as a report wrote it. */
 export type StoredHeadline = {
-  /** `min`: the root entry's bundle minified; `packed`: the tarball, where the root has no `import` condition. */
+  /** `min`: the largest entry's bundle minified, the root's in a report of format 1; `packed`: the tarball, where no entry is ESM. */
   readonly kind: 'min' | 'packed'
   /** The subpath the figure is of; null for the packed size. */
   readonly entry: string | null
   /** The figure, in bytes. */
   readonly bytes: number
+  /** The smallest other entry whose bundle holds code, or null; absent from a report of format 1, which names one entry alone. */
+  readonly smallest?: StoredHeadlineEntry | null
 }
 
 /** Where a version's entry stands: a report npm's tarball confirmed, one npm does not know yet, one npm's tarball contradicts, or a failure. */

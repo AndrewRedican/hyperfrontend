@@ -76,7 +76,10 @@ export function badgeRoutes(sources: BadgeSources): Record<string, Route> {
     },
     'size.svg': (name) => {
       const newest = newestVerified(held.sizes.get(name))
-      const headline = newest === null ? null : { kind: newest.headline.kind, bytes: newest.headline.bytes }
+      const headline =
+        newest === null
+          ? null
+          : { kind: newest.headline.kind, bytes: newest.headline.bytes, smallest: newest.headline.smallest?.bytes ?? null }
       return { values: [headline], draw: (theme) => sizeBadge(headline, theme) }
     },
   }
