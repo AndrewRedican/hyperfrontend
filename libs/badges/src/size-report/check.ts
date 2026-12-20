@@ -1,3 +1,4 @@
+import type { SizedBundle } from './types'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { createTextEncoder } from '@hyperfrontend/immutable-api-utils/built-in-copy/encoding'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
@@ -131,9 +132,31 @@ const LOADED: Readonly<Record<string, Check>> = { min: count, minGzip: count, mi
 
 const checkLoaded: Check = nested((value) => checkRecord(value, LOADED))
 
-const checkBundle: Check = nested((value) =>
-  checkRecord(value, { ...LOADED, files: (files) => checkArray(files, SIZE_BOUNDS.files, name) })
-)
+const BUNDLE: Readonly<Record<string, Check>> = {
+  ...LOADED,
+  files: (files) => checkArray(files, SIZE_BOUNDS.files, name),
+  rendered: (rendered) => checkArray(rendered, SIZE_BOUNDS.files, count),
+  external: (external) => checkArray(external, SIZE_BOUNDS.external, name),
+}
+
+/**
+ * Builds the check of a bundle, of an entry or of one export: a bundle's members, and as many rendered sizes as files.
+ *
+ * @param own - The checks of the members it holds beside a bundle's, which are checked first.
+ * @returns What answers the path of the first member that fails, `rendered` where the sizes are not as many as the files.
+ */
+function bundleCheck(own: Readonly<Record<string, Check>>): Check {
+  return nested((value) => {
+    const failed = checkRecord(value, { ...own, ...BUNDLE })
+    if (failed !== null) return failed
+    const { files, rendered } = value as SizedBundle
+    // why: a rendered size is of the file at its index
+    return rendered.length === files.length ? null : 'rendered'
+  })
+}
+
+const checkBundle = bundleCheck({})
+const checkExport = bundleCheck({ name })
 
 const checkFile: Check = nested((value) =>
   checkRecord(value, {
@@ -161,14 +184,7 @@ const checkEntry: Check = nested((value) =>
     subpath: name,
     conditions: checkConditions,
     bundle: (bundle) => (bundle === null ? null : checkBundle(bundle)),
-    exports: (exported) =>
-      exported === null
-        ? null
-        : checkArray(
-            exported,
-            SIZE_BOUNDS.exports,
-            nested((item) => checkRecord(item, { name, ...LOADED, files: (files) => checkArray(files, SIZE_BOUNDS.files, name) }))
-          ),
+    exports: (exported) => (exported === null ? null : checkArray(exported, SIZE_BOUNDS.exports, checkExport)),
   })
 )
 
@@ -177,11 +193,18 @@ const checkHeadline: Check = nested((value) => {
     kind: leaf((kind) => kind === 'min' || kind === 'packed'),
     entry: leaf((entry) => entry === null || isName(entry)),
     bytes: count,
+    smallest: (smallest) => (smallest === null ? null : nested((other) => checkRecord(other, { entry: name, bytes: count }))(smallest)),
   })
   if (failed !== null) return failed
-  const { kind, entry } = value as Readonly<Record<string, unknown>>
+  const { kind, entry, bytes, smallest } = value as Readonly<Record<string, unknown>>
   // why: a minified headline is of an entry and the packed size is of the whole tarball
-  return (kind === 'min') === (entry !== null) ? null : 'entry'
+  if ((kind === 'min') !== (entry !== null)) return 'entry'
+  // why: the smallest is another entry that holds code, no larger than the largest, and only a minified headline has entries
+  if (smallest === null) return null
+  const other = smallest as Readonly<Record<string, unknown>>
+  return kind === 'min' && other['entry'] !== entry && (other['bytes'] as number) > 0 && (other['bytes'] as number) <= (bytes as number)
+    ? null
+    : 'smallest'
 })
 
 const REPORT: Readonly<Record<string, Check>> = {

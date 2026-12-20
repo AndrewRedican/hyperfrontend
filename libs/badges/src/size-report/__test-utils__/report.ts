@@ -12,7 +12,7 @@ export const SAMPLE_REPORT: SizeReport = {
     files: 4,
   },
   measuredWith: { format: 1, rollup: '4.64.10', terser: '5.51.4', node: 'v24.11.0', gzipLevel: 9, brotliQuality: 11 },
-  headline: { kind: 'min', entry: '.', bytes: 900 },
+  headline: { kind: 'min', entry: '.', bytes: 900, smallest: null },
   files: [
     {
       path: '_dependencies/@acme/util/index.mjs',
@@ -67,8 +67,15 @@ export const SAMPLE_REPORT: SizeReport = {
     {
       subpath: '.',
       conditions: { import: './index.mjs', 'node/require': './index.cjs' },
-      bundle: { min: 900, minGzip: 420, minBrotli: 380, files: ['_dependencies/@acme/util/index.mjs', 'index.mjs'] },
-      exports: [{ name: 'run', min: 300, minGzip: 200, minBrotli: 180, files: ['index.mjs'] }],
+      bundle: {
+        min: 900,
+        minGzip: 420,
+        minBrotli: 380,
+        files: ['_dependencies/@acme/util/index.mjs', 'index.mjs'],
+        rendered: [1400, 800],
+        external: ['node:path'],
+      },
+      exports: [{ name: 'run', min: 300, minGzip: 200, minBrotli: 180, files: ['index.mjs'], rendered: [650], external: [] }],
     },
     { subpath: './package.json', conditions: { default: './package.json' }, bundle: null, exports: null },
   ],

@@ -42,10 +42,17 @@ export interface SizedFile extends Shipped {
   readonly loaded: Loaded | null
 }
 
-/** A bundle of an entry or an export: its loaded sizes and the files it retained. */
+/** A bundle of an entry or an export: its loaded sizes, the files it retained, the bytes rendered of each and what it leaves external. */
 export interface SizedBundle extends Loaded {
   /** The package's files the bundle retained, by path. */
   readonly files: readonly string[]
+  /** The bytes rollup rendered of each retained file, after tree-shaking and before minification, in the order of `files`. */
+  readonly rendered: readonly number[]
+  /**
+   * The specifiers the bundle imports and leaves external, sorted and each once: Node.js built-ins, peer dependencies and the package's
+   * own dependencies, where retained code uses a binding of one or imports it dynamically.
+   */
+  readonly external: readonly string[]
 }
 
 /** One export of an entry taken alone. */
@@ -98,14 +105,27 @@ export interface SizeMeasuredWith {
   readonly brotliQuality: 11
 }
 
-/** The figure a size badge shows. */
-export interface SizeHeadlineFigure {
-  /** `min`: the root entry's bundle minified; `packed`: the tarball, where the root has no `import` condition. */
-  readonly kind: 'min' | 'packed'
-  /** The subpath the figure is of, `.`; null for the packed size. */
-  readonly entry: string | null
-  /** The figure, in bytes. */
+/** One entry's bundle minified, as a headline names it. */
+export interface SizeHeadlineEntry {
+  /** The subpath. */
+  readonly entry: string
+  /** The bundle minified, in bytes. */
   readonly bytes: number
+}
+
+/**
+ * The figure a size badge shows: what importing one entry of the package costs, from the cheapest entry that holds code to the dearest,
+ * since a consumer pays for the entries it imports and not for the root alone.
+ */
+export interface SizeHeadlineFigure {
+  /** `min`: the largest entry's bundle minified; `packed`: the tarball, where no entry has an `import` condition. */
+  readonly kind: 'min' | 'packed'
+  /** The subpath of the largest entry's bundle; null for the packed size. */
+  readonly entry: string | null
+  /** The figure, in bytes: the largest entry's bundle minified, or the tarball. */
+  readonly bytes: number
+  /** The smallest other entry whose bundle holds code; null where no other entry does, and for the packed size. */
+  readonly smallest: SizeHeadlineEntry | null
 }
 
 /** The size analysis of one published version of a package. */
