@@ -84,6 +84,7 @@ export default [
             'apps/docs-site/src/host/',
             'apps/statistics/src/host/',
             'apps/shield/src/host/',
+            'apps/run-state/src/host/',
             'libs/forge/src/hosts/',
             'libs/forge/src/github/',
             'libs/forge/src/gitlab/',
