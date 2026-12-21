@@ -6,25 +6,23 @@ It is [`@hyperfrontend/forge/service`](../../libs/forge/src/service/README.md) w
 
 ## Before it can sign anyone in
 
-Two values of the `immutable` section of [`service.config.ts`](service.config.ts) come from the owner, and each is a change of the settings, so a build and a deploy:
+The `immutable` section of [`service.config.ts`](service.config.ts) signs people in with the Google client of the project's account, whose redirect address is `<origin>/-/auth/google/callback`; each origin the instance is served on is added to the client as one more such address. The client's secret goes in `FORGE_GOOGLE_CLIENT_SECRET`, never in the file.
 
-1. **The Google client.** `GOOGLE_CLIENT_ID` holds a stand-in, and no one can sign in until it is replaced by the id of an OAuth client whose redirect address is `<origin>/-/auth/google/callback`. The client's secret goes in `FORGE_GOOGLE_CLIENT_SECRET`, never in the file.
-2. **The owner.** `owners` is empty, since a subject at Google is known only once its person has signed in: they read it on their profile page. Until it is listed, the owner's API answers `403` to everyone and the token command refuses.
+One value comes from the owner, and it is a change of the settings, so a build and a deploy: **the owner.** `owners` is empty, since a subject at Google is known only once its person has signed in: they read it on their profile page. Until it is listed, the owner's API answers `403` to everyone and the token command refuses.
 
-The rest of the section names the instance, the namespace `hyperfrontend` that repositories are created in, and `https://github.com` as the one origin it may contact for a mirror, with the credential it presents there.
+The rest of the section names the instance, the namespace `hyperfrontend` that repositories are created in, and `https://github.com` as the one origin it may contact for a mirror. It presents no credential there, which is all a pull mirror of a public repository needs; a push mirror needs a credential added to the settings, with its variable.
 
 ## Environment
 
 The variables this instance must be given:
 
-| Variable                     | What it holds                                                                                                                 |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`                       | The port it listens on                                                                                                        |
-| `FORGE_ORIGIN`               | Its public origin, as clone addresses and the sign-in's redirect write it                                                     |
-| `FORGE_DATA_DIR`             | The absolute path of its data directory: a volume attached to this one instance                                               |
-| `FORGE_SESSION_KEYS`         | The keys sessions are sealed under, `k1:<key>`, the key 32 bytes in base64url                                                 |
-| `FORGE_GOOGLE_CLIENT_SECRET` | The secret of the Google client                                                                                               |
-| `FORGE_GITHUB_TOKEN`         | A GitHub token that may write the contents and the workflows of the mirrored repository; not needed with `FORGE_OUTBOUND=off` |
+| Variable                     | What it holds                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------- |
+| `PORT`                       | The port it listens on                                                          |
+| `FORGE_ORIGIN`               | Its public origin, as clone addresses and the sign-in's redirect write it       |
+| `FORGE_DATA_DIR`             | The absolute path of its data directory: a volume attached to this one instance |
+| `FORGE_SESSION_KEYS`         | The keys sessions are sealed under, `k1:<key>`, the key 32 bytes in base64url   |
+| `FORGE_GOOGLE_CLIENT_SECRET` | The secret of the Google client                                                 |
 
 And those it is deployed with by choice:
 
