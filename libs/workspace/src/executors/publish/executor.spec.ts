@@ -1,5 +1,7 @@
+import type { ExecutorContext } from '../../runner/contract'
 import { describe, expect, it } from '@hyperfrontend/testing'
-import { buildPublishArgs } from './executor'
+import { logger } from '../shared/logger'
+import { buildPublishArgs, publishExecutor } from './executor'
 
 describe('buildPublishArgs', () => {
   it('publishes with no flags when no option is set', () => {
@@ -44,5 +46,13 @@ describe('buildPublishArgs', () => {
 
   it('publishes without provenance when the option is false', () => {
     expect(buildPublishArgs({ provenance: false })).toEqual(['publish'])
+  })
+})
+
+describe('publishExecutor', () => {
+  it('reports at the information level, where its dry-run preview is written', async () => {
+    logger.setLogLevel('error')
+    await publishExecutor({ dryRun: true }, { root: '/no-workspace', projects: {} } as unknown as ExecutorContext)
+    expect(logger.getLogLevel()).toBe('info')
   })
 })

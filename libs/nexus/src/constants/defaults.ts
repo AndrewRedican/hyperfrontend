@@ -7,20 +7,20 @@ import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
  * Default empty contract.
  * No actions accepted or emitted.
  */
-export const DEFAULT_EMPTY_CONTRACT: IChannelContract = freeze({
-  accepted: freeze([]),
-  emitted: freeze([]),
+export const DEFAULT_EMPTY_CONTRACT: IChannelContract = /*#__PURE__*/ freeze({
+  accepted: /*#__PURE__*/ freeze([]),
+  emitted: /*#__PURE__*/ freeze([]),
 } as IChannelContract)
 
 /**
  * Default broker settings.
  * Safe defaults that allow all origins and queue messages.
  */
-export const DEFAULT_BROKER_SETTINGS: Partial<IBrokerSettings> = freeze({
+export const DEFAULT_BROKER_SETTINGS: Partial<IBrokerSettings> = /*#__PURE__*/ freeze({
   contract: DEFAULT_EMPTY_CONTRACT,
   debug: false,
-  originWhitelist: freeze([]),
-  originBlacklist: freeze([]),
+  originWhitelist: /*#__PURE__*/ freeze([]),
+  originBlacklist: /*#__PURE__*/ freeze([]),
   securityPolicy: undefined,
 } as Partial<IBrokerSettings>)
 
@@ -46,7 +46,7 @@ export const DEFAULT_CLOSE_TIMEOUT_MS = 2_000
  * Default channel settings.
  * Accept any origin, queue messages, inherit contract from broker.
  */
-export const DEFAULT_CHANNEL_SETTINGS: Partial<IChannelSettings> = freeze({
+export const DEFAULT_CHANNEL_SETTINGS: Partial<IChannelSettings> = /*#__PURE__*/ freeze({
   origin: '*',
   queueMessages: true,
   debug: false,

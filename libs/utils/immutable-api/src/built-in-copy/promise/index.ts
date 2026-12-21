@@ -23,39 +23,39 @@ export const createPromise = <T>(
 /**
  * (Safe copy) Returns a Promise that resolves with the given value.
  */
-export const promiseResolve = _Promise.resolve.bind(_Promise)
+export const promiseResolve = /*#__PURE__*/ _Promise.resolve.bind(_Promise)
 
 /**
  * (Safe copy) Returns a Promise that rejects with the given reason.
  */
-export const promiseReject = _Promise.reject.bind(_Promise)
+export const promiseReject = /*#__PURE__*/ _Promise.reject.bind(_Promise)
 
 /**
  * (Safe copy) Returns a Promise that resolves when all promises resolve.
  */
-export const promiseAll = _Promise.all.bind(_Promise)
+export const promiseAll = /*#__PURE__*/ _Promise.all.bind(_Promise)
 
 /**
  * (Safe copy) Returns a Promise that resolves/rejects with the first settled promise.
  */
-export const promiseRace = _Promise.race.bind(_Promise)
+export const promiseRace = /*#__PURE__*/ _Promise.race.bind(_Promise)
 
 /**
  * (Safe copy) Returns a Promise that resolves when all promises settle.
  */
-export const promiseAllSettled = _Promise.allSettled.bind(_Promise)
+export const promiseAllSettled = /*#__PURE__*/ _Promise.allSettled.bind(_Promise)
 
 /**
  * (Safe copy) Returns a Promise that resolves with the first fulfilled promise.
  */
-export const promiseAny = _Promise.any.bind(_Promise)
+export const promiseAny = /*#__PURE__*/ _Promise.any.bind(_Promise)
 
 /**
  * (Safe copy) Creates a Promise along with its resolve and reject functions.
  * Note: Available only in ES2024+ environments.
  */
 // lint-disable-next-line typescript/no-explicit-any
-export const promiseWithResolvers = (_Promise as any).withResolvers?.bind(_Promise)
+export const promiseWithResolvers = /*#__PURE__*/ (_Promise as any).withResolvers?.bind(_Promise)
 
 /**
  * (Safe copy) Namespace object containing all Promise factory functions.

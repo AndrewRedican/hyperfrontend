@@ -8,13 +8,13 @@ import { createScopedLogger } from '../../core/logger'
 import { findFiles } from '../traversal'
 import { CONFIG_PATTERNS } from './patterns'
 
-const configLogger = createScopedLogger('project-scope:config')
+const configLogger = /*#__PURE__*/ createScopedLogger('project-scope:config')
 
 /**
  * Cache for config detection results.
  * TTL: 30 seconds (configs can change frequently during setup)
  */
-const configDetectionCache = createCache<string, DetectedConfig[]>({ ttl: 30000, maxSize: 50 })
+const configDetectionCache = /*#__PURE__*/ createCache<string, DetectedConfig[]>({ ttl: 30000, maxSize: 50 })
 
 /**
  * Detected configuration file.

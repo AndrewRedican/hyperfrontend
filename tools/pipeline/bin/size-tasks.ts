@@ -2,7 +2,8 @@
  * The pipeline's side of the `size` target: which libraries a main plan measures, asked of the
  * statistics service, and what a leg does once a `size` task's process exits, before its slot
  * starts another task: the upload or the failure record of a main run, the comparison of a pull
- * request, and an outcome of success however the process ended.
+ * request, and an outcome of success however the process ended. Also the backfill a dispatched
+ * main run makes of the newest releases that lack a report of the analyser's format.
  *
  * @module bin/size-tasks
  */
@@ -12,17 +13,21 @@ import type { WorkspaceGraph } from '@hyperfrontend/workspace/graph'
 import type { RunOutcome } from '../src/pipeline/execute'
 import type { Measured } from '../src/pipeline/fold'
 import type { Plan, PlanTask } from '../src/pipeline/model'
-import type { SizeSettlement, StatisticsReply } from '../src/size/settle'
+import type { SettleDeps, SizeSettlement, StatisticsReply } from '../src/size/settle'
 import { posix } from 'node:path'
+import { ANALYSER_FORMAT } from '@hyperfrontend/badges/size-report'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { createUint8Array } from '@hyperfrontend/immutable-api-utils/built-in-copy/typed-arrays'
 import { HOST_LAYOUT } from '../src/host/layout'
-import { PipelineTarget } from '../src/pipeline/commands'
+import { ALIAS_HOOK, PipelineTarget, SIZE_SCRIPT, timeLimitMs } from '../src/pipeline/commands'
+import { runCommand } from '../src/pipeline/execute'
 import { isPublishable } from '../src/pipeline/fold'
 import { Outcome } from '../src/pipeline/model'
+import { NPM_REGISTRY } from '../src/size/arguments'
+import { BACKFILL_RELEASES, backfillSelection, runBackfill } from '../src/size/backfill'
 import { unmeasuredLibraries } from '../src/size/held'
 import { settleMainSize, settlePullSize } from '../src/size/settle'
 
@@ -97,6 +102,31 @@ export async function measuredOf(graph: WorkspaceGraph, run: PlanRun, summarise:
   return { builds: !run.local && !run.main, versions: versions ?? [] }
 }
 
+/**
+ * What settling a main run's `size` task takes: statistics, written to with the run's workload token, and the clock.
+ *
+ * @param host - The CI host, which gives the workload token, or null
+ * @param readReport - Reads the report the task wrote
+ * @returns The settlement's stand-ins for the process
+ */
+function settleDeps(host: CiHost | null, readReport: () => Buffer | null): SettleDeps {
+  const { service, audience } = HOST_LAYOUT.statistics
+  return {
+    readReport,
+    put: async (path, body) => {
+      const token = host?.workloadToken ? await host.workloadToken(audience).catch(() => null) : null
+      if (token === null) return null
+      return ask(`${service}${path}`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: createUint8Array(body),
+      })
+    },
+    get: (path) => ask(`${service}${path}`),
+    sleep: (ms) => createPromise<void>((resolve) => setTimeout(resolve, ms)),
+  }
+}
+
 /** What kind of plan is made. */
 export interface PlanRun {
   /** Whether it is a main run's. */
@@ -123,17 +153,7 @@ export interface SizeTasks {
  */
 export function sizeTasks(planned: Plan, projectRootOf: (project: string) => string | null, context: SizeContext): SizeTasks {
   const { host, say, readText, summarise } = context
-  const { service, audience } = HOST_LAYOUT.statistics
   const lines: string[] = []
-  const put = async (path: string, body: Buffer): Promise<StatisticsReply | null> => {
-    const token = host?.workloadToken ? await host.workloadToken(audience).catch(() => null) : null
-    if (token === null) return null
-    return ask(`${service}${path}`, {
-      method: 'PUT',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: createUint8Array(body),
-    })
-  }
   return {
     settle: async (task, ended, log) => {
       if (task.target !== PipelineTarget.Size) return ended
@@ -141,12 +161,7 @@ export function sizeTasks(planned: Plan, projectRootOf: (project: string) => str
       const manifest = parse(readText(posix.join(root, 'package.json')) ?? '{}') as Manifest
       const report = readText(posix.join('dist', 'size', root, 'report.json'))
       const end = { name: String(manifest.name), version: String(manifest.version), exitCode: ended.exitCode, log }
-      const deps = {
-        readReport: () => (report === null ? null : Buffer.from(report)),
-        put,
-        get: (path: string) => ask(`${service}${path}`),
-        sleep: (ms: number) => createPromise<void>((resolve) => setTimeout(resolve, ms)),
-      }
+      const deps = settleDeps(host, () => (report === null ? null : Buffer.from(report)))
       const settled: SizeSettlement = planned.main ? await settleMainSize(end, deps) : await settlePullSize(end, deps)
       for (const notice of settled.notices) say(host?.log.annotation?.('notice', notice) ?? notice)
       for (const warning of settled.warnings) say(host?.log.annotation?.('warning', warning) ?? warning)
@@ -160,4 +175,74 @@ export function sizeTasks(planned: Plan, projectRootOf: (project: string) => str
       summarise(summary)
     },
   }
+}
+
+/** How many libraries the backfill measures at once unless `--parallel` says. */
+export const BACKFILL_PARALLEL = 2
+
+/** How the backfill runs. */
+export interface BackfillRun {
+  /** Whether the versions are only listed, and nothing is measured or uploaded. */
+  readonly dryRun: boolean
+  /** How many libraries are measured at once. */
+  readonly parallel: number
+}
+
+/**
+ * The size backfill of a dispatched main run: of each publishable library, the newest releases statistics holds no measurement of in
+ * the analyser's format, each measured by the `size` task with `--version` under the task's time limit, and settled as a main run's
+ * `size` task is: its report uploaded with the run's workload token, or its failure recorded.
+ *
+ * @param graph - The workspace's graph, which names the publishable libraries and their roots
+ * @param root - The workspace root, absolute
+ * @param context - The host, the log and the workspace
+ * @param run - Whether to measure, and how many libraries at once
+ * @returns False where npm or statistics did not answer, so nothing could be chosen; true otherwise, whatever each version settled as
+ */
+export async function backfillSizes(graph: WorkspaceGraph, root: string, context: SizeContext, run: BackfillRun): Promise<boolean> {
+  const { host, say, readText, summarise } = context
+  const libraries = [...graph.projects.values()].filter(isPublishable)
+  const selection = await backfillSelection(
+    libraries.map((project) => ({ project: project.name, name: String(project.manifest?.name) })),
+    { registry: NPM_REGISTRY, statistics: HOST_LAYOUT.statistics.service },
+    BACKFILL_RELEASES,
+    async (address) => {
+      const reply = await ask(address)
+      if (reply === null) throw createError(`nothing answered ${address}`)
+      return reply
+    }
+  )
+  if (selection === null) {
+    say('npm or statistics did not answer, so no version is chosen')
+    return false
+  }
+  for (const version of selection) say(`${version.name}@${version.version}`)
+  say(`${selection.length} versions lack a report of format ${ANALYSER_FORMAT}`)
+  if (run.dryRun) return true
+  const rootOf = (project: string): string => libraries.find((library) => library.name === project)?.root ?? ''
+  const tally = await runBackfill(selection, run.parallel, {
+    measure: async (version) => {
+      const command = ['node', '--import', ALIAS_HOOK, SIZE_SCRIPT, version.project, `--version=${version.version}`]
+      // why: as for every task of a leg, the child holds none of the host's credentials; the upload happens here, after it exits
+      const withhold = host?.credentialVariables ?? []
+      const ended = await runCommand(command, { cwd: root, env: { CI: '1' }, withhold, timeoutMs: timeLimitMs(PipelineTarget.Size) })
+      return { name: version.name, version: version.version, exitCode: ended.exitCode, log: ended.output }
+    },
+    settle: (version, end) => {
+      const report = readText(posix.join('dist', 'size', rootOf(version.project), 'report.json'))
+      return settleMainSize(
+        end,
+        settleDeps(host, () => (report === null ? null : Buffer.from(report)))
+      )
+    },
+    notice: (line) => say(host?.log.annotation?.('notice', line) ?? line),
+    warn: (line) => say(host?.log.annotation?.('warning', line) ?? line),
+  })
+  summarise([
+    '### Size backfill',
+    '',
+    `${tally.measured} versions measured with the analyser of format ${ANALYSER_FORMAT}, ${tally.warnings.length} with a warning.`,
+    ...(tally.warnings.length === 0 ? [] : ['', ...tally.warnings.map((warning) => `> Warning: ${warning}`)]),
+  ])
+  return true
 }

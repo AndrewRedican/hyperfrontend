@@ -7,7 +7,7 @@ import { workspaceRelativePath } from '../core/path'
 import { readPackageJsonIfExists } from '../project/package'
 import { getNxWorkspaceInfo, isNxProject, NX_PROJECT_FILE } from './detect'
 
-const nxConfigLogger = createScopedLogger('project-scope:nx:config')
+const nxConfigLogger = /*#__PURE__*/ createScopedLogger('project-scope:nx:config')
 
 /**
  * Object form of an entry in `targets[*].dependsOn`: a target name plus the

@@ -8,13 +8,13 @@ import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
  * The contract is self-oriented: `emitted` lists what this side sends,
  * `accepted` lists what this side accepts.
  */
-export const DEFAULT_CONTRACT: IChannelContract = freeze({
-  emitted: freeze([
+export const DEFAULT_CONTRACT: IChannelContract = /*#__PURE__*/ freeze({
+  emitted: /*#__PURE__*/ freeze([
     { type: 'MESSAGE', description: 'Generic message' },
     { type: 'DATA', description: 'Generic data transfer' },
     { type: 'EVENT', description: 'Generic event' },
   ]),
-  accepted: freeze([
+  accepted: /*#__PURE__*/ freeze([
     { type: 'MESSAGE', description: 'Generic message' },
     { type: 'DATA', description: 'Generic data transfer' },
     { type: 'EVENT', description: 'Generic event' },

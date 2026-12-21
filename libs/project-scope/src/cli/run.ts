@@ -9,11 +9,14 @@ import { depsCommandDef } from './commands/deps'
 import { treeCommandDef } from './commands/tree'
 
 /** Logger for CLI operations */
-const cliLogger = createScopedLogger('project-scope:cli')
+const cliLogger = /*#__PURE__*/ createScopedLogger('project-scope:cli')
 
 /** Output printer for user-facing CLI output (help, version, command results). */
-const output = createLogger(consoleError, undefined, consoleLog)
-output.setLogLevel('log')
+const output = /*#__PURE__*/ (() => {
+  const printer = createLogger(consoleError, undefined, consoleLog)
+  printer.setLogLevel('log')
+  return printer
+})()
 
 /** Library version */
 const VERSION = '0.1.0'

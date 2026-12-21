@@ -107,6 +107,31 @@ While a secret is being rotated, the instance sends two values: one under the ne
 
 No member is ever added to schema 1. [`checkPushEvent`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-checkPushEvent) refuses a member it does not know, so a new member is a new schema, which a receiver tells apart by [`schema`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-PushEvent-prop-schema) before it reads further.
 
+## Reading a delivery
+
+[`readForgeWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-readForgeWebhook) verifies a delivery as [`verifyForgeWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-verifyForgeWebhook) does, then reads it into a [`WebhookEvent`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-WebhookEvent), the same on every host, over Web Crypto alone.
+
+```typescript
+import { readForgeWebhook } from '@hyperfrontend/forge/forge'
+import { httpError, jsonResponse, route } from '@hyperfrontend/server'
+
+const secret = process.env.HOOK_SECRET ?? ''
+
+const forgeEvents = route('POST', '/hooks/forge', async (request) => {
+  const body = await request.body.bytes(8192)
+  const reading = await readForgeWebhook(request.headers, body, secret)
+  if (reading.problem === 'signature') throw httpError(401, 'signature-invalid')
+  const { event, problem, member } = reading
+  if (event === null) return jsonResponse(422, { problem: member ?? problem })
+  return jsonResponse(202, { type: event.type, delivery: event.delivery })
+})
+```
+
+- **A push and a tag are read as a ref event**, and any other `X-Forge-Event` as another event, its body not parsed. Forge sends no run events, so a receiver waiting for Forge's runs waits for ever.
+- **The body's [`event`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-PushEvent-prop-event) must equal `X-Forge-Event`**, or the delivery is refused with the member `/event`. Then the whole body must pass [`checkPushEvent`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-checkPushEvent): Forge is strict where the other hosts are loose, because its event is versioned, and a failed check names no member.
+- **The key is the body's [`delivery`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-PushEvent-prop-delivery)**, a UUID the same on every attempt and inside the signed body. A signed body resent under another `X-Forge-Event` is another event, keyed by the SHA-256 of the body.
+- **The signature carries no time.** The reader does not read [`at`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-PushEvent-prop-at): a receiver that bounds replays past its memory of keys reads it from the body itself.
+
 ## Capabilities Forge lacks
 
 Forge holds repositories and serves them; the jobs of the forge contracts it does not do are factories that answer [`absent`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-absent) with the reason, so a composition root that takes them from Forge prints why instead of calling a stand-in.

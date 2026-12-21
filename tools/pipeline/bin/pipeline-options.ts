@@ -44,11 +44,12 @@ export const PIPELINE_OPTIONS = {
   lose: { type: 'string', multiple: true },
   left: { type: 'string' },
   right: { type: 'string' },
+  'dry-run': { type: 'boolean', default: false },
 } as const
 
 /** The usage line. */
 export const USAGE =
-  'expected plan, run, finalize, open, close, verdict, graph-state, tag, release, dispatch-native, budget, version-check, attach, affected, summary, rehearse, compare or gate, with the flags the header of bin/pipeline.ts lists'
+  'expected plan, run, finalize, open, close, verdict, graph-state, tag, release, dispatch-native, budget, version-check, attach, affected, summary, rehearse, compare, gate or size-backfill, with the flags the header of bin/pipeline.ts lists'
 
 /** How long the Linux environment waits for each sibling environment before publishing: the sibling jobs' own time limit in `ci-main.yml`. */
 export const SIBLING_TIMEOUT_MS = 150 * 60 * 1000

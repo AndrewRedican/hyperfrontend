@@ -6,7 +6,7 @@ import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createSessionProtocolProvider } from './create-session-protocol-provider'
 
 /** The v4 protocol's negotiated identifier and frame version byte */
-export const V4 = freeze({ id: 'v4', version: 4 } as const)
+export const V4 = /*#__PURE__*/ freeze({ id: 'v4', version: 4 } as const)
 
 /** The shortest shared key v4 accepts; the guarantee needs a generated key of 128 bits or more */
 export const MIN_SHARED_KEY_LENGTH = 16

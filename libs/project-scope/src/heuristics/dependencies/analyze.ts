@@ -8,7 +8,7 @@ import { createScopedLogger } from '../../core/logger'
 import { isWithinRoot, relativePath } from '../../core/path'
 import { readPackageJsonIfExists } from '../../project/package'
 
-const depsLogger = createScopedLogger('project-scope:heuristics:deps')
+const depsLogger = /*#__PURE__*/ createScopedLogger('project-scope:heuristics:deps')
 
 /**
  * Circular dependency information.

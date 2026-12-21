@@ -142,6 +142,8 @@ export function buildPublishArgs(options: PublishExecutorOptions): string[] {
  */
 export async function publishExecutor(options: PublishExecutorOptions, context: ExecutorContext): Promise<ExecutorResult> {
   const { projectName, root: workspaceRoot } = context
+  // why: the shared logger reports errors alone until told otherwise, and what a publish reports, the preview of a dry run above all, is information
+  logger.setLogLevel('info')
 
   if (!projectName) {
     logger.error('Project name is required')

@@ -3,7 +3,7 @@ import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 /**
  * Write mode for file operations.
  */
-export const Mode = freeze({
+export const Mode = /*#__PURE__*/ freeze({
   /** Overwrite existing files */
   Overwrite: 'overwrite',
   /** Fail if file exists */

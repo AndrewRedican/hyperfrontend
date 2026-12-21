@@ -140,7 +140,7 @@ function buildEach(declare: (title: string, body: () => unknown, timeoutMs?: num
  * `.concurrent`, the `done` callback, or `expect.assertions`. Everywhere else, importing
  * straight from `node:test` keeps the spec closer to the platform.
  */
-export const it: ItApi = Object.assign(
+export const it: ItApi = /*#__PURE__*/ Object.assign(
   (title: string, body: TestBody, timeoutMs?: number): void => {
     nodeIt(title, timeoutOptions(timeoutMs), adaptBody(body, timeoutMs))
   },
@@ -180,7 +180,7 @@ export const it: ItApi = Object.assign(
 /**
  * `describe`, with the Jest modifiers `node:test` does not provide.
  */
-export const describe: DescribeApi = Object.assign(
+export const describe: DescribeApi = /*#__PURE__*/ Object.assign(
   (title: string, body: SuiteBody): void => {
     nodeDescribe(title, body)
   },

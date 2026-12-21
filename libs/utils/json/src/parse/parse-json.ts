@@ -279,7 +279,16 @@ function parseString(state: State): JsonLiteralNode {
 }
 
 /** The characters the single-character escapes stand for. */
-const ESCAPES: Readonly<Record<string, string>> = freeze({ '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' })
+const ESCAPES: Readonly<Record<string, string>> = /*#__PURE__*/ freeze({
+  '"': '"',
+  '\\': '\\',
+  '/': '/',
+  b: '\b',
+  f: '\f',
+  n: '\n',
+  r: '\r',
+  t: '\t',
+})
 
 /**
  * Parses one escape sequence inside a string.

@@ -8,7 +8,7 @@ import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 /**
  * Result state of a prompt interaction.
  */
-export const PromptResult = freeze({
+export const PromptResult = /*#__PURE__*/ freeze({
   /** User submitted a value */
   Submitted: 'submitted',
   /** User cancelled the prompt (Ctrl+C) */

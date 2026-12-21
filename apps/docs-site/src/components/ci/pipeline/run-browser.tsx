@@ -11,13 +11,15 @@ import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { Placeholder } from '../placeholder'
 import { ExternalLink } from './marks'
-import { RunRow } from './run-rows'
+import { QueuedRow, RunRow } from './run-rows'
 import { READS_AGAIN, waitingDetail } from './run-states'
 
 /** Props for {@link RunBrowser}. */
 export interface RunBrowserProps {
   /** Every run known */
   runs: readonly RunSummary[]
+  /** The runs the host has queued that the list does not hold yet, newest first */
+  queued: readonly RunSummary[]
   /** The run and attempt on show, or null */
   selected: Selection | null
   /** Selects a run, and one of its attempts or, with null, its newest */
@@ -80,9 +82,12 @@ const FILTERS: readonly Filter[] = [
  * The runs as a compact browser: ten changes at a time, newest first, each run named for what it is and numbered in its own
  * workflow, ordered by a column, narrowed by a filter or a search. The runs of one change, the checks of a pull request and the run
  * of its merge, are one stack: the newest stands for it, the ones it supersedes are hidden under it until it is activated, and are
- * drawn fainter once shown. A run that was started again opens into its attempts, each of which can be put on show.
+ * drawn fainter once shown. A run that was started again opens into its attempts, each of which can be put on show. The runs the
+ * host has queued and that have not started stand above every page, whatever the order, filter or search, each leading to its page
+ * on the host.
  * @param props - See {@link RunBrowserProps}.
  * @param props.runs
+ * @param props.queued
  * @param props.selected
  * @param props.onSelect
  * @param props.query
@@ -94,7 +99,19 @@ const FILTERS: readonly Filter[] = [
  * @param props.onRefresh
  * @returns The browser
  */
-export function RunBrowser({ runs, selected, onSelect, query, onQuery, readAt, failure, askedAt, now, onRefresh }: RunBrowserProps) {
+export function RunBrowser({
+  runs,
+  queued,
+  selected,
+  onSelect,
+  query,
+  onQuery,
+  readAt,
+  failure,
+  askedAt,
+  now,
+  onRefresh,
+}: RunBrowserProps) {
   const page = useMemo(() => queryRuns(runs, query), [runs, query])
   const superseded = useMemo(() => supersededRuns(runs), [runs])
   // why: a stack opens by itself while one of the runs under it is on show, and otherwise stays as the reader last left it
@@ -117,7 +134,7 @@ export function RunBrowser({ runs, selected, onSelect, query, onQuery, readAt, f
     )
   if (runs.length === 0 && readAt === null)
     return <Placeholder state="loading" motif="pipeline" title="Listing the runs" detail={waitingDetail(askedAt, now)} />
-  if (runs.length === 0)
+  if (runs.length === 0 && queued.length === 0)
     return (
       <Placeholder
         state="empty"
@@ -159,7 +176,10 @@ export function RunBrowser({ runs, selected, onSelect, query, onQuery, readAt, f
           className="min-w-0 flex-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-xs text-slate-900 sm:max-w-56 dark:border-slate-600 dark:bg-slate-900 dark:text-white"
         />
         <span className="ml-auto inline-flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <span>{page.runs === runs.length ? `${runs.length} runs` : `${page.runs} of ${runs.length} runs`}</span>
+          <span>
+            {page.runs === runs.length ? `${runs.length} runs` : `${page.runs} of ${runs.length} runs`}
+            {queued.length === 0 ? '' : `, ${queued.length} queued`}
+          </span>
           <button
             type="button"
             onClick={onRefresh}
@@ -221,6 +241,9 @@ export function RunBrowser({ runs, selected, onSelect, query, onQuery, readAt, f
             </tr>
           </thead>
           <tbody>
+            {queued.map((run) => (
+              <QueuedRow key={`queued-${run.id}`} run={run} now={now} />
+            ))}
             {page.rows.map((family) => {
               const stacked = family.earlier.length
               const stackOpen = stacked > 0 && (stacks.has(family.key) || family.earlier.some((run) => run.id === selected?.id))

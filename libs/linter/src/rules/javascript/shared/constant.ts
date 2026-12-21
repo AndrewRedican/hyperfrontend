@@ -13,7 +13,7 @@ import type { Reference } from '../../../scope/model'
 import { createWeakMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/weak-map'
 
 /** The reference each identifier makes, by analysis, built on first request. */
-const indexes = createWeakMap<ScopeAnalysis, WeakMap<Node, Reference>>()
+const indexes = /*#__PURE__*/ createWeakMap<ScopeAnalysis, WeakMap<Node, Reference>>()
 
 /**
  * The reference an identifier makes, found through the analysis of its program.

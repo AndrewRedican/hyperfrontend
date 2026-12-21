@@ -9,10 +9,10 @@
 import type { Node } from '@hyperfrontend/linter'
 import type { DeclarationKind } from '@hyperfrontend/workspace/lint'
 import { readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
-import { moduleDeclarations, parsedModule, resolveModule } from '@hyperfrontend/workspace/lint'
+import { moduleDeclarations, moduleExports, parsedModule, resolveModule } from '@hyperfrontend/workspace/lint'
 
 /** What kind of thing a documented symbol is. */
 export type DocsSymbolKind = 'function' | 'class' | 'interface' | 'type' | 'enum' | 'variable' | 'unknown'
@@ -29,6 +29,8 @@ export interface DocsSymbol {
   readonly properties: readonly string[]
   /** The members the reference anchors as methods. */
   readonly methods: readonly string[]
+  /** Whether it inherits from a type the package does not declare, whose members the reference anchors unseen. */
+  readonly open: boolean
 }
 
 /** The symbol kind of each declaring node kind. */
@@ -64,6 +66,22 @@ interface Shape {
   readonly properties: string[]
   /** The anchored methods. */
   readonly methods: string[]
+}
+
+/** A class or interface's name lists, its inherited members included. */
+interface Members extends Shape {
+  /** Whether a base the package does not declare leaves them open. */
+  readonly open: boolean
+}
+
+/** A declaration a heritage clause names, as a module declares or exports it. */
+interface Base {
+  /** What kind of thing it declares. */
+  readonly kind: DeclarationKind
+  /** The declaring node. */
+  readonly node: Node | null
+  /** The file holding the declaration. */
+  readonly file: string
 }
 
 /**
@@ -111,8 +129,9 @@ function readType(type: Node, shape: Shape): void {
 }
 
 /**
- * Collects the members of an interface: property signatures are anchored, method signatures are
- * mentionable only.
+ * Collects the members of an interface as the reference lists them: a method signature is
+ * anchored as a method, optional or not, and its overloads as one; a property signature, a
+ * function-typed one included, and a get or set signature are anchored as properties.
  *
  * @param body - The interface's members
  * @param shape - Where the names go
@@ -120,15 +139,17 @@ function readType(type: Node, shape: Shape): void {
 function readInterface(body: readonly Node[], shape: Shape): void {
   for (const member of body) {
     const name = keyName(member.key, member.computed)
-    if (name === undefined) continue
-    if (member.kind === 'TSPropertySignature') shape.properties.push(name)
-    if (member.kind === 'TSPropertySignature' || member.kind === 'TSMethodSignature') shape.members.push(name)
+    if (name === undefined || shape.members.includes(name)) continue
+    shape.members.push(name)
+    if (member.kind === 'TSMethodSignature' && member.methodKind === 'method') shape.methods.push(name)
+    else shape.properties.push(name)
   }
 }
 
 /**
- * Collects the public members of a class: a method, or an untyped property holding a function,
- * is anchored as a method; any other property as a property; an accessor is mentionable only.
+ * Collects the public members of a class as the reference lists them: a method, its overloads as
+ * one, or an untyped property holding an arrow function is anchored as a method; any other
+ * property, and an accessor, as a property.
  *
  * @param body - The class's elements
  * @param shape - Where the names go
@@ -137,18 +158,104 @@ function readClass(body: readonly Node[], shape: Shape): void {
   for (const element of body) {
     if (element.accessibility === 'private' || element.methodKind === 'constructor') continue
     const name = keyName(element.key?.kind === 'PrivateIdentifier' ? undefined : element.key, element.computed)
-    if (name === undefined) continue
+    if (name === undefined || shape.members.includes(name)) continue
     shape.members.push(name)
-    const value = element.value as Node | null | undefined
-    if (element.kind === 'MethodDefinition' || element.kind === 'TSAbstractMethodDefinition') {
-      if (element.methodKind === 'method') shape.methods.push(name)
-    } else if (
-      element.typeAnnotation === undefined &&
-      (value?.kind === 'ArrowFunctionExpression' || value?.kind === 'FunctionExpression')
-    ) {
-      shape.methods.push(name)
-    } else shape.properties.push(name)
+    const method =
+      element.kind === 'MethodDefinition' || element.kind === 'TSAbstractMethodDefinition'
+        ? element.methodKind === 'method'
+        : element.typeAnnotation === undefined && (element.value as Node | null | undefined)?.kind === 'ArrowFunctionExpression'
+    if (method) shape.methods.push(name)
+    else shape.properties.push(name)
   }
+}
+
+/**
+ * Finds the declaration a heritage clause names: one its module makes, or the export a named
+ * import of it binds.
+ *
+ * @param file - The module holding the clause
+ * @param expression - The name the clause gives
+ * @returns The declaration, or null for a qualified name, a call, a default import or a name declared nowhere the workspace holds
+ */
+function baseOf(file: string, expression: Node): Base | null {
+  if (expression.kind !== 'Identifier') return null
+  const name = expression.name as string
+  const local = moduleDeclarations(file).find((item) => item.name === name)
+  if (local !== undefined) return local
+  // why: the clause was read from this module, so it parsed.
+  for (const statement of (parsedModule(file) as Node).body as readonly Node[]) {
+    if (statement.kind !== 'ImportDeclaration') continue
+    const specifier = (statement.specifiers as readonly Node[]).find(
+      (item) => item.kind === 'ImportSpecifier' && (item.local as Node).name === name
+    )
+    if (specifier === undefined) continue
+    const source = resolveModule(file, (statement.source as Node).value as string)
+    const imported = specifierName(specifier.imported as Node)
+    return source === null ? null : (moduleExports(source).find((item) => item.name === imported) ?? null)
+  }
+  return null
+}
+
+/**
+ * Adds the members a class or interface inherits, as the reference lists them beside its own: a
+ * member it declares itself keeps its own kind, and a cycle is cut where it closes.
+ *
+ * @param bases - The names its heritage clauses give
+ * @param file - The module declaring it
+ * @param boundary - The package's directory, outside which a base's members are not read
+ * @param shape - Its members so far, which gain the inherited ones
+ * @param lineage - The declarations being read, which a cycle would revisit
+ * @returns Whether a base is no class or interface the package declares, leaving the members open
+ */
+function inherit(bases: readonly Node[], file: string, boundary: string, shape: Shape, lineage: Set<Node>): boolean {
+  let open = false
+  for (const expression of bases) {
+    const base = baseOf(file, expression)
+    if (base === null || (base.kind !== 'interface' && base.kind !== 'class') || !base.file.startsWith(`${boundary}${sep}`)) {
+      open = true
+      continue
+    }
+    // why: a class or interface is known only through the node declaring it.
+    const node = base.node as Node
+    if (lineage.has(node)) continue
+    const inherited = membersOf(base.kind, node, base.file, boundary, lineage)
+    for (const name of inherited.members) {
+      if (shape.members.includes(name)) continue
+      shape.members.push(name)
+      if (inherited.methods.includes(name)) shape.methods.push(name)
+      else shape.properties.push(name)
+    }
+    open = open || inherited.open
+  }
+  return open
+}
+
+/**
+ * Reads the members of a class or interface, its inherited ones included.
+ *
+ * @param kind - Whether it is a class or an interface
+ * @param node - The declaration
+ * @param file - The module declaring it
+ * @param boundary - The package's directory
+ * @param lineage - The declarations being read, which a cycle would revisit
+ * @returns Its name lists, and whether a base outside the package leaves them open
+ */
+function membersOf(kind: 'interface' | 'class', node: Node, file: string, boundary: string, lineage: Set<Node>): Members {
+  const shape: Shape = { members: [], properties: [], methods: [] }
+  const body = (node.body as Node).body as readonly Node[]
+  let bases: readonly Node[]
+  if (kind === 'interface') {
+    readInterface(body, shape)
+    bases = (node.extends as readonly Node[]).map((heritage) => heritage.expression as Node)
+  } else {
+    readClass(body, shape)
+    const superClass = node.superClass as Node | null
+    bases = superClass === null ? [] : [superClass]
+  }
+  lineage.add(node)
+  const open = inherit(bases, file, boundary, shape, lineage)
+  lineage.delete(node)
+  return { ...shape, open }
 }
 
 /**
@@ -179,14 +286,15 @@ function readValue(init: Node | null | undefined, shape: Shape): void {
  * @param name - The name it is exported under
  * @param kind - What kind of thing it is
  * @param node - The declaring node: the declaration, or the declarator of a variable
+ * @param file - The module declaring it
+ * @param boundary - The package's directory, outside which inherited members are not read
  * @returns The symbol
  */
-function describe(name: string, kind: DocsSymbolKind, node: Node | null): DocsSymbol {
-  const shape: Shape = { members: [], properties: [], methods: [] }
+function describe(name: string, kind: DocsSymbolKind, node: Node | null, file: string, boundary: string): DocsSymbol {
   const at = node as Node
-  if (kind === 'interface') readInterface((at.body as Node).body as readonly Node[], shape)
-  else if (kind === 'class') readClass((at.body as Node).body as readonly Node[], shape)
-  else if (kind === 'type') readType(at.typeAnnotation as Node, shape)
+  if (kind === 'interface' || kind === 'class') return { name, kind, ...membersOf(kind, at, file, boundary, createSet<Node>()) }
+  const shape: Shape = { members: [], properties: [], methods: [] }
+  if (kind === 'type') readType(at.typeAnnotation as Node, shape)
   else if (kind === 'variable') readValue(at.init, shape)
   else if (kind === 'enum') {
     for (const member of (at.body as Node).members as readonly Node[]) {
@@ -195,7 +303,7 @@ function describe(name: string, kind: DocsSymbolKind, node: Node | null): DocsSy
       if (value !== undefined) shape.members.push(value)
     }
   }
-  return { name, kind, ...shape }
+  return { name, kind, ...shape, open: false }
 }
 
 /**
@@ -242,9 +350,10 @@ function keep(symbols: Map<string, DocsSymbol>, symbol: DocsSymbol): void {
  *
  * @param file - The module
  * @param trail - The modules being followed, which a cycle would revisit
+ * @param boundary - The package's directory, outside which inherited members are not read
  * @returns The symbols by exported name
  */
-function follow(file: string, trail: Set<string>): Map<string, DocsSymbol> {
+function follow(file: string, trail: Set<string>, boundary: string): Map<string, DocsSymbol> {
   const symbols = createMap<string, DocsSymbol>()
   const program = parsedModule(file)
   if (program === null || trail.has(file)) return symbols
@@ -255,26 +364,28 @@ function follow(file: string, trail: Set<string>): Map<string, DocsSymbol> {
       const declaration = statement.declaration as Node
       const kind = DECLARING[declaration.kind]
       const id = declaration.id as Node | null | undefined
-      if (kind !== undefined && id !== null && id !== undefined) keep(symbols, describe(id.name as string, kind, declaration))
+      if (kind !== undefined && id !== null && id !== undefined)
+        keep(symbols, describe(id.name as string, kind, declaration, file, boundary))
     } else if (statement.kind === 'ExportAllDeclaration') {
       const target = resolveModule(file, (statement.source as Node).value as string)
       if (statement.exported !== null || target === null) continue
-      for (const symbol of follow(target, trail).values()) keep(symbols, symbol)
+      for (const symbol of follow(target, trail, boundary).values()) keep(symbols, symbol)
     } else if (statement.kind === 'ExportNamedDeclaration') {
       const declaration = statement.declaration as Node | null
       if (declaration !== null) {
-        for (const [name, kind, node] of declared(declaration)) keep(symbols, describe(name, kind, node))
+        for (const [name, kind, node] of declared(declaration)) keep(symbols, describe(name, kind, node, file, boundary))
         continue
       }
       const source = statement.source as Node | null
       const from = source === null ? null : resolveModule(file, source.value as string)
-      const inner = from === null ? null : follow(from, trail)
+      const inner = from === null ? null : follow(from, trail, boundary)
       for (const specifier of statement.specifiers as readonly Node[]) {
         const local = specifierName(specifier.local as Node)
         const name = specifierName(specifier.exported as Node)
         const found = source === null ? locals.find((item) => item.name === local) : undefined
-        const known = inner?.get(local) ?? (found === undefined ? undefined : describe(name, KIND_OF[found.kind], found.node))
-        keep(symbols, known === undefined ? describe(name, 'unknown', null) : { ...known, name })
+        const known =
+          inner?.get(local) ?? (found === undefined ? undefined : describe(name, KIND_OF[found.kind], found.node, found.file, boundary))
+        keep(symbols, known === undefined ? describe(name, 'unknown', null, file, boundary) : { ...known, name })
       }
     }
   }
@@ -286,10 +397,11 @@ function follow(file: string, trail: Set<string>): Map<string, DocsSymbol> {
  * Reads the symbols an entry module exports.
  *
  * @param file - The entry's source file
+ * @param boundary - The package's directory: a base declared outside it leaves a type's members open
  * @returns The symbols by name, empty for a file that is missing or does not parse
  */
-export function readSymbols(file: string): Map<string, DocsSymbol> {
-  return follow(file, createSet<string>())
+export function readSymbols(file: string, boundary: string): Map<string, DocsSymbol> {
+  return follow(file, createSet<string>(), boundary)
 }
 
 /**

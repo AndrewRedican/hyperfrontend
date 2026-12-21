@@ -2,12 +2,14 @@
 
 import type { Execution, ExecutionLane } from '@/lib/ci/execution'
 import type { AttemptSummary, RunSummary } from '@/lib/ci/run-browser'
+import type { TaskRef } from './task-detail'
 import { formatAgo, formatDuration, formatRough, formatWhen, shortSha } from '@/lib/ci/pipeline-view'
 import { durationOf, runRef } from '@/lib/ci/run-browser'
 import { ENDED_STATES, ENVIRONMENT_LABEL } from '@/lib/ci/vocabulary'
 import { commitPage } from '@/lib/repository'
 import { min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { ExternalLink, KIND_LABEL, KindIcon, OsIcon, StateMark, kindTitle, stateOfRun } from './marks'
+import { nearLimitOfRun } from './near-limit'
 
 /** Props for {@link RunHeader}. */
 export interface RunHeaderProps {
@@ -25,6 +27,8 @@ export interface RunHeaderProps {
   successor?: RunSummary | null
   /** Puts another run on show */
   onRun?: (id: number) => void
+  /** Opens a task's details */
+  onTask?: (task: TaskRef) => void
 }
 
 /** The shortest wait before the first job worth a word, in milliseconds. */
@@ -99,6 +103,27 @@ function stoppedShort(lane: ExecutionLane, execution: Execution): string {
   }${never === 0 ? '' : `, ${never} never started`}.`
 }
 
+/** Props for {@link StageLink}. */
+interface StageLinkProps {
+  /** The job's page, or null where the run wrote none */
+  url: string | null
+}
+
+/**
+ * The link of a job's chip to the job's own page, as a runner's chip has one; nothing for a job whose run wrote no page, as one
+ * written before the run state held it did not.
+ * @param props - See {@link StageLinkProps}.
+ * @param props.url
+ * @returns The link, or nothing
+ */
+function StageLink({ url }: StageLinkProps) {
+  return url === null ? null : (
+    <ExternalLink href={url} className="text-slate-500" title="The job's own page">
+      ↗
+    </ExternalLink>
+  )
+}
+
 /**
  * Who or what started a run, in a few words.
  * @param summary - The run
@@ -114,7 +139,8 @@ function trigger(summary: RunSummary): string {
 /**
  * The selected run and the attempt on show: what the run is and which run of which workflow,
  * its attempts to choose from, how the attempt stands and where that was read, the plan, and a
- * chip per job, saying which the attempt executed and which it carried over.
+ * chip per job, saying which the attempt executed and which it carried over, with a link to each
+ * job's page where the run wrote one, and how many tests passed close to a time limit.
  * @param props - See {@link RunHeaderProps}.
  * @param props.summary
  * @param props.attempt
@@ -123,9 +149,10 @@ function trigger(summary: RunSummary): string {
  * @param props.onAttempt
  * @param props.successor
  * @param props.onRun
+ * @param props.onTask
  * @returns The header
  */
-export function RunHeader({ summary, attempt, execution, now, onAttempt, successor = null, onRun }: RunHeaderProps) {
+export function RunHeader({ summary, attempt, execution, now, onAttempt, successor = null, onRun, onTask }: RunHeaderProps) {
   const waited = waitOf(attempt, execution)
   const plan = execution?.plan ?? null
   const tasks = execution === null ? [] : execution.chains.flatMap((chain) => chain.tasks)
@@ -136,6 +163,8 @@ export function RunHeader({ summary, attempt, execution, now, onAttempt, success
   const carried = execution === null ? [] : execution.lanes.filter((lane) => lane.carried)
   const short = execution === null ? [] : execution.lanes.filter((lane) => !lane.carried && lane.status === 'completed' && !lane.complete)
   const quiet = execution !== null && execution.status !== 'completed' && now - execution.updatedAt > QUIET_RUN_MS
+  const nearLimit = execution === null ? null : nearLimitOfRun(execution)
+  const firstNear = nearLimit?.first ?? null
   const base =
     plan?.mode === 'all' ? 'Every task of every project' : plan === null ? null : `What the change reaches from ${shortSha(plan.base)}`
   return (
@@ -258,6 +287,18 @@ export function RunHeader({ summary, attempt, execution, now, onAttempt, success
         {(plan?.main ?? summary.plan?.main) === true ? ', publishing' : ''}
         {plan !== null && plan.skipped > 0 ? `; ${plan.skipped} task${plan.skipped === 1 ? '' : 's'} left out with a reason` : ''}
       </p>
+      {nearLimit === null || firstNear === null ? null : (
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          <button
+            type="button"
+            onClick={() => onTask?.(firstNear)}
+            title="A test that passed close to its time limit may fail on a slower runner. Open the first task that holds one."
+            className="underline underline-offset-2"
+          >
+            {nearLimit.count} test{nearLimit.count === 1 ? '' : 's'} passed close to a time limit
+          </button>
+        </p>
+      )}
       {short.length === 0 || execution === null ? null : (
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{short.map((lane) => stoppedShort(lane, execution)).join(' ')}</p>
       )}
@@ -301,6 +342,7 @@ export function RunHeader({ summary, attempt, execution, now, onAttempt, success
                 ) : stage.startedAt !== null && stage.endedAt !== null ? (
                   <span className="text-slate-500">{formatDuration(stage.endedAt - stage.startedAt)}</span>
                 ) : null}
+                <StageLink url={stage.url} />
               </li>
             ))}
           {execution.lanes.map((lane) => (
@@ -340,6 +382,7 @@ export function RunHeader({ summary, attempt, execution, now, onAttempt, success
               >
                 <StateMark state={stateOfRun(stage.status, stage.conclusion)} of={stage.name} size={12} />
                 {stage.name}
+                <StageLink url={stage.url} />
               </li>
             ))}
         </ul>

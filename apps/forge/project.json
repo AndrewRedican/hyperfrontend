@@ -4,6 +4,13 @@
   "sourceRoot": "{projectRoot}/src",
   "projectType": "service",
   "tags": ["type:app", "scope:internal"],
+  "metadata": {
+    "deploy": {
+      "provider": "railway",
+      "service": "forge",
+      "kind": "service"
+    }
+  },
   "targets": {
     "build": {
       "executor": "@hyperfrontend/workspace:service",
@@ -37,7 +44,21 @@
     "token": {
       "command": "node --import ./libs/workspace/src/hooks/index.ts \"{projectRoot}/src/bin/token.ts\""
     },
-    "typecheck": {},
+    "typecheck": {
+      "inputs": [
+        "code",
+        "^production",
+        {
+          "projects": "lib-workspace",
+          "input": "typecheckExecutor"
+        },
+        {
+          "projects": "lib-workspace",
+          "input": "engine"
+        },
+        "{workspaceRoot}/.railway/railway.ts"
+      ]
+    },
     "test": {
       "inputs": [
         "default",
@@ -50,7 +71,8 @@
           "projects": "lib-workspace",
           "input": "engine"
         },
-        "{workspaceRoot}/README.md"
+        "{workspaceRoot}/README.md",
+        "{workspaceRoot}/.railway/railway.ts"
       ]
     },
     "e2e": {

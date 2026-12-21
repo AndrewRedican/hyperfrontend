@@ -15,7 +15,7 @@ import { from, isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/
 import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { logger } from '@hyperfrontend/logging'
-import { join, relativePath } from '@hyperfrontend/project-scope/core'
+import { join, relativePath, removeDirectory } from '@hyperfrontend/project-scope/core'
 import { runBinPhase } from './bin/run-bin-phase'
 import { resolveBundledDeps } from './bundle/dependencies/resolve-bundled-deps'
 import { resolveWorkspaceBundledDeps } from './bundle/dependencies/resolve-workspace-bundled-deps'
@@ -28,6 +28,24 @@ import { finalizeFilesAllowlist } from './package/finalize-files'
 import { runPackagePhase } from './package/run-package-phase'
 
 const NEVER_WORKSPACE: IsWorkspacePackagePredicate = () => false
+
+const log = logger.channel('builder')
+
+/**
+ * Removes the output of a build that failed, so no later step picks up a half build: the
+ * bundle phase writes every format before the declarations are generated, and the package
+ * and bin phases add to the same directory after it. A removal that fails is reported and
+ * leaves the build's own error to be thrown.
+ *
+ * @param context - Resolved build context supplying `outputPath`.
+ */
+const removeFailedOutput = (context: BuildContext): void => {
+  try {
+    removeDirectory(context.outputPath, { recursive: true, force: true })
+  } catch (removalError) {
+    log.error(`build: could not remove the output of the failed build at "${context.outputPath}": ${String(removalError)}`)
+  }
+}
 
 /**
  * Reduced view of the format-level `bundleAllDeps` settings collected across every ESM/CJS config.
@@ -182,11 +200,15 @@ export const build = async (config: BuildConfig): Promise<BuildResult> => {
   const ctx = createBuildContext(config)
   const monitor = resolveMonitor(config)
   monitor?.logDebug('build:start')
+  let ownsOutput = false
   try {
     // why: no output may land on the project's own sources, whether or not it is cleaned first, so the overlap check runs before either the clean or the first emitting phase.
     assertOutputPathClearOfInputs(ctx)
     // why: empty this project's own output directory up front so the build never inherits stale artifacts from a previous run (e.g. *.js.map left after sourcemaps were disabled, or chunks from since-renamed entries); cleanOutputPath removes only an output it recognises as this package's own. `clean: false` keeps the directory for consumers who accumulate several builds, or other tools' output, in one place.
-    if (config.clean !== false) cleanOutputPath(ctx)
+    if (config.clean !== false) {
+      cleanOutputPath(ctx)
+      ownsOutput = true
+    }
     monitor?.check('clean:end')
     const formatOutputs = await runBundlePhase(ctx, config, monitor)
     monitor?.check('bundle:end')
@@ -210,6 +232,8 @@ export const build = async (config: BuildConfig): Promise<BuildResult> => {
     }
   } catch (error) {
     monitor?.logSummary()
+    // why: only an output the clean accepted as this package's own, and then emptied, is removed; a refused path, or one kept by `clean: false`, may hold files this build did not write
+    if (ownsOutput) removeFailedOutput(ctx)
     throw error
   }
 }

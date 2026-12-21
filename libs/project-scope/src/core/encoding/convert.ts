@@ -2,7 +2,7 @@ import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/er
 import { createScopedLogger } from '../logger'
 import { UTF8_BOM, detectEncodingInfo } from './detect'
 
-const convertLogger = createScopedLogger('project-scope:encoding:convert')
+const convertLogger = /*#__PURE__*/ createScopedLogger('project-scope:encoding:convert')
 
 /**
  * Convert content to UTF-8 string.

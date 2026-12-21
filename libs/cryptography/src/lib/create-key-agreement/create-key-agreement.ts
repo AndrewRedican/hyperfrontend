@@ -3,7 +3,7 @@ import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/er
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createUint8Array } from '@hyperfrontend/immutable-api-utils/built-in-copy/typed-arrays'
 
-const CURVE = freeze({ name: 'ECDH', namedCurve: 'P-256' } as const)
+const CURVE = /*#__PURE__*/ freeze({ name: 'ECDH', namedCurve: 'P-256' } as const)
 
 // magic: An uncompressed P-256 point is a 0x04 tag followed by the 32-byte x and y coordinates.
 const UNCOMPRESSED_POINT_LENGTH = 65

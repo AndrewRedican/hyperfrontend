@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.15.2](https://github.com/AndrewRedican/hyperfrontend/compare/1a04a4f96068dbc7f94944e657a64f19237e066b...44925b1890bee8315888290454e5875fa4ce98e3) - 2026-12-21
+
+### Dependency Updates
+
+- **lib-builder:** remove the output of a failed build
+- **lib-builder:** minify on the rollup worker's own thread
+- **lib-nexus:** let bundlers drop unused exports and the default broker
+- **lib-testing:** let unused matchers and blocks shake out
+- **lib-project-scope:** mark scoped loggers and caches pure
+- **lib-questions:** mark the prompt constant objects pure
+- **lib-network-protocol:** mark error codes and versions pure
+- **lib-cryptography:** mark load-time configs and subtle pure
+- **lib-ui-utils:** mark the stylesheet registries pure
+- **lib-json-utils:** mark the escape table pure
+- **lib-logging:** mark the default logger pure
+- **lib-immutable-api-utils:** let unused built-in captures shake out
+
 ## [0.15.1](https://github.com/AndrewRedican/hyperfrontend/compare/21da40f96e9417c902e8baa3fdf200be2e9c7c35...bc2c1ad2a66d5e6a718844388bc2e870e7b7ece6) - 2026-12-16
 
 ### Dependency Updates

@@ -26,7 +26,7 @@ import { detectAll } from './tech'
 const VERSION = '0.1.0'
 
 /** Logger for analysis operations */
-const analyzeLogger = createScopedLogger('project-scope:analyze')
+const analyzeLogger = /*#__PURE__*/ createScopedLogger('project-scope:analyze')
 
 /**
  * Options for project analysis.

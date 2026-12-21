@@ -205,3 +205,44 @@ describe('forgejoCiHostOf', () => {
     expect(forgejoCiHostOf({ GITHUB_ACTIONS: 'true' }, { files: memoryFiles() })).toBeNull()
   })
 })
+
+describe('the repository of a Forgejo Actions job', () => {
+  it('names the host by the scheme of its addresses', () => {
+    expect(hostOf(FORGEJO_PUSH).kind).toBe('forgejo')
+  })
+
+  it('reads the repository on the server the job names', () => {
+    expect(hostOf(FORGEJO_PUSH).repository).toEqual({
+      host: { kind: 'forgejo', origin: 'https://codeberg.org', numbering: 'shared' },
+      path: 'acme/app',
+      base: 'https://codeberg.org/acme/app',
+    })
+  })
+
+  it('reads a repository on an instance at any origin', () => {
+    expect(hostOf({ ...FORGEJO_PUSH, FORGEJO_SERVER_URL: 'https://git.acme.example:3000' }).repository?.base).toBe(
+      'https://git.acme.example:3000/acme/app'
+    )
+  })
+
+  it('reads an instance mounted below its origin without the mount', () => {
+    expect(hostOf({ ...FORGEJO_PUSH, FORGEJO_SERVER_URL: 'https://example.com/forgejo' }).repository?.base).toBe(
+      'https://example.com/acme/app'
+    )
+  })
+
+  it("keeps the mount in the run's page", () => {
+    expect(hostOf({ ...FORGEJO_PUSH, FORGEJO_SERVER_URL: 'https://example.com/forgejo' }).run.url).toBe(
+      'https://example.com/forgejo/acme/app/actions/runs/7'
+    )
+  })
+
+  it.each([
+    ['without the server', { FORGEJO_SERVER_URL: undefined }],
+    ['without the repository', { FORGEJO_REPOSITORY: undefined }],
+    ['with an empty repository', { FORGEJO_REPOSITORY: '' }],
+    ['with a server that is no address', { FORGEJO_SERVER_URL: 'codeberg.org' }],
+  ])('names no repository %s', (_case, variables) => {
+    expect(hostOf({ ...FORGEJO_PUSH, ...variables }).repository).toBeNull()
+  })
+})

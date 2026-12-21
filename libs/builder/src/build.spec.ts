@@ -3,6 +3,7 @@ import type { MemoryMonitor } from './memory/monitor'
 import type { BinConfig, BinOutput, BuildConfig, EntryPoint, EntryPointDiscovery, FormatOutputs } from './models'
 import { afterEach, beforeEach } from 'node:test'
 import { logger } from '@hyperfrontend/logging'
+import { removeDirectory } from '@hyperfrontend/project-scope/core'
 import { normalizeToNative } from '@hyperfrontend/project-scope/core/path'
 import { createMock, describe, expect, it, jest } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
@@ -21,6 +22,10 @@ jest.mock('./bin/run-bin-phase', () => ({ runBinPhase: jest.fn() }))
 jest.mock('./bundle/entries/discover-entries', () => ({ discoverEntries: jest.fn() }))
 jest.mock('./memory/monitor', () => ({ createMemoryMonitor: jest.fn() }))
 jest.mock('./clean-output', () => ({ assertOutputPathClearOfInputs: jest.fn(), cleanOutputPath: jest.fn() }))
+jest.mock('@hyperfrontend/project-scope/core', () => {
+  const actual = jest.requireActual<typeof import('@hyperfrontend/project-scope/core')>('@hyperfrontend/project-scope/core')
+  return { ...actual, removeDirectory: jest.fn() }
+})
 
 const ROOT_ENTRY: EntryPoint = { exportPath: '.', srcPath: '', inputFile: '/abs/repo/libs/foo/src/index.ts', isRoot: true }
 const DISCOVERY: EntryPointDiscovery = {
@@ -45,6 +50,7 @@ beforeEach(() => {
   ;(createMemoryMonitor as Mock).mockReset()
   ;(assertOutputPathClearOfInputs as Mock).mockReset()
   ;(cleanOutputPath as Mock).mockReset()
+  ;(removeDirectory as Mock).mockReset()
 })
 
 describe('createBuildContext', () => {
@@ -449,6 +455,63 @@ describe('build', () => {
       })
       await build(baseConfig()).catch(() => undefined)
       expect(runBundlePhase).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('failed builds', () => {
+    const OUTPUT_PATH = normalizeToNative('/abs/repo/dist/libs/foo')
+    const PHASES: Array<[string, Mock]> = [
+      ['bundle', runBundlePhase as Mock],
+      ['package', runPackagePhase as Mock],
+      ['bin', runBinPhase as Mock],
+    ]
+
+    it.each(PHASES)('removes the output when the %s phase fails', async (_phase, runPhase) => {
+      runPhase.mockRejectedValueOnce(new Error('phase failed'))
+      await build(baseConfig()).catch(() => undefined)
+      expect(removeDirectory).toHaveBeenCalledWith(OUTPUT_PATH, { recursive: true, force: true })
+    })
+
+    it('rethrows the build error once the output is removed', async () => {
+      const failure = new Error('declarations failed')
+      ;(runBundlePhase as Mock).mockRejectedValueOnce(failure)
+      await expect(build(baseConfig())).rejects.toBe(failure)
+    })
+
+    it('rethrows the build error when the output cannot be removed', async () => {
+      const failure = new Error('declarations failed')
+      ;(runBundlePhase as Mock).mockRejectedValueOnce(failure)
+      ;(removeDirectory as Mock).mockImplementationOnce(() => {
+        throw new Error('EBUSY')
+      })
+      await expect(build(baseConfig())).rejects.toBe(failure)
+    })
+
+    it('keeps the output of a successful build', async () => {
+      await build(baseConfig())
+      expect(removeDirectory).not.toHaveBeenCalled()
+    })
+
+    it('keeps the output when the config opts out of the clean', async () => {
+      ;(runBundlePhase as Mock).mockRejectedValueOnce(new Error('phase failed'))
+      await build({ ...baseConfig(), clean: false }).catch(() => undefined)
+      expect(removeDirectory).not.toHaveBeenCalled()
+    })
+
+    it('leaves an output the clean refused untouched', async () => {
+      ;(cleanOutputPath as Mock).mockImplementationOnce(() => {
+        throw new Error('holds files this build did not write')
+      })
+      await build(baseConfig()).catch(() => undefined)
+      expect(removeDirectory).not.toHaveBeenCalled()
+    })
+
+    it('leaves an output path that overlaps the build inputs untouched', async () => {
+      ;(assertOutputPathClearOfInputs as Mock).mockImplementationOnce(() => {
+        throw new Error('refused')
+      })
+      await build(baseConfig()).catch(() => undefined)
+      expect(removeDirectory).not.toHaveBeenCalled()
     })
   })
 })

@@ -377,3 +377,79 @@ export function RunRow({
     </>
   )
 }
+
+/** Props for {@link QueuedRow}. */
+export interface QueuedRowProps {
+  /** The run the host has queued, which has opened no attempt yet */
+  run: RunSummary
+  /** The current time, for the relative times */
+  now: number
+}
+
+/**
+ * A run the host has queued and that has opened no attempt yet, as a row at the top of the browser. The run state holds nothing of it
+ * to put on show, so the row leads to the run's page on the host, and says when the host queued it.
+ * @param props - See {@link QueuedRowProps}.
+ * @param props.run
+ * @param props.now
+ * @returns The row
+ */
+export function QueuedRow({ run, now }: QueuedRowProps) {
+  const when = `Queued on the host ${formatWhen(run.at)}${run.branch === null ? '' : `, for ${run.branch}`}`
+  return (
+    <tr className="border-t border-slate-200 dark:border-slate-700">
+      <Cell className="text-center" folded={false}>
+        <StateMark state="queued" of={`${kindTitle(run)}, waiting for the host to start it`} />
+      </Cell>
+      <Cell className="" folded={false}>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="text-slate-500 dark:text-slate-400">
+            <KindIcon kind={run.kind} />
+          </span>
+          {run.url === '' ? (
+            <span className="shrink-0 font-medium whitespace-nowrap text-slate-800 dark:text-slate-200">{kindTitle(run)}</span>
+          ) : (
+            <ExternalLink
+              href={run.url}
+              title="The run on GitHub Actions: it has not started, so the run state holds nothing of it yet"
+              className="shrink-0 font-medium whitespace-nowrap text-slate-800 dark:text-slate-200"
+            >
+              {kindTitle(run)}
+            </ExternalLink>
+          )}
+          <span className="shrink-0 text-xs text-slate-500 sm:hidden dark:text-slate-400" title={when}>
+            queued {formatAgo(run.at, now)}
+          </span>
+          {run.title === null ? null : (
+            <span className="hidden min-w-0 truncate text-xs text-slate-500 lg:inline dark:text-slate-400" title={run.title}>
+              {run.title}
+            </span>
+          )}
+        </div>
+      </Cell>
+      <Cell className="hidden text-xs text-slate-600 sm:table-cell dark:text-slate-400" folded={false}>
+        <span title={when}>{formatAgo(run.at, now)}</span>
+      </Cell>
+      <Cell className="hidden text-xs text-slate-600 sm:table-cell dark:text-slate-400" folded={false}>
+        <Inapplicable reason="The run plans once it starts" />
+      </Cell>
+      <Cell className="hidden text-right text-xs text-slate-600 sm:table-cell dark:text-slate-400" folded={false}>
+        <span title="The run has not started">queued</span>
+      </Cell>
+      <Cell className="text-right text-xs whitespace-nowrap" folded={false}>
+        <span className="inline-flex flex-col items-end gap-0.5 font-mono sm:flex-row sm:items-center sm:gap-2">
+          {run.url === '' ? (
+            <Inapplicable reason="The host gave no address of the run's page" />
+          ) : (
+            <ExternalLink href={run.url} title="The run on GitHub Actions">
+              run
+            </ExternalLink>
+          )}
+          <ExternalLink href={commitPage(run.sha)} title={`Commit ${run.sha}`}>
+            {shortSha(run.sha)}
+          </ExternalLink>
+        </span>
+      </Cell>
+    </tr>
+  )
+}

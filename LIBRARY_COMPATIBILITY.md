@@ -38,7 +38,7 @@ Every library runs on Linux, macOS and Windows, and is typechecked, linted, test
 **Notes**
 
 - `@hyperfrontend/features`: Support is per entry point: `/host` and `/hostee` are browser runtimes, `/cli`, `/server`, and `/generators` are Node-only, and the root entry is DOM-free and runs anywhere. TypeScript `feature.config.*` and `*.contract.*` files are imported natively, with Node.js stripping their types, so they are limited to erasable syntax (no enums, namespaces or parameter properties).
-- `@hyperfrontend/forge`: Support is per entry point: the root entry, `/address`, `/hosts`, `/github`, `/gitlab`, `/forgejo`, `/any-host`, `/runs` and `/runs/client` import no Node.js built-in and run on Node.js, in a browser and in a web worker; verifying a webhook needs `crypto.subtle`, which a browser gives only to a secure context; `/forge` is Node-only, since it checks a signature with `node:crypto`; and `/service` is Node-only, from Node.js 24, since it opens the SQLite stores.
+- `@hyperfrontend/forge`: Support is per entry point: the root entry, `/address`, `/hosts`, `/github`, `/gitlab`, `/forgejo`, `/any-host`, `/runs` and `/runs/client` import no Node.js built-in and run on Node.js, in a browser and in a web worker; verifying a webhook needs `crypto.subtle`, which a browser gives only to a secure context; `/forge` is Node-only, since it checks a signature with `node:crypto`; and `/service` is Node-only: it loads from Node.js 22.24, and its default stores, which use `node:sqlite`, need Node.js 24.
 - `@hyperfrontend/immutable-api-utils`: `built-in-copy/websocket` loads without a `WebSocket` global (Node.js before 22); only construction throws there.
 - `@hyperfrontend/linter`: Needs Node.js 24.24 or later: configurations are TypeScript modules loaded through Node's own type stripping.
 - `@hyperfrontend/server`: Support is per entry point, of which there are nine: the root entry (both request contracts and the service runner), `/identity`, `/lines`, `/manifest`, `/shield` and `/store` are Node-only; `/store/sqlite` is Node-only, from Node.js 24; and `/policy` and `/environment` import no Node.js built-in, so they also run in a browser or a web worker once a bundler includes them. The package publishes no browser bundle of its own.
@@ -250,27 +250,27 @@ flowchart TB
 
 | Library | Version |
 | --- | --- |
-| `@hyperfrontend/builder` | `0.8.0` |
-| `@hyperfrontend/cryptography` | `2.0.0` |
-| `@hyperfrontend/data-utils` | `1.0.5` |
-| `@hyperfrontend/features` | `0.15.1` |
-| `@hyperfrontend/forge` | `0.8.0` |
-| `@hyperfrontend/function-utils` | `1.0.5` |
-| `@hyperfrontend/immutable-api-utils` | `1.0.7` |
-| `@hyperfrontend/json-utils` | `1.1.6` |
-| `@hyperfrontend/linter` | `0.4.0` |
-| `@hyperfrontend/list-utils` | `0.1.5` |
-| `@hyperfrontend/logging` | `1.0.5` |
-| `@hyperfrontend/network-protocol` | `3.0.0` |
-| `@hyperfrontend/nexus` | `4.0.1` |
-| `@hyperfrontend/project-scope` | `0.7.0` |
-| `@hyperfrontend/questions` | `0.4.0` |
-| `@hyperfrontend/random-generator-utils` | `0.2.5` |
-| `@hyperfrontend/server` | `0.8.0` |
-| `@hyperfrontend/state-machine` | `0.2.5` |
-| `@hyperfrontend/string-utils` | `1.0.6` |
-| `@hyperfrontend/testing` | `0.7.0` |
-| `@hyperfrontend/time-utils` | `1.1.2` |
-| `@hyperfrontend/ui-utils` | `0.0.14` |
-| `@hyperfrontend/versioning` | `0.13.0` |
-| `@hyperfrontend/workspace` | `0.12.0` |
+| `@hyperfrontend/builder` | `0.8.1` |
+| `@hyperfrontend/cryptography` | `2.0.1` |
+| `@hyperfrontend/data-utils` | `1.0.6` |
+| `@hyperfrontend/features` | `0.15.2` |
+| `@hyperfrontend/forge` | `0.9.0` |
+| `@hyperfrontend/function-utils` | `1.0.6` |
+| `@hyperfrontend/immutable-api-utils` | `1.0.8` |
+| `@hyperfrontend/json-utils` | `1.1.7` |
+| `@hyperfrontend/linter` | `0.4.1` |
+| `@hyperfrontend/list-utils` | `0.1.6` |
+| `@hyperfrontend/logging` | `1.0.6` |
+| `@hyperfrontend/network-protocol` | `3.0.1` |
+| `@hyperfrontend/nexus` | `4.0.2` |
+| `@hyperfrontend/project-scope` | `0.7.1` |
+| `@hyperfrontend/questions` | `0.4.1` |
+| `@hyperfrontend/random-generator-utils` | `0.2.6` |
+| `@hyperfrontend/server` | `0.8.1` |
+| `@hyperfrontend/state-machine` | `0.2.6` |
+| `@hyperfrontend/string-utils` | `1.0.7` |
+| `@hyperfrontend/testing` | `0.7.1` |
+| `@hyperfrontend/time-utils` | `1.1.3` |
+| `@hyperfrontend/ui-utils` | `0.0.15` |
+| `@hyperfrontend/versioning` | `0.13.1` |
+| `@hyperfrontend/workspace` | `0.12.1` |

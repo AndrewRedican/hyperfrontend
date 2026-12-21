@@ -37,6 +37,7 @@ export const GITLAB_CHANGE: Readonly<Record<string, string>> = {
   CI_COMMIT_SHA: 'def',
   CI_COMMIT_REF_NAME: 'topic',
   CI_MERGE_REQUEST_IID: '5',
+  CI_MERGE_REQUEST_PROJECT_PATH: 'acme/app',
   CI_MERGE_REQUEST_EVENT_TYPE: 'detached',
   CI_MERGE_REQUEST_SOURCE_BRANCH_NAME: 'topic',
   CI_MERGE_REQUEST_TARGET_BRANCH_NAME: 'main',
@@ -53,4 +54,18 @@ export const GITLAB_MERGED: Readonly<Record<string, string>> = {
   CI_COMMIT_SHA: 'merge',
   CI_MERGE_REQUEST_EVENT_TYPE: 'merged_result',
   CI_MERGE_REQUEST_SOURCE_BRANCH_SHA: 'def',
+}
+
+/**
+ * The variables of a job of a merge request pipeline from a fork: the pipeline runs in the fork, whose project and id the job's own
+ * variables name, and the merge request is the target project's.
+ */
+export const GITLAB_FORK_CHANGE: Readonly<Record<string, string>> = {
+  ...GITLAB_CHANGE,
+  CI_PROJECT_PATH: 'someone/app',
+  CI_PROJECT_ID: '391820',
+  CI_MERGE_REQUEST_PROJECT_PATH: 'acme/app',
+  CI_MERGE_REQUEST_SOURCE_PROJECT_PATH: 'someone/app',
+  CI_MERGE_REQUEST_SOURCE_PROJECT_ID: '391820',
+  CI_MERGE_REQUEST_PROJECT_ID: '278964',
 }

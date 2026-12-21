@@ -6,4 +6,5 @@
 export { forgejoChangeRequests } from './change-requests'
 export { forgejoActionsHost } from './ci-host'
 export { forgejoEnvironment } from './environment'
+export { readForgejoWebhook } from './event'
 export { verifyForgejoWebhook } from './webhook'

@@ -13,7 +13,7 @@ import type { SecurityErrorCode } from '../types/security'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 
 // why: The wire protocol's verdicts are the only codes read off a foreign error; anything else is reported as unknown rather than guessed from its message.
-const PROTOCOL_ERROR_CODES: ReadonlySet<string> = createSet<string>([
+const PROTOCOL_ERROR_CODES: ReadonlySet<string> = /*#__PURE__*/ createSet<string>([
   'unsupported-version',
   'replayed',
   'authentication-failed',

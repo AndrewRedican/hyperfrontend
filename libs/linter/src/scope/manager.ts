@@ -13,7 +13,7 @@ import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { Reference, Scope, Variable } from './model'
 
 /** The kinds of scope whose code is always strict. */
-const STRICT_KINDS = createSet<ScopeKind>([
+const STRICT_KINDS = /*#__PURE__*/ createSet<ScopeKind>([
   'class',
   'conditionalType',
   'functionType',

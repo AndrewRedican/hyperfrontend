@@ -61,12 +61,13 @@ Every API symbol, option, event, error reason, and named concept gets a link on 
 | Target                                   | Link to                                                                  |
 | ---------------------------------------- | ------------------------------------------------------------------------ |
 | A symbol exported by a workspace package | `/docs/libraries/<lib>[/<submodule>]#api-<ExactSymbolName>`              |
-| A property of an exported type           | `…#api-<ExactSymbolName>-prop-<propertyName>`                            |
+| A property of an interface or class      | `…#api-<ExactSymbolName>-prop-<propertyName>`                            |
+| A method of an interface or class        | `…#api-<ExactSymbolName>-method-<methodName>`                            |
 | A concept with no symbol                 | The owning page's H2/H3 slug, GitHub-style                               |
 | A standard web or Node API               | MDN, or the runtime's own documentation                                  |
 | A file in this repo                      | Its GitHub blob URL, labelled `path#Lstart-Lend`, introduced with `e.g.` |
 
-Per-symbol and per-property `#api-` anchors are generated and stable; methods of an interface have none, so link the method to its owning type. Heading slugs are derived from prose, so verify the heading exists before linking to it. Nothing validates an anchor, so check it, and check it in a rendered browser: a multi-module library's root page mounts its per-symbol ids client-side, so fetching the HTML reports anchors missing that resolve fine for a reader.
+`#api-` anchors are generated and stable: one per exported symbol, and one per property and per method of an interface or class. A member of a type alias links to the alias. `validate-links`, part of the docs-site build, checks every `#api-` anchor on a library page against the generated API data. Heading slugs are derived from prose and nothing checks them, so verify the heading exists before linking to it. Check an anchor by hand in a rendered browser: a multi-module library's root page mounts its per-symbol ids client-side, so fetching the HTML reports anchors missing that resolve fine for a reader.
 
 Name the SDK the reader installs, linked to its library page, in the opening or the install step. `meta.json` `packages` states it for machines; the body states it for the reader, along with anything that install brings with it.
 

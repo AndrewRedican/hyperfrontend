@@ -28,7 +28,7 @@ export type RuleSource = RuleModule | (() => Promise<RuleModule | RuleModuleExpo
 export type RuleFamily = Readonly<Record<string, RuleSource>>
 
 /** The prefixes the packaged rules use, which no configuration may register again. */
-const PACKAGED_FAMILIES = createSet(['typescript', 'jsdoc', 'react', 'react-hooks', 'package-json'])
+const PACKAGED_FAMILIES = /*#__PURE__*/ createSet(['typescript', 'jsdoc', 'react', 'react-hooks', 'package-json'])
 
 /** The rules a configuration can name. */
 export interface Registry {

@@ -1,7 +1,7 @@
 import { min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { createScopedLogger } from '../logger'
 
-const encodingLogger = createScopedLogger('project-scope:encoding')
+const encodingLogger = /*#__PURE__*/ createScopedLogger('project-scope:encoding')
 
 /** UTF-8 BOM bytes */
 export const UTF8_BOM_BYTES = [0xef, 0xbb, 0xbf] as const

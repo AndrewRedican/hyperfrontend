@@ -8,6 +8,7 @@
       "executor": "@hyperfrontend/workspace:e2e",
       "dependsOn": ["^build"],
       "options": {
+        "fileTimeout": 300000,
         "formats": <%= e2eFormats %>
       }
     }

@@ -6,4 +6,5 @@
 export { githubChangeRequests } from './change-requests'
 export { githubActionsHost } from './ci-host'
 export { githubEnvironment } from './environment'
+export { readGithubWebhook } from './event'
 export { verifyGithubWebhook } from './webhook'

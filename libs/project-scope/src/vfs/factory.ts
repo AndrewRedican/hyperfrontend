@@ -5,7 +5,7 @@ import { createScopedLogger } from '../core/logger'
 import { normalizePath } from '../core/path'
 import { createFsTree } from './fs-tree'
 
-const factoryLogger = createScopedLogger('project-scope:vfs:factory')
+const factoryLogger = /*#__PURE__*/ createScopedLogger('project-scope:vfs:factory')
 
 /**
  * Create a virtual file system tree.

@@ -4,7 +4,7 @@ import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json
 import { createScopedLogger } from '../logger'
 import { createFileSystemError } from './read'
 
-const fsWriteLogger = createScopedLogger('project-scope:fs:write')
+const fsWriteLogger = /*#__PURE__*/ createScopedLogger('project-scope:fs:write')
 
 /**
  * Options for write operations.

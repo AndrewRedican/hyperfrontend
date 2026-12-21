@@ -8,6 +8,7 @@ import { useTempDir } from '@hyperfrontend/testing/fs'
 import { createVersionFlow } from '@hyperfrontend/versioning/flow'
 import { executeFlow } from '@hyperfrontend/versioning/flow/executor'
 import { amendCommitNoEdit, stage } from '@hyperfrontend/versioning/git/operations'
+import { changedFromHead } from './changed-from-head'
 import { isInUnstableGitState } from './is-in-unstable-git-state'
 import { isVersionCommit } from './is-version-commit'
 import { runVersion } from './run-version-for-project'
@@ -16,6 +17,7 @@ import { updateE2eDependencies } from './update-e2e-dependencies'
 jest.mock('@hyperfrontend/versioning/flow', () => ({ createVersionFlow: jest.fn(() => ({ config: {} })) }))
 jest.mock('@hyperfrontend/versioning/flow/executor', () => ({ executeFlow: jest.fn() }))
 jest.mock('@hyperfrontend/versioning/git/operations', () => ({ stage: jest.fn(), amendCommitNoEdit: jest.fn() }))
+jest.mock('./changed-from-head', () => ({ changedFromHead: jest.fn(() => false) }))
 jest.mock('./is-in-unstable-git-state', () => ({ isInUnstableGitState: jest.fn(() => false) }))
 jest.mock('./is-version-commit', () => ({ isVersionCommit: jest.fn(() => false) }))
 jest.mock('./update-dependent-versions', () => ({ updateDependentVersions: jest.fn(() => []) }))
@@ -25,6 +27,7 @@ const mockFlow = executeFlow as Mock
 const mockCreateFlow = createVersionFlow as Mock
 const mockStage = stage as Mock
 const mockAmend = amendCommitNoEdit as Mock
+const mockChanged = changedFromHead as Mock
 const mockUnstable = isInUnstableGitState as Mock
 const mockVersionCommit = isVersionCommit as Mock
 const mockDependents = updateDependentVersions as Mock
@@ -74,6 +77,7 @@ beforeEach(() => {
   mockAmend.mockReset()
   mockDependents.mockReset().mockReturnValue([])
   mockE2e.mockReset().mockReturnValue([])
+  mockChanged.mockReset().mockReturnValue(false)
   mockUnstable.mockReset().mockReturnValue(false)
   mockVersionCommit.mockReset().mockReturnValue(false)
 })
@@ -234,6 +238,52 @@ describe('runVersion', () => {
       throw new Error('no git')
     })
     expect(await run()).toEqual(expect.objectContaining({ success: true, bumped: true, modifiedFiles: ['libs/consumer/package.json'] }))
+  })
+
+  describe('on a branch that already carries its release commit', () => {
+    /**
+     * What the flow computes for an unpublished package whose release commit the branch carries:
+     * the first release keeps the version the manifest already holds.
+     *
+     * @returns A successful result that brings 0.1.0 to 0.1.0
+     */
+    function releasedAlready(): FlowResult {
+      return flowResult('success', {
+        currentVersion: '0.1.0',
+        nextVersion: '0.1.0',
+        isFirstRelease: true,
+        isPendingPublication: true,
+        modifiedFiles: [join(workspace.path, 'libs', 'core', 'package.json'), join(workspace.path, 'libs', 'core', 'CHANGELOG.md')],
+      })
+    }
+
+    it('records nothing, and pins nothing, when a later commit releases nothing new', async () => {
+      mockFlow.mockResolvedValue(releasedAlready())
+      const result = await run()
+      expect({ result, pinned: mockDependents.mock.calls.length }).toEqual({
+        result: expect.objectContaining({ success: true, bumped: false, previousVersion: '0.1.0', newVersion: null, modifiedFiles: [] }),
+        pinned: 0,
+      })
+    })
+
+    it('asks git whether the files the flow wrote differ from the last commit', async () => {
+      mockFlow.mockResolvedValue(releasedAlready())
+      await run()
+      expect(mockChanged.mock.calls).toEqual([[workspace.path, ['libs/core/package.json', 'libs/core/CHANGELOG.md']]])
+    })
+
+    it('records the pending release when the run brought its changelog up to date', async () => {
+      mockFlow.mockResolvedValue(releasedAlready())
+      mockChanged.mockReturnValue(true)
+      expect(await run()).toEqual(
+        expect.objectContaining({
+          bumped: true,
+          previousVersion: '0.1.0',
+          newVersion: '0.1.0',
+          modifiedFiles: ['libs/core/package.json', 'libs/core/CHANGELOG.md'],
+        })
+      )
+    })
   })
 
   it('pins nothing when the project carries no manifest', async () => {

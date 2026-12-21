@@ -11,7 +11,8 @@ export const CREATE_COMMIT_STEP_ID = 'create-commit'
  *
  * This step:
  * 1. Stages modified files
- * 2. Creates a commit with the configured message
+ * 2. Creates a commit with the configured message, unless the version is the
+ *    one already held and nothing staged differs from HEAD
  *
  * State updates:
  * - commitHash: Hash of the created commit
@@ -81,6 +82,11 @@ export function createGitCommitStep(): FlowStep {
             message: 'Failed to stage files',
           }
         }
+      }
+
+      // why: a branch that already carries its release commit computes the version it holds; with the files written back as HEAD has them there is nothing to record, and a commit would be empty
+      if (nextVersion === state.currentVersion && !git.hasStagedChanges()) {
+        return createSkippedResult(`Nothing to record: ${nextVersion} is already the version, and its files hold what HEAD holds`)
       }
 
       const message = interpolate(config.commitMessage ?? 'chore(${projectName}): release version ${version}', {

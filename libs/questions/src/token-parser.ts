@@ -31,7 +31,7 @@ const PasteEnd = '\x1B[201~'
 /**
  * Kinds of tokens produced while reading terminal input.
  */
-export const TokenType = freeze({
+export const TokenType = /*#__PURE__*/ freeze({
   /** A single keypress (character or escape sequence) */
   Key: 'key',
   /** A block of pasted text */

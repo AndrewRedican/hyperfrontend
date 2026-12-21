@@ -72,7 +72,7 @@ export interface CellSpan {
 }
 
 /** The tags of an HTML block that ends at a blank line. */
-const BLOCK_TAGS = createSet(
+const BLOCK_TAGS = /*#__PURE__*/ createSet(
   'address article aside base basefont blockquote body caption center col colgroup dd details dialog dir div dl dt fieldset figcaption figure footer form frame frameset h1 h2 h3 h4 h5 h6 head header hr html iframe legend li link main menu menuitem nav noframes ol optgroup option p param search section summary table tbody td tfoot th thead title tr track ul'.split(
     ' '
   )

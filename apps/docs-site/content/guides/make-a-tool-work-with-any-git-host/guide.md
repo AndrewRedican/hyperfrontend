@@ -108,6 +108,8 @@ console.log(url)
 
 Looking before opening makes the script safe to run again. The word `checks` is the note's key: the next run with the same key edits that comment and adds no second one.
 
+`hf push` from `@hyperfrontend/workspace` opens and finds pull requests through the same contract: see [how to open a pull request when you push](/docs/guides/open-a-pull-request-when-you-push).
+
 ## Check it worked
 
 Compile the files and, in a scratch clone whose remote you can change, print a commit's link on each host in turn:

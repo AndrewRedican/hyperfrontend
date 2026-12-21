@@ -8,6 +8,7 @@ import { readPackageJsonIfExists } from '@hyperfrontend/project-scope/project/pa
 import { createVersionFlow } from '@hyperfrontend/versioning/flow'
 import { executeFlow } from '@hyperfrontend/versioning/flow/executor'
 import { stage, amendCommitNoEdit } from '@hyperfrontend/versioning/git/operations'
+import { changedFromHead } from './changed-from-head'
 import { changelogRepository } from './changelog-repository'
 import { isInUnstableGitState } from './is-in-unstable-git-state'
 import { isVersionCommit } from './is-version-commit'
@@ -83,7 +84,7 @@ export interface RunVersionOptions {
 export interface RunVersionResult {
   /** Whether the operation completed successfully */
   success: boolean
-  /** Whether a version bump actually occurred */
+  /** Whether the run has a release to record: a new version, or the changelog of a pending release brought up to date */
   bumped: boolean
   /** Previous version (null if first release or skipped) */
   previousVersion: string | null
@@ -247,9 +248,6 @@ export async function runVersion(options: RunVersionOptions): Promise<RunVersion
   // why: the flow sets the shared logger to its own level while it runs; what follows is reported at the level the run asked for
   logger.setLogLevel({ verbose, quiet })
 
-  const success = flowResult.status === 'success' || flowResult.status === 'skipped'
-  const bumped = flowResult.status === 'success' && flowResult.state.nextVersion != null
-
   if (flowResult.status === 'success') {
     logger.info(flowResult.summary)
 
@@ -303,11 +301,26 @@ export async function runVersion(options: RunVersionOptions): Promise<RunVersion
     }
   }
 
+  const previousVersion = flowResult.state.currentVersion ?? null
+  const newVersion = flowResult.state.nextVersion
+
+  // why: a branch that already carries its release commit computes the version it holds; the run has something to record only when the version moves, or when the pending release's changelog was brought up to date
+  if (newVersion === previousVersion && !changedFromHead(workspaceRoot, modifiedFiles)) {
+    logger.info(`Nothing to record: ${newVersion} is already the version, and its files hold what HEAD holds`)
+    return {
+      success: true,
+      bumped: false,
+      previousVersion,
+      newVersion: null,
+      modifiedFiles: [],
+      flowResult,
+    }
+  }
+
   // why: Everything the bump obliges beyond the package's own files is gathered here and committed with it: the pins of its dependents, and whatever the follow-ups of the workspace that runs this derive from the new version.
   const followUpFiles: string[] = []
 
   const packageName = readPackageJsonIfExists(packageJsonPath)?.name ?? null
-  const newVersion = flowResult.state.nextVersion
 
   logger.debug(`Package: ${packageName}, Version: ${newVersion}`)
   if (packageName) {
@@ -334,7 +347,7 @@ export async function runVersion(options: RunVersionOptions): Promise<RunVersion
       projectName,
       projectRoot,
       packageName,
-      previousVersion: flowResult.state.currentVersion ?? null,
+      previousVersion,
       newVersion,
     }
     for (const followUp of followUps) {
@@ -364,9 +377,9 @@ export async function runVersion(options: RunVersionOptions): Promise<RunVersion
   logger.debug('Version operation completed successfully')
 
   return {
-    success,
-    bumped,
-    previousVersion: flowResult.state.currentVersion ?? null,
+    success: true,
+    bumped: true,
+    previousVersion,
     newVersion,
     modifiedFiles,
     flowResult,

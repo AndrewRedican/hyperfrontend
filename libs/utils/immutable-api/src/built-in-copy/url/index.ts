@@ -45,7 +45,7 @@ export const canParse = _URL.canParse
  */
 export const createObjectURL: (typeof globalThis.URL)['createObjectURL'] =
   typeof _URL.createObjectURL === 'function'
-    ? _URL.createObjectURL.bind(_URL)
+    ? /*#__PURE__*/ _URL.createObjectURL.bind(_URL)
     : () => {
         throw new Error('URL.createObjectURL is not available in this environment')
       }
@@ -58,7 +58,7 @@ export const createObjectURL: (typeof globalThis.URL)['createObjectURL'] =
  */
 export const revokeObjectURL: (typeof globalThis.URL)['revokeObjectURL'] =
   typeof _URL.revokeObjectURL === 'function'
-    ? _URL.revokeObjectURL.bind(_URL)
+    ? /*#__PURE__*/ _URL.revokeObjectURL.bind(_URL)
     : () => {
         throw new Error('URL.revokeObjectURL is not available in this environment')
       }

@@ -8,7 +8,13 @@ export default [
       'projects/dependency-checks': [
         'error',
         {
-          ignoredDependencies: ['@hyperfrontend/testing', '@hyperfrontend/network-protocol'],
+          ignoredDependencies: [
+            '@hyperfrontend/testing',
+            '@hyperfrontend/network-protocol',
+            // why: the tree-shaking spec bundles the sources with rollup after compiling them with typescript; the published package never imports either.
+            'rollup',
+            'typescript',
+          ],
           ignoredFiles: ['{projectRoot}/lint.config.ts'],
         },
       ],

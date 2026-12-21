@@ -38,6 +38,35 @@ const PREFIX = /^[a-z0-9][a-z0-9:-]{0,31}$/
 export const DEFAULT_NOTE_PREFIX = 'forge-note:'
 
 /**
+ * Lists what is wrong with a host's change-request options, every problem at once.
+ *
+ * @param options - The options given, or none.
+ * @param allowed - The members that are options: `notePrefix`, and any other the caller reads itself.
+ * @returns One line per problem: a member that is no option, or a prefix of the wrong form. Empty where there is none.
+ */
+export function notePrefixProblems(options: unknown, allowed: readonly string[]): readonly string[] {
+  const given = (options ?? {}) as Readonly<Record<string, unknown>>
+  return [
+    ...keys(given)
+      .filter((name) => !allowed.includes(name))
+      .map((name) => `"${name}" is no option.`),
+    ...(given['notePrefix'] === undefined || (typeof given['notePrefix'] === 'string' && PREFIX.test(given['notePrefix']))
+      ? []
+      : ['"notePrefix" must be 1 to 32 lower-case letters, digits, hyphens and colons, the first a letter or a digit.']),
+  ]
+}
+
+/**
+ * Writes the error that names every problem of change-request options.
+ *
+ * @param problems - One line per problem, at least one.
+ * @returns `Invalid change request options:` and the problems, one per line.
+ */
+export function noteOptionsError(problems: readonly string[]): TypeError {
+  return createTypeError(['Invalid change request options:', ...problems.map((problem) => `  - ${problem}`)].join('\n'))
+}
+
+/**
  * Reads the prefix of the notes' markers from a host's change-request options.
  *
  * @param options - The options a factory was given, or none.
@@ -45,18 +74,9 @@ export const DEFAULT_NOTE_PREFIX = 'forge-note:'
  * @throws {TypeError} `Invalid change request options:` and one line per problem: a member that is no option, or a prefix of the wrong form.
  */
 export function notePrefixOf(options: ChangeRequestOptions | undefined): string {
-  const given = (options ?? {}) as Readonly<Record<string, unknown>>
-  const problems = [
-    ...keys(given)
-      .filter((name) => name !== 'notePrefix')
-      .map((name) => `"${name}" is no option.`),
-    ...(given['notePrefix'] === undefined || (typeof given['notePrefix'] === 'string' && PREFIX.test(given['notePrefix']))
-      ? []
-      : ['"notePrefix" must be 1 to 32 lower-case letters, digits, hyphens and colons, the first a letter or a digit.']),
-  ]
-  if (problems.length > 0)
-    throw createTypeError(['Invalid change request options:', ...problems.map((problem) => `  - ${problem}`)].join('\n'))
-  return (given['notePrefix'] as string | undefined) ?? DEFAULT_NOTE_PREFIX
+  const problems = notePrefixProblems(options, ['notePrefix'])
+  if (problems.length > 0) throw noteOptionsError(problems)
+  return options?.notePrefix ?? DEFAULT_NOTE_PREFIX
 }
 
 /**

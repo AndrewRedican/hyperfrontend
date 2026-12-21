@@ -4,8 +4,19 @@ import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { absent, present } from '../capability'
 import { ciOptionsOf } from '../rest/ci-options'
-import { changeRunOf, fetchOf, outputLines, positiveIntegerOf, pullRequestIn, textOf, TRIGGERS, triggerOf } from '../rest/ci-run'
+import {
+  changeRunOf,
+  fetchOf,
+  jobRepositoryOf,
+  outputLines,
+  positiveIntegerOf,
+  pullRequestIn,
+  textOf,
+  TRIGGERS,
+  triggerOf,
+} from '../rest/ci-run'
 import { workloadTokenOf } from '../rest/workload-token'
+import { githubAddress } from './address'
 import { githubJobs, githubStartRun } from './ci-calls'
 
 // note: The web origin of github.com, where the job names no server.
@@ -126,6 +137,8 @@ export function githubCiHostOf(variables: Readonly<Record<string, string | undef
     workloadToken: workloadTokenOf(variables, fetch, 'GitHub'),
     jobs: githubJobs(variables, fetch, run, legs),
     credentialVariables: CREDENTIAL_VARIABLES,
+    kind: githubAddress.kind,
+    repository: jobRepositoryOf(githubAddress, read('GITHUB_SERVER_URL') ?? PUBLIC_SERVER, read('GITHUB_REPOSITORY')),
   })
 }
 /* lint-enable workspace/lib-require-jsdoc-example */

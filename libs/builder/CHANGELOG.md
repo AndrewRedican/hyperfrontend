@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.1](https://github.com/AndrewRedican/hyperfrontend/compare/21da40f96e9417c902e8baa3fdf200be2e9c7c35...44925b1890bee8315888290454e5875fa4ce98e3) - 2026-12-21
+
+### Bug Fixes
+
+- remove the output of a failed build
+- minify on the rollup worker's own thread
+
+### Dependency Updates
+
+- **lib-project-scope:** mark scoped loggers and caches pure
+- **lib-logging:** mark the default logger pure
+- **lib-immutable-api-utils:** let unused built-in captures shake out
+
 ## [0.8.0](https://github.com/AndrewRedican/hyperfrontend/compare/2265c166bf6507fd0a1fa72e0331d80cb91b2b24...8d749ae67ef0b05bc4c95fc6936207f993cf0c18) - 2026-12-12
 
 ### Breaking Changes

@@ -6,7 +6,7 @@ import messageSchema from '../definitions/message.json'
 import { createValidator } from './create-validator'
 
 // why: validator initialization happens at module load
-const validateMessageData = createValidator(messageSchema as Schema)
+const validateMessageData = /*#__PURE__*/ createValidator(messageSchema as Schema)
 
 /**
  * Validates a user message against the message schema.

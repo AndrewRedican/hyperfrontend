@@ -123,7 +123,7 @@ export async function startService(options: ServiceOptions, deps?: ServiceDeps):
   const server = (boundaries.createServer ?? createHttpServer)(
     {
       headersTimeout: resolved.headersTimeoutMs,
-      // why: the kernel bounds a request on its own clock, per route; Node's timer is server-wide, and on early 18 and 20 releases it cuts any request still arriving while the host is younger than the value
+      // why: the kernel bounds a request on its injected clock and per route; Node's timer runs on the real clock and is one value for the whole server
       requestTimeout: 0,
       keepAliveTimeout: resolved.keepAliveTimeoutMs,
       // why: Node checks the head timeout on an interval, and a header time shorter than the interval would be noticed late

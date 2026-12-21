@@ -1,3 +1,4 @@
 import { webcrypto } from 'node:crypto'
 
-export const subtle = webcrypto.subtle as SubtleCrypto
+// why: reading the getter is free of effects, but a bundler cannot know that of a member read, so the read is a call it may drop when unused
+export const subtle = /*#__PURE__*/ (() => webcrypto.subtle as SubtleCrypto)()

@@ -31,10 +31,10 @@ export type PatternCallback = (pattern: Node, info: PatternInfo) => void
 const COMMONJS_GLOBALS = ['exports', 'global', 'module', 'require']
 
 /** The node kinds that bind names when they stand on the left of an assignment. */
-const PATTERNS = createSet<string>(['ArrayPattern', 'AssignmentPattern', 'Identifier', 'ObjectPattern', 'RestElement'])
+const PATTERNS = /*#__PURE__*/ createSet<string>(['ArrayPattern', 'AssignmentPattern', 'Identifier', 'ObjectPattern', 'RestElement'])
 
 /** The node kinds the declaration binder handles. */
-const DECLARATIONS = createSet<string>([
+const DECLARATIONS = /*#__PURE__*/ createSet<string>([
   'ArrowFunctionExpression',
   'FunctionDeclaration',
   'FunctionExpression',
@@ -498,7 +498,14 @@ export class Binder {
 }
 
 /** The kinds of declaration valid in a type position. */
-const TYPE_KINDS = createSet<DefinitionKind>(['ClassName', 'ImportBinding', 'TSEnumMemberName', 'TSEnumName', 'TSModuleName', 'Type'])
+const TYPE_KINDS = /*#__PURE__*/ createSet<DefinitionKind>([
+  'ClassName',
+  'ImportBinding',
+  'TSEnumMemberName',
+  'TSEnumName',
+  'TSModuleName',
+  'Type',
+])
 
 /**
  * A declaration record.

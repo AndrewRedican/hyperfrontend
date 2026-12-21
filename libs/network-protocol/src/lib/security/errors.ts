@@ -11,7 +11,7 @@ import { freeze, values } from '@hyperfrontend/immutable-api-utils/built-in-copy
  * - `counter-exhausted`: the session has sealed every counter value it can represent
  * - `invalid-session`: the session cannot be keyed from the material it holds
  */
-export const ProtocolErrorCode = freeze({
+export const ProtocolErrorCode = /*#__PURE__*/ freeze({
   UnsupportedVersion: 'unsupported-version',
   Replayed: 'replayed',
   AuthenticationFailed: 'authentication-failed',

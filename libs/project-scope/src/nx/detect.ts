@@ -4,7 +4,7 @@ import { createScopedLogger } from '../core/logger'
 import { readPackageJsonIfExists } from '../project/package'
 import { findRootDirectory } from '../project/root'
 
-const nxLogger = createScopedLogger('project-scope:nx')
+const nxLogger = /*#__PURE__*/ createScopedLogger('project-scope:nx')
 
 /**
  * Files indicating NX workspace root.

@@ -37,7 +37,7 @@ type Write = (chunk: unknown, encoding?: unknown, callback?: unknown) => boolean
  * reports each result to the parent process as such a message on its stdout, so a chunk
  * starting with these bytes belongs to the test runner, not to the code under test.
  */
-const RUNNER_FRAME_HEADER = (() => {
+const RUNNER_FRAME_HEADER = /*#__PURE__*/ (() => {
   const serializer = new Serializer()
   serializer.writeHeader()
   return serializer.releaseBuffer()

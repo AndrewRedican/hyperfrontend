@@ -108,6 +108,86 @@ testRule(rule, {
       ],
       output: `Call [\`run\`](${ALPHA}#api-Widget-method-run) now.`,
     },
+    {
+      name: 'an interface method resolved through its parent',
+      path: README,
+      root,
+      text: 'Call `area` now.',
+      errors: [
+        {
+          message: `Inline code \`area\` must link to its documentation: its parent, Shape, is documented at ${ALPHA}#api-Shape-method-area. Link it there, ${own('area')}`,
+          line: 1,
+          column: 6,
+          endLine: 1,
+          endColumn: 12,
+        },
+      ],
+      output: `Call [\`area\`](${ALPHA}#api-Shape-method-area) now.`,
+    },
+    {
+      name: 'the member `value` resolved to Widget-prop-value',
+      path: README,
+      root,
+      text: 'Call `value` now.',
+      errors: [
+        {
+          message: `Inline code \`value\` must link to its documentation: its parent, Widget, is documented at ${ALPHA}#api-Widget-prop-value. Link it there, ${own('value')}`,
+          line: 1,
+          column: 6,
+          endLine: 1,
+          endColumn: 13,
+        },
+      ],
+      output: `Call [\`value\`](${ALPHA}#api-Widget-prop-value) now.`,
+    },
+    {
+      name: 'the member `legacy` resolved to Widget-prop-legacy',
+      path: README,
+      root,
+      text: 'Call `legacy` now.',
+      errors: [
+        {
+          message: `Inline code \`legacy\` must link to its documentation: its parent, Widget, is documented at ${ALPHA}#api-Widget-prop-legacy. Link it there, ${own('legacy')}`,
+          line: 1,
+          column: 6,
+          endLine: 1,
+          endColumn: 14,
+        },
+      ],
+      output: `Call [\`legacy\`](${ALPHA}#api-Widget-prop-legacy) now.`,
+    },
+    {
+      name: 'the member `grandMethod` resolved to Child-method-grandMethod',
+      path: README,
+      root,
+      text: 'Call `grandMethod` now.',
+      errors: [
+        {
+          message: `Inline code \`grandMethod\` must link to its documentation: its parent, Child, is documented at ${ALPHA}#api-Child-method-grandMethod. Link it there, ${own('grandMethod')}`,
+          line: 1,
+          column: 6,
+          endLine: 1,
+          endColumn: 19,
+        },
+      ],
+      output: `Call [\`grandMethod\`](${ALPHA}#api-Child-method-grandMethod) now.`,
+    },
+    {
+      name: 'the member `inherited` resolved to Special-method-inherited',
+      path: README,
+      root,
+      text: 'Call `inherited` now.',
+      errors: [
+        {
+          message: `Inline code \`inherited\` must link to its documentation: its parent, Special, is documented at ${ALPHA}#api-Special-method-inherited. Link it there, ${own('inherited')}`,
+          line: 1,
+          column: 6,
+          endLine: 1,
+          endColumn: 17,
+        },
+      ],
+      output: `Call [\`inherited\`](${ALPHA}#api-Special-method-inherited) now.`,
+    },
   ],
 })
 

@@ -6,25 +6,23 @@ It is [`@hyperfrontend/forge/service`](../../libs/forge/src/service/README.md) w
 
 ## Before it can sign anyone in
 
-Two values of the `immutable` section of [`service.config.ts`](service.config.ts) come from the owner, and each is a change of the settings, so a build and a deploy:
+The `immutable` section of [`service.config.ts`](service.config.ts) signs people in with the Google client of the project's account, whose redirect address is `<origin>/-/auth/google/callback`; each origin the instance is served on is added to the client as one more such address. The client's secret goes in `FORGE_GOOGLE_CLIENT_SECRET`, never in the file.
 
-1. **The Google client.** `GOOGLE_CLIENT_ID` holds a stand-in, and no one can sign in until it is replaced by the id of an OAuth client whose redirect address is `<origin>/-/auth/google/callback`. The client's secret goes in `FORGE_GOOGLE_CLIENT_SECRET`, never in the file.
-2. **The owner.** `owners` is empty, since a subject at Google is known only once its person has signed in: they read it on their profile page. Until it is listed, the owner's API answers `403` to everyone and the token command refuses.
+One value comes from the owner, and it is a change of the settings, so a build and a deploy: **the owner.** `owners` is empty, since a subject at Google is known only once its person has signed in: they read it on their profile page. Until it is listed, the owner's API answers `403` to everyone and the token command refuses.
 
-The rest of the section names the instance, the namespace `hyperfrontend` that repositories are created in, and `https://github.com` as the one origin it may contact for a mirror, with the credential it presents there.
+The rest of the section names the instance, the namespace `hyperfrontend` that repositories are created in, and `https://github.com` as the one origin it may contact for a mirror. It presents no credential there, which is all a pull mirror of a public repository needs; a push mirror needs a credential added to the settings, with its variable.
 
 ## Environment
 
 The variables this instance must be given:
 
-| Variable                     | What it holds                                                                                                                 |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`                       | The port it listens on                                                                                                        |
-| `FORGE_ORIGIN`               | Its public origin, as clone addresses and the sign-in's redirect write it                                                     |
-| `FORGE_DATA_DIR`             | The absolute path of its data directory: a volume attached to this one instance                                               |
-| `FORGE_SESSION_KEYS`         | The keys sessions are sealed under, `k1:<key>`, the key 32 bytes in base64url                                                 |
-| `FORGE_GOOGLE_CLIENT_SECRET` | The secret of the Google client                                                                                               |
-| `FORGE_GITHUB_TOKEN`         | A GitHub token that may write the contents and the workflows of the mirrored repository; not needed with `FORGE_OUTBOUND=off` |
+| Variable                     | What it holds                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------- |
+| `PORT`                       | The port it listens on                                                          |
+| `FORGE_ORIGIN`               | Its public origin, as clone addresses and the sign-in's redirect write it       |
+| `FORGE_DATA_DIR`             | The absolute path of its data directory: a volume attached to this one instance |
+| `FORGE_SESSION_KEYS`         | The keys sessions are sealed under, `k1:<key>`, the key 32 bytes in base64url   |
+| `FORGE_GOOGLE_CLIENT_SECRET` | The secret of the Google client                                                 |
 
 And those it is deployed with by choice:
 
@@ -76,4 +74,12 @@ npx hf run service-forge:e2e
 
 ## Deployment
 
-It is not deployed yet: [`project.json`](project.json) names no deploy, so the pipeline builds and tests it and goes no further. Where it runs, it is one replica on one volume, started with `node dist/apps/forge/main.cjs` so that a terminate signal reaches the process, which needs 35 seconds to finish what is in flight. It sets its own umask, so what it writes is for its user alone.
+The instance is declared in [`.railway/railway.ts`](../../.railway/railway.ts) and named by `metadata.deploy` in [`project.json`](project.json). On `main` the pipeline deploys it after its own tasks have passed, whenever a change can alter its build.
+
+- **One replica on one volume.** The volume `forge-data`, 5,000 MB (the largest Railway's Hobby plan allows), is mounted at `/data`, which `FORGE_DATA_DIR` names; the backup sets go to `/data/backups`. The settings keep 7 daily and 6 monthly sets, about 2.3 GB at this repository's size when it was sized.
+- **Started by `node dist/apps/forge/main.cjs`**, so a terminate signal reaches the process. It needs up to 30 seconds to finish what is in flight, and Railway waits 35 before it kills it. It sets its own umask, so what it writes is for its user alone.
+- **1 vCPU and 3 GB.** Four transport and four page children, the service, the README worker and the background repack are counted at about 2,234 MiB together.
+- **Git in the image.** `RAILPACK_DEPLOY_APT_PACKAGES` adds Git to the runtime image Railpack builds, which has none, and the instance refuses to start without it.
+- **Outbound work off.** `FORGE_OUTBOUND=off` until the instance has passed a probe of the host's edge: no mirror, webhook or backup turn runs, and `GET /backups` lists nothing.
+
+Three values are set by hand on Railway and kept by the declaration, never written in it: `FORGE_ORIGIN`, `FORGE_SESSION_KEYS` and `FORGE_GOOGLE_CLIENT_SECRET`. The origin exists only once Railway has given the service a domain. Until all three are set, each start names those missing, starts nothing and exits with code 78, and the pipeline's deploy task reports the deployment `FAILED`. Once they are set and the redirect address is on the Google client, redeploy `forge` with the `railway-redeploy` workflow. [`src/railway.spec.ts`](src/railway.spec.ts) checks that the declaration and those three values make an environment the instance boots with.

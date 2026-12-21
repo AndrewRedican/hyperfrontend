@@ -134,13 +134,23 @@ describe('runTask', () => {
   it('calls the executor with the target options over the defaults, the arguments over both as their schema types them, and the schema defaults under all', async () => {
     const build = executor()
     const { host } = recordingHost({ 'tools/tooling/src/build/executor.ts': { default: build } })
-    await runTask('lib-alpha:build', ['--mode=fast', '--retries=2', '--verbose'], host)
+    await runTask('lib-alpha:build', ['--mode=fast', '--verbose'], host)
     expect(build.mock.calls[0]?.[0]).toEqual({
       outputPath: 'dist/libs/alpha',
       entry: 'libs/alpha/src/index.ts',
       mode: 'fast',
-      retries: '2',
       verbose: true,
+    })
+  })
+
+  it('refuses an option its executor does not declare before it loads the executor, naming the option as written', async () => {
+    const build = executor()
+    const { host, lines } = recordingHost({ 'tools/tooling/src/build/executor.ts': { default: build } })
+    const code = await main(['run', 'lib-alpha:build', '--dry-run', '--mode=fast', '--dry-run=yes'], host)
+    expect({ code, lines, calls: build.mock.calls.length }).toEqual({
+      code: 1,
+      lines: ['hf run lib-alpha:build: lib-alpha:build takes no --dry-run: its executor @fixture/tooling:build declares no such option'],
+      calls: 0,
     })
   })
 

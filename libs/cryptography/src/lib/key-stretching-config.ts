@@ -19,7 +19,7 @@ export interface KeyStretchingConfig {
  * intended price for one password guess and the reason password stretching belongs at
  * session or storage boundaries rather than on a per-message path.
  */
-export const keyStretchingConfig: KeyStretchingConfig = freeze({
+export const keyStretchingConfig: KeyStretchingConfig = /*#__PURE__*/ freeze({
   name: 'PBKDF2',
   hash: 'SHA-256',
   iterations: 100_000,

@@ -1,3 +1,4 @@
+import type { RepositoryAddress } from './address/types'
 import type { HostFetch } from './host-environment'
 
 /** The change request a run checks, as the host handed it to the run when the run started. */
@@ -107,6 +108,16 @@ export interface CiHost {
   readonly jobs: (() => Promise<readonly HostJob[]>) | null
   /** The environment variables through which the host hands a job its credentials and the means to ask for more. */
   readonly credentialVariables: readonly string[]
+  /**
+   * The key of the address scheme of the host the job runs on, as `RepositoryAddress.host.kind` holds it: `github`, `gitlab` or
+   * `forgejo` for this package's adapters. Absent where a CI host built elsewhere does not say.
+   */
+  readonly kind?: string
+  /**
+   * The repository the run belongs to, on the server the job's variables name; on a change run, the repository the change request
+   * is proposed to. Null where the variables name no repository or no server; absent where a CI host built elsewhere does not say.
+   */
+  readonly repository?: RepositoryAddress | null
 }
 
 /** How an adapter reads and writes the files a CI host names in its variables. `node:fs` is one; the adapter imports none. */

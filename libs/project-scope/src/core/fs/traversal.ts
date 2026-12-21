@@ -3,7 +3,7 @@ import { createScopedLogger } from '../logger'
 import { join } from '../path'
 import { exists } from './stat'
 
-const fsTraversalLogger = createScopedLogger('project-scope:fs:traversal')
+const fsTraversalLogger = /*#__PURE__*/ createScopedLogger('project-scope:fs:traversal')
 
 /**
  * Generic upward directory traversal.

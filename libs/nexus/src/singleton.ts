@@ -43,7 +43,7 @@ function resolveBroker(): BrokerHandle {
  * channel.send('MESSAGE', { hello: 'world' })
  * ```
  */
-export const broker: BrokerHandle = new Proxy({} as Record<string | symbol, unknown>, {
+export const broker: BrokerHandle = /*#__PURE__*/ new Proxy({} as Record<string | symbol, unknown>, {
   get: (_target, property) => get(resolveBroker(), property),
   has: (_target, property) => has(resolveBroker(), property),
   ownKeys: () => ownKeys(resolveBroker()),
