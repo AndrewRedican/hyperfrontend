@@ -5,7 +5,7 @@ import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createSessionProtocolProvider } from './create-session-protocol-provider'
 
 /** The v3 protocol's negotiated identifier and frame version byte */
-export const V3 = freeze({ id: 'v3', version: 3 } as const)
+export const V3 = /*#__PURE__*/ freeze({ id: 'v3', version: 3 } as const)
 
 /**
  * Creates the v3 protocol factory for a platform.
