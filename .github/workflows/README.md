@@ -194,13 +194,6 @@ Every third-party action but one is pinned to a commit SHA, and each of those re
 
 The one exception is `contributor-assistant/github-action@v2.6.1` in [cla.yml](./cla.yml): v2.6.1 is its newest release, it is named by tag, and it still declares the `node20` runtime.
 
-### Dependabot
-
-Automatic dependency updates are configured in [dependabot.yml](../dependabot.yml):
-
-- GitHub Actions: Weekly security updates only
-- npm packages: Weekly updates with open-pull-requests limit of 10
-
 ### Permissions
 
 All workflows use minimal permissions:
@@ -320,7 +313,6 @@ The `security-scan.yml` workflow runs CodeQL analysis in parallel with the PR wo
 
 ### Weekly Tasks
 
-- Review and merge Dependabot PRs
 - Check workflow performance metrics
 
 ### Monthly Tasks
