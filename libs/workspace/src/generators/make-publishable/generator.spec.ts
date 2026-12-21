@@ -292,7 +292,7 @@ describe('makePublishableGenerator', () => {
     })
   })
 
-  it('writes the e2e project file naming the library and the formats', async () => {
+  it('writes the e2e project file naming the library and the formats, each spec file bounded', async () => {
     const tree = treeWith()
     await makePublishableGenerator(tree, { project: 'lib-a', formats: ['esm', 'umd'], skipFormat: true })
     expect(readJson(tree, 'e2e/a/project.json')).toEqual({
@@ -300,7 +300,13 @@ describe('makePublishableGenerator', () => {
       description: 'E2E tests for @acme/a package outputs',
       sourceRoot: '{projectRoot}/src',
       projectType: 'application',
-      targets: { e2e: { executor: '@hyperfrontend/workspace:e2e', dependsOn: ['^build'], options: { formats: ['esm', 'browser'] } } },
+      targets: {
+        e2e: {
+          executor: '@hyperfrontend/workspace:e2e',
+          dependsOn: ['^build'],
+          options: { fileTimeout: 300000, formats: ['esm', 'browser'] },
+        },
+      },
       implicitDependencies: ['lib-a'],
     })
   })
