@@ -18,7 +18,7 @@ export type { LogLevel } from '@hyperfrontend/logging'
  * Global log level registry.
  * Tracks all created scoped loggers to allow global log level changes.
  */
-const loggerRegistry: Set<ScopedLogger> = createSet()
+const loggerRegistry: Set<ScopedLogger> = /*#__PURE__*/ createSet()
 
 /**
  * Current global log level override.
@@ -274,4 +274,4 @@ export function createScopedLogger(namespace: string, options: ScopedLoggerOptio
  * logger.debug('Analyzing project', { path: './src' })
  * ```
  */
-export const logger: ScopedLogger = createScopedLogger('project-scope')
+export const logger: ScopedLogger = /*#__PURE__*/ createScopedLogger('project-scope')

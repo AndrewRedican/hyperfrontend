@@ -24,13 +24,13 @@ import { monorepoDetectors } from './monorepo'
 import { testingDetectors } from './testing'
 import { typeSystemDetectors } from './types'
 
-const techLogger = createScopedLogger('project-scope:tech')
+const techLogger = /*#__PURE__*/ createScopedLogger('project-scope:tech')
 
 /**
  * Cache for tech detection results.
  * TTL: 60 seconds (tech stack can change during active development)
  */
-const detectAllCache = createCache<string, AllDetections>({ ttl: 60000, maxSize: 50 })
+const detectAllCache = /*#__PURE__*/ createCache<string, AllDetections>({ ttl: 60000, maxSize: 50 })
 
 export type { BackendDetection, BackendDetector } from './backend'
 export type { BuildToolDetection, BuildToolDetector } from './build'

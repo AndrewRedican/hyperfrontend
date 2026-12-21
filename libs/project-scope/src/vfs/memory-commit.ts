@@ -6,7 +6,7 @@ import { symbolFor } from '@hyperfrontend/immutable-api-utils/built-in-copy/symb
  * to its own files. A registered symbol, so a tree built by one bundled copy of this package
  * is still recognised by `commitChanges` from another.
  */
-export const MEMORY_COMMIT = symbolFor('hyperfrontend.project-scope.memoryCommit')
+export const MEMORY_COMMIT = /*#__PURE__*/ symbolFor('hyperfrontend.project-scope.memoryCommit')
 
 /**
  * Applies one committed change to the files of a tree held in memory.

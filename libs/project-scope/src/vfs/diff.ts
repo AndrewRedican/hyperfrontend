@@ -4,7 +4,7 @@ import { from as arrayFrom } from '@hyperfrontend/immutable-api-utils/built-in-c
 import { max, min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { createScopedLogger } from '../core/logger'
 
-const diffLogger = createScopedLogger('project-scope:vfs:diff')
+const diffLogger = /*#__PURE__*/ createScopedLogger('project-scope:vfs:diff')
 
 /**
  * Single LCS-backtrack operation produced while diffing two arrays of lines.

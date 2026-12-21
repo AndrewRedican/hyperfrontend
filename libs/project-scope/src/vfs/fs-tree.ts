@@ -11,7 +11,7 @@ import { normalizePath, joinPath, relativePath, isAbsolute, removeTrailingSlash,
 import { diskStore } from './store'
 import { Mode } from './types'
 
-const fsTreeLogger = createScopedLogger('project-scope:vfs:tree')
+const fsTreeLogger = /*#__PURE__*/ createScopedLogger('project-scope:vfs:tree')
 
 /**
  * Internal record of a file change.

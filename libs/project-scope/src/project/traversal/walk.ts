@@ -5,7 +5,7 @@ import { isFileSystemError } from '../../core/fs/read'
 import { createScopedLogger } from '../../core/logger'
 import { matchGlobPattern } from '../../core/patterns/glob'
 
-const walkLogger = createScopedLogger('project-scope:project:walk')
+const walkLogger = /*#__PURE__*/ createScopedLogger('project-scope:project:walk')
 
 /**
  * Walk entry representing a file or directory.

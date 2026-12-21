@@ -8,7 +8,7 @@ import { createScopedLogger } from '../../core/logger'
 import { readPackageJsonIfExists } from '../../project/package'
 import { detectAll } from '../../tech'
 
-const projectTypeLogger = createScopedLogger('project-scope:heuristics:project-type')
+const projectTypeLogger = /*#__PURE__*/ createScopedLogger('project-scope:heuristics:project-type')
 
 /**
  * Type evidence for detection.

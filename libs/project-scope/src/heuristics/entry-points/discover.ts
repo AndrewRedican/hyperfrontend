@@ -7,13 +7,13 @@ import { createScopedLogger } from '../../core/logger'
 import { readPackageJsonIfExists } from '../../project/package'
 import { findFiles } from '../../project/traversal'
 
-const entryPointLogger = createScopedLogger('project-scope:heuristics:entry-points')
+const entryPointLogger = /*#__PURE__*/ createScopedLogger('project-scope:heuristics:entry-points')
 
 /**
  * Cache for entry point discovery results.
  * TTL: 60 seconds (entry points are relatively stable)
  */
-const entryPointCache = createCache<string, EntryPointInfo[]>({ ttl: 60000, maxSize: 50 })
+const entryPointCache = /*#__PURE__*/ createCache<string, EntryPointInfo[]>({ ttl: 60000, maxSize: 50 })
 
 /**
  * Supported entry point type enumeration.

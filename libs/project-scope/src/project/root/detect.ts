@@ -3,7 +3,7 @@ import { exists, locateByMarkers, findUpwardWhere } from '../../core/fs'
 import { createScopedLogger } from '../../core/logger'
 import { findNearestPackageJson, readPackageJsonIfExists } from '../package'
 
-const rootLogger = createScopedLogger('project-scope:root')
+const rootLogger = /*#__PURE__*/ createScopedLogger('project-scope:root')
 
 /**
  * Files indicating project root.

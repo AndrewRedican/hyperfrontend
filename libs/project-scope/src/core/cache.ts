@@ -88,7 +88,7 @@ export interface Cache<K, V> {
 /**
  * Global registry of all caches for bulk operations.
  */
-const cacheRegistry: Set<Cache<unknown, unknown>> = createSet()
+const cacheRegistry: Set<Cache<unknown, unknown>> = /*#__PURE__*/ createSet()
 
 /**
  * Create a cache with optional TTL and size limits.

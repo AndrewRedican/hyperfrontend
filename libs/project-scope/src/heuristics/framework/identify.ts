@@ -4,13 +4,13 @@ import { createScopedLogger } from '../../core/logger'
 import { readPackageJsonIfExists } from '../../project/package'
 import { detectAll } from '../../tech'
 
-const frameworkLogger = createScopedLogger('project-scope:heuristics:framework')
+const frameworkLogger = /*#__PURE__*/ createScopedLogger('project-scope:heuristics:framework')
 
 /**
  * Cache for framework identification results.
  * TTL: 60 seconds (frameworks are stable but can change during development)
  */
-const frameworkIdCache = createCache<string, FrameworkIdentification>({ ttl: 60000, maxSize: 50 })
+const frameworkIdCache = /*#__PURE__*/ createCache<string, FrameworkIdentification>({ ttl: 60000, maxSize: 50 })
 
 /**
  * Stack summary for a project.

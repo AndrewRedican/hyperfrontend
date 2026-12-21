@@ -6,7 +6,7 @@ import { exists, ensureDir } from '../core/fs'
 import { createScopedLogger } from '../core/logger'
 import { memoryCommitOf } from './memory-commit'
 
-const vfsLogger = createScopedLogger('project-scope:vfs')
+const vfsLogger = /*#__PURE__*/ createScopedLogger('project-scope:vfs')
 
 /**
  * Adds one change to a result's created, updated or deleted count.

@@ -7,7 +7,7 @@ import { createConfigError } from '../../core/errors/structured-errors'
 import { readFileContent, readFileIfExists, locateByMarkers } from '../../core/fs'
 import { createScopedLogger } from '../../core/logger'
 
-const packageLogger = createScopedLogger('project-scope:project:package')
+const packageLogger = /*#__PURE__*/ createScopedLogger('project-scope:project:package')
 
 /**
  * Object form of the `workspaces` field in package.json

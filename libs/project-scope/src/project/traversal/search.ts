@@ -5,7 +5,7 @@ import { createScopedLogger } from '../../core/logger'
 import { matchGlobPattern } from '../../core/patterns/glob'
 import { walkDirectory, walkTree } from './walk'
 
-const searchLogger = createScopedLogger('project-scope:project:search')
+const searchLogger = /*#__PURE__*/ createScopedLogger('project-scope:project:search')
 
 /**
  * Options for file and directory search operations.

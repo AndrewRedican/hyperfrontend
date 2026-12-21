@@ -5,7 +5,7 @@ import { defineProperties } from '@hyperfrontend/immutable-api-utils/built-in-co
 import { createScopedLogger } from '../logger'
 import { isSafePath } from './guard'
 
-const fsLogger = createScopedLogger('project-scope:fs')
+const fsLogger = /*#__PURE__*/ createScopedLogger('project-scope:fs')
 
 /**
  * Error codes for file system operations.

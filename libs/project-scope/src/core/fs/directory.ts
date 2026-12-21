@@ -5,7 +5,7 @@ import { createScopedLogger } from '../logger'
 import { createFileSystemError } from './read'
 import { isDirectory as checkIsDirectory } from './stat'
 
-const fsDirLogger = createScopedLogger('project-scope:fs:dir')
+const fsDirLogger = /*#__PURE__*/ createScopedLogger('project-scope:fs:dir')
 
 /**
  * Entry metadata for a directory listing.
