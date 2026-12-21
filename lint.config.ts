@@ -166,8 +166,7 @@ export default [
   {
     files: [HOST_LAYOUT.mainDefinition],
     rules: {
-      // why: npm auth writes the token the publishes use, which a pull request never does
-      'workspace/main-steps-on-pr': ['error', { mainOnly: ['npm auth'] }],
+      'workspace/main-steps-on-pr': 'error',
     },
   },
   {
