@@ -9,7 +9,7 @@ import { ACTION_TYPES } from '../types/action'
  * once a security transport is attached, and a plaintext copy of one is
  * dropped on arrival.
  */
-export const HANDSHAKE_ACTION_TYPES: ReadonlySet<string> = createSet<string>([
+export const HANDSHAKE_ACTION_TYPES: ReadonlySet<string> = /*#__PURE__*/ createSet<string>([
   ACTION_TYPES.REQUEST_CONNECTION,
   ACTION_TYPES.ACCEPT_CONNECTION,
   ACTION_TYPES.DENY_CONNECTION,

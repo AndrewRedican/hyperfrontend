@@ -32,7 +32,7 @@ import { readProtocolErrorCode } from '../errors'
 const EMPTY_SCHEMA_HASH = '44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a'
 
 // why: Actions are schemaless at the transport layer, so every envelope carries the permissive empty schema and its hash.
-const EMPTY_SCHEMA: Schema = freeze({})
+const EMPTY_SCHEMA: Schema = /*#__PURE__*/ freeze({})
 
 /** The part of an opened action the transport inspects before delivering it */
 interface TypedAction {

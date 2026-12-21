@@ -6,7 +6,7 @@ import contractSchema from '../definitions/contract.json'
 import { createValidator } from './create-validator'
 
 // why: validator initialization happens at module load
-const validateContractData = createValidator(contractSchema as Schema)
+const validateContractData = /*#__PURE__*/ createValidator(contractSchema as Schema)
 
 /**
  * Validates a channel contract against the contract schema.
