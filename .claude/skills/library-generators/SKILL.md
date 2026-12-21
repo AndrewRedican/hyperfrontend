@@ -70,6 +70,15 @@ Besides the project's own files and the E2E project, the generator registers the
 
 **Left to do by hand**: record the package banner and runtime strip (`npx hf run tool-media:media --scene=banner-{slug} --scene=runtimes-{slug}`), replace the README template's placeholder sections, and add `fallbackFeatures` to the docs page if the README cannot supply key features. Leave `package.json` at version `0.0.0` and never seed a `CHANGELOG.md`: the versioning flow computes the first version from the commits and writes the changelog with it, and until then the `releases` page answers not found and the sitemap check skips it.
 
+**The first publish is the owner's.** The main run publishes through each package's trusted publisher, and the repository holds no npm token; npm sets up a trusted publisher only in the settings of a package that already exists. A new package's first release therefore fails at its publish in the main run, and the publish gate holds it back, unless the owner publishes that version first. Tell the owner when a pull request will release a new package, and hand them these steps, for after its CI is green and `hf push` has written the version, and just before the merge:
+
+```bash
+npm whoami || npm login
+npm run hf -- run lib-my-utils:publish --provenance=false --otp=<code>
+```
+
+Provenance is signed with a CI identity token alone, so a publish from a terminal goes without it. The main run then finds the version on the registry and skips it. The trusted publisher (`npm trust github @hyperfrontend/my-utils --repo AndrewRedican/hyperfrontend --file ci-main.yml --allow-publish --yes`, confirmed in the browser) is added just before the merge of the package's next release, never sooner: one that has not published within 2 days expires and has to be made again.
+
 The transforms live in `tools/package/src/generators/make-publishable/lib/` as pure functions with specs beside them; the docs-site entries are the ones `docs-site-libraries`, `docs-site-routes`, `docs-site-secondary-entries`, `docs-site-navigation-tree` and `docs-site-library-docs` check.
 
 ---
