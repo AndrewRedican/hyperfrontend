@@ -63,6 +63,9 @@ export function Footer({ width = docLayout.bar }: FooterProps = {}) {
             <Link href="/privacy" className={FOOTER_LINK_CLASSES}>
               Privacy
             </Link>
+            <Link href="/terms" className={FOOTER_LINK_CLASSES}>
+              Terms
+            </Link>
             {/* note: The persistent way back into the consent dialog; renders nothing while measurement is dormant. */}
             <ConsentSettingsButton className={FOOTER_LINK_CLASSES} />
           </div>
