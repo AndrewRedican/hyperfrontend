@@ -16,7 +16,7 @@
       "executor": "@hyperfrontend/workspace:service"
     },
     "dev": {
-      "command": "node --import @hyperfrontend/workspace/hooks \"{projectRoot}/src/main.ts\""
+      "command": "node --import ./libs/workspace/src/hooks/index.ts \"{projectRoot}/src/main.ts\""
     },
     "typecheck": {},
     "test": {}
