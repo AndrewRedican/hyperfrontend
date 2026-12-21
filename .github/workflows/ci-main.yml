@@ -122,12 +122,6 @@ jobs:
         # why: the persisted graph is portable, so the same commit yields byte-identical state on every leg
         run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts graph-state --expect ${{ needs.plan.outputs.graph-digest }}
 
-      - name: npm auth
-        if: matrix.os == 'linux'
-        run: npm config set "//registry.npmjs.org/:_authToken" "${NPM_TOKEN}" --location=user
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-
       - name: Command line
         run: |
           # why: the hf executable is an npm link to TypeScript source plus the shim npm writes for this operating system; this is the one place each leg starts it the way a person does
