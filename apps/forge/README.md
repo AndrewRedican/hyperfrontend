@@ -8,7 +8,7 @@ It is [`@hyperfrontend/forge/service`](../../libs/forge/src/service/README.md) w
 
 The `immutable` section of [`service.config.ts`](service.config.ts) signs people in with the Google client of the project's account, whose redirect address is `<origin>/-/auth/google/callback`; each origin the instance is served on is added to the client as one more such address. The client's secret goes in `FORGE_GOOGLE_CLIENT_SECRET`, never in the file.
 
-One value comes from the owner, and it is a change of the settings, so a build and a deploy: **the owner.** `owners` is empty, since a subject at Google is known only once its person has signed in: they read it on their profile page. Until it is listed, the owner's API answers `403` to everyone and the token command refuses.
+`owners` lists who may do everything on the instance: the owner's API answers them alone, and the token command writes a token of the first. Each is a subject at Google, which a person reads on their profile page once they have signed in. Adding one is a change of the settings, so a build and a deploy.
 
 The rest of the section names the instance, the namespace `hyperfrontend` that repositories are created in, and `https://github.com` as the one origin it may contact for a mirror. It presents no credential there, which is all a pull mirror of a public repository needs; a push mirror needs a credential added to the settings, with its variable.
 
