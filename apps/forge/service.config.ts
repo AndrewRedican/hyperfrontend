@@ -7,7 +7,7 @@ const GOOGLE_CLIENT_ID = '994982818058-mdidbv78cl42r670jurqbvj2pp84b7lq.apps.goo
  * The configuration the service-forge service is built with: the immutable section holds the structural settings that are fixed when the service is built.
  *
  * `site` is how the instance names itself, `namespaces` is where repositories may be created, and `signIn` is who may prove who they are, each provider's secret read from the variable it names.
- * `owners` is empty until the owner's subject at the provider is known: a person reads it on their own profile page after signing in once, and until it is listed here the owner's API answers 403 to everyone and no owner's token can be made.
+ * `owners` names who may do everything on the instance: each is a subject at a provider, as the person's own profile page shows it after they sign in once. Only an owner is answered by the owner's API and may make an owner's token; adding one is a change of this file, so a build and a deploy.
  * `outbound` is every origin the instance may contact for a mirror or a webhook. `credentials` is empty: a pull mirror of a public repository presents none, and no token that may write to GitHub sits on the host until a push mirror needs one.
  * The tenant and the token prefix are left at the library's defaults. Both are fixed for the life of the instance's data, and the tenant is also the name the instance has at the central shield.
  */
@@ -22,7 +22,7 @@ const immutable: ForgeSettings = {
       { label: 'Terms', href: 'https://www.hyperfrontend.dev/terms/' },
     ],
   },
-  owners: [],
+  owners: [{ issuer: 'https://accounts.google.com', subject: '114517138597337696866' }],
   namespaces: ['hyperfrontend'],
   signIn: [
     {

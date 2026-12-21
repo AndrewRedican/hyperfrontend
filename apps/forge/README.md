@@ -2,13 +2,13 @@
 
 This repository's own Forge: bare Git repositories served over HTTPS, with pages to read them, tokens and sign-in, mirrors to and from other hosts, and backups that restore on an empty machine. It holds the first copy of this repository outside GitHub.
 
-It is [`@hyperfrontend/forge/service`](../../libs/forge/src/service/README.md) with this repository's settings, and that README is where each route, limit and variable is explained. This service adds three things: the settings, the linter's Markdown parser for the READMEs its pages show, and the shipping of its lines to the log store. The [`service`](../../libs/workspace/src/executors/service/README.md) executor builds it into one file that runs with `node` alone, and the same file is the module its README render worker is started on. It needs Node.js 24 and Git 2.32.0 or later.
+It is [`@hyperfrontend/forge/service`](../../libs/forge/src/service/README.md) with this repository's settings, and that README is where each route, limit and variable is explained. This service adds four things: the settings, [a stylesheet](src/stylesheet.ts) that gives its pages the project's colours, fonts and mark, all held in one theme, the linter's Markdown parser for the READMEs its pages show, and the shipping of its lines to the log store. The [`service`](../../libs/workspace/src/executors/service/README.md) executor builds it into one file that runs with `node` alone, and the same file is the module its README render worker is started on. It needs Node.js 24 and Git 2.32.0 or later.
 
 ## Before it can sign anyone in
 
 The `immutable` section of [`service.config.ts`](service.config.ts) signs people in with the Google client of the project's account, whose redirect address is `<origin>/-/auth/google/callback`; each origin the instance is served on is added to the client as one more such address. The client's secret goes in `FORGE_GOOGLE_CLIENT_SECRET`, never in the file.
 
-One value comes from the owner, and it is a change of the settings, so a build and a deploy: **the owner.** `owners` is empty, since a subject at Google is known only once its person has signed in: they read it on their profile page. Until it is listed, the owner's API answers `403` to everyone and the token command refuses.
+`owners` lists who may do everything on the instance: the owner's API answers them alone, and the token command writes a token of the first. Each is a subject at Google, which a person reads on their profile page once they have signed in. Adding one is a change of the settings, so a build and a deploy.
 
 The rest of the section names the instance, the namespace `hyperfrontend` that repositories are created in, and `https://github.com` as the one origin it may contact for a mirror. It presents no credential there, which is all a pull mirror of a public repository needs; a push mirror needs a credential added to the settings, with its variable.
 
