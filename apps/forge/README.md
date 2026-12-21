@@ -74,4 +74,12 @@ npx hf run service-forge:e2e
 
 ## Deployment
 
-It is not deployed yet: [`project.json`](project.json) names no deploy, so the pipeline builds and tests it and goes no further. Where it runs, it is one replica on one volume, started with `node dist/apps/forge/main.cjs` so that a terminate signal reaches the process, which needs 35 seconds to finish what is in flight. It sets its own umask, so what it writes is for its user alone.
+The instance is declared in [`.railway/railway.ts`](../../.railway/railway.ts) and named by `metadata.deploy` in [`project.json`](project.json). On `main` the pipeline deploys it after its own tasks have passed, whenever a change can alter its build.
+
+- **One replica on one volume.** The volume `forge-data`, 5,000 MB (the largest Railway's Hobby plan allows), is mounted at `/data`, which `FORGE_DATA_DIR` names; the backup sets go to `/data/backups`. The settings keep 7 daily and 6 monthly sets, about 2.3 GB at this repository's size when it was sized.
+- **Started by `node dist/apps/forge/main.cjs`**, so a terminate signal reaches the process. It needs up to 30 seconds to finish what is in flight, and Railway waits 35 before it kills it. It sets its own umask, so what it writes is for its user alone.
+- **1 vCPU and 3 GB.** Four transport and four page children, the service, the README worker and the background repack are counted at about 2,234 MiB together.
+- **Git in the image.** `RAILPACK_DEPLOY_APT_PACKAGES` adds Git to the runtime image Railpack builds, which has none, and the instance refuses to start without it.
+- **Outbound work off.** `FORGE_OUTBOUND=off` until the instance has passed a probe of the host's edge: no mirror, webhook or backup turn runs, and `GET /backups` lists nothing.
+
+Three values are set by hand on Railway and kept by the declaration, never written in it: `FORGE_ORIGIN`, `FORGE_SESSION_KEYS` and `FORGE_GOOGLE_CLIENT_SECRET`. The origin exists only once Railway has given the service a domain. Until all three are set, each start names those missing, starts nothing and exits with code 78, and the pipeline's deploy task reports the deployment `FAILED`. Once they are set and the redirect address is on the Google client, redeploy `forge` with the `railway-redeploy` workflow. [`src/railway.spec.ts`](src/railway.spec.ts) checks that the declaration and those three values make an environment the instance boots with.

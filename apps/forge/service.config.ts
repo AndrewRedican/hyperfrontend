@@ -37,6 +37,8 @@ const immutable: ForgeSettings = {
   outbound: ['https://github.com'],
   credentials: [],
   hookSecrets: [],
+  // why: Railway's Hobby plan caps a volume at 5,000 MB, and one backup set of this repository was 176 MB on 2026-12-19; 7 daily and 6 monthly sets come to about 2.3 GB, leaving the rest of the volume to the repository, its database and growth
+  limits: { backupDays: 7, backupMonths: 6 },
 }
 
 export default { immutable }
