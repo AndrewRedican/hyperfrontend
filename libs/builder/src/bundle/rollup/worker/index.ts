@@ -22,7 +22,7 @@ interface RequireWithMain {
 }
 
 const isMainModule = (): boolean => {
-  // why: the terser plugin runs its minifier on a worker-thread pool started on its own file, and once the plugin is bundled into this module that file is this one; a worker thread sees `require.main === module` and the same argv as the process, so only the main thread may be the worker the dispatcher started
+  // why: a worker thread sees `require.main === module` and the same argv as the process, so a thread started on this file, as a bundled dependency's thread pool would start one on its own file once it is inlined here, would run the job a second time; only the main thread may be the worker the dispatcher started. The worker minifies on its own thread, so nothing in the builder starts one today
   if (!isMainThread) return false
   if (typeof require !== 'undefined' && typeof module !== 'undefined' && (require as unknown as RequireWithMain).main === module) {
     return true

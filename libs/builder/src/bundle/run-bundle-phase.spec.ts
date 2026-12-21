@@ -18,7 +18,7 @@ import { stripBundleCommentsPass } from './strip-bundle-comments'
 jest.mock('@rollup/plugin-commonjs', () => jest.fn(() => ({ name: 'commonjs' })))
 jest.mock('@rollup/plugin-json', () => jest.fn(() => ({ name: 'json' })))
 jest.mock('@rollup/plugin-node-resolve', () => jest.fn(() => ({ name: 'node-resolve' })))
-jest.mock('@rollup/plugin-terser', () => jest.fn(() => ({ name: 'terser' })))
+jest.mock('terser', () => ({ minify: jest.fn() }))
 jest.mock('@rollup/plugin-typescript', () => jest.fn(() => ({ name: 'typescript' })))
 jest.mock('./rollup/dispatch', () => ({
   dispatchRollupWorker: jest.fn().mockResolvedValue({ outputSize: 0, endHeapMB: 0, endRssMB: 0, durationMs: 0 }),

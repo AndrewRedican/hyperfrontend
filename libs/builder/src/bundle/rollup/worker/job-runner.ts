@@ -7,10 +7,10 @@ import { dirname, join } from 'node:path'
 import commonjs from '@rollup/plugin-commonjs'
 import json from '@rollup/plugin-json'
 import nodeResolve from '@rollup/plugin-node-resolve'
-import terser from '@rollup/plugin-terser'
 import typescript from '@rollup/plugin-typescript'
 import { rollup } from 'rollup'
 import { createExternalizeBundledDepsPlugin } from '../../dependencies/externalize-plugin'
+import { createMinifyPlugin } from './minify-plugin'
 
 const BYTES_PER_MB = 1024 * 1024
 
@@ -204,7 +204,7 @@ const buildIifeJob = (job: RollupBuildDescriptor): PreparedRollupJob => {
       name: bundle.globalName,
       sourcemap: job.sourcemap,
       globals: bundle.globals,
-      plugins: [terser() as Plugin],
+      plugins: [createMinifyPlugin()],
     })
   }
   return {
@@ -229,7 +229,7 @@ const buildUmdJob = (job: RollupBuildDescriptor): PreparedRollupJob => {
   if (bundle.amdId) base.amd = { id: bundle.amdId }
   const outputs: OutputOptions[] = [{ ...base, file: join(job.outputDir, 'index.umd.js') } as OutputOptions]
   if (bundle.minify) {
-    outputs.push({ ...base, file: join(job.outputDir, 'index.umd.min.js'), plugins: [terser() as Plugin] } as OutputOptions)
+    outputs.push({ ...base, file: join(job.outputDir, 'index.umd.min.js'), plugins: [createMinifyPlugin()] } as OutputOptions)
   }
   return {
     config: {
