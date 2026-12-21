@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.12.1](https://github.com/AndrewRedican/hyperfrontend/compare/6003003bbc8425811991704c894d3c2e60f6579e...7dff97404bec2aede7b059d7e8fdf4297b4fcde3) - 2026-12-21
+
+### Bug Fixes
+
+- bound each spec file of a generated e2e project
+- show the publish preview at the default level
+- check task options before any task starts
+- record nothing when a bump keeps the version
+
+### Dependency Updates
+
+- **lib-forge:** name a job's host and repository, read deliveries
+- **lib-versioning:** skip an empty release commit on a released branch
+- **lib-versioning:** pin npm view's log level so a silent npm reads E404
+- **lib-builder:** remove the output of a failed build
+- **lib-builder:** minify on the rollup worker's own thread
+- **lib-testing:** let unused matchers and blocks shake out
+- **lib-project-scope:** mark scoped loggers and caches pure
+- **lib-linter:** mark tables, globals and rule sets pure
+- **lib-questions:** mark the prompt constant objects pure
+- **lib-json-utils:** mark the escape table pure
+- **lib-logging:** mark the default logger pure
+- **lib-immutable-api-utils:** let unused built-in captures shake out
+
 ## [0.12.0](https://github.com/AndrewRedican/hyperfrontend/compare/1a04a4f96068dbc7f94944e657a64f19237e066b...dca9ebfbd36fd059a8eab44e1ad64f9a0b603c9e) - 2026-12-20
 
 ### Breaking Changes

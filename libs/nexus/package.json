@@ -1,17 +1,17 @@
 {
   "name": "@hyperfrontend/nexus",
-  "version": "4.0.1",
+  "version": "4.0.2",
   "description": "Secure cross-window communication library for micro-frontends with contract-validated messaging, origin-based security policies, and connection lifecycle management.",
   "types": "./src/index.ts",
   "dependencies": {
-    "@hyperfrontend/data-utils": "1.0.5",
-    "@hyperfrontend/immutable-api-utils": "1.0.7",
-    "@hyperfrontend/json-utils": "1.1.6",
-    "@hyperfrontend/logging": "1.0.5",
-    "@hyperfrontend/random-generator-utils": "0.2.5"
+    "@hyperfrontend/data-utils": "1.0.6",
+    "@hyperfrontend/immutable-api-utils": "1.0.8",
+    "@hyperfrontend/json-utils": "1.1.7",
+    "@hyperfrontend/logging": "1.0.6",
+    "@hyperfrontend/random-generator-utils": "0.2.6"
   },
   "peerDependencies": {
-    "@hyperfrontend/network-protocol": "3.0.0"
+    "@hyperfrontend/network-protocol": "3.0.1"
   },
   "exports": {
     ".": "./src/index.js",

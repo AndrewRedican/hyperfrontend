@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.1](https://github.com/AndrewRedican/hyperfrontend/compare/1a04a4f96068dbc7f94944e657a64f19237e066b...7dff97404bec2aede7b059d7e8fdf4297b4fcde3) - 2026-12-21
+
+### Bug Fixes
+
+- let unused matchers and blocks shake out
+
+### Dependency Updates
+
+- **lib-builder:** remove the output of a failed build
+- **lib-builder:** minify on the rollup worker's own thread
+
 ## [0.7.0](https://github.com/AndrewRedican/hyperfrontend/compare/6b0c5777bc4345f88e06dd3acd14c90b9ffe52d3...bc2c1ad2a66d5e6a718844388bc2e870e7b7ece6) - 2026-12-16
 
 ### Features

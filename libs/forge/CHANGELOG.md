@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.9.0](https://github.com/AndrewRedican/hyperfrontend/compare/6003003bbc8425811991704c894d3c2e60f6579e...7dff97404bec2aede7b059d7e8fdf4297b4fcde3) - 2026-12-21
+
+### Features
+
+- name a job's host and repository, read deliveries
+
+### Dependency Updates
+
+- **lib-builder:** remove the output of a failed build
+- **lib-builder:** minify on the rollup worker's own thread
+- **lib-project-scope:** mark scoped loggers and caches pure
+- **lib-cryptography:** mark load-time configs and subtle pure
+- **lib-logging:** mark the default logger pure
+- **lib-immutable-api-utils:** let unused built-in captures shake out
+
 ## [0.8.0](https://github.com/AndrewRedican/hyperfrontend/compare/153b9bec43de226323ea31790f44287fd1ff759e...dca9ebfbd36fd059a8eab44e1ad64f9a0b603c9e) - 2026-12-20
 
 ### Features

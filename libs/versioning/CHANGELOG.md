@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.13.1](https://github.com/AndrewRedican/hyperfrontend/compare/21da40f96e9417c902e8baa3fdf200be2e9c7c35...7dff97404bec2aede7b059d7e8fdf4297b4fcde3) - 2026-12-21
+
+### Bug Fixes
+
+- skip an empty release commit on a released branch
+- pin npm view's log level so a silent npm reads E404
+
+### Dependency Updates
+
+- **lib-builder:** remove the output of a failed build
+- **lib-builder:** minify on the rollup worker's own thread
+- **lib-project-scope:** mark scoped loggers and caches pure
+- **lib-questions:** mark the prompt constant objects pure
+- **lib-json-utils:** mark the escape table pure
+- **lib-logging:** mark the default logger pure
+- **lib-immutable-api-utils:** let unused built-in captures shake out
+
 ## [0.13.0](https://github.com/AndrewRedican/hyperfrontend/compare/2265c166bf6507fd0a1fa72e0331d80cb91b2b24...8d749ae67ef0b05bc4c95fc6936207f993cf0c18) - 2026-12-12
 
 ### Breaking Changes

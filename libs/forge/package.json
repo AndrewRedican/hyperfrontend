@@ -1,12 +1,12 @@
 {
   "name": "@hyperfrontend/forge",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Host your own Git repositories, control who has access, and mirror them to GitHub or any other host.",
   "license": "MIT",
   "type": "module",
   "dependencies": {
-    "@hyperfrontend/immutable-api-utils": "1.0.7",
-    "@hyperfrontend/server": "0.8.0"
+    "@hyperfrontend/immutable-api-utils": "1.0.8",
+    "@hyperfrontend/server": "0.8.1"
   },
   "bin": {
     "forge": "./bin/forge.mjs"
