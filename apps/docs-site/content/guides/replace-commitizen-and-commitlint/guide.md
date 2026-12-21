@@ -17,11 +17,11 @@ Delete `commitlint.config.js`, and the `.czrc` or `config.commitizen` block that
 
 ## 2. Put both configs in one file
 
-`commit.config.js` at the repo root feeds the prompt and the validator from a single source, so a type you offer is always a type you accept:
+`commit.config.mjs` at the repo root feeds the prompt and the validator from a single source, so a type you offer is always a type you accept:
 
 ```js
 /** @type {import('@hyperfrontend/versioning/commits/author').PartialSessionConfig} */
-module.exports = {
+export default {
   types: [
     { name: 'feat', description: 'A new feature' },
     { name: 'fix', description: 'A bug fix' },
@@ -39,7 +39,7 @@ module.exports = {
 }
 ```
 
-[`validateRuleset`](/docs/libraries/versioning/commits/validate#api-Ruleset) maps a rule name to a [`[level]` or `[level, options]` tuple](/docs/libraries/versioning/commits/validate#api-RuleConfig), where the level is `error`, `warn`, or `off` and anything unlisted is off. The rules are `type-enum`, `scope-enum`, `subject-empty`, `subject-case`, `header-max-length`, and `imperative-mood`. `.mjs` and `.cjs` work the same way, and `--config <path>` overrides discovery.
+[`validateRuleset`](/docs/libraries/versioning/commits/validate#api-Ruleset) maps a rule name to a [`[level]` or `[level, options]` tuple](/docs/libraries/versioning/commits/validate#api-RuleConfig), where the level is `error`, `warn`, or `off` and anything unlisted is off. The rules are `type-enum`, `scope-enum`, `subject-empty`, `subject-case`, `header-max-length`, and `imperative-mood`. `commit.config.js` and `commit.config.cjs` are found too, and `--config <path>` overrides discovery. A `.js` config follows the `type` of your root `package.json`: `export default` where it is `"module"`, `module.exports` where it is not. A `.cjs` config always takes `module.exports`.
 
 The rest of [`PartialSessionConfig`](/docs/libraries/versioning/commits/author#api-PartialSessionConfig) shapes the session: `scopeMulti` to collect several scopes, and `scopeFilter` to drop candidates by `{ path, name }`.
 

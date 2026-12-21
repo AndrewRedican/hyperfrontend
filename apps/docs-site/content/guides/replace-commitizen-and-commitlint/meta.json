@@ -52,6 +52,7 @@
     "git hook",
     "hooks.config.ts",
     "commit.config.js",
+    "commit.config.mjs",
     "scope",
     "ruleset",
     "migration"
