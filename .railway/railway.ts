@@ -336,6 +336,43 @@ export default defineRailway(() => {
     // why: one SQLite file belongs to one process, so a second replica is never added
     replicas: { 'europe-west4-drams3a': 1 },
   })
+  // why: the repositories, the database and the backup sets must outlive every deploy, so they live on a volume of their own; the plan caps a volume at 5,000 MB, so the instance's settings keep 13 backup sets, about 2.3 GB at 176 MB a set of this repository when it was sized
+  const forgeData = volume('forge-data', volumeSettings)
+  const forge = service('forge', {
+    source: hyperfrontend,
+    build: {
+      buildCommand: 'npm i && npx hf run-many -t build -p service-forge',
+      buildEnvironment: 'V3',
+      builder: 'RAILPACK',
+      watchPatterns: pipelineOwned,
+    },
+    // why: a built service is started by node itself, so the platform's terminate signal reaches the process and it drains before it exits
+    start: 'node dist/apps/forge/main.cjs',
+    // why: the readiness probe answers once the stores on the volume are open and Git has answered, so a deploy is not taken before the instance can serve
+    healthcheck: '/readyz',
+    env: {
+      FORGE_DATA_DIR: '/data',
+      // why: the sets go to a directory on the instance's own volume, which covers a bad push, a deletion or a corrupt store, not the loss of the host
+      FORGE_BACKUP_DIR: '/data/backups',
+      // why: the edge hands the service an X-Forwarded-For of exactly the client and the edge's own address, so every limit counts by the client only two hops back
+      FORGE_TRUSTED_PROXY_HOPS: '2',
+      // why: no mirror, webhook or backup turn runs until the instance has passed the probe of the host's edge
+      FORGE_OUTBOUND: 'off',
+      // why: the instance runs `git --version` at start and refuses to start without Git, which Railpack's runtime image lacks; `...` keeps the packages Railpack adds for Node.js
+      RAILPACK_DEPLOY_APT_PACKAGES: '... git',
+      // why: the origin exists only once Railway has given the service a domain, and the session keys and the Google client's secret are set by hand and never written here; a variable this file does not name would be planned for removal, which the provision step refuses
+      FORGE_ORIGIN: preserve(),
+      FORGE_SESSION_KEYS: preserve(),
+      FORGE_GOOGLE_CLIENT_SECRET: preserve(),
+      ...shieldOf('SHIELD_KEY_FORGE'),
+      ...logsOf('LOGS_KEY_FORGE'),
+    },
+    volumeMounts: { '/data': forgeData },
+    // why: Forge takes up to 30 seconds to stop, and Railway kills the process 10 seconds after the terminate signal when this is left unset; 35 leaves the stop its room. Four transport and four page children, the service, the README worker and the background repack are counted at about 2,234 MiB together, hence 3 GB and one processor
+    deploy: { drainingSeconds: 35, limitOverride: { containers: { cpu: 1, memoryBytes: 3000000000 } } },
+    // why: the data directory's lease admits one process at a time, so a second replica is never added
+    replicas: { 'europe-west4-drams3a': 1 },
+  })
   return project('hyperfrontend', {
     resources: [
       koiVue,
@@ -359,6 +396,8 @@ export default defineRailway(() => {
       shield,
       logsData,
       logs,
+      forgeData,
+      forge,
     ],
   })
 })
