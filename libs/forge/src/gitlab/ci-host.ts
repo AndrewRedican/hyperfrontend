@@ -10,15 +10,12 @@ import { entries, freeze, values } from '@hyperfrontend/immutable-api-utils/buil
 import { absent, present } from '../capability'
 import { forgeError } from '../error'
 import { ciOptionsOf } from '../rest/ci-options'
-import { positiveIntegerOf, textOf, triggerOf } from '../rest/ci-run'
+import { jobRepositoryOf, positiveIntegerOf, textOf, triggerOf } from '../rest/ci-run'
+import { gitlabAddress } from './address'
+import { SOURCES } from './sources'
 
-// note: What each pipeline source is to a pipeline. Every other source is `other`.
-const SOURCES: Readonly<Record<string, CiRun['trigger']>> = freeze({
-  push: 'push',
-  merge_request_event: 'change',
-  web: 'manual',
-  schedule: 'schedule',
-})
+// note: The web origin of gitlab.com, where the job names no server.
+const PUBLIC_SERVER = 'https://gitlab.com'
 
 // note: The merge request pipelines that test the merge of the source into the target, not the source alone.
 const MERGED_EVENTS: readonly string[] = ['merged_result', 'merge_train']
@@ -210,6 +207,13 @@ export function gitlabCiHostOf(variables: Readonly<Record<string, string | undef
     workloadToken: workloadTokenOf(read, idTokenVariables),
     jobs: null,
     credentialVariables: freeze([...CREDENTIAL_VARIABLES, ...values(idTokenVariables ?? {})]),
+    kind: gitlabAddress.kind,
+    // why: a fork's merge request pipeline runs in the fork, and its change request is the target project's
+    repository: jobRepositoryOf(
+      gitlabAddress,
+      read('CI_SERVER_URL') ?? PUBLIC_SERVER,
+      read(run.change === null ? 'CI_PROJECT_PATH' : 'CI_MERGE_REQUEST_PROJECT_PATH')
+    ),
   })
 }
 /* lint-enable workspace/lib-require-jsdoc-example */

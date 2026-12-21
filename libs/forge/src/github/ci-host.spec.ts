@@ -308,3 +308,36 @@ describe('githubCiHostOf', () => {
     expect(githubCiHostOf({}, { files: memoryFiles() })).toBeNull()
   })
 })
+
+describe('the repository of a workflow job', () => {
+  it('names the host by the scheme of its addresses', () => {
+    expect(hostOf(GITHUB_PUSH).kind).toBe('github')
+  })
+
+  it('reads the repository on the server the job names', () => {
+    expect(hostOf(GITHUB_PUSH).repository).toEqual({
+      host: { kind: 'github', origin: 'https://github.com', numbering: 'shared' },
+      path: 'o/r',
+      base: 'https://github.com/o/r',
+    })
+  })
+
+  it('reads a repository on github.com where the job names no server', () => {
+    expect(hostOf({ ...GITHUB_PUSH, GITHUB_SERVER_URL: undefined }).repository?.base).toBe('https://github.com/o/r')
+  })
+
+  it('reads a repository on a GitHub Enterprise Server, whose name need not say GitHub', () => {
+    expect(hostOf({ ...GITHUB_PUSH, GITHUB_SERVER_URL: 'https://code.acme.example' }).repository?.base).toBe(
+      'https://code.acme.example/o/r'
+    )
+  })
+
+  it.each([
+    ['without the repository', { GITHUB_REPOSITORY: undefined }],
+    ['with an empty repository', { GITHUB_REPOSITORY: '' }],
+    ['with a server that is no address', { GITHUB_SERVER_URL: 'not an address' }],
+    ['with a server that is no web address', { GITHUB_SERVER_URL: 'ftp://github.example' }],
+  ])('names no repository %s', (_case, variables) => {
+    expect(hostOf({ ...GITHUB_PUSH, ...variables }).repository).toBeNull()
+  })
+})

@@ -63,6 +63,43 @@ const gitlabEvents = route('POST', '/hooks/gitlab', async (request) => {
 - **The limit on the body is yours**, set where it is read.
 - **Rotate your own secret** by trying each one you hold in turn, all of one kind.
 
+## Reading a delivery
+
+[`readGitlabWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/gitlab/#api-readGitlabWebhook) verifies a delivery as [`verifyGitlabWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/gitlab/#api-verifyGitlabWebhook) does, with the same secret and options, then reads it into a [`WebhookEvent`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-WebhookEvent), the same on every host.
+
+```typescript
+import { readGitlabWebhook } from '@hyperfrontend/forge/gitlab'
+import { httpError, jsonResponse, route } from '@hyperfrontend/server'
+
+const signingToken = process.env.WEBHOOK_SIGNING_TOKEN ?? ''
+
+const gitlabEvents = route('POST', '/hooks/gitlab', async (request) => {
+  const body = await request.body.bytes(262144)
+  const reading = await readGitlabWebhook(request.headers, body, signingToken)
+  if (reading.problem === 'signature') throw httpError(401, 'signature-invalid')
+  const { event, problem, member } = reading
+  if (event === null) return jsonResponse(422, { problem: member ?? problem })
+  return jsonResponse(202, { type: event.type, delivery: event.delivery })
+})
+```
+
+| `X-Gitlab-Event`  | Read as   | `/object_kind` must be |
+| ----------------- | --------- | ---------------------- |
+| `'Push Hook'`     | `'ref'`   | `'push'`               |
+| `'Tag Push Hook'` | `'ref'`   | `'tag_push'`           |
+| `'Pipeline Hook'` | `'run'`   | `'pipeline'`           |
+| Any other         | `'other'` | Its body is not parsed |
+
+Members are checked in this order, and a refusal names the first that failed: `/object_kind`, then the project at `/project/path_with_namespace` and `/project/web_url`, then `/ref`, `/before` and `/after` for a push, or for a pipeline `/object_attributes/id`, `/object_attributes/name`, `/object_attributes/url`, `/object_attributes/sha`, `/object_attributes/ref`, `/object_attributes/source` and `/object_attributes/status`.
+
+- **The key is `webhook-id`**, the same on every retry and signed with the body under a signing token, where it is 1 to 255 of the letters, the digits, `_` and `-`. Older instances send the same value as `Idempotency-Key`, read next by the same rule. Without either, the key is the SHA-256 of the body, which two deliveries of the same bytes share.
+- **Under the secret token the verifier vouches for no part of the body.** Whoever saw one delivery can produce any reading. Configure a signing token.
+- **A pipeline has ended** at the status `'success'`, `'failed'`, `'canceled'` or `'skipped'`, is running at `'running'` and `'canceling'`, and is waiting at any other. `'canceled'` is read as cancelled, and `'failed'` as a failure.
+- **The pipeline's ref name** is the branch or the tag it ran for. Its tag flag is not carried, so a receiver that wants a branch's own runs also filters on [`trigger`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-WebhookRun-prop-trigger), and a tag named like the branch still passes.
+- **Deliveries arrive out of order**, and a pipeline reports its id again on each change.
+- **Some events are never sent.** By default GitLab sends no push or tag event when one push changes more than three refs.
+- **Only the signing token carries a time**, which the verifier holds to its tolerance.
+
 ## The CI job
 
 [`gitlabCiHost`](https://www.hyperfrontend.dev/docs/libraries/forge/gitlab/#api-gitlabCiHost) reads the [`CiHost`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiHost) of a GitLab CI job from its variables. It imports no file system: you hand it [`CiFiles`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiFiles), and `node:fs` gives both in one line.
@@ -91,6 +128,8 @@ if (ci === null) {
 | Values for later jobs | One append to the dotenv report the job declares, named by [`handOffFile`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiHostOptions-prop-handOffFile)                            |
 | Workload token        | The ID token the job declares for an audience, in the variable [`idTokenVariables`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiHostOptions-prop-idTokenVariables) names for it |
 
+- **The project the pipeline belongs to** is CI_PROJECT_PATH on the server CI_SERVER_URL names, or gitlab.com without it, and on a merge request pipeline CI_MERGE_REQUEST_PROJECT_PATH, the target project. A fork's merge request pipeline runs in the fork and sees the fork's CI/CD variables, so a GITLAB_TOKEN there is the fork owner's, if it is set at all. [`changeRequestsOf`](https://www.hyperfrontend.dev/docs/libraries/forge/any-host/#api-changeRequestsOf) opens the project's merge requests with GITLAB_TOKEN, never CI_JOB_TOKEN.
+- **An instance mounted below its origin**, such as CI_SERVER_URL `https://example.com/gitlab`, gives the origin alone and the project's path below the mount: the repository's address lacks the mount, as an SSH remote's does, and its API is still reached through CI_API_V4_URL.
 - **No summary, no annotation list, no jobs, no starting a run.** GitLab shows no summary and lists no annotations, and what a job token may call is set per project, so those members are `null`.
 - **An attempt from GitLab 19.3.** It is the job's own retries plus one; before 19.3 a retried job reads as attempt 1.
 - **Handing off needs the report's file**, and keeps to a dotenv report's rules: a name of letters, digits and `_`, no value that spans lines, and GitLab's limit of 5 KB on the file. An empty batch writes nothing.

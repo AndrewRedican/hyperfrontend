@@ -4,8 +4,19 @@ import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { absent, present } from '../capability'
 import { ciOptionsOf } from '../rest/ci-options'
-import { changeRunOf, fetchOf, outputLines, positiveIntegerOf, pullRequestIn, textOf, TRIGGERS, triggerOf } from '../rest/ci-run'
+import {
+  changeRunOf,
+  fetchOf,
+  jobRepositoryOf,
+  outputLines,
+  positiveIntegerOf,
+  pullRequestIn,
+  textOf,
+  TRIGGERS,
+  triggerOf,
+} from '../rest/ci-run'
 import { workloadTokenOf } from '../rest/workload-token'
+import { forgejoAddress } from './address'
 import { forgejoJobs, forgejoStartRun } from './ci-calls'
 
 // note: The variables through which a job holds its credentials and the means to ask for more, under both prefixes the runner writes.
@@ -100,6 +111,8 @@ export function forgejoCiHostOf(
     workloadToken: workloadTokenOf(variables, fetch, 'Forgejo'),
     jobs: forgejoJobs(variables, fetch, run.id, legs),
     credentialVariables: CREDENTIAL_VARIABLES,
+    kind: forgejoAddress.kind,
+    repository: jobRepositoryOf(forgejoAddress, read('FORGEJO_SERVER_URL'), read('FORGEJO_REPOSITORY')),
   })
 }
 /* lint-enable workspace/lib-require-jsdoc-example */

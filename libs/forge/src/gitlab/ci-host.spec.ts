@@ -4,7 +4,7 @@ import { floor } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { isForgeError } from '../error'
 import { memoryFiles } from '../rest/__test-utils__/ci'
-import { GITLAB_CHANGE, GITLAB_MERGED, GITLAB_PUSH } from '../rest/__test-utils__/recorded/ci-gitlab'
+import { GITLAB_CHANGE, GITLAB_FORK_CHANGE, GITLAB_MERGED, GITLAB_PUSH } from '../rest/__test-utils__/recorded/ci-gitlab'
 import { gitlabCiHost, gitlabCiHostOf } from './ci-host'
 
 type Variables = Readonly<Record<string, string | undefined>>
@@ -295,5 +295,44 @@ describe('gitlabCiHost', () => {
 describe('gitlabCiHostOf', () => {
   it('answers null outside a GitLab CI job, for whoever asks next', () => {
     expect(gitlabCiHostOf({ CI: 'true' }, { files: memoryFiles() })).toBeNull()
+  })
+})
+
+describe('the project of a GitLab CI job', () => {
+  it('names the host by the scheme of its addresses', () => {
+    expect(hostOf(GITLAB_PUSH).kind).toBe('gitlab')
+  })
+
+  it('reads the project on the server the job names', () => {
+    expect(hostOf(GITLAB_PUSH).repository).toEqual({
+      host: { kind: 'gitlab', origin: 'https://gitlab.com', numbering: 'separate' },
+      path: 'acme/app',
+      base: 'https://gitlab.com/acme/app',
+    })
+  })
+
+  it('reads a project on gitlab.com where the job names no server', () => {
+    expect(hostOf({ ...GITLAB_PUSH, CI_SERVER_URL: '' }).repository?.base).toBe('https://gitlab.com/acme/app')
+  })
+
+  it("reads the target project of a fork's merge request, not the fork the pipeline runs in", () => {
+    expect(hostOf(GITLAB_FORK_CHANGE).repository?.path).toBe('acme/app')
+  })
+
+  it('reads an instance mounted below its origin as the origin and the path below the mount', () => {
+    const variables = { ...GITLAB_PUSH, CI_SERVER_URL: 'https://example.com/gitlab' }
+    expect(hostOf(variables).repository).toEqual({
+      host: { kind: 'gitlab', origin: 'https://example.com', numbering: 'separate' },
+      path: 'acme/app',
+      base: 'https://example.com/acme/app',
+    })
+  })
+
+  it.each([
+    ['without the project', { CI_PROJECT_PATH: undefined }],
+    ['with an empty project', { CI_PROJECT_PATH: '' }],
+    ['with a server that is no address', { CI_SERVER_URL: 'gitlab' }],
+  ])('names no project %s', (_case, variables) => {
+    expect(hostOf({ ...GITLAB_PUSH, ...variables }).repository).toBeNull()
   })
 })

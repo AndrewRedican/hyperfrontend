@@ -1,10 +1,14 @@
 /* lint-disable workspace/lib-require-jsdoc-example */
+import type { SchemeIdentity } from '../address/parts'
+import type { RepositoryAddress } from '../address/types'
 import type { ChangeRun, CiFiles, CiHostOptions, CiRun } from '../ci-host'
 import type { HostFetch } from '../host-environment'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { isSafeInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { entries, freeze, hasOwn } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
+import { repositoryOn } from '../address/parts'
 
 /** A repository in an event's payload, as far as it is read. */
 interface PayloadRepository {
@@ -161,4 +165,23 @@ export function outputLines(values: Readonly<Record<string, string>>): string {
  */
 export function fetchOf(options: CiHostOptions): HostFetch {
   return options.fetch ?? ((address, init) => globalThis.fetch(address, init))
+}
+
+/**
+ * Reads the repository a job's variables name, on the server they name. The origin is the URL origin of the server's address, so a
+ * server mounted below its origin gives the origin alone; nothing else is repaired.
+ *
+ * @param scheme - The address scheme of the host the job runs on.
+ * @param server - The address of the server, or null.
+ * @param path - The repository's path on the server, or null.
+ * @returns The repository, or null where either is missing or the server is no `http:` or `https:` address.
+ */
+export function jobRepositoryOf(scheme: SchemeIdentity, server: string | null, path: string | null): RepositoryAddress | null {
+  if (server === null || path === null) return null
+  try {
+    const address = createURL(server)
+    return address.protocol === 'https:' || address.protocol === 'http:' ? repositoryOn(scheme, address.origin, path) : null
+  } catch {
+    return null
+  }
 }

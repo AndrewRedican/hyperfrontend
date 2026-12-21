@@ -6,4 +6,5 @@
 export { gitlabChangeRequests } from './change-requests'
 export { gitlabCiHost } from './ci-host'
 export { gitlabEnvironment } from './environment'
+export { readGitlabWebhook } from './event'
 export { verifyGitlabWebhook } from './webhook'

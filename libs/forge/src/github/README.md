@@ -53,6 +53,42 @@ const githubEvents = route('POST', '/hooks/github', async (request) => {
 - **Refuse a delivery you have seen**: a genuine delivery sent again passes every check. GitHub sends a redelivery with the same `X-GitHub-Delivery`, but that header is outside the signature, so whoever holds a copy can resend it under a new one. A digest of the body is the key nobody can change.
 - **Rotate your own secret** by trying each secret you hold in turn.
 
+## Reading a delivery
+
+[`readGithubWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/github/#api-readGithubWebhook) verifies a delivery as [`verifyGithubWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/github/#api-verifyGithubWebhook) does, then reads it into a [`WebhookEvent`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-WebhookEvent), the same on every host. It runs wherever `crypto.subtle` exists.
+
+```typescript
+import { readGithubWebhook } from '@hyperfrontend/forge/github'
+import { httpError, jsonResponse, route } from '@hyperfrontend/server'
+
+const secret = process.env.WEBHOOK_SECRET ?? ''
+
+const githubEvents = route('POST', '/hooks/github', async (request) => {
+  const body = await request.body.bytes(262144)
+  const reading = await readGithubWebhook(request.headers, body, secret)
+  if (reading.problem === 'signature') throw httpError(401, 'signature-invalid')
+  const { event, problem, member } = reading
+  if (event === null) return jsonResponse(422, { problem: member ?? problem })
+  return jsonResponse(202, { type: event.type, delivery: event.delivery })
+})
+```
+
+| `X-GitHub-Event` | Read as   | The body must also hold                                                                                                    |
+| ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `'push'`         | `'ref'`   | An object at `/pusher`                                                                                                     |
+| `'workflow_run'` | `'run'`   | `'requested'`, `'in_progress'` or `'completed'` at `/action`; objects at `/workflow` and `/workflow_run`; no `/deployment` |
+| Any other        | `'other'` | Nothing: its body is not parsed                                                                                            |
+
+Members are checked in this order, and a refusal names the first that failed: the agreement above, then the repository at `/repository/full_name` and `/repository/html_url`, then `/ref`, `/before` and `/after` for a push, or for a run `/workflow_run/id`, `/workflow_run/name`, `/workflow_run/html_url`, `/workflow_run/head_sha`, `/workflow_run/head_branch`, `/workflow_run/event`, `/workflow_run/status` and `/workflow_run/conclusion`.
+
+- **The key is the SHA-256 of the body**, in base64url, because `X-GitHub-Delivery` is outside the signature. Two deliveries of the same bytes share it.
+- **A run has ended** once its status is `'completed'`, is running while it is `'in_progress'`, and is waiting at any other status. A completed run's conclusion keeps the words `'success'`, `'cancelled'` and `'skipped'`; every other conclusion, `'timed_out'`, `'neutral'`, `'action_required'`, `'stale'` and `'startup_failure'` among them, is a failure. A completed run with no conclusion is refused.
+- **The run's ref name** is its head branch: a tag's name for a run a tag started, without saying it is a tag, and the pull request's head branch, a fork's included, for a run a pull request started. A receiver that wants a branch's own runs also filters on [`trigger`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-WebhookRun-prop-trigger).
+- **A re-run reports the same run id again.** A receiver keyed on the delivery acts on each attempt.
+- **The signature carries no time.** A captured delivery verifies for ever, and its key catches it only while the receiver remembers the key.
+- **Some events are never sent.** GitHub creates no push event for tags when more than three are pushed at once.
+- **A Forgejo delivery also carries `X-GitHub-Event` and `X-Hub-Signature-256`**, with the same HMAC, and a push of Forgejo has GitHub's member names. One secret per webhook keeps a receiver set to GitHub from being handed one.
+
 ## The CI job
 
 [`githubActionsHost`](https://www.hyperfrontend.dev/docs/libraries/forge/github/#api-githubActionsHost) reads the [`CiHost`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiHost) of a GitHub Actions job from its variables. It imports no file system: you hand it [`CiFiles`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiFiles), and `node:fs` gives both in one line.
@@ -85,6 +121,7 @@ if (ci === null) {
 - **The workflow hands over the check run id.** No variable names the job's page: give a step `JOB_CHECK_RUN_ID: ${{ job.check_run_id }}` and name that variable.
 - **A fork's pull request gets no workload token.** GitHub gives its job no permission to ask.
 - **A value for a later job may not span lines**, nor a name hold anything but letters, digits, `_` and `-`: the batch is refused before anything is written, so a pull request's title handed on cannot add outputs of its own.
+- **The repository the run belongs to** is GITHUB_REPOSITORY on the server GITHUB_SERVER_URL names, or github.com without it: the base repository on a fork's pull request. [`changeRequestsOf`](https://www.hyperfrontend.dev/docs/libraries/forge/any-host/#api-changeRequestsOf) opens its pull requests with the token [`githubEnvironment`](https://www.hyperfrontend.dev/docs/libraries/forge/github/#api-githubEnvironment) takes. A GitHub Enterprise Server is read from the variables, whatever its name.
 - **A Forgejo or a Gitea job is turned away**, though it sets GitHub's variables too. Read it with [`forgejoActionsHost`](https://www.hyperfrontend.dev/docs/libraries/forge/forgejo/#api-forgejoActionsHost), or let [`ciHostOf`](https://www.hyperfrontend.dev/docs/libraries/forge/any-host/#api-ciHostOf) choose.
 
 ## The token and the API

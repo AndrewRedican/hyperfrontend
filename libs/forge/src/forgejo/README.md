@@ -54,6 +54,44 @@ const forgejoEvents = route('POST', '/hooks/forgejo', async (request) => {
 - **Refuse a delivery you have seen**, by a digest of the body: a genuine delivery sent again passes every check. Not by `X-Forgejo-Delivery`, which a replay from Forgejo's own page sends anew with the same body (Forgejo 17.0.4), and which is outside the signature.
 - **Rotate your own secret** by trying each secret you hold in turn.
 
+## Reading a delivery
+
+[`readForgejoWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/forgejo/#api-readForgejoWebhook) verifies a delivery as [`verifyForgejoWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/forgejo/#api-verifyForgejoWebhook) does, then reads it into a [`WebhookEvent`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-WebhookEvent), the same on every host. The type is read from `X-Forgejo-Event-Type`, or from `X-Gitea-Event-Type` where Forgejo's is absent, never from `X-Forgejo-Event`, which folds some types together.
+
+```typescript
+import { readForgejoWebhook } from '@hyperfrontend/forge/forgejo'
+import { httpError, jsonResponse, route } from '@hyperfrontend/server'
+
+const secret = process.env.WEBHOOK_SECRET ?? ''
+
+const forgejoEvents = route('POST', '/hooks/forgejo', async (request) => {
+  const body = await request.body.bytes(262144)
+  const reading = await readForgejoWebhook(request.headers, body, secret)
+  if (reading.problem === 'signature') throw httpError(401, 'signature-invalid')
+  const { event, problem, member } = reading
+  if (event === null) return jsonResponse(422, { problem: member ?? problem })
+  return jsonResponse(202, { type: event.type, delivery: event.delivery })
+})
+```
+
+| `X-Forgejo-Event-Type`                                                                                                                                                                 | Read as   | The body must also hold                                                                                                                                  |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `'push'`                                                                                                                                                                               | `'ref'`   | An object at `/pusher`                                                                                                                                   |
+| `'workflow_run_blocked'`, `'workflow_run_cancelled'`, `'workflow_run_failure'`, `'workflow_run_running'`, `'workflow_run_skipped'`, `'workflow_run_success'`, `'workflow_run_waiting'` | `'run'`   | `'new_run_attempt'`, `'run_status_changed'` or `'run_completed'` at `/action`; no `/job`; an object at `/run`, and the type's last word at `/run/status` |
+| `'action_run_success'`, `'action_run_failure'`                                                                                                                                         | `'run'`   | The type's last word at `/action`; a text at `/prior_status`; an object at `/run`                                                                        |
+| Any other, the job events and `'action_run_recover'` among them                                                                                                                        | `'other'` | Nothing: its body is not parsed                                                                                                                          |
+
+Members are checked in this order, and a refusal names the first that failed: the agreement above, then the repository at `/repository/full_name` and `/repository/html_url` for a push, at `/run/repository/full_name` and `/run/repository/html_url` for a run, then `/ref`, `/before` and `/after` for a push, or for a run `/run/id`, `/run/workflow_id`, `/run/html_url`, `/run/commit_sha`, `/run/prettyref`, `/run/event` and `/run/status`.
+
+- **A completed run is sent twice**, once in each family, while Forgejo keeps the deprecated action run events beside the workflow run events, which Forgejo 17.0 first sends. The two bodies differ, so their keys differ: subscribe the webhook to one family, or drop one by [`name`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-WebhookEventBase-prop-name). `'action_run_failure'` is sent for every run that did not succeed, and `'action_run_recover'`, which Forgejo 12 to 16 also send beside a success, reads as another event.
+- **The last word of a workflow run type must be the run's status**, since Forgejo names the type by it, and is never read as the outcome: a type that differs from the status is a body resent under another label.
+- **The key is the SHA-256 of the body**, in base64url, since a replay sends the same body under a new `X-Forgejo-Delivery`. Two deliveries of the same bytes share it: a push carries no time of its own, so pushing a branch from A to B, back to A and to B again may send the first body again, and the third push is then taken for a redelivery while the key is remembered.
+- **A run has ended** at the status `'success'`, `'failure'`, `'cancelled'` or `'skipped'`, is running at `'running'`, and is waiting at any other, `'waiting'`, `'blocked'` and `'unknown'` among them. The run's id is the one FORGEJO_RUN_ID names, not its number in the repository.
+- **The run's ref name** is a branch's or a tag's short name, without saying which, and `#<number>` for a run a pull request started. The run's name is its workflow's file name. A receiver that wants a branch's own runs also filters on [`trigger`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-WebhookRun-prop-trigger).
+- **The signature carries no time.** A captured delivery verifies for ever, and its key catches it only while the receiver remembers the key.
+- **A run event embeds the event that started the run** as text, so it grows with a large push: size the bound on the body for it.
+- **Gitea is not read.** Its deliveries verify as Forgejo's and its pushes read as Forgejo's, but its run event, `'workflow_run'`, has another body and reads as another event.
+
 ## The CI job
 
 [`forgejoActionsHost`](https://www.hyperfrontend.dev/docs/libraries/forge/forgejo/#api-forgejoActionsHost) reads the [`CiHost`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiHost) of a Forgejo Actions job from its variables, only those named FORGEJO\_. It imports no file system: you hand it [`CiFiles`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiFiles), and `node:fs` gives both in one line.
@@ -83,6 +121,8 @@ if (ci === null) {
 | Jobs and starting a run | The REST API with FORGEJO_TOKEN. A job named in [`legs`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-CiHostOptions-prop-legs) is that leg |
 | Workload token          | The identity provider, asked per audience where the workflow enables it                                                                               |
 
+- **The repository the run belongs to** is FORGEJO_REPOSITORY on the server FORGEJO_SERVER_URL names, and is null without that variable: no instance is the usual one. On a fork's pull request it is the base repository. [`changeRequestsOf`](https://www.hyperfrontend.dev/docs/libraries/forge/any-host/#api-changeRequestsOf) opens its pull requests with FORGEJO_TOKEN, the job's own.
+- **An instance mounted below its origin** gives the origin alone: the repository's address lacks the mount, as an SSH remote's does, while the run's page keeps it, and the API is still reached through FORGEJO_API_URL.
 - **The head is checked out, not a merge**, and Forgejo lists no annotations and names no page of the job, so those are `null`. A job's page is in its entry of the jobs.
 - **Forgejo Runner 7 or later** sets the variables read here. A summary shows from Forgejo 17 with Forgejo Runner 13.2.
 - **A fork's pull request gets no workload token.** Forgejo turns the identity provider off for it.
