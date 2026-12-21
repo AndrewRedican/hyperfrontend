@@ -10,6 +10,11 @@ on:
         required: false
         type: boolean
         default: false
+      size-backfill:
+        description: 'Run nothing of the pipeline; measure the ten newest releases of each package that lack a size report of the current format, and upload them to statistics'
+        required: false
+        type: boolean
+        default: false
 
 # Read-only permissions by default
 permissions:
@@ -17,13 +22,16 @@ permissions:
 
 # Don't cancel in-progress runs on main
 concurrency:
-  group: ci-main-${{ github.ref }}
+  # why: a backfill runs for hours and publishes nothing, so it neither holds back nor waits for the runs that publish
+  group: ci-main-${{ github.ref }}${{ inputs.size-backfill == true && '-size-backfill' || '' }}
   cancel-in-progress: false
 
 jobs:
   plan:
     name: plan
     runs-on: ubuntu-latest
+    # why: a backfill shares no concurrency group with the runs that publish, so it must not plan, run or publish anything beside them
+    if: inputs.size-backfill != true
     permissions:
       contents: read
       checks: write # why: the plan is shown as the `pipeline plan` check run beside the commit
@@ -83,7 +91,7 @@ jobs:
       contents: read
       checks: write # why: one check run per chain, best-effort
       actions: read # why: the Linux environment reads how the Windows and macOS jobs ended, and the results they uploaded, before it publishes
-      id-token: write # why: npm provenance for the publishes
+      id-token: write # why: each task is written to the run-state service and each size report uploaded to statistics with a workload token; a publish task alone keeps the token's variables, with which npm signs provenance and authenticates a trusted publish
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.environments) }}
@@ -178,7 +186,8 @@ jobs:
     runs-on: ubuntu-latest
     # why: the job that ends the attempt in the run-state service runs after every other job, so it reads how each ended
     needs: [plan, environment, push-tags, create-github-release, dispatch-native-builds]
-    if: always()
+    # why: a backfill opens no attempt in the run-state service, so it has none to end
+    if: always() && inputs.size-backfill != true
     permissions:
       contents: read
       actions: read # why: the run's jobs are listed to end the attempt, and listed again with the results each leg uploaded as the publish gate reads them
@@ -312,3 +321,24 @@ jobs:
           CREATED_TAGS: ${{ needs.push-tags.outputs.tags }}
         # why: the build attaches the binaries to the tag's release page and publishes them as per-platform npm packages
         run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts dispatch-native --tags "$CREATED_TAGS"
+
+  size-backfill:
+    name: size-backfill
+    runs-on: ubuntu-latest
+    # why: statistics takes a report only with a workload token of this workflow on main, so a dispatch on another branch measures nothing
+    if: inputs.size-backfill == true && github.ref == 'refs/heads/main'
+    # why: one version of every package took about 32 minutes of size tasks on a main run, and a backfill measures up to ten of each, three packages at a time; a job its limit ends is resumed by the next dispatch, which chooses only what statistics still lacks
+    timeout-minutes: 330
+    permissions:
+      contents: read
+      id-token: write # why: each report is uploaded to the statistics service with a workload token, as a main run's size task uploads its own
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Setup
+        uses: ./.github/actions/setup-monorepo
+
+      - name: Size backfill
+        # why: each version is measured by the size task with its version named, under the task's own 30-minute limit, and settled as a main run settles its size tasks
+        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts size-backfill --parallel 3 --summary
