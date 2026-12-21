@@ -6,10 +6,10 @@ import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { createWeakMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/weak-map'
 import { cssRules } from './css-rules'
 
-const stylesheets = createSet<HTMLStyleElement>()
-const labels = createSet<string>()
-const labeledStylesheets = createMap<string, HTMLStyleElement>()
-const stylesheetLabels = createWeakMap<HTMLStyleElement, string>()
+const stylesheets = /*#__PURE__*/ createSet<HTMLStyleElement>()
+const labels = /*#__PURE__*/ createSet<string>()
+const labeledStylesheets = /*#__PURE__*/ createMap<string, HTMLStyleElement>()
+const stylesheetLabels = /*#__PURE__*/ createWeakMap<HTMLStyleElement, string>()
 
 /**
  * Adds a new stylesheet to the document with optional label.
