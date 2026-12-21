@@ -1,6 +1,6 @@
 import type { ExecutorSchema } from './executors'
 import { describe, expect, it } from '@hyperfrontend/testing'
-import { asksForHelp, camelCase, parseOverrides, readFlag, typedOverrides } from './overrides'
+import { asksForHelp, camelCase, parseOverrides, readFlag, typedOverrides, undeclaredOptions, undeclaredReason } from './overrides'
 
 describe('asksForHelp', () => {
   it.each([
@@ -102,5 +102,33 @@ describe('typedOverrides', () => {
 
   it('reads every option as text from a schema without properties', () => {
     expect(typedOverrides({ tag: '2' }, {})).toEqual({ tag: '2' })
+  })
+})
+
+describe('undeclaredOptions', () => {
+  const schema: ExecutorSchema = { properties: { dryRun: { type: 'boolean' }, tag: { type: 'string' } } }
+
+  it('names each option the schema does not declare once, as written, in the order first written', () => {
+    expect(undeclaredOptions(['--fix', '--tag=next', '--Reporter-Name=dot', '--fix=false'], schema)).toEqual(['--fix', '--Reporter-Name'])
+  })
+
+  it('matches a kebab-case option to the camelCase property it names', () => {
+    expect(undeclaredOptions(['--dry-run'], schema)).toEqual([])
+  })
+
+  it('names every option for a schema without properties', () => {
+    expect(undeclaredOptions(['--tag=next'], {})).toEqual(['--tag'])
+  })
+
+  it('takes no name an object inherits for a declared option', () => {
+    expect(undeclaredOptions(['--constructor', '--to-string=x'], schema)).toEqual(['--constructor', '--to-string'])
+  })
+})
+
+describe('undeclaredReason', () => {
+  it('names the task, the options and the executor', () => {
+    expect(undeclaredReason('lib-core:test', '@acme/tools:test', ['--dry-run', '--fix'])).toBe(
+      'lib-core:test takes no --dry-run, --fix: its executor @acme/tools:test declares no such option'
+    )
   })
 })

@@ -18,7 +18,8 @@
 import type { ProjectRecord } from '../graph/model'
 import type { AffectedSet } from '../graph/selection'
 import type { Generator } from '../runner/contract'
-import type { TaskSession } from './tasks'
+import type { PlannedTask } from '../runner/many'
+import type { TaskRun, TaskSession } from './tasks'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -40,6 +41,7 @@ import { GENERATE_USAGE, parseGenerateArgs } from '../runner/generate'
 import { locateGenerator } from '../runner/generators'
 import { AFFECTED_USAGE, MANY_USAGE, parseAffectedArgs, parseManyArgs, planMany, planTasks } from '../runner/many'
 import { asksForHelp } from '../runner/overrides'
+import { handedOnWarning, overridesReach } from '../runner/reach'
 import { refusal } from '../runner/refusal'
 import { SHOW_USAGE, showProjects } from '../runner/show'
 import { GRAPH_USAGE, runGraph, verifiedBase } from './graph'
@@ -63,6 +65,24 @@ interface GeneratorModule {
 export type Command = (argv: readonly string[], session: CommandSession) => Promise<number> | number
 
 /**
+ * Runs planned tasks once the options after the targets are checked against every task asked
+ * for: an option an executor does not declare refuses the run before any task starts, and the
+ * tasks that hand an option to their commands as written are named in a warning.
+ *
+ * @param request - The stages, whether to stream, and the options every requested task receives
+ * @param tasks - The tasks, each after its prerequisites
+ * @param session - The workspace root and where to write
+ * @returns The exit code
+ * @throws {Error} When an executor of a task asked for does not declare an option
+ */
+function runReached(request: Omit<TaskRun, 'tasks'>, tasks: readonly PlannedTask[], session: CommandSession): Promise<number> {
+  const requested = tasks.filter((task) => task.requested).map((task) => task.id)
+  const commands = overridesReach(session.root, requested, request.args)
+  if (commands.length > 0) session.note(handedOnWarning(request.args, commands))
+  return runTasks({ ...request, tasks }, session)
+}
+
+/**
  * Runs `run-many`: plans the tasks on the owned graph, then runs each in a child.
  *
  * @param argv - The arguments after `run-many`
@@ -71,7 +91,7 @@ export type Command = (argv: readonly string[], session: CommandSession) => Prom
  */
 function runMany(argv: readonly string[], session: CommandSession): Promise<number> {
   const request = parseManyArgs(argv)
-  return runTasks({ ...request, tasks: planMany(buildState(session.root).graph, request) }, session)
+  return runReached(request, planMany(buildState(session.root).graph, request), session)
 }
 
 /**
@@ -91,7 +111,7 @@ function affected(argv: readonly string[], session: CommandSession): Promise<num
     (sets.get(target) as AffectedSet).selected.map((decision) => ({ project: decision.task.slice(0, -(target.length + 1)), target }))
   )
   session.note(`hf affected: ${counted(tasks.length, 'task')} selected from ${counted(changes.changes.length, 'changed file')}`)
-  return runTasks({ ...request, tasks: planTasks(graph, tasks) }, session)
+  return runReached(request, planTasks(graph, tasks), session)
 }
 
 /**

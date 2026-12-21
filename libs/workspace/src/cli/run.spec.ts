@@ -307,6 +307,22 @@ describe('runWorkspaceCli run-many', () => {
     expect((mockSpawn.mock.calls[0]?.[1] as string[]).slice(-3)).toEqual(['run', 'lib-alpha:build', '--verbose'])
   })
 
+  it('refuses an option the executor of a requested task does not declare, starting no task', async () => {
+    const { code, stderr } = await hf(['run-many', '-t', 'audit,build', '-p', 'lib-alpha', '--stream', '--dry-run'])
+    expect({ code, stderr, started: mockSpawn.mock.calls.length }).toEqual({
+      code: 1,
+      stderr: `hf run-many: lib-alpha:build takes no --dry-run: its executor @fixture/tooling:build declares no such option; no task was started\n${MANY_USAGE}\n`,
+      started: 0,
+    })
+  })
+
+  it('warns, before the tasks run, that an option goes as written to the commands of the requested tasks that run commands', async () => {
+    const { stderr } = await hf(['run-many', '-t', 'audit', '-p', 'lib-alpha', '--stream', '--audit-level=high'])
+    expect(stderr).toMatch(
+      /^warning: --audit-level is handed as written to the commands of 1 task, which may not take it: lib-alpha:audit\n/
+    )
+  })
+
   it('exits cleanly and prints the summary when every task succeeds', async () => {
     const { code, stderr } = await hf(['run-many', '-t', 'build', '-p', 'lib-alpha', '--stream'])
     expect({ code, stderr }).toEqual({ code: 0, stderr: expect.stringContaining('1 succeeded, 0 failed, 0 skipped\n') })
@@ -357,6 +373,16 @@ describe('runWorkspaceCli affected', () => {
     writeFileSync(join(workspace.path, 'libs/alpha/src/index.ts'), 'export const alpha = 2\n')
     await hf(['affected', '-t', 'build', '--base=HEAD', '--stream', '--verbose'])
     expect(mockSpawn.mock.calls.map(([, args]) => (args as string[]).slice(-3))).toEqual([['run', 'lib-alpha:build', '--verbose']])
+  })
+
+  it('refuses an option the executor of a selected task does not declare, starting no task', async () => {
+    writeFileSync(join(workspace.path, 'libs/alpha/src/index.ts'), 'export const alpha = 2\n')
+    const { code, stderr } = await hf(['affected', '-t', 'build', '--base=HEAD', '--dry-run'])
+    expect({ code, stderr, started: mockSpawn.mock.calls.length }).toEqual({
+      code: 1,
+      stderr: `hf affected: 1 task selected from 1 changed file\nhf affected: lib-alpha:build takes no --dry-run: its executor @fixture/tooling:build declares no such option; no task was started\n${AFFECTED_USAGE}\n`,
+      started: 0,
+    })
   })
 
   it('reports how many tasks the changed files selected', async () => {

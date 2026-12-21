@@ -2,15 +2,17 @@
 /**
  * The options a command line passes after the task: `--name=value` sets an option and a bare
  * `--name` sets it to true. A kebab-case name becomes camelCase, and a value is read as the type
- * the executor's schema declares for the option. The words that ask a command for its usage are
- * read here too, since the dispatch every task starts through reads them.
+ * the executor's schema declares for the option, and an option the schema does not declare is
+ * refused. The words that ask a command for its usage are read here too, since the dispatch every
+ * task starts through reads them.
  *
  * @module runner/overrides
  */
 
 import type { ExecutorSchema } from './executors'
 import { isFinite } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
-import { entries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { entries, hasOwn } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { refusal } from './refusal'
 
 /** One option a command line passes. */
@@ -135,4 +137,30 @@ export function typedOverrides(options: Readonly<Record<string, string | true>>,
   const typed: Record<string, unknown> = {}
   for (const [name, value] of entries(options)) typed[name] = typedValue(name, value, schema.properties?.[name]?.type)
   return typed
+}
+
+/**
+ * The options of a command line an executor's schema does not declare, each named once as written.
+ *
+ * @param args - The arguments after the task, `--name=value` or `--name`
+ * @param schema - The executor's options schema
+ * @returns The undeclared options, `--name`, in the order first written
+ * @throws {Error} When an argument is not written as an option
+ */
+export function undeclaredOptions(args: readonly string[], schema: ExecutorSchema): string[] {
+  const properties = schema.properties ?? {}
+  const names = args.map((arg) => readFlag(arg).name).filter((name) => !hasOwn(properties, camelCase(name)))
+  return [...createSet(names)].map((name) => `--${name}`)
+}
+
+/**
+ * Why a task cannot take the options given to it.
+ *
+ * @param id - The task, `<project>:<target>`
+ * @param executor - The executor the task runs
+ * @param undeclared - The options its schema does not declare, `--name`
+ * @returns One clause naming the task, the options and the executor
+ */
+export function undeclaredReason(id: string, executor: string, undeclared: readonly string[]): string {
+  return `${id} takes no ${undeclared.join(', ')}: its executor ${executor} declares no such option`
 }

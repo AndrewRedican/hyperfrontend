@@ -85,7 +85,7 @@ interface Started {
 const OPTIONS = ['command', 'commands', 'cwd', 'parallel', 'env', 'forwardAllArgs']
 
 /** The options an argument after the task may set; every other argument reaches the commands. */
-const SETTABLE = ['cwd', 'parallel', 'forwardAllArgs']
+export const SETTABLE = ['cwd', 'parallel', 'forwardAllArgs']
 
 /** The types of the options a command line may set, as the run-commands schema declares them. */
 const SETTABLE_SCHEMA: ExecutorSchema = {
@@ -93,7 +93,7 @@ const SETTABLE_SCHEMA: ExecutorSchema = {
 }
 
 /** The options of the run-commands schema an argument after the task may not set. */
-const RESERVED = [
+export const RESERVED = [
   'command',
   'commands',
   'args',

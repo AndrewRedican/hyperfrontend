@@ -1,7 +1,8 @@
 /**
  * Runs one task of the workspace, `run <project>:<target> [--name=value ...]`: finds the project
  * and its target the way discovery finds them, merges the target with its defaults, then runs
- * its commands or imports its executor and calls it in this process. Nothing the task depends on
+ * its commands or imports its executor and calls it in this process. An option the executor's
+ * schema does not declare is refused before the executor is loaded. Nothing the task depends on
  * runs first, and nothing is cached or restored.
  *
  * @module runner/run
@@ -19,7 +20,7 @@ import { discoverProjects, listFiles } from '../graph/workspace'
 import { runCommands } from './commands'
 import { executorContext, projectConfigurations } from './context'
 import { loadExecutor, locateExecutor, settle, withDefaults } from './executors'
-import { parseOverrides, typedOverrides } from './overrides'
+import { parseOverrides, typedOverrides, undeclaredOptions, undeclaredReason } from './overrides'
 import { describeError, refusal } from './refusal'
 import { executorOf, parseTaskId } from './targets'
 
@@ -41,7 +42,7 @@ export interface RunHost extends CommandsHost {
  * @param args - The arguments after the task, `--name=value` or `--name`
  * @param host - Where the task runs and what it runs with
  * @returns True when the task succeeded
- * @throws {Error} When the task cannot run as asked, or its executor throws
+ * @throws {Error} When the task cannot run as asked, an option is one its executor does not declare, or its executor throws
  *
  * @example Running one task in this process
  * ```typescript
@@ -72,6 +73,8 @@ export async function runTask(id: string, args: readonly string[], host: RunHost
   const executor = executorOf(target, id)
   if (executor === RUN_COMMANDS) return runCommands(target.options, overrides.args, host)
   const source = locateExecutor(host.root, projects, executor)
+  const undeclared = undeclaredOptions(overrides.args, source.schema)
+  if (undeclared.length > 0) throw refusal(undeclaredReason(id, executor, undeclared))
   const implementation = await loadExecutor(source, host.importModule, executor)
   const options = withDefaults({ ...target.options, ...typedOverrides(overrides.options, source.schema) }, source.schema)
   const missing = (source.schema.required ?? []).filter((option) => options[option] === undefined)
