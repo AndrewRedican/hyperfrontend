@@ -132,12 +132,12 @@ export function createUint8Array(
 /**
  * (Safe copy) Creates a new Uint8Array from an array-like or iterable object.
  */
-export const uint8ArrayFrom = _Uint8Array.from.bind(_Uint8Array) as typeof Uint8Array.from
+export const uint8ArrayFrom = /*#__PURE__*/ _Uint8Array.from.bind(_Uint8Array) as typeof Uint8Array.from
 
 /**
  * (Safe copy) Creates a new Uint8Array from a variable number of arguments.
  */
-export const uint8ArrayOf = _Uint8Array.of.bind(_Uint8Array) as typeof Uint8Array.of
+export const uint8ArrayOf = /*#__PURE__*/ _Uint8Array.of.bind(_Uint8Array) as typeof Uint8Array.of
 
 /**
  * (Safe copy) Creates a new Uint8ClampedArray using the captured Uint8ClampedArray constructor.
@@ -159,12 +159,12 @@ export const createUint8ClampedArray = (length: number): Uint8ClampedArray<Array
 /**
  * (Safe copy) Creates a new Uint8ClampedArray from an array-like or iterable object.
  */
-export const uint8ClampedArrayFrom = _Uint8ClampedArray.from.bind(_Uint8ClampedArray) as typeof Uint8ClampedArray.from
+export const uint8ClampedArrayFrom = /*#__PURE__*/ _Uint8ClampedArray.from.bind(_Uint8ClampedArray) as typeof Uint8ClampedArray.from
 
 /**
  * (Safe copy) Creates a new Uint8ClampedArray from a variable number of arguments.
  */
-export const uint8ClampedArrayOf = _Uint8ClampedArray.of.bind(_Uint8ClampedArray) as typeof Uint8ClampedArray.of
+export const uint8ClampedArrayOf = /*#__PURE__*/ _Uint8ClampedArray.of.bind(_Uint8ClampedArray) as typeof Uint8ClampedArray.of
 
 /**
  * (Safe copy) Creates a new Uint16Array using the captured Uint16Array constructor.
@@ -185,12 +185,12 @@ export const createUint16Array = (length: number): Uint16Array<ArrayBuffer> =>
 /**
  * (Safe copy) Creates a new Uint16Array from an array-like or iterable object.
  */
-export const uint16ArrayFrom = _Uint16Array.from.bind(_Uint16Array) as typeof Uint16Array.from
+export const uint16ArrayFrom = /*#__PURE__*/ _Uint16Array.from.bind(_Uint16Array) as typeof Uint16Array.from
 
 /**
  * (Safe copy) Creates a new Uint16Array from a variable number of arguments.
  */
-export const uint16ArrayOf = _Uint16Array.of.bind(_Uint16Array) as typeof Uint16Array.of
+export const uint16ArrayOf = /*#__PURE__*/ _Uint16Array.of.bind(_Uint16Array) as typeof Uint16Array.of
 
 /**
  * (Safe copy) Creates a new Uint32Array using the captured Uint32Array constructor.
@@ -211,12 +211,12 @@ export const createUint32Array = (length: number): Uint32Array<ArrayBuffer> =>
 /**
  * (Safe copy) Creates a new Uint32Array from an array-like or iterable object.
  */
-export const uint32ArrayFrom = _Uint32Array.from.bind(_Uint32Array) as typeof Uint32Array.from
+export const uint32ArrayFrom = /*#__PURE__*/ _Uint32Array.from.bind(_Uint32Array) as typeof Uint32Array.from
 
 /**
  * (Safe copy) Creates a new Uint32Array from a variable number of arguments.
  */
-export const uint32ArrayOf = _Uint32Array.of.bind(_Uint32Array) as typeof Uint32Array.of
+export const uint32ArrayOf = /*#__PURE__*/ _Uint32Array.of.bind(_Uint32Array) as typeof Uint32Array.of
 
 /**
  * (Safe copy) Creates a new Int8Array using the captured Int8Array constructor.
@@ -238,12 +238,12 @@ export const createInt8Array = (length: number): Int8Array<ArrayBuffer> =>
 /**
  * (Safe copy) Creates a new Int8Array from an array-like or iterable object.
  */
-export const int8ArrayFrom = _Int8Array.from.bind(_Int8Array) as typeof Int8Array.from
+export const int8ArrayFrom = /*#__PURE__*/ _Int8Array.from.bind(_Int8Array) as typeof Int8Array.from
 
 /**
  * (Safe copy) Creates a new Int8Array from a variable number of arguments.
  */
-export const int8ArrayOf = _Int8Array.of.bind(_Int8Array) as typeof Int8Array.of
+export const int8ArrayOf = /*#__PURE__*/ _Int8Array.of.bind(_Int8Array) as typeof Int8Array.of
 
 /**
  * (Safe copy) Creates a new Int16Array using the captured Int16Array constructor.
@@ -265,12 +265,12 @@ export const createInt16Array = (length: number): Int16Array<ArrayBuffer> =>
 /**
  * (Safe copy) Creates a new Int16Array from an array-like or iterable object.
  */
-export const int16ArrayFrom = _Int16Array.from.bind(_Int16Array) as typeof Int16Array.from
+export const int16ArrayFrom = /*#__PURE__*/ _Int16Array.from.bind(_Int16Array) as typeof Int16Array.from
 
 /**
  * (Safe copy) Creates a new Int16Array from a variable number of arguments.
  */
-export const int16ArrayOf = _Int16Array.of.bind(_Int16Array) as typeof Int16Array.of
+export const int16ArrayOf = /*#__PURE__*/ _Int16Array.of.bind(_Int16Array) as typeof Int16Array.of
 
 /**
  * (Safe copy) Creates a new Int32Array using the captured Int32Array constructor.
@@ -292,12 +292,12 @@ export const createInt32Array = (length: number): Int32Array<ArrayBuffer> =>
 /**
  * (Safe copy) Creates a new Int32Array from an array-like or iterable object.
  */
-export const int32ArrayFrom = _Int32Array.from.bind(_Int32Array) as typeof Int32Array.from
+export const int32ArrayFrom = /*#__PURE__*/ _Int32Array.from.bind(_Int32Array) as typeof Int32Array.from
 
 /**
  * (Safe copy) Creates a new Int32Array from a variable number of arguments.
  */
-export const int32ArrayOf = _Int32Array.of.bind(_Int32Array) as typeof Int32Array.of
+export const int32ArrayOf = /*#__PURE__*/ _Int32Array.of.bind(_Int32Array) as typeof Int32Array.of
 
 /**
  * (Safe copy) Creates a new Float32Array using the captured Float32Array constructor.
@@ -319,12 +319,12 @@ export const createFloat32Array = (length: number): Float32Array<ArrayBuffer> =>
 /**
  * (Safe copy) Creates a new Float32Array from an array-like or iterable object.
  */
-export const float32ArrayFrom = _Float32Array.from.bind(_Float32Array) as typeof Float32Array.from
+export const float32ArrayFrom = /*#__PURE__*/ _Float32Array.from.bind(_Float32Array) as typeof Float32Array.from
 
 /**
  * (Safe copy) Creates a new Float32Array from a variable number of arguments.
  */
-export const float32ArrayOf = _Float32Array.of.bind(_Float32Array) as typeof Float32Array.of
+export const float32ArrayOf = /*#__PURE__*/ _Float32Array.of.bind(_Float32Array) as typeof Float32Array.of
 
 /**
  * (Safe copy) Creates a new Float64Array using the captured Float64Array constructor.
@@ -346,12 +346,12 @@ export const createFloat64Array = (length: number): Float64Array<ArrayBuffer> =>
 /**
  * (Safe copy) Creates a new Float64Array from an array-like or iterable object.
  */
-export const float64ArrayFrom = _Float64Array.from.bind(_Float64Array) as typeof Float64Array.from
+export const float64ArrayFrom = /*#__PURE__*/ _Float64Array.from.bind(_Float64Array) as typeof Float64Array.from
 
 /**
  * (Safe copy) Creates a new Float64Array from a variable number of arguments.
  */
-export const float64ArrayOf = _Float64Array.of.bind(_Float64Array) as typeof Float64Array.of
+export const float64ArrayOf = /*#__PURE__*/ _Float64Array.of.bind(_Float64Array) as typeof Float64Array.of
 
 /**
  * (Safe copy) Creates a new BigInt64Array using the captured BigInt64Array constructor.
@@ -373,12 +373,12 @@ export const createBigInt64Array = (length: number): BigInt64Array<ArrayBuffer> 
 /**
  * (Safe copy) Creates a new BigInt64Array from an array-like or iterable object.
  */
-export const bigInt64ArrayFrom = _BigInt64Array.from.bind(_BigInt64Array) as typeof BigInt64Array.from
+export const bigInt64ArrayFrom = /*#__PURE__*/ _BigInt64Array.from.bind(_BigInt64Array) as typeof BigInt64Array.from
 
 /**
  * (Safe copy) Creates a new BigInt64Array from a variable number of arguments.
  */
-export const bigInt64ArrayOf = _BigInt64Array.of.bind(_BigInt64Array) as typeof BigInt64Array.of
+export const bigInt64ArrayOf = /*#__PURE__*/ _BigInt64Array.of.bind(_BigInt64Array) as typeof BigInt64Array.of
 
 /**
  * (Safe copy) Creates a new BigUint64Array using the captured BigUint64Array constructor.
@@ -400,12 +400,12 @@ export const createBigUint64Array = (length: number): BigUint64Array<ArrayBuffer
 /**
  * (Safe copy) Creates a new BigUint64Array from an array-like or iterable object.
  */
-export const bigUint64ArrayFrom = _BigUint64Array.from.bind(_BigUint64Array) as typeof BigUint64Array.from
+export const bigUint64ArrayFrom = /*#__PURE__*/ _BigUint64Array.from.bind(_BigUint64Array) as typeof BigUint64Array.from
 
 /**
  * (Safe copy) Creates a new BigUint64Array from a variable number of arguments.
  */
-export const bigUint64ArrayOf = _BigUint64Array.of.bind(_BigUint64Array) as typeof BigUint64Array.of
+export const bigUint64ArrayOf = /*#__PURE__*/ _BigUint64Array.of.bind(_BigUint64Array) as typeof BigUint64Array.of
 
 /**
  * (Safe copy) Namespace object containing all TypedArray utilities.
