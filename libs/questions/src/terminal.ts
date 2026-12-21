@@ -13,7 +13,7 @@ import { createTokenParser, TokenType } from './token-parser'
 /**
  * Key codes for terminal navigation.
  */
-export const Key = freeze({
+export const Key = /*#__PURE__*/ freeze({
   Up: '\x1B[A',
   Down: '\x1B[B',
   Left: '\x1B[D',
@@ -33,7 +33,7 @@ export type Key = (typeof Key)[keyof typeof Key]
 /**
  * ANSI escape codes for terminal styling.
  */
-export const Ansi = freeze({
+export const Ansi = /*#__PURE__*/ freeze({
   /** Clear entire line */
   ClearLine: '\x1B[2K',
   /** Move cursor to start of line */

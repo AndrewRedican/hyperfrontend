@@ -9,7 +9,7 @@ import { Ansi } from './terminal'
 /**
  * Unicode symbols for prompt rendering.
  */
-export const Symbol = freeze({
+export const Symbol = /*#__PURE__*/ freeze({
   Pointer: '❯',
   Radio: '◯',
   RadioSelected: '◉',
@@ -24,7 +24,7 @@ export const Symbol = freeze({
 /**
  * Style functions for ANSI text formatting.
  */
-export const style = freeze({
+export const style = /*#__PURE__*/ freeze({
   /**
    * Applies bold styling to text.
    *
