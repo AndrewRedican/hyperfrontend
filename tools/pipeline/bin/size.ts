@@ -1,9 +1,10 @@
 /**
  * The `size` task: on a main run it measures the published tarball of the version a library's
- * manifest holds, and with `--local` on a pull request the library's build packed as `npm pack`
- * packs it; either way it answers the pipeline with one last line. Usage, from the workspace root:
+ * manifest holds, or of the version `--version` names, and with `--local` on a pull request the
+ * library's build packed as `npm pack` packs it; either way it answers the pipeline with one last
+ * line. Usage, from the workspace root:
  * `node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/size.ts <project> [--after-publish | --local]
- * [--statistics=<origin>] [--registry=<origin>]`.
+ * [--version=<version>] [--statistics=<origin>] [--registry=<origin>]`.
  *
  * @module bin/size
  */
@@ -12,7 +13,6 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { parseArgs } from 'node:util'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
@@ -20,6 +20,7 @@ import { setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/tim
 import { findUpwardWhere } from '@hyperfrontend/project-scope/core'
 import { shimCommand } from '@hyperfrontend/project-scope/core/process'
 import { HOST_LAYOUT } from '../src/host/layout'
+import { NPM_REGISTRY, sizeArguments } from '../src/size/arguments'
 import { failureLine, measureTarball, runSizeTask } from '../src/size/task'
 
 /** The members of a project's files the task reads. */
@@ -39,19 +40,10 @@ interface PackedFile {
 // note: the directories a publishable library lives under
 const LIBRARY_DIRECTORIES = ['libs', 'plugins', 'tools']
 
-const { values, positionals } = parseArgs({
-  allowPositionals: true,
-  options: {
-    'after-publish': { type: 'boolean', default: false },
-    local: { type: 'boolean', default: false },
-    statistics: { type: 'string', default: HOST_LAYOUT.statistics.service },
-    registry: { type: 'string', default: 'https://registry.npmjs.org' },
-  },
-})
+const options = sizeArguments(process.argv.slice(2), { statistics: HOST_LAYOUT.statistics.service, registry: NPM_REGISTRY })
+const { project } = options
 const root = findUpwardWhere(process.cwd(), (directory) => existsSync(join(directory, 'hf.json')))
 if (root === null) throw createError('run from inside the workspace: no hf.json above the working directory')
-const project = positionals[0]
-if (project === undefined) throw createError('name the project to measure')
 
 /**
  * Finds the root of a project by its name, under the directories libraries live in.
@@ -116,16 +108,16 @@ async function measureBuild(projectRoot: string): Promise<string> {
 
 // why: tools/pipeline compiles as CommonJS, which rules out a top-level await; the promise prints the last line when it settles.
 void (
-  values.local
+  options.local
     ? measureBuild(found)
     : runSizeTask(
         {
           name: String(manifest.name),
-          version: String(manifest.version),
+          version: options.version ?? String(manifest.version),
           projectRoot: found,
-          statistics: values.statistics as string,
-          registry: values.registry as string,
-          afterPublish: values['after-publish'] === true,
+          statistics: options.statistics,
+          registry: options.registry,
+          afterPublish: options.afterPublish,
         },
         {
           fetch: async (address) => {

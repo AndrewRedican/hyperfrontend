@@ -10,7 +10,7 @@
  * `affected --target <target> [--base <ref>] [--head <ref>] [--json|--explain|--projects]`,
  * `summary --results <file> [--plan <file>] [--summary]`,
  * `rehearse [--plan <file> | --from <dir> | --main --all] [--fail <leg>:<task>]... [--stop <leg>:<task>]... [--lose <leg>]...`,
- * `compare --left <dir> --right <dir>` or `gate [--plan <file>] [--summary]`.
+ * `compare --left <dir> --right <dir>`, `gate [--plan <file>] [--summary]` or `size-backfill [--parallel <n>] [--dry-run] [--summary]`.
  *
  * @module bin/pipeline
  */
@@ -28,6 +28,7 @@ import { parseArgs } from 'node:util'
 import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
+import { isInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { findUpwardWhere } from '@hyperfrontend/project-scope/core'
 import { baseRecords, buildState, changeSet, formatAffected } from '@hyperfrontend/workspace/graph'
@@ -67,7 +68,7 @@ import {
 } from './pipeline-options'
 import { hostLegResults, replayCommands } from './replay'
 import { runStateCommands } from './run-state'
-import { measuredOf, sizeTasks } from './size-tasks'
+import { BACKFILL_PARALLEL, backfillSizes, measuredOf, sizeTasks } from './size-tasks'
 import { workspaceFiles } from './workspace-files'
 
 /** Where the pipeline keeps its files, workspace-relative. */
@@ -554,6 +555,10 @@ if (command === 'plan') {
   replay.compare(values.left, values.right)
 } else if (command === 'gate') {
   exitWith(replay.gate(values.plan ?? `${PIPELINE_DIRECTORY}/plan.json`))
+} else if (command === 'size-backfill') {
+  const parallel = Number(values.parallel ?? BACKFILL_PARALLEL)
+  if (!isInteger(parallel) || parallel < 1) throw createError('size-backfill needs --parallel <n> of one or more')
+  exitWith(backfillSizes(graphOf(), root, { host, say, readText, summarise }, { dryRun: values['dry-run'], parallel }))
 } else {
   throw createError(`unknown command ${command ?? ''}: ${USAGE}`)
 }
