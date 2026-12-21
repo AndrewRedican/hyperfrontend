@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.10.0](https://github.com/AndrewRedican/hyperfrontend/compare/718263b7ff587a4b250b641884a379de0893874f...d9e78e1a1eba06d0ff0811899b80aa56970e6c16) - 2026-12-21
+
+### Breaking Changes
+
+- **BREAKING** rebuild the pages on stances, a theme and bounds
+
+### Features
+
+- **BREAKING** rebuild the pages on stances, a theme and bounds
+- work out where a repository comes from
+- class commits and order versions by conventions
+- colour code, json, yaml, toml and markdown source
+- tell a file's role from its path
+- add the one script the pages serve
+- keep a reader's appearance and stance in cookies
+- write the pages' stylesheet from a theme of tokens
+- draw icons and touchmarks as inline svg
+
 ## [0.9.0](https://github.com/AndrewRedican/hyperfrontend/compare/6003003bbc8425811991704c894d3c2e60f6579e...44925b1890bee8315888290454e5875fa4ce98e3) - 2026-12-21
 
 ### Features
