@@ -5,6 +5,7 @@ import type { Execution, ExecutionChain, ExecutionTask } from '@/lib/ci/executio
 import { formatClock, formatDuration } from '@/lib/ci/pipeline-view'
 import { CATEGORY_LABEL, ENVIRONMENT_LABEL, categoryOf, taskLabel } from '@/lib/ci/vocabulary'
 import { ExternalLink, OsIcon, StateMark, TargetIcon } from './marks'
+import { nearLimitLine } from './near-limit'
 import { TaskEstimateRows } from './task-estimate'
 
 /** A task named by its id and environment, which together are unique in a run. */
@@ -70,7 +71,8 @@ export interface TaskDetailProps {
 /**
  * Everything known about the selected task: what it is, where it stands, when it ran, how long
  * it usually takes and, while it has not ended, when it is expected to, what it needed first,
- * why it was in the plan, and its chain's own page where one is known.
+ * why it was in the plan, the tests of a test task that passed close to their time limit, and its
+ * chain's own page where one is known.
  * @param props - See {@link TaskDetailProps}.
  * @param props.execution
  * @param props.selected
@@ -183,6 +185,20 @@ export function TaskDetail({ execution, selected, onSelect, estimate, history, n
             </dd>
           </>
         ) : null}
+        {task.nearLimit === undefined || task.nearLimit.length === 0 ? null : (
+          <>
+            <dt className="text-slate-500 dark:text-slate-400">Near limit</dt>
+            <dd>
+              <ul className="space-y-0.5" aria-label="Tests that passed close to their time limit">
+                {task.nearLimit.map((entry, index) => (
+                  <li key={index} className="font-mono break-all">
+                    {nearLimitLine(entry)}
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </>
+        )}
         {chain.url === null ? null : (
           <>
             <dt className="text-slate-500 dark:text-slate-400">Check run</dt>

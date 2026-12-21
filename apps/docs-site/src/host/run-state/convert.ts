@@ -6,6 +6,7 @@ import type {
   ExecutionStage,
   ExecutionStatus,
   ExecutionTask,
+  NearLimit,
   TaskState,
 } from '@/lib/ci/execution'
 import type { Environment, PlanReason, RunRecord, RunResults, TaskResult } from '@/lib/ci/model'
@@ -15,7 +16,9 @@ import type {
   AttemptSummary as StateAttempt,
   EndedTaskState,
   LegState,
+  NearLimitEntry,
   PlanReason as StateReason,
+  QueuedRun,
   RunHeader,
   RunPlan,
   RunSummary as StateRun,
@@ -50,6 +53,17 @@ const SQUASH_TITLE = /\(#(\d+)\)$/
  */
 function isEnvironment(leg: string): leg is Environment {
   return (ENVIRONMENTS as readonly string[]).includes(leg)
+}
+
+/**
+ * The branch a run is of: the one its ref names, else, for a pull request's run whose ref is its merge, the branch the change request
+ * holds. A run written before the change request named its branch has none.
+ *
+ * @param header - What the run is
+ * @returns The branch's short name, or null
+ */
+function branchOfHeader(header: RunHeader): string | null {
+  return (header.ref === null ? null : branchOf(header.ref)) ?? header.change?.branch ?? null
 }
 
 /**
@@ -145,7 +159,7 @@ export function summaryOfState(run: StateRun): RunSummary {
     actor: header.actor,
     scheduled: header.trigger === 'schedule',
     sha: header.commit,
-    branch: header.ref === null ? null : branchOf(header.ref),
+    branch: branchOfHeader(header),
     title: header.change?.title ?? header.title,
     url: header.url ?? '',
     attempt: run.ref.attempt,
@@ -194,6 +208,66 @@ export function summaryOfAttempt(state: AttemptState): RunSummary {
 }
 
 /**
+ * A run the host has queued and that has opened no attempt, as the browser lists one: queued, with nothing planned, started or
+ * numbered yet, and ordered by when the host queued it.
+ *
+ * @param run - The run as the service lists the queued ones
+ * @returns The run, its one attempt the one it will open
+ */
+export function summaryOfQueued(run: QueuedRun): RunSummary {
+  const { ref, change, trigger, actor } = run
+  return {
+    id: Number(ref.run),
+    // why: the host numbers a run in its workflow once it starts, and the queued list does not carry it
+    number: 0,
+    workflow: trigger === 'change' ? 'pr' : 'ci',
+    kind: trigger === 'change' ? 'pull-request' : trigger === 'schedule' ? 'full' : trigger === 'manual' ? 'dispatch' : 'push',
+    pr: change === null ? null : Number(change.id),
+    event: EVENTS[trigger],
+    actor,
+    scheduled: trigger === 'schedule',
+    sha: run.commit,
+    branch: run.branch ?? change?.branch ?? null,
+    title: change?.title ?? null,
+    url: run.url ?? '',
+    attempt: ref.attempt,
+    attempts: [
+      {
+        attempt: ref.attempt,
+        status: 'queued',
+        outcome: null,
+        conclusion: null,
+        startedAt: null,
+        endedAt: null,
+        executed: null,
+        actor,
+        progress: null,
+      },
+    ],
+    status: 'queued',
+    outcome: null,
+    conclusion: null,
+    plan: null,
+    startedAt: null,
+    endedAt: null,
+    at: run.queuedAt,
+  }
+}
+
+/**
+ * The queued runs the page shows beside the list: each one of a run the list does not hold, since a run the list holds is shown by
+ * its own row, and the service may list a run's first write before the queued list forgets it.
+ *
+ * @param queued - The runs the host has queued, newest first
+ * @param listed - The runs the list holds
+ * @returns The queued runs of runs the list lacks, newest first
+ */
+export function queuedBeside(queued: readonly QueuedRun[], listed: readonly RunSummary[]): RunSummary[] {
+  const ids = listed.map((run) => run.id)
+  return queued.map(summaryOfQueued).filter((run) => !ids.includes(run.id))
+}
+
+/**
  * The reasons of a task, in the page's own shape.
  *
  * @param reasons - The reasons as the plan carries them
@@ -211,6 +285,16 @@ function reasonsOf(reasons: readonly StateReason[]): PlanReason[] {
  */
 function endedOutcome(task: EndedTaskState): TaskState {
   return task.conflict ? 'failure' : task.outcome
+}
+
+/**
+ * The tests of an ended task that passed close to their time limit, in the page's own shape.
+ *
+ * @param entries - What the report holds: absent in a report written before it could say, null where none passed close
+ * @returns The entries, copied, or none
+ */
+function nearLimitOf(entries: readonly NearLimitEntry[] | null | undefined): NearLimit[] {
+  return (entries ?? []).map((entry) => ({ file: entry.file, test: entry.test, durationMs: entry.durationMs, limitMs: entry.limitMs }))
 }
 
 /**
@@ -253,7 +337,7 @@ function laneOf(environment: Environment, leg: LegState | undefined, settled: bo
     conclusion: leg?.outcome ?? null,
     startedAt: leg?.startedAt ?? null,
     endedAt: leg?.state === 'ended' ? leg.endedAt : null,
-    url: null,
+    url: leg?.url ?? null,
     complete: leg?.state === 'ended' && leg.complete,
     carried,
     ranIn: carried ? leg.carriedFrom : null,
@@ -305,6 +389,7 @@ export function fromState(state: AttemptState, plan: RunPlan | null, readAt: num
           durationMs: startedAt === null || endedAt === null ? null : endedAt - startedAt,
           reasons: reasonsOf(task.reasons),
           reasonsOmitted: task.reasonsOmitted,
+          nearLimit: report?.state === 'ended' ? nearLimitOf(report.nearLimit) : [],
         }
       })
       const span = spanOf(
@@ -328,7 +413,7 @@ export function fromState(state: AttemptState, plan: RunPlan | null, readAt: num
     conclusion: phase.state === 'ended' ? phase.outcome : null,
     startedAt: phase.startedAt,
     endedAt: phase.state === 'ended' ? phase.endedAt : null,
-    url: null,
+    url: phase.url ?? null,
     carried: false,
   }))
   const own = lanes.filter((lane) => !lane.carried)
@@ -340,7 +425,7 @@ export function fromState(state: AttemptState, plan: RunPlan | null, readAt: num
       number: state.header.sequence ?? 0,
       attempt: state.ref.attempt,
       sha: state.header.commit,
-      branch: state.header.ref === null ? null : branchOf(state.header.ref),
+      branch: branchOfHeader(state.header),
       event: EVENTS[state.header.trigger],
       url: state.header.url ?? '',
       workflow: state.kind === 'main' ? 'ci' : 'pr',

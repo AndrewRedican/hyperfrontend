@@ -42,6 +42,20 @@ export interface ExecutionTask {
   reasons: readonly PlanReason[]
   /** How many more reasons the plan gave than are kept */
   reasonsOmitted: number
+  /** The tests that passed close to their time limit, the highest share first; absent where the run wrote none */
+  nearLimit?: readonly NearLimit[]
+}
+
+/** A test that passed close to its time limit. */
+export interface NearLimit {
+  /** The spec file, or null where the runner named none */
+  file: string | null
+  /** The test's name, or null for the file as a whole */
+  test: string | null
+  /** How long it took, in milliseconds */
+  durationMs: number
+  /** The limit it ran under, in milliseconds */
+  limitMs: number
 }
 
 /** Where a chain stands: `queued` before its first task starts, `running` until every task ended, then its conclusion; `incomplete` when its runner was over before every task ended. */

@@ -133,9 +133,13 @@ export function PipelineExplorer() {
   const execution = followed.execution
   const running = execution !== null && execution.status !== 'completed'
   const { runs } = list
-  // why: the clock is read each second only while something on the page counts seconds: a run under way, or a read not yet answered
+  // why: the clock is read each second only while something on the page counts seconds: a run under way or queued, or a read not yet answered
   const lively =
-    running || list.readAt === null || (summary !== null && execution === null) || runs.some((run) => run.status !== 'completed')
+    running ||
+    list.readAt === null ||
+    (summary !== null && execution === null) ||
+    list.queued.length > 0 ||
+    runs.some((run) => run.status !== 'completed')
   useEffect(() => {
     if (!visible) return
     setNow(dateNow())
@@ -167,6 +171,7 @@ export function PipelineExplorer() {
     <div className="ci-explorer">
       <RunBrowser
         runs={list.runs}
+        queued={list.queued}
         selected={summary === null || attempt === null ? null : { id: summary.id, attempt: attempt.attempt }}
         onSelect={select}
         query={query}
@@ -195,6 +200,11 @@ export function PipelineExplorer() {
             onAttempt={(next) => select(summary.id, next)}
             successor={successor}
             onRun={(id) => select(id, null)}
+            onTask={(task) => {
+              setSelectedTask(task)
+              // why: the matrix draws no task panel, so a task opened from the header is read beside its project instead
+              if (view === 'matrix') setView('projects')
+            }}
           />
           {execution === null || estimate === null ? (
             <AttemptPending summary={summary} attempt={attempt} followed={followed} now={now} />
