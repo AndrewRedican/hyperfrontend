@@ -133,7 +133,7 @@ The runtime table is wrapped in an `hf:media` region and generated from `metadat
 | An export                              | `#api-<Symbol>` on the deepest entry that exports it |
 | An export with browser and node twins  | `#api-<Symbol>` on the landing page                  |
 | An interface or class property         | `#api-<Type>-prop-<member>`                          |
-| A class method                         | `#api-<Type>-method-<member>`                        |
+| An interface or class method           | `#api-<Type>-method-<member>`                        |
 | Any other member                       | `#api-<Type>`                                        |
 | A bundle global                        | The page of the entry the bundle exposes             |
 | A declaration the package keeps inside | The declaring source file on GitHub                  |
