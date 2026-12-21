@@ -407,10 +407,10 @@ Commit it and push:
 ```bash
 git add .github
 git commit -m "ci: check what a pull request affects"
-git push
+npx hf push
 ```
 
-The branch already carries its release commit and its pull request, so a plain `git push` is enough here, and the pre-push hook still checks it. The pull request's page shows the run; its log ends:
+Push with `hf push` every time, so a commit that releases something is versioned before it leaves. This one releases nothing: the push step finds `bytes` already at `0.1.0` with its changelog entry in place, says `No version bumps needed` and commits nothing. The pre-push hook checks the push as before. The pull request's page shows the run; its log ends:
 
 ```text
 hf affected: 5 tasks selected from 16 changed files
