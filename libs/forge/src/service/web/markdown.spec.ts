@@ -1,6 +1,10 @@
 import type { ReadmeNode } from './markdown'
+import { from } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { README_MOST_BYTES, README_MOST_DEPTH, README_MOST_NODES, renderReadme } from './markdown'
+
+// note: Markup that would run a script if a page ever wrote it as markup.
+const HOSTILE = '<img src=x onerror=alert(1)>'
 
 /**
  * Builds a leaf that holds text.
@@ -67,8 +71,22 @@ describe('renderReadme', () => {
     ['a numbered list without a start', { kind: 'list', ordered: true, children: [] }, '<ol></ol>'],
     ['a bulleted list whose start is ignored', { kind: 'list', start: 4, children: [] }, '<ul></ul>'],
     ['a numbered list whose start is no integer', { kind: 'list', ordered: true, start: '4"', children: [] }, '<ol></ol>'],
-    ['a done task', { kind: 'listItem', checked: true, children: [text('a')] }, '<li>[x] a</li>'],
-    ['an open task', { kind: 'listItem', checked: false, children: [text('a')] }, '<li>[ ] a</li>'],
+    [
+      'a done task with a box that says so',
+      { kind: 'listItem', checked: true, children: [text('a')] },
+      '<li class="task"><span class="box done" role="img" aria-label="Done"></span>a</li>',
+    ],
+    [
+      'an open task with a box that says so',
+      { kind: 'listItem', checked: false, children: [text('a')] },
+      '<li class="task"><span class="box" role="img" aria-label="Not done"></span>a</li>',
+    ],
+    [
+      'an item that is no task, as a parser marks it, as an ordinary item',
+      { kind: 'listItem', checked: null, children: [text('a')] },
+      '<li>a</li>',
+    ],
+    ['an item whose state is no boolean as an ordinary item', { kind: 'listItem', checked: 'x', children: [text('a')] }, '<li>a</li>'],
     ['a footnote reference as text', { kind: 'footnoteReference', identifier: '1<' }, '[^1&lt;]'],
     ['a definition as nothing', { kind: 'definition', identifier: 'a', url: 'https://example.com' }, ''],
     ['an unknown kind with children as its children', { kind: 'directive', children: [text('a')] }, 'a'],
@@ -81,6 +99,46 @@ describe('renderReadme', () => {
 
   it('escapes every text', () => {
     expect(parts(text(`<script>&"'`))).toEqual(['&lt;script&gt;&amp;&quot;&#39;'])
+  })
+
+  it('writes a task list as a list whose items each start with their box', () => {
+    expect(
+      parts({
+        kind: 'list',
+        children: [
+          { kind: 'listItem', checked: true, children: [{ kind: 'paragraph', children: [text('ship')] }] },
+          { kind: 'listItem', checked: false, children: [{ kind: 'paragraph', children: [text('rest')] }] },
+          { kind: 'listItem', children: [{ kind: 'paragraph', children: [text('note')] }] },
+        ],
+      })
+    ).toEqual([
+      '<ul><li class="task"><span class="box done" role="img" aria-label="Done"></span><p>ship</p></li>' +
+        '<li class="task"><span class="box" role="img" aria-label="Not done"></span><p>rest</p></li>' +
+        '<li><p>note</p></li></ul>',
+    ])
+  })
+
+  it('writes markup as text wherever a README holds it as text', () => {
+    // note: A node as a parser answers one, with a member the renderer never reads.
+    const fenced = { kind: 'code', value: HOSTILE, lang: HOSTILE }
+    const rendered = renderReadme(
+      root(
+        text(HOSTILE),
+        { kind: 'inlineCode', value: HOSTILE },
+        fenced,
+        { kind: 'footnoteReference', identifier: HOSTILE },
+        { kind: 'footnoteDefinition', identifier: HOSTILE, children: [] },
+        { kind: 'yaml', value: HOSTILE },
+        { kind: 'image', url: 'https://example.com/a.png', alt: HOSTILE },
+        { kind: 'image', url: 'logo.png', alt: HOSTILE },
+        { kind: 'link', url: 'docs/guide.md', children: [text(HOSTILE)] }
+      )
+    )
+    const written = rendered.parts.map((part) => (typeof part === 'string' ? part : part.inner)).join('')
+    expect({ raw: written.includes('<img'), escaped: written.split('&lt;img src=x onerror=alert(1)&gt;').length - 1 }).toEqual({
+      raw: false,
+      escaped: 9,
+    })
   })
 
   it('writes a footnote definition as one paragraph that starts with its label', () => {
@@ -120,17 +178,49 @@ describe('renderReadme', () => {
     ['http in any case', 'HTTP://example.com', '<a href="HTTP://example.com" rel="nofollow noopener noreferrer">t</a>'],
     ['mailto', 'mailto:a@example.com', '<a href="mailto:a@example.com" rel="nofollow noopener noreferrer">t</a>'],
     ['a fragment', '#usage', '<a href="#usage">t</a>'],
+    [
+      'an address with a quote, which stays inside its attribute',
+      'https://example.com/"onmouseover="alert(1)',
+      '<a href="https://example.com/&quot;onmouseover=&quot;alert(1)" rel="nofollow noopener noreferrer">t</a>',
+    ],
+    ['a fragment with markup, which stays inside its attribute', '#"><script>', '<a href="#&quot;&gt;&lt;script&gt;">t</a>'],
   ])('writes a link to %s as a link', (_name, url, html) => {
     expect(parts({ kind: 'link', url, children: [text('t')] })).toEqual([html])
   })
 
   it.each([
     ['a script scheme', 'javascript:alert(1)'],
+    ['a script scheme in capitals', 'JAVASCRIPT:alert(1)'],
+    ['a script scheme in mixed case', 'JaVaScRiPt:alert(1)'],
+    ['a script scheme with no script after it', 'javascript:'],
+    ['another script scheme', 'vbscript:msgbox(1)'],
     ['a data scheme', 'data:text/html,x'],
+    ['a file scheme', 'file:///etc/passwd'],
     ['no target', ''],
     ['a target that is no string', 7],
   ])('writes a link to %s as its text alone', (_name, url) => {
     expect(parts({ kind: 'link', url, children: [text('t')] } as unknown as ReadmeNode)).toEqual(['t'])
+  })
+
+  it.each([
+    ['a reference whose definition is a script', { kind: 'linkReference', identifier: 'run', children: [text('t')] }, ['t']],
+    ['a picture whose target is a script', { kind: 'image', url: 'javascript:alert(1)', alt: 'alt' }, ['alt']],
+    ['a picture reference whose definition is a script', { kind: 'imageReference', identifier: 'run', alt: 'alt' }, ['alt']],
+    [
+      'a link to a script around a picture',
+      { kind: 'link', url: 'javascript:alert(1)', children: [{ kind: 'image', url: 'logo.png', alt: 'alt' }] },
+      [{ target: 'logo.png', as: 'img', inner: 'alt' }],
+    ],
+  ])('writes %s without an address', (_name, node, expected) => {
+    expect(parts({ kind: 'definition', identifier: 'run', url: 'javascript:alert(1)' }, node)).toEqual(expected)
+  })
+
+  it.each([
+    ['behind a space', ' javascript:alert(1)'],
+    ['broken by a tab', 'java\tscript:alert(1)'],
+    ['broken by a line end', 'java\nscript:alert(1)'],
+  ])('leaves a script scheme %s to the page as a path in the repository, never as an address', (_name, url) => {
+    expect(parts({ kind: 'link', url, children: [text('t')] })).toEqual([{ target: url, as: 'a', inner: 't' }])
   })
 
   it('leaves a relative link for the page to resolve, its content escaped', () => {
@@ -221,6 +311,57 @@ describe('renderReadme', () => {
     expect(renderReadme(root(text('a'))).html).toBe(false)
   })
 
+  it.each([
+    [
+      'around the words of a paragraph',
+      { kind: 'paragraph', children: [{ kind: 'html', value: '<b onclick="alert(1)">' }, text('a'), { kind: 'html', value: '</b>' }] },
+      '<p>a</p>',
+    ],
+    ['in a list item', { kind: 'listItem', children: [{ kind: 'html', value: HOSTILE }, text('a')] }, '<li>a</li>'],
+    [
+      'in a cell of a table',
+      {
+        kind: 'table',
+        children: [
+          {
+            kind: 'tableRow',
+            children: [{ kind: 'tableCell', children: [{ kind: 'html', value: '<iframe src="https://example.com">' }] }],
+          },
+        ],
+      },
+      '<table><tr><th></th></tr></table>',
+    ],
+    [
+      'in the text of a link',
+      { kind: 'link', url: '#usage', children: [{ kind: 'html', value: '<svg onload="alert(1)">' }, text('t')] },
+      '<a href="#usage">t</a>',
+    ],
+    [
+      'in a quotation',
+      { kind: 'blockquote', children: [{ kind: 'html', value: '<style>*{display:none}</style>' }] },
+      '<blockquote></blockquote>',
+    ],
+    [
+      'in a footnote',
+      { kind: 'footnoteDefinition', identifier: 'n', children: [{ kind: 'html', value: '<script src="//example.com/x.js"></script>' }] },
+      '<p>[^n] </p>',
+    ],
+    ['that is a comment', { kind: 'html', value: '<!-- a note -->' }, ''],
+  ])('writes nothing of HTML %s', (_name, node, html) => {
+    expect(parts(node as unknown as ReadmeNode).join('')).toBe(html)
+  })
+
+  it('says a README holds HTML however deep the HTML sits', () => {
+    expect(
+      renderReadme(
+        root({
+          kind: 'list',
+          children: [{ kind: 'listItem', children: [{ kind: 'paragraph', children: [{ kind: 'html', value: '<b>' }] }] }],
+        })
+      ).html
+    ).toBe(true)
+  })
+
   it('joins adjoining HTML into one part', () => {
     expect(parts(text('a'), { kind: 'break' }, text('b'))).toEqual(['a<br>b'])
   })
@@ -234,13 +375,13 @@ describe('renderReadme', () => {
   })
 
   it('renders a tree of as many nodes as the bound', () => {
-    expect(
-      renderReadme({ kind: 'root', children: Array.from({ length: README_MOST_NODES - 1 }, () => ({ kind: 'break' })) }).parts
-    ).toHaveLength(1)
+    expect(renderReadme({ kind: 'root', children: from({ length: README_MOST_NODES - 1 }, () => ({ kind: 'break' })) }).parts).toHaveLength(
+      1
+    )
   })
 
   it('gives up on a tree of more nodes than the bound', () => {
-    expect(() => renderReadme({ kind: 'root', children: Array.from({ length: README_MOST_NODES }, () => ({ kind: 'break' })) })).toThrow(
+    expect(() => renderReadme({ kind: 'root', children: from({ length: README_MOST_NODES }, () => ({ kind: 'break' })) })).toThrow(
       'readme-past-its-bounds'
     )
   })

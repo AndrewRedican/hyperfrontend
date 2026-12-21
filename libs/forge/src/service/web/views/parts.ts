@@ -1,5 +1,8 @@
+import type { Heat } from '../changes'
 import { createDate } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
+import { floor } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { escapeHtml } from '../html'
+import { nameMark } from '../touchmark'
 
 /** A repository as every page about it names it. */
 export interface RepositoryNames {
@@ -28,7 +31,25 @@ export interface RepositoryNames {
  * ```
  */
 export function addressOf(base: string, word: string, revision: string, path: readonly string[]): string {
-  return escapeHtml([base, word, ...[...revision.split('/'), ...path].map((segment) => encodeURIComponent(segment))].join('/'))
+  return escapeHtml(plainAddress(base, word, revision, path))
+}
+
+/**
+ * Writes the address of a page about a revision as a header or a canonical link holds it: every segment encoded, nothing escaped.
+ *
+ * @param base - The repository's path below the origin.
+ * @param word - The route's word.
+ * @param revision - A commit id or a branch's or tag's name, whose slashes stay slashes.
+ * @param path - The path's segments, none for the root.
+ * @returns What follows the origin, starting with a slash.
+ *
+ * @example A directory on a branch
+ * ```typescript
+ * plainAddress('/acme/widgets', 'tree', 'main', ['docs']) // => '/acme/widgets/tree/main/docs'
+ * ```
+ */
+export function plainAddress(base: string, word: string, revision: string, path: readonly string[]): string {
+  return [base, word, ...[...revision.split('/'), ...path].map((segment) => encodeURIComponent(segment))].join('/')
 }
 
 // note: The first and the last second of the years 0 to 9999, which a time in UTC writes with four digits.
@@ -74,21 +95,104 @@ export function note(html: string): string {
 }
 
 /**
- * Writes the head of every page about a repository: its path as the heading, and the links to its files, commits, branches and tags.
+ * Says how long ago a time was, for a reader who wants to know how fresh something is and not its date.
  *
- * @param names - Its path below the origin, and the two parts of the path.
- * @returns The heading and the links.
+ * @param seconds - The time, in seconds since the epoch.
+ * @param now - The present, in milliseconds.
+ * @returns `just now`, minutes, hours or days ago, and the date in UTC for a time 30 days back or more, or one that is yet to come.
  *
- * @example The head of a repository's pages
+ * @example A commit of three hours ago
  * ```typescript
- * repositoryHead({ base: '/acme/widgets', namespace: 'acme', name: 'widgets' })
- * // => '<h1 class="repository"><a href="/acme">acme</a>/<a href="/acme/widgets">widgets</a></h1><nav class="repository">…</nav>'
+ * ago(1796763600, 1796774400000) // => '3 hours ago'
  * ```
  */
-export function repositoryHead(names: RepositoryNames): string {
-  const base = escapeHtml(names.base)
-  return [
-    `<h1 class="repository"><a href="/${escapeHtml(names.namespace)}">${escapeHtml(names.namespace)}</a>/<a href="${base}">${escapeHtml(names.name)}</a></h1>`,
-    `<nav class="repository"><a href="${base}">Files</a> <a href="${base}/commits/HEAD">Commits</a> <a href="${base}/branches">Branches</a> <a href="${base}/tags">Tags</a></nav>`,
-  ].join('\n')
+export function ago(seconds: number, now: number): string {
+  const past = floor(now / 1000) - seconds
+  const count = (size: number, unit: string): string => `${floor(past / size)} ${unit}${floor(past / size) === 1 ? '' : 's'} ago`
+  if (past < 0 || past >= 2592000) return when(seconds).slice(0, 10)
+  if (past < 60) return 'just now'
+  return past < 3600 ? count(60, 'minute') : past < 86400 ? count(3600, 'hour') : count(86400, 'day')
+}
+
+/**
+ * Writes a time as how long ago it was, with the time itself for a machine and for a pointer that rests on it.
+ *
+ * @param seconds - Seconds since the epoch; a time outside the years 0 to 9999 is written as `when` writes it.
+ * @param now - The present, in milliseconds.
+ * @returns A `time` element, or plain text for a time no date holds.
+ *
+ * @example A commit of three hours ago
+ * ```typescript
+ * timeOf(1796763600, 1796774400000)
+ * // => '<time datetime="2026-12-08T21:00:00.000Z" title="2026-12-08 21:00 UTC">3 hours ago</time>'
+ * ```
+ */
+export function timeOf(seconds: number, now: number): string {
+  if (seconds < FIRST_DATED || seconds > LAST_DATED) return when(seconds)
+  return `<time datetime="${createDate(seconds * 1000).toISOString()}" title="${when(seconds)}">${ago(seconds, now)}</time>`
+}
+
+/**
+ * Writes a size as a person reads it.
+ *
+ * @param bytes - How many bytes the file holds.
+ * @returns Bytes below 1,000, then kB and MB to one decimal.
+ *
+ * @example A size past a thousand bytes
+ * ```typescript
+ * sizeOf(15360) // => '15.4 kB'
+ * ```
+ */
+export function sizeOf(bytes: number): string {
+  if (bytes < 1000) return `${bytes} B`
+  return bytes < 1000000 ? `${(bytes / 1000).toFixed(1)} kB` : `${(bytes / 1000000).toFixed(1)} MB`
+}
+
+/**
+ * Writes the author of a commit: the mark of the name, in outline since a name in a commit is no identity, and the name.
+ *
+ * @param name - The author's name as the commit holds it.
+ * @returns The mark and the name.
+ *
+ * @example A name with its outline mark
+ * ```typescript
+ * authorOf('Ada Okafor') // => '<span class="who"><svg class="tm tm-name" …></svg><span>Ada Okafor</span></span>'
+ * ```
+ */
+export function authorOf(name: string): string {
+  return `<span class="who">${nameMark(name)}<span>${escapeHtml(name)}</span></span>`
+}
+
+/**
+ * Writes the mark of an entry the latest changeset touched: a solid one in three strengths for a file, a hollow one for a directory that
+ * holds such a file, and nothing for anything else.
+ *
+ * @param heat - How strongly the entry is marked.
+ * @returns The mark, which says what it means to a reader of the page aloud.
+ *
+ * @example The strongest mark
+ * ```typescript
+ * heatMark(3) // => '<span class="heat heat-3" role="img" aria-label="Changed in the latest changeset" title="Changed in the latest changeset"></span>'
+ * ```
+ */
+export function heatMark(heat: Heat): string {
+  if (heat === 'none') return ''
+  const says = heat === 'in' ? 'Holds what the latest changeset changed' : 'Changed in the latest changeset'
+  return `<span class="heat heat-${heat}" role="img" aria-label="${says}" title="${says}"></span>`
+}
+
+/**
+ * Writes the count of lines a change added and removed.
+ *
+ * @param added - The lines added, or `null` for a binary file.
+ * @param removed - The lines removed, or `null` for a binary file.
+ * @returns The two counts with their signs, or `binary`.
+ *
+ * @example Lines added and removed
+ * ```typescript
+ * countsOf(13, 5) // => '<span class="plus">+13</span> <span class="minus">−5</span>'
+ * ```
+ */
+export function countsOf(added: number | null, removed: number | null): string {
+  return added === null || removed === null ? 'binary' : `<span class="plus">+${added}</span> <span class="minus">−${removed}</span>`
 }

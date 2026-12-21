@@ -10,6 +10,9 @@ import type { AddressTransfers, Pool } from './git/slots'
 import type { InstanceLease } from './instance'
 import type { ForgeSettings, ResolvedLimits } from './settings'
 import type { ShieldKind } from './shield'
+import type { ForgeConventions } from './web/conventions'
+import type { ForgeMarks } from './web/static'
+import type { ForgeTheme } from './web/theme'
 
 /** The stores, and what only their opener can do. */
 export interface ForgeStores {
@@ -41,8 +44,12 @@ export interface ForgeOptions {
   readonly shield?: ((report: RunContext['report']) => Shield) | null
   /** The transport and the clock of the connection to a central shield, when `shield` is omitted; the global `fetch` and the system clock when omitted. */
   readonly shieldConnection?: Omit<ShieldConnectionDeps, 'report'>
-  /** The stylesheet served at `/-/forge.css` in place of Forge's own, at most 65,536 bytes. */
-  readonly stylesheet?: string
+  /** The values of the tokens every rule of the pages reads; `DEFAULT_THEME` when omitted. A theme has every member: spread `DEFAULT_THEME` and replace what differs. */
+  readonly theme?: ForgeTheme
+  /** The instance's mark for the line at the top of every page, and its icon; a plain glyph when omitted. */
+  readonly marks?: ForgeMarks
+  /** How commits are classified and tags ordered: functions the consumer brings. Without them a commit has no class and tags are ordered by date. */
+  readonly conventions?: ForgeConventions
   /** The HTTP function of the outbound calls Forge makes itself: webhooks, and the S3 store it builds from the environment; the global `fetch` when omitted. */
   readonly fetch?: typeof fetch
   /** How Git is started: the command and the arguments put before Git's own. `[FORGE_GIT]` when omitted. */

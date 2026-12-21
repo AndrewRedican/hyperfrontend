@@ -57,17 +57,17 @@ describe('the addresses written for a repository of an instance', () => {
 
   it('answers the clone address with the page of the repository', async () => {
     const [status, body] = await visit(addresses.clone())
-    expect([status, body.includes('<p class="clone">')]).toEqual([200, true])
+    expect([status, body.includes('<div class="clone"><code data-copy>')]).toEqual([200, true])
   })
 
   it('answers the home address with the page of the repository', async () => {
     const [status, body] = await visit(addresses.repository.base)
-    expect([status, body.includes('<p class="clone">')]).toEqual([200, true])
+    expect([status, body.includes('<div class="clone"><code data-copy>')]).toEqual([200, true])
   })
 
   it('answers the address of a commit with its page', async () => {
     const [status, body] = await visit(addresses.commit(pages.history.main))
-    expect([status, body.includes('<pre class="message">change the guide\n</pre>')]).toEqual([200, true])
+    expect([status, body.includes(`<code class="id">${pages.history.main}</code>`)]).toEqual([200, true])
   })
 
   it('answers the address of a comparison with its page', async () => {
@@ -82,22 +82,22 @@ describe('the addresses written for a repository of an instance', () => {
 
   it.each(REVISIONS)('answers the address of a directory at %s with its page', async (name) => {
     const [status, body] = await visit(addresses.directory({ revision: revisionOf(name), path: 'docs' }))
-    expect([status, body.includes('>guide.md</a>')]).toEqual([200, true])
+    expect([status, body.includes('<span>guide.md</span></a>')]).toEqual([200, true])
   })
 
   it.each(REVISIONS)('answers the address of the root at %s with its page', async (name) => {
     const [status, body] = await visit(addresses.directory({ revision: revisionOf(name), path: '' }))
-    expect([status, body.includes('<tr class="dir"><td><a href="')]).toEqual([200, true])
+    expect([status, body.includes('<li class="row dir" data-fold="')]).toEqual([200, true])
   })
 
   it.each(REVISIONS)('answers the address of a file at %s with its page', async (name) => {
     const [status, body] = await visit(addresses.file({ revision: revisionOf(name), path: 'docs/guide.md', lines: { from: 3, to: null } }))
-    expect([status, body.includes('<a id="L3" href="#L3">3</a>')]).toEqual([200, true])
+    expect([status, body.includes('<span class="l" id="L3">')]).toEqual([200, true])
   })
 
   it.each(REVISIONS)('answers the address of a file whose name needs encoding at %s with its page', async (name) => {
     const [status, body] = await visit(addresses.file({ revision: revisionOf(name), path: ENCODED }))
-    expect([status, body.includes('<pre class="code">Widgets\n</pre>')]).toEqual([200, true])
+    expect([status, body.includes('<span class="l" id="L1">Widgets\n</span>')]).toEqual([200, true])
   })
 
   it.each(REVISIONS)("answers the address of a file's bytes at %s with the bytes", async (name) => {

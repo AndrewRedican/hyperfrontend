@@ -48,10 +48,11 @@ async function spent(root: string, env: Readonly<Record<string, string>>): Promi
  * @param pages - The instance.
  * @param path - The path asked for.
  * @param cookie - A session's cookie, or none for nobody.
+ * @param method - The HTTP method; `GET` when omitted.
  * @returns The status and the seconds to wait.
  */
-async function refusal(pages: PagesForge, path: string, cookie?: string): Promise<readonly (number | string | null)[]> {
-  const answer = await pages.forge.send('GET', path, cookie === undefined ? {} : { Cookie: cookie })
+async function refusal(pages: PagesForge, path: string, cookie?: string, method = 'GET'): Promise<readonly (number | string | null)[]> {
+  const answer = await pages.forge.send(method, path, cookie === undefined ? {} : { Cookie: cookie })
   return [answer.status, answer.headers.get('retry-after')]
 }
 
@@ -87,6 +88,9 @@ describe('a page of a namespace the settings do not list', () => {
     ['a file', '/wp-admin/c/blob/main/x'],
     ["a file's bytes", '/wp-admin/d/raw/main/x'],
     ['the commits', '/wp-admin/e/commits/main'],
+    ['the changes', '/wp-admin/j/changes/main'],
+    ['a directory unfolded', `/wp-admin/k/fold/${'a'.repeat(40)}/x`],
+    ['the first lines of a file', `/wp-admin/l/peek/${'a'.repeat(40)}/x`],
     ['a commit', `/wp-admin/f/commit/${'a'.repeat(40)}`],
     ['a comparison', '/wp-admin/g/compare/main...other'],
     ['the branches', '/wp-admin/h/branches'],
@@ -160,11 +164,37 @@ describe('the anonymous bytes an instance counts', () => {
     expect(bytes).toBe(41)
   })
 
-  it('counts nothing for a head, which sends no body, nor for a person', async () => {
+  it.each([
+    ['a page', '/acme/public'],
+    ['a page of repositories', '/acme'],
+  ])('counts the head of %s as the page it was built for', async (_name, path) => {
     const pages = await startPages(temp.path)
-    await pages.forge.send('HEAD', '/acme/public')
+    await pages.forge.send('HEAD', path)
+    const bytes = await waitUntil(async () => (await counted(pages)) || undefined, { timeout: WAIT_MS })
+    // how: the page is read only once its head was counted, so what was counted is the head's alone
+    const page = await pages.forge.send('GET', path)
+    await pages.forge.stop()
+    expect(bytes).toBe(Buffer.byteLength(page.body))
+  })
+
+  it.each([
+    ['the rows of a directory unfolded', 'fold', 'docs'],
+    ['the first lines of a file', 'peek', 'docs/guide.md'],
+  ])('counts %s answered to nobody', async (_name, word, path) => {
+    const pages = await startPages(temp.path)
+    const answer = await pages.forge.send('GET', `/acme/public/${word}/${pages.history.main}/${path}`)
+    const bytes = await waitUntil(async () => (await counted(pages)) || undefined, { timeout: WAIT_MS })
+    await pages.forge.stop()
+    expect(bytes).toBe(Buffer.byteLength(answer.body))
+  })
+
+  it("counts nothing for the head of a file's bytes, which sends none, nor for a person", async () => {
+    const pages = await startPages(temp.path)
     await pages.forge.send('HEAD', '/acme/public/raw/main/docs/guide.md')
     await pages.forge.send('GET', '/acme/public', { Cookie: pages.owner })
+    await pages.forge.send('HEAD', '/acme/public', { Cookie: pages.owner })
+    await pages.forge.send('GET', `/acme/public/fold/${pages.history.main}/docs`, { Cookie: pages.owner })
+    await pages.forge.send('GET', `/acme/public/peek/${pages.history.main}/docs/guide.md`, { Cookie: pages.owner })
     await pages.forge.send('GET', '/acme/public/raw/main/docs/guide.md', { Cookie: pages.owner })
     const bytes = await counted(pages)
     await pages.forge.stop()
@@ -186,10 +216,20 @@ describe("an address past its day's anonymous bytes", () => {
 
   it.each([
     ['a page', '/acme/public'],
+    ['the head of a page', '/acme/public'],
     ['a page of repositories', '/'],
+    ['the About page', '/-/about'],
+    ['the changes of a branch', '/acme/public/changes/main'],
     ["a file's bytes", '/acme/public/raw/main/docs/guide.md'],
-  ])('is refused %s until the day ends', async (_name, path) => {
-    expect(await refusal(pages, path)).toEqual([429, '86400'])
+  ])('is refused %s until the day ends', async (name, path) => {
+    expect(await refusal(pages, path, undefined, name.startsWith('the head') ? 'HEAD' : 'GET')).toEqual([429, '86400'])
+  })
+
+  it.each([
+    ['the rows of a directory unfolded', 'fold', 'docs'],
+    ['the first lines of a file', 'peek', 'docs/guide.md'],
+  ])('is refused %s until the day ends', async (_name, word, path) => {
+    expect(await refusal(pages, `/acme/public/${word}/${pages.history.main}/${path}`)).toEqual([429, '86400'])
   })
 
   it('is refused nothing once a person signed in from it', async () => {
@@ -211,14 +251,23 @@ describe("a repository past its hour's anonymous bytes", () => {
 
   it.each([
     ['its pages', '/acme/public/tree/main/docs'],
+    ['its changes', '/acme/public/changes/main'],
     ['the bytes of its files', '/acme/public/raw/main/docs/guide.md'],
   ])('refuses nobody %s until the hour ends', async (_name, path) => {
     expect(await refusal(pages, path)).toEqual([503, '3600'])
   })
 
   it.each([
+    ['the rows of a directory unfolded', 'fold', 'docs'],
+    ['the first lines of a file', 'peek', 'docs/guide.md'],
+  ])('refuses nobody %s until the hour ends', async (_name, word, path) => {
+    expect(await refusal(pages, `/acme/public/${word}/${pages.history.main}/${path}`)).toEqual([503, '3600'])
+  })
+
+  it.each([
     ['the pages of another repository', '/acme/empty'],
     ['the pages of repositories', '/acme'],
+    ['the About page', '/-/about'],
   ])('still answers nobody %s', async (_name, path) => {
     expect(await refusal(pages, path)).toEqual([200, null])
   })
@@ -243,6 +292,7 @@ describe("an instance past its hour's anonymous bytes", () => {
   it.each([
     ['a page', '/acme/empty'],
     ['a page of repositories', '/'],
+    ['the About page', '/-/about'],
     ["a file's bytes", '/acme/public/raw/main/docs/guide.md'],
   ])('refuses nobody %s until the hour ends', async (_name, path) => {
     expect(await refusal(pages, path)).toEqual([503, '3600'])

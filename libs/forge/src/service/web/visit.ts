@@ -5,13 +5,17 @@ import type { ForgeLimits } from '../limits'
 import type { RepositoryRecord } from '../registry/documents'
 import type { Registry } from '../registry/registry'
 import type { ForgeRuntime } from '../runtime'
+import type { ChangeGit } from './changes'
+import type { Conventions } from './conventions'
 import type { PageGit, PageRepository } from './git'
-import type { PageAudience } from './html'
+import type { Frame, PageAudience, PageCaller } from './html'
+import type { Preferences } from './prefs'
 import type { PageIdentities } from './profile'
 import type { ReadmeRenderer } from './readme'
 import type { RevisionSource } from './resolve'
 import type { RepositoryNames } from './views/parts'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { createURLSearchParams } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
 import { httpError } from '@hyperfrontend/server'
 import { addressKey } from '@hyperfrontend/server/shield'
 import { repositoryDirectory } from '../data-dir'
@@ -19,8 +23,10 @@ import { objectIdBytes } from '../git/refs'
 import { accessOf, listedCaller, meets } from '../registry/access'
 import { isRepositoryName } from '../registry/repositories'
 import { judgePath } from '../shield'
+import { changeGit } from './changes'
 import { pageGit } from './git'
 import { htmlResponse, layout } from './html'
+import { preferencesOf } from './prefs'
 
 /** What the pages are built from. */
 export interface PageDeps {
@@ -36,6 +42,10 @@ export interface PageDeps {
   readonly limits: ForgeLimits
   /** The README renderer. */
   readonly readme: ReadmeRenderer
+  /** What every page of the instance has in common. */
+  readonly frame: Frame
+  /** The conventions the instance brought, or none. */
+  readonly conventions: Conventions
 }
 
 /** The context of a page's request: the kernel's, and the caller. */
@@ -77,6 +87,12 @@ export interface Entered {
   readonly audience: PageAudience
   /** What the answer's bytes are counted against. */
   readonly subject: EgressSubject
+  /** The signed-in person, or `null` for nobody. */
+  readonly caller: PageCaller | null
+  /** The scheme and the stance the reader chose. */
+  readonly prefs: Preferences
+  /** The page's own path and query without a stance, which a switch and the sign-in return to. */
+  readonly here: string
 }
 
 /** A request about a repository its caller may read. */
@@ -89,6 +105,8 @@ export interface Visit extends Entered {
   readonly repository: PageRepository
   /** The repository's Git calls. */
   readonly git: PageGit
+  /** The repository's Git calls that read what changed. */
+  readonly changes: ChangeGit
   /** What a revision of an address is read against. */
   readonly source: RevisionSource
 }
@@ -99,10 +117,37 @@ export interface BuiltPage {
   readonly title: string
   /** The page's HTML. */
   readonly body: string
+  /** Whether the page is written in the reader's stance. */
+  readonly stanced?: boolean
+  /** A sentence for a search engine's listing. */
+  readonly description?: string
+  /** The page's canonical path, for a page a search engine may index when it is answered to nobody. */
+  readonly canonical?: string
 }
 
 // note: How long a page waits for a slot of its pool.
 const SLOT_WAIT_MS = 10000
+
+/**
+ * Reads what every page is answered by: who asks, what they chose, and where the page is.
+ *
+ * @param deps - What the pages are built from.
+ * @param request - The page's request.
+ * @param context - Its context, with the caller.
+ * @returns The caller as the settings list them, their choices, and the page's own address without a stance.
+ */
+function readerOf(deps: PageDeps, request: ServiceRequest, context: PageContext): Pick<Entered, 'caller' | 'prefs' | 'here'> {
+  const listed = listedCaller(deps.runtime.settings, context.principal)
+  const mark = request.url.indexOf('?')
+  const query = createURLSearchParams(mark === -1 ? '' : request.url.slice(mark + 1))
+  query.delete('as')
+  const rest = query.toString()
+  return {
+    caller: listed === null ? null : freeze({ issuer: listed.issuer, subject: listed.subject }),
+    prefs: preferencesOf(request),
+    here: `${mark === -1 ? request.url : request.url.slice(0, mark)}${rest === '' ? '' : `?${rest}`}`,
+  }
+}
 
 /**
  * Enters a page that is about no repository, the home page and a namespace's: nobody goes through the address's and the instance's
@@ -128,7 +173,7 @@ export async function enterSite(deps: PageDeps, request: ServiceRequest, context
     path: request.path,
   })
   if (anonymous) await deps.egress.check(subject)
-  return freeze({ anonymous, audience: 'private', subject })
+  return freeze({ anonymous, audience: 'private', subject, ...readerOf(deps, request, context) })
 }
 
 /**
@@ -178,9 +223,11 @@ export async function enterRepository(deps: PageDeps, request: ServiceRequest<Re
     audience: anonymous && record.visibility === 'public' ? 'public' : 'private',
     subject,
     record,
+    ...readerOf(deps, request, context),
     names: freeze({ base: `/${namespace}/${name}`, namespace, name }),
     repository,
     git,
+    changes: changeGit(runtime.git, repository),
     source: freeze({ git, hex, defaultBranch: record.defaultBranch }),
   })
 }
@@ -211,22 +258,45 @@ export async function inPageSlot<Value>(deps: PageDeps, entered: Entered, signal
 }
 
 /**
- * Answers a page in the instance's layout and counts its bytes against the budgets when it goes to nobody. A `HEAD` request is answered
- * with the same head and counts nothing, since no body is sent.
+ * Answers a page in the instance's layout and counts its bytes against the budgets when it goes to nobody. A `HEAD` request is counted as
+ * its `GET` would be, since the page was built for it. A page about a repository has the repository's path as its trail. A page with a
+ * canonical path says so when it goes to nobody, and every other answer says `noindex` in its head and in a header.
  *
  * @param deps - What the pages are built from.
- * @param request - What was asked, whose method says whether a body is sent.
  * @param entered - Whom the page is answered to.
  * @param page - The title and the HTML to answer with.
  * @returns The response, in the instance's layout.
  *
  * @example A page of a public repository to nobody
  * ```typescript
- * return answerPage(deps, request, visit, { title: 'acme/widgets', body })
+ * return answerPage(deps, visit, { title: 'acme/widgets', body, canonical: '/acme/widgets' })
  * ```
  */
-export function answerPage(deps: PageDeps, request: ServiceRequest, entered: Entered, page: BuiltPage): ServiceResponse {
-  const response = htmlResponse(200, layout(deps.runtime.settings.site, { ...page, signedIn: !entered.anonymous }), entered.audience)
-  if (entered.anonymous && request.method !== 'HEAD') void deps.egress.charge(entered.subject, (response.body as Buffer).length)
+export function answerPage(deps: PageDeps, entered: Entered | Visit, page: BuiltPage): ServiceResponse {
+  const indexed = entered.anonymous && page.canonical !== undefined
+  const response = htmlResponse(
+    200,
+    layout(deps.frame, {
+      title: page.title,
+      body: page.body,
+      look: entered.prefs.look,
+      caller: entered.caller,
+      here: entered.here,
+      ...(page.stanced === true ? { stance: entered.prefs.stance } : {}),
+      ...('names' in entered
+        ? {
+            trail: [
+              { label: entered.names.namespace, href: `/${entered.names.namespace}` },
+              { label: entered.names.name, href: entered.names.base },
+            ],
+          }
+        : {}),
+      ...(page.description === undefined ? {} : { description: page.description }),
+      ...(indexed ? { canonical: page.canonical as string } : {}),
+    }),
+    entered.audience,
+    indexed ? {} : { 'X-Robots-Tag': 'noindex' }
+  )
+  if (entered.anonymous) void deps.egress.charge(entered.subject, (response.body as Buffer).length)
   return response
 }

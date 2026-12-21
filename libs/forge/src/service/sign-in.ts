@@ -5,6 +5,7 @@ import type { ForgeLimits } from './limits'
 import type { RegistryCollections } from './registry/documents'
 import type { ForgeRuntime } from './runtime'
 import type { ForgeProvider } from './settings'
+import type { Frame } from './web/html'
 import { freeze, fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { guard, route } from '@hyperfrontend/server'
 import { createIdentityProvider, createSessions, sessionCookie, sessionRoutes } from '@hyperfrontend/server/identity'
@@ -14,6 +15,7 @@ import { isListedIssuer } from './registry/access'
 import { admitFor } from './registry/profiles'
 import { isLoopbackHttp, parsedUrl } from './text'
 import { escapeHtml, htmlResponse, layout } from './web/html'
+import { preferencesOf } from './web/prefs'
 
 /** The sign-in of an instance: its sessions, the authenticator that reads them, and its routes. */
 export interface SignIn {
@@ -32,9 +34,10 @@ export interface SignIn {
  * @param runtime - The running instance.
  * @param collections - The registry's collections.
  * @param limits - The rate limits.
+ * @param frame - What every page of the instance has in common.
  * @returns The sessions, their authenticator and the routes.
  */
-export function createSignIn(runtime: ForgeRuntime, collections: RegistryCollections, limits: ForgeLimits): SignIn {
+export function createSignIn(runtime: ForgeRuntime, collections: RegistryCollections, limits: ForgeLimits, frame: Frame): SignIn {
   const { settings, values, tenant, stores } = runtime
   const origin = values.http.FORGE_ORIGIN
   const insecure = isLoopbackHttp(parsedUrl(origin) as URL)
@@ -92,12 +95,22 @@ export function createSignIn(runtime: ForgeRuntime, collections: RegistryCollect
         body: null,
       }
     const items = settings.signIn
-      .map((provider) => `<li><a href="/-/auth/${provider.name}/sign-in${escapeHtml(query)}">${escapeHtml(provider.label)}</a></li>`)
+      .map(
+        (provider) =>
+          `<li class="row"><a class="name" href="/-/auth/${provider.name}/sign-in${escapeHtml(query)}"><span>${escapeHtml(provider.label)}</span></a></li>`
+      )
       .join('')
     return htmlResponse(
       200,
-      layout(settings.site, { title: 'Sign in', body: `<h1>Sign in</h1><ul class="providers">${items}</ul>`, signedIn: false }),
-      'private'
+      layout(frame, {
+        title: 'Sign in',
+        body: `<div class="intro"><h1>Sign in</h1></div><ul class="rows">${items}</ul>`,
+        look: preferencesOf(request).look,
+        caller: null,
+        here: request.url,
+      }),
+      'private',
+      { 'X-Robots-Tag': 'noindex' }
     )
   }
   return freeze({

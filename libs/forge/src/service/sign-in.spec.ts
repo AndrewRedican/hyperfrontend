@@ -1,7 +1,7 @@
 import type { ForgeSettings } from './settings'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
-import { ONE, OWNED, startOwned } from './__test-utils__/owner'
+import { ONE, OWNED, shownToken, startOwned } from './__test-utils__/owner'
 import { signIn } from './__test-utils__/service'
 import { memoryStores } from './__test-utils__/stores'
 import { profileIdOf } from './registry/profiles'
@@ -39,11 +39,64 @@ describe('sign-in', () => {
     expect(answer.headers.get('location')).toBe('/-/auth/one/sign-in')
   })
 
-  it('lists two providers by their labels', async () => {
+  it('lists two providers by their labels, each a way in that keeps return_to', async () => {
     const { forge } = await startOwned({ dataDir: temp.path, settings: BOTH, env: ENV })
     const answer = await forge.send('GET', '/-/auth/sign-in?return_to=/x')
     await forge.stop()
-    expect(answer.body).toContain('<li><a href="/-/auth/two/sign-in?return_to=%2Fx">Two</a></li>')
+    expect(answer.body).toContain(
+      '<ul class="rows"><li class="row"><a class="name" href="/-/auth/one/sign-in?return_to=%2Fx"><span>One</span></a></li><li class="row"><a class="name" href="/-/auth/two/sign-in?return_to=%2Fx"><span>Two</span></a></li></ul>'
+    )
+  })
+
+  it('lists two providers without return_to when none was asked for', async () => {
+    const { forge } = await startOwned({ dataDir: temp.path, settings: BOTH, env: ENV })
+    const answer = await forge.send('GET', '/-/auth/sign-in')
+    await forge.stop()
+    expect(answer.body).toContain('<a class="name" href="/-/auth/two/sign-in"><span>Two</span></a>')
+  })
+
+  it('offers no link to the sign-in above the list of providers, which is the sign-in', async () => {
+    const { forge } = await startOwned({ dataDir: temp.path, settings: BOTH, env: ENV })
+    const answer = await forge.send('GET', '/-/auth/sign-in?return_to=%2F')
+    await forge.stop()
+    expect(answer.body).not.toContain('>Sign in</a>')
+  })
+
+  it("escapes a provider's label and the return_to it carries", async () => {
+    const settings = {
+      ...BOTH,
+      signIn: BOTH.signIn.map((provider) => (provider.name === 'two' ? { ...provider, label: 'Two & <more>' } : provider)),
+    }
+    const { forge } = await startOwned({ dataDir: temp.path, settings, env: ENV })
+    const answer = await forge.send('GET', `/-/auth/sign-in?return_to=${encodeURIComponent(`/it's"><b>`)}`)
+    await forge.stop()
+    expect(answer.body).toContain(
+      '<a class="name" href="/-/auth/two/sign-in?return_to=%2Fit&#39;s%22%3E%3Cb%3E"><span>Two &amp; &lt;more&gt;</span></a>'
+    )
+  })
+
+  it('answers the list of providers as a page of the instance that no search engine and no shared cache keeps', async () => {
+    const { forge } = await startOwned({ dataDir: temp.path, settings: BOTH, env: ENV })
+    const answer = await forge.send('GET', '/-/auth/sign-in', { Cookie: 'forge-look=dark' })
+    await forge.stop()
+    expect({
+      status: answer.status,
+      policy: answer.headers.get('content-security-policy'),
+      robots: answer.headers.get('x-robots-tag'),
+      cache: answer.headers.get('cache-control'),
+      head: answer.body.includes('<meta name="robots" content="noindex">'),
+      title: answer.body.includes('<title>Sign in · Spec Forge</title>'),
+      look: answer.body.includes('<html lang="en" data-look="dark">'),
+    }).toEqual({
+      status: 200,
+      policy:
+        "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+      robots: 'noindex',
+      cache: 'private, no-cache',
+      head: true,
+      title: true,
+      look: true,
+    })
   })
 
   it('signs two people in through two issuers to two profiles, each flow with its own cookie', async () => {
@@ -125,7 +178,7 @@ describe('sign-in', () => {
       { Cookie: carol, Origin: 'http://127.0.0.1:8080', 'Content-Type': 'application/x-www-form-urlencoded' },
       'name=ci&scope=admin&days=30'
     )
-    const token = /<pre class="token">([^<]+)<\/pre>/.exec(made.body)?.[1] as string
+    const token = shownToken(made.body) as string
     await first.forge.stop()
     const second = await startOwned({ dataDir: temp.path, stores })
     const byToken = await second.api('GET', '/status', `Bearer ${token}`)

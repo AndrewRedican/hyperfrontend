@@ -3,7 +3,6 @@ import type { ForgeEnvironment, ForgeValues } from './environment'
 import type { PrepareStep } from './prepare'
 import type { ForgeOptions, ForgeRuntime, ForgeStores } from './runtime'
 import { isAbsolute } from 'node:path'
-import { createTextEncoder } from '@hyperfrontend/immutable-api-utils/built-in-copy/encoding'
 import { createTypeError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { freeze, hasOwn, keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
@@ -39,10 +38,13 @@ import { settingsProblems } from './settings-problems'
 import { forgeSignatures, openForgeShield } from './shield'
 import { createSignIn } from './sign-in'
 import { transportRoutes } from './transport/routes'
+import { conventionsOf, conventionsProblems } from './web/conventions'
+import { preferRoute } from './web/prefs'
 import { profileRoutes } from './web/profile'
 import { createReadme } from './web/readme'
 import { pageRoutes } from './web/routes'
-import { staticRoutes } from './web/static'
+import { marksProblems, staticParts } from './web/static'
+import { themeProblems } from './web/theme'
 
 // note: The members ForgeOptions has; any other is refused.
 const OPTION_NAMES: readonly string[] = freeze([
@@ -52,7 +54,9 @@ const OPTION_NAMES: readonly string[] = freeze([
   'backupStore',
   'shield',
   'shieldConnection',
-  'stylesheet',
+  'theme',
+  'marks',
+  'conventions',
   'fetch',
   'git',
   'identity',
@@ -63,7 +67,7 @@ const OPTION_NAMES: readonly string[] = freeze([
 
 /**
  * Checks the options at definition: no member Forge does not name, a render worker's module given as a `URL` or an absolute path, and a
- * stylesheet within its bound.
+ * theme, marks and conventions that can be used as they are.
  *
  * @param options - The options as given.
  */
@@ -77,9 +81,9 @@ function checkOptions(options: ForgeOptions): void {
     (typeof options.readmeWorker === 'string' && isAbsolute(options.readmeWorker))
       ? []
       : ['"readmeWorker" must be a URL or an absolute path: pass new URL(import.meta.url), never import.meta.url.']),
-    ...(options.stylesheet === undefined || createTextEncoder().encode(options.stylesheet).length <= 65536
-      ? []
-      : ['"stylesheet" must be at most 65,536 bytes.']),
+    ...(options.theme === undefined ? [] : themeProblems(options.theme)),
+    ...(options.marks === undefined ? [] : marksProblems(options.marks)),
+    ...(options.conventions === undefined ? [] : conventionsProblems(options.conventions)),
   ]
   if (problems.length > 0) throw createTypeError(['Invalid Forge options:', ...problems.map((problem) => `  - ${problem}`)].join('\n'))
 }
@@ -224,7 +228,11 @@ async function startForge(
     const readme = createReadme({ module: options.readmeWorker, clock: SYSTEM_CLOCK, report })
     releases.push(() => readme.close())
     const limits = createLimits(runtime)
-    const signIn = createSignIn(runtime, registry.collections, limits)
+    const look = staticParts(settings.site, values.http.FORGE_ORIGIN, {
+      ...(options.theme === undefined ? {} : { theme: options.theme }),
+      ...(options.marks === undefined ? {} : { marks: options.marks }),
+    })
+    const signIn = createSignIn(runtime, registry.collections, limits, look.frame)
     const pages = {
       optional: optionalIdentity([signIn.cookie], { challenge: null, ignoreSchemes: ['basic'] }),
       required: requireIdentity([signIn.cookie], { challenge: null, ignoreSchemes: ['basic'] }),
@@ -258,9 +266,19 @@ async function startForge(
           router({
             ...transportRoutes({ runtime, registry, identity: transport, egress, limits, record }),
             ...signIn.routes,
-            ...profileRoutes(runtime, registry, pages, limits),
-            ...pageRoutes({ runtime, registry, identities: pages, egress, limits, readme }),
-            ...staticRoutes(settings.site, options.stylesheet),
+            ...profileRoutes(runtime, registry, pages, limits, look.frame),
+            ...pageRoutes({
+              runtime,
+              registry,
+              identities: pages,
+              egress,
+              limits,
+              readme,
+              frame: look.frame,
+              conventions: conventionsOf(options.conventions),
+            }),
+            ...look.routes,
+            'web.prefer': preferRoute(values.http.FORGE_ORIGIN.startsWith('https:')),
             ...apiRoutes(runtime, api, limits, registryHandlers(runtime, registry, extras)),
             ...apiRoutes(runtime, api, limits, hookHandlers(runtime, registry)),
             ...apiRoutes(runtime, api, limits, mirrorHandlers(runtime, registry)),

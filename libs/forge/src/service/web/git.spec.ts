@@ -62,6 +62,9 @@ describe('pageGit on a repository', () => {
     local('add', 'big.txt')
     local('commit', '--quiet', '-m', 'third')
     ids['third'] = local('rev-parse', 'HEAD')
+    // how: a name with letters above ASCII goes into the index alone and into a commit no branch holds, so what the tests above read stays as it is on every platform
+    local('update-index', '--add', '--cacheinfo', `100644,${ids['readme']},résumé.md`)
+    ids['named'] = local('commit-tree', local('write-tree'), '-p', ids['third'] as string, '-m', 'named')
     const runner = createGitRunner({
       command: ['git'],
       layout: prepareDataDirectory(temp.mkdir('data')),
@@ -213,6 +216,14 @@ describe('pageGit on a repository', () => {
   it('shows as much of a cut diff as its bound', async () => {
     expect(Buffer.byteLength((await git.diff(ids['second'] as string, ids['third'] as string)).text)).toBe(DIFF_BYTES)
   })
+
+  it('names a changed file whose name holds letters above ASCII as the name is written', async () => {
+    expect((await git.diff(ids['third'] as string, ids['named'] as string)).text).toContain('diff --git a/résumé.md b/résumé.md\n')
+  })
+
+  it('names such a file as it is written on every line of its diff that names it', async () => {
+    expect((await git.diff(ids['third'] as string, ids['named'] as string)).text).toContain('--- /dev/null\n+++ b/résumé.md\n')
+  })
 })
 
 describe('pageGit', () => {
@@ -254,6 +265,29 @@ describe('pageGit', () => {
       '--not',
       ABSENT,
     ])
+  })
+
+  it('gives Git nothing but fixed flags and ids for a diff, and has it write every path as it is', async () => {
+    const { git, calls } = standIn({})
+    await git.diff(ID, ABSENT)
+    expect(calls[0]?.args.slice(2)).toEqual([
+      '-c',
+      'core.quotePath=false',
+      'diff-tree',
+      '-p',
+      '-r',
+      '--no-color',
+      '--no-ext-diff',
+      '--no-textconv',
+      ID,
+      ABSENT,
+    ])
+  })
+
+  it('has Git diff a commit without a parent against nothing and leave its id out', async () => {
+    const { git, calls } = standIn({})
+    await git.diff(null, ID)
+    expect(calls[0]?.args.slice(-4)).toEqual(['--no-textconv', '--root', '--no-commit-id', ID])
   })
 
   it('answers a repository that is being deleted as an unknown path', async () => {

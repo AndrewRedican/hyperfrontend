@@ -1,63 +1,71 @@
-import type { TreeEntry } from '../git'
+import type { PathView } from './tree'
 import { describe, expect, it } from '@hyperfrontend/testing'
-import { trail, treeView } from './tree'
-
-const ID = 'a'.repeat(40)
+import { icon } from '../icons'
+import { pathView } from './tree'
 
 /**
- * Writes the listing of one entry at the root of `main`.
+ * Writes where a page is, the root of the trunk `main` unless told otherwise.
  *
- * @param entry - What the directory holds.
- * @returns The listing's HTML.
+ * @param over - What differs.
+ * @returns The trail as HTML.
  */
-function listing(entry: TreeEntry): string {
-  return treeView({ base: '/acme/widgets', revision: 'main', path: ['src'], entries: [entry], more: false })
+function trail(over: Partial<PathView> = {}): string {
+  return pathView({ base: '/acme/widgets', revision: 'main', path: [], trunk: true, ...over })
 }
 
-describe('trail', () => {
-  it('writes the revision alone at the root', () => {
-    expect(trail('/acme/widgets', 'main', [])).toBe('<nav class="path"><a href="/acme/widgets/tree/main">main</a></nav>')
-  })
-
-  it('links every directory above the last segment', () => {
-    expect(trail('/acme/widgets', 'feature/pages', ['docs', 'guides', 'a <b>.md'])).toBe(
-      '<nav class="path"><a href="/acme/widgets/tree/feature/pages">feature/pages</a> / <a href="/acme/widgets/tree/feature/pages/docs">docs</a> / <a href="/acme/widgets/tree/feature/pages/docs/guides">guides</a> / a &lt;b&gt;.md</nav>'
-    )
-  })
-})
-
-describe('treeView', () => {
-  it('links a directory to its page', () => {
-    expect(listing({ mode: '040000', type: 'tree', id: ID, size: null, name: 'lib' })).toContain(
-      '<tr class="dir"><td><a href="/acme/widgets/tree/main/src/lib">lib</a></td><td class="size"></td></tr>'
+describe('pathView', () => {
+  it('writes the trunk alone at its root, as the way to that root', () => {
+    expect(trail()).toBe(
+      `<nav class="path" aria-label="Path"><a class="rev" href="/acme/widgets/tree/main" title="The trunk">${icon('trunk')}main</a></nav>`
     )
   })
 
-  it('links a file to its page, with its size', () => {
-    expect(listing({ mode: '100644', type: 'blob', id: ID, size: 12, name: 'a b.ts' })).toContain(
-      '<tr class="file"><td><a href="/acme/widgets/blob/main/src/a%20b.ts">a b.ts</a></td><td class="size">12</td></tr>'
+  it('marks a revision that is not the trunk as one', () => {
+    expect(trail({ revision: 'v1.0.0', trunk: false })).toBe(
+      `<nav class="path" aria-label="Path"><a class="rev" href="/acme/widgets/tree/v1.0.0" title="A revision that is not the trunk">${icon('branch')}v1.0.0</a></nav>`
     )
   })
 
-  it('links a symbolic link to the page that shows its target', () => {
-    expect(listing({ mode: '120000', type: 'blob', id: ID, size: 9, name: 'current' })).toContain(
-      '<tr class="link"><td><a href="/acme/widgets/blob/main/src/current">current</a></td>'
+  it('links each step but the last to its directory, and writes the last as where the page is', () => {
+    expect(trail({ path: ['src', 'lib', 'render.ts'] })).toBe(
+      [
+        `<nav class="path" aria-label="Path"><a class="rev" href="/acme/widgets/tree/main" title="The trunk">${icon('trunk')}main</a>`,
+        '<a href="/acme/widgets/tree/main/src">src</a>',
+        '<a href="/acme/widgets/tree/main/src/lib">lib</a>',
+        '<span class="here">render.ts</span></nav>',
+      ].join('<span class="sep">/</span>')
     )
   })
 
-  it('writes a submodule as its commit id, without a link', () => {
-    expect(listing({ mode: '160000', type: 'commit', id: ID, size: null, name: 'vendor' })).toContain(
-      `<tr class="submodule"><td>vendor <code class="id">${ID}</code></td><td></td></tr>`
+  it('writes the one step of a path as where the page is, without a link', () => {
+    expect(trail({ path: ['docs'] })).toContain('</a><span class="sep">/</span><span class="here">docs</span></nav>')
+  })
+
+  it('keeps the slashes of the name of a revision in its address and encodes each segment', () => {
+    expect(trail({ revision: 'feature/a b#1', trunk: false, path: ['docs', 'guide.md'] })).toContain(
+      '<a href="/acme/widgets/tree/feature/a%20b%231/docs">docs</a>'
     )
   })
 
-  it('says nothing of more entries when all are shown', () => {
-    expect(listing({ mode: '040000', type: 'tree', id: ID, size: null, name: 'lib' })).not.toContain('class="note"')
+  it('escapes the name of a revision and encodes it in its address', () => {
+    expect(trail({ revision: 'a<b>&"c', trunk: false })).toContain(
+      `href="/acme/widgets/tree/a%3Cb%3E%26%22c" title="A revision that is not the trunk">${icon('branch')}a&lt;b&gt;&amp;&quot;c</a>`
+    )
   })
 
-  it('says a directory holds more entries than are shown', () => {
-    expect(treeView({ base: '/acme/widgets', revision: 'main', path: [], entries: [], more: true })).toContain(
-      '<p class="note">This directory holds more entries than the 5,000 shown.</p>'
+  it('escapes the name of a directory on the way and encodes it in its address', () => {
+    expect(trail({ path: ['a&b "<1>"?', 'x.md'] })).toContain(
+      '<a href="/acme/widgets/tree/main/a%26b%20%22%3C1%3E%22%3F">a&amp;b &quot;&lt;1&gt;&quot;?</a>'
+    )
+  })
+
+  it('escapes the name the path ends in', () => {
+    expect(trail({ path: ['docs', 'a&b "<1>".md'] })).toContain('<span class="here">a&amp;b &quot;&lt;1&gt;&quot;.md</span>')
+  })
+
+  it('escapes the path of the repository in every address', () => {
+    expect(trail({ base: '/acme/a&b', path: ['docs', 'guide.md'] })).toContain(
+      `href="/acme/a&amp;b/tree/main" title="The trunk">${icon('trunk')}main</a><span class="sep">/</span><a href="/acme/a&amp;b/tree/main/docs">docs</a>`
     )
   })
 })

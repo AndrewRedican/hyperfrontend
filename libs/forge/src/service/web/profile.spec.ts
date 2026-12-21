@@ -25,17 +25,46 @@ describe('the profile page and the token forms', () => {
     await forge.stop()
     expect([
       answer.headers.get('content-security-policy'),
-      answer.body.includes('Owner of every repository'),
-      answer.body.includes('<td>laptop &lt;one&gt;</td>'),
+      answer.body.includes(
+        '<li class="row"><span class="name">Every repository of this instance</span><span class="meta"><span class="chip">Owner</span></span></li>'
+      ),
+      answer.body.includes('<td>laptop &lt;one&gt;</td><td>git:read</td>'),
       answer.body.includes('<option value="admin">admin</option>'),
-      answer.body.includes(profileIdOf('https://one.test', 'owner-1')),
+      answer.body.includes(`<dt>Profile id</dt><dd><code>${profileIdOf('https://one.test', 'owner-1')}</code></dd>`),
     ]).toEqual([
-      "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+      "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
       true,
       true,
       true,
       true,
     ])
+  })
+
+  it('keeps a profile out of every search engine and every shared cache', async () => {
+    const { forge, owner } = await startOwned({ dataDir: temp.path })
+    const answer = await forge.send('GET', '/-/profile', { Cookie: owner })
+    await forge.stop()
+    expect([
+      answer.headers.get('x-robots-tag'),
+      answer.headers.get('cache-control'),
+      answer.body.includes('<meta name="robots" content="noindex">'),
+    ]).toEqual(['noindex', 'private, no-cache', true])
+  })
+
+  it('heads a profile with the name the provider gave, escaped, beside the mark of the person', async () => {
+    const { forge, person } = await startOwned({ dataDir: temp.path })
+    const alice = await person('alice', { name: 'Alice <A>' })
+    const answer = await forge.send('GET', '/-/profile', { Cookie: alice })
+    await forge.stop()
+    expect(answer.body).toMatch(/<div class="profile"><svg class="tm[^>]*>.*?<\/svg><div><h1>Alice &lt;A&gt;<\/h1>/)
+  })
+
+  it('says how the instance knows a person: by their issuer and their subject there', async () => {
+    const { forge, person } = await startOwned({ dataDir: temp.path })
+    const alice = await person('alice')
+    const answer = await forge.send('GET', '/-/profile', { Cookie: alice })
+    await forge.stop()
+    expect(answer.body).toContain('<dt>Issuer</dt><dd><code>https://one.test</code></dd><dt>Subject</dt><dd><code>alice</code></dd>')
   })
 
   it('shows a profile whose record is gone without a name', async () => {
@@ -45,7 +74,38 @@ describe('the profile page and the token forms', () => {
     await forge.stores.metadata.delete('forge', 'profiles', id, stored?.version as number)
     const answer = await forge.send('GET', '/-/profile', { Cookie: owner })
     await forge.stop()
-    expect(answer.body).toContain('<dt>Name</dt><dd></dd>')
+    expect(answer.body).toContain('<h1>Your profile</h1>')
+  })
+
+  it('says nothing is shared with a person who collaborates on nothing, and that they have no token', async () => {
+    const { forge, person } = await startOwned({ dataDir: temp.path })
+    const alice = await person('alice')
+    const answer = await forge.send('GET', '/-/profile', { Cookie: alice })
+    await forge.stop()
+    expect([
+      answer.body.includes('<p class="note">Nothing is shared with you yet.</p>'),
+      answer.body.includes('<p class="note">No token yet. A token is what Git asks for as a password.</p>'),
+    ]).toEqual([true, true])
+  })
+
+  it('offers a token for as many days as the instance lets one live', async () => {
+    const { forge, owner } = await startOwned({ dataDir: temp.path })
+    const answer = await forge.send('GET', '/-/profile', { Cookie: owner })
+    await forge.stop()
+    expect(answer.body).toContain('<input name="days" type="number" min="1" max="366" value="90" required>')
+  })
+
+  it.each([
+    ['the profile', 'GET', '/-/profile', undefined],
+    ['the page of a new token', 'POST', '/-/tokens', 'name=ci&scope=read&days=7'],
+  ])('shows %s in the scheme the cookie keeps, with the switch that returns to the profile', async (_name, method, path, form) => {
+    const { forge, owner } = await startOwned({ dataDir: temp.path })
+    const answer = await forge.send(method, path, { ...FORM, Cookie: `${owner}; forge-look=dark` }, form)
+    await forge.stop()
+    expect([
+      answer.body.includes('<html lang="en" data-look="dark">'),
+      answer.body.includes('href="/-/prefer?look=auto&amp;back=%2F-%2Fprofile"'),
+    ]).toEqual([true, true])
   })
 
   it("lists a collaborator's repositories and offers no admin token", async () => {
@@ -56,7 +116,9 @@ describe('the profile page and the token forms', () => {
     const answer = await forge.send('GET', '/-/profile', { Cookie: alice })
     await forge.stop()
     expect([
-      answer.body.includes('<li><a href="/acme/widgets">acme/widgets</a> write</li>'),
+      answer.body.includes(
+        '<li class="row"><a class="name" href="/acme/widgets">acme/widgets</a><span class="meta"><span class="chip">You may write</span></span></li>'
+      ),
       answer.body.includes('value="admin"'),
     ]).toEqual([true, false])
   })
@@ -68,12 +130,24 @@ describe('the profile page and the token forms', () => {
     expect({
       status: answer.status,
       cache: answer.headers.get('cache-control'),
-      token: /<pre class="token">forge_[A-Za-z0-9_-]{43}<\/pre>/.test(answer.body),
+      robots: answer.headers.get('x-robots-tag'),
+      token: /<div class="clone"><code data-copy>forge_[A-Za-z0-9_-]{43}<\/code><\/div>/.test(answer.body),
     }).toEqual({
       status: 200,
       cache: 'no-store',
+      robots: 'noindex',
       token: true,
     })
+  })
+
+  it('names the page of a new token, and leads back to the profile', async () => {
+    const { forge, owner } = await startOwned({ dataDir: temp.path })
+    const answer = await forge.send('POST', '/-/tokens', { ...FORM, Cookie: owner }, 'name=ci&scope=write&days=7')
+    await forge.stop()
+    expect([
+      answer.body.includes('<title>New token · Spec Forge</title>'),
+      answer.body.includes('<p><a href="/-/profile">Back to your profile</a></p>'),
+    ]).toEqual([true, true])
   })
 
   it.each([

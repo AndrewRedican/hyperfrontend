@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
 import { gitClient } from '../__test-utils__/git-client'
-import { ORIGIN, startOwned } from '../__test-utils__/owner'
+import { ORIGIN, shownToken, startOwned } from '../__test-utils__/owner'
 
 describe('the transport', () => {
   const temp = useTempDir()
@@ -15,7 +15,7 @@ describe('the transport', () => {
       { Cookie: owner, Origin: ORIGIN, 'Content-Type': 'application/x-www-form-urlencoded' },
       'name=ci&scope=write&days=1'
     )
-    const token = /<pre class="token">([^<]+)<\/pre>/.exec(made.body)?.[1] as string
+    const token = shownToken(made.body) as string
     const client = gitClient(temp.mkdir('client'))
     const work = temp.mkdir('work')
     client.local(['init', '--quiet', '--initial-branch=main'], work)
@@ -46,7 +46,7 @@ describe('the transport', () => {
       { Cookie: owner, Origin: ORIGIN, 'Content-Type': 'application/x-www-form-urlencoded' },
       'name=reader&scope=read&days=1'
     )
-    const token = /<pre class="token">([^<]+)<\/pre>/.exec(made.body)?.[1] as string
+    const token = shownToken(made.body) as string
     const client = gitClient(temp.mkdir('client'))
     const work = temp.mkdir('work')
     client.local(['init', '--quiet', '--initial-branch=main'], work)
