@@ -94,13 +94,18 @@ const DEFAULT_MAX_BUFFER = 1024 * 1024
 /**
  * Runs `npm view` with the registry's timeout and returns what it prints.
  *
+ * The log level is pinned on the command line, which outranks the environment
+ * and every `.npmrc`. Under `loglevel=silent` (as `npm run -s` hands to every
+ * child) npm still fails a missing package but prints no E404, and
+ * {@link classifyNpmError} can tell absence only by that text.
+ *
  * @param state - The registry's configuration and cache
  * @param args - The arguments after `npm view`, already escaped
  * @param maxBuffer - The most output accepted, in bytes
  * @returns The standard output
  */
 function npmView(state: NpmRegistryState, args: readonly string[], maxBuffer: number): string {
-  const npm = shimCommand('npm', ['view', ...args])
+  const npm = shimCommand('npm', ['view', ...args, '--loglevel=error'])
   return execFileSync(npm.file, npm.args, {
     encoding: 'utf-8',
     timeout: state.config.timeout,
