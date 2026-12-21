@@ -6,6 +6,7 @@ import { entries, fromEntries } from '@hyperfrontend/immutable-api-utils/built-i
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { libraryOfE2e } from '@hyperfrontend/workspace/graph'
+import { HOST_LAYOUT } from '../host/layout'
 import { createPipelineWorkspace, PIPELINE_WORKSPACE } from './__test-utils__/workspace'
 import {
   buildChains,
@@ -558,6 +559,13 @@ describe('withNeeds across projects', () => {
       'demo-one:typecheck',
       'workspace:provision',
     ])
+  })
+
+  it('measures a size after the deploy of the statistics service it reports to', () => {
+    const statistics = withDeploy({ provider: 'railway', service: 'one', origin: HOST_LAYOUT.statistics.service })
+    const deployed = { ...graph, projects: createMap([...graph.projects, ['demo-one', statistics] as const]) }
+    const planned = linuxTasks(deployed, selection('demo-one:build'), true, false, SHIPPED, { builds: false, versions: ['lib-beta'] })
+    expect(withNeeds(deployed, planned).find((task) => task.id === 'lib-beta:size')?.needs).toEqual(['demo-one:deploy'])
   })
 
   it('runs the provision after every other task of the workspace chain', () => {

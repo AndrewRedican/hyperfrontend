@@ -18,6 +18,7 @@ import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { compareText, hasTarget, libraryOfE2e, prerequisitesOf, projectOfFile } from '@hyperfrontend/workspace/graph'
+import { HOST_LAYOUT } from '../host/layout'
 import {
   ALIAS_HOOK,
   declaredFloor,
@@ -107,6 +108,8 @@ interface DeployMetadata {
   readonly provider?: unknown
   /** The service. */
   readonly service?: unknown
+  /** Where the deployed service answers. */
+  readonly origin?: unknown
 }
 
 /**
@@ -118,6 +121,18 @@ interface DeployMetadata {
 export function railwayService(project: ProjectRecord): string | null {
   const deploy = project.configuration?.metadata?.['deploy'] as DeployMetadata | undefined
   return deploy?.provider === 'railway' && typeof deploy.service === 'string' ? deploy.service : null
+}
+
+/**
+ * Whether a project deploys the statistics service a main run uploads its size reports to: its `metadata.deploy` names that service's
+ * origin.
+ *
+ * @param project - A project of the graph, or undefined
+ * @returns True for the statistics service's own project
+ */
+function deploysStatistics(project: ProjectRecord | undefined): boolean {
+  const deploy = project?.configuration?.metadata?.['deploy'] as DeployMetadata | undefined
+  return deploy?.origin === HOST_LAYOUT.statistics.service
 }
 
 /**
@@ -446,7 +461,8 @@ export function siblingTasks(graph: WorkspaceGraph, linux: readonly PlanTask[], 
 /**
  * The tasks with their needs: a build after its chain's typecheck, what runs after a build
  * after it, a publish, a provision or a deploy after everything else of its chain, a publish after
- * the publishes of the packages it depends on, a deploy after the provision, and a task after
+ * the publishes of the packages it depends on, a deploy after the provision, a size after the
+ * deploy of the statistics service it reports to, and a task after
  * every task it needs first (what its `dependsOn` names, another project's task included),
  * whenever the task needed is in the same environment.
  *
@@ -464,6 +480,17 @@ export function withNeeds(graph: WorkspaceGraph, tasks: readonly PlanTask[]): Pl
     if (AFTER_BUILD.has(item.target) && has(item.environment, own('build'))) needs.add(own('build'))
     const measuredAfter = has(item.environment, own('publish')) ? own('publish') : own('build')
     if (item.target === PipelineTarget.Size && has(item.environment, measuredAfter)) needs.add(measuredAfter)
+    if (item.target === PipelineTarget.Size) {
+      // why: a report of a format the deployed statistics does not know yet is refused, so a size waits for a deploy of statistics in the same run
+      for (const other of tasks) {
+        if (
+          other.environment === item.environment &&
+          other.target === PipelineTarget.Deploy &&
+          deploysStatistics(graph.projects.get(other.project))
+        )
+          needs.add(other.id)
+      }
+    }
     if (CHAIN_LAST.has(item.target)) {
       for (const other of tasks) {
         if (other.environment === item.environment && other.project === item.project && !LAST_OF_ALL.has(other.target)) needs.add(other.id)
