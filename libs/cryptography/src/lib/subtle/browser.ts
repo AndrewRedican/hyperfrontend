@@ -17,7 +17,7 @@ const resolveSubtle = (): SubtleCrypto => {
  * every access, so importing this entry never needs the global to exist and a
  * runtime without it fails at the first primitive call with a descriptive error.
  */
-export const subtle: SubtleCrypto = new Proxy({} as SubtleCrypto, {
+export const subtle: SubtleCrypto = /*#__PURE__*/ new Proxy({} as SubtleCrypto, {
   get: (_target, property) => {
     const live = resolveSubtle()
     const member = get(live, property) as unknown
