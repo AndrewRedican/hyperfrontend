@@ -303,7 +303,7 @@ describe('the built service-forge, sealed with stand-ins', () => {
     })
 
     it('show a README the parser is slow on', () => {
-      expect(slow).toContain('<section class="readme">')
+      expect(slow).toContain('<section class="panel readme">')
     })
 
     it('leave the probe answering all the while the parser is at work', () => {
