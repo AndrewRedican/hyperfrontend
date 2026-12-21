@@ -486,7 +486,7 @@ The build output is the package, with the changelog the push step wrote. `--dry-
 npx hf run-many -t publish -p bytes
 ```
 
-[How to release libraries from their commits](/docs/guides/release-libraries-from-their-commits) runs the same target from CI with an `NPM_TOKEN`.
+[How to release libraries from their commits](/docs/guides/release-libraries-from-their-commits) runs the same target from CI, where a trusted publisher authenticates it.
 
 The release notes come from the same changelog. Create `release-notes.mjs` at the root:
 
