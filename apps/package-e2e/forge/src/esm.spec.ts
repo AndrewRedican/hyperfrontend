@@ -361,4 +361,39 @@ describe('@hyperfrontend/forge ESM', () => {
     })
     expect(reason).toBe('a Forgejo Actions job, which forgejoActionsHost reads')
   })
+
+  it("reads GitHub's published test delivery as another event from the any-host entry", () => {
+    const reading = consumer.run(async () => {
+      const { readWebhook } = await import('@hyperfrontend/forge/any-host')
+      const headers = { 'X-Hub-Signature-256': 'sha256=757107ea0eb2509fc211221cce984b8a37570b6d7586c22c46f4379c8b043e17' }
+      return readWebhook('github', headers, 'Hello, World!', "It's a Secret to Everybody")
+    })
+    expect(reading).toEqual({
+      event: { kind: 'github', name: null, delivery: '3_1gIbsr1bCvZ2KQgJ7DpTGR3YHH9wpLKGiKNiGCmG8', type: 'other' },
+      problem: null,
+      member: null,
+    })
+  })
+
+  it("reaches a Forgejo Actions job's change requests from the any-host entry", () => {
+    const answered = consumer.run(async () => {
+      const { changeRequestsOf, ciHostOf } = await import('@hyperfrontend/forge/any-host')
+      const variables = {
+        FORGEJO_ACTIONS: 'true',
+        GITHUB_ACTIONS: 'true',
+        FORGEJO_SERVER_URL: 'https://codeberg.org',
+        FORGEJO_API_URL: 'https://codeberg.org/api/v1',
+        FORGEJO_REPOSITORY: 'acme/app',
+        FORGEJO_RUN_ID: '9001',
+        FORGEJO_EVENT_NAME: 'push',
+        FORGEJO_SHA: '4f2a9c1',
+        FORGEJO_REF: 'refs/heads/main',
+        FORGEJO_TOKEN: 'a-token',
+      }
+      const files = { readText: (): string => '', append: (): void => undefined }
+      const ci = ciHostOf(variables, { files }).value
+      return ci === null ? null : { kind: ci.kind, reason: changeRequestsOf(ci, variables).reason }
+    })
+    expect(answered).toEqual({ kind: 'forgejo', reason: null })
+  })
 })
