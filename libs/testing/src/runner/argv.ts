@@ -11,9 +11,10 @@ import { normalizePath, relativePath } from './portable-paths'
  * found relative to.
  *
  * `__dirname` is read first so the CommonJS build locates them too; under ES modules the
- * identifier is absent and the module URL is used instead.
+ * identifier is absent and the module URL is used instead. It is read in a call marked pure,
+ * since a bundler takes a read of a global it does not know for an effect.
  */
-const OWN_DIRECTORY = typeof __dirname === 'undefined' ? dirname(fileURLToPath(import.meta.url)) : __dirname
+const OWN_DIRECTORY = /*#__PURE__*/ (() => (typeof __dirname === 'undefined' ? dirname(fileURLToPath(import.meta.url)) : __dirname))()
 
 /**
  * Everything needed to build one `node --test` invocation.

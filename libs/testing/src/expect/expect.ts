@@ -95,7 +95,7 @@ function negate<TSample>(build: (sample: TSample) => AsymmetricMatcher, label: s
 /**
  * The `expect` a spec imports, matching Jest's surface by name.
  */
-export const expect: ExpectApi = Object.assign(expectValue, {
+export const expect: ExpectApi = /*#__PURE__*/ Object.assign(expectValue, {
   any: (constructor: unknown): AsymmetricMatcher =>
     createAsymmetric(`Any(${describeConstructor(constructor)})`, (received) => matchesConstructor(received, constructor)),
   anything: (): AsymmetricMatcher => createAsymmetric('Anything', (received) => received !== null && received !== undefined),
