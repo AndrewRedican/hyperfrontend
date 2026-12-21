@@ -47,8 +47,10 @@ export const TYPESCRIPT = ['**/*.ts', '**/*.tsx']
 /** The JavaScript files, which see the browser's and Node's globals. */
 export const JAVASCRIPT = ['**/*.js', '**/*.jsx', '**/*.cjs', '**/*.mjs']
 
+// why: each rule set below is built inside a call marked pure, since a bundler must keep a spread of a call's result for the members it reads, and so would keep every set in a bundle that imports none
+
 /** The core and typescript-eslint rules the recommended sets and the workspace's adjustments leave on. */
-export const CODE_RULES: Readonly<Record<string, RuleSetting>> = {
+export const CODE_RULES: Readonly<Record<string, RuleSetting>> = /*#__PURE__*/ (() => ({
   ...on(`
     for-direction no-async-promise-executor no-case-declarations no-compare-neg-zero no-cond-assign no-constant-binary-expression
     no-constant-condition no-control-regex no-debugger no-delete-var no-dupe-else-if no-duplicate-case no-empty no-empty-character-class
@@ -65,10 +67,10 @@ export const CODE_RULES: Readonly<Record<string, RuleSetting>> = {
     typescript/no-empty-interface
   `),
   ...on('typescript/no-explicit-any typescript/no-unused-vars typescript/no-non-null-assertion', 'warn'),
-}
+}))()
 
 /** The JSDoc rules the recommended set turns on, as warnings. */
-export const JSDOC_RULES: Readonly<Record<string, RuleSetting>> = {
+export const JSDOC_RULES: Readonly<Record<string, RuleSetting>> = /*#__PURE__*/ (() => ({
   ...on(
     `
     jsdoc/check-access jsdoc/check-param-names jsdoc/check-property-names jsdoc/check-types jsdoc/check-values jsdoc/empty-tags
@@ -81,10 +83,10 @@ export const JSDOC_RULES: Readonly<Record<string, RuleSetting>> = {
     'warn'
   ),
   'jsdoc/check-tag-names': ['warn', { typed: true }],
-}
+}))()
 
 /** The React and hooks rules the recommended sets turn on, less the two a modern JSX transform and TypeScript make moot. */
-export const REACT_RULES: Readonly<Record<string, RuleSetting>> = {
+export const REACT_RULES: Readonly<Record<string, RuleSetting>> = /*#__PURE__*/ (() => ({
   ...on(`
     react/display-name react/jsx-key react/jsx-no-comment-textnodes react/jsx-no-duplicate-props react/jsx-no-target-blank react/jsx-no-undef
     react/jsx-uses-react react/jsx-uses-vars react/no-children-prop react/no-danger-with-children react/no-deprecated
@@ -93,4 +95,4 @@ export const REACT_RULES: Readonly<Record<string, RuleSetting>> = {
     react-hooks/rules-of-hooks
   `),
   'react-hooks/exhaustive-deps': 'warn',
-}
+}))()

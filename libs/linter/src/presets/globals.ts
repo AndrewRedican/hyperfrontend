@@ -159,8 +159,8 @@ const NAMES = `
 `
 
 /** The globals, each read-only. */
-export const BROWSER_AND_NODE_GLOBALS: LanguageSettings['globals'] = fromEntries(
-  NAMES.split(/\s+/)
+export const BROWSER_AND_NODE_GLOBALS: LanguageSettings['globals'] = /*#__PURE__*/ fromEntries(
+  /*#__PURE__*/ NAMES.split(/\s+/)
     .filter((name) => name !== '')
     .map((name) => [name, 'readonly'])
 )

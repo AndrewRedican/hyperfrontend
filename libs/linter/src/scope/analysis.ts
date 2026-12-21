@@ -25,7 +25,7 @@ export interface ScopeAnalysis {
 }
 
 /** The analyses built so far, by program. */
-const analyses = createWeakMap<Node, ScopeAnalysis>()
+const analyses = /*#__PURE__*/ createWeakMap<Node, ScopeAnalysis>()
 
 /**
  * Analyses a program's scopes.

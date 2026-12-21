@@ -77,7 +77,14 @@ export interface GlobalOptions {
 }
 
 /** The kinds of scope a `var` declaration lands in. */
-const VARIABLE_SCOPES = createSet<ScopeKind>(['class-field-initializer', 'class-static-block', 'function', 'global', 'module', 'tsModule'])
+const VARIABLE_SCOPES = /*#__PURE__*/ createSet<ScopeKind>([
+  'class-field-initializer',
+  'class-static-block',
+  'function',
+  'global',
+  'module',
+  'tsModule',
+])
 
 /**
  * A name declared in a scope, or known to the global scope.

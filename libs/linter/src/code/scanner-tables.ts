@@ -70,7 +70,7 @@ export const PUNCTUATORS: readonly string[] = [
 ]
 
 /** The words that are never identifiers. */
-export const RESERVED = createSet([
+export const RESERVED = /*#__PURE__*/ createSet([
   'break',
   'case',
   'catch',
