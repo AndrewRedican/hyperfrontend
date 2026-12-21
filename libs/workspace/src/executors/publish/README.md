@@ -20,7 +20,7 @@ Publishes a library's build output to the npm registry, and skips a version the 
 | `--otp`        | A one-time password for two-factor publishing                          |
 | `--provenance` | Attaches the provenance statement npm signs with the CI identity token |
 
-The token comes from NPM_TOKEN in the environment.
+npm authenticates the publish itself: in CI through the package's trusted publisher and the job's identity token, elsewhere through a token in npm's configuration.
 
 ```bash
 npx hf run my-utils:publish --dryRun
