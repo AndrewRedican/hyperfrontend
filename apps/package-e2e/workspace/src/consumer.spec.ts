@@ -365,8 +365,12 @@ describe('the executors of the package', () => {
     )
   })
 
-  it('previews the publish of the build output', () => {
-    expect(hf(['run', 'core:publish', '--dryRun']).status).toBe(0)
+  it('previews the publish of the build output, printing what it would publish', () => {
+    const run = hf(['run', 'core:publish', '--dryRun'])
+    expect({ status: run.status, stdout: run.stdout }).toEqual({
+      status: 0,
+      stdout: expect.stringContaining('Dry run complete for @consumer/core@1.2.3'),
+    })
   })
 })
 
