@@ -183,7 +183,7 @@ function readEntries(directory: string, route: string, exportsField: unknown): M
     const source = typeof target === 'string' ? resolveModule(manifest, target) : null
     if (source === null || !SOURCE.test(source)) continue
     const subpath = key === '.' ? '' : key.slice(2)
-    read.set(subpath, { subpath, route: subpath === '' ? route : `${route}${subpath}/`, source, symbols: readSymbols(source) })
+    read.set(subpath, { subpath, route: subpath === '' ? route : `${route}${subpath}/`, source, symbols: readSymbols(source, directory) })
   }
   return read
 }

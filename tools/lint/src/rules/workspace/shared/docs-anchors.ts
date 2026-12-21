@@ -133,6 +133,8 @@ function apiProblem(index: DocsIndex, path: string, anchor: string): string | nu
   if (parts === null) return null
   const [, , kind, member] = parts as unknown as [string, string, 'prop' | 'method', string]
   if ((kind === 'prop' ? symbol.properties : symbol.methods).includes(member)) return null
+  // why: a base the package does not declare gives members the rule cannot list, so an anchor to one it does not know is trusted.
+  if (symbol.open && !symbol.members.includes(member)) return null
   return `${name} has no ${kind === 'prop' ? 'property' : 'method'} '${member}' with an anchor of its own`
 }
 
