@@ -231,6 +231,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts close
 
+      checks: read # why: the check runs other apps filed on the commit are read, to report with the attempt what they ended as
+      statuses: read # why: the statuses set on the commit are read for the same report
       - name: Publish gate
         if: always()
         env:
