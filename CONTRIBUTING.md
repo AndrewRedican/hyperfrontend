@@ -181,7 +181,7 @@ By signing the CLA, you agree that:
 
 ### How to Sign the CLA
 
-1. **Read**: Read the [Contributor License Agreement](CLA.md)
+1. **Read**: Read the [Contributor License Agreement](https://github.com/AndrewRedican/hyperfrontend/blob/main/CLA.md)
 2. **Sign**: Comment on your pull request, from your own GitHub account, with exactly this sentence and nothing else:
 
    ```text
