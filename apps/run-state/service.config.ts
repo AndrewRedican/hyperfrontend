@@ -24,7 +24,7 @@ const immutable: RunStateSettings = {
           repositoryId: '1137650466',
           tenant: 'hyperfrontend',
           runPagePrefix: 'https://github.com/AndrewRedican/hyperfrontend/actions/runs/',
-          phases: ['plan', 'binary-budget', 'version-check', 'push-tags', 'release', 'native-builds'],
+          phases: ['plan', 'binary-budget', 'cla', 'version-check', 'push-tags', 'release', 'native-builds', 'other-checks'],
           coverageLeg: 'linux',
           webhook: {
             variable: 'RUN_STATE_GITHUB_WEBHOOK_SECRET',
