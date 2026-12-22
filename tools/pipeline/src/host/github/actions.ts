@@ -2,19 +2,22 @@
  * The CI host on GitHub Actions. The job is read by `@hyperfrontend/forge`'s GitHub Actions adapter:
  * the run, the workflow commands, the output and summary files, and the calls that list the run's
  * jobs, start another run and ask for an identity token. The pipeline adds its runners, the matrix
- * the plan hands on, and the title of the pull request a run checks.
+ * the plan hands on, the title of the pull request a run checks, and the read of what others report
+ * on a commit.
  *
  * @module host/github/actions
  */
 
 import type { Capability, CiFiles, CiHost, HostFetch } from '@hyperfrontend/forge'
-import type { GitHubEnvironment } from './api'
+import type { FetchLike, GitHubEnvironment } from './api'
+import type { ReadOtherChecks } from './other-checks'
 import { appendFileSync, readFileSync } from 'node:fs'
 import { absent, present } from '@hyperfrontend/forge'
 import { githubActionsHost } from '@hyperfrontend/forge/github'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { freeze, keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { githubOtherChecks } from './other-checks'
 
 /** The runner image each leg's job runs on; a job named after a leg runs that leg. */
 export const RUNNERS: Readonly<Record<string, string>> = freeze({
@@ -40,10 +43,15 @@ const NODE_FILES: CiFiles = freeze({
   append: (path: string, text: string) => appendFileSync(path, text),
 })
 
-/** The CI host of a workflow job: the contract, and what the pipeline reads of the run's event beyond it. */
+/** Sends a request, for the forge adapter and for the pipeline's own reads, each of which reads its own part of the answer; the global `fetch` in a job. */
+export type ActionsFetch = HostFetch & FetchLike
+
+/** The CI host of a workflow job: the contract, and what the pipeline reads of the run's event and of its commit beyond it. */
 export interface GitHubHost extends CiHost {
   /** The title of the pull request the run checks, as it was when the run started. Null on any other run and where the event holds none. */
   readonly changeTitle: string | null
+  /** Reads what others report on a commit: the checks that are no job of the given run. Null where the job holds no token or names no repository. */
+  readonly otherChecks: ReadOtherChecks | null
 }
 
 /**
@@ -53,7 +61,7 @@ export interface GitHubHost extends CiHost {
  * @param request - The request function
  * @returns The host, or the reason there is none, as anywhere outside a workflow job
  */
-export function githubActions(env: GitHubEnvironment, request: HostFetch): Capability<GitHubHost> {
+export function githubActions(env: GitHubEnvironment, request: ActionsFetch): Capability<GitHubHost> {
   // why: an interface has no index signature; a spread copy does, as githubChanges hands its environment
   const { value: host, reason } = githubActionsHost(
     { ...env },
@@ -63,6 +71,7 @@ export function githubActions(env: GitHubEnvironment, request: HostFetch): Capab
   return present({
     ...host,
     changeTitle: host.run.change?.title ?? null,
+    otherChecks: githubOtherChecks(env, request),
     fanOut: (legs: readonly string[]) => {
       const include = legs.map((leg) => {
         const runner = RUNNERS[leg]

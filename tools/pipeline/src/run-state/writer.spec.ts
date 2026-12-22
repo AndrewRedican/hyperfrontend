@@ -165,6 +165,7 @@ describe('closeAttempt', () => {
         { name: 'dispatch-native-builds', leg: null, state: 'ended', outcome: 'failure' },
       ],
       layout: { phases: { plan: 'plan', 'dispatch-native-builds': 'native-builds' }, watched: [] },
+      otherChecks: null,
       node: 'v24.18.0',
       readAt: 9000,
     })
@@ -182,6 +183,7 @@ describe('closeAttempt', () => {
       results: [],
       jobs: [{ name: 'plan', leg: null, state: 'ended', outcome: 'failure' }],
       layout: { phases: { plan: 'plan' }, watched: [] },
+      otherChecks: null,
       node: 'v24.18.0',
       readAt: 9000,
     })
@@ -189,6 +191,34 @@ describe('closeAttempt', () => {
       `open ${stringify([HEADER])}`,
       `phase ${stringify([{ schema: 1, phase: 'plan', state: 'ended', outcome: 'failure', startedAt: null, endedAt: 9000, url: null }])}`,
       `close ${stringify([{ schema: 1, outcome: 'failure', legs: {} }])}`,
+    ])
+  })
+
+  it("sends the phase of the commit's other checks after the phases of the jobs and before the end, which the run's own jobs alone decide", () => {
+    const { target, sent } = recording()
+    const otherChecks = {
+      schema: 1,
+      phase: 'other-checks',
+      state: 'ended',
+      outcome: 'failure',
+      startedAt: null,
+      endedAt: 9500,
+      url: null,
+    } as const
+    closeAttempt(target, {
+      header: HEADER,
+      plan: null,
+      results: [],
+      jobs: [{ name: 'plan', leg: null, state: 'ended', outcome: 'success' }],
+      layout: { phases: { plan: 'plan' }, watched: [] },
+      otherChecks,
+      node: 'v24.18.0',
+      readAt: 9000,
+    })
+    expect(sent.slice(1)).toEqual([
+      `phase ${stringify([{ schema: 1, phase: 'plan', state: 'ended', outcome: 'success', startedAt: null, endedAt: 9000, url: null }])}`,
+      `phase ${stringify([otherChecks])}`,
+      `close ${stringify([{ schema: 1, outcome: 'success', legs: {} }])}`,
     ])
   })
 })

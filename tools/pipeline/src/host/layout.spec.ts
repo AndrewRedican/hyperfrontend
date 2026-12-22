@@ -17,12 +17,13 @@ describe('HOST_LAYOUT', () => {
     expect(HOST_LAYOUT.mainDefinition).toBe('.github/workflows/ci-main.yml')
   })
 
-  it('names the run-state service the runs write to at the origin the badges are read from', () => {
+  it('names the run-state service the runs write to at the origin the badges are read from, and where the pages it takes lie', () => {
     expect(HOST_LAYOUT.runState).toEqual({
       service: 'https://runs.hyperfrontend.dev',
       tenant: 'hyperfrontend',
       host: 'github',
       audience: 'hyperfrontend-run-state',
+      runPages: 'https://github.com/AndrewRedican/hyperfrontend/actions/runs/',
     })
   })
 
@@ -49,6 +50,10 @@ describe('HOST_LAYOUT', () => {
   })
 
   it('builds the binaries of a new builder tag with the builder native pipeline', () => {
+  it('names the one phase that what others report on a commit is reported as', () => {
+    expect(HOST_LAYOUT.otherChecksPhase).toBe('other-checks')
+  })
+
     expect(HOST_LAYOUT.nativeBuilds).toEqual({ 'lib-builder': 'ci-lib-builder-native' })
   })
 
