@@ -12,11 +12,11 @@ This directory contains the CI/CD workflows for the hyperfrontend monorepo.
 **How it works**:
 
 1. The `plan` job builds the graph state cold, checks the formatting of every file, and runs `pipeline plan`: the owned selection of `typecheck`, `lint`, `test`, `build` and `e2e` from the merge base, folded into **chains** (one project on one environment, its tasks and the prerequisites between them), ranked heaviest first. The plan and the graph are uploaded as `pipeline-plan`, summarised on the run page with a reason per task and per skip, published as the `pipeline plan` check run on the head commit, and set the `environments` matrix.
-2. `version-check` checks, without changing anything, the version of every library owning a changed file (every library when a global configuration file changes), and gates the environments; `npx hf push` is what bumps versions, and the pre-push hook refuses a push that lacks a due bump.
+2. `version-check` checks, without changing anything, the version of every library owning a changed file (every library when a global configuration file changes, unless the selection judges the change to reach fewer), and gates the environments; `npx hf push` is what bumps versions, and the pre-push hook refuses a push that lacks a due bump.
 3. One `linux` job and, when any library or tool is selected, one `windows` and one `macos` job download the plan and run `pipeline run`: a scheduler starts every task whose prerequisites succeeded, as many at once as the runner has processors (library builds, at most two of them, before any other task), skips the dependents of a failure and keeps everything independent running. Each task of a project runs alone through `libs/workspace/bin/hf.mjs run <project>:<target>`, in its own process group so a cancel ends everything it started (the floor probe and the linter consumer smoke run their scripts on the Node.js release they are meant for); its output is replayed as one folded block when it ends. A task has a time limit by its target (`test` 20 minutes, `e2e` 45, `build` 75, `size` 30, any other 10): one that has not ended by then is stopped and ends as a failure whose detail starts `time-limit`, with the log it wrote so far. Linux chains carry build, e2e, probe and smoke; Windows and macOS chains each carry typecheck, lint, test, build and e2e of the libraries and tools, plus the smokes, and compare the graph-state digest with Linux.
 4. Every chain is a check run on the pull request (`lib-features (linux)`), and each environment's summary carries a task table and a Mermaid timeline; `pipeline-results-<os>` holds the results and the per-task logs.
-5. `status` aggregates `binary-budget`, `plan`, `version-check` and the environments, and passes when the plan finds nothing to run. Before that it runs `pipeline gate`: nothing publishes on a pull request, so this step reads what the publish gate of a main run reads (how each environment's job ended and the results it uploaded, through the API) and fails when those reads are not sound, which is where a change to the gate fails before the merge.
-6. The run's state goes to the run-state service as on main (below): `plan` opens the attempt (`pipeline open`), which names the pull request by its number and its title, and writes the plan, each environment writes its tasks as they start and end, and `status`, which always runs, ends the attempt (`pipeline close`).
+5. `status` aggregates `binary-budget`, `cla`, `plan`, `version-check` and the environments, and passes when the plan finds nothing to run. Before that it runs `pipeline gate`: nothing publishes on a pull request, so this step reads what the publish gate of a main run reads (how each environment's job ended and the results it uploaded, through the API) and fails when those reads are not sound, which is where a change to the gate fails before the merge.
+6. The run's state goes to the run-state service as on main (below): `plan` opens the attempt (`pipeline open`), which names the pull request by its number and its title, and writes the plan, each environment writes its tasks as they start and end, and `status`, which always runs, ends the attempt (`pipeline close`). Before the end it reads what others report on the head commit, which is no job of this run: the runs of the other workflows, the check runs of other apps and the commit statuses. They go to the service as one phase, `other-checks`: a failure when any of them failed, nothing while one still runs. While a workflow run or a check run on the commit still runs, `status` reads again every 20 seconds for up to 10 minutes; a pending status is not waited for. The pipeline's own check runs are not among them: nothing reads those back.
 
 **Inherited outcomes**:
 
@@ -39,11 +39,34 @@ A success whose task ended more than seven days ago, counted from the run it rea
 
 The main run after the merge never inherits. It plans from the last planned main commit and proves the merged tree before anything publishes.
 
+**Contributor License Agreement**:
+
+The `cla` job runs `pipeline cla` with a token that only reads (`contents: read`, `pull-requests: read`). It asks GitHub who opened the pull request and which commits its head adds to the base branch, and holds the account that opened it and the account of each commit's author to the [Contributor License Agreement](../../CLA.md). An application's account is not asked, since an application cannot agree to anything, and neither is the account that owns the repository, with whom the agreement is made. A commit whose author GitHub links to no account fails the job, named by its short id and its author's name: the author adds the commit's email address to their account, or commits again with an address the account holds.
+
+An account has signed when [`.github/cla-signatures.json`](../cla-signatures.json) on the base branch lists its numeric `id`. The job reads the file from `origin/<base>` and never from the pull request's own tree, so a pull request cannot sign for itself. A base branch without the file is a register nobody has signed, and a file of any other shape fails the job with what is wrong with it. A pull request, a register or a comment that cannot be read fails the job too.
+
+A contributor signs by commenting `I have read the CLA Document and I hereby sign the CLA`, and nothing else, on the pull request from their own account. While an account that is asked is missing from the register, the job fails and reads the pull request's comments: its log tells each account that has not commented how to sign, and prints, for each account that has, the entry that records its earliest such comment:
+
+```json
+{
+  "signatures": [
+    {
+      "account": "octocat",
+      "id": 583231,
+      "signedAt": "2026-04-08T10:54:15Z",
+      "comment": "https://github.com/AndrewRedican/hyperfrontend/pull/7#issuecomment-4205723908"
+    }
+  ]
+}
+```
+
+To record a signature, the maintainer re-runs the failed `cla` job once the contributor has commented, adds the entry its log prints to `signatures`, and lands the file on `main` through an ordinary commit. The job matches `id` alone; `account` is there for a reader, so an account that is renamed stays signed. A comment or a commit to `main` starts no run: re-running the job fetches the base branch and reads the register afresh, and so does the next push to the pull request.
+
 **Features**:
 
 - A new push cancels the run in progress, its environments included: their condition is `!cancelled()`, so a waiting one is skipped and a running one is stopped. `status` keeps `always()` and still ends the attempt in the run-state service
 - Each environment's job ends at 150 minutes; a task ends at its own limit before that, so a task that never ends costs its chain and not the job
-- Read-only permissions by default; `plan` adds `checks: write` for the plan check run, the environments add `checks: write` for the chain check runs, `status` adds `actions: read` to list the run's jobs and read the results the environments uploaded, and all three add `id-token: write` for the workload token the run-state service takes
+- Read-only permissions by default; `plan` adds `checks: write` for the plan check run, the environments add `checks: write` for the chain check runs, `status` adds `actions: read` to list the run's jobs, read the results the environments uploaded and list the other workflows' runs on the commit, with `checks: read` and `statuses: read` for the check runs and the statuses others set on it, and all three add `id-token: write` for the workload token the run-state service takes
 - The `run` step gets `GITHUB_TOKEN`, which the chain check runs and, on main, the wait for the Windows and macOS jobs and the read of the results they uploaded use; GitHub sets no token in the environment by itself
 - An `always()` step runs `pipeline finalize` after the run: a job killed by its time limit or a cancel still leaves `results-<os>.json` (rewritten as each task starts and ends), and the step ends the tasks that were running as cancelled, sends the leg's end and leaves no check run in progress. Check runs are best-effort: one the API will not complete is a notice, never a failed job
 - Uploads build artifacts and coverage for reuse
@@ -52,9 +75,10 @@ The main run after the merge never inherits. It plans from the last planned main
 
 - `plan`: Opens the attempt in the run-state service, then graph state, format check, the earlier runs' results, the plan and the matrix
 - `binary-budget`: The binary budget of the pull request, whether or not any task runs
+- `cla`: The Contributor License Agreement signatures of the pull request's accounts, whether or not any task runs
 - `version-check`: Validates version bumps were applied locally
 - `linux`, `windows`, `macos`: Run the plan
-- `status`: Ends the attempt in the run-state service after every other job, then aggregates results and provides final status
+- `status`: Ends the attempt in the run-state service after every other job, with what the commit's other checks ended as, then aggregates results and provides final status
 
 ### CI - Main Branch ([ci-main.yml](./ci-main.yml))
 
@@ -67,7 +91,7 @@ The main run after the merge never inherits. It plans from the last planned main
 2. The environments run as on a pull request. Before the first publish, the Linux scheduler waits for the `windows` and `macos` jobs to end through the jobs API. A job that succeeded holds nothing back. One that did not is judged chain by chain from the `pipeline-results-<os>` it uploaded: a publish is skipped when its own project's chain there is not proven a success, and so is the publish of every library that depends on it, each naming the task at the root; every other publish runs, and the job fails. Results that cannot be read, or a job that has not ended within its 150-minute limit, skip every publish with a chain on that environment. The run summary lists what became of each publish and what held it. Publishes run in dependency order (the publish of a package a library bundles or pins as a peer first), each `hf run <lib>:publish`, whose executor skips a version already on npm and asks npm for provenance. The provision runs after the workspace's lint, which checks every service's `@hyperfrontend/features` pin against its demo's lock: `tools/pipeline/scripts/railway-provision.mjs` plans `.railway/railway.ts` against the production environment and, when the plan shows changes, applies that pinned plan; a destructive plan (a service or volume the file no longer declares) fails it, so applying one stays a decision made by hand. A deploy waits for the provision and for the other tasks of its own demo: `tools/pipeline/scripts/railway-deploy.mjs` sends the pushed commit to the demo's Railway service with the `RAILWAY_TOKEN` secret (a project token of the production environment) and waits for the deployment to end, so the demo is live minutes after its own build passes, whatever the rest of the run is doing. Railway's own push trigger is quiet (`.railway/railway.ts` watches a path no commit touches), so nothing deploys twice.
 3. The coverage reports, the `dist` artifact and the results come from the Linux environment, whether or not every publish ran.
 4. Tags, releases and native builds follow the publishes, not the run's overall result, since a deploy or any other task can fail beside a publish that went out. `push-tags` runs whenever the plan had work and the run was not cancelled; it reads `results-linux.json` and tags `<project>@<version>` at the pushed head for each project whose `publish` task succeeded, never moving a tag that exists, and passes the tags it created on. `github-release` then makes a release for each of the newest version tags that lacks one, and `dispatch-native-builds` starts the native binary workflow for a `lib-builder` tag this run created, which attaches each binary to the tag's release with `pipeline attach`. A version on npm therefore always gets its tag, release and binaries, and a version that is not on npm gets none.
-5. The run's state goes to the run-state service, which draws the build and coverage badges and holds what the docs-site's pipeline and dependency explorers show. `plan` opens the attempt (`pipeline open --main`) right after the installation and writes the plan, each environment its tasks as they start and end, and `status`, which needs every other job and always runs, ends the attempt (`pipeline close --main`): it sends each environment's results again, a phase for each job that ran, and the end, a failure when any job failed, a tolerated tag or release job included, or a planned environment was skipped. `plan`, the environments and `status` ask for a workload token (`id-token: write`) for the run-state service, and the Linux environment uploads each size report to statistics with one. The environments hold that permission for npm too: a `publish` task is the only task whose environment keeps the variables a token is asked for with, so npm can sign the provenance statement and authenticate a trusted publish.
+5. The run's state goes to the run-state service, which draws the build and coverage badges and holds what the docs-site's pipeline and dependency explorers show. `plan` opens the attempt (`pipeline open --main`) right after the installation and writes the plan, each environment its tasks as they start and end, and `status`, which needs every other job and always runs, ends the attempt (`pipeline close --main`): it sends each environment's results again, a phase for each job that ran, the `other-checks` phase from one read of what others report on the commit (the runs of the other workflows, the check runs of other apps and the commit statuses; no phase while one of them still runs and none failed), and the end, a failure when any job failed, a tolerated tag or release job included, or a planned environment was skipped. `plan`, the environments and `status` ask for a workload token (`id-token: write`) for the run-state service, and the Linux environment uploads each size report to statistics with one. The environments hold that permission for npm too: a `publish` task is the only task whose environment keeps the variables a token is asked for with, so npm can sign the provenance statement and authenticate a trusted publish.
 
 **Size backfill**:
 
@@ -86,7 +110,7 @@ The job's limit is 330 minutes. A backfill shares no concurrency group with the 
 
 - `plan`: Graph state, format check, the plan with publishes and registry drift
 - `linux`, `windows`, `macos`: Run the plan; the Linux one publishes
-- `status`: Ends the attempt in the run-state service after every other job (`actions: read`, `id-token: write`), reads what the publish gate reads as on a pull request (`pipeline gate`), then aggregates results and provides final status
+- `status`: Ends the attempt in the run-state service after every other job, with what the commit's other checks ended as (`actions: read`, `checks: read`, `statuses: read`, `id-token: write`), reads what the publish gate reads as on a pull request (`pipeline gate`), then aggregates results and provides final status
 - `push-tags`: Tags the version of each project whose publish succeeded in this run and pushes the new tags
 - `create-github-release`: Creates GitHub releases with changelog for the newest version tags of each project, three unless the `RELEASE_LOOKBACK` repository variable says otherwise
 - `dispatch-native-builds`: Dispatches the native binary workflows for the tags `push-tags` created
@@ -182,7 +206,7 @@ The selection and execution of work are not actions: `tools/pipeline/bin/pipelin
 
 ### Pinned Action Versions
 
-Every third-party action but one is pinned to a commit SHA, and each of those releases runs on the `node24` runtime:
+Every third-party action is pinned to a commit SHA, and each of those releases runs on the `node24` runtime:
 
 - `actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd` (v6.0.2)
 - `actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238` (v6.2.0)
@@ -191,8 +215,6 @@ Every third-party action but one is pinned to a commit SHA, and each of those re
 - `actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306` (v5.0.3)
 - `actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3` (v9.0.0)
 - `github/codeql-action@819595899d1cfe1cc8699600736abce75d59edb3` (v4.39.6), for both `init` and `analyze`
-
-The one exception is `contributor-assistant/github-action@v2.6.1` in [cla.yml](./cla.yml): v2.6.1 is its newest release, it is named by tag, and it still declares the `node20` runtime.
 
 ### Permissions
 
