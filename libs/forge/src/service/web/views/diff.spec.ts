@@ -55,8 +55,10 @@ function parts(html: string): string[] {
  */
 function headings(html: string): string[] {
   return from(
-    html.matchAll(/<summary><span>([^<]*)<\/span><span class="counts">(.*?)<\/span><\/summary>/g),
-    (match) => `${match[1]} ${(match[2] as string).replace(/<[^<>]*>/g, '')}`
+    html.matchAll(
+      /<summary><span>([^<]*)<\/span><span class="counts"><span class="plus">([^<]*)<\/span> <span class="minus">([^<]*)<\/span><\/span><\/summary>/g
+    ),
+    (match) => `${match[1]} ${match[2]} ${match[3]}`
   )
 }
 

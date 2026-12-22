@@ -128,8 +128,15 @@ describe('lexMarkdown', () => {
   })
 
   describe('lists and quotations', () => {
-    it.each(['-', '*', '+', '1.', '12)', '>'])('reads the marker %s as punctuation', (marker) => {
-      expect(painted(`${marker} item`)).toEqual([`<span class="p">${marker.replace('>', '&gt;')}</span> item`])
+    it.each([
+      ['-', '-'],
+      ['*', '*'],
+      ['+', '+'],
+      ['1.', '1.'],
+      ['12)', '12)'],
+      ['>', '&gt;'],
+    ])('reads the marker %s as punctuation', (marker, shown) => {
+      expect(painted(`${marker} item`)).toEqual([`<span class="p">${shown}</span> item`])
     })
 
     it('reads the marker of a quotation that no space follows', () => {

@@ -192,9 +192,17 @@ describe('lexYaml', () => {
       ])
     })
 
-    it.each(['|', '>', '|-', '>+', '|2', '>2-', '|+1'])('reads %s as the opening of a block', (opening) => {
+    it.each([
+      ['|', '|'],
+      ['>', '&gt;'],
+      ['|-', '|-'],
+      ['>+', '&gt;+'],
+      ['|2', '|2'],
+      ['>2-', '&gt;2-'],
+      ['|+1', '|+1'],
+    ])('reads %s as the opening of a block', (opening, shown) => {
       expect(painted(`a: ${opening}\n b: 1`)).toEqual([
-        `<span class="d">a</span><span class="p">:</span> <span class="p">${opening.replace('>', '&gt;')}</span>`,
+        `<span class="d">a</span><span class="p">:</span> <span class="p">${shown}</span>`,
         '<span class="s"> b: 1</span>',
       ])
     })
