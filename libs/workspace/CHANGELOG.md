@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.13.0](https://github.com/AndrewRedican/hyperfrontend/compare/718263b7ff587a4b250b641884a379de0893874f...00f4824d47f772b5ba623901681a7824de2df4da) - 2026-12-22
+
+### Features
+
+- judge the root lock and manifest by content
+
 ## [0.12.1](https://github.com/AndrewRedican/hyperfrontend/compare/6003003bbc8425811991704c894d3c2e60f6579e...44925b1890bee8315888290454e5875fa4ce98e3) - 2026-12-21
 
 ### Bug Fixes
