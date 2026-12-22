@@ -14,7 +14,7 @@ export const BUILD_TARGET = 'build'
  *
  * A reason counts when it starts from a file another project owns: code the build reaches through
  * imports, or a declared input such as the builder. A global configuration file, or any other
- * file the workspace root owns, rebuilds every library and releases none.
+ * file the workspace root owns, rebuilds the libraries it reaches and releases none.
  *
  * @param graph - The workspace graph, asked which project owns a file
  * @param projectName - The library whose build was selected

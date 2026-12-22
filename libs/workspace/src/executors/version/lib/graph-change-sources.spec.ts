@@ -9,8 +9,10 @@ import { graphChangeSources, parseCommitFiles, selectReleaseBuilds, withShippedC
 jest.mock('../../../graph', () => ({
   ...jest.requireActual<typeof import('../../../graph')>('../../../graph'),
   changeSet: jest.fn(() => ({ files: [] })),
-  previousBaseTsconfigFile: jest.fn(),
-  previousWorkspaceFile: jest.fn(),
+  previousBaseTsconfigFile: jest.fn(() => ({ compilerOptions: {} })),
+  previousLockFile: jest.fn(() => ({ lockfileVersion: 3 })),
+  previousRootManifest: jest.fn(() => ({ name: '@fixture/root' })),
+  previousWorkspaceFile: jest.fn(() => ({ targetDefaults: {} })),
   selectAffected: jest.fn(),
 }))
 
@@ -104,6 +106,18 @@ describe('selectReleaseBuilds', () => {
       request: expect.objectContaining({ graph: GRAPH, targets: ['build'], ignoredInputs: ['engine', 'executorShared'] }),
       changes: ['/repo', 'base', 'head'],
     })
+  })
+
+  it('hands the selection each judged configuration file as it stood at the base', () => {
+    selectReleaseBuilds(GRAPH, '/repo', 'base', 'head')
+    expect(mockSelect.mock.calls[0]?.[0]).toEqual(
+      expect.objectContaining({
+        previousWorkspace: { targetDefaults: {} },
+        previousBaseTsconfig: { compilerOptions: {} },
+        previousLock: { lockfileVersion: 3 },
+        previousManifest: { name: '@fixture/root' },
+      })
+    )
   })
 
   it('answers no task when the selection has none for the build target', () => {

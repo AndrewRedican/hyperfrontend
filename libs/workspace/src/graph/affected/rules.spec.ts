@@ -7,10 +7,14 @@ import {
   dependentTask,
   fallback,
   globalConfig,
+  installChanged,
   isGlobalConfig,
   reached,
   sameAliases,
+  sameInstalls,
+  sameRequests,
   skipped,
+  unattributedInstall,
 } from './rules'
 
 const lib: ProjectRecord = {
@@ -67,6 +71,52 @@ describe('the reasons of a change to the path aliases', () => {
       file: 'tsconfig.base.json',
       path: [],
       message: 'tsconfig.base.json changed only in its path aliases, and no file lib-a:test reads imports through one that differs',
+    })
+  })
+})
+
+describe('the reasons of a change to what the lock file installs', () => {
+  it('name the package, the file read and its import for a task reading the file', () => {
+    const load = { name: '@types/dom', loader: 'libs/a/src/x.ts', written: 'dom/parse', declared: false, users: null }
+    expect(installChanged('package-lock.json', 'lib-a:test', load)).toEqual({
+      rule: 'install-changed',
+      file: 'package-lock.json',
+      path: ['file:libs/a/src/x.ts'],
+      message: 'package-lock.json installs @types/dom differently; lib-a:test reads libs/a/src/x.ts, which imports dom/parse',
+    })
+  })
+
+  it('name the project used and the manifest key for a task using the project that declares the package', () => {
+    const load = { name: 'dom', loader: 'libs/b/package.json', written: 'dependencies.dom', declared: true, users: 'lib-b' }
+    expect(installChanged('package-lock.json', 'lib-a:test', load).message).toBe(
+      'package-lock.json installs dom differently; lib-a:test uses lib-b, where libs/b/package.json declares dependencies.dom'
+    )
+  })
+
+  it('name the package no file answers for, and why, for every task', () => {
+    expect(unattributedInstall('package-lock.json', 'lib-a:test', 'compiler', 'compiler ships a command any task may run')).toEqual({
+      rule: 'global-config',
+      file: 'package-lock.json',
+      path: [],
+      message: 'package-lock.json installs compiler differently, and compiler ships a command any task may run; lib-a:test runs',
+    })
+  })
+
+  it('name the lock file for a task left out', () => {
+    expect(sameInstalls('package-lock.json', 'lib-a:test')).toEqual({
+      rule: 'same-installs',
+      file: 'package-lock.json',
+      path: [],
+      message: 'package-lock.json changed, but installs the same packages for every file lib-a:test reads and every project it uses',
+    })
+  })
+
+  it('name the manifest for a task it leaves out', () => {
+    expect(sameRequests('package.json', 'lib-a:test')).toEqual({
+      rule: 'same-installs',
+      file: 'package.json',
+      path: [],
+      message: 'package.json changed only in the packages it asks for, which the lock file answers; lib-a:test does not read it',
     })
   })
 })

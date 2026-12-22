@@ -13,13 +13,23 @@ import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { readJson } from './json'
 
 /** One installed package of the lock file. */
-interface LockEntry {
+export interface LockEntry {
   /** The installed version. */
   readonly version?: string
   /** Where the package was fetched from: a registry address, a `file:` path, or the directory a link points at. */
   readonly resolved?: string
+  /** The checksum of what was fetched. */
+  readonly integrity?: string
   /** Whether the entry links a directory in place of installing a package. */
   readonly link?: boolean
+  /** The commands the package ships, which an install links where any task can run them. */
+  readonly bin?: unknown
+  /** The packages it depends on, each with the range it asks for. */
+  readonly dependencies?: Readonly<Record<string, string>>
+  /** The packages it depends on where the platform has them. */
+  readonly optionalDependencies?: Readonly<Record<string, string>>
+  /** The packages it expects beside it. */
+  readonly peerDependencies?: Readonly<Record<string, string>>
 }
 
 /** The path of a package installed at the top level starts with this. */
@@ -28,8 +38,10 @@ const TOP_LEVEL = 'node_modules/'
 /** The address of a package a registry serves. */
 const REGISTRY_ADDRESS = /^https?:\/\//
 
-/** The lock file, as far as the versions are read. */
-interface LockFile {
+/** A `package-lock.json`, as far as the graph and the selection read it. */
+export interface LockFile {
+  /** The format the file is written in, which decides whether two lock files can be compared. */
+  readonly lockfileVersion?: number
   /** The installed packages by their path under the workspace. */
   readonly packages?: Readonly<Record<string, LockEntry>>
 }

@@ -8,14 +8,18 @@
  */
 
 import type { BaseTsconfig } from './affected/aliases'
+import type { BaseContents } from './affected/globals'
 import type { WorkspaceGraph } from './build'
 import type { WorkspaceFile } from './inputs'
+import type { LockFile } from './lockfile'
+import type { PackageManifest } from './model'
 import type { ChangeSet } from './selection'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { BASE_TSCONFIG } from './affected/aliases'
+import { LOCK_FILE, ROOT_MANIFEST } from './affected/installs'
 import { buildGraph } from './build'
 import { CACHE_FILE } from './imports'
 import { readWorkspaceFile } from './inputs'
@@ -131,6 +135,9 @@ export function previousGraph(root: string, changes: ChangeSet | null): Workspac
 /** The workspace file, read at the base when the change set touched it. */
 const WORKSPACE_FILE = 'hf.json'
 
+/** The most a file read at the base may hold: a lock file runs to megabytes, which the default of a megabyte would cut short. */
+const LARGEST_FILE = 1 << 28
+
 /**
  * A JSON file as it stood at the base of a change set, when the change set touched it.
  *
@@ -143,7 +150,12 @@ function jsonAtBase<Value>(root: string, changes: ChangeSet | null, path: string
   if (changes === null || !changes.changes.some((change) => change.path === path || change.previousPath === path)) return undefined
   try {
     return parseJsonText<Value>(
-      execFileSync('git', ['show', `${changes.base}:${path}`], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+      execFileSync('git', ['show', `${changes.base}:${path}`], {
+        cwd: root,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        maxBuffer: LARGEST_FILE,
+      })
     )
   } catch {
     return null
@@ -191,14 +203,50 @@ export function previousBaseTsconfigFile(root: string, changes: ChangeSet | null
   return jsonAtBase<BaseTsconfig>(root, changes, BASE_TSCONFIG) ?? undefined
 }
 
-/** What a selection reads from the base of a change. */
-export interface BaseRecords {
+/**
+ * The root `package-lock.json` as it stood at the base of a change set, when the selection needs
+ * it: only a change to the file asks what it installed before.
+ *
+ * @param root - The workspace root, absolute
+ * @param changes - The change set, or null for a selection of everything
+ * @returns The file's content at the base, or undefined when the change set leaves the file alone, or the base had none or one that does not parse
+ *
+ * @example Read only when the file changed
+ * ```typescript
+ * const changes = changeSet(root, 'main', null)
+ * const previousLock = previousLockFile(root, changes) // => undefined unless package-lock.json is among the changes
+ * selectAffected({ graph: workspaceGraph(root), changes, targets: ['test'], previousLock })
+ * ```
+ */
+export function previousLockFile(root: string, changes: ChangeSet | null): LockFile | undefined {
+  // why: without a readable base there is nothing to compare the installs with, and the change selects everything
+  return jsonAtBase<LockFile>(root, changes, LOCK_FILE) ?? undefined
+}
+
+/**
+ * The root `package.json` as it stood at the base of a change set, when the selection needs it:
+ * only a change to the file asks what else it said before, besides the packages it asked for.
+ *
+ * @param root - The workspace root, absolute
+ * @param changes - The change set, or null for a selection of everything
+ * @returns The file's content at the base, or undefined when the change set leaves the file alone, or the base had none or one that does not parse
+ *
+ * @example Read only when the file changed
+ * ```typescript
+ * const changes = changeSet(root, 'main', null)
+ * const previousManifest = previousRootManifest(root, changes) // => undefined unless package.json is among the changes
+ * selectAffected({ graph: workspaceGraph(root), changes, targets: ['test'], previousManifest })
+ * ```
+ */
+export function previousRootManifest(root: string, changes: ChangeSet | null): PackageManifest | undefined {
+  // why: without a readable base there is nothing to compare the manifest with, and the change selects everything
+  return jsonAtBase<PackageManifest>(root, changes, ROOT_MANIFEST) ?? undefined
+}
+
+/** What a selection reads from the base of a change: the judged configuration files, each when the change touched it, and the graph. */
+export interface BaseRecords extends BaseContents {
   /** The graph at the base, when a path was deleted or renamed. */
   readonly previous?: WorkspaceGraph
-  /** The `hf.json` at the base, when the change touched it. */
-  readonly previousWorkspace?: WorkspaceFile
-  /** The `tsconfig.base.json` at the base, when the change touched it. */
-  readonly previousBaseTsconfig?: BaseTsconfig
 }
 
 /**
@@ -207,7 +255,7 @@ export interface BaseRecords {
  *
  * @param root - The workspace root, absolute
  * @param changes - The change set, or null for a selection of everything
- * @returns The graph and the two judged configuration files as they stood at the base
+ * @returns The graph and the judged configuration files as they stood at the base
  *
  * @example Handing a selection the base of its change
  * ```typescript
@@ -220,5 +268,7 @@ export function baseRecords(root: string, changes: ChangeSet | null): BaseRecord
     previous: previousGraph(root, changes),
     previousWorkspace: previousWorkspaceFile(root, changes),
     previousBaseTsconfig: previousBaseTsconfigFile(root, changes),
+    previousLock: previousLockFile(root, changes),
+    previousManifest: previousRootManifest(root, changes),
   }
 }

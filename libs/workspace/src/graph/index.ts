@@ -7,6 +7,7 @@
 export type { AliasedImport, BaseCompilerOptions, BaseTsconfig } from './affected/aliases'
 export type { Closure, Fallback, Hop } from './affected/closure'
 export type { ExplainMode } from './affected/explain'
+export type { BaseContents } from './affected/globals'
 export type { ConfigurationKind } from './affected/rules'
 export type { SelectOptions } from './affected/select'
 export type { FileFilter, ProjectInput, RoleFilter, TaskInputs } from './affected/targets'
@@ -23,6 +24,7 @@ export type {
   TargetDefaults,
   WorkspaceFile,
 } from './inputs'
+export type { LockEntry, LockFile } from './lockfile'
 export type {
   BuiltinResolution,
   ConfigNode,
@@ -97,7 +99,14 @@ export { installedPackages } from './lockfile'
 export { EdgeKind, ImportKind, NodeKind, nodeId, RUN_COMMANDS, taskId } from './model'
 export { compareEdges, compareText, sortEdges } from './order'
 export { fileOf, packageNameOf, packagesOf, projectOfFile, resolveSpecifier, substituteWildcard, wildcardCapture } from './resolve'
-export { baseRecords, previousBaseTsconfigFile, previousGraph, previousWorkspaceFile } from './revision'
+export {
+  baseRecords,
+  previousBaseTsconfigFile,
+  previousGraph,
+  previousLockFile,
+  previousRootManifest,
+  previousWorkspaceFile,
+} from './revision'
 export { PRODUCTION_EXCLUSIONS, Role, roleOf } from './roles'
 export { ChangeStatus, ReasonRule } from './selection'
 export { hashesByPath, listFileRecords } from './store/files'
