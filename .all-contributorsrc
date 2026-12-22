@@ -39,6 +39,6 @@
     }
   ],
   "contributorsPerLine": 7,
-  "linkToUsage": true,
+  "linkToUsage": false,
   "badgeTemplate": "[![All Contributors](https://stats.hyperfrontend.dev/v1/repository/badges/contributors.svg?theme=dark)](#contributors)"
 }

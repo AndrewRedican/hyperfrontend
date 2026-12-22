@@ -15,6 +15,21 @@ export const ONE = { name: 'one', issuer: 'https://one.test' } as const
 /** Settings with an owner of the first provider. */
 export const OWNED: ForgeSettings = { ...SETTINGS, owners: [{ issuer: ONE.issuer, subject: 'owner-1' }] }
 
+/**
+ * Reads the token out of the page that shows it once.
+ *
+ * @param html - The page the token form answered with.
+ * @returns The token, or `undefined` when the page shows none.
+ *
+ * @example The token a form made
+ * ```typescript
+ * const token = shownToken((await forge.send('POST', '/-/tokens', headers, 'name=ci&scope=read&days=1')).body)
+ * ```
+ */
+export function shownToken(html: string): string | undefined {
+  return /<code data-copy>([^<]+)<\/code>/.exec(html)?.[1]
+}
+
 /** An instance with stand-in issuers and an owner signed in. */
 export interface OwnedForge {
   /** The instance. */

@@ -1,14 +1,15 @@
 /**
  * What each job of a main run writes to the run-state service: the plan job opens the attempt and
  * writes the plan, each leg its reports as its tasks start and end, and the job that always runs
- * sends every leg's reports again from their results files, the phases the host's list shows, and
- * the end. Every report is built by the functions of `wire`, so a report sent twice is one text.
+ * sends every leg's reports again from their results files, the phases the host's list shows, the
+ * phase the commit's other checks come to, and the end. Every report is built by the functions of
+ * `wire`, so a report sent twice is one text.
  *
  * @module run-state/writer
  */
 
 import type { HostJob } from '@hyperfrontend/forge'
-import type { AttemptRef, RunHeader, RunPlan } from '@hyperfrontend/forge/runs'
+import type { AttemptRef, EndedPhaseReport, RunHeader, RunPlan } from '@hyperfrontend/forge/runs'
 import type { RunStateWriter, UndeliveredWrite } from '@hyperfrontend/forge/runs/client'
 import type { RunReport } from '../pipeline/environment'
 import type { RunResults } from '../pipeline/model'
@@ -106,6 +107,8 @@ export interface CloseOptions {
   readonly jobs: readonly HostJob[] | null
   /** Which jobs count, and the phase each maps to. */
   readonly layout: ClosingJobs
+  /** The phase the commit's other checks come to, or null where there is none to state. It says nothing of how the run's own jobs ended. */
+  readonly otherChecks: EndedPhaseReport | null
   /** The Node.js release, where a file names none. */
   readonly node: string
   /** When the jobs were listed. */
@@ -114,17 +117,18 @@ export interface CloseOptions {
 
 /**
  * Ends the attempt: opens it and writes the plan again (both create-or-same), sends each of this attempt's legs again from its file,
- * then the phases of the jobs that ran, then the end.
+ * then the phases of the jobs that ran and the phase of the commit's other checks, then the end. Every phase goes before the end:
+ * the service reads a write that arrives after it as a contradiction.
  *
  * @param target - The writer and the attempt
- * @param options - The header, the plan, the results files, the jobs and the layout
- * @returns The end sent
+ * @param options - The header, the plan, the results files, the jobs, the layout and the phase of the other checks
+ * @returns The end sent, which the run's own jobs alone decide
  */
 export function closeAttempt(target: AttemptWriter, options: CloseOptions): ReturnType<typeof closingOf>['end'] {
   openAttempt(target, options.header, options.plan)
   for (const results of options.results) if (isOwnResults(results, target.ref)) sendLeg(target, results, options.node)
   const { phases, end } = closingOf(options.jobs, options.layout, options.plan?.legs ?? [], options.readAt)
-  for (const phase of phases) void target.writer.phase(target.ref, phase)
+  for (const phase of options.otherChecks === null ? phases : [...phases, options.otherChecks]) void target.writer.phase(target.ref, phase)
   void target.writer.close(target.ref, end)
   return end
 }

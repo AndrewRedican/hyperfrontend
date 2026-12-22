@@ -261,7 +261,11 @@ const RENDERERS = createMap<string, Renderer>([
   [
     'listItem',
     (node, sink, rendering) => {
-      sink.parts.push(typeof node.checked === 'boolean' ? `<li>${node.checked ? '[x] ' : '[ ] '}` : '<li>')
+      sink.parts.push(
+        typeof node.checked === 'boolean'
+          ? `<li class="task"><span class="box${node.checked ? ' done' : ''}" role="img" aria-label="${node.checked ? 'Done' : 'Not done'}"></span>`
+          : '<li>'
+      )
       each(node, sink, rendering)
       sink.parts.push('</li>')
     },

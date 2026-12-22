@@ -184,6 +184,18 @@ describe('createPlan', () => {
     }
   })
 
+  it('plans no task for a lock file that installs what the one at the base installed', () => {
+    const previousLock = { lockfileVersion: 3, packages: { '': {} } }
+    expect(chains(createPlan({ graph, changes: modified('package-lock.json'), main: false, previousLock }))).toEqual([])
+  })
+
+  it('plans the tasks of the root project alone for a root manifest that only asks for other packages than the one at the base', () => {
+    const previousManifest = { name: '@fixture/workspace', private: true, devDependencies: { typescript: '5.0.0' } }
+    expect(chains(createPlan({ graph, changes: modified('package.json'), main: false, previousManifest }))).toEqual([
+      'linux workspace: lint',
+    ])
+  })
+
   it('plans no deploy on main when everything is planned, since no change ships', () => {
     const targets = createPlan({ graph, changes: null, main: true }).chains.flatMap((chain) => chain.tasks.map((task) => task.target))
     expect(targets.filter((target) => target === 'deploy' || target === 'provision')).toEqual([])
@@ -271,7 +283,7 @@ describe('a change to the environment jobs', () => {
   })
 
   it('plans nothing for a workflow that defines no environment job', () => {
-    expect(chains(createPlan({ graph: withHf.graph, changes: modified('.github/workflows/cla.yml'), main: false }))).toEqual([])
+    expect(chains(createPlan({ graph: withHf.graph, changes: modified('.github/workflows/security-scan.yml'), main: false }))).toEqual([])
   })
 
   it('plans nothing when the project providing hf has no type check', () => {

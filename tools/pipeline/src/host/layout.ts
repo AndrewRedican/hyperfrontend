@@ -38,6 +38,8 @@ export interface RunStateService {
   readonly host: string
   /** The audience a workload token for the service is asked for. */
   readonly audience: string
+  /** What the address of every page the service takes for this repository starts with: the pages of its runs. */
+  readonly runPages: string
 }
 
 /** The pipeline definitions a change to which reaches past every task. */
@@ -62,6 +64,8 @@ export interface RepositoryHostLayout {
   readonly statistics: StatisticsService
   /** The phase each job that is no leg is reported as, by the job's name on the host. A job that is not listed sends no phase. */
   readonly phases: Readonly<Record<string, string>>
+  /** The one phase that what others report on a run's commit is reported as: the runs of the other pipeline definitions, the checks of the host's applications and the marks set on the commit. */
+  readonly otherChecksPhase: string
   /** The jobs that are neither a leg nor a phase whose failure still fails the run, by their names on the host. */
   readonly watchedJobs: readonly string[]
   /** The few of the host's credential variables a publishing task keeps, because the registry's client asks the host with them. */
@@ -80,6 +84,8 @@ export interface RepositoryHostLayout {
   readonly runAllLabel: string
   /** The label that allows a change request's binaries to grow past their budget. */
   readonly budgetApprovalLabel: string
+  /** The register of the accounts that signed the Contributor License Agreement, workspace-relative; read as the branch a change is proposed to holds it. */
+  readonly claRegister: string
 }
 
 /** The directory the host reads its own configuration from. */
@@ -126,16 +132,20 @@ export const HOST_LAYOUT: RepositoryHostLayout = freeze({
     tenant: 'hyperfrontend',
     host: 'github',
     audience: 'hyperfrontend-run-state',
+    // context: the service's settings hold a page to the same prefix, as `runPagePrefix` of this repository
+    runPages: `${REMOTE}/actions/runs/`,
   }),
   statistics: freeze({ service: 'https://stats.hyperfrontend.dev', audience: 'hyperfrontend-statistics' }),
   phases: freeze({
     plan: 'plan',
     'binary-budget': 'binary-budget',
+    cla: 'cla',
     'version-check': 'version-check',
     'push-tags': 'push-tags',
     'github-release': 'release',
     'dispatch-native-builds': 'native-builds',
   }),
+  otherChecksPhase: 'other-checks',
   watchedJobs: freeze([]),
   provenanceVariables: freeze(['ACTIONS_ID_TOKEN_REQUEST_URL', 'ACTIONS_ID_TOKEN_REQUEST_TOKEN']),
   nativeBuilds: freeze({ 'lib-builder': 'ci-lib-builder-native' }),
@@ -143,4 +153,5 @@ export const HOST_LAYOUT: RepositoryHostLayout = freeze({
   legResults: (leg: string) => freeze({ artifact: `pipeline-results-${leg}`, file: `results-${leg}.json` }),
   runAllLabel: 'pipeline-run-all',
   budgetApprovalLabel: 'binary-budget-approved',
+  claRegister: `${HOST_DIRECTORY}/cla-signatures.json`,
 })

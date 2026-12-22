@@ -15,12 +15,16 @@ export type {
   ForgeHookSecret,
   ForgeLimits,
   ForgeLink,
+  ForgeOperator,
   ForgeOwner,
   ForgeProvider,
   ForgeSettings,
   ForgeSite,
 } from './settings'
+export type { ForgeChangeClass, ForgeConventions } from './web/conventions'
 export type { ReadmeAlign, ReadmeNode, ReadmeParser } from './web/markdown'
+export type { ForgeMarks } from './web/static'
+export type { ForgeFonts, ForgeSyntax, ForgeTheme, ForgeTone } from './web/theme'
 export { restoreForge } from './backup/restore'
 export { s3BackupStore } from './backup/s3'
 export { directoryBackupStore } from './backup/store'
@@ -29,3 +33,4 @@ export { issueOwnerToken } from './commands/token'
 export { defineForge, runForge } from './define'
 export { settingsProblems } from './settings-problems'
 export { isReadmeWorker, serveReadmeWorker } from './web/readme-worker'
+export { DEFAULT_THEME } from './web/theme'

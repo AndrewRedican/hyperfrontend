@@ -5,10 +5,22 @@ import { freeze, keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/o
 export type ForgeSite = {
   /** 1 to 64 characters from space to `~`, without `"` or `\`. */
   readonly name: string
-  /** 0 to 8 links in every page's footer. */
+  /** 0 to 8 links in every page's foot and on the About page, the operator's policies first. */
   readonly links?: readonly ForgeLink[]
+  /** A line or two under the instance's name on the home page and the About page: 1 to 280 characters with no control character. */
+  readonly intro?: string
+  /** Who runs the instance, as the About page says it. Without it the page says that nobody is named. */
+  readonly operator?: ForgeOperator
   /** The text served at `/robots.txt` in place of Forge's own, at most 4,096 bytes. */
   readonly robots?: string
+}
+
+/** Whoever runs an instance: a name of 1 to 64 characters, any Unicode but a control, and optionally an `https:` address of theirs. */
+export type ForgeOperator = {
+  /** What they are called. */
+  readonly name: string
+  /** Where they are found: an `https:` address. */
+  readonly href?: string
 }
 
 /** A footer link: a label of 1 to 64 characters, any Unicode but a control, and an `https:` address. */

@@ -3,59 +3,45 @@
  * it and why, with every skip resting on a named rule. A task is selected by its own changed
  * inputs, by a changed file another project owns that its closure reaches under the target's
  * edge kinds, by a tool it runs, by the configuration of a dependency whose identity changed, by a
- * global configuration file, or by a task it runs after being selected. Two global files are
- * judged when their content at the base is at hand: `hf.json` selects a task only where the task
- * resolves differently, and a `tsconfig.base.json` whose path aliases alone changed selects a task
- * only where it reads a file importing through an alias that differs. A tool reaches the task
- * through the closure of its implementation only where the task's inputs do not name the tool's
- * project; where they do, the named files are the whole of what the task reads from it. A caller
- * may leave named inputs out by name, which is how the release flow reads the same graph without
- * the engine that runs every task.
+ * global configuration file, or by a task it runs after being selected. A global file is judged
+ * when its content at the base is at hand: `hf.json` selects a task only where the task resolves
+ * differently, a `tsconfig.base.json` whose path aliases alone changed selects a task only where
+ * it reads a file importing through an alias that differs, the lock file selects a task only
+ * where it reads a file that loads a package installed differently or uses the project of one
+ * whose package runs, and a root manifest that differs only in the packages it asks for selects
+ * no task beyond those of the root project and those naming it as an input. A tool reaches the
+ * task through the closure of its implementation only where the task's inputs do not name the
+ * tool's project; where they do, the named files are the whole of what the task reads from it. A
+ * caller may leave named inputs out by name, which is how the release flow reads the same graph
+ * without the engine that runs every task.
  *
  * @module graph/affected/select
  */
 
 import type { Glob } from '@hyperfrontend/linter/helpers'
 import type { WorkspaceGraph } from '../build'
-import type { WorkspaceFile } from '../inputs'
 import type { Edge, EdgeKind, EdgePath, FileNode, ProjectRecord, ToolNode } from '../model'
 import type { Role } from '../roles'
 import type { AffectedSet, ChangeSet, ChangeStatus, Reason, ReasonRule, TaskDecision } from '../selection'
-import type { AliasedImport, BaseTsconfig } from './aliases'
 import type { Closure, Hop } from './closure'
+import type { BaseContents, Judgement } from './globals'
 import type { TaskInputs } from './targets'
-import { join } from 'node:path'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { compileGlob } from '@hyperfrontend/linter/helpers'
 import { prerequisitesOf } from '../depends-on'
-import { readJson } from '../json'
 import { EdgeKind as Kinds } from '../model'
 import { compareText } from '../order'
 import { roleOf } from '../roles'
 import { ReasonRule as Rules } from '../selection'
 import { hasTarget } from '../workspace'
-import { aliasImporters, BASE_TSCONFIG, changedAliases } from './aliases'
 import { ALL_KINDS, closureOf, hopTo, ruleHop, traceOf } from './closure'
-import { targetResolution } from './resolution'
-import {
-  aliasChanged,
-  changedInput,
-  configurationKind,
-  dependentTask,
-  fallback,
-  globalConfig,
-  isGlobalConfig,
-  reached,
-  reason,
-  sameAliases,
-  sameResolution,
-  skipped,
-} from './rules'
+import { judgeGlobals } from './globals'
+import { changedInput, configurationKind, dependentTask, fallback, isGlobalConfig, reached, reason, skipped } from './rules'
 import { taskInputs } from './targets'
 
-/** What an analysis needs. */
-export interface SelectOptions {
+/** What an analysis needs: the graph, the change, the targets, and what the base of the change held, which lets a changed global configuration file be judged. */
+export interface SelectOptions extends BaseContents {
   /** The graph at the head of the change. */
   readonly graph: WorkspaceGraph
   /** The change set. */
@@ -64,16 +50,9 @@ export interface SelectOptions {
   readonly targets: readonly string[]
   /** The graph at the base of the change, which lets a deleted or renamed module name the tasks it reached. */
   readonly previous?: WorkspaceGraph
-  /** The `hf.json` at the base of the change, which lets a change to it select only the tasks that resolve differently afterwards. */
-  readonly previousWorkspace?: WorkspaceFile
-  /** The `tsconfig.base.json` at the base of the change, which lets a change to its path aliases alone select only the tasks reading a file that imports through an alias that differs. */
-  readonly previousBaseTsconfig?: BaseTsconfig
   /** Named inputs whose files do not count, by name: the release flow leaves out the engine, which changes what a task does and never what a build emits. An ignored input still names its project, so it still bounds what a tool implemented there reaches. */
   readonly ignoredInputs?: readonly string[]
 }
-
-/** The workspace file, whose change is judged task by task when its previous content is at hand. */
-const WORKSPACE_FILE = 'hf.json'
 
 /** One changed path. */
 interface ChangedPath {
@@ -83,6 +62,8 @@ interface ChangedPath {
   readonly status: ChangeStatus
   /** Whether the path is the previous path of a rename. */
   readonly renamed: boolean
+  /** Whether the path is a manifest judged to differ only in the packages it asks for, which leaves its project what it was to the tasks depending on it. */
+  readonly answered?: boolean
 }
 
 /** What one changed file means for one task. */
@@ -193,19 +174,10 @@ function changedPaths(changes: ChangeSet): ChangedPath[] {
  * ```
  */
 export function selectAffected(options: SelectOptions): Map<string, AffectedSet> {
-  const { graph, changes, previous = null, previousWorkspace, previousBaseTsconfig, ignoredInputs = [] } = options
+  const { graph, changes, previous = null, ignoredInputs = [] } = options
   const paths = changedPaths(changes)
   const globals = paths.filter((change) => isGlobalConfig(change.path))
-  // why: the file is compared only when it changed and its base content was handed over; otherwise its change selects everything, as any global configuration does
-  const judged = previousWorkspace !== undefined && globals.some((change) => change.path === WORKSPACE_FILE) ? previousWorkspace : null
-  // why: the file is read afresh rather than through the per-root memo, which may hold the content of another checkout of the same root
-  const current = judged === null ? null : (readJson<WorkspaceFile>(join(graph.root, WORKSPACE_FILE)) ?? {})
-  // why: only an edit is compared; a base tsconfig added, deleted or unreadable at the head selects everything, as any global configuration does
-  const edited =
-    previousBaseTsconfig !== undefined && globals.some((change) => change.path === BASE_TSCONFIG && change.status === 'modified')
-  const headTsconfig = edited ? readJson<BaseTsconfig>(join(graph.root, BASE_TSCONFIG)) : null
-  const aliased = headTsconfig === null ? null : changedAliases(previousBaseTsconfig as BaseTsconfig, headTsconfig)
-  const importers: ReadonlyMap<string, AliasedImport> | null = aliased === null ? null : aliasImporters(graph, aliased)
+  const judgements = judgeGlobals(graph, globals, options)
   const deleted = createSet(
     paths.filter((change) => change.status === 'deleted' && !change.renamed).flatMap((change) => [change.path, stemOf(change.path)])
   )
@@ -310,6 +282,23 @@ export function selectAffected(options: SelectOptions): Map<string, AffectedSet>
   const declaredTool = (project: ProjectRecord, target: string, inputs: TaskInputs, owner: string): ToolNode | null =>
     toolsOf(project, target).find((tool) => tool.project === owner && declares(inputs, tool)) ?? null
 
+  const toolReach = (tool: ToolNode, name: string): Closure => {
+    let reach = tools.get(tool.id)
+    if (reach === undefined) {
+      const implementer = graph.projects.get(name) as ProjectRecord
+      const seeds =
+        tool.entry !== null
+          ? [tool.entry]
+          : implementer.files.filter((file) => {
+              const role = roleOf(file, implementer.root)
+              return role !== 'spec' && role !== 'test-config' && role !== 'lint-config'
+            })
+      reach = closureOf(graph, seeds, TOOL_KINDS)
+      tools.set(tool.id, reach)
+    }
+    return reach
+  }
+
   const toolReaching = (
     project: ProjectRecord,
     target: string,
@@ -320,20 +309,7 @@ export function selectAffected(options: SelectOptions): Map<string, AffectedSet>
     for (const tool of toolsOf(project, target)) {
       // why: a projects input naming the tool's project is the workspace saying which of its files the task reads; the closure of the implementation would say more
       if (tool.project === null || declares(inputs, tool)) continue
-      let reach = tools.get(tool.id)
-      if (reach === undefined) {
-        const implementer = graph.projects.get(tool.project) as ProjectRecord
-        const seeds =
-          tool.entry !== null
-            ? [tool.entry]
-            : implementer.files.filter((file) => {
-                const role = roleOf(file, implementer.root)
-                return role !== 'spec' && role !== 'test-config' && role !== 'lint-config'
-              })
-        reach = closureOf(graph, seeds, TOOL_KINDS)
-        tools.set(tool.id, reach)
-      }
-      if (hopTo(reach, change.path, owner) !== null) return { id: tool.id, project: tool.project }
+      if (hopTo(toolReach(tool, tool.project), change.path, owner) !== null) return { id: tool.id, project: tool.project }
     }
     return null
   }
@@ -370,7 +346,7 @@ export function selectAffected(options: SelectOptions): Map<string, AffectedSet>
     if (inputs.dependencies === null) return skip(skipped(Rules.Unreachable, path, task, `${task} reads no dependency inputs`))
     const kind = configurationKind(path, owner)
     const touches = closure.touched.has(owner.name) || closure.projects.has(owner.name)
-    if (kind === 'manifest' && touches)
+    if (kind === 'manifest' && touches && change.answered !== true)
       return select(
         reached(Rules.DependencyManifest, path, task, [`project:${owner.name}`], `the manifest of ${owner.name}, a dependency, changed`)
       )
@@ -428,7 +404,7 @@ export function selectAffected(options: SelectOptions): Map<string, AffectedSet>
   }
 
   const reads = (project: ProjectRecord, target: string, inputs: TaskInputs, closure: Closure, path: string): boolean => {
-    // why: an importer is a file an edge of this graph was drawn from, so the graph holds its node
+    // why: a reader is a file an edge of this graph was drawn from or the manifest of one of its projects, so the graph holds its node
     const { role, project: owning } = graph.nodes.get(`file:${path}`) as FileNode
     if (owning === project.name) return inputs.reach(path, role)
     const owner = graph.projectOf(path)
@@ -438,6 +414,15 @@ export function selectAffected(options: SelectOptions): Map<string, AffectedSet>
     if (owner === null || inputs.dependencies === null) return false
     return hopTo(closure, path, owner.name) !== null && inputs.dependencies(owner.root)(path, role)
   }
+
+  const uses = (project: ProjectRecord, target: string, inputs: TaskInputs, closure: Closure, name: string): boolean =>
+    // why: a project loads a package where no import shows it, by a preload or a worker, so whatever uses the project answers to the package: an input naming it, a tool it implements or that reaches it, a file of it the task reads
+    inputs.projects.some((input) => input.project === name) ||
+    toolsOf(project, target).some(
+      (tool) =>
+        tool.project === name || (tool.project !== null && !declares(inputs, tool) && toolReach(tool, tool.project).touched.has(name))
+    ) ||
+    (inputs.dependencies !== null && closure.touched.has(name))
 
   const fallbackReason = (edge: Edge, rule: ReasonRule, project: string): Reason => {
     const labelled = relabel(rule, edge)
@@ -463,24 +448,25 @@ export function selectAffected(options: SelectOptions): Map<string, AffectedSet>
       const task = `${project.name}:${target}`
       const inputs = taskInputs(graph.root, project, target)
       const closure = closureFor(graph, project, inputs, false)
-      const unchanged =
-        judged !== null && current !== null && targetResolution(judged, project, target) === targetResolution(current, project, target)
       const decision: Decision = { reasons: [], skips: [] }
       for (const change of globals) {
-        const aliases = change.path === BASE_TSCONFIG ? importers : null
-        if (change.path === WORKSPACE_FILE ? !unchanged : aliases === null) {
-          decision.reasons.push(globalConfig(change.path, task))
+        const judgement = judgements.get(change.path) as Judgement
+        const whole = judgement.whole(project, target, task)
+        // why: judged, the file keeps its ordinary standing as a file of the root project, so a task that names it among its inputs is still selected
+        const standing = { ...change, answered: judgement.answered }
+        const outcome = whole === null ? decideFile(project, target, task, inputs, closure, standing) : select(whole)
+        if (outcome.selected) {
+          decision.reasons.push(outcome.reason)
           continue
         }
-        // why: judged, the file keeps its ordinary standing as a file of the root project, so a task that names it among its inputs is still selected
-        const outcome = decideFile(project, target, task, inputs, closure, change)
-        if (outcome.selected) decision.reasons.push(outcome.reason)
-        else if (aliases === null) decision.skips.push(sameResolution(change.path, task))
-        else {
-          const read = [...aliases].find(([path]) => reads(project, target, inputs, closure, path))
-          if (read === undefined) decision.skips.push(sameAliases(change.path, task))
-          else decision.reasons.push(aliasChanged(change.path, task, read[1].alias, read[0], read[1].specifier))
-        }
+        const read = [...judgement.readers].find(
+          ([path, reader]) =>
+            reader.owner === project.name ||
+            reads(project, target, inputs, closure, path) ||
+            (reader.users !== null && uses(project, target, inputs, closure, reader.users))
+        )
+        if (read === undefined) decision.skips.push(judgement.skip(task))
+        else decision.reasons.push(read[1].reason(task))
       }
       for (const change of paths) {
         if (isGlobalConfig(change.path)) continue

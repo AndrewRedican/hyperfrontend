@@ -190,7 +190,7 @@ describe('blocksInheritance', () => {
         'libs/workspace/src/graph/changes.ts',
         'libs/workspace/bin/package.json',
         '.github/workflows/ci-main.yml',
-        '.github/workflows/cla.yml',
+        '.github/workflows/security-scan.yml',
         'libs/alpha/.npmrc',
       ].filter(blocksInheritance)
     ).toEqual([])

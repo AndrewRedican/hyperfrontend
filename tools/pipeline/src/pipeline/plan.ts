@@ -11,6 +11,7 @@ import type {
   AffectedSet,
   BaseTsconfig,
   ChangeSet,
+  LockFile,
   PackageManifest,
   SelectOptions,
   WorkspaceFile,
@@ -36,8 +37,9 @@ const BUILD_TARGET = 'build'
 /**
  * The named input `hf.json` gives the manifest of the builder. A release counts it, since the
  * builder's dependencies shape what every library ships; a plan leaves it out, since a build
- * inside the workspace takes those dependencies from the root install, whose manifest and lock
- * file select every task when they change.
+ * inside the workspace takes those dependencies from the root install, whose lock file selects
+ * the tasks that load a package it installs differently, and every task where no file answers
+ * for the package.
  */
 export const TOOLCHAIN_MANIFEST_INPUT = 'toolchainManifest'
 
@@ -59,6 +61,10 @@ export interface PlanOptions {
   readonly previousWorkspace?: WorkspaceFile
   /** The `tsconfig.base.json` at the base, which lets a change to its path aliases alone select only the tasks reading a file that imports through an alias that differs. */
   readonly previousBaseTsconfig?: BaseTsconfig
+  /** The root `package-lock.json` at the base, which lets a change to it select only the tasks that load a package installed differently. */
+  readonly previousLock?: LockFile
+  /** The root `package.json` at the base, which lets a change to the packages it asks for alone select only the tasks of the root project and those naming the file as an input. */
+  readonly previousManifest?: PackageManifest
   /** Which libraries the plan measures the size of; none when left out. */
   readonly measured?: Measured
 }
@@ -132,6 +138,8 @@ function revisions(options: PlanOptions): Omit<SelectOptions, 'targets'> {
     previous: options.previous,
     previousWorkspace: options.previousWorkspace,
     previousBaseTsconfig: options.previousBaseTsconfig,
+    previousLock: options.previousLock,
+    previousManifest: options.previousManifest,
   }
 }
 

@@ -147,6 +147,87 @@ export function sameAliases(file: string, task: string): Reason {
   )
 }
 
+/** The load of a package installed differently that a task answers to. */
+export interface InstallLoad {
+  /** The package installed differently. */
+  readonly name: string
+  /** The file that loads it. */
+  readonly loader: string
+  /** What the file writes: the specifier it imports, or the manifest key declaring the package. */
+  readonly written: string
+  /** Whether the file is a manifest declaring the package, as against a file importing it. */
+  readonly declared: boolean
+  /** The project whose users the load selects, or null where it selects the readers of the file alone. */
+  readonly users: string | null
+}
+
+/**
+ * The reason a change to the lock file selects a task: the task reads a file that loads a package
+ * installed differently, or uses the project of one.
+ *
+ * @param file - The changed lock file
+ * @param task - The task selected
+ * @param load - The package, the file that loads it and how the task answers to it
+ * @returns The reason
+ */
+export function installChanged(file: string, task: string, load: InstallLoad): Reason {
+  const loads = `${load.declared ? 'declares' : 'imports'} ${load.written}`
+  return reason(
+    Rules.InstallChanged,
+    file,
+    [`file:${load.loader}`],
+    `${file} installs ${load.name} differently; ${task} ${load.users === null ? `reads ${load.loader}, which` : `uses ${load.users}, where ${load.loader}`} ${loads}`
+  )
+}
+
+/**
+ * The reason a change to the lock file selects every task: a package is installed differently
+ * that no file answers for.
+ *
+ * @param file - The changed lock file
+ * @param task - The task selected
+ * @param name - The package installed differently
+ * @param why - Why any task may load the package
+ * @returns The reason
+ */
+export function unattributedInstall(file: string, task: string, name: string, why: string): Reason {
+  return reason(Rules.GlobalConfig, file, [], `${file} installs ${name} differently, and ${why}; ${task} runs`)
+}
+
+/**
+ * The reason a change to the lock file leaves a task out: no file the task reads loads a package
+ * installed differently.
+ *
+ * @param file - The changed lock file
+ * @param task - The task left out
+ * @returns The reason
+ */
+export function sameInstalls(file: string, task: string): Reason {
+  return reason(
+    Rules.SameInstalls,
+    file,
+    [],
+    `${file} changed, but installs the same packages for every file ${task} reads and every project it uses`
+  )
+}
+
+/**
+ * The reason a change to the packages the root manifest asks for leaves a task out: what is
+ * installed for the task is what the lock file says.
+ *
+ * @param file - The changed root manifest
+ * @param task - The task left out
+ * @returns The reason
+ */
+export function sameRequests(file: string, task: string): Reason {
+  return reason(
+    Rules.SameInstalls,
+    file,
+    [],
+    `${file} changed only in the packages it asks for, which the lock file answers; ${task} does not read it`
+  )
+}
+
 /**
  * The reason a task's own input changed.
  *

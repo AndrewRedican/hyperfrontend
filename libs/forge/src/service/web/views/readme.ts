@@ -1,7 +1,8 @@
 import { escapeHtml } from '../html'
+import { icon } from '../icons'
 import { note } from './parts'
 
-/** A directory's README as its page shows it. */
+/** A README as a page shows it below a listing. */
 export interface ReadmeView {
   /** The file's name. */
   readonly name: string
@@ -12,14 +13,14 @@ export interface ReadmeView {
 }
 
 /**
- * Writes a README as preformatted text.
+ * Writes a README that is shown as text.
  *
  * @param text - The file's text.
- * @returns The escaped text in a `pre`.
+ * @returns The text, preformatted.
  *
- * @example A plain README
+ * @example A README that is plain text
  * ```typescript
- * readmeText('Widgets <2>') // => '<pre>Widgets &lt;2&gt;</pre>'
+ * readmeText('Widgets\n=======\n') // => '<pre>Widgets\n=======\n</pre>'
  * ```
  */
 export function readmeText(text: string): string {
@@ -27,17 +28,17 @@ export function readmeText(text: string): string {
 }
 
 /**
- * Writes the README below a directory's listing: its name, the line that says how it is shown when there is one, and the README.
+ * Writes a directory's README as a panel under its name.
  *
- * @param view - The name, the line and the body; `null` for a directory without a README.
- * @returns The section's HTML, or the empty text.
+ * @param view - The README, or `null` for a directory without one.
+ * @returns The panel, or the empty text.
  *
- * @example A README the renderer gave up on
+ * @example A rendered README
  * ```typescript
- * readmeView({ name: 'README.md', line: 'This README could not be rendered, so it is shown as text.', body: readmeText(source) })
+ * readmeView({ name: 'README.md', line: null, body: '<h1>Widgets</h1>' })
  * ```
  */
 export function readmeView(view: ReadmeView | null): string {
   if (view === null) return ''
-  return `<section class="readme"><h2>${escapeHtml(view.name)}</h2>${view.line === null ? '' : note(view.line)}${view.body}</section>`
+  return `<section class="panel readme"><div class="head"><span>${icon('prose')} ${escapeHtml(view.name)}</span></div><div class="body prose">${view.line === null ? '' : note(view.line)}${view.body}</div></section>`
 }

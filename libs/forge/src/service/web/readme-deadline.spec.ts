@@ -19,7 +19,7 @@ describe('a README whose render never ends', () => {
     const answer = await pages.forge.send('GET', SPINNING)
     await pages.forge.stop()
     expect(answer.body).toContain(
-      `<p class="note">This README could not be rendered, so it is shown as text.</p><pre>${STAND_IN.spin}</pre></section>`
+      `<p class="note">This README could not be rendered, so it is shown as text.</p><pre>${STAND_IN.spin}</pre></div></section>`
     )
   })
 

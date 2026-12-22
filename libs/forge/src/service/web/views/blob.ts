@@ -1,9 +1,14 @@
+import type { Heat } from '../changes'
 import type { TreeEntry } from '../git'
 import { escapeHtml } from '../html'
-import { addressOf, note } from './parts'
-import { trail } from './tree'
+import { icon } from '../icons'
+import { kindOf } from '../roles'
+import { addressOf, heatMark, note, sizeOf } from './parts'
 
-/** What a file's page shows. */
+/** How a file is shown: its text, rendered Markdown, a picture, or a line that says why it is not shown. */
+export type BlobFace = 'source' | 'rendered' | 'picture' | 'binary' | 'large'
+
+/** A file's page. */
 export interface BlobView {
   /** The repository's path below the origin. */
   readonly base: string
@@ -13,44 +18,81 @@ export interface BlobView {
   readonly path: readonly string[]
   /** The file's entry in its directory. */
   readonly entry: TreeEntry
-  /** The file's text, or `null` for a file that is not shown. */
-  readonly text: string | null
-  /** For a file that is not shown, whether it is binary; otherwise it is too large. */
-  readonly binary: boolean
+  /** How the file is shown. */
+  readonly face: BlobFace
+  /** The file's lines as HTML, for the source face; the first 10,000 of them. */
+  readonly lines: readonly string[]
+  /** Whether the file holds more lines than are shown. */
+  readonly more: boolean
+  /** The rendered Markdown, for the rendered face. */
+  readonly rendered: string
+  /** A line above what is shown, already escaped, or `null`. */
+  readonly line: string | null
+  /** Whether the file is Markdown, which has two faces. */
+  readonly markdown: boolean
+  /** How strongly the latest changeset touched the file. */
+  readonly heat: Heat
 }
 
-/**
- * Writes a file's text with a number and an anchor `L<n>` per line, the numbers beside the text so that copying the text copies no number.
- *
- * @param text - The file's text.
- * @returns The numbers and the text.
- */
-function numbered(text: string): string {
-  const lines = text.split(/\r?\n/)
-  // how: a file that ends with a line feed has no line after it
-  const count = lines.length - (text.endsWith('\n') && lines.length > 1 ? 1 : 0)
-  const numbers = lines.slice(0, count).map((_, index) => `<a id="L${index + 1}" href="#L${index + 1}">${index + 1}</a>`)
-  return `<div class="blob"><pre class="lines">${numbers.join('\n')}</pre><pre class="code">${escapeHtml(text)}</pre></div>`
-}
+/** The most lines of a file a page shows. */
+export const PAGE_SHOWN_LINES = 10000
 
 /**
- * Writes a file at a revision: where it is, its size and the link to its bytes, then its text with line numbers, or the line that says
- * it is binary or too large to show. A symbolic link is shown as the text of its target and never followed.
+ * Writes a file's lines with their numbers: the numbers in a column of their own that a selection leaves out, each line an element a
+ * number links to.
  *
- * @param view - The file and what is shown of it.
- * @returns The page's HTML.
+ * @param lines - The lines, already HTML.
+ * @returns The two columns.
  *
- * @example A file too large to show
+ * @example One highlighted line
  * ```typescript
- * blobView({ base: '/acme/widgets', revision: 'main', path: ['big.csv'], entry, text: null, binary: false })
+ * numbered(['<span class="k">const</span> a = 1'])
+ * ```
+ */
+export function numbered(lines: readonly string[]): string {
+  const numbers = lines.map((_, index) => `<a href="#L${index + 1}">${index + 1}</a>`)
+  const code = lines.map((line, index) => `<span class="l" id="L${index + 1}">${line}\n</span>`)
+  return `<div class="blob"><pre class="lines" aria-hidden="true">${numbers.join('')}</pre><pre class="code"><code>${code.join('')}</code></pre></div>`
+}
+
+/**
+ * Writes a file's page: a head that says what the file is, how large, and whether the latest changeset touched it, with the way to its
+ * raw bytes and, for Markdown, to its other face; then the file as text with line numbers, as rendered Markdown, as a picture, or as one
+ * line that says why it is not shown.
+ *
+ * @param view - The file and how it is shown.
+ * @returns The panel.
+ *
+ * @example A source file
+ * ```typescript
+ * blobView({ base: '/acme/widgets', revision: 'main', path: ['src', 'index.ts'], entry, face: 'source', lines, more: false, rendered: '', line: null, markdown: false, heat: 'none' })
  * ```
  */
 export function blobView(view: BlobView): string {
-  const raw = `<a href="${addressOf(view.base, 'raw', view.revision, view.path)}">Raw</a>`
-  const size = `${view.entry.size ?? 0} bytes`
+  const raw = addressOf(view.base, 'raw', view.revision, view.path)
+  const page = addressOf(view.base, 'blob', view.revision, view.path)
+  const size = view.entry.size ?? 0
+  const kind = view.entry.mode === '120000' ? 'Symbolic link' : kindOf(view.entry.name)
+  const faces = view.markdown
+    ? `<span class="faces"><a href="${page}?face=rendered"${view.face === 'rendered' ? ' aria-current="true"' : ''}>Rendered</a><a href="${page}?face=source"${view.face === 'source' ? ' aria-current="true"' : ''}>Source</a></span>`
+    : ''
+  const said = [
+    kind,
+    sizeOf(size),
+    view.face === 'source' ? `${view.lines.length}${view.more ? '+' : ''} ${view.lines.length === 1 ? 'line' : 'lines'}` : '',
+  ].filter((part) => part !== '')
   const body =
-    view.text === null
-      ? note(`This file is ${view.binary ? 'binary' : 'too large to show'} (${size}). ${raw}`)
-      : `${note(`${view.entry.mode === '120000' ? 'Symbolic link to the path below, ' : ''}${size} · ${raw}`)}${numbered(view.text)}`
-  return `${trail(view.base, view.revision, view.path)}\n${body}`
+    view.face === 'source'
+      ? `${view.more ? note(`This file holds more lines than the 10,000 shown. <a href="${raw}">Its raw bytes</a> hold all of them.`) : ''}${numbered(view.lines)}`
+      : view.face === 'rendered'
+        ? `<div class="body prose">${view.rendered}</div>`
+        : view.face === 'picture'
+          ? `<img class="shown" src="${raw}" alt="${escapeHtml(view.entry.name)}">`
+          : `<div class="body">${note(`This file is ${view.face === 'binary' ? 'binary' : 'too large to show'} (${sizeOf(size)}). <a href="${raw}">Download it</a>.`)}</div>`
+  return [
+    `<section class="panel"><div class="head"><span>${said.map((part) => escapeHtml(part)).join(' · ')}</span>${heatMark(view.heat)}`,
+    `<span class="end">${faces}<a href="${raw}">${icon('download')} Raw</a></span></div>`,
+    view.line === null ? '' : `<div class="body">${note(view.line)}</div>`,
+    `${body}</section>`,
+  ].join('')
 }

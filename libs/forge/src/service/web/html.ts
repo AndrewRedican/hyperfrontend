@@ -1,25 +1,76 @@
 /* lint-disable workspace/lib-require-jsdoc-example */
 import type { ServiceResponse } from '@hyperfrontend/server'
 import type { ForgeSite } from '../settings'
+import type { Look, Stance } from './prefs'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { icon, ICON_SPRITE } from './icons'
+import { isLocalAddress, LOOKS, preferAddress } from './prefs'
+import { touchmark } from './touchmark'
 
 /** Whether a page may be kept by a shared cache: a page of a public repository to nobody, or anything else. */
 export type PageAudience = 'public' | 'private'
 
+/** What every page of an instance has in common, made once when it starts. */
+export interface Frame {
+  /** The instance's site settings. */
+  readonly site: ForgeSite
+  /** The instance's origin, which a canonical address starts with. */
+  readonly origin: string
+  /** The address of the stylesheet. */
+  readonly sheet: string
+  /** The address of the script. */
+  readonly script: string
+  /** The address of the icon a browser shows for the instance. */
+  readonly icon: string
+  /** The mark at the root of the line at the top, an SVG element. */
+  readonly mark: string
+}
+
+/** One step of the trail in the line at the top. */
+export interface Crumb {
+  /** What it reads. */
+  readonly label: string
+  /** Where it leads, a path of the instance. */
+  readonly href: string
+}
+
+/** Whose page it is, which is all a touchmark is drawn from. */
+export interface PageCaller {
+  /** The provider's issuer. */
+  readonly issuer: string
+  /** The person's subject at it. */
+  readonly subject: string
+}
+
 /** A page as the layout is handed it. */
 export interface Page {
-  /** The page's own title, before the site's name. */
+  /** The page's own title, before the site's name; the empty text for the home page. */
   readonly title: string
   /** The page's HTML, every text in it already escaped. */
   readonly body: string
-  /** Whether a person is signed in, which decides the header's link. */
-  readonly signedIn: boolean
+  /** The scheme the reader chose. */
+  readonly look: Look
+  /** The stance the page is written in, for a page that has one. */
+  readonly stance?: Stance
+  /** The trail to the page, which is its heading; none for a page about no repository. */
+  readonly trail?: readonly Crumb[]
+  /** The signed-in person, or `null` for nobody. */
+  readonly caller: PageCaller | null
+  /** The page's own path and query, which a switch and the sign-in return to. */
+  readonly here: string
+  /** A sentence for a search engine's listing; left out when there is none. */
+  readonly description?: string
+  /** The page's canonical path, for a page a search engine may index; without one the page says `noindex`. */
+  readonly canonical?: string
 }
 
-// note: The policy of every page: no script anywhere, styles and images from the instance alone, forms posting to it alone.
-const PAGE_POLICY = "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+// note: The policy of every page: styles, one script, images and requests from the instance alone, forms posting to it alone, nothing inline.
+const PAGE_POLICY =
+  "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
 const ESCAPES: Readonly<Record<string, string>> = freeze({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })
+
+const LOOK_NAMES: Readonly<Record<Look, string>> = freeze({ auto: 'automatic', light: 'light', dark: 'dark' })
 
 /**
  * Escapes a text for HTML, in an element or an attribute: `&`, `<`, `>`, `"` and `'`.
@@ -32,24 +83,71 @@ export function escapeHtml(text: string): string {
 }
 
 /**
- * Writes a page in the one layout: the site's name in the title and the header, the sign-in or profile link, the page, and a footer of the
- * site's links. The library writes no name of its own.
+ * Writes the switch of the scheme: one link that leads to the next of automatic, light and dark, and says which one is shown. It holds
+ * the three icons, of which the stylesheet shows the one of the scheme the document is in.
  *
- * @param site - The instance's site settings.
- * @param page - The page's title, body and whether a person is signed in.
+ * @param page - The page, for the scheme it is in and where it returns to.
+ * @returns The link.
+ */
+function lookSwitch(page: Page): string {
+  const next = LOOKS[(LOOKS.indexOf(page.look) + 1) % LOOKS.length] as Look
+  return `<a class="tool look" rel="nofollow" href="${escapeHtml(preferAddress('look', next, page.here))}" aria-label="Appearance: ${LOOK_NAMES[page.look]}. Switch to ${LOOK_NAMES[next]}." title="Appearance: ${LOOK_NAMES[page.look]}">${icon('auto')}${icon('sun')}${icon('moon')}</a>`
+}
+
+/**
+ * Writes the head of a page: its title, what a search engine is told, and the instance's icon, stylesheet and script.
+ *
+ * @param frame - What every page of the instance has in common.
+ * @param page - What this one document says: its title, its body and who reads it.
+ * @returns The `head` element.
+ */
+function headOf(frame: Frame, page: Page): string {
+  const name = escapeHtml(frame.site.name)
+  return [
+    '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark">',
+    `<title>${page.title === '' ? name : `${escapeHtml(page.title)} · ${name}`}</title>`,
+    page.description === undefined ? '' : `<meta name="description" content="${escapeHtml(page.description)}">`,
+    page.canonical === undefined
+      ? '<meta name="robots" content="noindex">'
+      : `<link rel="canonical" href="${escapeHtml(`${frame.origin}${page.canonical}`)}">`,
+    `<link rel="icon" type="image/svg+xml" href="${frame.icon}"><link rel="stylesheet" href="${frame.sheet}"><script src="${frame.script}" defer></script></head>`,
+  ].join('')
+}
+
+/**
+ * Writes a page in the one layout: a line at the top that holds the instance's mark, the trail to the page, the switch of the scheme and
+ * the account; the page; and a foot with the instance's name and links on one side and the way to the About page on the other. No name
+ * of the library's own is in it.
+ *
+ * @param frame - What every page of the instance has in common.
+ * @param page - What this one document says: its title, its body and who reads it.
  * @returns The document's HTML.
  */
-export function layout(site: ForgeSite, page: Page): string {
-  const name = escapeHtml(site.name)
-  const account = page.signedIn ? '<a href="/-/profile">Profile</a>' : '<a href="/-/auth/sign-in">Sign in</a>'
-  const links = (site.links ?? []).map((link) => `<a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a>`).join(' ')
+export function layout(frame: Frame, page: Page): string {
+  const name = escapeHtml(frame.site.name)
+  const steps = (page.trail ?? []).map(
+    (crumb, index, all) =>
+      `<a href="${escapeHtml(crumb.href)}"${index === all.length - 1 ? ' aria-current="page"' : ''}>${escapeHtml(crumb.label)}</a>`
+  )
+  const trail =
+    steps.length === 0
+      ? `<div class="trail"><a href="/">${name}</a></div>`
+      : `<h1 class="trail">${steps.join('<span class="sep">/</span>')}</h1>`
+  // why: a page of the sign-in itself offers no link to it, which would lead back to that page once the person has signed in
+  const account =
+    page.caller !== null
+      ? `<a class="tool account" href="/-/profile" aria-label="Your profile" title="Your profile">${touchmark(page.caller.issuer, page.caller.subject)}</a>`
+      : page.here.startsWith('/-/auth/')
+        ? ''
+        : `<a class="tool" href="/-/auth/sign-in${isLocalAddress(page.here) ? `?return_to=${escapeHtml(encodeURIComponent(page.here))}` : ''}">Sign in</a>`
+  const links = (frame.site.links ?? []).map((link) => `<a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a>`).join('')
   return [
     '<!doctype html>',
-    '<html lang="en">',
-    `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(page.title)} · ${name}</title><link rel="stylesheet" href="/-/forge.css"></head>`,
-    `<body><header class="site"><a class="site-name" href="/">${name}</a><nav>${account}</nav></header>`,
-    `<main>${page.body}</main>`,
-    `<footer class="site">${links}</footer></body></html>`,
+    `<html lang="en" data-look="${page.look}">`,
+    headOf(frame, page),
+    `<body>${ICON_SPRITE}<a class="skip" href="#main">Skip to the content</a><header class="top"><a class="mark" href="/" aria-label="${name}">${frame.mark}</a>${trail}<div class="tools">${lookSwitch(page)}${account}</div></header>`,
+    `<main id="main"${page.stance === undefined ? '' : ` data-stance="${page.stance}"`}>${page.body}</main>`,
+    `<footer class="foot"><span>${name}</span>${links}<a class="about" href="/-/about">About</a></footer></body></html>`,
   ].join('\n')
 }
 

@@ -3,6 +3,7 @@ import type {
   ForgeHookSecret,
   ForgeLimits,
   ForgeLink,
+  ForgeOperator,
   ForgeOwner,
   ForgeProvider,
   ForgeSettings,
@@ -110,15 +111,47 @@ function isIssuer(value: unknown): boolean {
 }
 
 /**
+ * Tells whether a value is a text within a length that holds no control character.
+ *
+ * @param value - Anything.
+ * @param most - The most characters it may have.
+ * @returns `true` for such a text of at least one character.
+ */
+function isPlainText(value: unknown, most: number): boolean {
+  if (typeof value !== 'string' || value.length < 1 || value.length > most) return false
+  for (let index = 0; index < value.length; index++) {
+    const code = value.charCodeAt(index)
+    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) return false
+  }
+  return true
+}
+
+/**
+ * Checks who runs the instance.
+ *
+ * @param operator - The member `site.operator`.
+ * @returns The lines of what is wrong.
+ */
+function operatorProblems(operator: unknown): string[] {
+  const shape = shapeProblems(operator, 'site.operator', ['name'], ['href'])
+  if (shape.length > 0) return shape
+  const { name, href } = operator as ForgeOperator
+  return [
+    ...unless(isPlainLabel(name), '"site.operator.name" must be 1 to 64 characters with no control character.'),
+    ...unless(href === undefined || parsedUrl(href)?.protocol === 'https:', '"site.operator.href" must be an https address.'),
+  ]
+}
+
+/**
  * Checks the site.
  *
  * @param site - The member `site`.
  * @returns The lines of what is wrong.
  */
 function siteProblems(site: unknown): string[] {
-  const shape = shapeProblems(site, 'site', ['name'], ['links', 'robots'])
+  const shape = shapeProblems(site, 'site', ['name'], ['links', 'robots', 'intro', 'operator'])
   if (shape.length > 0) return shape
-  const { name, links = [], robots = '' } = site as ForgeSite
+  const { name, links = [], robots = '', intro, operator } = site as ForgeSite
   return [
     ...unless(textOf(name, SITE_NAME), '"site.name" must be 1 to 64 characters from space to "~", without \'"\' or "\\".'),
     ...listProblems(links, 'site.links', 0, 8, (link, here) => {
@@ -134,6 +167,8 @@ function siteProblems(site: unknown): string[] {
       typeof robots === 'string' && createTextEncoder().encode(robots).length <= 4096,
       '"site.robots" must be a text of at most 4,096 bytes.'
     ),
+    ...unless(intro === undefined || isPlainText(intro, 280), '"site.intro" must be 1 to 280 characters with no control character.'),
+    ...(operator === undefined ? [] : operatorProblems(operator)),
   ]
 }
 

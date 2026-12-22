@@ -2,7 +2,8 @@
  * What the pipeline's commands write to the run-state service on a main run and a change run:
  * `open` opens the attempt, `plan` writes the plan and, on a main run, the graph the explorer draws,
  * each leg its reports as its tasks start and end and `finalize` again from the file a stopped leg
- * left, and `close` ends the attempt after sending every leg's reports again. On a main run, `open` and
+ * left, and `close` ends the attempt after sending every leg's reports again, with the phase that what
+ * others report on the run's commit comes to. On a main run, `open` and
  * `close` also ask the host which change request the commit merged. Off a CI host, on a run
  * that is neither, or in a job that may not ask for a workload token, nothing is written. What the
  * pipeline asks of the service, the planned commits and a change request's earlier runs, needs no credential.
@@ -17,6 +18,7 @@ import type { RunReport } from '../src/pipeline/environment'
 import type { RunOutcome } from '../src/pipeline/execute'
 import type { Environment, Plan, PlanTask, RunResults } from '../src/pipeline/model'
 import type { EarlierReads } from '../src/run-state/earlier'
+import type { OtherCheck } from '../src/run-state/other-checks'
 import type { AttemptWriter } from '../src/run-state/writer'
 import { execFileSync } from 'node:child_process'
 import { runStateClient } from '@hyperfrontend/forge/runs/client'
@@ -25,20 +27,25 @@ import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { HOST_LAYOUT } from '../src/host/layout'
 import { explorerDocument } from '../src/pipeline/explorer'
+import { pause } from '../src/pipeline/siblings'
 import { withCoverage } from '../src/run-state/coverage'
 import { withheldVariables } from '../src/run-state/credentials'
 import { mergesOf } from '../src/run-state/merges'
+import { OTHER_CHECKS_INTERVAL_MS, OTHER_CHECKS_LIMIT_MS, otherChecksPhase } from '../src/run-state/other-checks'
 import { targetSettingsOf } from '../src/run-state/targets'
 import { attemptRefOf, graphDocumentOf, runHeaderOf, runPlanOf } from '../src/run-state/wire'
 import { closeAttempt, endLeg, legReport, openAttempt, sendLeg, undeliveredLines } from '../src/run-state/writer'
+import { STOP_SIGNALS } from './pipeline-options'
 
 /** Where the pipeline keeps its files, workspace-relative. */
 const PIPELINE_DIRECTORY = '.hf/pipeline'
 
-/** The CI host as the run-state commands read it: the contract, and the title a change run's header carries. */
+/** The CI host as the run-state commands read it: the contract, the title a change run's header carries, and what others report on a commit. */
 export interface RunStateHost extends CiHost {
   /** The title of the change request the run checks, as the host handed it when the run started. Null on any other run and where the host hands none. */
   readonly changeTitle: string | null
+  /** Reads the checks on a commit that are no job of the given run. Null where the host cannot be asked. */
+  readonly otherChecks: ((commit: string, run: string) => Promise<readonly OtherCheck[]>) | null
 }
 
 /** What the commands share with the pipeline's command line. */
@@ -216,15 +223,44 @@ export function runStateCommands(context: RunStateContext): RunStateCommands {
       } catch (error) {
         notice(`the run's jobs could not be listed: ${error instanceof Error ? error.message : String(error)}`)
       }
+      // why: the wait for the other checks below can take minutes, and a phase whose job the host gives no end ended when the jobs were listed
+      const readAt = dateNow()
       const merges = await mergesOfRun(main)
+      const { commit, id } = runOf()
+      const readOthers = host?.otherChecks ?? null
+      // why: a job told to stop, as when a newer push cancels its run, has seconds left: enough to end the attempt, and none to wait for anyone's check
+      const stopped = new AbortController()
+      for (const signal of STOP_SIGNALS)
+        process.once(signal, () => {
+          say(`received ${signal}: ending the attempt now, whatever other checks still run`)
+          stopped.abort()
+        })
+      const otherChecks =
+        readOthers === null
+          ? null
+          : await otherChecksPhase({
+              read: () => readOthers(commit, id),
+              // why: the other checks of a change's commit end minutes after its run, and whoever reads the change waits for all of them; a main run ends its attempt as soon as its own jobs have ended
+              wait: !main,
+              intervalMs: OTHER_CHECKS_INTERVAL_MS,
+              limitMs: OTHER_CHECKS_LIMIT_MS,
+              now: dateNow,
+              sleep: pause,
+              signal: stopped.signal,
+              say,
+              notice,
+              phase: HOST_LAYOUT.otherChecksPhase,
+              runPages: HOST_LAYOUT.runState.runPages,
+            })
       const end = closeAttempt(target, {
         header: headerOf(runOf(), merges),
         plan: planned === null ? null : runPlanOf(planned, target.ref.host),
         results,
         jobs,
         layout: { phases: HOST_LAYOUT.phases, watched: HOST_LAYOUT.watchedJobs },
+        otherChecks,
         node: process.version,
-        readAt: dateNow(),
+        readAt,
       })
       say(`run state: the attempt ended ${end.outcome}`)
       await settle(target)

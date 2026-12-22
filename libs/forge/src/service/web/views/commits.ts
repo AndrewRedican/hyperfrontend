@@ -1,60 +1,59 @@
+import type { ForgeChangeClass } from '../conventions'
 import type { CommitSummary } from '../git'
 import { escapeHtml } from '../html'
-import { note, when } from './parts'
+import { chipsOf } from './changes'
+import { authorOf, note, timeOf } from './parts'
 
-/** What a page of commits shows. */
+/** Commits as a page lists them. */
 export interface CommitsView {
   /** The repository's path below the origin. */
   readonly base: string
-  /** The revision as the address wrote it. */
-  readonly revision: string
-  /** The commits of this page, newest first. */
+  /** The commits shown, newest first. */
   readonly commits: readonly CommitSummary[]
-  /** The page's number, from 1. */
-  readonly page: number
-  /** Whether a page of older commits follows. */
-  readonly older: boolean
+  /** Reads the class of a commit's first line; `null` for a commit without one. */
+  readonly classOf: (subject: string) => ForgeChangeClass | null
+  /** The present, in milliseconds. */
+  readonly now: number
 }
 
 /**
- * Writes a list of commits: each one's id as a link to its page, its subject, its author's name and its time. An email is never shown.
+ * Writes commits as rows: what kind of change each is, its first line as the way to the commit, who wrote it, when, and its id.
  *
- * @param base - The repository's path below the origin.
- * @param commits - The commits, newest first.
- * @returns The list as a table.
+ * @param view - The commits.
+ * @returns The list, or a line for none.
  *
- * @example The commits a comparison lists
+ * @example The commits of a page
  * ```typescript
- * commitRows('/acme/widgets', [{ id: '4f2a…', author: 'Ada', time: 1796774400, subject: 'Add the pages' }])
+ * commitRows({ base: '/acme/widgets', commits, classOf: conventions.classOf, now })
  * ```
  */
-export function commitRows(base: string, commits: readonly CommitSummary[]): string {
-  const rows = commits.map(
+export function commitRows(view: CommitsView): string {
+  if (view.commits.length === 0) return note('No commits to show.')
+  const base = escapeHtml(view.base)
+  const rows = view.commits.map(
     (commit) =>
-      `<tr><td class="id"><a href="${escapeHtml(base)}/commit/${escapeHtml(commit.id)}"><code>${escapeHtml(commit.id.slice(0, 10))}</code></a></td><td class="subject">${escapeHtml(commit.subject)}</td><td class="author">${escapeHtml(commit.author)}</td><td class="time">${when(commit.time)}</td></tr>`
+      `<li class="row">${chipsOf(view.classOf(commit.subject), false)}<a class="name" href="${base}/commit/${escapeHtml(commit.id)}"><span>${escapeHtml(commit.subject)}</span></a><span class="meta">${authorOf(commit.author)}${timeOf(commit.time, view.now)}<code class="id wide">${escapeHtml(commit.id.slice(0, 10))}</code></span></li>`
   )
-  return `<table class="commits">${rows.join('')}</table>`
+  return `<ul class="rows">${rows.join('')}</ul>`
 }
 
 /**
- * Writes a page of the commits of a revision, with the links to the pages of newer and older ones.
+ * Writes the links between the pages of a list: to the newer page and to the older one, each where there is one.
  *
- * @param view - The revision, the commits and the page.
- * @returns The page's HTML.
+ * @param page - The page's number, from 1.
+ * @param older - Whether an older page follows.
+ * @param query - What every link carries besides the page, already encoded and ending in `&`, or the empty text.
+ * @returns The links, or the empty text for a list of one page.
  *
- * @example The first page of a branch
+ * @example A middle page
  * ```typescript
- * commitsView({ base: '/acme/widgets', revision: 'main', commits, page: 1, older: true })
+ * pagerView(2, true, '') // => '<nav class="pages"><a class="btn" href="?page=1">Newer</a><a class="btn" href="?page=3">Older</a></nav>'
  * ```
  */
-export function commitsView(view: CommitsView): string {
+export function pagerView(page: number, older: boolean, query: string): string {
   const links = [
-    view.page > 1 ? `<a href="?page=${view.page - 1}">Newer</a>` : '',
-    view.older ? `<a href="?page=${view.page + 1}">Older</a>` : '',
-  ].filter((link) => link !== '')
-  return [
-    `<h2>Commits of ${escapeHtml(view.revision)}</h2>`,
-    view.commits.length === 0 ? note('No commits on this page.') : commitRows(view.base, view.commits),
-    links.length === 0 ? '' : `<nav class="pages">${links.join(' ')}</nav>`,
-  ].join('\n')
+    page > 1 ? `<a class="btn" href="?${query}page=${page - 1}">Newer</a>` : '',
+    older ? `<a class="btn" href="?${query}page=${page + 1}">Older</a>` : '',
+  ].join('')
+  return links === '' ? '' : `<nav class="pages">${links}</nav>`
 }

@@ -84,6 +84,28 @@ jobs:
         # why: a label that the host cannot be asked for fails the step, instead of silently treating the pull request as unapproved
         run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts budget
 
+  cla:
+    name: cla
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # why: who opened the pull request, the authors of its commits and its comments are read when the job runs, so re-running it after a signature is recorded sees the signature
+      pull-requests: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0 # why: the register of signatures is read from the base branch as this clone fetches it, never from the pull request's own tree
+
+      - name: Setup
+        uses: ./.github/actions/setup-monorepo
+
+      - name: Contributor License Agreement
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        # why: a pull request, a register or a comment that cannot be read fails the step, instead of passing for want of an answer
+        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts cla
+
   version-check:
     name: version-check
     runs-on: ubuntu-latest
@@ -204,11 +226,13 @@ jobs:
     name: status
     runs-on: ubuntu-latest
     # why: the job that ends the attempt in the run-state service runs after every other job, so it reads how each ended
-    needs: [plan, binary-budget, version-check, environment]
+    needs: [plan, binary-budget, cla, version-check, environment]
     if: always()
     permissions:
       contents: read
       actions: read # why: the run's jobs are listed to end the attempt, and listed again with the results each leg uploaded as the publish gate reads them
+      checks: read # why: the check runs other apps filed on the commit are read, to report with the attempt what they ended as
+      statuses: read # why: the statuses set on the commit are read for the same report
       id-token: write # why: the phases and the end are written to the run-state service with a workload token, and each leg's reports again from its results file, for a leg that stopped before it wrote them
     steps:
       - name: Checkout
@@ -242,5 +266,5 @@ jobs:
         if: always()
         env:
           NEEDS: ${{ toJSON(needs) }}
-        # why: the binary budget applies whether or not any project is affected, and a job the plan gave no work is skipped, which passes
-        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts verdict --require plan,binary-budget,version-check,environment
+        # why: the binary budget and the agreement apply whether or not any project is affected, and a job the plan gave no work is skipped, which passes
+        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts verdict --require plan,binary-budget,cla,version-check,environment

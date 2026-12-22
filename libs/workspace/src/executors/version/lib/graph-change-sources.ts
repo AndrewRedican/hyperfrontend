@@ -10,6 +10,8 @@ import {
   ENGINE_INPUT,
   EXECUTOR_SHARED_INPUT,
   previousBaseTsconfigFile,
+  previousLockFile,
+  previousRootManifest,
   previousWorkspaceFile,
   selectAffected,
 } from '../../../graph'
@@ -64,6 +66,8 @@ export function selectReleaseBuilds(graph: WorkspaceGraph, workspaceRoot: string
       targets: [BUILD_TARGET],
       previousWorkspace: previousWorkspaceFile(workspaceRoot, changes),
       previousBaseTsconfig: previousBaseTsconfigFile(workspaceRoot, changes),
+      previousLock: previousLockFile(workspaceRoot, changes),
+      previousManifest: previousRootManifest(workspaceRoot, changes),
       // why: the engine runs the build and the shared helpers find tools and read manifests; neither shapes what the build emits, so a change to them releases no library but the one shipping them
       ignoredInputs: [ENGINE_INPUT, EXECUTOR_SHARED_INPUT],
     }).get(BUILD_TARGET)?.selected ?? []

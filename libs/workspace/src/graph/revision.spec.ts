@@ -11,7 +11,16 @@ import { selectAffected } from './affected/select'
 import { buildGraph } from './build'
 import { changeSet } from './changes'
 import { CACHE_FILE } from './imports'
-import { baseRecords, graphAtRevision, previousBaseTsconfigFile, previousGraph, previousWorkspaceFile, withRevision } from './revision'
+import {
+  baseRecords,
+  graphAtRevision,
+  previousBaseTsconfigFile,
+  previousGraph,
+  previousLockFile,
+  previousRootManifest,
+  previousWorkspaceFile,
+  withRevision,
+} from './revision'
 
 const planted: PlantedFixture[] = []
 
@@ -206,6 +215,46 @@ describe('previousBaseTsconfigFile', () => {
   })
 })
 
+describe('previousLockFile', () => {
+  it('reads nothing when the change set leaves package-lock.json alone', () => {
+    expect(
+      previousLockFile('/nowhere', { base: 'b', head: null, changes: [{ status: 'modified', path: 'a.ts', previousPath: null }] })
+    ).toBeUndefined()
+  })
+
+  it('reads the file as it stood at the base', () => {
+    const { root, base } = plant('alias-edit')
+    const changes = [{ status: 'modified', path: 'package-lock.json', previousPath: null }] as const
+    expect(previousLockFile(root, { base, head: null, changes })).toEqual(expect.objectContaining({ lockfileVersion: 3 }))
+  })
+
+  it('reads nothing for a base that has none', () => {
+    const { root } = plant('alias-edit')
+    const changes = [{ status: 'added', path: 'package-lock.json', previousPath: null }] as const
+    expect(previousLockFile(root, { base: 'no-such-revision', head: null, changes })).toBeUndefined()
+  })
+})
+
+describe('previousRootManifest', () => {
+  it('reads nothing when the change set leaves package.json alone', () => {
+    expect(
+      previousRootManifest('/nowhere', { base: 'b', head: null, changes: [{ status: 'modified', path: 'a.ts', previousPath: null }] })
+    ).toBeUndefined()
+  })
+
+  it('reads the file as it stood at the base', () => {
+    const { root, base } = plant('alias-edit')
+    const changes = [{ status: 'modified', path: 'package.json', previousPath: null }] as const
+    expect(previousRootManifest(root, { base, head: null, changes })).toEqual(expect.objectContaining({ name: '@fixture/workspace' }))
+  })
+
+  it('reads nothing for a base that has none', () => {
+    const { root } = plant('alias-edit')
+    const changes = [{ status: 'added', path: 'package.json', previousPath: null }] as const
+    expect(previousRootManifest(root, { base: 'no-such-revision', head: null, changes })).toBeUndefined()
+  })
+})
+
 describe('baseRecords', () => {
   it('reads from the base only what the change asks for', () => {
     const { root, base, head } = plant('alias-edit')
@@ -213,6 +262,8 @@ describe('baseRecords', () => {
       previous: undefined,
       previousWorkspace: undefined,
       previousBaseTsconfig: expect.objectContaining({ compilerOptions: expect.anything() }),
+      previousLock: undefined,
+      previousManifest: undefined,
     })
   })
 })

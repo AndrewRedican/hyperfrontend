@@ -1,16 +1,59 @@
 import type { Route } from '@hyperfrontend/server'
 import type { ForgeSite } from '../settings'
+import type { Frame } from './html'
+import type { ForgeTheme } from './theme'
 import { createHash } from 'node:crypto'
-import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
-import { route } from '@hyperfrontend/server'
+import { createTextEncoder } from '@hyperfrontend/immutable-api-utils/built-in-copy/encoding'
+import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
+import { freeze, keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { httpError, route } from '@hyperfrontend/server'
+import { icon, iconDocument } from './icons'
+import { SCRIPT } from './script'
+import { sheetOf } from './sheet'
+import { DEFAULT_THEME } from './theme'
 
-/** What crawlers are told when the settings give no text of their own: the instance's own space, and every route whose answers are bytes, diffs or Git's. */
+/** The marks of an instance: what stands for whoever runs it. Each is an SVG of at most 16,384 bytes that the consumer vouches for. */
+export type ForgeMarks = {
+  /** The mark at the root of the line at the top: an `svg` element written into every page as it is given. Where it says `currentColor` it takes the colour of the text, so one mark serves both schemes. */
+  readonly mark?: string
+  /** The icon a browser shows for the instance: an SVG document, served as a file of its own. */
+  readonly icon?: string
+}
+
+/** What an instance's look is made from. */
+export interface LookOptions {
+  /** The theme, or nothing for Forge's own. */
+  readonly theme?: ForgeTheme
+  /** The marks, or nothing for a plain glyph. */
+  readonly marks?: ForgeMarks
+}
+
+/** The frame of an instance's pages and the routes of what the frame links. */
+export interface StaticParts {
+  /** What every page has in common. */
+  readonly frame: Frame
+  /** `/robots.txt` and the assets. */
+  readonly routes: Readonly<Record<string, Route>>
+}
+
+/** One asset as it is served. */
+interface Asset {
+  /** Its media type. */
+  readonly type: string
+  /** Its bytes. */
+  readonly body: Buffer
+}
+
+/** What crawlers are told when the settings give no text of their own: the instance's own space, and every route whose answers are bytes, fragments, diffs or Git's. */
 export const DEFAULT_ROBOTS = [
   'User-agent: *',
   'Disallow: /-/',
   'Disallow: /*/*/raw/',
+  'Disallow: /*/*/peek/',
+  'Disallow: /*/*/fold/',
   'Disallow: /*/*/commit/',
   'Disallow: /*/*/commits/',
+  'Disallow: /*/*/changes/',
   'Disallow: /*/*/compare/',
   'Disallow: /*/*/info/',
   'Disallow: /*/*/git-upload-pack',
@@ -18,57 +61,94 @@ export const DEFAULT_ROBOTS = [
   '',
 ].join('\n')
 
-/** The stylesheet every page links, unless the instance was given one of its own. Its selectors are the pages' class names. */
-export const DEFAULT_STYLESHEET = [
-  'body{margin:0 auto;max-width:72rem;padding:0 1rem;font:16px/1.5 system-ui,sans-serif;color:#1f2328;background:#fff}',
-  'a{color:#0b57d0;text-decoration:none}a:hover{text-decoration:underline}',
-  'header.site,footer.site{display:flex;gap:1rem;justify-content:space-between;padding:1rem 0}',
-  'header.site{border-bottom:1px solid #d0d7de}footer.site{border-top:1px solid #d0d7de;margin-top:2rem;justify-content:flex-start}',
-  '.site-name{font-weight:600}',
-  'code,pre{font:13px/1.45 ui-monospace,monospace}pre{overflow:auto;padding:.75rem;background:#f6f8fa;border-radius:6px}',
-  'table{border-collapse:collapse}td,th{padding:.25rem .75rem;border-bottom:1px solid #d0d7de;text-align:left;vertical-align:top}',
-  '.a-l{text-align:left}.a-c{text-align:center}.a-r{text-align:right}',
-  '.note{color:#59636e}.description{color:#59636e}.visibility,.access{font-size:.8rem;color:#59636e;border:1px solid #d0d7de;border-radius:1rem;padding:0 .5rem}',
-  'ul.repositories{list-style:none;padding:0}ul.repositories li{padding:.5rem 0;border-bottom:1px solid #d0d7de}',
-  'h1.repository{font-size:1.25rem}nav.repository,nav.pages,nav.path{display:flex;gap:.75rem;margin:.75rem 0}nav.path{gap:.25rem}',
-  'table.tree,table.commits,table.refs,table.tokens{width:100%}.size,.time{text-align:right;color:#59636e;white-space:nowrap}',
-  'tr.dir a{font-weight:600}.clone code,pre.clone{user-select:all}',
-  '.blob{display:flex}.blob pre{margin:0;border-radius:0}.blob .lines{text-align:right;user-select:none;flex:none}.blob .lines a{color:#59636e}.blob .code{flex:1}',
-  '.diff .add{background:#dafbe1}.diff .del{background:#ffebe9}.diff .hunk{color:#59636e;background:#ddf4ff}.diff .meta{font-weight:600}',
-  '.diff span{display:inline-block;min-width:100%}',
-  'section.readme{margin-top:1.5rem;border:1px solid #d0d7de;border-radius:6px;padding:0 1rem 1rem}section.readme img{max-width:100%}',
-  'dl.commit,dl.profile{display:grid;grid-template-columns:max-content 1fr;gap:.25rem 1rem}dl.commit dd,dl.profile dd{margin:0}',
-  'pre.message{white-space:pre-wrap}form.token{display:flex;gap:.75rem;flex-wrap:wrap;align-items:end}',
-  '',
-].join('\n')
+/** The most bytes of one of an instance's marks. */
+export const MARK_MOST_BYTES = 16384
 
 /**
- * Builds the two static answers of an instance: `/robots.txt`, the settings' text or the default, and `/-/forge.css`, the consumer's
- * stylesheet or the default, with a strong entity tag of its SHA-256. Both may be kept by any cache for a day.
+ * Checks the marks as a consumer gave them: no member but the two, each an SVG within its bound that holds no script element.
  *
- * @param site - The instance's site settings.
- * @param stylesheet - The consumer's stylesheet, or `undefined` for the default.
- * @returns The two routes, by name.
+ * @param marks - The option as given.
+ * @returns The lines of what is wrong; none for marks that can be served.
  *
- * @example An instance with a stylesheet of its own
+ * @example A mark that is a picture's address
  * ```typescript
- * router({ ...staticRoutes(settings.site, options.stylesheet) })
+ * marksProblems({ mark: '/logo.png' })
+ * // => ['"marks.mark" must be an SVG of at most 16,384 bytes, from "<svg" to "</svg>", without a script element.']
  * ```
  */
-export function staticRoutes(site: ForgeSite, stylesheet: string | undefined): Readonly<Record<string, Route>> {
+export function marksProblems(marks: unknown): string[] {
+  if (typeof marks !== 'object' || marks === null) return ['"marks" must be an object.']
+  const given = marks as Readonly<Record<string, unknown>>
+  const isSvg = (value: unknown): boolean =>
+    typeof value === 'string' &&
+    createTextEncoder().encode(value).length <= MARK_MOST_BYTES &&
+    value.startsWith('<svg') &&
+    value.trimEnd().endsWith('</svg>') &&
+    !value.toLowerCase().includes('<script')
+  return keys(given).flatMap((name) =>
+    name !== 'mark' && name !== 'icon'
+      ? [`"marks.${name}" is not a mark of an instance.`]
+      : given[name] === undefined || isSvg(given[name])
+        ? []
+        : [`"marks.${name}" must be an SVG of at most 16,384 bytes, from "<svg" to "</svg>", without a script element.`]
+  )
+}
+
+/**
+ * Builds what every page of an instance links and the routes that serve it: the stylesheet written from the theme, the script, and the
+ * icon, each at `/-/assets/<digest>/<name>`, where the digest is of the bytes, so an address never changes what it answers and any cache
+ * may keep it for good; and `/robots.txt`, the settings' text or the default, kept for a day.
+ *
+ * @param site - The instance's site settings.
+ * @param origin - The instance's origin.
+ * @param look - The consumer's theme and marks.
+ * @returns The frame of the pages and the routes.
+ *
+ * @example An instance with a theme of its own
+ * ```typescript
+ * const { frame, routes } = staticParts(settings.site, origin, { theme: { ...DEFAULT_THEME, accent: { light: '#2563eb', dark: '#60a5fa' } } })
+ * router({ ...routes })
+ * ```
+ */
+export function staticParts(site: ForgeSite, origin: string, look: LookOptions): StaticParts {
+  const assets = createMap<string, Asset>()
+  const serve = (name: string, type: string, text: string): string => {
+    const body = Buffer.from(text)
+    const key = `${createHash('sha256').update(body).digest('hex').slice(0, 16)}/${name}`
+    assets.set(key, freeze({ type, body }))
+    return `/-/assets/${key}`
+  }
   const robots = Buffer.from(site.robots ?? DEFAULT_ROBOTS)
-  const sheet = Buffer.from(stylesheet ?? DEFAULT_STYLESHEET)
-  const tag = `"${createHash('sha256').update(sheet).digest('hex')}"`
   return freeze({
-    'static.robots': route('GET', '/robots.txt', () => ({
-      status: 200,
-      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=86400' },
-      body: robots,
-    })),
-    'static.stylesheet': route('GET', '/-/forge.css', () => ({
-      status: 200,
-      headers: { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'public, max-age=86400', ETag: tag },
-      body: sheet,
-    })),
+    frame: freeze({
+      site,
+      origin,
+      sheet: serve('forge.css', 'text/css; charset=utf-8', sheetOf(look.theme ?? DEFAULT_THEME)),
+      script: serve('forge.js', 'text/javascript; charset=utf-8', SCRIPT),
+      icon: serve('icon.svg', 'image/svg+xml', look.marks?.icon ?? iconDocument('mark')),
+      mark: look.marks?.mark ?? icon('mark'),
+    }),
+    routes: freeze({
+      'static.robots': route('GET', '/robots.txt', () => ({
+        status: 200,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=86400' },
+        body: robots,
+      })),
+      'static.asset': route('GET', '/-/assets/:digest/:name', (request) => {
+        const asset = assets.get(`${request.params.digest}/${request.params.name}`)
+        if (asset === undefined) throw httpError(404, 'not-found')
+        return {
+          status: 200,
+          headers: {
+            'Content-Type': asset.type,
+            'Cache-Control': 'public, max-age=31536000, immutable',
+            'X-Content-Type-Options': 'nosniff',
+            // why: an SVG opened as a document of its own may run what it holds, and an instance's icon is to be a picture and nothing else
+            'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'",
+          },
+          body: asset.body,
+        }
+      }),
+    }),
   })
 }

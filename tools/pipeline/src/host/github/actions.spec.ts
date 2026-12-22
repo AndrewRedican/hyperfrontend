@@ -1,5 +1,4 @@
-import type { HostFetch } from '@hyperfrontend/forge'
-import type { GitHubHost } from './actions'
+import type { ActionsFetch, GitHubHost } from './actions'
 import type { GitHubEnvironment } from './api'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { describe, expect, it } from '@hyperfrontend/testing'
@@ -12,7 +11,7 @@ import { CREDENTIAL_VARIABLES, githubActions } from './actions'
  * @param jobs - What the page lists, each as the jobs endpoint writes it
  * @returns The request function
  */
-function jobsPage(...jobs: readonly unknown[]): HostFetch {
+function jobsPage(...jobs: readonly unknown[]): ActionsFetch {
   return async () => new Response(stringify({ total_count: jobs.length, jobs }), { status: 200 })
 }
 
@@ -36,7 +35,7 @@ const PUSH: GitHubEnvironment = {
  * @param request - The request function
  * @returns The CI host the factory answered
  */
-function hostOf(env: GitHubEnvironment, request: HostFetch = jobsPage()): GitHubHost {
+function hostOf(env: GitHubEnvironment, request: ActionsFetch = jobsPage()): GitHubHost {
   const { value, reason } = githubActions(env, request)
   if (value === null) throw new Error(reason)
   return value
@@ -98,6 +97,18 @@ describe('githubActions', () => {
 
   it('reads the page of the job from the check run id the workflow hands the step', () => {
     expect(hostOf({ ...PUSH, HF_JOB_CHECK_RUN_ID: '9001' }).run.jobUrl).toBe('https://github.com/o/r/actions/runs/42/job/9001')
+  })
+
+  it('reads what others report on a commit with the token of the job', async () => {
+    const answered = { workflow_runs: [], check_suites: [], statuses: [{ context: 'license/cla', state: 'pending', target_url: null }] }
+    const host = hostOf({ ...PUSH, GITHUB_TOKEN: 't' }, async () => new Response(stringify(answered), { status: 200 }))
+    expect(await host.otherChecks?.('abc', '42')).toEqual([
+      { name: 'license/cla', from: 'status', state: 'running', outcome: null, url: null, awaited: false },
+    ])
+  })
+
+  it('has no read of what others report where the job holds no token', () => {
+    expect(hostOf(PUSH).otherChecks).toBeNull()
   })
 
   it('names the variables that hold the credentials of the job, as its fallback list does', () => {

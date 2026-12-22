@@ -88,7 +88,7 @@ This Agreement constitutes the entire agreement between you and the Project main
 
 ## How to Sign
 
-By clicking "I agree" on the CLA Assistant interface or by adding your GitHub username to the contributors list, you acknowledge that you have read, understood, and agree to be bound by this Contributor License Agreement.
+By commenting "I have read the CLA Document and I hereby sign the CLA" on a pull request from your GitHub account, you acknowledge that you have read, understood, and agree to be bound by this Contributor License Agreement.
 
 **Signature Date**: **\*\***\_\_\_\_**\*\***
 **GitHub Username**: **\*\***\_\_\_\_**\*\***

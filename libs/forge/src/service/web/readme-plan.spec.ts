@@ -295,7 +295,7 @@ describe('the README of a directory on an instance with a render worker', () => 
   })
 
   it('shows a plain README as text', async () => {
-    expect(await tree('main/notes')).toContain('<section class="readme"><h2>README</h2><pre>Plain &lt;notes&gt;\n</pre></section>')
+    expect(await tree('main/notes')).toContain('<div class="body prose"><pre>Plain &lt;notes&gt;\n</pre></div></section>')
   })
 
   it('shows a README its parser throws on as text, and says so', async () => {
@@ -317,7 +317,7 @@ describe('the README of a directory on an instance with a render worker', () => 
 
   it('names a README past the largest shown, with a link to its page', async () => {
     expect(await tree('extra/largest')).toContain(
-      '<p class="note"><a href="/acme/public/blob/extra/largest/README.md"><code>README.md</code></a> is too large to show here (524289 bytes)</p></section>'
+      '<p class="note"><a href="/acme/public/blob/extra/largest/README.md"><code>README.md</code></a> is too large to show here (524289 bytes)</p></div></section>'
     )
   })
 })

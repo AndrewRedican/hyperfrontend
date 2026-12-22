@@ -144,13 +144,13 @@ export default [
     },
   },
   {
-    // why: the award DevHunt grants and serves, and the logo the all-contributors bot writes into its list, are the root README's only images from elsewhere; the docs site's list of badge hosts is held to the services here
+    // why: the award DevHunt grants and serves is the root README's only image from elsewhere; the docs site's list of badge hosts is held to the services here
     files: ['README.md', 'FUNDING.md'],
     rules: {
       'workspace/readme-badge-origins': [
         'error',
         {
-          exceptions: ['https://devhunt.org/badge/', 'https://raw.githubusercontent.com/all-contributors/all-contributors-cli/'],
+          exceptions: ['https://devhunt.org/badge/'],
           badgeHostsFile: 'apps/docs-site/src/lib/content.ts',
         },
       ],

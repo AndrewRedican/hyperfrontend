@@ -185,6 +185,8 @@ jobs:
     permissions:
       contents: read
       actions: read # why: the run's jobs are listed to end the attempt, and listed again with the results each leg uploaded as the publish gate reads them
+      checks: read # why: the check runs other apps filed on the commit are read, to report with the attempt what they ended as
+      statuses: read # why: the statuses set on the commit are read for the same report
       id-token: write # why: the attempt is ended in the run-state service with a workload token
       pull-requests: read # why: the pull request whose merge made the commit is asked again, minutes after the merge, when the host surely says
     steps:

@@ -70,14 +70,18 @@ export function listingHandlers(deps: PageDeps): ListingHandlers {
         repositories.push(value)
     }
     const own = caller === null ? [] : await collaborationsOf(collections, tenant, profileIdOf(caller.issuer, caller.subject))
-    return answerPage(deps, request, entered, {
-      title: namespace ?? 'Repositories',
+    return answerPage(deps, entered, {
+      title: namespace ?? '',
       body: listingView({
-        heading: namespace ?? 'Repositories',
+        heading: namespace ?? settings.site.name,
+        intro: namespace === null ? (settings.site.intro ?? null) : null,
         own: own.filter(({ record }) => namespace === null || record.namespace === namespace),
         repositories,
         next: page.after ?? null,
       }),
+      ...(settings.site.intro === undefined ? {} : { description: settings.site.intro }),
+      // why: a first page lists what anyone may see, while a later page is a cut of the same list under an address that moves
+      ...(after === null ? { canonical: namespace === null ? '/' : `/${namespace}` } : {}),
     })
   }
   return freeze({

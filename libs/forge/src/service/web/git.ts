@@ -290,6 +290,56 @@ export function unknownWhenClosing(error: unknown): never {
   throw error
 }
 
+/** One Git call of a page: its arguments after the repository's, the cap of its output, and what passing the cap does. */
+export type PageCall = (args: readonly string[], capBytes: number, onCap: 'reject' | 'truncate') => Promise<GitResult>
+
+/**
+ * Builds the one way a page calls Git about a repository: bounded to 10 s, capped in output, and a repository that is being deleted
+ * answered as the unknown path it is about to be.
+ *
+ * @param git - The instance's Git runner.
+ * @param repository - The repository the calls name.
+ * @returns A function that runs one bounded Git command over the repository.
+ *
+ * @example A call whose output is cut at its cap
+ * ```typescript
+ * const call = pageCall(runtime.git, repository)
+ * const result = await call(['ls-tree', '-z', '-l', tree], TREE_BYTES, 'truncate')
+ * ```
+ */
+export function pageCall(git: Pick<GitRunner, 'run'>, repository: PageRepository): PageCall {
+  return async (args, capBytes, onCap) => {
+    try {
+      return await git.run({
+        args: ['--git-dir', repository.directory, ...args],
+        repository: repository.id,
+        timeoutMs: PAGE_CALL_MS,
+        capBytes,
+        onCap,
+      })
+    } catch (error) {
+      return unknownWhenClosing(error)
+    }
+  }
+}
+
+/**
+ * Reads what a Git call of a page wrote, when it succeeded or was cut at its cap.
+ *
+ * @param result - The call's result.
+ * @returns Its standard output as text.
+ * @throws {Error} When Git failed.
+ *
+ * @example A commit's tree, or the unknown path
+ * ```typescript
+ * const text = pageOutput(await call(['rev-parse', '--verify', '--quiet', `${commit}^{tree}`], 256, 'reject'))
+ * ```
+ */
+export function pageOutput(result: GitResult): string {
+  if (result.code !== 0 && !result.truncated) throw createError('a Git call of a page failed')
+  return result.stdout.toString('utf8')
+}
+
 /**
  * Builds the Git calls of a page about one repository: each bounded to 10 s and capped in output, a repository that is being deleted
  * answered as the unknown path it is about to be, and any other failure of Git left to be the 500 it is.
@@ -305,23 +355,8 @@ export function unknownWhenClosing(error: unknown): never {
  * ```
  */
 export function pageGit(git: Pick<GitRunner, 'run'>, repository: PageRepository): PageGit {
-  const call = async (args: readonly string[], capBytes: number, onCap: 'reject' | 'truncate'): Promise<GitResult> => {
-    try {
-      return await git.run({
-        args: ['--git-dir', repository.directory, ...args],
-        repository: repository.id,
-        timeoutMs: PAGE_CALL_MS,
-        capBytes,
-        onCap,
-      })
-    } catch (error) {
-      return unknownWhenClosing(error)
-    }
-  }
-  const done = (result: GitResult): string => {
-    if (result.code !== 0 && !result.truncated) throw createError('a Git call of a page failed')
-    return result.stdout.toString('utf8')
-  }
+  const call = pageCall(git, repository)
+  const done = pageOutput
   const line = async (args: readonly string[]): Promise<string | null> => {
     const result = await call(args, 256, 'reject')
     return result.code === 0 ? result.stdout.toString('utf8').trim() : null
@@ -376,7 +411,8 @@ export function pageGit(git: Pick<GitRunner, 'run'>, repository: PageRepository)
     diff: async (from: string | null, to: string) => {
       const range = from === null ? ['--root', '--no-commit-id', to] : [from, to]
       const result = await call(
-        ['diff-tree', '-p', '-r', '--no-color', '--no-ext-diff', '--no-textconv', ...range],
+        // why: Git otherwise writes a path that holds a byte above ASCII between quotes with its bytes as octal escapes, which is no name a reader knows
+        ['-c', 'core.quotePath=false', 'diff-tree', '-p', '-r', '--no-color', '--no-ext-diff', '--no-textconv', ...range],
         DIFF_BYTES + 1,
         'truncate'
       )

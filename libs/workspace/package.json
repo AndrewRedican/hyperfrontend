@@ -1,12 +1,12 @@
 {
   "name": "@hyperfrontend/workspace",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "Runs the tasks of a TypeScript monorepo and releases its packages from a graph of what reaches what.",
   "license": "MIT",
   "type": "module",
   "dependencies": {
     "@hyperfrontend/builder": "0.8.1",
-    "@hyperfrontend/forge": "0.9.0",
+    "@hyperfrontend/forge": "0.10.0",
     "@hyperfrontend/immutable-api-utils": "1.0.8",
     "@hyperfrontend/json-utils": "1.1.7",
     "@hyperfrontend/linter": "0.4.1",

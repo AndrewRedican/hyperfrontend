@@ -3,7 +3,7 @@ import type { SpecForgeSetup } from '../__test-utils__/service'
 import { existsSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
-import { OWNED, startOwned } from '../__test-utils__/owner'
+import { OWNED, shownToken, startOwned } from '../__test-utils__/owner'
 import { memoryStores } from '../__test-utils__/stores'
 import { profileIdOf } from '../registry/profiles'
 
@@ -329,7 +329,7 @@ describe('the owner API', () => {
       { Cookie: owner, Origin: 'http://127.0.0.1:8080', 'Content-Type': 'application/x-www-form-urlencoded' },
       'name=ci&scope=admin&days=30'
     )
-    const token = /<pre class="token">([^<]+)<\/pre>/.exec(made.body)?.[1] as string
+    const token = shownToken(made.body) as string
     const listed = body(await api('GET', '/tokens', `Bearer ${token}`))
     const id = (listed['tokens'] as { id: string }[])[0]?.id as string
     const revoked = await api('DELETE', `/tokens/${id}`, owner)

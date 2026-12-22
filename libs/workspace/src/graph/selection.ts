@@ -56,6 +56,8 @@ export const ReasonRule = freeze({
   SameResolution: 'same-resolution',
   AliasChanged: 'alias-changed',
   SameAliases: 'same-aliases',
+  InstallChanged: 'install-changed',
+  SameInstalls: 'same-installs',
   DeletedModule: 'deleted-module',
   RenamedModule: 'renamed-module',
   ToolChanged: 'tool-changed',

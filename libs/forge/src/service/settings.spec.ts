@@ -1,4 +1,7 @@
 import type { ForgeSettings } from './settings'
+import { from } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
+import { entries, fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { fromCharCode } from '@hyperfrontend/immutable-api-utils/built-in-copy/string'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { SETTINGS } from './__test-utils__/service'
 import { limitsOf, tenantOf, tokenPrefixOf } from './settings'
@@ -11,6 +14,8 @@ const FULL: ForgeSettings = {
   site: {
     name: 'Acme Code',
     links: [{ label: 'Impressum · Acme', href: 'https://acme.example/legal' }],
+    intro: 'Where Acme keeps its code — open to read, by invitation to write.',
+    operator: { name: 'Acme GmbH', href: 'https://acme.example' },
     robots: 'User-agent: *\nDisallow: /\n',
   },
   tenant: 'acme',
@@ -27,6 +32,9 @@ const FULL: ForgeSettings = {
   limits: { repositories: 100000, profileIdleDays: 30, backupMonths: 0 },
 }
 
+// note: The first character after the two blocks of controls, written by its code since it reads as a space.
+const NO_BREAK_SPACE = fromCharCode(160)
+
 /**
  * Lays members over the full settings.
  *
@@ -36,6 +44,20 @@ const FULL: ForgeSettings = {
 function settingsWith(over: Readonly<Record<string, unknown>>): unknown {
   return { ...FULL, ...over }
 }
+
+/**
+ * Lays members over a site of a name alone.
+ *
+ * @param over - The members of the site beside its name.
+ * @returns The settings, of any shape.
+ */
+function siteWith(over: Readonly<Record<string, unknown>>): unknown {
+  return settingsWith({ site: { name: 'Acme', ...over } })
+}
+
+const INTRO = '"site.intro" must be 1 to 280 characters with no control character.'
+const OPERATOR_NAME = '"site.operator.name" must be 1 to 64 characters with no control character.'
+const OPERATOR_HREF = '"site.operator.href" must be an https address.'
 
 describe('settingsProblems', () => {
   it('finds nothing wrong with settings that use every member', () => {
@@ -79,7 +101,7 @@ describe('settingsProblems', () => {
     ['a site member nobody names', { site: { name: 'Acme', logo: 'x' } }, '"site.logo" is not a setting.'],
     [
       'nine links',
-      { site: { name: 'Acme', links: Array.from({ length: 9 }, () => ({ label: 'x', href: 'https://x.example' })) } },
+      { site: { name: 'Acme', links: from({ length: 9 }, () => ({ label: 'x', href: 'https://x.example' })) } },
       '"site.links" must be a list of 0 to 8 entries.',
     ],
     ['a link that is not an object', { site: { name: 'Acme', links: ['https://x.example'] } }, '"site.links[0]" must be an object.'],
@@ -153,7 +175,7 @@ describe('settingsProblems', () => {
     ],
     [
       'eleven scopes',
-      { signIn: [{ ...PROVIDER, scopes: ['openid', ...Array.from({ length: 10 }, (_, index) => `s${index}`)] }] },
+      { signIn: [{ ...PROVIDER, scopes: ['openid', ...from({ length: 10 }, (_, index) => `s${index}`)] }] },
       '"signIn[0].scopes" must be 1 to 10 scopes of visible characters, "openid" among them.',
     ],
     [
@@ -173,7 +195,7 @@ describe('settingsProblems', () => {
     ],
     [
       'eleven owners',
-      { owners: Array.from({ length: 11 }, (_, index) => ({ issuer: 'https://one.test', subject: `s${index}` })) },
+      { owners: from({ length: 11 }, (_, index) => ({ issuer: 'https://one.test', subject: `s${index}` })) },
       '"owners" must be a list of 0 to 10 entries.',
     ],
     ['an owner that is not an object', { owners: ['owner-1'] }, '"owners[0]" must be an object.'],
@@ -212,7 +234,7 @@ describe('settingsProblems', () => {
     ],
     [
       'eleven credentials',
-      { credentials: Array.from({ length: 11 }, () => FULL.credentials[0]) },
+      { credentials: from({ length: 11 }, () => FULL.credentials[0]) },
       '"credentials" must be a list of 0 to 10 entries.',
     ],
     ['a credential that is not an object', { credentials: ['github'] }, '"credentials[0]" must be an object.'],
@@ -297,9 +319,94 @@ describe('settingsProblems', () => {
   })
 
   it('names a missing member', () => {
-    expect(settingsProblems(Object.fromEntries(Object.entries(FULL).filter(([name]) => name !== 'owners')))).toEqual(
+    expect(settingsProblems(fromEntries(entries(FULL).filter(([name]) => name !== 'owners')))).toEqual(
       expect.arrayContaining(['"settings.owners" is missing.'])
     )
+  })
+
+  it.each([
+    ['an intro of one character', { intro: 'a' }],
+    ['an intro of exactly 280 characters', { intro: 'a'.repeat(280) }],
+    ['an intro beyond ASCII', { intro: 'Der Code von Acme – offen für alle, 日本語も. 🙂' }],
+    ['an intro with a no-break space, the first character after the controls', { intro: `Acme${NO_BREAK_SPACE}Code` }],
+    ['an intro with a tilde, the last character before the controls', { intro: 'about ~40 repositories' }],
+    ['an intro of markup, which is text to it', { intro: '<b>Acme</b> & friends' }],
+    ['an intro that is left undefined', { intro: undefined }],
+    ['an operator of a name alone', { operator: { name: 'Acme GmbH' } }],
+    ['an operator of a name beyond ASCII', { operator: { name: 'Société Acme · 東京' } }],
+    ['an operator of a name of exactly 64 characters', { operator: { name: 'a'.repeat(64) } }],
+    ['an operator whose address is left undefined', { operator: { name: 'Acme GmbH', href: undefined } }],
+    [
+      'an operator with an https address of a path and a query',
+      { operator: { name: 'Acme GmbH', href: 'https://acme.example/about?lang=de' } },
+    ],
+    ['an operator that is left undefined', { operator: undefined }],
+  ] as [string, Readonly<Record<string, unknown>>][])('takes a site with %s', (_name, over) => {
+    expect(settingsProblems(siteWith(over))).toEqual([])
+  })
+
+  it.each([
+    ['that is a number', 280],
+    ['that is null', null],
+    ['that is a list of lines', ['Acme', 'Code']],
+    ['that is empty', ''],
+    ['of 281 characters', 'a'.repeat(281)],
+    ['with a line feed', 'Acme\nCode'],
+    ['with a carriage return', 'Acme\rCode'],
+    ['with a tab', 'Acme\tCode'],
+    ['with a NUL', 'Acme\u0000Code'],
+    ['with the last control below a space', 'Acme\u001fCode'],
+    ['with a delete', 'Acme\u007fCode'],
+    ['with a next-line control', 'Acme\u0085Code'],
+    ['with the last control of the second block', 'Acme\u009fCode'],
+    ['that ends in a control', 'Acme Code\n'],
+  ])('refuses an intro %s', (_name, intro) => {
+    expect(settingsProblems(siteWith({ intro }))).toEqual([INTRO])
+  })
+
+  it.each([
+    ['that is a text', 'Acme GmbH', ['"site.operator" must be an object.']],
+    ['that is null', null, ['"site.operator" must be an object.']],
+    ['that is a list', [{ name: 'Acme GmbH' }], ['"site.operator" must be an object.']],
+    ['without a name', { href: 'https://acme.example' }, ['"site.operator.name" is missing.']],
+    ['with a member nobody names', { name: 'Acme GmbH', email: 'ops@acme.example' }, ['"site.operator.email" is not a setting.']],
+    [
+      'without a name and with a member nobody names',
+      { url: 'https://acme.example' },
+      ['"site.operator.name" is missing.', '"site.operator.url" is not a setting.'],
+    ],
+    ['whose name is not a text', { name: 7 }, [OPERATOR_NAME]],
+    ['whose name is left undefined', { name: undefined }, [OPERATOR_NAME]],
+    ['whose name is empty', { name: '' }, [OPERATOR_NAME]],
+    ['whose name has 65 characters', { name: 'a'.repeat(65) }, [OPERATOR_NAME]],
+    ['whose name has a line feed', { name: 'Acme\nGmbH' }, [OPERATOR_NAME]],
+    ['whose name has a control of the second block', { name: 'Acme\u0085GmbH' }, [OPERATOR_NAME]],
+    ['whose address is plain http', { name: 'Acme GmbH', href: 'http://acme.example' }, [OPERATOR_HREF]],
+    ['whose address is no address', { name: 'Acme GmbH', href: 'acme.example' }, [OPERATOR_HREF]],
+    ['whose address is a path', { name: 'Acme GmbH', href: '/-/about' }, [OPERATOR_HREF]],
+    ['whose address is a script', { name: 'Acme GmbH', href: 'javascript:alert(1)' }, [OPERATOR_HREF]],
+    ['whose address is a mail address', { name: 'Acme GmbH', href: 'mailto:ops@acme.example' }, [OPERATOR_HREF]],
+    ['whose address is not a text', { name: 'Acme GmbH', href: 7 }, [OPERATOR_HREF]],
+    ['whose address is null', { name: 'Acme GmbH', href: null }, [OPERATOR_HREF]],
+    ['whose name and address are both wrong', { name: '', href: 'http://acme.example' }, [OPERATOR_NAME, OPERATOR_HREF]],
+  ] as [string, unknown, string[]][])('refuses an operator %s', (_name, operator, lines) => {
+    expect(settingsProblems(siteWith({ operator }))).toEqual(lines)
+  })
+
+  it('names what is wrong with a site in the order of its name, its links, its robots, its intro and its operator', () => {
+    expect(settingsProblems(settingsWith({ site: { name: 'Acmé', links: 'none', robots: 1, intro: '', operator: { name: '' } } }))).toEqual(
+      [
+        '"site.name" must be 1 to 64 characters from space to "~", without \'"\' or "\\".',
+        '"site.links" must be a list of 0 to 8 entries.',
+        '"site.robots" must be a text of at most 4,096 bytes.',
+        INTRO,
+        OPERATOR_NAME,
+      ]
+    )
+  })
+
+  it('checks nothing of an intro and an operator while the site has a member nobody names', () => {
+    expect(settingsProblems(siteWith({ intro: '', operator: 'Acme GmbH', about: 'x' }))).toEqual(['"site.about" is not a setting.'])
   })
 
   it('leaves the variables unchecked while the providers are wrong', () => {

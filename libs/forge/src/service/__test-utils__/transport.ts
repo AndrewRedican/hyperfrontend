@@ -11,7 +11,7 @@ import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/
 import { setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
 import { gitClient } from './git-client'
-import { ORIGIN, startOwned } from './owner'
+import { ORIGIN, shownToken, startOwned } from './owner'
 
 const STAND_IN = fileURLToPath(createURL('./stand-in-git.ts', import.meta.url))
 
@@ -75,7 +75,7 @@ export async function startTransport(root: string, setup: Partial<SpecForgeSetup
       { Cookie: cookie, Origin: ORIGIN, 'Content-Type': 'application/x-www-form-urlencoded' },
       `name=spec&scope=${scope}&days=1`
     )
-    return /<pre class="token">([^<]+)<\/pre>/.exec(made.body)?.[1] as string
+    return shownToken(made.body) as string
   }
   const client = gitClient(join(root, 'client'))
   const work = join(root, 'work')

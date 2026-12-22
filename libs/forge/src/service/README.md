@@ -108,7 +108,7 @@ READMEs are rendered by the parser of [`@hyperfrontend/linter`](https://www.hype
 | 64        | The command line cannot be run: an option is unknown, missing, or has a value no run could take                                                                                                                                                                                               |
 | 78        | The settings file cannot be used, a variable is missing or malformed, or `--linter` names no directory or one without a linter that can render                                                                                                                                                |
 
-A supervisor starts the installed file itself, `node node_modules/@hyperfrontend/forge/bin/forge.mjs serve --settings forge.json`, so that its stop signal reaches the process and not npx. The command sets its own umask of 077. An instance with a store, a shield or a stylesheet of its own is a main: [`forgeCommand`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-forgeCommand) takes no options of [`ForgeOptions`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions) but the settings.
+A supervisor starts the installed file itself, `node node_modules/@hyperfrontend/forge/bin/forge.mjs serve --settings forge.json`, so that its stop signal reaches the process and not npx. The command sets its own umask of 077. An instance with a store, a shield or a look of its own is a main: [`forgeCommand`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-forgeCommand) takes no options of [`ForgeOptions`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions) but the settings.
 
 ## What a host provides
 
@@ -177,7 +177,8 @@ Beside the settings, [`ForgeOptions`](https://www.hyperfrontend.dev/docs/librari
 - **Stores.** [`openStores`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-openStores) answers any implementation of the kernel's four store interfaces that takes documents of 4 MiB and job payloads of 64 KiB, in place of SQLite in the data directory.
 - **The shield.** [`shield`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-shield) answers the consumer's own, or is `null` for none. Omitted, the two shield variables name a central one, and without them one runs in the process, which forgets what it caught at a restart.
 - **Outbound HTTP.** [`fetch`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-fetch) carries webhooks and the S3 store the environment describes, and [`identity`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-identity) the calls to the sign-in providers, for an instance behind an outbound proxy.
-- **Backups, pages and Git.** [`backupStore`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-backupStore), [`stylesheet`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-stylesheet), [`readmeWorker`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-readmeWorker) and [`git`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-git), the command Git is started with.
+- **Backups and Git.** [`backupStore`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-backupStore), and [`git`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-git), the command Git is started with.
+- **Pages.** [`theme`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-theme) and [`marks`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-marks) set how the pages look, [`conventions`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-conventions) how they read a repository's history, and [`readmeWorker`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-readmeWorker) names the module READMEs are rendered on. Each is described under [Pages](#pages).
 
 ## Environment
 
@@ -229,10 +230,13 @@ The names are fixed, and each is set in the process's environment. A duration is
 | `/<namespace>/<name>/info/refs`, `…/git-upload-pack`, `…/git-receive-pack` | Git's smart HTTP transport: `git clone <origin>/<namespace>/<name>.git` |
 | `/`, `/<namespace>`, `/<namespace>/<name>`                                 | The listings and a repository's page                                    |
 | `/<namespace>/<name>/tree/…`, `…/blob/…`, `…/raw/…`                        | A directory, a file as a page, a file's bytes                           |
-| `…/commits/…`, `…/commit/<id>`, `…/compare/…`, `…/branches`, `…/tags`      | History, one commit, a comparison of two revisions, the refs            |
+| `…/changes/…`, `…/commits/…`, `…/commit/<id>`, `…/compare/…`               | A branch step by step, every commit, one commit, two revisions compared |
+| `…/branches`, `…/tags`                                                     | The refs                                                                |
+| `…/fold/<commit>/…`, `…/peek/<commit>/…`                                   | A directory's rows and a file's first lines, as parts of a page         |
 | `/-/auth/…`, `/-/profile`, `/-/tokens`                                     | Sign-in, a person's profile, and the tokens they make and revoke        |
 | `/-/api/v0/…`                                                              | The owner's API, for an owner's session or an owner's Bearer token      |
-| `/-/forge.css`, `/robots.txt`                                              | The stylesheet and the robots file, the consumer's or the defaults      |
+| `/-/about`, `/-/prefer`                                                    | Who runs the instance, and a reader's choice of scheme and stance       |
+| `/-/assets/<hash>/<name>`, `/robots.txt`                                   | The stylesheet, the script and the icon, and the robots file            |
 | `/healthz`, `/readyz`                                                      | The probes                                                              |
 
 A Git client sends a token as the password of Basic authentication; the user name is ignored. A token carries one or more of the scopes `git:read`, `git:write` and [`admin`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-OwnerTokenScope), lives at most [`tokenDays`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeLimits), and is shown once: only its SHA-256 is stored. `git:write` takes in reading, so a token with it alone clones and fetches too; [`admin`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-OwnerTokenScope) gives nothing over Git. Public repositories are read without a credential, within the three budgets for anonymous bytes above. A request refused for a token with no Git scope, a push by a caller who may only read, or a push to a repository its mirror pulls is answered 403 with one line saying why, which Git prints after `remote:`.
@@ -243,25 +247,51 @@ An instance serves as soon as it has started, before its boot's pass has prepare
 
 ## Pages
 
-The pages are plain HTML with one stylesheet and no script. The [`stylesheet`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-stylesheet) option replaces the stylesheet, at most 65,536 bytes; the settings' [`site.name`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeSite), [`site.links`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeSite) and [`site.robots`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeSite) set the title, the footer and the robots file. The class names below, written as selectors, are the pages' interface to a stylesheet:
+The pages are HTML written by the server, with one stylesheet and one script of Forge's own. Both are served under `/-/assets/` at an address that holds a hash of their content, so a browser keeps them for a year and a new version is a new address. The policy sent with every page allows no inline style or script and nothing from another origin.
 
-| Where             | Classes                                                                                            |
-| ----------------- | -------------------------------------------------------------------------------------------------- |
-| Every page        | `.site` (the header and the footer), `.site-name`, `.note`, `.pages` (the next and previous links) |
-| Listings          | `.repositories`, `.visibility`, `.access`, `.description`                                          |
-| A repository      | `.repository` (its heading and its navigation), `.clone`, `.description`, `.path`, `.readme`       |
-| A directory       | `.tree`, with rows `.dir`, `.file`, `.link` and `.submodule`, and cells `.size` and `.id`          |
-| A file            | `.blob`, holding `.lines` and `.code`; each line number is an anchor `L<n>`                        |
-| History           | `.commits` with cells `.id`, `.subject`, `.author` and `.time`; `.commit` and `.message`; `.refs`  |
-| A diff            | `.diff`, with lines `.meta`, `.hunk`, `.add` and `.del`                                            |
-| A README's tables | `.a-l`, `.a-c` and `.a-r` on aligned cells                                                         |
-| Sign-in           | `.providers` (the list of more than one provider)                                                  |
-| The profile       | `.profile`, `.access`, `.tokens`, `.token` (the form, and a new token shown once), `.sign-out`     |
+A page of a repository is read in one of three stances, which the reader picks at the top of it:
 
-Two things about the pages are worth knowing before a public instance:
+| Stance  | For                      | What a repository's page shows                                                     |
+| ------- | ------------------------ | ---------------------------------------------------------------------------------- |
+| Read    | Understanding what it is | The README, a few files to start with, and the rest grouped by what each is for    |
+| Inspect | Finding a file           | The tree, directories first, with sizes, beside the README or the file being read  |
+| Trace   | Following what changed   | The latest changesets of the branch, then the files in the order they last changed |
 
-- A file page shows up to 1 MiB of text and spends about 40 bytes of markup on each line, so a 1 MiB file of line feeds is a page of about 40 MB. It is charged to the anonymous budgets like any page.
-- `/-/forge.css` is cached for a day, so a returning visitor may see a changed stylesheet that much later.
+A changeset is one step of a branch: a merge with everything it brought, or a single commit. A file or a directory the latest one touched carries a mark beside its name, stronger the more lines changed. The stance and the scheme (light, dark or the system's) are kept in the cookies `forge-stance` and `forge-look` for a year, so neither needs an account, and `?as=read`, `?as=inspect` or `?as=trace` on an address sets the stance for that address alone.
+
+With the script, a directory unfolds in place, a file's first lines show on a row's button or under a pointer that rests on its name, and the scheme changes without a reload. Without it every page still reads and every row is a link.
+
+A file's text is coloured for TypeScript, JavaScript, JSON, YAML, TOML and Markdown, up to 262,144 bytes; other text is shown plain. A Markdown file is shown rendered, with its source one link away.
+
+### Look
+
+[`theme`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-theme) is a [`ForgeTheme`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeTheme): twelve colours, six more for a file's text, and two font stacks. Each colour is a pair, one for the light scheme and one for the dark, written as hexadecimal digits; the rules of the stylesheet name no colour of their own. [`DEFAULT_THEME`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-DEFAULT_THEME) is the theme of an instance that gives none, and a starting point for one that changes a few.
+
+[`marks`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-marks) is a [`ForgeMarks`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeMarks): the mark at the top of every page and the icon of a browser's tab, each an SVG of at most 16,384 bytes. The mark is written into the page, so a shape drawn in the current colour, as SVG names it, takes the colour of the text and one drawing serves both schemes.
+
+The settings' [`site.name`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeSite), [`site.intro`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeSite) and [`site.links`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeSite) set the title, the line under it on the home page and the footer; [`site.operator`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeSite) names who runs the instance on `/-/about`, which also names the software and links to this documentation.
+
+### History
+
+[`conventions`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeOptions-prop-conventions) is a [`ForgeConventions`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeConventions), two functions about how a repository's history is written. With [`classify`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeConventions), a change carries its class (a feature, a fix, and so on) and the changes page filters by one. With [`compareVersions`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeConventions), the tags page lists versions from the newest down, and tags that are no version after them by date. An instance that brings neither shows subjects as they are and tags by date.
+
+### People
+
+Beside a person's name stands a small mark drawn from the SHA-256 of their sign-in provider and their subject there. It is the same wherever that person signs in with that provider, it needs no picture from anywhere, and neither value can be read back from it. A commit's author, who is only a name in Git, gets an outline of a mark drawn from the name.
+
+### Mirrors
+
+A repository's page says where it comes from: hosted here, a mirror that follows another host, or one that is pushed to another. For a mirror a visitor sees the other host's name, when the two last agreed, and whether the mirror is steady, waiting, stale, failing, diverged or paused. The address, the credential and the error are the owner's API's to show.
+
+### Search engines
+
+Read without a session, a listing, a repository's page, its branches and tags, and a directory or a file at a branch or a tag carry a canonical address, and a description where the page has one. Every other page, including every page read while signed in and every fragment, tells a search engine not to index it, in the document and in the `X-Robots-Tag` header. The settings' [`site.robots`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeSite) replaces the robots file, which by default keeps crawlers out of `/-/`, history, comparisons, fragments, raw files and Git's transport.
+
+### Bounds
+
+- A file page shows up to 1 MiB of text and 10,000 lines; a larger file is offered as its bytes. A diff shows 10,000 lines.
+- A page is at most 4,194,304 bytes, and is charged to the anonymous budgets like any other answer, as is a request for its headers alone.
+- A fragment is judged and charged as the page it belongs to.
 
 ## Webhooks and mirrors
 

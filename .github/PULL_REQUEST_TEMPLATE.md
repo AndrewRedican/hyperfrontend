@@ -49,8 +49,8 @@ Fixes #
 By submitting this pull request, you acknowledge that:
 
 - You have read and agree to sign our [Contributor License Agreement (CLA)](https://github.com/AndrewRedican/hyperfrontend/blob/main/CLA.md)
-- The CLA Assistant bot will automatically check your signature status
-- If you haven't signed yet, the bot will provide instructions in the comments
+- You sign by commenting on this pull request, from your own GitHub account, with exactly: `I have read the CLA Document and I hereby sign the CLA`
+- The `cla` check passes once the maintainer has recorded your signature, and one signature covers your later pull requests from the same account
 - By signing, you grant the project maintainer exclusive rights to your contributions
 
 For more information, see our [Contributing Guide](https://github.com/AndrewRedican/hyperfrontend/blob/main/CONTRIBUTING.md#contributor-license-agreement-cla).

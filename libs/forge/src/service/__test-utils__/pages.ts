@@ -1,4 +1,4 @@
-import type { SpecForgeSetup } from './service'
+import type { SpecAnswer, SpecForgeSetup } from './service'
 import type { TransportForge } from './transport'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
@@ -9,6 +9,7 @@ import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json
 import { entries, freeze, keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
+import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
 import { startTransport } from './transport'
 
 /** An answer whose body is kept as bytes, for a file that is no text. */
@@ -49,8 +50,17 @@ export interface PagesParts {
   readonly big?: boolean
   /** A directory `many/` of 5,001 files, on the branch `many`. */
   readonly many?: boolean
-  /** A branch `long` of 51 commits after the docs. */
+  /**
+   * A branch `long` of 251 commits after the docs, more than a comparison lists, whose first lines are by turns a `feat:`, a `fix:`, a
+   * `docs:` and one that follows no convention.
+   */
   readonly long?: boolean
+  /** A branch `wide` whose one commit adds 4,400 files of names 240 characters long: more than one read of changesets holds. */
+  readonly wide?: boolean
+  /** Two more annotated tags on the docs' commit, `v1.10.0` and then `v1.9.0`, so the newest by date is not the newest by version. */
+  readonly versions?: boolean
+  /** A branch named `ODD_BRANCH` whose tip adds the file `ODD_PATH`: names that hold `"`, `<`, `>`, `&` and `'`. */
+  readonly odd?: boolean
   /** A file of 24 MiB in `big/`, on the branch `huge`: more than a connection's buffers hold, so a client that reads nothing keeps its transfer in flight. */
   readonly huge?: boolean
   /** Files written on the branch `extra`, by path, in any directory but `docs`: READMEs of the shapes a spec is about. */
@@ -63,7 +73,18 @@ export interface PagesForge extends TransportForge {
   readonly history: PagesHistory
   /** Sends a request without a body and keeps the answer's bytes. */
   bytes(method: string, path: string, headers?: Readonly<Record<string, string>>): Promise<BytesAnswer>
+  /** Sends a request whose target is written as given, no dot segment resolved and nothing encoded, as a client that is no browser may. */
+  target(method: string, target: string, headers?: Readonly<Record<string, string>>): Promise<SpecAnswer>
 }
+
+/** The branch of the `odd` part: a name whose every character a ref may hold on any platform, two of which HTML must escape. */
+export const ODD_BRANCH = "it's&co"
+
+/** The file of the `odd` part, in a directory of its own: names that hold every character HTML escapes. */
+export const ODD_PATH = `say "<b>&'/"<i>&'.md`
+
+// note: What the first lines of the long branch start with, by turns.
+const LONG_CLASSES = freeze(['feat: ', 'fix: ', 'docs: ', ''])
 
 /** The bytes of the picture in the history: a PNG's signature and a NUL, so it is binary by its first bytes too. */
 export const PICTURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d])
@@ -79,6 +100,23 @@ export const DOCS_README = stringify({
     { kind: 'html', value: '<script>alert(1)</script>' },
   ],
 })
+
+/**
+ * Reads what a page says: its `main` element, or all of a fragment, without the drawings in it. An icon and a touchmark say nothing a
+ * spec of the pages is about, and without them a row or a heading reads as its markup and its text.
+ *
+ * @param html - A page or a fragment an instance answered with.
+ * @returns What is inside `main`, or the fragment, with no icon and no touchmark.
+ *
+ * @example The path a directory's page shows
+ * ```typescript
+ * saidBy((await pages.forge.send('GET', '/acme/public/tree/main/docs')).body)
+ * // => '…<nav class="path" aria-label="Path"><a class="rev" href="/acme/public/tree/main" title="The trunk">main</a>…'
+ * ```
+ */
+export function saidBy(html: string): string {
+  return (/<main[^>]*>([\s\S]*)<\/main>/.exec(html)?.[1] ?? html).replace(/<svg class="(?:i|tm)[ "][^>]*>.*?<\/svg>/g, '')
+}
 
 /**
  * Sends a request with `node:http` and keeps the body as bytes.
@@ -99,6 +137,34 @@ function sendForBytes(origin: string, method: string, path: string, headers: Rea
         const answer: Record<string, string | undefined> = {}
         for (const [name, value] of entries(incoming.headers)) answer[name] = [value ?? []].flat().join(', ')
         resolve({ status: incoming.statusCode as number, headers: answer, body: Buffer.concat(chunks) })
+      })
+    })
+    outgoing.on('error', reject)
+    outgoing.end()
+  })
+}
+
+/**
+ * Sends a request with `node:http` whose target is the text given: a URL would resolve its dot segments and encode what it may not hold
+ * before anything was sent.
+ *
+ * @param origin - The instance's origin.
+ * @param method - The HTTP method.
+ * @param target - The request target, sent as it is written.
+ * @param headers - The request's headers, sent as given.
+ * @returns The answer.
+ */
+function sendTarget(origin: string, method: string, target: string, headers: Readonly<Record<string, string>>): Promise<SpecAnswer> {
+  const { hostname, port } = createURL(origin)
+  return createPromise((resolve, reject) => {
+    const outgoing = request({ host: hostname, port, path: target, method, headers }, (incoming) => {
+      const chunks: Buffer[] = []
+      incoming.on('data', (chunk: Buffer) => chunks.push(chunk))
+      incoming.on('error', reject)
+      incoming.on('end', () => {
+        const answer = new Headers()
+        for (const [name, value] of entries(incoming.headers)) for (const one of [value ?? []].flat()) answer.append(name, one)
+        resolve({ status: incoming.statusCode as number, headers: answer, body: Buffer.concat(chunks).toString('utf8') })
       })
     })
     outgoing.on('error', reject)
@@ -201,6 +267,12 @@ export async function startPages(root: string, parts: PagesParts = {}, setup: Pa
   const unrelated = gitAt(`@${started + 60} +0000`, 'commit-tree', `${first}^{tree}`, '-m', 'an unrelated history')
   git('update-ref', 'refs/heads/import', unrelated)
   const branches = ['main', 'feature/pages', 'import']
+  const tags = ['v1.0.0', 'light', 'not-a-commit']
+  // how: files that are only names go into the index alone, as the entries above did: no page reads a working tree
+  const index = (names: readonly string[]): void => {
+    const empty = feed('', 'hash-object', '-w', '--stdin')
+    feed(names.map((name) => `100644 ${empty}\t${name}\n`).join(''), 'update-index', '--index-info')
+  }
   let big = docs
   if (parts.big === true) {
     git('branch', 'big', docs)
@@ -215,19 +287,22 @@ export async function startPages(root: string, parts: PagesParts = {}, setup: Pa
   }
   if (parts.many === true) {
     git('checkout', '--quiet', '-b', 'many', docs)
-    // how: the 5,001 empty files go into the index alone, as the entries above did: no page reads a working tree
-    const empty = feed('', 'hash-object', '-w', '--stdin')
-    const names = from({ length: 5001 }, (_, index) => `many/file-${`${index}`.padStart(4, '0')}`)
-    feed(names.map((name) => `100644 ${empty}\t${name}\n`).join(''), 'update-index', '--index-info')
+    index(from({ length: 5001 }, (_, entry) => `many/file-${`${entry}`.padStart(4, '0')}`))
     git('commit', '--quiet', '-m', 'add many files')
     branches.push('many')
   }
+  if (parts.wide === true) {
+    git('checkout', '--quiet', '-b', 'wide', docs)
+    index(from({ length: 4400 }, (_, entry) => `wide/${`${entry}`.padStart(240, 'w')}`))
+    git('commit', '--quiet', '-m', 'add files of long names')
+    branches.push('wide')
+  }
   if (parts.long === true) {
-    // how: the 51 commits are written by one import, each with its parent's tree, the first from the commit of the docs
-    const commits = from({ length: 51 }, (_, index) => {
-      const message = `commit ${index + 1} of a long branch`
+    // how: the 251 commits are written by one import, each with its parent's tree, the first from the commit of the docs
+    const commits = from({ length: 251 }, (_, commit) => {
+      const message = `${LONG_CLASSES[commit % LONG_CLASSES.length]}commit ${commit + 1} of a long branch`
       const head = `commit refs/heads/long\ncommitter Spec <spec@example.com> ${started + 120} +0000\ndata ${message.length + 1}\n${message}\n`
-      return `${head}${index === 0 ? `from ${docs}\n` : ''}`
+      return `${head}${commit === 0 ? `from ${docs}\n` : ''}`
     })
     feed(commits.join(''), 'fast-import', '--quiet')
     branches.push('long')
@@ -238,7 +313,19 @@ export async function startPages(root: string, parts: PagesParts = {}, setup: Pa
     git('commit', '--quiet', '-m', 'add more files')
     branches.push('extra')
   }
-  await push(...branches, 'v1.0.0', 'light', 'not-a-commit')
+  if (parts.versions === true) {
+    gitAt(`@${started + 200} +0000`, 'tag', '-a', 'v1.10.0', '-m', 'the tenth minor release', docs)
+    gitAt(`@${started + 240} +0000`, 'tag', '-a', 'v1.9.0', '-m', 'a fix of the ninth, tagged last', docs)
+    tags.push('v1.10.0', 'v1.9.0')
+  }
+  if (parts.odd === true) {
+    git('checkout', '--quiet', '-b', ODD_BRANCH, docs)
+    // how: a working tree on Windows holds no such name, so the file goes into the index alone
+    git('update-index', '--add', '--cacheinfo', `100644,${blob},${ODD_PATH}`)
+    git('commit', '--quiet', '-m', 'add "odd" <names> & more')
+    branches.push(ODD_BRANCH)
+  }
+  await push(...branches, ...tags)
   const privately = await client.run(['push', '--quiet', transport.url('private'), `${first}:refs/heads/main`], token, work)
   if (privately.code !== 0) throw createError(`the push to the private repository failed:\n${privately.stderr}`)
   await transport.api('PUT', '/repositories/acme/empty', transport.owner, { visibility: 'public', defaultBranch: 'main' })
@@ -248,5 +335,6 @@ export async function startPages(root: string, parts: PagesParts = {}, setup: Pa
     ...transport,
     history: freeze({ first, docs, main, feature, unrelated, blob, tag: git('rev-parse', 'refs/tags/v1.0.0'), big }),
     bytes: (method, path, headers = {}) => sendForBytes(transport.forge.origin, method, path, headers),
+    target: (method, target, headers = {}) => sendTarget(transport.forge.origin, method, target, headers),
   }
 }
