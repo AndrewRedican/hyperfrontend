@@ -44,7 +44,7 @@ The docs site strips badge blocks from the READMEs it renders by the hosts in it
 'workspace/readme-badge-origins': [
   'error',
   {
-    exceptions: ['https://devhunt.org/badge/', 'https://raw.githubusercontent.com/all-contributors/all-contributors-cli/'],
+    exceptions: ['https://devhunt.org/badge/'],
     badgeHostsFile: 'apps/docs-site/src/lib/content.ts',
   },
 ]
