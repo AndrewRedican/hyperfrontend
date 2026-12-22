@@ -5,7 +5,7 @@
  * `plan [--base <ref> | --planned-base] [--head <ref>] [--all] [--fallback-all] [--main] [--catch-up] [--inherit | --inherit-from <dir>] [--no-inherit] [--out <file>] [--summary] [--hand-off] [--checks] [--force]`,
  * `run [--plan <file>] [--environment linux|windows|macos] [--parallel <n>] [--heavy <n>] [--local] [--no-inherit] [--results <file>] [--summary] [--checks] [--wait-for <job>[,<job>]]`,
  * `finalize [--environment linux|windows|macos] [--summary]`, `open [--main]`, `close [--main]`, `verdict --require <job>[,<job>]`,
- * `graph-state [--expect <digest>]`, `tag`, `release [--lookback <n>]`, `dispatch-native --tags <tag>[,<tag>]`, `budget`,
+ * `graph-state [--expect <digest>]`, `tag`, `release [--lookback <n>]`, `dispatch-native --tags <tag>[,<tag>]`, `budget`, `cla`,
  * `version-check [--base <ref>] [--head <ref>]`, `attach --tag <tag> <file> [<file> ...]`,
  * `affected --target <target> [--base <ref>] [--head <ref>] [--json|--explain|--projects]`,
  * `summary --results <file> [--plan <file>] [--summary]`,
@@ -533,6 +533,8 @@ if (command === 'plan') {
   exitWith(jobs.dispatchNative(values.tags ?? ''))
 } else if (command === 'budget') {
   exitWith(jobs.budget())
+} else if (command === 'cla') {
+  exitWith(jobs.cla())
 } else if (command === 'version-check') {
   exitWith(jobs.versionCheck(() => affected('version-check').projects))
 } else if (command === 'attach') {

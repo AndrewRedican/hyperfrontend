@@ -84,6 +84,8 @@ export interface RepositoryHostLayout {
   readonly runAllLabel: string
   /** The label that allows a change request's binaries to grow past their budget. */
   readonly budgetApprovalLabel: string
+  /** The register of the accounts that signed the Contributor License Agreement, workspace-relative; read as the branch a change is proposed to holds it. */
+  readonly claRegister: string
 }
 
 /** The directory the host reads its own configuration from. */
@@ -130,24 +132,26 @@ export const HOST_LAYOUT: RepositoryHostLayout = freeze({
     tenant: 'hyperfrontend',
     host: 'github',
     audience: 'hyperfrontend-run-state',
-  }),
-  statistics: freeze({ service: 'https://stats.hyperfrontend.dev', audience: 'hyperfrontend-statistics' }),
     // context: the service's settings hold a page to the same prefix, as `runPagePrefix` of this repository
     runPages: `${REMOTE}/actions/runs/`,
+  }),
+  statistics: freeze({ service: 'https://stats.hyperfrontend.dev', audience: 'hyperfrontend-statistics' }),
   phases: freeze({
     plan: 'plan',
     'binary-budget': 'binary-budget',
+    cla: 'cla',
     'version-check': 'version-check',
     'push-tags': 'push-tags',
     'github-release': 'release',
     'dispatch-native-builds': 'native-builds',
   }),
+  otherChecksPhase: 'other-checks',
   watchedJobs: freeze([]),
   provenanceVariables: freeze(['ACTIONS_ID_TOKEN_REQUEST_URL', 'ACTIONS_ID_TOKEN_REQUEST_TOKEN']),
   nativeBuilds: freeze({ 'lib-builder': 'ci-lib-builder-native' }),
-  otherChecksPhase: 'other-checks',
   // context: the `Upload results` step of both pipeline definitions names the artifact `pipeline-results-<leg>` and uploads the results file at its root
   legResults: (leg: string) => freeze({ artifact: `pipeline-results-${leg}`, file: `results-${leg}.json` }),
   runAllLabel: 'pipeline-run-all',
   budgetApprovalLabel: 'binary-budget-approved',
+  claRegister: `${HOST_DIRECTORY}/cla-signatures.json`,
 })

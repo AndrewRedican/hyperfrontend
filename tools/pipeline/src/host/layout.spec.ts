@@ -40,6 +40,7 @@ describe('HOST_LAYOUT', () => {
       phases: {
         plan: 'plan',
         'binary-budget': 'binary-budget',
+        cla: 'cla',
         'version-check': 'version-check',
         'push-tags': 'push-tags',
         'github-release': 'release',
@@ -49,16 +50,20 @@ describe('HOST_LAYOUT', () => {
     })
   })
 
-  it('builds the binaries of a new builder tag with the builder native pipeline', () => {
   it('names the one phase that what others report on a commit is reported as', () => {
     expect(HOST_LAYOUT.otherChecksPhase).toBe('other-checks')
   })
 
+  it('builds the binaries of a new builder tag with the builder native pipeline', () => {
     expect(HOST_LAYOUT.nativeBuilds).toEqual({ 'lib-builder': 'ci-lib-builder-native' })
   })
 
   it('names the labels that ask a pull request for every task and allow its binaries to grow', () => {
     expect([HOST_LAYOUT.runAllLabel, HOST_LAYOUT.budgetApprovalLabel]).toEqual(['pipeline-run-all', 'binary-budget-approved'])
+  })
+
+  it('names the register of the accounts that signed the Contributor License Agreement', () => {
+    expect(HOST_LAYOUT.claRegister).toBe('.github/cla-signatures.json')
   })
 
   it('keeps only the variables a workload token is asked with for a publishing task', () => {

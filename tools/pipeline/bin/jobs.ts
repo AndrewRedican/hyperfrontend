@@ -5,7 +5,8 @@
  * job that always runs: `verdict` says whether the run passed from how the jobs it needs ended. Of
  * the plan job and the legs: `graph-state` builds the graph and hands its digest on, or compares it.
  * Of a change run: `budget` runs the binary budget check, an overrun allowed by the approval label
- * the pull request carries now, and `version-check` checks the version of each library the change
+ * the pull request carries now, `cla` checks that everyone the pull request asks has signed the
+ * Contributor License Agreement, and `version-check` checks the version of each library the change
  * reaches, keeping a note on the pull request where one is not the version called for. Of a native
  * build: `attach` attaches files to the release of a tag.
  *
@@ -25,6 +26,7 @@ import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { values } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { buildState, stateStatus } from '@hyperfrontend/workspace/graph'
 import { CREDENTIAL_VARIABLES } from '../src/host/github/actions'
+import { githubCla } from '../src/host/github/cla'
 import { neededJobs } from '../src/host/github/needs'
 import { githubReleases } from '../src/host/github/releases'
 import { HOST_LAYOUT } from '../src/host/layout'
@@ -32,6 +34,8 @@ import { runCommand } from '../src/pipeline/execute'
 import { Environment as Environments } from '../src/pipeline/model'
 import { verdictOf } from '../src/pipeline/verdict'
 import { fileAsset } from '../src/release/asset'
+import { claCheck } from '../src/release/cla'
+import { registerTextAt } from '../src/release/cla-register'
 import { cutReleases } from '../src/release/cut'
 import { nativeDispatches } from '../src/release/native'
 import { recentTags, releaseOf } from '../src/release/notes'
@@ -49,6 +53,12 @@ const BUDGET_SCRIPT = 'tools/pipeline/scripts/check-binary-budget.mjs'
 
 /** The registry's page of a package. */
 const PACKAGE_PAGE = 'https://www.npmjs.com/package/'
+
+/** The Contributor License Agreement, workspace-relative. */
+const AGREEMENT = 'CLA.md'
+
+/** The heading the CI host shows above the one line that says who does what next about the agreement. */
+const AGREEMENT_TITLE = 'Contributor License Agreement'
 
 /** What the commands share with the pipeline's command line. */
 export interface JobContext {
@@ -111,6 +121,8 @@ export interface JobCommands {
   graphState(expect: string | undefined): boolean
   /** Runs the binary budget check against the change request's base; answers whether it passed. */
   budget(): Promise<boolean>
+  /** Checks that everyone the change request asks has signed the Contributor License Agreement, by the register its base branch holds; answers whether it passed. */
+  cla(): Promise<boolean>
   /** Checks the version of each of the given libraries, keeping the change request's note; answers whether every version is valid. */
   versionCheck(projects: () => readonly string[]): Promise<boolean>
   /** Attaches files to the release of a tag, each replacing one of the same name; answers whether every one was attached. */
@@ -121,7 +133,7 @@ export interface JobCommands {
  * The commands of the jobs around the legs, on the pipeline's host and workspace.
  *
  * @param context - The workspace, the host and where lines go
- * @returns What `tag`, `release`, `dispatch-native`, `verdict`, `graph-state`, `budget`, `version-check` and `attach` call
+ * @returns What `tag`, `release`, `dispatch-native`, `verdict`, `graph-state`, `budget`, `cla`, `version-check` and `attach` call
  */
 export function jobCommands(context: JobContext): JobCommands {
   const { root, host, say, readText, changes } = context
@@ -256,6 +268,17 @@ export function jobCommands(context: JobContext): JobCommands {
         return false
       }
     },
+    cla: () =>
+      claCheck({
+        change: host?.run.change?.id ?? null,
+        reads: githubCla(process.env, fetch),
+        // why: read from the base branch as the clone fetched it and never from the checkout, which holds the change's own tree: a change cannot sign for itself
+        registerAt: (branch) => registerTextAt(git, `origin/${branch}`, HOST_LAYOUT.claRegister),
+        register: HOST_LAYOUT.claRegister,
+        agreementOn: (branch) => addressesOf(HOST_LAYOUT.repository).file({ revision: { kind: 'branch', name: branch }, path: AGREEMENT }),
+        say,
+        fail: (line) => say(host?.log.annotation?.('error', line, AGREEMENT_TITLE) ?? line),
+      }),
     versionCheck: (projects) =>
       versionCheck({
         projects,
