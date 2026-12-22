@@ -181,18 +181,20 @@ By signing the CLA, you agree that:
 
 ### How to Sign the CLA
 
-We use [CLA Assistant](https://cla-assistant.io/) to manage our CLA process:
+1. **Read**: Read the [Contributor License Agreement](CLA.md)
+2. **Sign**: Comment on your pull request, from your own GitHub account, with exactly this sentence and nothing else:
 
-1. **Automatic Prompt**: When you open your first pull request, the CLA Assistant bot will automatically comment on your PR
-2. **Review and Sign**: Click the link provided by the bot to review and sign the CLA
-3. **Sign with GitHub**: Authenticate with your GitHub account to electronically sign
-4. **Confirmation**: Once signed, the bot will update your PR status
+   ```text
+   I have read the CLA Document and I hereby sign the CLA
+   ```
 
-Your signature is stored securely and applies to all future contributions to this project.
+3. **Confirmation**: The maintainer records your signature in [`.github/cla-signatures.json`](.github/cla-signatures.json) on `main`, and the `cla` check on your pull request passes
+
+The `cla` check asks the account that opened the pull request and the author of every commit it adds. GitHub finds a commit's author by the email address the commit carries, so commit with an address your GitHub account holds. While someone has yet to sign, the log of the failing `cla` job names them and repeats these steps.
 
 ### Re-signing
 
-You only need to sign the CLA once. However, you may need to re-sign if:
+One signature covers every later contribution from the same GitHub account. You sign again if:
 
 - The CLA terms are updated
 - You contribute from a different GitHub account
@@ -392,7 +394,7 @@ The PR template has a required section for this. Fill it in honestly.
      - Screenshots or examples (if applicable)
      - Testing steps
 
-3. **Sign the CLA** when prompted by the CLA Assistant bot
+3. **Sign the CLA** with a comment on the pull request, as described in [How to Sign the CLA](#how-to-sign-the-cla)
 
 4. **Wait for review**: The maintainer will review your PR and may request changes
 
