@@ -105,7 +105,7 @@ const COVERAGE: ReadmeBadge = {
   link: () => PIPELINE_PAGE,
 }
 
-/** The contributors badge, which the all-contributors bot keeps between its markers. */
+/** The contributors badge, between the markers of the all-contributors specification. */
 const CONTRIBUTORS: ReadmeBadge = {
   name: 'Contributors badge',
   alt: 'All Contributors',
@@ -211,8 +211,8 @@ function badgeMarkup(badge: ReadmeBadge, subject: BadgeSubject): string[] {
 }
 
 /**
- * The badge block a library README opens with: two centred rows for a published package, the contributors badge between the markers the
- * all-contributors bot keeps; one row of the build and coverage for a project npm has no package for.
+ * The badge block a library README opens with: two centred rows for a published package, the contributors badge between the markers of
+ * the all-contributors specification; one row of the build and coverage for a project npm has no package for.
  *
  * @param subject - The project and package
  * @param published - Whether npm has the package
