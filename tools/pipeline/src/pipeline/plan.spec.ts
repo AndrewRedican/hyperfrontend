@@ -283,7 +283,7 @@ describe('a change to the environment jobs', () => {
   })
 
   it('plans nothing for a workflow that defines no environment job', () => {
-    expect(chains(createPlan({ graph: withHf.graph, changes: modified('.github/workflows/cla.yml'), main: false }))).toEqual([])
+    expect(chains(createPlan({ graph: withHf.graph, changes: modified('.github/workflows/security-scan.yml'), main: false }))).toEqual([])
   })
 
   it('plans nothing when the project providing hf has no type check', () => {
