@@ -198,17 +198,14 @@ jobs:
 
             ### 🎯 Quick Actions
 
-            To add this contributor with the suggested types, comment:
+            To add this contributor with the suggested types, run from the repository root, then commit \`.all-contributorsrc\` and \`README.md\`:
 
             \`\`\`
-            @all-contributors please add @${prAuthor} for ${types}
+            npx --yes all-contributors-cli@6.26.1 add ${prAuthor} ${types.split(', ').join(',')}
+            npx hf format --write --files=README.md
             \`\`\`
 
-            Or modify the contribution types as needed:
-
-            \`\`\`
-            @all-contributors please add @${prAuthor} for code, doc
-            \`\`\`
+            Change the types after the name as needed, separated by commas without spaces.
 
             <details>
             <summary>📚 Available Contribution Types</summary>
