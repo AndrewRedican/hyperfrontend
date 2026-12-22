@@ -1,6 +1,6 @@
 # Automated Contributors Management
 
-Contributors are recognized through the [All Contributors bot](https://allcontributors.org/docs/en/bot/overview), installed on this repository, helped by a workflow that suggests what to credit. Maintainers add every contributor themselves, so nobody needs to ask for credit; what this automation saves is the work of deciding which contribution types to record.
+Contributors are recognized by the [All Contributors](https://allcontributors.org) specification, recorded with its CLI, and helped by a workflow that suggests what to credit. Maintainers add every contributor themselves, so nobody needs to ask for credit; what this automation saves is the work of deciding which contribution types to record.
 
 ## 🤖 Smart Contribution Type Suggestions
 
@@ -10,8 +10,8 @@ When a maintainer **approves a pull request**, our automated system analyzes the
 
 1. **Maintainer approves** a PR (review approval)
 2. **GitHub Actions analyzes** the changed files using intelligent heuristics
-3. **Bot posts a comment** with suggested contribution types
-4. **Maintainer can accept** the suggestion or modify it as needed
+3. **The workflow posts a comment** with suggested contribution types and the command that records them
+4. **Maintainer runs the command** as suggested or with other types, and commits the result
 
 ### Detection Heuristics
 
@@ -32,10 +32,9 @@ Each file counts toward one type: the first match among doc, test, infra, tool, 
 
 - Suggested contribution types based on file analysis
 - Sample of detected files
-- Easy copy-paste command to add the contributor
-- Option to modify types as needed
+- The command that adds the contributor with those types
 
-### Example Bot Comment
+### Example Comment
 
 When a PR is approved, maintainers receive a comment like this:
 
@@ -47,101 +46,13 @@ Based on the files changed in this PR, I suggest recognizing @contributor for:
 Suggested types: code (Code contributions), test (Test additions or improvements)
 
 Quick Actions:
-@all-contributors please add @contributor for code, test
+npx --yes all-contributors-cli@6.26.1 add contributor code,test
+npx hf format --write --files=README.md
 ```
 
-## Manual Addition via Comments
+## Adding a Contributor
 
-You can also add contributors manually by commenting on any issue or PR:
-
-### Add a Code Contributor
-
-```
-@all-contributors please add @username for code
-```
-
-### Add Multiple Contribution Types
-
-```
-@all-contributors please add @username for code, doc, and design
-```
-
-### Available Contribution Types
-
-Any type the All Contributors specification defines works, for example `code`, `doc`, `bug`, `ideas`, `research`, `review`, `test` or `tool`. The [contributors guide](CONTRIBUTORS_GUIDE.md#recognition-types) lists them all with their emoji.
-
-### Examples
-
-```
-@all-contributors please add @johndoe for code and test
-@all-contributors please add @janedoe for doc
-@all-contributors please add @sponsor for financial
-```
-
-## How It Works
-
-### Smart Suggestions on PR Approval
-
-1. Maintainer approves a PR from someone else (GitHub does not let authors approve their own PRs)
-2. GitHub Actions workflow (`contributor-suggest.yml`) triggers
-3. System analyzes changed files using pattern matching
-4. Bot posts a comment with suggested contribution types
-5. Maintainer uses the suggestion or modifies as needed
-6. Maintainer comments with `@all-contributors` command
-7. All Contributors bot updates the README
-
-### On Comment (Manual)
-
-1. Maintainer or contributor comments with `@all-contributors` command
-2. All Contributors bot processes the comment
-3. Contributor is added with specified types
-4. Bot creates a PR that updates `.all-contributorsrc` and `README.md`
-5. Maintainer merges the PR
-
-The bot's commit is `docs: add @username as a contributor`. It carries no scope, so it never triggers a version bump, and the commit-msg check accepts it.
-
-## Permissions
-
-The suggestion workflow has these permissions:
-
-- `contents: read` - To check out the repository
-- `pull-requests: write` - To list the PR's files and post the suggestion comment
-
-The All Contributors bot works under its own GitHub App installation, not under this workflow.
-
-## Updating Contribution Types
-
-If a contributor should have additional contribution types:
-
-1. Comment on any issue/PR:
-
-   ```
-   @all-contributors please add @username for code, doc, and review
-   ```
-
-2. Or manually edit `.all-contributorsrc` and run:
-   ```bash
-   npx --yes all-contributors-cli@6.26.1 generate
-   npx hf format --write --files=README.md
-   ```
-
-## Troubleshooting
-
-### No suggestion appeared on a PR
-
-- The workflow runs only when the repository owner approves a PR in a review, so it never runs on the owner's own PRs
-- Check the Actions tab for any errors
-
-### Bot didn't respond to comment
-
-- Ensure you used the exact format: `@all-contributors please add @username for type`
-- Check that you have the proper permissions
-- The bot may take a minute to respond
-- If it answers "We had trouble processing your request", check that `.all-contributorsrc` still parses and that `badgeTemplate` holds no template variables: a template the bot cannot render fails every request
-
-### Manual fallback
-
-If automation fails, you can always add contributors manually:
+From the repository root, name the account and its types, separated by commas without spaces:
 
 ```bash
 npx --yes all-contributors-cli@6.26.1 add username code,doc
@@ -150,12 +61,52 @@ git add .all-contributorsrc README.md
 git commit -m "docs(hyperfrontend): add @username as a contributor"
 ```
 
+The CLI reads the name and avatar from the GitHub profile, adds the entry to `.all-contributorsrc` and rewrites the list in `README.md`. Running `add` again for someone already listed adds the new types to their entry.
+
+### Available Contribution Types
+
+Any type the All Contributors specification defines works, for example `code`, `doc`, `bug`, `ideas`, `research`, `review`, `test` or `tool`. The [contributors guide](CONTRIBUTORS_GUIDE.md#recognition-types) lists them all with their emoji.
+
+### Examples
+
+```bash
+npx --yes all-contributors-cli@6.26.1 add johndoe code,test
+npx --yes all-contributors-cli@6.26.1 add janedoe doc
+npx --yes all-contributors-cli@6.26.1 add sponsor financial
+```
+
+## Editing an Entry by Hand
+
+Edit `.all-contributorsrc`, then write the list again from it:
+
+```bash
+npx --yes all-contributors-cli@6.26.1 generate
+npx hf format --write --files=README.md
+```
+
+## Permissions
+
+The suggestion workflow has these permissions:
+
+- `contents: read` - To check out the repository
+- `pull-requests: write` - To list the PR's files and post the suggestion comment
+
+## Troubleshooting
+
+### No suggestion appeared on a PR
+
+- The workflow runs only when the repository owner approves a PR in a review, so it never runs on the owner's own PRs
+- Check the Actions tab for any errors
+
+### The CLI refuses or writes nothing
+
+- Check that `.all-contributorsrc` still parses and that `badgeTemplate` holds no template variables: a template the CLI cannot render fails every command
+- Run `npx --yes all-contributors-cli@6.26.1 check` to compare the list with the repository's contributors
+
 ## Configuration
 
-The automation is configured in:
-
 - `.github/workflows/contributor-suggest.yml` - Smart contribution type suggestion workflow
-- `.all-contributorsrc` - Contributors database, read by both the bot and the CLI
+- `.all-contributorsrc` - Contributors database, read by the CLI, the contributors badge and the docs site's acknowledgments page
 
 ## Benefits of Smart Suggestions
 
@@ -168,4 +119,4 @@ The automation is configured in:
 
 ---
 
-**Note**: The suggestion system only triggers when repository owners or designated maintainers approve PRs. Regular contributors can still be added manually using the `@all-contributors` command.
+**Note**: The suggestion system only triggers when repository owners or designated maintainers approve PRs. Anyone else is added with the CLI as above.

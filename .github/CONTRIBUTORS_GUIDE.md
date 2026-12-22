@@ -12,12 +12,11 @@ This guide explains how to manage contributors recognition and funding for the h
 
 ## Automated Contributors
 
-Everyone who contributes is credited, whether through code, documentation, bug reports, ideas or research, and nobody has to ask. Merging a pull request does not add its author by itself, though: a maintainer adds each contributor through the All Contributors bot or the CLI. See [AUTOMATED_CONTRIBUTORS.md](AUTOMATED_CONTRIBUTORS.md) for full details.
+Everyone who contributes is credited, whether through code, documentation, bug reports, ideas or research, and nobody has to ask. Merging a pull request does not add its author by itself, though: a maintainer adds each contributor with the All Contributors CLI. See [AUTOMATED_CONTRIBUTORS.md](AUTOMATED_CONTRIBUTORS.md) for full details.
 
 ### Quick Summary
 
-- 💬 **Via Comments**: comment `@all-contributors please add @username for code` on any issue or PR, and the All Contributors bot opens a PR with the change
-- 🏆 **Suggestions**: when a maintainer approves an outside PR, a workflow comments with the contribution types the changed files suggest
+- 🏆 **Suggestions**: when a maintainer approves an outside PR, a workflow comments with the contribution types the changed files suggest and the command that records them
 - 🔧 **Locally**: run the All Contributors CLI, then commit the result yourself
 
 ## All Contributors Setup
@@ -32,7 +31,7 @@ The configuration is in [.all-contributorsrc](../.all-contributorsrc) and includ
 
 - Project name and owner
 - Contributors list with their contribution types
-- The badge, written out in full so every version of the CLI and the bot renders it the same way
+- The badge, written out in full so every version of the CLI renders it the same way
 - `"commit": false`, so the CLI leaves its changes for you to commit under the repository's commit conventions
 
 ### Files Modified
