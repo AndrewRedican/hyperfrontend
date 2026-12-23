@@ -200,6 +200,18 @@ describe('the anonymous bytes an instance counts', () => {
     await pages.forge.stop()
     expect(bytes).toBe(0)
   })
+
+  it('counts nothing for a person who collaborates on nothing', async () => {
+    const pages = await startPages(temp.path)
+    const stranger = await pages.person('stranger')
+    await pages.forge.send('GET', '/acme/public', { Cookie: stranger })
+    await pages.forge.send('GET', '/acme/public/raw/main/docs/guide.md', { Cookie: stranger })
+    // how: nobody's read after the stranger's, so the count waited on holds the stranger's bytes if any were counted
+    await pages.bytes('GET', '/acme/public/raw/main/docs/guide.md')
+    const bytes = await waitUntil(async () => (await counted(pages)) || undefined, { timeout: WAIT_MS })
+    await pages.forge.stop()
+    expect(bytes).toBe(41)
+  })
 })
 
 describe("an address past its day's anonymous bytes", () => {
