@@ -60,10 +60,13 @@
     "source-map-js": "1.2.2",
     "vite": "8.2.6",
     "@tailwindcss/typography": {
-      "postcss-selector-parser": "7.1.6"
+      "postcss-selector-parser": "7.1.8"
     },
     "rehype-raw": {
       "hast-util-raw": "9.2.2"
+    },
+    "mermaid": {
+      "es-toolkit": "1.53.1"
     }
   }
 }
