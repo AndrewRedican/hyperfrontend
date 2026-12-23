@@ -1,7 +1,8 @@
 import type { ScheduleOptions, TurnContext } from '@hyperfrontend/server'
+import type { MetadataDocument } from '@hyperfrontend/server/store'
 import type { GitResult } from './git/run'
 import type { RecordRefs } from './mirror/pull'
-import type { RepositoryRecord } from './registry/documents'
+import type { RepositoryRecord, TokenRecord } from './registry/documents'
 import type { Registry } from './registry/registry'
 import type { ForgeRuntime } from './runtime'
 import { existsSync, readdirSync, rmSync } from 'node:fs'
@@ -9,6 +10,7 @@ import { join } from 'node:path'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { max } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { AUDIT } from './audit'
 import { repositoryDirectory } from './data-dir'
 import { isRepositoryClosing } from './git/run'
 import { whileHeld } from './instance'
@@ -33,6 +35,9 @@ const UNBOUNDED_MS = 2147483647
 const OUTPUT_BYTES = 65536
 
 const DAY_MS = 86400000
+
+/** How many days after it expired maintenance deletes a token, whoever's it is: long enough for an owner to trace a failing client to it. */
+export const EXPIRED_TOKEN_DAYS = 30
 
 // note: What this one call packs with. Each pair comes after the instance's own and wins over it, so `gc.auto` stays 0 in every other child and no push or fetch ever packs. In the foreground the call's time limit, the background slot and the stop of the service hold the work; one thread, a 64 MiB window and a 32 MiB delta cache bound its memory.
 const GC_PAIRS: readonly string[] = freeze([
@@ -95,7 +100,10 @@ function sizeOf(output: string): number {
  * or packs, in the foreground and bounded in memory; then its size on disk is measured into its record. A repository that is being
  * deleted is left alone, and one whose step fails is reported `maintenance-failed` and left to the next turn. After the repositories,
  * the trash loses what was deleted longer ago than `limits.trashDays`, and the profiles lose those that are no owner's, hold no live
- * token, collaborate on nothing and last signed in longer ago than `limits.profileIdleDays`.
+ * token, collaborate on nothing and last signed in longer ago than `limits.profileIdleDays`, with the expired tokens they held. Last, every
+ * token that expired more than 30 days ago is deleted, whoever's it is. A token is pruned index entry first, then record, each compared on
+ * its version, and audited `token.prune` with its name when its record's deletion was the turn's own; a record a cut turn left without
+ * its entry is pruned by the next.
  *
  * @param runtime - The running instance: its limits, its stores, its Git runner and its background pool.
  * @param registry - The registry whose repositories, locks, profiles and tokens the turn reads and writes.
@@ -169,8 +177,51 @@ export function maintenanceSchedule(runtime: ForgeRuntime, registry: Registry, r
       if (deletedAt !== undefined && Number(deletedAt) < before) rmSync(join(layout.trash, entry), { recursive: true, force: true })
     }
   }
+  // how: the index entry goes first, so a cut between the two deletions leaves an expired record without an entry, which the walk of every token prunes at the next turn
+  const pruneToken = async (token: MetadataDocument<TokenRecord>): Promise<void> => {
+    const { value } = token
+    const entry = await collections.tokenOwners.get(tenant, `${value.profile}/${value.id}`)
+    if (entry !== null) await collections.tokenOwners.delete(tenant, entry.id, entry.version)
+    // why: a deletion that lost its compare was another's, which got there first and is not audited again
+    if (!(await collections.tokens.delete(tenant, token.id, token.version))) return
+    await runtime.stores.audit.append(
+      tenant,
+      AUDIT.token('token.prune', null, value.id, value.profile, value.scopes, value.expiresAt, 'maintenance', value.name)
+    )
+  }
+  const dropTokensOf = async (profile: string, now: number, signal: AbortSignal): Promise<void> => {
+    let after: string | undefined
+    do {
+      const page = await collections.tokenOwners.list(tenant, {
+        prefix: `${profile}/`,
+        limit: 200,
+        ...(after === undefined ? {} : { after }),
+      })
+      for (const entry of page.data) {
+        if (signal.aborted) return
+        const token = await collections.tokens.get(tenant, entry.value.digest)
+        if (token === null) await collections.tokenOwners.delete(tenant, entry.id, entry.version)
+        // why: a live token here was made beside the walk, and both it and its entry are left
+        else if (token.value.expiresAt <= now) await pruneToken(token)
+      }
+      after = page.after
+    } while (after !== undefined)
+  }
+  const dropExpiredTokens = async (signal: AbortSignal): Promise<void> => {
+    const before = runtime.now() - EXPIRED_TOKEN_DAYS * DAY_MS
+    let after: string | undefined
+    do {
+      const page = await collections.tokens.list(tenant, { limit: 200, ...(after === undefined ? {} : { after }) })
+      for (const token of page.data) {
+        if (signal.aborted) return
+        if (token.value.expiresAt < before) await pruneToken(token)
+      }
+      after = page.after
+    } while (after !== undefined)
+  }
   const dropIdleProfiles = async (signal: AbortSignal): Promise<void> => {
-    const before = runtime.now() - limits.profileIdleDays * DAY_MS
+    const now = runtime.now()
+    const before = now - limits.profileIdleDays * DAY_MS
     let after: string | undefined
     do {
       const page = await collections.profiles.list(tenant, { limit: 200, ...(after === undefined ? {} : { after }) })
@@ -188,6 +239,7 @@ export function maintenanceSchedule(runtime: ForgeRuntime, registry: Registry, r
         // why: a sign-in beside this turn wrote the profile again, and the lost compare keeps both it and its count
         if (await collections.profiles.delete(tenant, profile.id, profile.version)) {
           await bumpCounter(collections.counters, tenant, 'profiles', -1, null)
+          await dropTokensOf(profile.id, now, signal)
         }
       }
       after = page.after
@@ -224,6 +276,8 @@ export function maintenanceSchedule(runtime: ForgeRuntime, registry: Registry, r
       if (signal.aborted) return
       emptyTrash()
       await dropIdleProfiles(signal)
+      if (signal.aborted) return
+      await dropExpiredTokens(signal)
     }),
   })
 }

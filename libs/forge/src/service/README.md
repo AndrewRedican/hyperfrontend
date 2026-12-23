@@ -363,7 +363,7 @@ const summary = await restoreForge({
 
 A restored database is the past, so what was taken away after the backup is back, and is taken away again by hand:
 
-- **Tokens.** One revoked after the backup works again. With [`tokens`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-RestoreOptions-prop-tokens) as `'drop'` the restore deletes every token of the set, and each person makes new ones; without it, or with `'keep'`, they are restored, and those revoked since are to be revoked again.
+- **Tokens.** One revoked after the backup works again. With [`tokens`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-RestoreOptions-prop-tokens) as `'drop'` the restore deletes every token of the set, and each person makes new ones; without it, or with `'keep'`, they are restored, and those revoked since are to be revoked again. An expired token restored with them is deleted by maintenance, as any other.
 - **Sessions.** The restore ends the sessions of everyone the set has a profile of, who sign in again. Someone who first signed in after the backup has no profile in it, and an owner among them is an owner still: replace the key in [`FORGE_SESSION_KEYS`](#environment), dropping the old one, before the instance starts, which ends every session there is.
 - **Access and reach.** A collaborator removed since has their access again, a repository made private is public, a deleted one is there, and so are a hook and a mirror that were removed, with the deliveries and mirror runs that were queued. Start with `FORGE_OUTBOUND=off`, put these right through the owner's API, and then start with it on.
 
@@ -399,7 +399,9 @@ It refuses:
 
 ## Maintenance and Git children
 
-Every six hours, and once after each start, the instance walks its repositories: under each repository's lock it removes what a cut push or a cut fetch left behind and records any ref that changed without a push, then packs with `git gc --auto` on one thread, then measures the size the API shows. After the walk it empties the trash of repositories deleted more than [`trashDays`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeLimits) ago and removes profiles idle for [`profileIdleDays`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeLimits) that are no owner's, hold no live token and collaborate on nothing. A repository whose call fails is reported `maintenance-failed` and met again at the next turn.
+Every six hours, and once after each start, the instance walks its repositories: under each repository's lock it removes what a cut push or a cut fetch left behind and records any ref that changed without a push, then packs with `git gc --auto` on one thread, then measures the size the API shows. A repository whose call fails is reported `maintenance-failed` and met again at the next turn.
+
+After the walk it empties the trash of repositories deleted more than [`trashDays`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeLimits) ago and removes profiles idle for [`profileIdleDays`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-ForgeLimits) that are no owner's, hold no live token and collaborate on nothing, with the tokens they held. Last, it deletes every token that expired more than 30 days ago, and audits each as `"token.prune"` with its name.
 
 Git runs as child processes in three pools: [`FORGE_GIT_CHILDREN`](#environment) for the transport, [`FORGE_BROWSE_CHILDREN`](#environment) for the pages, and one for mirrors, backups and maintenance, which therefore take turns. Each child is bounded in time, and one that passes its bound is ended with everything it started: off Windows each child leads a process group of its own and the group is signalled, to terminate and then, 2 seconds later, to be killed, unless no process of it is left by then; on Windows its tree is killed, and a child that outlives that is reported `child-unkillable`.
 
