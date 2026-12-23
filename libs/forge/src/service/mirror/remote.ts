@@ -134,10 +134,14 @@ export function mirrorRemote(runtime: MirrorRuntime, mirror: Pick<MirrorSetting,
   return freeze({ url: mirror.url, pairs: [header, ...bounds], secrets: [held.reveal(), basic] })
 }
 
+// note: Controls, format characters, line and paragraph separators, default-ignorable code points, and lone surrogates (`Cs` under `u`).
+const UNSHOWN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\p{Cs}]/gu
+
 /**
- * Writes what a failed Git call leaves in a mirror's state: its exit code and the end of its standard error, at most 1,000 characters,
- * with every control character taken out and every text that must stay secret replaced. Git prints no header, but a remote may answer a
- * refusal with any text, a request's own header included.
+ * Writes what a failed Git call leaves in a mirror's state: its exit code and the end of its standard error, at most 1,000 characters.
+ * Every text that must stay secret is replaced first; then every control, format, invisible and separator character, and every lone
+ * surrogate, is replaced by a space, never removed, so no secret can come together across it; runs of spaces become one. A low surrogate
+ * the cut leaves at the start goes. Git prints no header, but a remote may answer a refusal with any text, a request's own header included.
  *
  * @param result - What the call resolved to.
  * @param secrets - Every text that must never be recorded.
@@ -151,12 +155,10 @@ export function mirrorRemote(runtime: MirrorRuntime, mirror: Pick<MirrorSetting,
  */
 export function failureText(result: Pick<GitResult, 'code' | 'stderr'>, secrets: readonly string[]): string {
   const hidden = secrets.reduce((text, secret) => text.split(secret).join('[credential]'), result.stderr)
-  let printable = ''
-  for (let index = 0; index < hidden.length; index++) {
-    const code = hidden.charCodeAt(index)
-    printable += code < 0x20 || (code >= 0x7f && code <= 0x9f) ? ' ' : hidden.charAt(index)
-  }
-  const said = printable.replace(/ {2,}/g, ' ').trim().slice(-MIRROR_ERROR_CHARACTERS)
+  const cut = hidden.replace(UNSHOWN, ' ').replace(/ {2,}/g, ' ').trim().slice(-MIRROR_ERROR_CHARACTERS)
+  const first = cut.charCodeAt(0)
+  // why: the cut can part a surrogate pair, whose low half alone would be a lone surrogate at the start
+  const said = (first >= 0xdc00 && first <= 0xdfff ? cut.slice(1) : cut).trim()
   return `${result.code === null ? 'ended by a signal' : `exit ${result.code}`}${said === '' ? '' : `: ${said}`}`
 }
 

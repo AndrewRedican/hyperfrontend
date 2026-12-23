@@ -115,7 +115,7 @@ describe('a page of a namespace the settings do not list', () => {
     expect(await judged('/acme/wp-admin')).toEqual([404])
   })
 
-  it.each(['cross-site', 'same-site'])('reports nothing a browser marks %s', async (site) => {
+  it.each(['cross-site', 'same-site', 'same-origin'])('reports nothing a browser marks %s', async (site) => {
     expect(await judged(`/wp-admin/${site}`, { 'Sec-Fetch-Site': site })).toEqual([404])
   })
 
@@ -199,6 +199,18 @@ describe('the anonymous bytes an instance counts', () => {
     const bytes = await counted(pages)
     await pages.forge.stop()
     expect(bytes).toBe(0)
+  })
+
+  it('counts nothing for a person who collaborates on nothing', async () => {
+    const pages = await startPages(temp.path)
+    const stranger = await pages.person('stranger')
+    await pages.forge.send('GET', '/acme/public', { Cookie: stranger })
+    await pages.forge.send('GET', '/acme/public/raw/main/docs/guide.md', { Cookie: stranger })
+    // how: nobody's read after the stranger's, so the count waited on holds the stranger's bytes if any were counted
+    await pages.bytes('GET', '/acme/public/raw/main/docs/guide.md')
+    const bytes = await waitUntil(async () => (await counted(pages)) || undefined, { timeout: WAIT_MS })
+    await pages.forge.stop()
+    expect(bytes).toBe(41)
   })
 })
 

@@ -35,6 +35,8 @@ describe('every audit record', () => {
     ['mirror.push', AUDIT.mirrorPush(ID, 3, 1, 0)],
     ['token.create', AUDIT.token('token.create', ACTOR, ID, 'e'.repeat(32), ['git:read', 'git:write'], 1765238400000, 'form')],
     ['token.revoke by the command', AUDIT.token('token.revoke', null, ID, 'e'.repeat(32), ['admin'], 1765238400000, 'command')],
+    ['token.prune', AUDIT.token('token.prune', null, ID, 'e'.repeat(32), ['git:read'], 1765238400000, 'maintenance', 'laptop')],
+    ['profile.delete', AUDIT.profile('profile.delete', ACTOR, 'e'.repeat(32), 'https://one.test', 'alice', 'api')],
     ['repository.create', AUDIT.repository('repository.create', ACTOR, ID, 'acme/widgets', [])],
     ['repository.update', AUDIT.repository('repository.update', ACTOR, ID, 'acme/widgets', ['visibility', 'defaultBranch'])],
     ['collaborator.put', AUDIT.collaborator('collaborator.put', ACTOR, ID, 'b'.repeat(32), 'read')],
@@ -56,6 +58,16 @@ describe('every audit record', () => {
     expect({ length: (entry.detail?.['refs'] as string).length, truncated: entry.detail?.['truncated'] }).toEqual({
       length: 256,
       truncated: true,
+    })
+  })
+
+  it('writes the name of a pruned token into its detail', () => {
+    expect(AUDIT.token('token.prune', null, ID, 'e'.repeat(32), ['git:read'], 1765238400000, 'maintenance', 'laptop').detail).toEqual({
+      profile: 'e'.repeat(32),
+      name: 'laptop',
+      scopes: 'git:read',
+      'expires-at': 1765238400000,
+      via: 'maintenance',
     })
   })
 

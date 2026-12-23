@@ -217,6 +217,44 @@ describe('the text of a failed Git call', () => {
   it('holds at most a thousand characters of what was said', () => {
     expect(MIRROR_ERROR_CHARACTERS).toBe(1000)
   })
+
+  it.each(['\u202e', '\u2066', '\u200f', '\u061c'])('writes one space for the bidirectional control %s', (character) => {
+    expect(failureText({ code: 1, stderr: `a${character}b` }, [])).toBe('exit 1: a b')
+  })
+
+  it.each(['\u200b', '\u200d', '\u2060', '\ufeff'])('writes one space for the zero-width character %s', (character) => {
+    expect(failureText({ code: 1, stderr: `a${character}b` }, [])).toBe('exit 1: a b')
+  })
+
+  it.each(['\u2028', '\u2029'])('writes one space for the separator %s', (character) => {
+    expect(failureText({ code: 1, stderr: `a${character}b` }, [])).toBe('exit 1: a b')
+  })
+
+  it.each(['\u{e0041}', '\u{e0000}'])('writes one space for the tag character %s', (character) => {
+    expect(failureText({ code: 1, stderr: `a${character}b` }, [])).toBe('exit 1: a b')
+  })
+
+  it.each(['\ufe0f', '\u3164'])('writes one space for the invisible character %s', (character) => {
+    expect(failureText({ code: 1, stderr: `a${character}b` }, [])).toBe('exit 1: a b')
+  })
+
+  it('writes one space for a lone surrogate', () => {
+    expect(failureText({ code: 1, stderr: 'a\ud800b' }, [])).toBe('exit 1: a b')
+  })
+
+  it('keeps a letter of another script and an emoji as they are', () => {
+    expect(failureText({ code: 1, stderr: 'ü Ω \u{1f600}' }, [])).toBe('exit 1: ü Ω \u{1f600}')
+  })
+
+  it('removes a low surrogate the cut at 1,000 characters leaves at the start, and the space after it', () => {
+    expect(failureText({ code: 1, stderr: `\u{1f600} ${'b'.repeat(MIRROR_ERROR_CHARACTERS - 2)}` }, [])).toBe(
+      `exit 1: ${'b'.repeat(MIRROR_ERROR_CHARACTERS - 2)}`
+    )
+  })
+
+  it('replaces a secret before it replaces anything else', () => {
+    expect(failureText({ code: 1, stderr: 'to\u200bken' }, ['to\u200bken'])).toBe('exit 1: [credential]')
+  })
 })
 
 describe('the code of what was thrown while a mirror ran', () => {

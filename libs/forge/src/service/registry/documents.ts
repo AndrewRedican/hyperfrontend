@@ -109,6 +109,45 @@ export type ProfileRecord = {
   readonly lastSignInAt: number
 }
 
+/** Who asked for a profile's deletion: the six values the audit keeps of an actor. */
+export type DeletionActor = {
+  /** Who vouched for the subject. */
+  readonly issuer: string
+  /** The identity as its issuer names it. */
+  readonly subject: string
+  /** The tenant the actor acted in. */
+  readonly tenant: string
+  /** The kind of credential the actor presented. */
+  readonly kind: string
+  /** The credential's id, which is no secret. */
+  readonly id: string
+  /** The gateway key that forwarded the credential, or `null`. */
+  readonly via: string | null
+}
+
+/**
+ * A profile's deletion under way, by profile id: written just before the profile goes and removed once what follows is done, so that a
+ * deletion cut after the profile went is finished by a repeat or by maintenance.
+ */
+export type ProfileDeletionMarker = {
+  /** Always 1. */
+  readonly schema: 1
+  /** The person's provider's issuer. */
+  readonly issuer: string
+  /** The person's subject at it. */
+  readonly subject: string
+  /** The first sign-in of the profile being deleted, which tells it from a profile a later sign-in makes under the same id. */
+  readonly firstSignInAt: number
+  /** Who asked for the deletion. */
+  readonly actor: DeletionActor
+  /** How it was asked for. */
+  readonly via: 'api' | 'form'
+  /** Whether the profile was counted out. */
+  readonly counted: boolean
+  /** When the deletion wrote the marker. */
+  readonly startedAt: number
+}
+
 /** A token's record, by the SHA-256 of the token. */
 export type TokenRecord = {
   /** Always 1. */
@@ -178,6 +217,8 @@ export interface RegistryCollections {
   readonly tokens: Collection<TokenRecord>
   /** A person's tokens, by `<profile id>/<token id>`. */
   readonly tokenOwners: Collection<TokenOwnerEntry>
+  /** Profiles' deletions under way, by profile id. */
+  readonly profileDeletions: Collection<ProfileDeletionMarker>
   /** Webhooks, by `<repository id>/<hook id>`. */
   readonly hooks: Collection<HookRecord>
   /** Mirror states, by repository id. */
@@ -292,6 +333,19 @@ export function registryCollections(metadata: MetadataStore): RegistryCollection
       })
     ),
     tokenOwners: typedCollection(metadata, 'token-owners', guardOf<TokenOwnerEntry>({ digest: isText })),
+    profileDeletions: typedCollection(
+      metadata,
+      'profile-deletions',
+      guardOf<ProfileDeletionMarker>({
+        issuer: isText,
+        subject: isText,
+        firstSignInAt: isCount,
+        actor: (value) => exactly(value, { issuer: isText, subject: isText, tenant: isText, kind: isText, id: isText, via: isTextOrNull }),
+        via: (value) => value === 'api' || value === 'form',
+        counted: isFlag,
+        startedAt: isCount,
+      })
+    ),
     hooks: typedCollection(metadata, 'hooks', guardOf<HookRecord>({ url: isText, events: isTextList, secret: isText, createdAt: isCount })),
     mirrorState: typedCollection(
       metadata,

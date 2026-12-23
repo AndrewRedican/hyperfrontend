@@ -187,26 +187,48 @@ export const AUDIT = freeze({
   mirrorPush: (id: string, updated: number, diverged: number, extra: number): AuditEntry =>
     entryOf('mirror.push', null, id, { updated, diverged, extra }),
   /**
-   * A token made or revoked.
+   * A token made, revoked, or pruned by maintenance once it had expired.
    *
-   * @param action - `token.create` or `token.revoke`.
-   * @param who - The person, or `null` for the command.
+   * @param action - `token.create`, `token.revoke` or `token.prune`.
+   * @param who - The person, or `null` for the command and maintenance.
    * @param tokenId - The token's id, never the token.
    * @param profile - The profile id of the person whose token it is: all that says so in a record of the command, which has no actor.
    * @param scopes - What it may do.
    * @param expiresAt - When it stops working.
-   * @param via - The form, the API or the command.
+   * @param via - The form, the API, the command or maintenance.
+   * @param name - The token's name, written only for a pruned token, whose record goes with it; cut at 256 characters.
    * @returns The entry.
    */
   token: (
-    action: 'token.create' | 'token.revoke',
+    action: 'token.create' | 'token.revoke' | 'token.prune',
     who: AuditActor | null,
     tokenId: string,
     profile: string,
     scopes: readonly string[],
     expiresAt: number,
-    via: 'form' | 'api' | 'command'
-  ): AuditEntry => entryOf(action, who, tokenId, { profile, scopes: scopes.join(' '), 'expires-at': expiresAt, via }),
+    via: 'form' | 'api' | 'command' | 'maintenance',
+    name?: string
+  ): AuditEntry =>
+    entryOf(action, who, tokenId, {
+      profile,
+      name: name === undefined ? undefined : cut(name),
+      scopes: scopes.join(' '),
+      'expires-at': expiresAt,
+      via,
+    }),
+  /**
+   * A profile deleted, by an owner through the API or by its person through the form. Its name and email are not written.
+   *
+   * @param action - `profile.delete`.
+   * @param who - Who deleted it.
+   * @param profile - The profile id, the record's target.
+   * @param issuer - The person's issuer.
+   * @param subject - The person's subject at it.
+   * @param via - The API or the form.
+   * @returns The entry.
+   */
+  profile: (action: 'profile.delete', who: AuditActor, profile: string, issuer: string, subject: string, via: 'api' | 'form'): AuditEntry =>
+    entryOf(action, who, profile, { issuer: cut(issuer), subject: cut(subject), via }),
   /**
    * A repository created, changed or deleted.
    *

@@ -1,5 +1,5 @@
 import type { ScheduleOptions } from '@hyperfrontend/server'
-import type { ProfileRecord, RepositoryRecord } from '../registry/documents'
+import type { ProfileRecord, RegistryCollections, RepositoryRecord } from '../registry/documents'
 import type { Registry } from '../registry/registry'
 import type { TokenService } from '../registry/tokens'
 import type { ForgeRuntime } from '../runtime'
@@ -22,7 +22,12 @@ export interface MaintenanceBenchSetup extends Omit<MirrorBenchSetup, 'settings'
   readonly owners?: readonly ForgeOwner[]
   /** Stands in for the token service's reading of a person's live tokens, with the service's own at hand; the service's own when omitted. */
   readonly liveOf?: (profile: string, real: TokenService['liveOf']) => ReturnType<TokenService['liveOf']>
+  /** Stands in for the schedule's deletion of a token's record or of its index entry, with the store's own at hand; the store's own when omitted. */
+  readonly deleting?: TokenDeletion
 }
+
+/** A stand-in for the deletion of one document of the tokens or of their index, which may call the store's own. */
+export type TokenDeletion = (collection: 'tokens' | 'tokenOwners', id: string, real: () => Promise<boolean>) => Promise<boolean>
 
 /** The maintenance schedule over real Git, memory stores and a hand clock. */
 export interface MaintenanceBench {
@@ -60,7 +65,7 @@ export interface MaintenanceBench {
  * ```
  */
 export async function maintenanceBench(setup: MaintenanceBenchSetup): Promise<MaintenanceBench> {
-  const { limits, owners, liveOf, ...rest } = setup
+  const { limits, owners, liveOf, deleting, ...rest } = setup
   const bench = await mirrorBench({
     ...rest,
     settings: () => ({ owners: owners ?? [], ...(limits === undefined ? {} : { limits }) }),
@@ -75,8 +80,17 @@ export async function maintenanceBench(setup: MaintenanceBenchSetup): Promise<Ma
     audit: runtime.stores.audit,
     now: runtime.now,
   })
+  const watched = <Name extends 'tokens' | 'tokenOwners'>(name: Name): RegistryCollections[Name] =>
+    ({
+      ...collections[name],
+      delete: (tenant: string, id: string, version: number) =>
+        deleting === undefined
+          ? collections[name].delete(tenant, id, version)
+          : deleting(name, id, () => collections[name].delete(tenant, id, version)),
+    }) as RegistryCollections[Name]
   const registry = {
     ...bench.registry,
+    collections: { ...collections, tokens: watched('tokens'), tokenOwners: watched('tokenOwners') },
     repositories: createRepositories({ runtime, collections, locks, transfers: createTransferCounts() }),
     tokens: liveOf === undefined ? tokens : { ...tokens, liveOf: (profile: string) => liveOf(profile, tokens.liveOf) },
   } as Registry
