@@ -19,6 +19,7 @@ const ROUTES: Readonly<Record<string, readonly [Method, string]>> = freeze({
   updateRepository: ['PATCH', '/repositories/:ns/:name'],
   deleteRepository: ['DELETE', '/repositories/:ns/:name'],
   listProfiles: ['GET', '/profiles'],
+  deleteProfile: ['DELETE', '/profiles/:id'],
   listCollaborators: ['GET', '/repositories/:ns/:name/collaborators'],
   putCollaborator: ['PUT', '/repositories/:ns/:name/collaborators/:profile'],
   deleteCollaborator: ['DELETE', '/repositories/:ns/:name/collaborators/:profile'],

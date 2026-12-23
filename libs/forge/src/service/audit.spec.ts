@@ -36,6 +36,7 @@ describe('every audit record', () => {
     ['token.create', AUDIT.token('token.create', ACTOR, ID, 'e'.repeat(32), ['git:read', 'git:write'], 1765238400000, 'form')],
     ['token.revoke by the command', AUDIT.token('token.revoke', null, ID, 'e'.repeat(32), ['admin'], 1765238400000, 'command')],
     ['token.prune', AUDIT.token('token.prune', null, ID, 'e'.repeat(32), ['git:read'], 1765238400000, 'maintenance', 'laptop')],
+    ['profile.delete', AUDIT.profile('profile.delete', ACTOR, 'e'.repeat(32), 'https://one.test', 'alice', 'api')],
     ['repository.create', AUDIT.repository('repository.create', ACTOR, ID, 'acme/widgets', [])],
     ['repository.update', AUDIT.repository('repository.update', ACTOR, ID, 'acme/widgets', ['visibility', 'defaultBranch'])],
     ['collaborator.put', AUDIT.collaborator('collaborator.put', ACTOR, ID, 'b'.repeat(32), 'read')],

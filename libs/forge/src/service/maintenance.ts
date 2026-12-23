@@ -16,7 +16,7 @@ import { isRepositoryClosing } from './git/run'
 import { whileHeld } from './instance'
 import { everyRepository } from './prepare'
 import { bumpCounter } from './registry/documents'
-import { collaborationsOf } from './registry/profiles'
+import { collaborationsOf, finishDeletions } from './registry/profiles'
 
 /** The name of the schedule that maintains the repositories. */
 export const MAINTENANCE_SCHEDULE = 'maintenance'
@@ -99,8 +99,9 @@ function sizeOf(output: string): number {
  * the next turn. Then, without the lock, so that a push never waits for it, Git packs the repository when it holds enough loose objects
  * or packs, in the foreground and bounded in memory; then its size on disk is measured into its record. A repository that is being
  * deleted is left alone, and one whose step fails is reported `maintenance-failed` and left to the next turn. After the repositories,
- * the trash loses what was deleted longer ago than `limits.trashDays`, and the profiles lose those that are no owner's, hold no live
- * token, collaborate on nothing and last signed in longer ago than `limits.profileIdleDays`, with the expired tokens they held. Last, every
+ * the trash loses what was deleted longer ago than `limits.trashDays`; a profile's deletion that a cut left after its profile went is
+ * finished; and the profiles lose those that are no owner's, are not being deleted, hold no live token, collaborate on nothing and last
+ * signed in longer ago than `limits.profileIdleDays`, with the expired tokens they held. Last, every
  * token that expired more than 30 days ago is deleted, whoever's it is. A token is pruned index entry first, then record, each compared on
  * its version, and audited `token.prune` with its name when its record's deletion was the turn's own; a record a cut turn left without
  * its entry is pruned by the next.
@@ -231,6 +232,8 @@ export function maintenanceSchedule(runtime: ForgeRuntime, registry: Registry, r
         if (
           lastSignInAt >= before ||
           runtime.settings.owners.some((owner) => owner.issuer === issuer && owner.subject === subject) ||
+          // why: a profile being deleted is counted out by its deletion, never twice
+          (await collections.profileDeletions.get(tenant, profile.id)) !== null ||
           (await registry.tokens.liveOf(profile.id)).length > 0 ||
           (await collaborationsOf(collections, tenant, profile.id)).length > 0
         ) {
@@ -275,6 +278,8 @@ export function maintenanceSchedule(runtime: ForgeRuntime, registry: Registry, r
       }
       if (signal.aborted) return
       emptyTrash()
+      await finishDeletions({ collections, tenant, audit: runtime.stores.audit }, runtime.now(), signal)
+      if (signal.aborted) return
       await dropIdleProfiles(signal)
       if (signal.aborted) return
       await dropExpiredTokens(signal)

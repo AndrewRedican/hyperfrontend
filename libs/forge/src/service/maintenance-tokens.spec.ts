@@ -268,3 +268,32 @@ describe("maintenance's pruning of tokens", () => {
     expect(reads).toBe(none)
   })
 })
+
+describe("maintenance and a profile's deletion under way", () => {
+  const temp = useTempDir()
+  const marker = {
+    schema: 1,
+    issuer: 'https://one.test',
+    subject: IDLE,
+    firstSignInAt: 0,
+    actor: { issuer: 'https://one.test', subject: 'owner-1', tenant: 'forge', kind: 'session', id: 's1', via: null },
+    via: 'api',
+    counted: false,
+    startedAt: 0,
+  } as const
+
+  it('keeps an idle profile whose deletion is under way', async () => {
+    const built = await maintenanceBench({ root: temp.path })
+    await built.profile(IDLE, {})
+    await built.registry.collections.profileDeletions.put('forge', IDLE, { ...marker, startedAt: built.bench.clock.now }, null)
+    await built.turn()
+    expect(await built.registry.collections.profiles.get('forge', IDLE)).not.toBeNull()
+  })
+
+  it('finishes in its turn a deletion whose profile went', async () => {
+    const built = await maintenanceBench({ root: temp.path })
+    await built.registry.collections.profileDeletions.put('forge', IDLE, marker, null)
+    await built.turn()
+    expect((await built.registry.collections.profileDeletions.list('forge')).data).toEqual([])
+  })
+})

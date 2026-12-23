@@ -13,6 +13,7 @@ import { excludedClients } from '@hyperfrontend/server/shield'
 import { backupHandlers } from './api/backups'
 import { hookHandlers } from './api/hooks'
 import { mirrorHandlers } from './api/mirrors'
+import { profileHandlers } from './api/profiles'
 import { registryHandlers } from './api/registry'
 import { apiRoutes } from './api/routes'
 import { openBackups } from './backup/open'
@@ -266,7 +267,7 @@ async function startForge(
           router({
             ...transportRoutes({ runtime, registry, identity: transport, egress, limits, record }),
             ...signIn.routes,
-            ...profileRoutes(runtime, registry, pages, limits, look.frame),
+            ...profileRoutes(runtime, registry, pages, limits, look.frame, signIn.sessions),
             ...pageRoutes({
               runtime,
               registry,
@@ -280,6 +281,7 @@ async function startForge(
             ...look.routes,
             'web.prefer': preferRoute(values.http.FORGE_ORIGIN.startsWith('https:')),
             ...apiRoutes(runtime, api, limits, registryHandlers(runtime, registry, extras)),
+            ...apiRoutes(runtime, api, limits, profileHandlers(runtime, registry, signIn.sessions)),
             ...apiRoutes(runtime, api, limits, hookHandlers(runtime, registry)),
             ...apiRoutes(runtime, api, limits, mirrorHandlers(runtime, registry)),
             ...apiRoutes(runtime, api, limits, backupHandlers(backing)),

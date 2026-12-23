@@ -223,4 +223,78 @@ describe('the profile page and the token forms', () => {
     await forge.stop()
     expect(statuses.slice(-2)).toEqual([200, 429])
   })
+
+  it('shows the deletion form to a person who is no owner', async () => {
+    const { forge, person } = await startOwned({ dataDir: temp.path })
+    const alice = await person('alice')
+    const answer = await forge.send('GET', '/-/profile', { Cookie: alice })
+    await forge.stop()
+    expect(answer.body).toContain('<form class="inline" method="post" action="/-/profile/delete">')
+  })
+
+  it('shows no deletion form to an owner', async () => {
+    const { forge, owner } = await startOwned({ dataDir: temp.path })
+    const answer = await forge.send('GET', '/-/profile', { Cookie: owner })
+    await forge.stop()
+    expect(answer.body).not.toContain('/-/profile/delete')
+  })
+
+  it("deletes the person's own profile and sends them to the home page", async () => {
+    const { forge, person } = await startOwned({ dataDir: temp.path })
+    const alice = await person('alice')
+    const answer = await forge.send('POST', '/-/profile/delete', { ...FORM, Cookie: alice }, 'confirm=yes')
+    const profile = await forge.stores.metadata.get('forge', 'profiles', profileIdOf('https://one.test', 'alice'))
+    await forge.stop()
+    expect({
+      status: answer.status,
+      location: answer.headers.get('location'),
+      cache: answer.headers.get('cache-control'),
+      profile,
+    }).toEqual({ status: 303, location: '/', cache: 'no-store', profile: null })
+  })
+
+  it('refuses a deletion without the confirmation', async () => {
+    const { forge, person } = await startOwned({ dataDir: temp.path })
+    const alice = await person('alice')
+    const answer = await forge.send('POST', '/-/profile/delete', { ...FORM, Cookie: alice }, 'confirm=no')
+    await forge.stop()
+    expect(answer.status).toBe(400)
+  })
+
+  it("refuses an owner's deletion", async () => {
+    const { forge, owner } = await startOwned({ dataDir: temp.path })
+    const answer = await forge.send('POST', '/-/profile/delete', { ...FORM, Cookie: owner }, 'confirm=yes')
+    await forge.stop()
+    expect(answer.status).toBe(409)
+  })
+
+  it('refuses a deletion posted from another origin', async () => {
+    const { forge, person } = await startOwned({ dataDir: temp.path })
+    const alice = await person('alice')
+    await forge.send('POST', '/-/profile/delete', { ...FORM, Origin: 'https://elsewhere.example', Cookie: alice }, 'confirm=yes')
+    const profile = await forge.stores.metadata.get('forge', 'profiles', profileIdOf('https://one.test', 'alice'))
+    await forge.stop()
+    expect(profile?.value).toEqual(expect.objectContaining({ subject: 'alice' }))
+  })
+
+  it('leaves the session that posted it revoked', async () => {
+    const { forge, person } = await startOwned({ dataDir: temp.path })
+    const alice = await person('alice')
+    await forge.send('POST', '/-/profile/delete', { ...FORM, Cookie: alice }, 'confirm=yes')
+    const answer = await forge.send('POST', '/-/tokens', { ...FORM, Cookie: alice }, 'name=ci&scope=read&days=7')
+    await forge.stop()
+    expect(answer.status).toBe(401)
+  })
+
+  it("clears the session's cookie on its answer", async () => {
+    const { forge, person } = await startOwned({ dataDir: temp.path })
+    const alice = await person('alice')
+    const answer = await forge.send('POST', '/-/profile/delete', { ...FORM, Cookie: alice }, 'confirm=yes')
+    await forge.stop()
+    const line = answer.headers.get('set-cookie') ?? ''
+    expect({ cookie: line.slice(0, line.indexOf(';')), cleared: line.includes('Max-Age=0') }).toEqual({
+      cookie: `${alice.slice(0, alice.indexOf('='))}=`,
+      cleared: true,
+    })
+  })
 })

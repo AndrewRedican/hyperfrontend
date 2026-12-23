@@ -217,6 +217,19 @@ export const AUDIT = freeze({
       via,
     }),
   /**
+   * A profile deleted, by an owner through the API or by its person through the form. Its name and email are not written.
+   *
+   * @param action - `profile.delete`.
+   * @param who - Who deleted it.
+   * @param profile - The profile id, the record's target.
+   * @param issuer - The person's issuer.
+   * @param subject - The person's subject at it.
+   * @param via - The API or the form.
+   * @returns The entry.
+   */
+  profile: (action: 'profile.delete', who: AuditActor, profile: string, issuer: string, subject: string, via: 'api' | 'form'): AuditEntry =>
+    entryOf(action, who, profile, { issuer: cut(issuer), subject: cut(subject), via }),
+  /**
    * A repository created, changed or deleted.
    *
    * @param action - `repository.create`, `repository.update` or `repository.delete`.
