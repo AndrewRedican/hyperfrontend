@@ -32,7 +32,7 @@ export default function PrivacyPage() {
       <Header />
       <main id="main-content" className="mx-auto w-full max-w-3xl flex-1 px-4 py-16 sm:px-6">
         <h1 className="font-display text-3xl font-bold text-slate-900 dark:text-white">Privacy</h1>
-        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Last updated 20 December 2026.</p>
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Last updated 23 December 2026.</p>
         <p className={BODY}>
           This page describes exactly what this site stores in your browser and what, if anything, it measures, and what{' '}
           <a href="#forge" className={LINK}>
@@ -181,8 +181,9 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>An audit log</strong> of what was done: each sign-in (the time, Google&apos;s issuer address, your subject, your profile
-            id, and whether the sign-in made a new profile), each token made or revoked, each change of collaborators, and each push. Your
-            name is not in it.
+            id, and whether the sign-in made a new profile), each token made, revoked or deleted after it expired (a deleted token&apos;s
+            entry keeps the name you gave it), each change of collaborators, each push, and each deletion of a profile (with its issuer
+            address and subject). Your name is not in it.
           </li>
         </ul>
         <p className={BODY}>
@@ -204,11 +205,11 @@ export default function PrivacyPage() {
           <li>
             <strong>Your profile</strong> is deleted automatically 180 days after your last sign-in, unless you are one of the
             instance&apos;s owners, hold a token that has not expired, or are a collaborator on a repository. It is kept as long as any of
-            those holds.
+            those holds. Its expired tokens are deleted with it. You can also delete it yourself at any time (see Your choices below).
           </li>
           <li>
-            <strong>A token&apos;s record</strong> is deleted when you revoke the token. Forge does not yet delete the record of a token
-            that has expired.
+            <strong>A token&apos;s record</strong> is deleted when you revoke the token, when your profile is deleted, and otherwise 30 days
+            after the token expired.
           </li>
           <li>
             <strong>The audit log</strong> has no expiry: its entries are kept for as long as the instance runs.
@@ -269,14 +270,16 @@ export default function PrivacyPage() {
             . That stops future sign-ins; since Forge holds no Google token, there is nothing else on Google&apos;s side to withdraw.
           </li>
           <li>
-            Forge has no button for deleting your profile yet. To have it deleted, write to{' '}
+            You can delete your profile yourself from your profile page, at any time, with the &ldquo;Delete my profile&rdquo; form. The
+            instance&apos;s owner can also delete it on your request: write to{' '}
             <a href={`mailto:${SUPPORT_EMAIL}`} className={LINK}>
               {SUPPORT_EMAIL}
             </a>
-            , which is also where to ask what Forge holds about you. The instance&apos;s owner then deletes your profile, your tokens and
-            your collaborations by hand. Some things stay: the audit log&apos;s entries, which keep your issuer address and subject; the
-            names and email addresses Git wrote into commits, which are the repositories&apos; content; webhook deliveries already sent; and
-            the backup sets written before the deletion, until they expire as described above. Signing in again makes a new, empty profile.
+            , which is also where to ask what Forge holds about you. Either way Forge ends your sessions, revokes your tokens, removes your
+            collaborations and then deletes your profile with your name. Some things stay: the audit log&apos;s entries, which keep your
+            issuer address and subject; the names and email addresses Git wrote into commits, which are the repositories&apos; content;
+            webhook deliveries already sent, and your name in deliveries still waiting to be sent, until they are sent or given up; and the
+            backup sets written before the deletion, until they expire as described above. Signing in again makes a new, empty profile.
           </li>
         </ul>
 
