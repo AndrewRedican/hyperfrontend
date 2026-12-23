@@ -1,10 +1,11 @@
-import type { BaseContext, ServiceRequest } from '@hyperfrontend/server'
+import type { BaseContext, ServiceRequest, ServiceResponse } from '@hyperfrontend/server'
+import { tripwire } from '@hyperfrontend/server/shield'
 import { describe, expect, it, jest, waitUntil } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
 import { startForge } from './__test-utils__/service'
 import { centralShield, recordingShield } from './__test-utils__/shield'
 import { WAIT_MS } from './__test-utils__/wait'
-import { forgeSignatures, judgePath, openForgeShield } from './shield'
+import { forgeSignatures, forgeTripwire, judgePath, openForgeShield } from './shield'
 
 /**
  * Builds a request and a context as a handler sees them, the context recording its annotations.
@@ -105,14 +106,14 @@ describe('judgePath', () => {
     })
   })
 
-  it.each(['cross-site', 'same-site'])('reports nothing a browser marks %s', (site) => {
+  it.each(['same-origin', 'same-site', 'cross-site'])('reports nothing a browser marks %s', (site) => {
     const shield = recordingShield()
     const { request, context, notes } = exchange('/wp-login.php', site)
     judgePath(shield, request, context)
     expect({ offences: shield.offences, notes }).toEqual({ offences: [], notes: { tripwire: 'scan.wordpress', 'tripwire-reported': 'no' } })
   })
 
-  it.each(['same-origin', 'none', 'anything'])('reports a request marked %s', (site) => {
+  it.each(['none', 'anything', 'same-origin, cross-site'])('reports a request marked %s', (site) => {
     const shield = recordingShield()
     const { request, context } = exchange('/wp-login.php', site)
     judgePath(shield, request, context)
@@ -130,6 +131,66 @@ describe('judgePath', () => {
     const { request, context, notes } = exchange('/.env')
     judgePath(null, request, context)
     expect(notes).toEqual({})
+  })
+})
+
+/**
+ * Runs a step on a request and answers what it threw, or what the next step answered.
+ *
+ * @param step - The tripwire to run.
+ * @param path - The canonical path.
+ * @param site - The `Sec-Fetch-Site` header, or none.
+ * @returns The error thrown, or the next step's answer.
+ */
+function stepped(step: ReturnType<typeof forgeTripwire>, path: string, site?: string): unknown {
+  const { request, context } = exchange(path, site)
+  try {
+    return step(request, context, (() => 'passed') as unknown as () => Promise<ServiceResponse>)
+  } catch (error) {
+    return error
+  }
+}
+
+describe('forgeTripwire', () => {
+  it('passes a path no signature matches to the next step', () => {
+    expect(stepped(forgeTripwire(recordingShield(), ['acme']), '/unknown/widgets')).toBe('passed')
+  })
+
+  it('answers a scanner path 404 not-found', () => {
+    expect(stepped(forgeTripwire(recordingShield(), ['acme']), '/.env')).toMatchObject({ status: 404, code: 'not-found' })
+  })
+
+  it('reports a scanner path under its code', () => {
+    const shield = recordingShield()
+    stepped(forgeTripwire(shield, ['acme']), '/a/b/c/.env')
+    expect(shield.offences).toEqual([{ address: '203.0.113.7', code: 'scan.dotfile', method: 'GET', path: '/a/b/c/.env' }])
+  })
+
+  it.each(['same-origin', 'same-site', 'cross-site'])('reports nothing a browser marks %s', (site) => {
+    const shield = recordingShield()
+    stepped(forgeTripwire(shield, ['acme']), '/wp-login.php', site)
+    expect(shield.offences).toEqual([])
+  })
+
+  it('annotates a path it did not report tripwire-reported=no', () => {
+    const { request, context, notes } = exchange('/wp-login.php', 'same-origin')
+    try {
+      forgeTripwire(recordingShield(), ['acme'])(request, context, (() => 'passed') as unknown as () => Promise<ServiceResponse>)
+    } catch {
+      // note: The 404 is another case's; this one reads the annotations.
+    }
+    expect(notes).toEqual({ tripwire: 'scan.wordpress', 'tripwire-reported': 'no' })
+  })
+
+  it('matches nothing under a configured namespace', () => {
+    expect(stepped(forgeTripwire(recordingShield(), ['acme']), '/acme/widgets/src/x.php')).toBe('passed')
+  })
+
+  it("answers a scanner path with no header as the kernel's tripwire answers it, status, body and headers", () => {
+    const shield = recordingShield()
+    expect(stepped(forgeTripwire(shield, ['acme']), '/wp-login.php')).toEqual(
+      stepped(tripwire(shield, { signatures: forgeSignatures(['acme']) }), '/wp-login.php')
+    )
   })
 })
 
@@ -167,6 +228,14 @@ describe('the shield of a running instance', () => {
     const shield = recordingShield()
     const forge = await startForge({ dataDir: temp.path, options: { shield: () => shield } })
     await forge.send('GET', '/wp-login.php', { 'Sec-Fetch-Site': 'cross-site' })
+    await forge.stop()
+    expect(shield.offences).toEqual([])
+  })
+
+  it('reports nothing for an unrouted scanner path a browser marks same-origin', async () => {
+    const shield = recordingShield()
+    const forge = await startForge({ dataDir: temp.path, options: { shield: () => shield } })
+    await forge.send('GET', '/x/y/z/w/.env', { 'Sec-Fetch-Site': 'same-origin' })
     await forge.stop()
     expect(shield.offences).toEqual([])
   })

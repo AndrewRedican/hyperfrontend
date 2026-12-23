@@ -1,7 +1,8 @@
-import type { BaseContext, RunContext, ServiceRequest } from '@hyperfrontend/server'
+import type { BaseContext, RunContext, ServiceRequest, Step } from '@hyperfrontend/server'
 import type { Secret } from '@hyperfrontend/server/environment'
 import type { ScannerSignature, Shield, ShieldConnectionDeps } from '@hyperfrontend/server/shield'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { httpError } from '@hyperfrontend/server'
 import { findSignature, KNOWN_SIGNATURES, openShield } from '@hyperfrontend/server/shield'
 
 /** Which shield an instance runs: the consumer's own, a central one, one in the process, or none. */
@@ -85,10 +86,34 @@ export function forgeSignatures(namespaces: readonly string[]): readonly Scanner
   )
 }
 
+// note: The values of `Sec-Fetch-Site` a browser sends for a link it followed: from a page of the instance, of its site, or of another.
+const BROWSER_SITES: readonly string[] = freeze(['same-origin', 'same-site', 'cross-site'])
+
 /**
- * Judges the path of a request a route matched under a namespace the settings do not list, as the kernel's tripwire judges a path no route
- * knows: a scanner's signature is annotated and reported, unless a browser marked the request `cross-site` or `same-site`, which an image
- * on another site makes it send. The answer is the handler's own, unchanged.
+ * Judges a request's path against scanners' signatures: a match is annotated `tripwire=<code>` and reported to the shield, unless a browser
+ * marked the request `Sec-Fetch-Site` `same-origin`, `same-site` or `cross-site`. A browser sends those over HTTPS for a link it followed,
+ * from a README of the instance or from another site, and the reader who clicked it is no scanner; any client may send them too, and is
+ * then answered as any unknown path and held by the rate limit. Over plain HTTP a browser sends no such header, and its reader is reported.
+ *
+ * @param shield - The instance's shield.
+ * @param request - What was asked: its method, its path and its headers.
+ * @param context - The request's context, which is annotated and names the client's address.
+ * @param signatures - The scanners' signatures to match the path against.
+ * @returns The signature's code, or `null` for a path no signature matches.
+ */
+function judged(shield: Shield, request: ServiceRequest, context: BaseContext, signatures: readonly ScannerSignature[]): string | null {
+  const code = findSignature(signatures, request.path)
+  if (code === null) return null
+  context.annotate('tripwire', code)
+  if (BROWSER_SITES.includes(request.headers['sec-fetch-site'] ?? '')) context.annotate('tripwire-reported', 'no')
+  else shield.report({ address: context.client.address, code, method: request.method, path: request.path })
+  return code
+}
+
+/**
+ * Judges the path of a request a route matched under a namespace the settings do not list, as the tripwire judges a path no route knows:
+ * a scanner's signature is annotated and reported, unless a browser marked the request `same-origin`, `same-site` or `cross-site`, which
+ * it sends over HTTPS for a link a reader followed. The answer is the handler's own, unchanged.
  *
  * @param shield - The instance's shield, or `null` for none.
  * @param request - The request a param route matched.
@@ -101,14 +126,28 @@ export function forgeSignatures(namespaces: readonly string[]): readonly Scanner
  * ```
  */
 export function judgePath(shield: Shield | null, request: ServiceRequest, context: BaseContext): void {
-  if (shield === null) return
-  const code = findSignature(KNOWN_SIGNATURES, request.path)
-  if (code === null) return
-  context.annotate('tripwire', code)
-  const site = request.headers['sec-fetch-site']
-  if (site === 'cross-site' || site === 'same-site') {
-    context.annotate('tripwire-reported', 'no')
-    return
+  if (shield !== null) judged(shield, request, context, KNOWN_SIGNATURES)
+}
+
+/**
+ * Builds Forge's tripwire, the last step of an instance: a path no route matched is judged against `forgeSignatures(namespaces)`, built
+ * once here, and a scanner's path is reported, unless a browser marked the request `same-origin`, `same-site` or `cross-site`, which it
+ * sends over HTTPS for a link a reader followed from a README or another site. Over plain HTTP a browser sends no such header, and its
+ * reader is reported. A scanner's path is answered 404 `not-found`, reported or not; any other is passed on.
+ *
+ * @param shield - The instance's shield.
+ * @param namespaces - The settings' namespaces, under which no path is a scanner's.
+ * @returns The step.
+ *
+ * @example The last step of an instance
+ * ```typescript
+ * steps: [excludedClients(shield), limits.address, router({ ...routes }), forgeTripwire(shield, settings.namespaces)]
+ * ```
+ */
+export function forgeTripwire(shield: Shield, namespaces: readonly string[]): Step {
+  const signatures = forgeSignatures(namespaces)
+  return (request, context, next) => {
+    if (judged(shield, request, context, signatures) === null) return next()
+    throw httpError(404, 'not-found')
   }
-  shield.report({ address: context.client.address, code, method: request.method, path: request.path })
 }

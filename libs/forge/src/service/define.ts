@@ -9,7 +9,7 @@ import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/
 import { health, readiness, router, runService, startSchedule, startService } from '@hyperfrontend/server'
 import { defineEnvironment } from '@hyperfrontend/server/environment'
 import { optionalIdentity, registryToken, requireIdentity } from '@hyperfrontend/server/identity'
-import { excludedClients, tripwire } from '@hyperfrontend/server/shield'
+import { excludedClients } from '@hyperfrontend/server/shield'
 import { backupHandlers } from './api/backups'
 import { hookHandlers } from './api/hooks'
 import { mirrorHandlers } from './api/mirrors'
@@ -35,7 +35,7 @@ import { refsRecorder } from './pushes/record'
 import { createRegistry } from './registry/registry'
 import { limitsOf, tenantOf, tokenPrefixOf } from './settings'
 import { settingsProblems } from './settings-problems'
-import { forgeSignatures, openForgeShield } from './shield'
+import { forgeTripwire, openForgeShield } from './shield'
 import { createSignIn } from './sign-in'
 import { transportRoutes } from './transport/routes'
 import { conventionsOf, conventionsProblems } from './web/conventions'
@@ -284,7 +284,7 @@ async function startForge(
             ...apiRoutes(runtime, api, limits, mirrorHandlers(runtime, registry)),
             ...apiRoutes(runtime, api, limits, backupHandlers(backing)),
           }),
-          ...(shield === null ? [] : [tripwire(shield, { signatures: forgeSignatures(settings.namespaces) })]),
+          ...(shield === null ? [] : [forgeTripwire(shield, settings.namespaces)]),
         ],
       },
       { report }

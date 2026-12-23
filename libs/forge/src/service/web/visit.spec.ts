@@ -115,7 +115,7 @@ describe('a page of a namespace the settings do not list', () => {
     expect(await judged('/acme/wp-admin')).toEqual([404])
   })
 
-  it.each(['cross-site', 'same-site'])('reports nothing a browser marks %s', async (site) => {
+  it.each(['cross-site', 'same-site', 'same-origin'])('reports nothing a browser marks %s', async (site) => {
     expect(await judged(`/wp-admin/${site}`, { 'Sec-Fetch-Site': site })).toEqual([404])
   })
 
