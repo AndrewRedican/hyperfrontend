@@ -302,7 +302,7 @@ A hook posts a signed event for each changed branch or tag; the delivery contrac
 - The rule compares origins as text and resolves no name. Where a listed name points is the operator's to know.
 - No redirect is followed, by a delivery or by a mirror's Git call.
 
-A delivery that fails is tried again, eight attempts in all, then given up: the queue marks the job dead, and after that an audit entry of the action `"hook.dead"` is written and `hook-dead` reported. A mirror's `"lastError"`, which the API answers, holds the end of what the remote's Git said, with credentials removed and control characters replaced: text the remote chose, to be escaped by any page that shows it.
+A delivery that fails is tried again, eight attempts in all, then given up: the queue marks the job dead, and after that an audit entry of the action `"hook.dead"` is written and `hook-dead` reported. A mirror's `"lastError"`, which the API answers, holds the end of what the remote's Git said, with credentials removed, and control, format, invisible and separator characters replaced by spaces: text the remote chose, to be escaped by any page that shows it.
 
 ## Backups
 
