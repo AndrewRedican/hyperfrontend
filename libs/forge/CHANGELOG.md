@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.11.0](https://github.com/AndrewRedican/hyperfrontend/compare/21684180f17fd662b995d28b415f0427b1a7ef97...369c19a27bc9f4275cd1a95699901e932e3b9604) - 2026-12-23
+
+### Features
+
+- let an owner or the person delete a profile
+- prune expired tokens and the tokens of dropped profiles
+- blank invisible characters in a mirror's last error
+- leave a reader who follows a planted link unreported
+
 ## [0.10.0](https://github.com/AndrewRedican/hyperfrontend/compare/718263b7ff587a4b250b641884a379de0893874f...d7825314b45fc2e0fe2c4e6e8680eadda757aa8f) - 2026-12-22
 
 ### Breaking Changes
