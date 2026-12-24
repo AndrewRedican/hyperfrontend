@@ -56,6 +56,7 @@ describe('pageGit on a repository', () => {
     local('tag', '-a', 'v1', '-m', 'one')
     ids['tag'] = local('rev-parse', 'refs/tags/v1')
     local('tag', 'data', ids['readme'] as string)
+    local('tag', '-a', 'snapshot', '-m', 'a tree', ids['tree'] as string)
     ids['unrelated'] = local('commit-tree', `${ids['first']}^{tree}`, '-m', 'unrelated')
     local('update-ref', 'refs/heads/feature/pages', ids['first'] as string)
     writeFileSync(join(work, 'big.txt'), 'a line of a large file\n'.repeat(50000))
@@ -79,7 +80,13 @@ describe('pageGit on a repository', () => {
   })
 
   it('reads a branch with its tip and its date', async () => {
-    expect((await git.refs()).heads.get('main')).toEqual({ name: 'main', id: ids['third'], type: 'commit', created: expect.any(Number) })
+    expect((await git.refs()).heads.get('main')).toEqual({
+      name: 'main',
+      id: ids['third'],
+      type: 'commit',
+      commit: true,
+      created: expect.any(Number),
+    })
   })
 
   it('reads a branch whose name holds a slash', async () => {
@@ -87,11 +94,21 @@ describe('pageGit on a repository', () => {
   })
 
   it('reads an annotated tag as the tag object it names', async () => {
-    expect((await git.refs()).tags.get('v1')).toEqual({ name: 'v1', id: ids['tag'], type: 'tag', created: expect.any(Number) })
+    expect((await git.refs()).tags.get('v1')).toEqual({
+      name: 'v1',
+      id: ids['tag'],
+      type: 'tag',
+      commit: true,
+      created: expect.any(Number),
+    })
   })
 
   it('reads a tag of an object without a date', async () => {
-    expect((await git.refs()).tags.get('data')).toEqual({ name: 'data', id: ids['readme'], type: 'blob', created: 0 })
+    expect((await git.refs()).tags.get('data')).toEqual({ name: 'data', id: ids['readme'], type: 'blob', commit: false, created: 0 })
+  })
+
+  it('reads an annotated tag of a tree as naming no commit', async () => {
+    expect((await git.refs()).tags.get('snapshot')?.commit).toBe(false)
   })
 
   it('answers the type of an object', async () => {

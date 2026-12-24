@@ -13,7 +13,7 @@ import { byDate, conventionsOf, conventionsProblems } from './conventions'
  * @returns The ref's tip.
  */
 function ref(name: string, created: number): RefTip {
-  return { name, id: 'a'.repeat(40), type: 'commit', created }
+  return { name, id: 'a'.repeat(40), type: 'commit', commit: true, created }
 }
 
 /**

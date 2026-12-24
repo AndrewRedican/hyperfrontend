@@ -47,6 +47,8 @@ export interface RefTip {
   readonly id: string
   /** That object's type: `commit`, or `tag` for an annotated tag. */
   readonly type: string
+  /** Whether the ref names a commit, itself or through annotated tags: a tag may name a tree or a file. */
+  readonly commit: boolean
   /** When the commit was made or the tag created, in seconds; 0 when the object has no date. */
   readonly created: number
 }
@@ -217,7 +219,7 @@ function entriesOf(text: string): readonly TreeEntry[] {
 }
 
 /**
- * Reads the refs `for-each-ref` writes, one a line: the object, its type, its date and the ref's name.
+ * Reads the refs `for-each-ref` writes, one a line: the object, its type, the type an annotated tag peels to, its date and the ref's name.
  *
  * @param text - The lines.
  * @returns The branches and the tags, by name.
@@ -227,10 +229,12 @@ function refsOf(text: string): RepositoryRefs {
   const tags = createMap<string, RefTip>()
   for (const line of text.split(/\r?\n/)) {
     if (line === '') continue
-    const [id, type, created, ref] = line.split(' ') as [string, string, string, string]
+    // how: the peeled type is empty for a ref that names no annotated tag, so the fields stay where they are
+    const [id, type, peeled, created, ref] = line.split(' ') as [string, string, string, string, string]
     const branch = ref.startsWith('refs/heads/')
     const name = ref.slice(branch ? 'refs/heads/'.length : 'refs/tags/'.length)
-    ;(branch ? heads : tags).set(name, freeze({ name, id, type, created: Number(created) }))
+    const commit = type === 'commit' || peeled === 'commit'
+    ;(branch ? heads : tags).set(name, freeze({ name, id, type, commit, created: Number(created) }))
   }
   return freeze({ heads, tags })
 }
@@ -363,7 +367,7 @@ export function pageGit(git: Pick<GitRunner, 'run'>, repository: PageRepository)
   }
   return freeze({
     refs: async () => {
-      const format = '--format=%(objectname) %(objecttype) %(creatordate:unix) %(refname)'
+      const format = '--format=%(objectname) %(objecttype) %(*objecttype) %(creatordate:unix) %(refname)'
       try {
         return refsOf(done(await call(['for-each-ref', format, 'refs/heads', 'refs/tags'], REFS_BYTES, 'reject')))
       } catch (error) {

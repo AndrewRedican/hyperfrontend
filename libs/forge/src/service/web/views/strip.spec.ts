@@ -87,13 +87,15 @@ describe('stripView', () => {
     })
 
     it('names the newest tag as a link to the tags', () => {
-      expect(strip({ latest: { name: 'v1.2.0', id: 'a'.repeat(40), type: 'tag', created: 0 } })).toContain(
+      expect(strip({ latest: { name: 'v1.2.0', id: 'a'.repeat(40), type: 'tag', commit: true, created: 0 } })).toContain(
         `<li class="fact"><a href="/acme/widgets/tags" title="The newest tag">${icon('tag')}v1.2.0</a></li></ul>`
       )
     })
 
     it('escapes the name of the newest tag', () => {
-      expect(strip({ latest: { name: '<v1>', id: 'a'.repeat(40), type: 'commit', created: 0 } })).toContain(`${icon('tag')}&lt;v1&gt;</a>`)
+      expect(strip({ latest: { name: '<v1>', id: 'a'.repeat(40), type: 'commit', commit: true, created: 0 } })).toContain(
+        `${icon('tag')}&lt;v1&gt;</a>`
+      )
     })
 
     it('says nothing of a tag for a repository without one', () => {

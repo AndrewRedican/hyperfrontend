@@ -35,7 +35,8 @@ function segmentsOf(name: string): string {
 
 /**
  * Writes a repository's branches or tags as rows. A branch says when it last moved and leads to its comparison with the trunk, which is
- * first and marked; a tag says when it was made and leads to what changed since the tag below it.
+ * first and marked; a tag says when it was made and leads to what changed since the next tag below it. Only a ref that names a commit is
+ * compared, and only with one that names a commit: a tag of a tree or a file has no changes to show.
  *
  * @param view - The branches or tags to list and how they are ordered.
  * @returns The list, or a line for none.
@@ -49,7 +50,8 @@ export function refsView(view: RefsView): string {
   if (view.refs.length === 0) return note(view.kind === 'branches' ? 'No branch yet.' : 'No tag yet.')
   const rows = view.refs.map((ref, index) => {
     const trunk = view.kind === 'branches' && ref.name === view.trunk
-    const other = view.kind === 'branches' ? (trunk ? null : view.trunk) : (view.refs[index + 1]?.name ?? null)
+    const below = view.refs.slice(index + 1).find((tag) => tag.commit)?.name ?? null
+    const other = !ref.commit ? null : view.kind === 'branches' ? (trunk ? null : view.trunk) : below
     const compare =
       other === null
         ? ''

@@ -29,7 +29,7 @@ interface Held {
  * @returns Each name with what it points at.
  */
 function tips(refs: Readonly<Record<string, readonly [id: string, type: string]>> = {}): Map<string, RefTip> {
-  return new Map(Object.entries(refs).map(([name, [id, type]]) => [name, { name, id, type, created: 0 }]))
+  return new Map(Object.entries(refs).map(([name, [id, type]]) => [name, { name, id, type, commit: type === 'commit', created: 0 }]))
 }
 
 /**

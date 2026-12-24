@@ -20,7 +20,7 @@ const MADE = timeOf(THEN - 10800, NOW)
  * @returns The ref as a page of refs is given it.
  */
 function tip(name: string, over: Partial<RefTip> = {}): RefTip {
-  return { name, id: `0123456789${'c'.repeat(30)}`, type: 'commit', created: THEN - 10800, ...over }
+  return { name, id: `0123456789${'c'.repeat(30)}`, type: 'commit', commit: true, created: THEN - 10800, ...over }
 }
 
 /**
@@ -153,9 +153,21 @@ describe('refsView', () => {
     })
 
     it('writes no time for a tag whose object has no date', () => {
-      expect(listed('tags', [tip('data', { type: 'blob', created: 0 })])).toContain(
+      expect(listed('tags', [tip('data', { type: 'blob', commit: false, created: 0 })])).toContain(
         '<span>data</span></a><span class="meta"><code class="id wide">'
       )
+    })
+
+    it('offers no changes since anything for a tag that names no commit', () => {
+      expect(listed('tags', [tip('data', { type: 'tag', commit: false }), tip('v1')])).not.toContain('Changes since')
+    })
+
+    it('compares a tag with the next one below that names a commit, past a tag that names none', () => {
+      expect(listed('tags', [tip('v2'), tip('data', { type: 'blob', commit: false }), tip('v1')])).toContain('">Changes since v1</a>')
+    })
+
+    it('offers no changes since a tag that names no commit, where none below names one', () => {
+      expect(listed('tags', [tip('v2'), tip('data', { type: 'tree', commit: false })])).not.toContain('Changes since')
     })
 
     it('says after the tags that there are more than are shown', () => {
