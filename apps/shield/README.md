@@ -6,7 +6,7 @@ It is a service on [`@hyperfrontend/server`](../../libs/server/README.md), built
 
 ## Who calls it
 
-Every caller has a key of its own, sent as `X-Api-Key`, and the callers are the `immutable` section of [`service.config.ts`](service.config.ts), fixed when the service is built. A consumer is a service that reads the list and reports offences: statistics, run-state, the artifact host and Forge. Its offences are recorded under the name its key has there; nothing in the body says whose they are. The operator decides by hand. A caller whose key is not set is refused, and the service starts all the same, so it can be deployed before its keys exist.
+Every caller has a key of its own, sent as `X-Api-Key`, and the callers are the `immutable` section of [`service.config.ts`](service.config.ts), fixed when the service is built. A consumer is a service that reads the list and reports offences: statistics, run-state, the artifact host, Forge and the gateway. Its offences are recorded under the name its key has there; nothing in the body says whose they are. The operator decides by hand. A caller whose key is not set is refused, and the service starts all the same, so it can be deployed before its keys exist.
 
 A consumer connects with [`connectShield`](../../libs/server/src/shield/README.md), given `SHIELD_ORIGIN` and `SHIELD_KEY`: it asks for the list every 30 seconds with its ETag and sends each offence within a second.
 

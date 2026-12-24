@@ -16,6 +16,7 @@ describe('environmentShape', () => {
       'SHIELD_KEY_RUN_STATE',
       'SHIELD_KEY_ARTIFACT_HOST',
       'SHIELD_KEY_FORGE',
+      'SHIELD_KEY_GATEWAY',
       'SHIELD_KEY_OPERATOR',
     ])
   })
