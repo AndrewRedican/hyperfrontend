@@ -4,7 +4,10 @@ import type { TestConfig } from '@hyperfrontend/testing/runner'
  * How the `@hyperfrontend/forge` library is tested.
  */
 const config: TestConfig = {
-  environments: [{ name: 'node', testMatch: ['src/**/*.spec.ts'] }],
+  environments: [
+    { name: 'node', testMatch: ['src/**/*.spec.ts'], testIgnore: ['**/*.dom.spec.ts'] },
+    { name: 'dom', testMatch: ['src/service/web/script.dom.spec.ts'], dom: true },
+  ],
   coverageInclude: ['src/**/*.ts'],
   coverageExclude: [
     // why: a re-export barrel has no behaviour of its own; every symbol it names is covered where it is defined.
