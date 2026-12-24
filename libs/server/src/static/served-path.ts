@@ -24,7 +24,7 @@ interface Recorded {
 }
 
 // note: Keyed by the context a request runs under, so the steps of one request share one pair of lookups and nothing is remembered once the request is answered.
-const RECORDED = createWeakMap<ServeStepContext, Recorded>()
+const RECORDED = /*#__PURE__*/ createWeakMap<ServeStepContext, Recorded>()
 
 /**
  * Looks up the path the file system stores a path under: every link resolved

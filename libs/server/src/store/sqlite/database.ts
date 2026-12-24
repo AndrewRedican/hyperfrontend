@@ -70,9 +70,9 @@ export interface Database {
 }
 
 // note: The engine's results for a database or a table another connection holds, a full volume, a damaged file and a file that is no database.
-const BUSY: readonly (number | null)[] = freeze([5, 6])
+const BUSY: readonly (number | null)[] = /*#__PURE__*/ freeze([5, 6])
 const FULL = 13
-const CORRUPT: readonly (number | null)[] = freeze([11, 26])
+const CORRUPT: readonly (number | null)[] = /*#__PURE__*/ freeze([11, 26])
 
 const NEXT_OF_COUNTER =
   'INSERT INTO counters (tenant, name, value) VALUES (?1, ?2, 1) ON CONFLICT (tenant, name) DO UPDATE SET value = value + 1 RETURNING value'

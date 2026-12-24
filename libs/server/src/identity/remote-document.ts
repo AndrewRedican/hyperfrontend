@@ -45,7 +45,7 @@ interface Held<Document> {
 }
 
 // note: The defaults of the cache, which a service is not expected to touch.
-const DEFAULTS: ResolvedDocumentOptions = freeze({
+const DEFAULTS: ResolvedDocumentOptions = /*#__PURE__*/ freeze({
   cooldownMs: 30000,
   refreshMs: 600000,
   maxStaleMs: 86400000,
@@ -54,7 +54,7 @@ const DEFAULTS: ResolvedDocumentOptions = freeze({
 })
 
 // note: The five numbers a cache's options may name.
-const NUMBERS: readonly string[] = freeze(['cooldownMs', 'refreshMs', 'maxStaleMs', 'timeoutMs', 'maxBytes'])
+const NUMBERS: readonly string[] = /*#__PURE__*/ freeze(['cooldownMs', 'refreshMs', 'maxStaleMs', 'timeoutMs', 'maxBytes'])
 
 // note: The fixed bounds of the cache's numbers; the lower bounds of `refreshMs` and `maxStaleMs` are the option before each.
 const SHORTEST_COOLDOWN = 1000

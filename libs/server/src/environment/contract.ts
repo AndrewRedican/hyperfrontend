@@ -137,7 +137,7 @@ interface Reading {
 const VARIABLE_NAME = /^[A-Z][A-Z0-9_]*$/
 
 // why: Taken from a literal so that no global is read for it; a group is plain when its prototype is this one or none.
-const OBJECT_PROTOTYPE: unknown = getPrototypeOf({})
+const OBJECT_PROTOTYPE: unknown = /*#__PURE__*/ getPrototypeOf({})
 
 /**
  * Does nothing with a rejection.

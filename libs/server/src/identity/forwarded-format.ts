@@ -91,9 +91,18 @@ const AUDIENCE = /^[a-z0-9][a-z0-9.-]{0,62}$/
 const METHOD = /^[A-Z]{1,16}$/
 
 // note: The members of the payload and of the two objects inside it, in the order they are written.
-const PAYLOAD_MEMBERS: readonly string[] = freeze(['audience', 'id', 'issuedAt', 'expiresAt', 'method', 'path', 'query', 'principal'])
-const PRINCIPAL_MEMBERS: readonly string[] = freeze(['issuer', 'subject', 'tenant', 'roles', 'credential'])
-const CREDENTIAL_MEMBERS: readonly string[] = freeze(['kind', 'id', 'scopes'])
+const PAYLOAD_MEMBERS: readonly string[] = /*#__PURE__*/ freeze([
+  'audience',
+  'id',
+  'issuedAt',
+  'expiresAt',
+  'method',
+  'path',
+  'query',
+  'principal',
+])
+const PRINCIPAL_MEMBERS: readonly string[] = /*#__PURE__*/ freeze(['issuer', 'subject', 'tenant', 'roles', 'credential'])
+const CREDENTIAL_MEMBERS: readonly string[] = /*#__PURE__*/ freeze(['kind', 'id', 'scopes'])
 
 /**
  * Builds the refusal of a header value.

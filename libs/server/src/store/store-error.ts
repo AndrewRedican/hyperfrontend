@@ -35,13 +35,13 @@ interface Rendering {
 }
 
 // note: A registered symbol, so the store entry, the SQLite entry and a second copy of the package each recognise the others' failures.
-const BRAND = symbolFor('@hyperfrontend/server/store-error')
+const BRAND = /*#__PURE__*/ symbolFor('@hyperfrontend/server/store-error')
 
 // note: What a client is told when a store may answer a moment later.
-const RETRY_SOON: Readonly<Record<string, string>> = freeze({ 'Retry-After': '1' })
+const RETRY_SOON: Readonly<Record<string, string>> = /*#__PURE__*/ freeze({ 'Retry-After': '1' })
 
 // note: The four codes a client can cause are a 500 on purpose: only the service knows whether the value came from the request.
-const RENDERINGS: Readonly<Record<StoreErrorCode, Rendering>> = freeze({
+const RENDERINGS: Readonly<Record<StoreErrorCode, Rendering>> = /*#__PURE__*/ freeze({
   'store-argument-invalid': { status: 500, headers: {} },
   'store-cursor-invalid': { status: 500, headers: {} },
   'store-value-too-large': { status: 500, headers: {} },

@@ -86,16 +86,16 @@ interface Match {
 const ROUTE_NAME = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/
 
 // note: The options a route has.
-const ROUTE_OPTIONS: readonly string[] = ['timeoutMs', ...ROUTE_BOUND_NAMES]
+const ROUTE_OPTIONS: readonly string[] = /*#__PURE__*/ ['timeoutMs'].concat(ROUTE_BOUND_NAMES)
 
 // note: The one option a router has.
 const ROUTER_OPTIONS: readonly string[] = ['prefix']
 
 // note: The members of a route, as `route` builds one.
-const ROUTE_MEMBERS: readonly string[] = ['method', 'pattern', 'timeoutMs', ...ROUTE_BOUND_NAMES, 'handler']
+const ROUTE_MEMBERS: readonly string[] = /*#__PURE__*/ ['method', 'pattern', 'timeoutMs'].concat(ROUTE_BOUND_NAMES, ['handler'])
 
 // note: What stands for a param and for a wildcard in a shape. Static text never starts with either character, so a shape reads one way only.
-const NAMELESS = freeze({ param: ':', wildcard: '*' })
+const NAMELESS = /*#__PURE__*/ freeze({ param: ':', wildcard: '*' })
 
 /**
  * Declares a route. The handler's `request.params` is typed from the pattern literal: `'/tickets/:id/files/*rest'` gives `id` and `rest`.

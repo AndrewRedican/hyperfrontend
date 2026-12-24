@@ -30,7 +30,7 @@ export interface OpenedSink {
 }
 
 /** Stands for no sink: it takes nothing, and its flush has always ended. */
-export const NO_SINK: RunSink = freeze({
+export const NO_SINK: RunSink = /*#__PURE__*/ freeze({
   take: () => undefined,
   flush: () => undefined,
   flushed: (done: () => void) => done(),

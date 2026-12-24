@@ -44,7 +44,7 @@ export interface SqliteLineStore extends LineStore {
 }
 
 // note: The names of the options, which are all an options object may hold.
-const OPTIONS: readonly string[] = freeze(['path', 'busyTimeoutMs', 'synchronous'])
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['path', 'busyTimeoutMs', 'synchronous'])
 
 const APPEND = 'INSERT INTO lines (at, source, line) VALUES (?1, ?2, ?3)'
 

@@ -9,7 +9,7 @@ import { integerOptionProblem, tenantProblem } from './rules'
 import { storeError } from './store-error'
 
 // note: The names of the options, which are all an options object may hold.
-const OPTIONS: readonly string[] = freeze(['maxRecords', 'maxTenants'])
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['maxRecords', 'maxTenants'])
 
 /** The log of one tenant. */
 interface TenantLog {

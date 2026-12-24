@@ -79,7 +79,7 @@ export const nothing = (): undefined => undefined
 const ignoreRejection = (): undefined => undefined
 
 /** The holder of a schedule without a lease: it always holds, and asks nothing of anyone. Frozen. */
-export const unleased: LeaseHolder = freeze({
+export const unleased: LeaseHolder = /*#__PURE__*/ freeze({
   acquire: () => promiseResolve(true),
   held: () => true,
   rest: nothing,

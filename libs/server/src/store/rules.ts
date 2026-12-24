@@ -77,47 +77,47 @@ function integerRule(lowest: number, highest: number, optional: boolean): Argume
 }
 
 /** The rule of a tenant: 1 to 128 characters from `!` to `~`, the class the identity entry accepts for a principal's tenant. */
-export const tenantProblem: ArgumentRule = textRule(/^[!-~]{1,128}$/, false)
+export const tenantProblem: ArgumentRule = /*#__PURE__*/ textRule(/^[!-~]{1,128}$/, false)
 
 /** The rule of a key of a key-value store and of the id of a document: 1 to 256 characters of `A-Z a-z 0-9 . _ : / @ + = ~ -`, compared exactly. */
-export const keyProblem: ArgumentRule = textRule(/^[A-Za-z0-9._:/@+=~-]{1,256}$/, false)
+export const keyProblem: ArgumentRule = /*#__PURE__*/ textRule(/^[A-Za-z0-9._:/@+=~-]{1,256}$/, false)
 
 /** The rule of a collection and of a queue: a lower-case letter, then up to 62 of `a-z 0-9 -`. */
-export const nameProblem: ArgumentRule = textRule(/^[a-z][a-z0-9-]{0,62}$/, false)
+export const nameProblem: ArgumentRule = /*#__PURE__*/ textRule(/^[a-z][a-z0-9-]{0,62}$/, false)
 
 /** The rule of the name of a schedule or of a rate limit, which is the kernel's rule of a route's name: a letter or a digit, then up to 63 of `A-Z a-z 0-9 . _ : -`. */
-export const routeNameProblem: ArgumentRule = textRule(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/, false)
+export const routeNameProblem: ArgumentRule = /*#__PURE__*/ textRule(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/, false)
 
 /** The rule of a digest: the SHA-256 of the bytes as 64 lower-case hexadecimal characters. */
-export const digestProblem: ArgumentRule = textRule(/^[0-9a-f]{64}$/, false)
+export const digestProblem: ArgumentRule = /*#__PURE__*/ textRule(/^[0-9a-f]{64}$/, false)
 
 /** The rule of a prefix of keys or ids: omitted, or 0 to 256 characters of the key alphabet. */
-export const keyPrefixProblem: ArgumentRule = textRule(/^[A-Za-z0-9._:/@+=~-]{0,256}$/, true)
+export const keyPrefixProblem: ArgumentRule = /*#__PURE__*/ textRule(/^[A-Za-z0-9._:/@+=~-]{0,256}$/, true)
 
 /** The rule of a prefix of digests: omitted, or 0 to 64 lower-case hexadecimal characters. */
-export const digestPrefixProblem: ArgumentRule = textRule(/^[0-9a-f]{0,64}$/, true)
+export const digestPrefixProblem: ArgumentRule = /*#__PURE__*/ textRule(/^[0-9a-f]{0,64}$/, true)
 
 /** The rule of the id a tenant's own sequence gives: the decimal text of a positive integer of at most 15 digits, which stays below 2^53. */
-export const sequenceProblem: ArgumentRule = textRule(/^[1-9][0-9]{0,14}$/, false)
+export const sequenceProblem: ArgumentRule = /*#__PURE__*/ textRule(/^[1-9][0-9]{0,14}$/, false)
 
 /** The rule of the `limit` of a list or a read: omitted, or an integer from 1 to 200. */
-export const limitProblem: ArgumentRule = integerRule(1, 200, true)
+export const limitProblem: ArgumentRule = /*#__PURE__*/ integerRule(1, 200, true)
 
 /** The rule of a lifetime, `ttlMs`: omitted, or an integer from 1 to ten years of milliseconds. */
-export const ttlProblem: ArgumentRule = integerRule(1, LONGEST_LIFETIME_MS, true)
+export const ttlProblem: ArgumentRule = /*#__PURE__*/ integerRule(1, LONGEST_LIFETIME_MS, true)
 
 /** The rule of a delay, `delayMs`: omitted, or an integer from 0 to ten years of milliseconds. */
-export const delayProblem: ArgumentRule = integerRule(0, LONGEST_LIFETIME_MS, true)
+export const delayProblem: ArgumentRule = /*#__PURE__*/ integerRule(0, LONGEST_LIFETIME_MS, true)
 
 /** The rule of a job's lease, `leaseMs`, which may not be omitted: an integer from 1 to one day of milliseconds. */
-export const leaseProblem: ArgumentRule = integerRule(1, LONGEST_LEASE_MS, false)
+export const leaseProblem: ArgumentRule = /*#__PURE__*/ integerRule(1, LONGEST_LEASE_MS, false)
 
 /** The rule of the version a document is written or deleted against, which may not be omitted: an integer from 1 to the largest a number holds exactly. */
-export const versionProblem: ArgumentRule = integerRule(1, MAX_SAFE_INTEGER, false)
+export const versionProblem: ArgumentRule = /*#__PURE__*/ integerRule(1, MAX_SAFE_INTEGER, false)
 
 // note: The one member the options of a write may hold, and the three a query of a list may.
-const WRITE_OPTIONS: readonly string[] = freeze(['ttlMs'])
-const LIST_QUERY: readonly string[] = freeze(['prefix', 'after', 'limit'])
+const WRITE_OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['ttlMs'])
+const LIST_QUERY: readonly string[] = /*#__PURE__*/ freeze(['prefix', 'after', 'limit'])
 
 /**
  * Picks the code an operation rejects with from the checks of its arguments, in the order the arguments are written.

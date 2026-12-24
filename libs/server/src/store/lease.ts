@@ -17,7 +17,7 @@ export interface LeaseDeps {
 }
 
 // note: The one name the third argument may hold.
-const MEMBERS: readonly string[] = freeze(['holder'])
+const MEMBERS: readonly string[] = /*#__PURE__*/ freeze(['holder'])
 
 // note: A holder is compared byte for byte and read by an operator, so it takes the alphabet of a key and a bound a log line can carry.
 const HOLDER = /^[A-Za-z0-9._:/@+=~-]{1,64}$/

@@ -95,8 +95,8 @@ function other(code: string, kind: Exclude<ReasonKind, 'exclude'>, title: string
  * The reasons the kernel knows. A scanner's request for something no service here could ever serve is `definite`; a request that our own
  * tools could make by mistake, and going past a rate limit, are `dubious`.
  */
-export const KNOWN_REASONS: readonly ExclusionReason[] = freeze(
-  [
+export const KNOWN_REASONS: readonly ExclusionReason[] = /*#__PURE__*/ freeze(
+  /*#__PURE__*/ [
     exclusion('scan.wordpress', 'definite', DAY_MS, 'Asked for a WordPress path', 'No service here runs WordPress.'),
     exclusion('scan.php', 'definite', DAY_MS, 'Asked for a PHP script', 'No service here runs PHP.'),
     exclusion(

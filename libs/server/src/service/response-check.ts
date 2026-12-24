@@ -8,7 +8,7 @@ import { headersProblem } from './headers'
 import { isHttpError, renderFailure } from './http-error'
 
 // note: The streams that already carry the kernel's error listener, so a response passing several boundaries gathers one listener, not one per boundary.
-const guarded = createWeakSet<Readable>()
+const guarded = /*#__PURE__*/ createWeakSet<Readable>()
 
 /**
  * Receives a stream's error and does nothing with it.

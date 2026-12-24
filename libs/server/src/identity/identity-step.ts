@@ -68,7 +68,7 @@ interface Decision {
 }
 
 // note: The names of the options, which are all an options object may hold.
-const OPTIONS: readonly string[] = freeze(['challenge', 'ignoreSchemes'])
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['challenge', 'ignoreSchemes'])
 
 // note: An `Authorization` scheme a step can be told to treat as absent.
 const SCHEME = /^[A-Za-z][A-Za-z0-9-]{0,31}$/

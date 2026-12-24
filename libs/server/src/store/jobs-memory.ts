@@ -21,7 +21,7 @@ import {
 import { integerOptionProblem, jsonText, nameProblem, tenantProblem } from './rules'
 
 // note: The names of the options, which are all an options object may hold.
-const OPTIONS: readonly string[] = freeze(['maxPayloadBytes', 'retry', 'maxJobs'])
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['maxPayloadBytes', 'retry', 'maxJobs'])
 
 /** One job as the queue keeps it. */
 interface Held {

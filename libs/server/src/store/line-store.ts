@@ -105,8 +105,8 @@ const MOST_ANSWERED = 10000
 const LONGEST_SOUGHT = 1024
 
 // note: The members a query and a trim may hold.
-const QUERY_MEMBERS: readonly string[] = freeze(['since', 'until', 'source', 'contains', 'limit'])
-const TRIM_MEMBERS: readonly string[] = freeze(['olderThan', 'most', 'share'])
+const QUERY_MEMBERS: readonly string[] = /*#__PURE__*/ freeze(['since', 'until', 'source', 'contains', 'limit'])
+const TRIM_MEMBERS: readonly string[] = /*#__PURE__*/ freeze(['olderThan', 'most', 'share'])
 
 /**
  * Judges a whole number that may not be omitted.

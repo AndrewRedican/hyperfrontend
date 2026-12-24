@@ -40,7 +40,7 @@ export interface RefusedIdToken {
 
 // note: The most characters of an id token, and the one kind of token a header's `typ` may name for one. An access token presented as an id token ends there.
 const LONGEST_ID_TOKEN = 32768
-const ID_TOKEN_TYPES: readonly string[] = freeze(['jwt'])
+const ID_TOKEN_TYPES: readonly string[] = /*#__PURE__*/ freeze(['jwt'])
 
 // note: The most characters of a subject, which is the bound of a principal's subject.
 const LONGEST_SUBJECT = 255

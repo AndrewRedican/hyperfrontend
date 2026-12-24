@@ -39,7 +39,7 @@ export interface PrincipalForwarder {
 }
 
 // note: The names of the options, which are all an options object may hold.
-const OPTIONS: readonly string[] = freeze(['keys', 'audience', 'lifetimeMs'])
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['keys', 'audience', 'lifetimeMs'])
 
 // note: The default and the bounds of an assertion's lifetime, in milliseconds.
 const DEFAULT_LIFETIME = 30000

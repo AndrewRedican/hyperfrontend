@@ -68,14 +68,24 @@ export interface ShipLinesOptions extends LineShippingDeps {
 }
 
 // note: The names of the options.
-const OPTIONS: readonly string[] = freeze(['origin', 'key', 'fetch', 'clock', 'report', 'waitMs', 'timeoutMs', 'mostPending', 'flushMs'])
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze([
+  'origin',
+  'key',
+  'fetch',
+  'clock',
+  'report',
+  'waitMs',
+  'timeoutMs',
+  'mostPending',
+  'flushMs',
+])
 
 // note: The longest bound a caller may set, and the longest pause between two tries, in milliseconds.
 const LONGEST_MS = 60000
 const LONGEST_PAUSE_MS = 30000
 
 // note: The statuses that judge the batch and not the moment, so that sending it again would meet the same answer.
-const BATCH_REFUSED: readonly number[] = freeze([400, 413, 422])
+const BATCH_REFUSED: readonly number[] = /*#__PURE__*/ freeze([400, 413, 422])
 
 /**
  * Lists what is wrong with a shipper's options.

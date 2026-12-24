@@ -17,7 +17,7 @@ export interface VerifyKey {
 }
 
 // note: Members only a private or a symmetric key has. An entry with any of them is not a public key and is never handed to the runtime.
-const PRIVATE_MEMBERS: readonly string[] = freeze(['d', 'p', 'q', 'dp', 'dq', 'qi', 'oth', 'k'])
+const PRIVATE_MEMBERS: readonly string[] = /*#__PURE__*/ freeze(['d', 'p', 'q', 'dp', 'dq', 'qi', 'oth', 'k'])
 
 // note: The bounds of an RSA modulus in bytes, 2048 to 4096 bits, and the most bytes of a public exponent.
 const SHORTEST_MODULUS = 256

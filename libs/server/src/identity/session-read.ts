@@ -21,8 +21,8 @@ export interface SessionReader {
 }
 
 // note: The reading of a request without the cookie, and the cookies of a reading that clears nothing.
-const NONE: SessionReading = freeze({ state: 'none' })
-const NO_COOKIES: readonly string[] = freeze([])
+const NONE: SessionReading = /*#__PURE__*/ freeze({ state: 'none' })
+const NO_COOKIES: readonly string[] = /*#__PURE__*/ freeze([])
 
 /**
  * Builds the reading of a cookie that is not accepted.

@@ -6,7 +6,11 @@ import { httpError, isHttpError } from '../service/http-error'
 import { findSignature, KNOWN_SIGNATURES } from './signatures'
 
 // note: The answer to an excluded client: a bare 403 that no cache keeps.
-const REFUSED: ServiceResponse = freeze({ status: 403, headers: freeze({ 'Cache-Control': 'no-store' }), body: null })
+const REFUSED: ServiceResponse = /*#__PURE__*/ freeze({
+  status: 403,
+  headers: /*#__PURE__*/ freeze({ 'Cache-Control': 'no-store' }),
+  body: null,
+})
 
 /**
  * Refuses every request from a client the shield excludes, with a bare 403 that names nothing, before any other step spends work on it.

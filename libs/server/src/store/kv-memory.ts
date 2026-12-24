@@ -10,7 +10,7 @@ import { copyBytes, equalBytes, integerOptionProblem, keyProblem, tenantProblem,
 import { storeError } from './store-error'
 
 // note: The names of the options, which are all an options object may hold.
-const OPTIONS: readonly string[] = freeze(['maxValueBytes', 'maxEntries', 'sweepEveryMs'])
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['maxValueBytes', 'maxEntries', 'sweepEveryMs'])
 
 /** One entry as the store keeps it. */
 interface Held {

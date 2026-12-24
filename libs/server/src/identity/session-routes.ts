@@ -49,23 +49,23 @@ export interface SessionRoutes {
 }
 
 // note: The three paths in the order their problems are listed, each with its default.
-const DEFAULT_PATHS: readonly (readonly [name: keyof SessionRoutePaths, path: string])[] = freeze([
+const DEFAULT_PATHS: readonly (readonly [name: keyof SessionRoutePaths, path: string])[] = /*#__PURE__*/ freeze([
   ['signIn', '/auth/sign-in'],
   ['callback', '/auth/callback'],
   ['signOut', '/auth/sign-out'],
 ])
 
 // note: The names of the options, which are all an options object may hold.
-const OPTIONS: readonly string[] = freeze(['provider', 'sessions', 'origins', 'admit', 'paths', 'afterSignOut'])
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['provider', 'sessions', 'origins', 'admit', 'paths', 'afterSignOut'])
 
 // note: The five methods of sessions, in the order their problems are listed.
-const SESSIONS_METHODS: readonly string[] = freeze(['read', 'issue', 'rotate', 'clear', 'revoke'])
+const SESSIONS_METHODS: readonly string[] = /*#__PURE__*/ freeze(['read', 'issue', 'rotate', 'clear', 'revoke'])
 
 // note: The most characters of an issuer, which is the bound of a principal's issuer.
 const LONGEST_ISSUER = 255
 
 // note: What a browser sends as `Sec-Fetch-Site` with a request a page of this origin made, and with one a person began in the browser itself: a typed address, a bookmark.
-const OWN_NAVIGATION: readonly string[] = freeze(['same-origin', 'none'])
+const OWN_NAVIGATION: readonly string[] = /*#__PURE__*/ freeze(['same-origin', 'none'])
 
 /**
  * Reads a value as a record of members, so that a check can ask for each without first asking what the value is.

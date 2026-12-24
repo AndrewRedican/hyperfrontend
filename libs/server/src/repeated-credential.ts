@@ -1,7 +1,7 @@
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 
 // note: The request headers that carry a credential and of which Node keeps the first and drops every repeat without a trace in the header object.
-const FIRST_KEPT: readonly string[] = freeze(['authorization', 'proxy-authorization'])
+const FIRST_KEPT: readonly string[] = /*#__PURE__*/ freeze(['authorization', 'proxy-authorization'])
 
 /**
  * Reports whether a request carries `Authorization` or `Proxy-Authorization` more than once, in any letter case.

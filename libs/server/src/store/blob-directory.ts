@@ -31,7 +31,7 @@ import {
 import { storeError } from './store-error'
 
 // note: The names of the options, which are all an options object may hold.
-const OPTIONS: readonly string[] = freeze(['root', 'maxBytes'])
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['root', 'maxBytes'])
 
 // note: How long a temporary file may lie before the first `put` of a store takes it for one a killed process left: one day.
 const ABANDONED_AFTER_MS = 86400000

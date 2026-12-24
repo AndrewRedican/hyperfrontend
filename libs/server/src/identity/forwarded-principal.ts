@@ -26,7 +26,7 @@ export interface ForwardedPrincipalOptions {
 }
 
 // note: The names of the options, which are all an options object may hold.
-const OPTIONS: readonly string[] = freeze(['keys', 'audience', 'clockSkewMs', 'maxLifetimeMs', 'store', 'storePrefix'])
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['keys', 'audience', 'clockSkewMs', 'maxLifetimeMs', 'store', 'storePrefix'])
 
 // note: The defaults and the bounds of the two numbers, in milliseconds.
 const DEFAULT_CLOCK_SKEW = 10000
@@ -40,7 +40,7 @@ const DEFAULT_PREFIX = 'identity'
 const SPENT_MARGIN = 60000
 
 // note: The three functions a store must have, in the order their problems are listed.
-const STORE_FUNCTIONS: readonly string[] = freeze(['get', 'set', 'compareAndSet'])
+const STORE_FUNCTIONS: readonly string[] = /*#__PURE__*/ freeze(['get', 'set', 'compareAndSet'])
 
 /**
  * Builds a refusal. Every refusal of a forwarded principal is a wrong credential.

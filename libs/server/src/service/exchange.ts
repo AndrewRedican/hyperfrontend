@@ -119,7 +119,7 @@ export interface Exchange {
 const ignoreError = (): undefined => undefined
 
 // note: The control of a body that is never read: a refused target's, since no step runs for it.
-const UNREAD: BodyControl = freeze({
+const UNREAD: BodyControl = /*#__PURE__*/ freeze({
   waiting: false,
   waits: 0,
   continued: false,

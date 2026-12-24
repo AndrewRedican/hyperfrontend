@@ -51,7 +51,7 @@ export interface RegistryTokenOptions {
 }
 
 // note: The names of the options, which are all an options object may hold.
-const OPTIONS: readonly string[] = freeze(['scheme', 'prefix'])
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['scheme', 'prefix'])
 
 // note: What a registry's tokens start with, and what follows it: 20 to 200 characters of the base64url alphabet, never a dot, so a token is never taken for a signed one.
 const PREFIX = /^[a-z][a-z0-9]{1,14}_$/

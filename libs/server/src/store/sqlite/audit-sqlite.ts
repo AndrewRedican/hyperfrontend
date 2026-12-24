@@ -44,7 +44,7 @@ export interface BoundStatement {
 }
 
 // note: A page of a log with nothing to show: no record and neither cursor.
-const EMPTY_PAGE: AuditPage = freeze({ data: freeze([]) })
+const EMPTY_PAGE: AuditPage = /*#__PURE__*/ freeze({ data: /*#__PURE__*/ freeze([]) })
 
 const COLUMNS = 'seq, created_at, action, actor_issuer, actor_subject, actor_tenant, actor_kind, actor_id, actor_via, target, detail'
 

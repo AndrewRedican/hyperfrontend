@@ -12,7 +12,7 @@ const LONGEST_ROLE = 64
 const LONGEST_SCOPE = 128
 
 // note: The methods a browser sends without an `Origin` header on a navigation, and which change nothing. Every other method is held to the listed origins.
-const SAFE_METHODS: readonly string[] = freeze(['GET', 'HEAD', 'OPTIONS'])
+const SAFE_METHODS: readonly string[] = /*#__PURE__*/ freeze(['GET', 'HEAD', 'OPTIONS'])
 
 /**
  * Reads the caller an identity step put in the context, for a check that needs one.

@@ -77,7 +77,7 @@ export interface ShieldConnectionDeps {
 }
 
 // note: The names of the options.
-const OPTIONS: readonly string[] = freeze(['origin', 'key', 'service', 'reasons', 'refreshMs', 'holdMs'])
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['origin', 'key', 'service', 'reasons', 'refreshMs', 'holdMs'])
 
 // note: A service's name in evidence.
 const SERVICE_NAME = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/

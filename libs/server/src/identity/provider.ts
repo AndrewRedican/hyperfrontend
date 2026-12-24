@@ -78,7 +78,7 @@ export interface IdentityProviderOptions {
 }
 
 // note: The names of the options, which are all an options object may hold.
-const OPTIONS: readonly string[] = freeze([
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze([
   'issuer',
   'clientId',
   'clientSecret',
@@ -97,7 +97,7 @@ const OPTIONS: readonly string[] = freeze([
 ])
 
 // note: The two algorithms the tier verifies, which is what a relying party accepts when it lists none.
-const ALGORITHMS: readonly TokenAlgorithm[] = freeze(['RS256', 'ES256'])
+const ALGORITHMS: readonly TokenAlgorithm[] = /*#__PURE__*/ freeze(['RS256', 'ES256'])
 
 // note: The defaults of the three numbers, in milliseconds: ten minutes for a sign-in, a minute of clock tolerance, ten seconds for the token request.
 const DEFAULT_FLOW_LIFETIME = 600000
@@ -114,7 +114,7 @@ const LONGEST_SCOPE = 128
 const SPENT_MARGIN = 60000
 
 // note: The three functions a store must have, in the order their problems are listed.
-const STORE_FUNCTIONS: readonly string[] = freeze(['get', 'set', 'compareAndSet'])
+const STORE_FUNCTIONS: readonly string[] = /*#__PURE__*/ freeze(['get', 'set', 'compareAndSet'])
 
 const NAME_RULE = 'must be a lower-case letter, then at most 31 lower-case letters, digits or hyphens.'
 

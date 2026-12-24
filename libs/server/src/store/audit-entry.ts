@@ -42,9 +42,9 @@ export interface AuditReading {
 const INVALID = 'store-argument-invalid'
 
 // note: The members an entry, a query and the actor a query filters by may hold. An entry's actor is not held to its six values: what is beyond them is dropped.
-const ENTRY_MEMBERS: readonly string[] = freeze(['action', 'actor', 'target', 'detail'])
-const QUERY_MEMBERS: readonly string[] = freeze(['limit', 'after', 'before', 'from', 'to', 'action', 'target', 'actor'])
-const ACTOR_FILTER_MEMBERS: readonly string[] = freeze(['issuer', 'subject'])
+const ENTRY_MEMBERS: readonly string[] = /*#__PURE__*/ freeze(['action', 'actor', 'target', 'detail'])
+const QUERY_MEMBERS: readonly string[] = /*#__PURE__*/ freeze(['limit', 'after', 'before', 'from', 'to', 'action', 'target', 'actor'])
+const ACTOR_FILTER_MEMBERS: readonly string[] = /*#__PURE__*/ freeze(['issuer', 'subject'])
 
 // note: One part of an action: the parts are joined by one of `.`, `_` and `-`.
 const ACTION_PART = /^[a-z0-9]+$/
@@ -58,7 +58,7 @@ const TARGET = /^[ -~]{1,256}$/
 const DETAIL_NAME = /^[a-z][a-z0-9_-]{0,31}$/
 
 // note: A page of a log with nothing to show: no record and neither cursor.
-const EMPTY_PAGE: AuditPage = freeze({ data: freeze([]) })
+const EMPTY_PAGE: AuditPage = /*#__PURE__*/ freeze({ data: /*#__PURE__*/ freeze([]) })
 
 /**
  * Tells whether a value is an object with members to read.

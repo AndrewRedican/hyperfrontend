@@ -107,9 +107,9 @@ interface ProtocolFault {
   readonly code: string
 }
 
-const HEADER_OVERFLOW: ProtocolFault = freeze({ status: 431, code: 'header-overflow' })
-const REQUEST_TIMEOUT: ProtocolFault = freeze({ status: 408, code: 'request-timeout' })
-const MALFORMED_REQUEST: ProtocolFault = freeze({ status: 400, code: 'malformed-request' })
+const HEADER_OVERFLOW: ProtocolFault = /*#__PURE__*/ freeze({ status: 431, code: 'header-overflow' })
+const REQUEST_TIMEOUT: ProtocolFault = /*#__PURE__*/ freeze({ status: 408, code: 'request-timeout' })
+const MALFORMED_REQUEST: ProtocolFault = /*#__PURE__*/ freeze({ status: 400, code: 'malformed-request' })
 
 /**
  * Classifies an error of a connection by its code.

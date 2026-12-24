@@ -37,7 +37,7 @@ export interface ResolvedServiceOptions {
 }
 
 // note: Every option a service has, in the order its problems are listed.
-const OPTIONS: readonly string[] = freeze([
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze([
   'steps',
   'port',
   'host',
@@ -54,7 +54,7 @@ const OPTIONS: readonly string[] = freeze([
 ])
 
 // note: The six times a positive whole number of milliseconds is asked of, in the order their problems are listed.
-const TIMEOUTS = freeze([
+const TIMEOUTS = /*#__PURE__*/ freeze([
   'headersTimeoutMs',
   'requestTimeoutMs',
   'readIdleTimeoutMs',

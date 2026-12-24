@@ -4,7 +4,7 @@ import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { isFile as isFileOnDisk, isSymlink as isSymlinkOnDisk, readFileBuffer } from '@hyperfrontend/project-scope/core/fs'
 
 // note: Minimal MIME table for the asset types a compiled feature/debug-UI bundle ships; anything else falls back to octet-stream.
-const CONTENT_TYPES: Readonly<Record<string, string>> = freeze({
+const CONTENT_TYPES: Readonly<Record<string, string>> = /*#__PURE__*/ freeze({
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',

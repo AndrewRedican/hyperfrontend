@@ -35,7 +35,7 @@ const BLOCK_RECORDS = 128
 
 const LINE_FEED = 10
 
-const NO_BYTES = Buffer.alloc(0)
+const NO_BYTES = /*#__PURE__*/ Buffer.alloc(0)
 
 /**
  * Reads one line of a log file as a numbered line.

@@ -40,13 +40,13 @@ interface CorsPlan {
 }
 
 // note: Every method a preflight may be granted, in the order the refusal of another one lists them.
-const METHODS: readonly string[] = freeze(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'QUERY', 'OPTIONS'])
+const METHODS: readonly string[] = /*#__PURE__*/ freeze(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'QUERY', 'OPTIONS'])
 
 // note: The longest a browser is asked to keep a preflight: one day.
 const LONGEST_MAX_AGE = 86400
 
 // note: Every option a cors step has.
-const OPTIONS: readonly string[] = freeze(['origins', 'methods', 'headers', 'maxAgeSeconds', 'credentials'])
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['origins', 'methods', 'headers', 'maxAgeSeconds', 'credentials'])
 
 // note: What ends the problem line of an entry that holds a `*` the pattern grammar refuses.
 const PATTERN_LINE = 'must hold its one "*" inside the first label of an http or https host, such as "https://*.site.example".'
