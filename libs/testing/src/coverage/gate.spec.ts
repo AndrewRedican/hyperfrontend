@@ -58,18 +58,28 @@ describe('findThresholdShortfalls', () => {
 })
 
 describe('renderCoverageTable', () => {
+  it('renders a Markdown table padded into columns, closed by the totals', () => {
+    assert.deepEqual(renderCoverageTable([file('src/other.ts', [1]), file('src/double.ts', [1, 1, 0], [1, 0])]), [
+      '| file            | line % | branch % | funcs % | uncovered lines |',
+      '| :-------------- | -----: | -------: | ------: | --------------: |',
+      '| `src/double.ts` |  66.67 |    50.00 |  100.00 |               3 |',
+      '| `src/other.ts`  | 100.00 |   100.00 |  100.00 |                 |',
+      '| all files       |  75.00 |    66.67 |  100.00 |                 |',
+    ])
+  })
+
   it('heads the table with the metric names', () => {
-    assert.equal(renderCoverageTable([file('src/a.ts', [1])])[0]?.includes('line %'), true)
+    assert.equal(renderCoverageTable([file('src/a.ts', [1])])[0]?.includes('| line % |'), true)
   })
 
   it('renders a row per file', () => {
     const table = renderCoverageTable([file('src/a.ts', [1]), file('src/b.ts', [1])])
-    assert.equal(table.filter((row) => row.startsWith('src/')).length, 2)
+    assert.equal(table.filter((row) => row.startsWith('| `src/')).length, 2)
   })
 
   it('sorts the rows by path', () => {
     const table = renderCoverageTable([file('src/z.ts', [1]), file('src/a.ts', [1])])
-    assert.equal(table.findIndex((row) => row.startsWith('src/a.ts')) < table.findIndex((row) => row.startsWith('src/z.ts')), true)
+    assert.equal(table.findIndex((row) => row.startsWith('| `src/a.ts`')) < table.findIndex((row) => row.startsWith('| `src/z.ts`')), true)
   })
 
   it('reports each file percentage', () => {
@@ -81,15 +91,33 @@ describe('renderCoverageTable', () => {
 
   it('names the lines a file never ran', () => {
     assert.equal(
-      renderCoverageTable([file('src/a.ts', [1, 0, 0])]).some((row) => row.endsWith('2-3')),
+      renderCoverageTable([file('src/a.ts', [1, 0, 0])]).some((row) => row.endsWith(' 2-3 |')),
       true
     )
   })
 
   it('closes with the totals across every file', () => {
-    assert.equal(
-      renderCoverageTable([file('src/a.ts', [1])]).some((row) => row.startsWith('all files')),
-      true
-    )
+    assert.equal(renderCoverageTable([file('src/a.ts', [1])]).at(-1)?.startsWith('| all files '), true)
+  })
+
+  const cells: readonly (readonly [string, string, string])[] = [
+    ['a path whose underscores would read as emphasis', 'src/__utils__/a.ts', '`src/__utils__/a.ts`'],
+    ['a pipe, escaped', 'src/a|b.ts', '`src/a\\|b.ts`'],
+    ['backslashes before a pipe, doubled before it is escaped', 'src/a\\|b.ts', '`src/a\\\\\\|b.ts`'],
+    ['a backtick, by a longer fence', 'src/a`b.ts', '``src/a`b.ts``'],
+    ['a leading backtick, with a space inside each fence', '`a.ts', '`` `a.ts ``'],
+  ]
+  for (const [name, path, cell] of cells) {
+    it(`writes ${name} as a code span`, () => {
+      assert.equal(renderCoverageTable([file(path, [1])])[2]?.startsWith(`| ${cell} |`), true)
+    })
+  }
+
+  it('renders the header, the delimiter and full totals for no files', () => {
+    assert.deepEqual(renderCoverageTable([]), [
+      '| file      | line % | branch % | funcs % | uncovered lines |',
+      '| :-------- | -----: | -------: | ------: | --------------: |',
+      '| all files | 100.00 |   100.00 |  100.00 |                 |',
+    ])
   })
 })

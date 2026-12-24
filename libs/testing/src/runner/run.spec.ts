@@ -69,7 +69,7 @@ describe('runProjectTests', () => {
   it('returns the coverage table for the caller to print', () => {
     const fixture = createFixture({ 'src/double.ts': PASSING_SOURCE, 'src/double.spec.ts': PASSING_SPEC })
     assert.equal(
-      run(fixture).coverageTable.some((row) => row.startsWith('src/double.ts')),
+      run(fixture).coverageTable.some((row) => row.startsWith('| `src/double.ts`')),
       true
     )
   })
@@ -100,7 +100,7 @@ it('doubles', async () => {
 })
 `,
     })
-    assert.equal(run(fixture).coverageTable.filter((row) => row.startsWith('src/double.ts')).length, 1)
+    assert.equal(run(fixture).coverageTable.filter((row) => row.startsWith('| `src/double.ts`')).length, 1)
   })
 
   it('reports failure when a test fails', () => {
