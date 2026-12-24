@@ -80,7 +80,7 @@ export function asCallerKey(): Reader<Secret> {
  * import config from '../service.config'
  *
  * defineEnvironment(environmentShape(config.immutable)).variables.map(({ name }) => name)
- * // => ['PORT', 'HOST', 'LOGS_DATA_DIR', 'LOGS_KEY_STATISTICS', 'LOGS_KEY_RUN_STATE', 'LOGS_KEY_ARTIFACT_HOST', 'LOGS_KEY_SHIELD', 'LOGS_KEY_FORGE', 'LOGS_KEY_OPERATOR']
+ * // => ['PORT', 'HOST', 'LOGS_DATA_DIR', 'LOGS_KEY_STATISTICS', 'LOGS_KEY_RUN_STATE', 'LOGS_KEY_ARTIFACT_HOST', 'LOGS_KEY_SHIELD', 'LOGS_KEY_FORGE', 'LOGS_KEY_GATEWAY', 'LOGS_KEY_OPERATOR']
  * ```
  */
 export function environmentShape(settings: LogsSettings): LogsEnvironment {

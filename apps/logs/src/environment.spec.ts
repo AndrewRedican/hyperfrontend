@@ -14,6 +14,7 @@ describe('environmentShape', () => {
       'LOGS_KEY_ARTIFACT_HOST',
       'LOGS_KEY_SHIELD',
       'LOGS_KEY_FORGE',
+      'LOGS_KEY_GATEWAY',
       'LOGS_KEY_OPERATOR',
     ])
   })
