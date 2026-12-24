@@ -2,7 +2,7 @@ import type { SessionContext } from './session-context'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 
 /** Result status constants returned by steps. */
-export const StepStatus = freeze({
+export const StepStatus = /*#__PURE__*/ freeze({
   /** Step completed normally; runner advances to the next step */
   Done: 'done',
   /** Step aborted the session (error surfaces via `error` field) */

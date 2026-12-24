@@ -200,26 +200,30 @@ export function not(matcher: InfrastructureMatcher): InfrastructureMatcher {
  *
  * Matches: ci, cd, build, pipeline, workflow, actions
  */
-export const CI_SCOPE_MATCHER: InfrastructureMatcher = scopeMatcher(['ci', 'cd', 'build', 'pipeline', 'workflow', 'actions'])
+export const CI_SCOPE_MATCHER: InfrastructureMatcher = /*#__PURE__*/ scopeMatcher(['ci', 'cd', 'build', 'pipeline', 'workflow', 'actions'])
 
 /**
  * Matches common tooling/workspace scopes.
  *
  * Matches: tooling, workspace, monorepo, nx, root
  */
-export const TOOLING_SCOPE_MATCHER: InfrastructureMatcher = scopeMatcher(['tooling', 'workspace', 'monorepo', 'nx', 'root'])
+export const TOOLING_SCOPE_MATCHER: InfrastructureMatcher = /*#__PURE__*/ scopeMatcher(['tooling', 'workspace', 'monorepo', 'nx', 'root'])
 
 /**
  * Matches tool-prefixed scopes (e.g., tool-package, tool-scripts).
  */
-export const TOOL_PREFIX_MATCHER: InfrastructureMatcher = scopePrefixMatcher(['tool-'])
+export const TOOL_PREFIX_MATCHER: InfrastructureMatcher = /*#__PURE__*/ scopePrefixMatcher(['tool-'])
 
 /**
  * Combined matcher for common infrastructure patterns.
  *
  * Combines CI, tooling, and tool-prefix matchers.
  */
-export const DEFAULT_INFRA_SCOPE_MATCHER: InfrastructureMatcher = anyOf(CI_SCOPE_MATCHER, TOOLING_SCOPE_MATCHER, TOOL_PREFIX_MATCHER)
+export const DEFAULT_INFRA_SCOPE_MATCHER: InfrastructureMatcher = /*#__PURE__*/ anyOf(
+  CI_SCOPE_MATCHER,
+  TOOLING_SCOPE_MATCHER,
+  TOOL_PREFIX_MATCHER
+)
 
 /**
  * Builds a combined matcher from infrastructure configuration.

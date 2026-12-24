@@ -378,7 +378,7 @@ export interface GitClient {
  * Default git client configuration.
  */
 export const DEFAULT_GIT_CLIENT_CONFIG: Required<Omit<GitClientConfig, 'cwd'>> & Pick<GitCommandOptions, 'cwd'> = {
-  cwd: process.cwd(),
+  cwd: /*#__PURE__*/ process.cwd(),
   timeout: 30000,
   throwOnError: true,
 }

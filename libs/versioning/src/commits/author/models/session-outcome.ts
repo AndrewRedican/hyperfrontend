@@ -1,7 +1,7 @@
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 
 /** Session outcome status constants. */
-export const SessionStatus = freeze({
+export const SessionStatus = /*#__PURE__*/ freeze({
   /** Session ran to completion and (when `skipCommit === false`) created a commit */
   Committed: 'committed',
   /** Session terminated early (user Ctrl-C, empty staging refusal, commit failure) */
