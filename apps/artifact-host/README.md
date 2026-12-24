@@ -27,13 +27,13 @@ The manifest, the tarball and every file are kept a year, by anyone for a public
 
 ## Environment
 
-| Variable                            | Default   | What it sets                                                                                |
-| ----------------------------------- | --------- | ------------------------------------------------------------------------------------------- |
-| `ARTIFACT_HOST_DATA_DIR`            | required  | The absolute path of the directory that holds `artifact-host.db` and `blobs/`: a volume     |
-| `PORT`                              | `8080`    | The port it listens on                                                                      |
-| `HOST`                              | `0.0.0.0` | The interface it listens on                                                                 |
-| `ARTIFACT_HOST_TRUSTED_PROXY_HOPS`  | `0`       | How many proxies stand in front of it; requests are counted by the client address it yields |
-| `ARTIFACT_HOST_REQUESTS_PER_MINUTE` | `600`     | How many requests one address may make a minute                                             |
+| Variable                            | Default  | What it sets                                                                                |
+| ----------------------------------- | -------- | ------------------------------------------------------------------------------------------- |
+| `ARTIFACT_HOST_DATA_DIR`            | required | The absolute path of the directory that holds `artifact-host.db` and `blobs/`: a volume     |
+| `PORT`                              | `8080`   | The port it listens on                                                                      |
+| `HOST`                              | `::`     | The interface it listens on; `::` takes IPv6 and IPv4                                       |
+| `ARTIFACT_HOST_TRUSTED_PROXY_HOPS`  | `0`      | How many proxies stand in front of it; requests are counted by the client address it yields |
+| `ARTIFACT_HOST_REQUESTS_PER_MINUTE` | `600`    | How many requests one address may make a minute                                             |
 
 A service key of the settings adds one required variable, the one the key names, for its secret of at least 32 characters; the deployed settings hold none. Started without a variable it requires, or with a malformed one, the service names the variable, starts nothing and exits with code 78.
 

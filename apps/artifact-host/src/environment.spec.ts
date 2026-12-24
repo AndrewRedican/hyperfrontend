@@ -71,3 +71,9 @@ describe('environmentShape', () => {
     expect(defineEnvironment(environmentShape(settings)).variables.map(({ name }) => name)).toEqual(names)
   })
 })
+
+describe('HOST', () => {
+  it('is every IPv6 and IPv4 interface by default, so the private network reaches the service', () => {
+    expect(defineEnvironment(environmentShape(config.immutable)).load({ ARTIFACT_HOST_DATA_DIR: '/data' }).http.HOST).toBe('::')
+  })
+})
