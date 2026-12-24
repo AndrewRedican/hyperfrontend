@@ -7,7 +7,7 @@ import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
  * `feature.config.*` `display.modes`, and the generated shell composes exactly
  * those.
  */
-export const DisplayMode = freeze({
+export const DisplayMode = /*#__PURE__*/ freeze({
   /** Inline inside a host-provided container element; the iframe fills the container. */
   Embedded: 'embedded',
   /** Full-viewport transparent overlay pane; the feature draws its dialog box (and backdrop) inside it. */

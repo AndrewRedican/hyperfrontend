@@ -7,7 +7,7 @@ const CONTROL_PREFIX = '__hf:'
 /**
  * Internal control message types carried on the feature channel and hidden from consumers.
  */
-export const ControlType = freeze({
+export const ControlType = /*#__PURE__*/ freeze({
   /** Hostee-to-host liveness beat. */
   Beat: '__hf:beat',
   /** Host-to-hostee presentation announcement, first message after open: the display mode, the frame's initial dimensions, and any agreed dialog box geometry. */

@@ -15,7 +15,7 @@ import { mountStandalone } from './standalone'
  * the individual mounts and compose only the modes their feature declared, so
  * this map (and the modes it would drag in) stays out of their bundles.
  */
-export const builtInDisplayModes: Readonly<Record<DisplayMode, DisplayModeMount>> = freeze({
+export const builtInDisplayModes: Readonly<Record<DisplayMode, DisplayModeMount>> = /*#__PURE__*/ freeze({
   embedded: mountEmbedded,
   dialog: mountDialog,
   popup: mountPopup,
