@@ -15,7 +15,8 @@ const shape = {
   http: {
     // why: port 0 is allowed so that a spec can let the operating system pick a free port
     PORT: optional(asPort({ allowZero: true }), 8080),
-    HOST: optional(asText(), '0.0.0.0'),
+    // why: a platform's private network may reach the service over IPv6 alone, and `::` takes IPv4 too
+    HOST: optional(asText(), '::'),
   },
   schedule: {
     // why: the interval belongs to the environment, where a deployment changes it without a build, and its bounds are the schedule's own, 1 millisecond to 366 days
