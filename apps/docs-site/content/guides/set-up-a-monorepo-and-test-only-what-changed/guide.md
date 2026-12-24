@@ -26,8 +26,10 @@ npx hf generate workspace
 ```text
 CREATE .gitignore
 CREATE .hfignore
+CREATE .prettierrc
 CREATE hf.json
 CREATE lint.base.config.ts
+UPDATE package.json
 CREATE tsconfig.base.json
 ```
 
@@ -41,7 +43,7 @@ npx hf generate library report
 npx hf generate library cli
 ```
 
-Each lands under `libs/` with its own `project.json`, `package.json` and configuration, and an alias in `tsconfig.base.json` so the others can import it as `@acme/<name>`.
+Each lands under `libs/` with its own `project.json`, `package.json`, configuration and starter spec, and an alias in `tsconfig.base.json` so the others can import it as `@acme/<name>`.
 
 ## Write the code
 
@@ -65,7 +67,7 @@ export function formatBytes(bytes: number): string {
 }
 ```
 
-and give it a spec, `libs/format/src/index.spec.ts`:
+and replace the generated starter spec, `libs/format/src/index.spec.ts`, with one of its own:
 
 ```ts
 import { describe, expect, it } from '@hyperfrontend/testing'
@@ -89,7 +91,7 @@ export function reportLine(file: string, bytes: number): string {
 }
 ```
 
-with its spec, `libs/report/src/index.spec.ts`:
+with its spec, replacing the starter at `libs/report/src/index.spec.ts`:
 
 ```ts
 import { describe, expect, it } from '@hyperfrontend/testing'

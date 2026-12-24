@@ -13,12 +13,11 @@ npm init -y
 npm pkg set name=@acme/monorepo
 npm install --save-dev @hyperfrontend/workspace @hyperfrontend/versioning \
   @hyperfrontend/linter @hyperfrontend/testing prettier
-echo '{ "semi": false, "singleQuote": true, "printWidth": 120 }' > .prettierrc
 npx hf generate workspace
 npm install
 ```
 
-The root package's scope becomes the scope of every library you generate, so `@acme/monorepo` gives you `@acme/...` packages. `.prettierrc` comes first because the generators format what they write with it, and so will the commit hook later. [`hf generate workspace`](/docs/libraries/workspace/generators/workspace) writes `hf.json`, the file every command reads: its `targetDefaults` give a project its `typecheck`, `test`, `build`, `version` and `publish` targets as soon as it names them. It also adds `@types/node` to the root manifest, which the second `npm install` fetches.
+The root package's scope becomes the scope of every library you generate, so `@acme/monorepo` gives you `@acme/...` packages. [`hf generate workspace`](/docs/libraries/workspace/generators/workspace) writes `hf.json`, the file every command reads: its `targetDefaults` give a project its `typecheck`, `test`, `build`, `version` and `publish` targets as soon as it names them. It also writes `.prettierrc`: the generators format what they write with it, and so will the commit hook later. And it adds `@types/node` to the root manifest, which the second `npm install` fetches.
 
 Commit the workspace on `main` and put it on GitHub, so that later branches have something to be proposed to:
 
@@ -38,7 +37,7 @@ git switch -c add-bytes
 npx hf generate library bytes
 ```
 
-The [library generator](/docs/libraries/workspace/generators/library) writes `libs/bytes/` with its `project.json`, `package.json`, TypeScript and test configuration, and an alias in `tsconfig.base.json` so other projects can import it as `@acme/bytes`.
+The [library generator](/docs/libraries/workspace/generators/library) writes `libs/bytes/` with its `project.json`, `package.json`, TypeScript and test configuration, a starter spec that loads the entry, and an alias in `tsconfig.base.json` so other projects can import it as `@acme/bytes`.
 
 `bytes` formats byte counts. Create `libs/bytes/src/format-bytes.ts`:
 
@@ -72,8 +71,6 @@ and replace `libs/bytes/src/index.ts` with the entry point that re-exports it:
  */
 export { formatBytes } from './format-bytes'
 ```
-
-The code lives beside `index.ts` rather than in it: the generated test configuration measures coverage on every file but the entry point, which only re-exports.
 
 Ask the workspace what it holds, and type-check the library:
 
@@ -413,7 +410,7 @@ npx hf push
 Push with `hf push` every time, so a commit that releases something is versioned before it leaves. This one releases nothing: the push step finds `bytes` already at `0.1.0` with its changelog entry in place, says `No version bumps needed` and commits nothing. The pre-push hook checks the push as before. The pull request's page shows the run; its log ends:
 
 ```text
-hf affected: 5 tasks selected from 16 changed files
+hf affected: 5 tasks selected from 17 changed files
 stage 1 of 2: version-check, typecheck, lint (3 tasks)
 ✓ bytes:version-check  0.9s  [1/5]
 ✓ bytes:typecheck  1.5s  [2/5]
