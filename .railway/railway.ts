@@ -206,12 +206,15 @@ export default defineRailway(() => {
       STATISTICS_TRUSTED_PROXY_HOPS: '2',
       // why: the token is set in the dashboard and never written here, and a variable this file does not name would be planned for removal, which the provision step refuses
       STATISTICS_REPOSITORY_TOKEN: preserve(),
+      // why: a request the gateway forwards carries one forwarded entry and the gateway's key, which is the gateway's own variable, referenced so the secret lives in one place; while it reads as empty every request is read at the edge's hops
+      STATISTICS_GATEWAY_KEY: '${{gateway.GATEWAY_KEY_STATISTICS}}',
       ...shieldOf('SHIELD_KEY_STATISTICS'),
       ...logsOf('LOGS_KEY_STATISTICS'),
     },
     volumeMounts: { '/data': statisticsData },
     // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
     deploy: { drainingSeconds: 20, limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
+    // why: the gateway reaches the service on the private network at `statistics.railway.internal`, the name Railway gives a service by default, left undeclared as the shield's is
     // why: a volume belongs to one deployment at a time, so a second replica is never added
     replicas: { 'europe-west4-drams3a': 1 },
   })
@@ -236,12 +239,15 @@ export default defineRailway(() => {
       RUN_STATE_TRUSTED_PROXY_HOPS: '2',
       // why: the webhook's secret is set on Railway once the webhook is made on the host, and never written here; a variable this file does not name would be planned for removal, which the provision step refuses
       RUN_STATE_GITHUB_WEBHOOK_SECRET: preserve(),
+      // why: a request the gateway forwards carries one forwarded entry and the gateway's key, which is the gateway's own variable, referenced so the secret lives in one place; while it reads as empty every request is read at the edge's hops
+      RUN_STATE_GATEWAY_KEY: '${{gateway.GATEWAY_KEY_RUN_STATE}}',
       ...shieldOf('SHIELD_KEY_RUN_STATE'),
       ...logsOf('LOGS_KEY_RUN_STATE'),
     },
     volumeMounts: { '/data': runStateData },
     // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
     deploy: { drainingSeconds: 20, limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
+    // why: the gateway reaches the service on the private network at `run-state.railway.internal`, the name Railway gives a service by default, left undeclared as the shield's is
     replicas: { 'europe-west4-drams3a': 1 },
   })
   // why: the releases are one SQLite file and a directory of blobs that must outlive every deploy, and a built service refuses to boot beside files its build did not write, so both live on a volume of their own
