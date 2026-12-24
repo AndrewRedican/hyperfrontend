@@ -292,6 +292,7 @@ export default defineRailway(() => {
       SHIELD_KEY_RUN_STATE: preserve(),
       SHIELD_KEY_ARTIFACT_HOST: preserve(),
       SHIELD_KEY_FORGE: preserve(),
+      SHIELD_KEY_GATEWAY: preserve(),
       SHIELD_KEY_OPERATOR: preserve(),
       SHIELD_RAILWAY_TOKEN: preserve(),
       SHIELD_RAILWAY_PROJECT_TOKEN: preserve(),
@@ -326,6 +327,7 @@ export default defineRailway(() => {
       LOGS_KEY_ARTIFACT_HOST: preserve(),
       LOGS_KEY_SHIELD: preserve(),
       LOGS_KEY_FORGE: preserve(),
+      LOGS_KEY_GATEWAY: preserve(),
       LOGS_KEY_OPERATOR: preserve(),
     },
     volumeMounts: { '/data': logsData },
@@ -372,6 +374,37 @@ export default defineRailway(() => {
     // why: the data directory's lease admits one process at a time, so a second replica is never added
     replicas: { 'europe-west4-drams3a': 1 },
   })
+  const gateway = service('gateway', {
+    source: hyperfrontend,
+    build: {
+      buildCommand: 'npm i && npx hf run-many -t build -p service-gateway',
+      buildEnvironment: 'V3',
+      builder: 'RAILPACK',
+      watchPatterns: pipelineOwned,
+    },
+    // why: a built service is started by node itself, so the platform's terminate signal reaches the process and it drains before it exits
+    start: 'node dist/apps/gateway/main.cjs',
+    // why: the gateway keeps nothing and asks nothing of the services behind it to be ready, so a deploy is taken once it listens
+    healthcheck: '/readyz',
+    env: {
+      // why: the edge hands the gateway an X-Forwarded-For of exactly the client and the edge's own address, so the client is read two hops back
+      GATEWAY_TRUSTED_PROXY_HOPS: '2',
+      // why: each upstream is reached over the private network at the name Railway gives a service by default, and is told apart by the public name a request was sent to
+      GATEWAY_ORIGIN_RUN_STATE: 'http://run-state.railway.internal:8080',
+      GATEWAY_HOST_RUN_STATE: 'runs.hyperfrontend.dev',
+      GATEWAY_ORIGIN_STATISTICS: 'http://statistics.railway.internal:8080',
+      GATEWAY_HOST_STATISTICS: 'stats.hyperfrontend.dev',
+      // why: the keys the upstreams know the gateway by are set by hand and never written here, and a variable this file does not name would be planned for removal, which the provision step refuses
+      GATEWAY_KEY_RUN_STATE: preserve(),
+      GATEWAY_KEY_STATISTICS: preserve(),
+      ...shieldOf('SHIELD_KEY_GATEWAY'),
+      ...logsOf('LOGS_KEY_GATEWAY'),
+    },
+    // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
+    deploy: { drainingSeconds: 20, limitOverride: { containers: { cpu: 0.5, memoryBytes: 256000000 } } },
+    // why: the count of each address's requests is kept in the process's memory, so a second replica would double what one address may send
+    replicas: { 'europe-west4-drams3a': 1 },
+  })
   return project('hyperfrontend', {
     resources: [
       koiVue,
@@ -397,6 +430,7 @@ export default defineRailway(() => {
       logs,
       forgeData,
       forge,
+      gateway,
     ],
   })
 })
