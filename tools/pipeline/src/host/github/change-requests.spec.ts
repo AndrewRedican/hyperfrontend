@@ -23,7 +23,7 @@ function hostAnswering(answers: Readonly<Record<string, readonly [number, unknow
   const seen: Seen[] = []
   const request: HostFetch = async (address: string, init: HostRequestInit) => {
     const call = `${init.method} ${address}`
-    seen.push({ call, authorization: init.headers['authorization'], body: init.body === undefined ? null : parse(init.body) })
+    seen.push({ call, authorization: init.headers['authorization'], body: typeof init.body === 'string' ? parse(init.body) : null })
     const [status, body] = answers[call] ?? [404, {}]
     return new Response(status === 204 ? null : stringify(body), { status, headers: { 'content-type': 'application/json' } })
   }
