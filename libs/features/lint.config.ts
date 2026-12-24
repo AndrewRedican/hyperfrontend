@@ -19,6 +19,8 @@ export default [
             // why: the test runtime is imported only by the specs and test.config.ts, which the published package never ships.
             '@hyperfrontend/testing',
             'typescript',
+            // why: the tree-shaking spec bundles the sources with rollup; the published package never imports it.
+            'rollup',
             // why: the nx adapter optionally loads @nx/devkit at run time from the consumer workspace via createRequire; it is never a declared dependency.
             '@nx/devkit',
             // why: the bundled TypeScript plugin resolves tslib from the consumer's node_modules at build time; it is never imported here, so the graph cannot see it.
