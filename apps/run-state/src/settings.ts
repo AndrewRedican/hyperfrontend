@@ -3,7 +3,7 @@ import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { isSafeInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 
-/** A text with `*` for any run of characters. In a grant's `refPattern`, `{change}` stands for one run of letters, digits, `.`, `_` and `-`, and is captured. The whole claim must match. */
+/** A text with `*` for any run of characters. In a grant's `refPattern`, `{change}` stands for one run of letters, digits, `.`, `_` and `-`, and is captured. The whole claim must match, so a pattern of `*` alone, which would match every claim, is refused. */
 export type ClaimPattern = string
 
 /** What a workload may write when its token matches: one role, pinned to a ref and to the pipeline definition the job was read from. */
@@ -128,6 +128,9 @@ const PAGE_PREFIX = /^https:\/\/[!-~]{1,247}$/
 // note: A claim's name, and every other text a setting holds: visible ASCII.
 const VISIBLE = /^[!-~]{1,255}$/
 
+// note: A claim pattern of placeholders alone, which pins nothing.
+const ONLY_ANY = /^\*+$/
+
 // note: The name of an environment variable, as the kernel's environment declares one.
 const VARIABLE = /^[A-Z][A-Z0-9_]{0,63}$/
 
@@ -182,6 +185,11 @@ function grantProblems(at: string, grant: GrantSettings): string[] {
       `"${at}" must name its two claims and their patterns in visible ASCII.`
     ),
     ...unless(!grant.definitionPattern.includes('{change}'), `"${at}.definitionPattern" must not capture a change request.`),
+    ...unless(!ONLY_ANY.test(grant.refPattern), `"${at}.refPattern" must hold more than \`*\`: it would match every ref.`),
+    ...unless(
+      !ONLY_ANY.test(grant.definitionPattern),
+      `"${at}.definitionPattern" must hold more than \`*\`: it would match every pipeline definition.`
+    ),
     ...unless(grant.commitClaim === null || VISIBLE.test(grant.commitClaim), `"${at}.commitClaim" must be null or a claim's name.`),
   ]
 }

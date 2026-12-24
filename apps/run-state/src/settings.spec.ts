@@ -85,6 +85,18 @@ describe('settingsProblems', () => {
           withGrant({ definitionPattern: '*@{change}' }),
           '"issuers[0].repositories[0].grants[0].definitionPattern" must not capture a change request.',
         ],
+        [
+          withGrant({ definitionPattern: '*' }),
+          '"issuers[0].repositories[0].grants[0].definitionPattern" must hold more than `*`: it would match every pipeline definition.',
+        ],
+        [
+          withGrant({ definitionPattern: '**' }),
+          '"issuers[0].repositories[0].grants[0].definitionPattern" must hold more than `*`: it would match every pipeline definition.',
+        ],
+        [
+          withGrant({ refPattern: '*' }),
+          '"issuers[0].repositories[0].grants[0].refPattern" must hold more than `*`: it would match every ref.',
+        ],
         [withGrant({ commitClaim: '' }), '"issuers[0].repositories[0].grants[0].commitClaim" must be null or a claim\'s name.'],
         [withRepository({ grants: [GRANT, GRANT] }), '"issuers[0].repositories[0].grants" must name each grant once.'],
         [withRepository({ repositoryId: '' }), '"issuers[0].repositories[0].repositoryId" must be 1 to 64 visible ASCII characters.'],
