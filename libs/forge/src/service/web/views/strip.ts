@@ -20,8 +20,8 @@ export interface StripView {
   readonly provenance: Provenance
   /** The newest tag, or `null` for a repository without one or a page that did not read the refs. */
   readonly latest: RefTip | null
-  /** The stance the page is written in. */
-  readonly stance: Stance
+  /** The stance the page is written in, or `null` for a page no stance changes, as that of a repository without a commit. */
+  readonly stance: Stance | null
   /** The page's own path and query, which a change of stance returns to. */
   readonly here: string
   /** The address the repository is cloned from. */
@@ -80,7 +80,7 @@ function originOf(view: StripView): string {
 
 /**
  * Writes the strip of a repository: whether it is public, where it comes from, its trunk and its newest tag on one side; the three
- * stances and the way to clone it on the other.
+ * stances, on a page they change, and the way to clone it on the other.
  *
  * @param view - What the strip says.
  * @returns The row of facts and controls as HTML.
@@ -110,7 +110,7 @@ export function stripView(view: StripView): string {
   const address = escapeHtml(view.clone)
   return [
     `<div class="strip"><ul class="facts">${facts.join('')}</ul>`,
-    `<div class="acts"><nav class="stances" aria-label="Stance">${stances.join('')}</nav>`,
+    `<div class="acts">${view.stance === null ? '' : `<nav class="stances" aria-label="Stance">${stances.join('')}</nav>`}`,
     `<details class="pop"><summary class="btn">${icon('download')}Clone</summary><div class="pop-body"><p>Clone over HTTPS</p><div class="clone"><code data-copy>${address}</code></div>${record.visibility === 'public' ? '' : '<p>A private repository asks for a token: make one on <a href="/-/profile">your profile</a> and give it as the password.</p>'}<p><a href="${addressOf(names.base, 'tree', record.defaultBranch, [])}">Browse the trunk</a></p></div></details></div></div>`,
   ].join('')
 }

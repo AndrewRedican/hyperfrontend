@@ -87,13 +87,15 @@ describe('stripView', () => {
     })
 
     it('names the newest tag as a link to the tags', () => {
-      expect(strip({ latest: { name: 'v1.2.0', id: 'a'.repeat(40), type: 'tag', created: 0 } })).toContain(
+      expect(strip({ latest: { name: 'v1.2.0', id: 'a'.repeat(40), type: 'tag', commit: true, created: 0 } })).toContain(
         `<li class="fact"><a href="/acme/widgets/tags" title="The newest tag">${icon('tag')}v1.2.0</a></li></ul>`
       )
     })
 
     it('escapes the name of the newest tag', () => {
-      expect(strip({ latest: { name: '<v1>', id: 'a'.repeat(40), type: 'commit', created: 0 } })).toContain(`${icon('tag')}&lt;v1&gt;</a>`)
+      expect(strip({ latest: { name: '<v1>', id: 'a'.repeat(40), type: 'commit', commit: true, created: 0 } })).toContain(
+        `${icon('tag')}&lt;v1&gt;</a>`
+      )
     })
 
     it('says nothing of a tag for a repository without one', () => {
@@ -188,6 +190,10 @@ describe('stripView', () => {
 
     it.each(['read', 'inspect', 'trace'] as const)('marks no stance but %s on a page written in it', (stance) => {
       expect(strip({ stance }).split('aria-current="true"')).toHaveLength(2)
+    })
+
+    it('offers none on a page no stance changes, and keeps the way to clone', () => {
+      expect(strip({ stance: null })).toContain('<div class="acts"><details class="pop">')
     })
   })
 

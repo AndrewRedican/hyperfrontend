@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.12.0](https://github.com/AndrewRedican/hyperfrontend/compare/05a2e53f30784dc39a6f8071d70fb046bbb67a93...8e646125b30baba837731889a210d91c52f7421b) - 2026-12-24
+
+### Features
+
+- add a GitHub releases adapter with streamed uploads
+- export the repository address type from the root
+
+### Bug Fixes
+
+- offer no stance on an empty repository
+- fill the changes page past an oversized header
+- compare from a tag only where it names a commit
+- unquote file names Git quotes in a diff heading
+- find a GHE.com account's API under its api. name
+
 ## [0.11.1](https://github.com/AndrewRedican/hyperfrontend/compare/8b4a212fe6607aac1fbf9b25e464ad0ae8da1a6c...4125d237787ced28ced477b4facbdcf881df975d) - 2026-12-24
 
 ### Bug Fixes

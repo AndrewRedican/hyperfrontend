@@ -6,8 +6,13 @@ export interface HostRequestInit {
   readonly method: string
   /** The request's headers, by name. */
   readonly headers: Readonly<Record<string, string>>
-  /** The JSON text of a write, absent on a read. */
-  readonly body?: string
+  /**
+   * The JSON text of a write, or the bytes of an upload as a stream, absent on a read. A stream can be read once: a `fetch` that logs, signs
+   * or replays a body reads a copy, and an adapter sends a new stream when it follows a redirect.
+   */
+  readonly body?: string | ReadableStream<Uint8Array>
+  /** `half` beside a stream, as the global `fetch` requires; absent otherwise. */
+  readonly duplex?: 'half'
   /** Always `manual`: an adapter follows a redirect itself, so the token never leaves for another origin. */
   readonly redirect: 'manual'
   /** Aborts a request the host does not answer in time. */

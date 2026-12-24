@@ -34,8 +34,14 @@ const TO_UPSTREAM = ['upstream', 'tracking']
  *
  * @param args - The arguments passed to `git push`
  * @returns The repository and the refspecs, as written
+ *
+ * @example A push of one branch, and a push of every tag
+ * ```typescript
+ * positionalsOf(['-u', '-o', 'ci.skip', 'origin', 'main']) // => ['origin', 'main']
+ * positionalsOf(['origin', '--tags']) // => null
+ * ```
  */
-function positionalsOf(args: readonly string[]): string[] | null {
+export function positionalsOf(args: readonly string[]): string[] | null {
   const positionals: string[] = []
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index] as string

@@ -170,7 +170,7 @@ The output is trimmed here; each reason names the rule and the file behind it.
 
 Create `scripts/coverage-note.ts`:
 
-````ts
+```ts
 import { execFileSync } from 'node:child_process'
 import { mergeLcov, overallTotals, percentOf, renderCoverageTable } from '@hyperfrontend/testing/coverage'
 
@@ -201,14 +201,12 @@ const markdown =
         '',
         `Tested: ${tested.join(', ')}`,
         '',
-        '```text',
         ...table,
-        '```',
         '',
       ].join('\n')
 
 console.log(table.join('\n'))
-````
+```
 
 Run it. Node runs a TypeScript file as it is, [stripping the types](https://nodejs.org/api/typescript.html#type-stripping):
 
@@ -219,15 +217,13 @@ node scripts/coverage-note.ts
 After the test run's progress view, it prints:
 
 ```text
-file                           | line % | branch % | funcs % | uncovered lines
-------------------------------------------------------------------------------
-libs/report/src/report-line.ts |  77.78 |    66.67 |  100.00 |             6-7
-------------------------------------------------------------------------------
-all files                      |  77.78 |    66.67 |  100.00 |
-------------------------------------------------------------------------------
+| file                             | line % | branch % | funcs % | uncovered lines |
+| :------------------------------- | -----: | -------: | ------: | --------------: |
+| `libs/report/src/report-line.ts` |  77.78 |    66.67 |  100.00 |             6-7 |
+| all files                        |  77.78 |    66.67 |  100.00 |                 |
 ```
 
-The script runs the affected tests through [`execFileSync`](https://nodejs.org/api/child_process.html#child_processexecfilesyncfile-args-options), reads which projects they belonged to, and finds each project's report from its `root`. [`mergeLcov`](/docs/libraries/testing/coverage#api-mergeLcov) combines the reports into one [`FileCoverage`](/docs/libraries/testing/coverage#api-FileCoverage) per file, [`renderCoverageTable`](/docs/libraries/testing/coverage#api-renderCoverageTable) lays them out with the lines no test ran, and [`overallTotals`](/docs/libraries/testing/coverage#api-overallTotals) with [`percentOf`](/docs/libraries/testing/coverage#api-percentOf) gives the headline figure. The table is plain text in aligned columns, so the Markdown puts it in a fenced block, where every host shows it as it is.
+The script runs the affected tests through [`execFileSync`](https://nodejs.org/api/child_process.html#child_processexecfilesyncfile-args-options), reads which projects they belonged to, and finds each project's report from its `root`. [`mergeLcov`](/docs/libraries/testing/coverage#api-mergeLcov) combines the reports into one [`FileCoverage`](/docs/libraries/testing/coverage#api-FileCoverage) per file, [`renderCoverageTable`](/docs/libraries/testing/coverage#api-renderCoverageTable) lays them out with the lines no test ran, and [`overallTotals`](/docs/libraries/testing/coverage#api-overallTotals) with [`percentOf`](/docs/libraries/testing/coverage#api-percentOf) gives the headline figure. The table is Markdown whose columns are padded to line up, so the script prints it as it is and the note holds the same lines, which every host renders as a table.
 
 ## Find the pull request from CI
 
@@ -270,13 +266,13 @@ if (ci === null || change === null) {
 } else {
   const { value: changes, reason } = changeRequestsOf(ci, process.env)
   if (changes === null) throw new Error(reason)
-  const request = await changes.find(change.headBranch, change.baseBranch)
-  if (request === null) throw new Error(`No open pull request for ${change.headBranch}.`)
+  const request = await changes.get(change.id)
+  if (request === null) throw new Error(`No pull request ${change.id}.`)
   console.log(`Coverage belongs to ${request.url}`)
 }
 ```
 
-[`changeRequestsOf`](/docs/libraries/forge/any-host#api-changeRequestsOf) opens the pull requests through the adapter of the host the job runs on. The CI host already names that host in [`kind`](/docs/libraries/forge#api-CiHost-prop-kind) and the repository in [`repository`](/docs/libraries/forge#api-CiHost-prop-repository), read from the job's own variables, so a Forgejo instance of your own needs nothing declared. It takes the variables beside the CI host for the token, from the variable each host's CI uses: `GITHUB_TOKEN`, `GITLAB_TOKEN` or `FORGEJO_TOKEN`. Every adapter answers the same [`ChangeRequests`](/docs/libraries/forge#api-ChangeRequests), so the code after it reads the same on every host. [`find`](/docs/libraries/forge#api-ChangeRequests-method-find) answers the open pull request from the [`headBranch`](/docs/libraries/forge#api-ChangeRun-prop-headBranch) into the base. A pull request from a [`fork`](/docs/libraries/forge#api-ChangeRun-prop-fork) is passed over first: no host hands such a run a token that may write to your repository.
+[`changeRequestsOf`](/docs/libraries/forge/any-host#api-changeRequestsOf) opens the pull requests through the adapter of the host the job runs on. The CI host already names that host in [`kind`](/docs/libraries/forge#api-CiHost-prop-kind) and the repository in [`repository`](/docs/libraries/forge#api-CiHost-prop-repository), read from the job's own variables, so a Forgejo instance of your own needs nothing declared. It takes the variables beside the CI host for the token, from the variable each host's CI uses: `GITHUB_TOKEN`, `GITLAB_TOKEN` or `FORGEJO_TOKEN`. Every adapter answers the same [`ChangeRequests`](/docs/libraries/forge#api-ChangeRequests), so the code after it reads the same on every host. [`get`](/docs/libraries/forge#api-ChangeRequests-method-get) answers the pull request by the [`id`](/docs/libraries/forge#api-ChangeRun-prop-id) the run already holds, so nothing is searched for by branch. A pull request from a [`fork`](/docs/libraries/forge#api-ChangeRun-prop-fork) is passed over first: no host hands such a run a token that may write to your repository.
 
 Run the script again. After the table it prints why it found no pull request:
 
@@ -309,9 +305,10 @@ After the `const table` line, judge the merged files against the threshold you r
 const shortfalls = findThresholdShortfalls(measured, { lines: 90 })
 ```
 
-Show each shortfall in the note, under the table: in the `markdown` array, between the closing `'```'` and the final `''`, add:
+Show each shortfall in the note, under the table: in the `markdown` array, between `...table,` and the final `''`, add a blank line and the shortfalls:
 
 ```ts
+'',
 ...shortfalls.map((shortfall) => `- ${shortfall}`),
 ```
 
@@ -435,22 +432,18 @@ jobs:
 
 The job ran when the pull request opened. It failed, and the pull request holds one comment:
 
-````md
+```md
 ### Coverage: 77.78% of lines
 
 Tested: report
 
-```text
-file                           | line % | branch % | funcs % | uncovered lines
-------------------------------------------------------------------------------
-libs/report/src/report-line.ts |  77.78 |    66.67 |  100.00 |             6-7
-------------------------------------------------------------------------------
-all files                      |  77.78 |    66.67 |  100.00 |
-------------------------------------------------------------------------------
-```
+| file                             | line % | branch % | funcs % | uncovered lines |
+| :------------------------------- | -----: | -------: | ------: | --------------: |
+| `libs/report/src/report-line.ts` |  77.78 |    66.67 |  100.00 |             6-7 |
+| all files                        |  77.78 |    66.67 |  100.00 |                 |
 
 - 77.78% line coverage does not meet threshold of 90%
-````
+```
 
 Lines 6 and 7 are the empty-file branch. Test it: add this case inside the `describe` block of `libs/report/src/report-line.spec.ts`:
 

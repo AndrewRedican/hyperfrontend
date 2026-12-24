@@ -68,14 +68,11 @@ if (ci === null || change === null) {
   const options = { notePrefix: 'coverage:' }
   const { value: changes, reason } = changeRequestsOf(ci, process.env, options)
   if (changes === null) throw new Error(reason)
-  const request = await changes.find(change.headBranch, change.baseBranch)
-  if (request !== null) {
-    await changes.setNote(request.id, 'table', '| lines | 93.4% |')
-  }
+  await changes.setNote(change.id, 'table', '| lines | 93.4% |')
 }
 ```
 
-It takes the variables beside the host because the token is in them, and a host object holds none. The token is the one each host's environment reader takes, for the server the variables name and no other: GITHUB_TOKEN, which the workflow hands the step, with GH_TOKEN first on github.com alone; GITLAB_TOKEN, which you set in the project, never the job's own token, which GitLab does not let write a note; FORGEJO_TOKEN, the job's own. It makes no request, and nothing waits or retries.
+The run already names its change request in [`id`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ChangeRun-prop-id), the same id every member takes, so nothing is looked up by branch. It takes the variables beside the host because the token is in them, and a host object holds none. The token is the one each host's environment reader takes, for the server the variables name and no other: GITHUB_TOKEN, which the workflow hands the step, with GH_TOKEN first on github.com alone; GITLAB_TOKEN, which you set in the project, never the job's own token, which GitLab does not let write a note; FORGEJO_TOKEN, the job's own. It makes no request, and nothing waits or retries.
 
 The answer is absent with a reason where the host does not say which it is, where it is Forge, which has no change requests, where no adapter is for its kind, and where the job names no repository or no server, which each host's page explains. After that, every reason is the adapter's own, such as a missing token. The options are checked first, every problem in one `TypeError`.
 

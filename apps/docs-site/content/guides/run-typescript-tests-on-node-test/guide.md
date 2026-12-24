@@ -157,12 +157,11 @@ Add `"test": "node run-tests.ts"` to the scripts in `package.json`. In a monorep
 `npm test` prints Node's summary for each environment, then one merged table with every source file at 100 percent lines and functions, and exits with code 0:
 
 ```text
-file                 | line % | branch % | funcs % | uncovered lines
---------------------------------------------------------------------
-src/browser/title.ts | 100.00 |   100.00 |  100.00 |
-src/slug.ts          | 100.00 |   100.00 |  100.00 |
---------------------------------------------------------------------
-all files            | 100.00 |   100.00 |  100.00 |
+| file                   | line % | branch % | funcs % | uncovered lines |
+| :--------------------- | -----: | -------: | ------: | --------------: |
+| `src/browser/title.ts` | 100.00 |   100.00 |  100.00 |                 |
+| `src/slug.ts`          | 100.00 |   100.00 |  100.00 |                 |
+| all files              | 100.00 |   100.00 |  100.00 |                 |
 ```
 
 Then prove the gate is real. Add `src/orphan.ts` exporting a function nothing imports and run again: the run exits with code 1 and prints `no test loaded these files, so coverage never measured them:` followed by `src/orphan.ts`, a file Node's own report would simply have omitted. Delete it, raise `branches` in the configuration above what the table shows, and the run fails again with the percentage and the threshold it missed.

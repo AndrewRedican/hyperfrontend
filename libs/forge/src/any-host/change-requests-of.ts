@@ -99,7 +99,7 @@ function changeRequestsFor(
  * adapter, or the adapter's own reason, such as a missing token.
  * @throws {TypeError} `Invalid change request options:` and one line per problem, before anything else is looked at.
  *
- * @example The pull request a job's branch belongs to, on whichever host the job runs
+ * @example The pull request a job checks, on whichever host the job runs, by the id the run already names
  * ```typescript
  * import { appendFileSync, readFileSync } from 'node:fs'
  * import { changeRequestsOf, ciHostOf } from '@hyperfrontend/forge/any-host'
@@ -113,8 +113,8 @@ function changeRequestsFor(
  * } else {
  *   const { value: changes, reason } = changeRequestsOf(ci, process.env)
  *   if (changes === null) throw new Error(reason) // => 'There is no token for https://gitlab.example.com: …'
- *   const request = await changes.find(change.headBranch, change.baseBranch)
- *   console.log(request?.url ?? 'no open pull request')
+ *   const request = await changes.get(change.id)
+ *   console.log(request?.url ?? 'no such pull request')
  * }
  * ```
  */

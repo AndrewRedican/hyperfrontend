@@ -1,6 +1,6 @@
 # Gateway
 
-The one public door of the run-state and statistics services. It tells them apart by the host a request names, since their paths overlap under `/v1/`, and forwards each request to its service over the private network, with the gateway's key and the client's address as the gateway read it. It consults the shield as the services do, and counts every client's requests whichever service they are for.
+The one public door of the run-state and statistics services. It tells them apart by the host a request names, since their paths overlap under `/v1/`, and forwards each request to its service over the private network, with the gateway's key and the client's address as the gateway read it. It consults the shield as the services do, counts every client's requests whichever service they are for, and holds each service to a budget of answer bytes an hour.
 
 It is a service on [`@hyperfrontend/server`](../../libs/server/README.md), built by the [`service`](../../libs/workspace/src/executors/service/README.md) executor into one file that runs with `node` alone. The forwarding is the kernel's [`forward`](../../libs/server/src/forward/README.md) entry: bodies stream both ways, and nothing is cached or retried. It keeps nothing on disk.
 
@@ -14,11 +14,17 @@ The steps run in this order:
 | `GET /readyz`  | Answers ready once it listens: it asks nothing of the services behind it                                                           |
 | Exclusions     | Refuses with 403 a client the shield excludes                                                                                      |
 | Count          | Refuses with 429 and `Retry-After` an address past its requests a minute, 1,200 by default, and reports each refusal to the shield |
-| Host           | Forwards a request for the run-state host to run-state, and one for the statistics host to statistics                              |
-| Tripwire       | Reports a scanner's path, on a host the gateway does not know, to the shield                                                       |
-| Anything else  | 404                                                                                                                                |
+| Host           | Forwards a request for the run-state host to run-state, and one for the statistics host to statistics, each within its budget      |
+| Tripwire       | Reports a scanner's path, on a host the gateway does not know, to the shield, and answers 404                                      |
+| Unknown host   | Reports any other request for a host the gateway does not know to the shield as `scan.unknown-host`, and answers 404               |
 
-A request for a host the gateway knows is the service's to judge, its own tripwire included. The host matches in any letter case and with a port; one that ends with a dot, or an address, matches nothing.
+A request for a host the gateway knows is the service's to judge, its own tripwire included. The host matches in any letter case and with a port; an address, or no host at all, matches nothing. A known host spelled with a trailing dot is answered 404 and not reported: it names the same service. Neither wire reports a request a browser marks `Sec-Fetch-Site: cross-site` or `same-site`, which a page of another site started. `scan.unknown-host` is dubious, so it excludes for a day, doubled on a repeat: a request to the gateway's platform address by hand excludes its sender too.
+
+## The budget
+
+Response bytes are the one cost a flood can raise past the compute ceiling, so the gateway counts the body of every answer each service sends, as the bytes pass, over a sliding hour kept a minute at a time. Once the last sixty minutes hold a service's budget, 128 MiB by default, every request for it is refused with 503 `egress-budget` and a `Retry-After` of the seconds until enough bytes have left the window. A write that carries a credential, any method but `GET` and `HEAD` with `X-Api-Key`, `Authorization` or the CI host's `X-Hub-Signature-256`, is never refused, so the pipeline's records land through a flood; its answer is counted like any other. The gateway cannot check a credential, and a forged one gets only the service's refusal, a few bytes. The probes answer before the budget is consulted.
+
+The first refusal after a service was last under its budget writes one line, `failure code=egress-budget-run-state` or `egress-budget-statistics`, which reaches the log store; each refused request's own line carries `failure=egress-budget`. The count lives in the process, so a deploy forgives it.
 
 Each service receives the method and the target as the client sent them, its own origin as the host, one `X-Forwarded-For` entry with the client's address, and, once it is set, the key it knows the gateway by under `x-gateway-key`. A body of up to 8 MiB is passed on, after the service has asked for it; a larger one is refused with 413 before the service is asked. A service that cannot be reached is a 502, and one that does not answer within a minute a 504. A connection to a service is kept for the next request for 3 seconds, under the 5 a kernel service announces.
 
@@ -26,20 +32,22 @@ Each request's line carries the client's address and the host it was for, ahead 
 
 ## Environment
 
-| Variable                      | Default  | What it sets                                                                                             |
-| ----------------------------- | -------- | -------------------------------------------------------------------------------------------------------- |
-| `GATEWAY_ORIGIN_RUN_STATE`    | required | Where run-state is: `https`, or plain `http` on loopback or a name under `.railway.internal`             |
-| `GATEWAY_HOST_RUN_STATE`      | required | The host a request for run-state names, lower-case and without a port                                    |
-| `GATEWAY_KEY_RUN_STATE`       | unset    | The key run-state knows the gateway by, 32 to 512 visible characters; none is sent while it is unset     |
-| `GATEWAY_ORIGIN_STATISTICS`   | required | Where statistics is, under the same rule                                                                 |
-| `GATEWAY_HOST_STATISTICS`     | required | The host a request for statistics names, which must differ from run-state's                              |
-| `GATEWAY_KEY_STATISTICS`      | unset    | The key statistics knows the gateway by                                                                  |
-| `GATEWAY_TRUSTED_PROXY_HOPS`  | `2`      | How many entries of `X-Forwarded-For` are believed: Railway's edge hands on the client and its own entry |
-| `GATEWAY_REQUESTS_PER_MINUTE` | `1200`   | How many requests one address, or one IPv6 /64, may make a minute                                        |
-| `PORT`                        | `8080`   | The port it listens on                                                                                   |
-| `HOST`                        | `::`     | The interface it listens on; `::` takes IPv6 and IPv4                                                    |
-| `SHIELD_ORIGIN`, `SHIELD_KEY` | unset    | The shield and the gateway's key there; without both it keeps its exclusions in the process              |
-| `LOGS_ORIGIN`, `LOGS_KEY`     | unset    | The log store and the gateway's key there; without both it writes to its standard output alone           |
+| Variable                            | Default     | What it sets                                                                                             |
+| ----------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------- |
+| `GATEWAY_ORIGIN_RUN_STATE`          | required    | Where run-state is: `https`, or plain `http` on loopback or a name under `.railway.internal`             |
+| `GATEWAY_HOST_RUN_STATE`            | required    | The host a request for run-state names, lower-case and without a port                                    |
+| `GATEWAY_KEY_RUN_STATE`             | unset       | The key run-state knows the gateway by, 32 to 512 visible characters; none is sent while it is unset     |
+| `GATEWAY_ORIGIN_STATISTICS`         | required    | Where statistics is, under the same rule                                                                 |
+| `GATEWAY_HOST_STATISTICS`           | required    | The host a request for statistics names, which must differ from run-state's                              |
+| `GATEWAY_KEY_STATISTICS`            | unset       | The key statistics knows the gateway by                                                                  |
+| `GATEWAY_TRUSTED_PROXY_HOPS`        | `2`         | How many entries of `X-Forwarded-For` are believed: Railway's edge hands on the client and its own entry |
+| `GATEWAY_REQUESTS_PER_MINUTE`       | `1200`      | How many requests one address, or one IPv6 /64, may make a minute                                        |
+| `GATEWAY_BYTES_PER_HOUR_RUN_STATE`  | `134217728` | How many bytes of answers run-state may send in any sixty minutes, up to 999,999,999                     |
+| `GATEWAY_BYTES_PER_HOUR_STATISTICS` | `134217728` | The same for statistics                                                                                  |
+| `PORT`                              | `8080`      | The port it listens on                                                                                   |
+| `HOST`                              | `::`        | The interface it listens on; `::` takes IPv6 and IPv4                                                    |
+| `SHIELD_ORIGIN`, `SHIELD_KEY`       | unset       | The shield and the gateway's key there; without both it keeps its exclusions in the process              |
+| `LOGS_ORIGIN`, `LOGS_KEY`           | unset       | The log store and the gateway's key there; without both it writes to its standard output alone           |
 
 Started without a variable it requires, or with a malformed one, the gateway names the variable, starts nothing and exits with code 78. Started with both services on one host, it exits with code 1.
 

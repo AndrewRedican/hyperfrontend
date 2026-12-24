@@ -1,4 +1,5 @@
 import type { ShieldSettings } from './settings'
+import { defineReasons } from '@hyperfrontend/server/shield'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import config from '../service.config'
 import { settingsProblems } from './settings-problems'
@@ -9,6 +10,15 @@ const EDGE = SETTINGS.edge as NonNullable<ShieldSettings['edge']>
 describe('settingsProblems', () => {
   it('finds nothing wrong with the deployed settings', () => {
     expect(settingsProblems(SETTINGS)).toEqual([])
+  })
+
+  it("gives the gateway's report of an unknown host a dubious window of a day", () => {
+    const reason = defineReasons(SETTINGS.reasons).find('scan.unknown-host')
+    expect({ certainty: reason?.certainty, windowMs: reason?.windowMs, after: reason?.after }).toEqual({
+      certainty: 'dubious',
+      windowMs: 86400000,
+      after: null,
+    })
   })
 
   it('finds nothing wrong without a GitHub source or an edge', () => {

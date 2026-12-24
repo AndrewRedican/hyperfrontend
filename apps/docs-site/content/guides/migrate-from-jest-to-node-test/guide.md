@@ -133,9 +133,9 @@ Run `npm test`. Each environment prints Node's summary, and the merged coverage 
 ℹ tests 312
 ℹ pass 312
 ℹ fail 0
-file             | line % | branch % | funcs % | uncovered lines
-----------------------------------------------------------------
-src/cart.ts      | 100.00 |   100.00 |  100.00 |
+| file          | line % | branch % | funcs % | uncovered lines |
+| :------------ | -----: | -------: | ------: | --------------: |
+| `src/cart.ts` | 100.00 |   100.00 |  100.00 |                 |
 ...
 ```
 

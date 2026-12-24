@@ -293,7 +293,7 @@ describe('@hyperfrontend/testing CJS', () => {
       expect({
         success: report.success,
         failures: report.failures,
-        tabled: report.coverageTable.some((row) => row.startsWith('src/math.ts')),
+        tabled: report.coverageTable.some((row) => row.startsWith('| `src/math.ts`')),
       }).toEqual({
         success: true,
         failures: [],

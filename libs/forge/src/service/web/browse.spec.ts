@@ -175,6 +175,14 @@ describe("the pages of a repository's files", () => {
     }
   )
 
+  it('offers no stance on the page of a repository without a commit, since each would show the same', async () => {
+    expect(await page('/acme/empty')).not.toContain('aria-label="Stance"')
+  })
+
+  it('offers the stances on the page of a repository with a commit', async () => {
+    expect(await page('/acme/public')).toContain('aria-label="Stance"')
+  })
+
   it.each([
     ['a directory of a repository without a commit', '/acme/empty/tree/HEAD'],
     ['a directory of the default branch of a repository without a commit', '/acme/empty/tree/main'],

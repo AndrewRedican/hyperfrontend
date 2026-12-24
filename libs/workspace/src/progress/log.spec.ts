@@ -32,6 +32,11 @@ describe('failureExcerpt', () => {
     expect(failureExcerpt(log)).toBe('✖ failing tests:\n\n✖ breaks (1ms)\n  AssertionError')
   })
 
+  it('stops at the coverage table the runner prints as Markdown', () => {
+    const log = ['✖ failing tests:', '✖ breaks', '| file     | line % |', '| :------- | -----: |'].join('\n')
+    expect(failureExcerpt(log)).toBe('✖ failing tests:\n✖ breaks')
+  })
+
   it('keeps the last lines of any other output', () => {
     expect(failureExcerpt('one\ntwo\nthree\n', 2)).toBe('two\nthree')
   })

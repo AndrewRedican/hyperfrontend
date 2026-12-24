@@ -2,8 +2,9 @@
  * The two commands the hooks add to the command line. `hooks run <hook>` is what a stub starts,
  * and by hand it rehearses the hook without committing or pushing; `push` runs the steps the
  * configuration lists under `push` and then pushes, so a commit those steps make is part of what
- * the push carries. A push of the current branch then finds or opens its change request on the
- * host, when `--change-request` or the settings ask for it; any other push opens nothing.
+ * the push carries; a push that sends another branch by name is refused before any step runs.
+ * A push of the current branch then finds or opens its change request on the host, when
+ * `--change-request` or the settings ask for it; any other push opens nothing.
  *
  * @module git-hooks/command
  */
@@ -27,7 +28,7 @@ import { refusal } from '../runner/refusal'
 import { GIT_HOOKS, PUSH_STEPS } from './config'
 import { loadHooks } from './load'
 import { launchOf } from './program'
-import { pushedAway, pushedLines, refusedPush } from './pushed'
+import { pushedAway, pushedByName, pushedLines, refusedPush, refusedSteps } from './pushed'
 import { runHook } from './run'
 import { namesOf, skipReason, unknownSkips } from './skips'
 import { fullyStaged, gitIn, restage } from './staged'
@@ -178,14 +179,40 @@ async function runPrePush(run: HookRun, session: HooksSession): Promise<number> 
 }
 
 /**
+ * Runs the push steps of `hf push`, which commit on the branch checked out. Where the arguments
+ * of `git push` send a branch by another name, those commits would stay behind, so none runs and
+ * the push is refused with a message saying why and how to push.
+ *
+ * @param run - The push steps, and which are skipped
+ * @param host - Starts each step and writes to the terminal
+ * @param pushArgs - The arguments `hf push` hands `git push`
+ * @param session - The workspace root and the stream written to
+ * @returns The exit code: 0 when every step that ran succeeded, 1 otherwise or when the push is refused
+ */
+async function runPushSteps(run: HookRun, host: HookHost, pushArgs: readonly string[], session: HooksSession): Promise<number> {
+  const pushed = pushedByName(pushArgs, gitIn(session.root))
+  const running = run.steps.map((step) => step.name).filter((step) => run.skipOf(step) === null)
+  // why: where every push step is left out, nothing commits on the branch checked out, and the pre-push hook judges what Git sends
+  if (pushed.away.length === 0 || running.length === 0) return runHook(run, host)
+  host.terminal.line(refusedSteps(running, pushed))
+  return 1
+}
+
+/**
  * Runs the steps a configuration lists under a name, less the ones skipped.
  *
  * @param request - The hook, Git's arguments and the steps selected or skipped
  * @param session - The workspace root and the stream written to
  * @param loaded - The configuration and this clone's preferences
+ * @param pushArgs - For the push steps of `hf push`, the arguments it hands `git push`; null otherwise
  * @returns The exit code: 0 when every step that ran succeeded or the hook has none, 1 otherwise
  */
-async function runNamed(request: RunRequest, session: HooksSession, loaded: LoadedHooks): Promise<number> {
+async function runNamed(
+  request: RunRequest,
+  session: HooksSession,
+  loaded: LoadedHooks,
+  pushArgs: readonly string[] | null = null
+): Promise<number> {
   const { config, local } = loaded
   const host = processHost(session, null)
   const sources: SkipSources = { env: process.env, local, only: request.only, skip: request.skip }
@@ -193,7 +220,8 @@ async function runNamed(request: RunRequest, session: HooksSession, loaded: Load
   const steps = config[request.hook] ?? []
   if (steps.length === 0) return 0
   const run: HookRun = { hook: request.hook, steps, args: request.args, skipOf: (step) => skipReason(request.hook, step, sources) }
-  return request.hook === 'pre-push' ? runPrePush(run, session) : runHook(run, host)
+  if (request.hook === 'pre-push') return runPrePush(run, session)
+  return pushArgs === null ? runHook(run, host) : runPushSteps(run, host, pushArgs, session)
 }
 
 /**
@@ -222,6 +250,8 @@ export function runHooksCommand(argv: readonly string[], session: HooksSession):
 
 /**
  * Runs `push`: the configuration's `push` steps, then `git push` with the arguments given. The
+ * steps commit on the branch checked out, so a push whose refspec sends another branch by name,
+ * such as main from a feature branch, runs no step, pushes nothing and exits with 1. The
  * pre-push hook then runs as on any push, on the commits the push carries. When both succeeded
  * and the push was of the current branch, its change request is found, or opened with
  * `--title`, the text `--body-file` names (`-` is standard input), or the branch's commits, to
@@ -230,7 +260,7 @@ export function runHooksCommand(argv: readonly string[], session: HooksSession):
  *
  * @param argv - The arguments after `push`: its own flags, and the rest passed to `git push`
  * @param session - The workspace root and the stream written to
- * @returns The exit code of the first step that failed, else of `git push`, else 1 for a change request that could not be opened
+ * @returns The exit code of the first step that failed, else of `git push`, else 1 for a push of another branch or a change request that could not be opened
  * @throws {Error} A refusal for a flag written without its `=`, a flag of a change request on a push that opens none, a body file that cannot be read, or a configuration it cannot load
  *
  * @example Pushing a branch for the first time and opening its pull request
@@ -253,7 +283,7 @@ export async function runPushCommand(argv: readonly string[], session: HooksSess
   const { root, sink } = session
   const loaded = await loadHooks(root)
   opensChangeRequest(flags, loaded.config.changeRequests)
-  const stepped = await runNamed({ hook: PUSH_STEPS, args: [], only: [], skip: [] }, session, loaded)
+  const stepped = await runNamed({ hook: PUSH_STEPS, args: [], only: [], skip: [] }, session, loaded, flags.rest)
   if (stepped !== 0) return stepped
   const pushed = await started(root, 'git', ['push', ...flags.rest], {})
   if (pushed !== 0) return pushed

@@ -449,7 +449,7 @@ describe('@hyperfrontend/testing ESM', () => {
       expect({
         success: report.success,
         failures: report.failures,
-        tabled: report.coverageTable.some((row) => row.startsWith('src/math.ts') && row.includes('100.00')),
+        tabled: report.coverageTable.some((row) => row.startsWith('| `src/math.ts`') && row.includes('100.00')),
       }).toEqual({ success: true, failures: [], tabled: true })
     })
 
@@ -517,7 +517,7 @@ describe('@hyperfrontend/testing ESM', () => {
       expect({
         success: report.success,
         failures: report.failures,
-        tabled: report.coverageTable.some((row) => row.startsWith('src/stub.ts')),
+        tabled: report.coverageTable.some((row) => row.startsWith('| `src/stub.ts`')),
       }).toEqual({
         success: true,
         failures: [],
@@ -601,8 +601,8 @@ describe('@hyperfrontend/testing ESM', () => {
               uncovered: first ? coverage.uncoveredRanges(first) : null,
               shortfalls: coverage.findThresholdShortfalls(files, { lines: 100, functions: 100 }),
               summed: coverage.renderLcov(files).includes('DA:1,2\n'),
-              tabled: table.some((row) => row.startsWith('src/sample.ts')),
-              allFilesRow: /^all files/.test(table[table.length - 2] ?? ''),
+              tabled: table.some((row) => row.startsWith('| `src/sample.ts`')),
+              allFilesRow: /^\| all files /.test(table[table.length - 1] ?? ''),
               unmeasured: {
                 covered: unmeasured.covered,
                 orphan: unmeasured.missing.includes('src/orphan.ts'),

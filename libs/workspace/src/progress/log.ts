@@ -52,9 +52,24 @@ export function taskLogPath(id: string, directory: string): string {
   return posix.join(directory, `${id.replace(/[^A-Za-z0-9._-]/g, '__')}.log`)
 }
 
+/** The first cell of the runner's coverage table, once a Markdown row's leading pipe is taken off. */
+const COVERAGE_HEADER = /^file\s+\|/
+
+/**
+ * Tells whether a line is the header of the runner's coverage table: a Markdown row, or the plain text of earlier releases.
+ *
+ * @param line - One line of the output
+ * @returns True for the header in either shape
+ */
+function isCoverageHeader(line: string): boolean {
+  return COVERAGE_HEADER.test(line.startsWith('|') ? line.slice(1).trimStart() : line)
+}
+
 /**
  * The part of a failed task's output that explains the failure: from the test runner's list of
- * failing tests up to its coverage table when it printed one, else the last lines.
+ * failing tests up to its coverage table when it printed one, else the last lines. The table's header
+ * is found in either shape the runner has printed: the Markdown row `| file | line % |`, and the
+ * plain `file | line %` of releases before it, since any version of the runner may be installed.
  *
  * @param log - Everything the task printed
  * @param limit - The most lines kept
@@ -65,7 +80,7 @@ export function taskLogPath(id: string, directory: string): string {
  * import { failureExcerpt } from '@hyperfrontend/workspace/progress'
  *
  * failureExcerpt('one\ntwo\nthree\n', 2) // => 'two\nthree'
- * failureExcerpt('✔ passes\n✖ failing tests:\n✖ breaks\nfile | line %') // => '✖ failing tests:\n✖ breaks'
+ * failureExcerpt('✔ passes\n✖ failing tests:\n✖ breaks\n| file | line % |') // => '✖ failing tests:\n✖ breaks'
  * failureExcerpt('') // => null
  * ```
  */
@@ -74,7 +89,7 @@ export function failureExcerpt(log: string, limit: number = EXCERPT_LINES): stri
   if (lines.length === 1 && lines[0] === '') return null
   const failing = lines.findIndex((line) => /failing tests:\s*$/.test(line))
   if (failing === -1) return lines.slice(max(0, lines.length - limit)).join('\n')
-  const coverage = lines.findIndex((line, index) => index > failing && /^file\s+\|/.test(line))
+  const coverage = lines.findIndex((line, index) => index > failing && isCoverageHeader(line))
   return lines
     .slice(failing, coverage === -1 ? undefined : coverage)
     .slice(0, limit)

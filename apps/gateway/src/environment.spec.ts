@@ -11,12 +11,14 @@ const REQUIRED = {
 }
 
 describe('environmentShape', () => {
-  it('declares where the gateway listens, its count, each upstream, the shield and the log store', () => {
+  it('declares where the gateway listens, its count and budgets, each upstream, the shield and the log store', () => {
     expect(defineEnvironment(environmentShape()).variables.map(({ name }) => name)).toEqual([
       'PORT',
       'HOST',
       'GATEWAY_TRUSTED_PROXY_HOPS',
       'GATEWAY_REQUESTS_PER_MINUTE',
+      'GATEWAY_BYTES_PER_HOUR_RUN_STATE',
+      'GATEWAY_BYTES_PER_HOUR_STATISTICS',
       'GATEWAY_ORIGIN_RUN_STATE',
       'GATEWAY_HOST_RUN_STATE',
       'GATEWAY_KEY_RUN_STATE',
@@ -34,8 +36,12 @@ describe('environmentShape', () => {
     expect(defineEnvironment(environmentShape()).load(REQUIRED).http).toEqual({ PORT: 8080, HOST: '::', GATEWAY_TRUSTED_PROXY_HOPS: 2 })
   })
 
-  it('lets one address make 1200 requests a minute unless told otherwise', () => {
-    expect(defineEnvironment(environmentShape()).load(REQUIRED).limits).toEqual({ GATEWAY_REQUESTS_PER_MINUTE: 1200 })
+  it('lets one address make 1200 requests a minute and each service send 128 MiB an hour unless told otherwise', () => {
+    expect(defineEnvironment(environmentShape()).load(REQUIRED).limits).toEqual({
+      GATEWAY_REQUESTS_PER_MINUTE: 1200,
+      GATEWAY_BYTES_PER_HOUR_RUN_STATE: 134217728,
+      GATEWAY_BYTES_PER_HOUR_STATISTICS: 134217728,
+    })
   })
 
   it('forwards without keys until they are set', () => {

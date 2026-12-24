@@ -1,8 +1,9 @@
 /**
- * Contracts for what a repository host does: the rule for a capability a host has or lacks, the one error a call rejects with, and the types of change requests, a CI host and releases.
+ * Contracts for what a repository host does: the capability rule, the one error a call rejects with, and the types of change requests, a CI host, releases and a repository's address.
  *
  * @module @hyperfrontend/forge
  */
+export type { RepositoryAddress } from './address/types'
 export type { Absent, Capability, Present } from './capability'
 export type {
   ChangeRequest,

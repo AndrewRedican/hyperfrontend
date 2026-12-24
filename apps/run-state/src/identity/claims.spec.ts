@@ -52,7 +52,7 @@ describe('claimMapper', () => {
   })
 
   it('maps a job of an issuer without a try claim to every try of its run', () => {
-    const claims = { iat: 1765000000, exp: 1765000060, project_id: '42', pipeline_id: '77', ref: 'main', config: 'any' }
+    const claims = { iat: 1765000000, exp: 1765000060, project_id: '42', pipeline_id: '77', ref: 'main', config: 'acme/app/.ci.yml' }
     expect(claimMapper(LOOSE)(claims, CONTEXT)).toEqual({
       tenant: TENANT,
       subject: 'loose:42:main',
@@ -82,13 +82,17 @@ describe('claimMapper', () => {
   it('reads a repository listed twice as its first entry alone', () => {
     const [repository] = NUMBERED.repositories as [RepositorySettings]
     const [grant] = repository.grants as [GrantSettings]
-    const wider = { ...repository, tenant: 'other', grants: [{ ...grant, refPattern: '*', definitionPattern: '*', commitClaim: null }] }
+    const wider = {
+      ...repository,
+      tenant: 'other',
+      grants: [{ ...grant, refPattern: 'refs/heads/*', definitionPattern: '*.yml@*', commitClaim: null }],
+    }
     const repeating = claimMapper({ ...NUMBERED, repositories: [repository, wider] })
     expect(repeating({ ...MAIN_CLAIMS, ref: 'refs/heads/feature' }, CONTEXT)).toBeNull()
   })
 
   it('maps nobody for a token that lives longer than its issuer allows', () => {
-    const claims = { iat: 1765000000, exp: 1765000121, project_id: '42', pipeline_id: '77', ref: 'main', config: 'any' }
+    const claims = { iat: 1765000000, exp: 1765000121, project_id: '42', pipeline_id: '77', ref: 'main', config: 'acme/app/.ci.yml' }
     expect(claimMapper(LOOSE)(claims, CONTEXT)).toBeNull()
   })
 })

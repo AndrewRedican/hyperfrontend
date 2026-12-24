@@ -25,7 +25,7 @@ A consumer may report 120 times a minute. The operator names a public range no w
 
 ## How it decides
 
-The policy is the kernel's, described with the reason codes in the [shield module](../../libs/server/src/shield/README.md#reasons-and-the-policy): a scanner's request that nothing of ours could send excludes indefinitely, anything less certain gets a window that doubles on a repeat, and an exclusion never shrinks. An address in a kin range, one our own traffic may come from, only ever gets a window. The kin ranges are the ones `kin` lists and GitHub's published ranges for its runners, hooks, API, web and git, read once a day and kept in the store between restarts. An exclusion whose window has ended is removed within a minute.
+The policy is the kernel's, described with the reason codes in the [shield module](../../libs/server/src/shield/README.md#reasons-and-the-policy): a scanner's request that nothing of ours could send excludes indefinitely, anything less certain gets a window that doubles on a repeat, and an exclusion never shrinks. Beside the kernel's codes, the shield knows the gateway's `scan.unknown-host`, a request for a host the gateway does not forward: dubious, so a window of a day. An address in a kin range, one our own traffic may come from, only ever gets a window. The kin ranges are the ones `kin` lists and GitHub's published ranges for its runners, hooks, API, web and git, read once a day and kept in the store between restarts. An exclusion whose window has ended is removed within a minute.
 
 ## The edge
 

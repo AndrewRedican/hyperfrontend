@@ -5,7 +5,7 @@
   "type": "module",
   "private": true,
   "dependencies": {
-    "@hyperfrontend/forge": "0.11.1",
+    "@hyperfrontend/forge": "0.12.0",
     "@hyperfrontend/immutable-api-utils": "1.0.8",
     "@hyperfrontend/linter": "0.4.1",
     "@hyperfrontend/server": "0.9.0",

@@ -2,7 +2,7 @@ import type { Git } from './staged'
 import { Readable } from 'node:stream'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
-import { pushedAway, pushedLines, refusedPush } from './pushed'
+import { pushedAway, pushedByName, pushedLines, refusedPush, refusedSteps } from './pushed'
 import { gitIn } from './staged'
 
 /** A local name of a deleted ref. */
@@ -32,28 +32,40 @@ describe('the lines Git writes to the pre-push hook', () => {
   })
 })
 
+/** A repository of a spec, and its two commits. */
+interface Repository {
+  /** Runs git in it. */
+  readonly git: Git
+  /** The commit of main, checked out. */
+  readonly main: string
+  /** The commit of feature, one ahead of main. */
+  readonly feature: string
+}
+
+/**
+ * Makes a directory a repository with main checked out and a feature branch one commit ahead.
+ *
+ * @param path - The directory
+ * @returns Runs git in it, and the two commits
+ */
+function repositoryIn(path: string): Repository {
+  const git = gitIn(path)
+  const commit = (...args: string[]): string =>
+    git(['-c', 'user.name=Spec', '-c', 'user.email=spec@example.com', '-c', 'commit.gpgsign=false', 'commit', '-q', ...args])
+  git(['init', '-q', '-b', 'main'])
+  git(['add', '-A'])
+  commit('-m', 'main')
+  const main = git(['rev-parse', 'HEAD']).trim()
+  git(['checkout', '-q', '-b', 'feature'])
+  commit('--allow-empty', '-m', 'feature')
+  const feature = git(['rev-parse', 'HEAD']).trim()
+  git(['checkout', '-q', 'main'])
+  return { git, main, feature }
+}
+
 describe('what a push carries', () => {
   const dir = useTempDir({ tree: { 'version.txt': 'main\n' } })
-
-  /**
-   * Makes the directory a repository with main checked out and a feature branch one commit ahead.
-   *
-   * @returns Runs git in it, and the two commits
-   */
-  function repository(): { git: Git; main: string; feature: string } {
-    const git = gitIn(dir.path)
-    const commit = (...args: string[]): string =>
-      git(['-c', 'user.name=Spec', '-c', 'user.email=spec@example.com', '-c', 'commit.gpgsign=false', 'commit', '-q', ...args])
-    git(['init', '-q', '-b', 'main'])
-    git(['add', '-A'])
-    commit('-m', 'main')
-    const main = git(['rev-parse', 'HEAD']).trim()
-    git(['checkout', '-q', '-b', 'feature'])
-    commit('--allow-empty', '-m', 'feature')
-    const feature = git(['rev-parse', 'HEAD']).trim()
-    git(['checkout', '-q', 'main'])
-    return { git, main, feature }
-  }
+  const repository = (): Repository => repositoryIn(dir.path)
 
   it('pushes nothing away when the push carries the commit checked out', () => {
     const { git, main } = repository()
@@ -116,6 +128,89 @@ describe('what a push carries', () => {
     const { git, main, feature } = repository()
     git(['checkout', '-q', '--detach', main])
     expect(pushedAway(`refs/heads/feature ${feature} refs/heads/feature ${ZEROS}\n`, git).branch).toBeNull()
+  })
+})
+
+describe('what hf push sends by name', () => {
+  const dir = useTempDir({ tree: { 'version.txt': 'main\n' } })
+  const repository = (): Repository => repositoryIn(dir.path)
+
+  it('names a branch pushed by its name while another is checked out', () => {
+    const { git, main, feature } = repository()
+    expect(pushedByName(['origin', 'feature'], git)).toEqual({
+      away: [{ local: 'refs/heads/feature', ref: 'refs/heads/feature', commit: feature }],
+      head: main,
+      branch: 'main',
+    })
+  })
+
+  it('names a branch pushed by its name even at the commit checked out, since a push step moves HEAD', () => {
+    const { git, main } = repository()
+    git(['branch', 'twin'])
+    expect(pushedByName(['origin', 'twin'], git).away).toEqual([{ local: 'refs/heads/twin', ref: 'refs/heads/twin', commit: main }])
+  })
+
+  it('names the branch a forced refspec sends to under another name', () => {
+    const { git, feature } = repository()
+    expect(pushedByName(['-u', '-o', 'ci.skip', 'origin', '+feature:release'], git).away).toEqual([
+      { local: 'refs/heads/feature', ref: 'refs/heads/release', commit: feature },
+    ])
+  })
+
+  it('names a commit sent to a branch written in full', () => {
+    const { git, feature } = repository()
+    expect(pushedByName(['origin', `${feature}:refs/heads/main`], git).away).toEqual([
+      { local: feature, ref: 'refs/heads/main', commit: feature },
+    ])
+  })
+
+  it.each([
+    ['the branch checked out', ['origin', 'main']],
+    ['HEAD to another name', ['origin', 'HEAD:release']],
+    ['the branch checked out to another name', ['origin', 'main:release']],
+    ['a deletion', ['origin', ':feature']],
+    ['a name after the word tag', ['origin', 'tag', 'feature']],
+    ['a branch sent outside refs/heads', ['origin', 'feature:refs/sandbox/feature']],
+    ['a commit sent to a short name, which the remote resolves', ['origin', 'HEAD~0:main']],
+    ['a source Git cannot read', ['origin', 'nothing']],
+    ['no refspec', ['origin']],
+    ['a push by an option', ['--all', 'origin']],
+  ])('names nothing for %s', (_, args) => {
+    const { git } = repository()
+    expect(pushedByName(args, git).away).toEqual([])
+  })
+
+  it('names nothing for a tag', () => {
+    const { git } = repository()
+    git(['tag', 'v1', 'feature'])
+    expect(pushedByName(['origin', 'v1'], git).away).toEqual([])
+  })
+
+  it('names nothing for HEAD on a detached HEAD, and any branch pushed by name', () => {
+    const { git, main } = repository()
+    git(['checkout', '-q', '--detach', main])
+    expect([pushedByName(['origin', 'HEAD'], git).away, pushedByName(['origin', 'main'], git).away]).toEqual([
+      [],
+      [{ local: 'refs/heads/main', ref: 'refs/heads/main', commit: main }],
+    ])
+  })
+})
+
+describe('what hf push says when it refuses a push', () => {
+  it('names the branch and commit sent, every push step not run, and how to push from a checkout', () => {
+    expect(
+      refusedSteps(['version'], {
+        away: [{ local: 'refs/heads/main', ref: 'refs/heads/main', commit: '1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b' }],
+        head: '9f8e7d6c5b4a39281706f5e4d3c2b1a098765432',
+        branch: 'feature',
+      })
+    ).toBe(
+      [
+        'hf push refused the push: it sends main at 1a2b3c4d5e6f, but the working tree holds feature at 9f8e7d6c5b4a, and the push steps commit on the branch checked out.',
+        'Not run: version.',
+        'To push main, push it from a checkout of it: git checkout main && hf push',
+      ].join('\n')
+    )
   })
 })
 

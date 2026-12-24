@@ -32,13 +32,17 @@ export interface ReleaseAsset {
 
 /**
  * A page per released version, with files attached. Tags are Git's and are not in it.
- * Every member resolves `null` for a release that is not there and rejects with a `ForgeError` for a call that failed.
+ * `find` resolves `null` for a tag that has no release. A write to something not there rejects `refused`: `create` for a tag the host does
+ * not hold, `attach` for a tag with no release. Every member rejects with a `ForgeError` for a call that failed.
  */
 export interface Releases {
   /** The release of a tag. */
   find(tag: string): Promise<Release | null>
   /** Creates the release of a tag. The release that exists is answered as it is. */
   create(release: NewRelease): Promise<Release>
-  /** Attaches a file to a release, replacing one of the same name. Null where the host's releases hold no files. */
+  /**
+   * Attaches a file to a release, replacing one of the same name. Null where the host's releases hold no files, or where the adapter cannot
+   * send one from where it runs, as where `fetch` sends no stream.
+   */
   readonly attach: ((tag: string, asset: ReleaseAsset) => Promise<void>) | null
 }

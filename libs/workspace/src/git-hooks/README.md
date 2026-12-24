@@ -114,6 +114,16 @@ npx hf hooks run pre-push --only=version-check
 npx hf push --set-upstream origin feature
 ```
 
+The push steps commit on the branch checked out, so `hf push` reads the refspecs it was given before any step runs. One that sends a branch by a name other than the one checked out, such as `hf push origin main` from a feature branch, would carry that branch without the steps' commits and leave them on the feature branch: no step runs, nothing is pushed, and the command exits with 1:
+
+```text
+hf push refused the push: it sends main at 1a2b3c4d5e6f, but the working tree holds feature at 9f8e7d6c5b4a, and the push steps commit on the branch checked out.
+Not run: version.
+To push main, push it from a checkout of it: git checkout main && hf push
+```
+
+A branch named this way is refused even at the commit checked out, since a step's commit moves the checkout past it. The branch checked out, under its own name or another (`hf push origin HEAD:release`), runs the steps. A push with no refspec, one by an option such as `--all` or `--tags`, a tag, a deletion, or a commit sent to a short name the remote resolves is not read here: the pre-push hook judges what Git sends. Where every push step is skipped, nothing commits, and the push goes to Git and its pre-push hook.
+
 ### What a push carries
 
 Git writes one line per ref a push updates to the pre-push hook's standard input: the local ref, the local commit, the remote ref and the remote commit. The hook reads the lines and hands every step the same bytes on its own standard input, so a step such as `git lfs pre-push` reads what Git wrote. Run by hand, without Git's two arguments or from a terminal, the hook reads nothing, and each step reads the hook's own standard input. Run with the two arguments, the hook reads its standard input until it is closed, as Git closes it.

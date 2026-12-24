@@ -2,7 +2,8 @@
  * The built gateway, end to end: the gateway and the run-state service each built from their own sources by the service executor and
  * started as the platform starts them under plain Node.js, the gateway in front of run-state and of a stand-in for the statistics service,
  * read through the gateway and directly to compare the answers byte for byte, sent an upload the service refuses, read through by two
- * clients that run-state, knowing the gateway's key, counts apart, asked for a host it does not know, and stopped with SIGTERM.
+ * clients that run-state, knowing the gateway's key, counts apart, read past the statistics budget while a keyed write still lands, asked
+ * for a host it does not know, and stopped with SIGTERM.
  *
  * @module service-gateway/e2e
  */
@@ -42,6 +43,9 @@ const RUNS_KEY = 'a-gateway-key-of-run-state-of-32-characters'
 
 /** How many reads run-state allows one address a minute: more than the other tests make from the suite's own address. */
 const READS_PER_MINUTE = 5
+
+/** The bytes of answers the gateway lets the statistics stand-in send an hour, and the size of the one large answer it gives. */
+const STATS_BUDGET = 65536
 
 /**
  * Picks what a client reads of an answer: the status, the headers that describe the body and how long it may be kept, and the body.
@@ -88,7 +92,12 @@ describe('the built gateway in front of the built run-state service', () => {
     statistics = await startStandIn({
       port: 0,
       host: '127.0.0.1',
-      steps: [(request) => jsonResponse(200, { upstream: 'statistics', target: request.url })],
+      steps: [
+        (request) =>
+          request.path === '/large'
+            ? { status: 200, headers: { 'Content-Type': 'application/octet-stream' }, body: Buffer.alloc(STATS_BUDGET, 7) }
+            : jsonResponse(200, { upstream: 'statistics', method: request.method, target: request.url }),
+      ],
     })
     // why: the gateway believes one forwarded entry, so the suite names each client as the edge would
     gateway = startService(built.directory, {
@@ -98,6 +107,7 @@ describe('the built gateway in front of the built run-state service', () => {
       GATEWAY_KEY_RUN_STATE: RUNS_KEY,
       GATEWAY_ORIGIN_STATISTICS: `http://127.0.0.1:${statistics.port}`,
       GATEWAY_HOST_STATISTICS: STATS_HOST,
+      GATEWAY_BYTES_PER_HOUR_STATISTICS: `${STATS_BUDGET}`,
     })
     front = await started(gateway)
   })
@@ -138,7 +148,26 @@ describe('the built gateway in front of the built run-state service', () => {
 
     it('forwards a request for the other host to the other service', async () => {
       const answer = await send(front.origin, '/v1/downloads?days=7', { host: STATS_HOST })
-      expect(parse(answer.body.toString('utf8'))).toEqual({ upstream: 'statistics', target: '/v1/downloads?days=7' })
+      expect(parse(answer.body.toString('utf8'))).toEqual({ upstream: 'statistics', method: 'GET', target: '/v1/downloads?days=7' })
+    })
+
+    it('refuses reads past the budget with 503 and Retry-After while a keyed write lands', async () => {
+      const large = await send(front.origin, '/large', { host: STATS_HOST })
+      const refused = await send(front.origin, '/v1/downloads', { host: STATS_HOST })
+      const write = await send(front.origin, '/v1/sizes/acme/lib/1.0.0', { method: 'PUT', host: STATS_HOST, apiKey: 'a-key' })
+      expect({
+        large: large.body.length,
+        refused: [refused.status, refused.headers['retry-after'] !== undefined],
+        write: write.status,
+      }).toEqual({ large: STATS_BUDGET, refused: [503, true], write: 200 })
+    })
+
+    it('writes one line when the budget is spent', async () => {
+      const line = await waitUntil(
+        () => lines(gateway?.stdout() ?? '').find((written) => written.startsWith('failure code=egress-budget-statistics ')),
+        { timeout: 10000 }
+      )
+      expect(line).toMatch(/ cause=egress-budget/)
     })
 
     it("has run-state count a read through it against the client's address, not the gateway's", async () => {

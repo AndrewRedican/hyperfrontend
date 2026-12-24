@@ -24,6 +24,8 @@ export interface HostProfile {
   baseOf(path: string): string
   /** The headers of every call. */
   headersOf(token: string): Readonly<Record<string, string>>
+  /** The root files are uploaded to, from the API's root without a trailing slash; the API's root itself where absent. */
+  uploadsOf?(root: string): string
 }
 
 // note: What every host allows in a segment of a repository's path.
@@ -84,13 +86,14 @@ function mountOf(root: URL, usual: URL | null): string {
  *
  * @param environment - The repository, the token, the API's root and how a request is sent.
  * @param profile - What the host does its own way.
+ * @param capability - What the calls are opened for, in words, for the reason there are none.
  * @returns The calls of the repository's API, or the reason there are none.
  */
-export function openHost(environment: HostEnvironment, profile: HostProfile): Capability<HostRest> {
+export function openHost(environment: HostEnvironment, profile: HostProfile, capability: string): Capability<HostRest> {
   const { repository, token } = environment
   const { name } = profile
   if (repository === null) {
-    return absent(`No repository was given, so ${name} has no change requests to answer for.`)
+    return absent(`No repository was given, so ${name} has no ${capability} to answer for.`)
   }
   if (repository.host.kind !== profile.kind) {
     return absent(`${repository.base} is not a repository on ${name}.`)
@@ -120,10 +123,12 @@ export function openHost(environment: HostEnvironment, profile: HostProfile): Ca
     return absent(`The API at ${root.origin} is plain HTTP, which would show the token to everyone on the way.`)
   }
   const fetch: HostFetch = environment.fetch ?? ((address, init) => globalThis.fetch(address, init))
+  const href = root.href.endsWith('/') ? root.href.slice(0, -1) : root.href
   return present(
     hostRest({
       host: name,
-      root: root.href.endsWith('/') ? root.href.slice(0, -1) : root.href,
+      root: href,
+      uploads: profile.uploadsOf?.(href) ?? href,
       base: profile.baseOf(repository.path),
       token,
       limitPhrase: profile.limitPhrase,

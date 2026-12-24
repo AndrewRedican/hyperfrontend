@@ -37,7 +37,7 @@ The merge keys are chosen to hold still between runs. Node numbers anonymous fun
 
 [`findUnmeasuredFiles`](https://www.hyperfrontend.dev/docs/libraries/testing/coverage/#api-findUnmeasuredFiles) restores the guarantee a full-coverage threshold is supposed to give. Node's report only names files the run loaded, so a source file no test imports vanishes instead of landing at zero percent, and a new, wholly untested file would not fail the build. Comparing the report against the include globs, less the exclude globs, names every file that should have been measured and was not.
 
-[`renderCoverageTable`](https://www.hyperfrontend.dev/docs/libraries/testing/coverage/#api-renderCoverageTable) is the human-readable form: one row per file with line, branch and function percentages and the uncovered line ranges, closed by the project's totals.
+[`renderCoverageTable`](https://www.hyperfrontend.dev/docs/libraries/testing/coverage/#api-renderCoverageTable) is the human-readable form: one row per file with line, branch and function percentages and the uncovered line ranges, closed by the project's totals. It is a Markdown table padded into columns, so the runner prints it to the terminal and the same lines render as a table in a pull-request comment or a CI job summary. Each path is a code span, with any `|` escaped, so a path never turns into emphasis or a link, and never breaks the table.
 
 ## Usage
 
