@@ -271,6 +271,7 @@ export const LIBRARIES: LibraryInfo[] = [
     entryPoints: [
       'libs/server/src/index.ts',
       'libs/server/src/environment/index.ts',
+      'libs/server/src/forward/index.ts',
       'libs/server/src/identity/index.ts',
       'libs/server/src/lines/index.ts',
       'libs/server/src/manifest/index.ts',
