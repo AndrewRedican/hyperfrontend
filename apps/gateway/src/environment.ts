@@ -29,10 +29,14 @@ export type HttpVariables = {
   readonly GATEWAY_TRUSTED_PROXY_HOPS: Variable<number>
 }
 
-/** How much one client may ask. */
+/** How much one client may ask, and how many bytes each service's answers may carry. */
 export type LimitVariables = {
   /** How many requests one address may make a minute, whichever service they are for. */
   readonly GATEWAY_REQUESTS_PER_MINUTE: Variable<number>
+  /** How many bytes of answers the run-state service may send in any sixty minutes. */
+  readonly GATEWAY_BYTES_PER_HOUR_RUN_STATE: Variable<number>
+  /** How many bytes of answers the statistics service may send in any sixty minutes. */
+  readonly GATEWAY_BYTES_PER_HOUR_STATISTICS: Variable<number>
 }
 
 /** Where the run-state service is, the public name its requests are sent to, and the key it knows the gateway by. */
@@ -59,7 +63,7 @@ export type StatisticsVariables = {
 export type GatewayEnvironment = {
   /** Where it listens. */
   readonly http: HttpVariables
-  /** How much one client may ask. */
+  /** How much one client may ask, and each service's budget of answer bytes. */
   readonly limits: LimitVariables
   /** The run-state service behind it. */
   readonly runState: RunStateVariables
@@ -172,7 +176,7 @@ export function asUpstreamKey(): Reader<Secret> {
 
 /**
  * Declares the variables the gateway reads, by group: where it listens and how many proxies stand in front of it, how many requests one
- * address may make, where each service behind it is with the public name it answers for and its key there, and where the shield and the log
+ * address may make and how many bytes each service's answers may carry, where each service behind it is with the public name it answers for and its key there, and where the shield and the log
  * store are.
  *
  * @returns The declaration, for the kernel's environment.
@@ -182,7 +186,7 @@ export function asUpstreamKey(): Reader<Secret> {
  * import { defineEnvironment } from '@hyperfrontend/server/environment'
  *
  * defineEnvironment(environmentShape()).variables.map(({ name }) => name)
- * // => ['PORT', 'HOST', 'GATEWAY_TRUSTED_PROXY_HOPS', 'GATEWAY_REQUESTS_PER_MINUTE', 'GATEWAY_ORIGIN_RUN_STATE', ...]
+ * // => ['PORT', 'HOST', 'GATEWAY_TRUSTED_PROXY_HOPS', 'GATEWAY_REQUESTS_PER_MINUTE', 'GATEWAY_BYTES_PER_HOUR_RUN_STATE', ...]
  * ```
  */
 export function environmentShape(): GatewayEnvironment {
@@ -198,6 +202,9 @@ export function environmentShape(): GatewayEnvironment {
     limits: {
       // why: one address may read each service 600 times a minute and write run-state 600 times a minute under its credential, so the gateway's count over both lets either service's own limit refuse first and bounds what neither counts, a badge or a path no route claims
       GATEWAY_REQUESTS_PER_MINUTE: optional(asCount(1, 1000000), 1200),
+      // why: response bytes are the one cost a flood can raise past the compute ceiling; measured over the seven days to 2026-12-24, the busiest hour of public egress was 22 MB for run-state and 6 MB for statistics, so 128 MiB each leaves a busy day room and bounds a flood at about 3 GiB a day for each
+      GATEWAY_BYTES_PER_HOUR_RUN_STATE: optional(asCount(1, 999999999), 134217728),
+      GATEWAY_BYTES_PER_HOUR_STATISTICS: optional(asCount(1, 999999999), 134217728),
     },
     runState: {
       GATEWAY_ORIGIN_RUN_STATE: required(asUpstreamOrigin()),

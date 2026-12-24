@@ -119,7 +119,9 @@ describe('the gateway', () => {
 
     it('writes the client and no host in the request line', async () => {
       await gateway.send('/unknown-host', { host: 'elsewhere.example' })
-      expect(await requestLine(gateway, '/unknown-host')).toMatch(/ status=404 outcome=sent ms=\d+ client=127\.0\.0\.1 failure=not-found$/)
+      expect(await requestLine(gateway, '/unknown-host')).toMatch(
+        / status=404 outcome=sent ms=\d+ client=127\.0\.0\.1 tripwire=scan\.unknown-host failure=not-found$/
+      )
     })
   })
 
@@ -148,6 +150,35 @@ describe('the gateway against a scanner', () => {
     expect({ first: first.status, next: next.status }).toEqual({ first: 404, next: 403 })
   })
 
+  it('refuses every request of a client that named a host the gateway does not forward', async () => {
+    const gateway = await runGateway(upstreams)
+    const scanner = { 'x-forwarded-for': '203.0.113.11, 10.0.0.9' }
+    const first = await gateway.send('/', { host: 'gateway.up.example', headers: scanner })
+    const next = await gateway.send('/v1/downloads', { host: STATS_HOST, headers: scanner })
+    expect({ first: first.status, next: next.status }).toEqual({ first: 404, next: 403 })
+  })
+
+  it('refuses a known host spelled with a trailing dot, and leaves its client alone', async () => {
+    const gateway = await runGateway(upstreams)
+    const client = { 'x-forwarded-for': '203.0.113.12, 10.0.0.9' }
+    const first = await gateway.send('/v1/downloads', { host: `${STATS_HOST}.:443`, headers: client })
+    const next = await gateway.send('/v1/downloads', { host: STATS_HOST, headers: client })
+    expect({ first: first.status, next: next.status }).toEqual({ first: 404, next: 200 })
+  })
+
+  it('writes the refusal of a trailing dot in the request line', async () => {
+    const gateway = await runGateway(upstreams)
+    await gateway.send('/trailing-dot', { host: `${RUNS_HOST}.` })
+    expect(await requestLine(gateway, '/trailing-dot')).toMatch(/ host-refused=trailing-dot failure=not-found$/)
+  })
+
+  it('leaves alone a client whose request for an unknown host a page of another site started', async () => {
+    const gateway = await runGateway(upstreams)
+    const client = { 'x-forwarded-for': '203.0.113.13, 10.0.0.9', 'sec-fetch-site': 'cross-site' }
+    await gateway.send('/', { host: 'gateway.up.example', headers: client })
+    expect((await gateway.send('/v1/downloads', { host: STATS_HOST, headers: client })).status).toBe(200)
+  })
+
   it('leaves a client alone whose scanner path went to a host it knows', async () => {
     const gateway = await runGateway(upstreams)
     const client = { 'x-forwarded-for': '203.0.113.10, 10.0.0.9' }
@@ -173,6 +204,45 @@ describe('the gateway count of requests', () => {
     expect(
       (await gateway.send('/v1/downloads', { host: STATS_HOST, headers: { 'x-forwarded-for': '203.0.113.21, 10.0.0.9' } })).status
     ).toBe(200)
+  })
+})
+
+describe('the gateway budget of answer bytes', () => {
+  const upstreams = useUpstreams()
+
+  /**
+   * Runs a gateway whose budget for the statistics service is two badges, and spends it.
+   *
+   * @returns The gateway, its budget spent.
+   */
+  const spent = async (): Promise<Running> => {
+    const gateway = await runGateway(upstreams, { env: { GATEWAY_BYTES_PER_HOUR_STATISTICS: `${2 * BADGE.length}` } })
+    await gateway.send('/badge.svg', { host: STATS_HOST })
+    await gateway.send('/badge.svg', { host: STATS_HOST })
+    return gateway
+  }
+
+  it('refuses a read past the budget with 503 until the hour has let the bytes go', async () => {
+    const answer = await (await spent()).send('/badge.svg', { host: STATS_HOST })
+    expect({ status: answer.status, retry: answer.headers['retry-after'] }).toEqual({ status: 503, retry: '3600' })
+  })
+
+  it('lands a keyed write while the budget is spent', async () => {
+    const answer = await (
+      await spent()
+    ).send('/v1/sizes/acme/lib/1.0.0', { method: 'PUT', host: STATS_HOST, headers: { 'x-api-key': 'k' } })
+    expect(answer.status).toBe(200)
+  })
+
+  it('counts each service apart', async () => {
+    expect((await (await spent()).send('/badge.svg', { host: RUNS_HOST })).status).toBe(200)
+  })
+
+  it('writes one line when the budget is spent, however many requests it refuses', async () => {
+    const gateway = await spent()
+    await gateway.send('/badge.svg', { host: STATS_HOST })
+    await gateway.send('/badge.svg', { host: STATS_HOST })
+    expect(gateway.written.filter((line) => line.startsWith('failure code=egress-budget-statistics '))).toHaveLength(1)
   })
 })
 

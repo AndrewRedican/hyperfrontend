@@ -8,13 +8,15 @@ import { openLines } from '@hyperfrontend/server/lines'
 import { addressKey, excludedClients, openShield, reportRefusals, tripwire } from '@hyperfrontend/server/shield'
 import { memoryKeyValueStore, rateLimit } from '@hyperfrontend/server/store'
 import config from '../service.config'
+import { egressBudget } from './egress'
 import { environmentShape } from './environment'
 import { noteClient, withClientAndHost } from './request-event'
+import { UNKNOWN_HOST_REASON, unknownHost } from './unknown-host'
 import { upstreamOf } from './upstreams'
 
 /** What the gateway takes from the process it runs in, so a spec can stand in for it. */
 export interface GatewayDeps {
-  /** The clock the count of each address's requests is kept on, in milliseconds since the epoch. */
+  /** The clock the count of each address's requests and each upstream's budget are kept on, in milliseconds since the epoch. */
   readonly now: () => number
 }
 
@@ -46,9 +48,10 @@ function perAddress(perMinute: number, now: () => number): Step {
  * Define the gateway: the one public door of the run-state and statistics services, which tells them apart by the host a request names and
  * forwards it to that service over the private network, with the gateway's key and the client's address as the gateway read it.
  *
- * The probes answer first. Then a client the shield excludes is refused, every request is counted against its address, the request is
- * forwarded by its host, and a request for a host the gateway does not know trips the wire before the kernel's 404: a scanner's path for a
- * known host is the service's to judge, behind its own wire. Each request's event carries the client's address and the host it was for.
+ * The probes answer first. Then a client the shield excludes is refused, every request is counted against its address, and the request is
+ * forwarded by its host, each upstream held to its budget of answer bytes an hour. A request for a host the gateway does not know trips the
+ * wire on a scanner's path, and is reported as `scan.unknown-host` on any other: a scanner's path for a known host is the service's to
+ * judge, behind its own wire. Each request's event carries the client's address and the host it was for.
  *
  * @param deps - See {@link GatewayDeps}
  * @returns The service as the runner runs it
@@ -70,13 +73,20 @@ export function defineGateway(deps: GatewayDeps): ServiceDefinition<GatewayEnvir
       if (runState.GATEWAY_HOST_RUN_STATE === statistics.GATEWAY_HOST_STATISTICS) {
         throw createTypeError('Invalid gateway environment: GATEWAY_HOST_RUN_STATE and GATEWAY_HOST_STATISTICS name the same host.')
       }
+      const { limits } = values
       const shield = openShield(
-        { service: 'gateway', origin: values.shield.SHIELD_ORIGIN, key: values.shield.SHIELD_KEY },
+        { service: 'gateway', origin: values.shield.SHIELD_ORIGIN, key: values.shield.SHIELD_KEY, reasons: [UNKNOWN_HOST_REASON] },
         { report: context.report }
       )
-      const runs = forward(upstreamOf('run-state', { origin: runState.GATEWAY_ORIGIN_RUN_STATE, key: runState.GATEWAY_KEY_RUN_STATE }))
-      const stats = forward(
-        upstreamOf('statistics', { origin: statistics.GATEWAY_ORIGIN_STATISTICS, key: statistics.GATEWAY_KEY_STATISTICS })
+      const runs = egressBudget(
+        { upstream: 'run-state', bytesPerHour: limits.GATEWAY_BYTES_PER_HOUR_RUN_STATE },
+        deps,
+        forward(upstreamOf('run-state', { origin: runState.GATEWAY_ORIGIN_RUN_STATE, key: runState.GATEWAY_KEY_RUN_STATE }))
+      )
+      const stats = egressBudget(
+        { upstream: 'statistics', bytesPerHour: limits.GATEWAY_BYTES_PER_HOUR_STATISTICS },
+        deps,
+        forward(upstreamOf('statistics', { origin: statistics.GATEWAY_ORIGIN_STATISTICS, key: statistics.GATEWAY_KEY_STATISTICS }))
       )
       const handle = await startService(
         {
@@ -88,9 +98,10 @@ export function defineGateway(deps: GatewayDeps): ServiceDefinition<GatewayEnvir
             readiness(),
             noteClient(),
             excludedClients(shield),
-            reportRefusals(shield, perAddress(values.limits.GATEWAY_REQUESTS_PER_MINUTE, deps.now)),
+            reportRefusals(shield, perAddress(limits.GATEWAY_REQUESTS_PER_MINUTE, deps.now)),
             byHost({ [runState.GATEWAY_HOST_RUN_STATE]: runs, [statistics.GATEWAY_HOST_STATISTICS]: stats }),
             tripwire(shield),
+            unknownHost(shield, [runState.GATEWAY_HOST_RUN_STATE, statistics.GATEWAY_HOST_STATISTICS]),
           ],
         },
         { report: (event) => context.report(withClientAndHost(event)) }
