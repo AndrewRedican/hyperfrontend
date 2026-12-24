@@ -1,3 +1,4 @@
+import type { IncomingHttpHeaders } from 'node:http'
 import type { Readable } from 'node:stream'
 import type { StaticRequest } from '../static/serve-pipeline'
 
@@ -101,9 +102,21 @@ export interface ServiceResponse {
 
 /** The caller as far as it can be trusted. */
 export interface ClientInfo {
-  /** The socket peer's address, or the entry `trustedProxyHops` from the right of `X-Forwarded-For` when hops are declared. Empty when the socket reports none. */
+  /**
+   * The socket peer's address, or the entry as many places from the right of `X-Forwarded-For` as the request's trusted hops when there are any:
+   * the service's `trustedProxyHops`, or what its function chose for this request. Empty when the socket reports none, and for a request whose
+   * hop function failed, which no step sees.
+   */
   readonly address: string
 }
+
+/**
+ * How many forwarding hops are believed: a number for every request, or a function that chooses per request from its headers.
+ * The function must decide on a value the client cannot forge, such as a secret header compared in constant time. Counting the
+ * entries of `X-Forwarded-For`, or trusting any header a client may set, hands the client its own address.
+ * It is called once per request, synchronously, and must return an integer from 0 to 16; anything else refuses the request with 500.
+ */
+export type TrustedProxyHops = number | ((headers: Readonly<IncomingHttpHeaders>) => number)
 
 /** Per-request state every step and handler receives. Frozen. */
 export interface BaseContext {

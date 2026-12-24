@@ -9,6 +9,7 @@ import { isSafeInteger, parseInt, POSITIVE_INFINITY } from '@hyperfrontend/immut
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { promiseReject } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { cutStream, listen, readWhole, streamBody } from './body-readers'
+import { BODY_UNREAD } from './body-state'
 import { httpError } from './http-error'
 
 /** The kernel's own handle on a body, beside the frozen body steps receive. */
@@ -17,6 +18,8 @@ export interface BodyControl {
   readonly waiting: boolean
   /** How many waits on the client began, so a reader of two moments can tell whether one began between them. */
   readonly waits: number
+  /** Whether a `100 Continue` was written for the request, which only a request that arrived with `Expect: 100-continue` is given. */
+  readonly continued: boolean
   /** Takes a body nobody read: the request is resumed and each chunk dropped as it arrives, and a later read fails. It does nothing to a body a reader claimed. */
   discard(): void
   /**
@@ -106,6 +109,7 @@ export function createRequestBody(req: IncomingMessage, res: ServerResponse, exc
   let memo: Promise<Buffer> | null = null
   let taking = false
   let asked = !exchange.expectsContinue
+  let continued = false
   let last = false
   let waits = 0
   let watcher: (chunk: boolean) => void = () => undefined
@@ -135,6 +139,7 @@ export function createRequestBody(req: IncomingMessage, res: ServerResponse, exc
         if (!res.headersSent && !exchange.ended) {
           res.writeContinue()
           asked = true
+          continued = true
           update()
         }
       }
@@ -204,6 +209,8 @@ export function createRequestBody(req: IncomingMessage, res: ServerResponse, exc
 
   const body: RequestBody = freeze({
     length,
+    // how: read by isBodyUnread, so a forward step can refuse before it dials; on no published interface
+    [BODY_UNREAD]: (): boolean => mode === 'unread',
     bytes: (limitBytes?: number) => handled(readBytes(limitBytes)),
     json: (limitBytes?: number) => handled(readJson(limitBytes)),
     stream: (limitBytes: number): Readable => {
@@ -253,6 +260,9 @@ export function createRequestBody(req: IncomingMessage, res: ServerResponse, exc
     },
     get waits(): number {
       return waits
+    },
+    get continued(): boolean {
+      return continued
     },
   })
 

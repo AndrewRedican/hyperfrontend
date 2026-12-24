@@ -69,6 +69,27 @@ export interface Connections {
    */
   closing(socket: Socket, exchange: TrackedExchange): boolean
   /**
+   * Marks a connection whose head said `Connection: close`: no exchange that arrives on it afterwards runs a step.
+   *
+   * @param socket - The socket the head was written on.
+   */
+  mark(socket: Socket): void
+  /**
+   * Reports whether a connection was marked as closing.
+   *
+   * @param socket - The socket of an exchange that just arrived.
+   * @returns `true` once a head on it said `Connection: close`.
+   */
+  marked(socket: Socket): boolean
+  /**
+   * Counts a connection as busy while its last response's end is held back for a request still arriving, after that exchange has ended.
+   * The drain neither destroys it at the start nor closes it when its exchanges end; the grace still cuts it.
+   *
+   * @param socket - The socket whose response's end is held.
+   * @returns A function that releases the hold, once; while draining, a connection with nothing else in flight is then closed.
+   */
+  hold(socket: Socket): () => void
+  /**
    * Shuts the connections down: idle ones are destroyed at once, busy ones are closed when their last exchange ends,
    * and when the grace runs out every exchange still in flight is cut as `shutdown` and every socket destroyed.
    *
@@ -133,6 +154,8 @@ export function createConnections(clock: ServiceClock, emit: (event: RequestEven
   const sockets = createSet<Socket>()
   const busy = createMap<Socket, Set<TrackedExchange>>()
   const faulted = createWeakSet<Socket>()
+  const closingSockets = createWeakSet<Socket>()
+  const held = createSet<Socket>()
   let isDraining = false
   let finishDrain: (() => void) | null = null
 
@@ -168,6 +191,13 @@ export function createConnections(clock: ServiceClock, emit: (event: RequestEven
     socket.destroy()
   }
 
+  // why: a head written before the drain began promised to keep the connection, so nothing else would close it once it is idle
+  const closeIfIdle = (socket: Socket): void => {
+    if (isDraining && !busy.has(socket) && !held.has(socket) && !socket.destroyed) {
+      socket.destroySoon()
+    }
+  }
+
   const cutAtGrace = (): void => {
     busy.forEach((exchanges) => {
       exchanges.forEach((exchange) => void exchange.settleOutcome('shutdown'))
@@ -191,14 +221,10 @@ export function createConnections(clock: ServiceClock, emit: (event: RequestEven
       exchanges.add(exchange)
       exchange.onEnd(() => {
         exchanges.delete(exchange)
-        if (exchanges.size > 0) {
-          return
+        if (exchanges.size === 0) {
+          busy.delete(socket)
         }
-        busy.delete(socket)
-        // why: a head written before the drain began promised to keep the connection, so nothing else would close it
-        if (isDraining && !socket.destroyed) {
-          socket.destroySoon()
-        }
+        closeIfIdle(socket)
       })
     },
     clientError: (error: Error, socket: Socket): void => {
@@ -228,10 +254,19 @@ export function createConnections(clock: ServiceClock, emit: (event: RequestEven
       const exchanges = [...(busy.get(socket) ?? [exchange])]
       return isDraining && exchanges[exchanges.length - 1] === exchange
     },
+    mark: (socket: Socket): void => void closingSockets.add(socket),
+    marked: (socket: Socket): boolean => closingSockets.has(socket),
+    hold: (socket: Socket): (() => void) => {
+      held.add(socket)
+      return () => {
+        held.delete(socket)
+        closeIfIdle(socket)
+      }
+    },
     drain: (graceMs: number): Promise<void> => {
       isDraining = true
       sockets.forEach((socket) => {
-        if (!busy.has(socket)) {
+        if (!busy.has(socket) && !held.has(socket)) {
           socket.destroy()
         }
       })

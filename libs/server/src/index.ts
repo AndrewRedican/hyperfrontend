@@ -18,6 +18,7 @@ export type {
   Step,
   StepContext,
   StepResult,
+  TrustedProxyHops,
 } from './service/contract'
 export type { CorsOptions } from './service/cors'
 export type { FailureEvent, RequestEvent, RequestOutcome, ServiceEvent, TurnEvent, TurnOutcome } from './service/events'

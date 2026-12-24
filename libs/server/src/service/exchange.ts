@@ -1,7 +1,8 @@
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'node:http'
 import type { Socket } from 'node:net'
+import type { ResolvedClient } from './client-address'
 import type { ServiceClock } from './clock'
-import type { BaseContext, RouteParams, ServiceRequest } from './contract'
+import type { BaseContext, RouteParams, ServiceRequest, TrustedProxyHops } from './contract'
 import type { Annotation, FailureEvent, RequestEvent, RequestOutcome } from './events'
 import type { BodyControl } from './request-body'
 import type { RouteBounds } from './route-bounds'
@@ -10,6 +11,7 @@ import { createTypeError } from '@hyperfrontend/immutable-api-utils/built-in-cop
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { create, entries, freeze, keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
+import { resolveHops } from './client-address'
 import { checkAnnotation, copyAnnotations, duration, emitEvent, errorName, failureCause } from './events'
 import { isFailureCode } from './http-error'
 import { createRequestBody } from './request-body'
@@ -20,8 +22,8 @@ import { ROUTE_BOUND_NAMES, ROUTE_BOUNDS, readRouteBounds } from './route-bounds
 export interface ExchangeOptions {
   /** The cap of the body's buffering readers when a call gives none, in bytes. */
   readonly bodyBytes: number
-  /** How many forwarding hops are believed when the client's address is read. */
-  readonly trustedProxyHops: number
+  /** How many forwarding hops are believed when the client's address is read: a number, or a function that chooses per request. */
+  readonly trustedProxyHops: TrustedProxyHops
   /** The service's ceiling on receiving a whole request once its head has arrived, in milliseconds. */
   readonly requestTimeoutMs: number
   /** The service's bound on a silence of the client while the kernel reads a body, in milliseconds. */
@@ -57,6 +59,8 @@ export interface Exchange {
   readonly bounds: ExchangeBounds
   /** The kernel's control of the request body: whether it waits on the client, and the discard. A refused target has a body that is never taken. */
   readonly reading: BodyControl
+  /** What the request's trusted hops resolved to: the address steps see, or the failure of the service's hop function, which the listener answers before any step. */
+  readonly hops: ResolvedClient
   /**
    * Measures the time since the request event, on the injected clock.
    *
@@ -99,6 +103,12 @@ export interface Exchange {
    * @returns A function that takes the callback back, for a wait that is over before the exchange is.
    */
   onEnd(callback: () => void): () => void
+  /**
+   * Ends the exchange as `sent` before its response closes: the writer's call once the answer's last byte went to the socket and the response's
+   * own end is held back for a request still arriving. The outcome is settled, the duration taken, the callbacks of `onEnd` run and the request event
+   * emitted now; the response's later close changes nothing. It does nothing to an exchange that has ended.
+   */
+  complete(): void
 }
 
 /**
@@ -112,6 +122,7 @@ const ignoreError = (): undefined => undefined
 const UNREAD: BodyControl = freeze({
   waiting: false,
   waits: 0,
+  continued: false,
   discard: () => undefined,
   watch: () => undefined,
 })
@@ -131,23 +142,7 @@ function copyHeaders(headers: IncomingHttpHeaders): IncomingHttpHeaders {
 }
 
 /**
- * Finds the caller's address as far as it can be trusted: the socket's peer, or the forwarded entry as many places
- * from the right as there are trusted hops. The leftmost entry, which the client wrote, is never preferred.
- *
- * @param req - Node's request.
- * @param hops - How many proxies in front are believed; 0 believes none.
- * @returns The address, or an empty string when the socket reports none.
- */
-function clientAddress(req: IncomingMessage, hops: number): string {
-  const forwarded = req.headers['x-forwarded-for']
-  const listed = typeof forwarded === 'string' ? forwarded.split(',').map((entry) => entry.trim()) : []
-  // how: with no trusted hop the index is one past the end, so nothing the client sent is ever read
-  const entry = listed[listed.length - hops] ?? ''
-  return entry.length >= 1 && entry.length <= 64 ? entry : (req.socket.remoteAddress ?? '')
-}
-
-/**
- * Starts the exchange of one request: canonicalises the target, builds the frozen request and context steps receive,
+ * Starts the exchange of one request: copies the headers once, resolves the client's address from them, canonicalises the target, builds the frozen request and context steps receive,
  * gives the request and the response an error listener, and waits for the first `close` of the response or of its socket.
  * At that end, which is handled once, it removes both listeners, settles the outcome (`sent` when the response had finished,
  * else `client-closed`), runs the callbacks of `onEnd` and emits the one request event.
@@ -155,7 +150,7 @@ function clientAddress(req: IncomingMessage, hops: number): string {
  *
  * @param req - Node's request, as the `request` or `checkContinue` event hands it over.
  * @param res - Node's response of the same event.
- * @param options - The body cap, the trusted hops and the three request and stream bounds of the service.
+ * @param options - The body cap, the trusted hops and the three request and stream bounds of the service. A hop function is called once, with the copy of the headers.
  * @param clock - The clock the duration is measured on.
  * @param emit - Where the exchange's events go. It is called through a guard, so a sink that throws or rejects is ignored.
  * @param expectsContinue - Whether the request arrived through `checkContinue`.
@@ -181,7 +176,10 @@ export function createExchange(
   expectsContinue: boolean
 ): Exchange {
   const started = clock.now()
+  // why: one frozen copy for every exchange, a refused one included, is what the hop function judges and what steps read, so the two cannot disagree
+  const headers = copyHeaders(req.headers)
   const socket = req.socket
+  const hops = resolveHops(options.trustedProxyHops, headers, socket.remoteAddress)
   const method = req.method as string
   const target = canonicalTarget(req.url as string)
   const controller = new AbortController()
@@ -285,7 +283,7 @@ export function createExchange(
 
   const context: BaseContext = freeze({
     signal: controller.signal,
-    client: freeze({ address: clientAddress(req, options.trustedProxyHops) }),
+    client: freeze({ address: 'address' in hops ? hops.address : '' }),
     annotate: (name: string, value: Annotation): void => {
       checkAnnotation(name, value)
       if (emitted) {
@@ -313,9 +311,14 @@ export function createExchange(
     socket,
     context,
     expectsContinue,
+    hops,
     settleOutcome,
     failure,
     onEnd,
+    complete: (): void => {
+      settleOutcome('sent')
+      end()
+    },
     noteStatus: (written: number): void => {
       status = written
     },
@@ -347,7 +350,7 @@ export function createExchange(
     request = freeze({
       method,
       url: req.url as string,
-      headers: copyHeaders(req.headers),
+      headers,
       path: target.path,
       query: queryView(target.query),
       params: freeze(create(null) as RouteParams),

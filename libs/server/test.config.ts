@@ -15,6 +15,7 @@ const config: TestConfig = {
     'src/service/schedule-contract.ts',
     'src/store/contract.ts',
     'src/identity/types.ts',
+    'src/service/request-function.ts',
     // why: a stand-in a spec drives is test scaffolding, and what it does is asserted by the specs that use it.
     'src/**/__test-utils__/**',
   ],

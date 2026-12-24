@@ -1,6 +1,6 @@
 import type { RequestListener, Server, ServerOptions } from 'node:http'
 import type { ClockDeps } from './clock'
-import type { Step } from './contract'
+import type { Step, TrustedProxyHops } from './contract'
 import type { FailureEvent, RequestEvent } from './events'
 import { createServer as createHttpServer } from 'node:http'
 import { min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
@@ -33,8 +33,20 @@ export interface ServiceOptions {
   readonly streamIdleTimeoutMs?: number
   /** How long `close()` waits for requests in flight before cutting them; 10000 when omitted. */
   readonly graceMs?: number
-  /** Proxies in front whose `X-Forwarded-For` entries are believed; 0, which believes none, when omitted. */
-  readonly trustedProxyHops?: number
+  /**
+   * How long the end of an answer to a request still arriving is held back, in milliseconds, from 0 to 60000; 5000 when omitted. The answer is
+   * written whole, every unread byte of the request is read and dropped, and the connection closes when the request completes or this time
+   * has passed since the answer's last byte, so a client that reads while it sends gets its answer and not a reset. The request's event is
+   * emitted when the last byte is out, and the drain's grace still cuts a hold. 0 closes at once. A client that asked for `100 Continue` and
+   * was refused before one is never held.
+   */
+  readonly lingerMs?: number
+  /**
+   * Proxies in front whose `X-Forwarded-For` entries are believed; 0, which believes none, when omitted. A function chooses per request from
+   * its headers, on a value the client cannot forge; one that throws or returns anything but an integer from 0 to 16 refuses the request
+   * with 500 `trusted-hops-invalid` before any step, and is reported at most once a minute.
+   */
+  readonly trustedProxyHops?: TrustedProxyHops
 }
 
 /** Injectable boundaries of a service, defaulted for production. */

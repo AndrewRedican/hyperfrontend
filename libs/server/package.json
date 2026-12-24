@@ -12,6 +12,7 @@
   "exports": {
     ".": "./src/index.js",
     "./environment": "./src/environment/index.js",
+    "./forward": "./src/forward/index.js",
     "./identity": "./src/identity/index.js",
     "./lines": "./src/lines/index.js",
     "./manifest": "./src/manifest/index.js",
@@ -30,6 +31,7 @@
     "http",
     "http-server",
     "router",
+    "reverse-proxy",
     "middleware",
     "service",
     "streaming",

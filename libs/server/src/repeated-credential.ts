@@ -22,3 +22,21 @@ export function repeatsCredential(rawHeaders: readonly string[]): boolean {
   const names = rawHeaders.filter((_entry, index) => index % 2 === 0).map((name) => name.toLowerCase())
   return FIRST_KEPT.some((header) => names.indexOf(header) !== names.lastIndexOf(header))
 }
+
+/**
+ * Reports whether a request carries `Host` more than once, in any letter case. Node keeps the first and drops the rest without a trace in
+ * the header object, so a step, a host table included, would judge one host while a proxy in front may have routed on another.
+ *
+ * @param rawHeaders - The header list as Node received it, names and values alternating, which is `rawHeaders` of the request.
+ * @returns `true` when `Host` is named at least twice.
+ *
+ * @example Telling a request with two hosts from one with a single host
+ * ```typescript
+ * repeatsHost(['Host', 'api.example', 'host', 'admin.example']) // true
+ * repeatsHost(['Host', 'api.example', 'X-Note', 'host']) // false
+ * ```
+ */
+export function repeatsHost(rawHeaders: readonly string[]): boolean {
+  // how: names stand at the even places of the list, so a value that spells a header name is never counted
+  return rawHeaders.filter((name, index) => index % 2 === 0 && name.toLowerCase() === 'host').length > 1
+}

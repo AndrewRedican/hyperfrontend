@@ -1,4 +1,4 @@
-import type { Step } from './contract'
+import type { Step, TrustedProxyHops } from './contract'
 import type { ServiceOptions } from './service'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { isSafeInteger } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
@@ -30,8 +30,10 @@ export interface ResolvedServiceOptions {
   readonly streamIdleTimeoutMs: number
   /** How long a shutdown lets requests in flight run, in milliseconds. */
   readonly graceMs: number
-  /** How many forwarding hops are believed when the client's address is read. */
-  readonly trustedProxyHops: number
+  /** How long the end of an answer to a request still arriving is held back, in milliseconds; 0 holds nothing. */
+  readonly lingerMs: number
+  /** How many forwarding hops are believed when the client's address is read: a number, or a function that chooses per request. */
+  readonly trustedProxyHops: TrustedProxyHops
 }
 
 // note: Every option a service has, in the order its problems are listed.
@@ -47,6 +49,7 @@ const OPTIONS: readonly string[] = freeze([
   'writeIdleTimeoutMs',
   'streamIdleTimeoutMs',
   'graceMs',
+  'lingerMs',
   'trustedProxyHops',
 ])
 
@@ -79,6 +82,7 @@ function fill(options: ServiceOptions): ResolvedServiceOptions {
     writeIdleTimeoutMs = 30000,
     streamIdleTimeoutMs = 60000,
     graceMs = 10000,
+    lingerMs = 5000,
     trustedProxyHops = 0,
   } = options
   return {
@@ -93,6 +97,7 @@ function fill(options: ServiceOptions): ResolvedServiceOptions {
     writeIdleTimeoutMs,
     streamIdleTimeoutMs,
     graceMs,
+    lingerMs,
     trustedProxyHops,
   }
 }
@@ -114,7 +119,10 @@ function problemsOf(filled: ResolvedServiceOptions): string[] {
     ...(isSafeInteger(bodyBytes) && bodyBytes >= 0 ? [] : ['"bodyBytes" must be a non-negative integer.']),
     ...invalid.map((name) => `"${name}" must be a positive integer.`),
     ...(isIntegerBetween(filled.graceMs, 0, LONGEST_TIMER_MS) ? [] : ['"graceMs" must be a non-negative integer.']),
-    ...integerProblems('trustedProxyHops', filled.trustedProxyHops, 0, 16),
+    ...integerProblems('lingerMs', filled.lingerMs, 0, 60000),
+    ...(typeof filled.trustedProxyHops === 'function' || isIntegerBetween(filled.trustedProxyHops, 0, 16)
+      ? []
+      : ['"trustedProxyHops" must be an integer between 0 and 16, or a function.']),
   ]
 }
 

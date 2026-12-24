@@ -54,6 +54,7 @@ describe('resolveServiceOptions', () => {
         writeIdleTimeoutMs: 30000,
         streamIdleTimeoutMs: 60000,
         graceMs: 10000,
+        lingerMs: 5000,
         trustedProxyHops: 0,
       })
     })
@@ -71,6 +72,7 @@ describe('resolveServiceOptions', () => {
         writeIdleTimeoutMs: 2147483647,
         streamIdleTimeoutMs: 2147483647,
         graceMs: 0,
+        lingerMs: 60000,
         trustedProxyHops: 16,
       }
       expect(resolve(given)).toEqual(given)
@@ -177,14 +179,28 @@ describe('resolveServiceOptions', () => {
       expect(problems({ graceMs })).toEqual([HEAD, '  - "graceMs" must be a non-negative integer.'])
     })
 
-    it.each([[-1], [17], [1.5], [true]])('refuses trusted hops given as %p', (trustedProxyHops) => {
-      expect(problems({ trustedProxyHops })).toEqual([HEAD, '  - "trustedProxyHops" must be an integer between 0 and 16.'])
+    it.each([[-1], [17], [1.5], [true], ['1']])('refuses trusted hops given as %p', (trustedProxyHops) => {
+      expect(problems({ trustedProxyHops })).toEqual([HEAD, '  - "trustedProxyHops" must be an integer between 0 and 16, or a function.'])
+    })
+
+    it('accepts a function as trusted hops', () => {
+      const hops = (): number => 1
+      expect(resolve({ trustedProxyHops: hops }).trustedProxyHops).toBe(hops)
+    })
+
+    it.each([[60001], [1.5], [-1]])('refuses a linger given as %p', (lingerMs) => {
+      expect(problems({ lingerMs })).toEqual([HEAD, '  - "lingerMs" must be an integer between 0 and 60000.'])
+    })
+
+    it('accepts a linger of 0', () => {
+      expect(resolve({ lingerMs: 0 }).lingerMs).toBe(0)
     })
 
     it('names every problem in one error, in a fixed order', () => {
       expect(
         problems({
           trustedProxyHops: 17,
+          lingerMs: -1,
           graceMs: -1,
           streamIdleTimeoutMs: 0,
           writeIdleTimeoutMs: 0,
@@ -210,7 +226,8 @@ describe('resolveServiceOptions', () => {
         '  - "writeIdleTimeoutMs" must be a positive integer.',
         '  - "streamIdleTimeoutMs" must be a positive integer.',
         '  - "graceMs" must be a non-negative integer.',
-        '  - "trustedProxyHops" must be an integer between 0 and 16.',
+        '  - "lingerMs" must be an integer between 0 and 60000.',
+        '  - "trustedProxyHops" must be an integer between 0 and 16, or a function.',
       ])
     })
 
