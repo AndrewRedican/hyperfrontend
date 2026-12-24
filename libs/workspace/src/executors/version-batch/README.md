@@ -22,4 +22,4 @@ Versions every library a change between two refs makes due a release, in depende
 | `--scopeFiltering`    | Which commit scopes count for a project; defaults to the project's version target's                                      |
 | `--verbose`           | Prints each library's decision                                                                                           |
 
-The commit subject names every bumped library. A failed run restores the working tree to what it was.
+The commit subject names every bumped library, and the commit carries the bumps alone: what else is staged is set aside until it is made, then staged again. A failed run restores the working tree to what it was.

@@ -3,7 +3,7 @@ import { getOperationState } from '@hyperfrontend/versioning/git/operations'
 import { getLogger } from './logger'
 
 /**
- * Checks if git is in a rebase or merge state.
+ * Checks if git is mid-operation: a merge, rebase, cherry-pick, revert, a paused series of them, or a bisect.
  *
  * Thin wrapper around `getOperationState()` from lib-versioning that adds
  * executor-specific logging.
@@ -18,8 +18,7 @@ export function isInUnstableGitState(cwd: string): boolean {
   const state = getOperationState({ cwd })
 
   if (state.inProgress) {
-    const { rebaseMerge, rebaseApply, mergeHead } = state.details
-    logger.info(`detected unstable git state (rebase-merge: ${rebaseMerge}, rebase-apply: ${rebaseApply}, MERGE_HEAD: ${mergeHead})`)
+    logger.info(`detected unstable git state: ${state.reason}`)
   } else {
     logger.debug(`git state is stable`)
   }
