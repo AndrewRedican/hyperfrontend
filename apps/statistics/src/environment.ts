@@ -1,7 +1,17 @@
 import type { Reader, Secret } from '@hyperfrontend/server/environment'
 import { isAbsolute } from 'node:path'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
-import { asCorsOrigin, asDuration, asList, asPort, asText, defineEnvironment, optional, required } from '@hyperfrontend/server/environment'
+import {
+  asCorsOrigin,
+  asDuration,
+  asList,
+  asPort,
+  asSecret,
+  asText,
+  defineEnvironment,
+  optional,
+  required,
+} from '@hyperfrontend/server/environment'
 import { lineVariables } from '@hyperfrontend/server/lines'
 import { shieldVariables } from '@hyperfrontend/server/shield'
 import { MIN_REQUEST_GAP_MS } from './collector/model'
@@ -29,6 +39,9 @@ export function asDirectory(): Reader<string> {
 
 // note: a whole number as a variable writes it: digits alone, no sign, no padding
 const DIGITS = /^(?:0|[1-9][0-9]{0,8})$/
+
+// note: the key the gateway is known by, as the gateway reads its own copy: 32 to 512 visible ASCII characters
+const GATEWAY_KEY = /^[!-~]{32,512}$/
 
 /**
  * Reads a whole number between two bounds, both included, written in digits alone.
@@ -75,14 +88,39 @@ export function asToken(): Reader<Secret> {
   })
 }
 
+/**
+ * Reads the key the gateway in front of the service is known by: 32 to 512 visible characters, as the gateway reads its copy. The key is
+ * optional, so that the service is called directly until it is set, and the kernel refuses a secret with a fallback, so this reader is declared
+ * no secret and keeps the text behind `reveal`, as a secret is.
+ *
+ * @returns A frozen reader that yields the key.
+ *
+ * @example Reading a key long enough, and one with a space
+ * ```typescript
+ * asGatewayKey().read('a-gateway-key-of-at-least-32-characters')?.reveal() // => 'a-gateway-key-of-at-least-32-characters'
+ * asGatewayKey().read('a gateway key of at least 32 characters') // => undefined
+ * ```
+ */
+export function asGatewayKey(): Reader<Secret> {
+  const secret = asSecret({ minLength: 32 })
+  return freeze({
+    expected: 'a key of 32 to 512 visible characters',
+    secret: false,
+    read: (raw: string): Secret | undefined => (GATEWAY_KEY.test(raw) ? secret.read(raw) : undefined),
+  })
+}
+
 /** The variables the service reads, by group. */
 export const environmentShape = {
   http: {
     // why: port 0 is allowed so that a spec can let the operating system pick a free port
     PORT: optional(asPort({ allowZero: true }), 8080),
-    HOST: optional(asText(), '0.0.0.0'),
+    // why: a platform's private network may reach the service over IPv6 alone, and `::` takes IPv4 too
+    HOST: optional(asText(), '::'),
     // why: reads are counted by client address, which behind a platform's proxies is the address the kernel takes once it believes this many forwarded entries
     STATISTICS_TRUSTED_PROXY_HOPS: optional(asCount(0, 16), 0),
+    // why: the service is called directly as well as through the gateway until its public name moves, so it boots without the key and reads every request at the platform's hops until the key is set
+    STATISTICS_GATEWAY_KEY: optional<Secret | null>(asGatewayKey(), null),
   },
   site: {
     STATISTICS_ALLOWED_ORIGINS: required(asList(asCorsOrigin())),
