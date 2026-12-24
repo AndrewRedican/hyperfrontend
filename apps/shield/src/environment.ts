@@ -6,6 +6,9 @@ import { freeze, fromEntries } from '@hyperfrontend/immutable-api-utils/built-in
 import { asPort, asText, optional, required } from '@hyperfrontend/server/environment'
 import { lineVariables } from '@hyperfrontend/server/lines'
 
+// note: Text a header carries as it is: printable ASCII from `!` to `~`, no space.
+const HEADER_TOKEN = /^[!-~]+$/
+
 /** Where the service listens. */
 export type HttpVariables = {
   /** The port it listens on. */
@@ -22,8 +25,10 @@ export type DataVariables = {
 
 /** What the service asks the platform with. */
 export type EdgeVariables = {
-  /** The platform token the edge rules are written with, or `null` to write none. */
+  /** An account token the edge rules are written with, sent as a bearer, or `null`. */
   readonly SHIELD_RAILWAY_TOKEN: Variable<Secret | null>
+  /** A project token of the services' environment, sent as `Project-Access-Token` and preferred over the account token, or `null`. */
+  readonly SHIELD_RAILWAY_PROJECT_TOKEN: Variable<Secret | null>
 }
 
 /** The variables the service reads, by group. */
@@ -80,6 +85,28 @@ export function asToken(): Reader<Secret> {
 }
 
 /**
+ * Reads a project token of the platform: text with no space, control character or character outside ASCII, since it is sent as a header's
+ * value whole. A token pasted with a line break or with its header's name is refused at start, naming the variable, rather than failing
+ * every write of the edge afterwards. The token is optional, as {@link asToken} explains, so this reader is declared no secret and keeps the
+ * text behind `reveal`.
+ *
+ * @returns A frozen reader that yields the token.
+ *
+ * @example
+ * ```typescript
+ * asProjectToken().read('a-project-token')?.reveal() // => 'a-project-token'
+ * asProjectToken().read('a-project-token\n') // => undefined
+ * ```
+ */
+export function asProjectToken(): Reader<Secret> {
+  return freeze({
+    expected: 'a platform project token: printable ASCII without spaces',
+    secret: false,
+    read: (raw: string): Secret | undefined => (HEADER_TOKEN.test(raw) ? freeze({ reveal: () => raw }) : undefined),
+  })
+}
+
+/**
  * Reads a caller's key: at least 32 characters. The key is optional, so that the shield boots before its keys are set, and the kernel refuses
  * a secret with a fallback: this reader is declared no secret and keeps the text out of reach instead, behind `reveal`, as a secret is.
  *
@@ -100,7 +127,7 @@ export function asCallerKey(): Reader<Secret> {
 }
 
 /**
- * Declares the variables the service reads, by group: where it listens, where it keeps its data, the platform token, and the key of each
+ * Declares the variables the service reads, by group: where it listens, where it keeps its data, the platform tokens, and the key of each
  * caller its settings name.
  *
  * @param settings - The structural settings, whose callers each name the variable their key is read from.
@@ -112,7 +139,7 @@ export function asCallerKey(): Reader<Secret> {
  * import config from '../service.config'
  *
  * defineEnvironment(environmentShape(config.immutable)).variables.map(({ name }) => name)
- * // => ['PORT', 'HOST', 'SHIELD_DATA_DIR', 'SHIELD_RAILWAY_TOKEN', 'LOGS_ORIGIN', 'LOGS_KEY', 'SHIELD_KEY_STATISTICS', 'SHIELD_KEY_RUN_STATE', 'SHIELD_KEY_ARTIFACT_HOST', 'SHIELD_KEY_FORGE', 'SHIELD_KEY_OPERATOR']
+ * // => ['PORT', 'HOST', 'SHIELD_DATA_DIR', 'SHIELD_RAILWAY_TOKEN', 'SHIELD_RAILWAY_PROJECT_TOKEN', 'LOGS_ORIGIN', 'LOGS_KEY', 'SHIELD_KEY_STATISTICS', 'SHIELD_KEY_RUN_STATE', 'SHIELD_KEY_ARTIFACT_HOST', 'SHIELD_KEY_FORGE', 'SHIELD_KEY_GATEWAY', 'SHIELD_KEY_OPERATOR']
  * ```
  */
 export function environmentShape(settings: ShieldSettings): ShieldEnvironment {
@@ -129,6 +156,8 @@ export function environmentShape(settings: ShieldSettings): ShieldEnvironment {
     edge: {
       // why: the edge is optional, so the token is too, and the kernel refuses a secret with a fallback: this reader keeps the text behind `reveal` instead
       SHIELD_RAILWAY_TOKEN: optional<Secret | null>(asToken(), null),
+      // why: a project token reaches one environment of one project where an account token reaches every project, and both may be set while one replaces the other, so the narrower one is a variable of its own that wins when set
+      SHIELD_RAILWAY_PROJECT_TOKEN: optional<Secret | null>(asProjectToken(), null),
     },
     // why: without both variables the service writes to its standard output alone, as it does in development and under its specs
     logs: lineVariables(),

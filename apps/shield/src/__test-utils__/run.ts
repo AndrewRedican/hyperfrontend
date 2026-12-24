@@ -82,6 +82,8 @@ export interface Received {
   readonly url: string
   /** The body, parsed, or `null` for none. */
   readonly body: unknown
+  /** The headers sent, where the stand-in keeps them. */
+  readonly headers?: Readonly<Record<string, string>>
 }
 
 /** What the service answered. */
@@ -234,7 +236,7 @@ function launch(options: RunOptions): Launched {
     },
     fetchEdge: async (url: string, call: EdgeCall) => {
       const body = parse(call.body) as GraphCall
-      edge.push({ url, body })
+      edge.push({ url, body, headers: call.headers })
       const data = body.query.startsWith('query')
         ? { serviceInstance: { edgeConfig: { edgeRules: options.edgeRules ?? null } } }
         : { updateServiceEdgeRules: { id: 'e' } }
