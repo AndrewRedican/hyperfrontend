@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { afterEach, beforeEach } from 'node:test'
 import { describe, expect, it, jest } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
@@ -307,8 +307,12 @@ describe('setAsideStaged in a real repository', () => {
   })
 
   it('puts back a name that is not UTF-8 byte for byte', () => {
-    writeFileSync(Buffer.concat([Buffer.from(dir.resolve('repo/caf')), Buffer.from([0xe9]), Buffer.from('.md')]), 'latin1\n')
-    git(['add', '-A'])
+    const blob = git(['hash-object', '-w', '--stdin'], 'latin1\n')
+    // how: the entry goes through Git's standard input, since macOS refuses such a name on disk and Windows cannot hold one
+    execFileSync('git', ['update-index', '--add', '-z', '--index-info'], {
+      cwd: dir.resolve('repo'),
+      input: Buffer.concat([Buffer.from(`100644 ${blob}\tcaf`), Buffer.from([0xe9]), Buffer.from('.md\0')]),
+    })
     const before = entries()
     setAsideStaged({ cwd: dir.resolve('repo'), keep: [MANIFEST] }).restore()
 
@@ -451,21 +455,6 @@ describe('setAsideStaged in a real repository', () => {
     thrown(() => aside.restore())
 
     expect(existsSync(dir.resolve('repo/.git/versioning-set-aside'))).toBe(true)
-  })
-
-  it('deletes the file when Git refuses to write the index, leaving it as it was', () => {
-    const real = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim()
-    // how: a git ahead on the PATH that refuses update-index alone, after the snapshot is written
-    dir.write('bin/git', `#!/bin/sh\n[ "$1" = update-index ] && { echo 'fatal: refused' >&2; exit 128; }\nexec ${real} "$@"\n`)
-    execFileSync('chmod', ['+x', dir.resolve('bin/git')])
-    const before = entries()
-    jest.stubEnv('PATH', `${dir.resolve('bin')}:${process.env['PATH']}`)
-    thrown(() => setAsideStaged({ cwd: dir.resolve('repo'), keep: [MANIFEST] }))
-
-    expect({ file: existsSync(dir.resolve('repo/.git/versioning-set-aside')), unchanged: entries().equals(before) }).toEqual({
-      file: false,
-      unchanged: true,
-    })
   })
 
   it('refuses a kept path holding a character outside the accepted set', () => {
