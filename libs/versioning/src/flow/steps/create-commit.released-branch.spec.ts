@@ -84,6 +84,35 @@ describe('createGitCommitStep on a branch that already carries its release commi
     expect({ status: result.status, head: git(['log', '-1', '--format=%s']) }).toEqual({ status: 'skipped', head: 'docs: add a note' })
   })
 
+  it('records nothing while a file it did not write is staged', async () => {
+    dir.write('notes.md', 'a staged note\n')
+    git(['add', 'notes.md'])
+
+    const result = await createGitCommitStep().execute(context())
+
+    expect({ status: result.status, head: git(['log', '-1', '--format=%s']) }).toEqual({ status: 'skipped', head: 'docs: add a note' })
+  })
+
+  it('leaves a file it did not write out of the release commit', async () => {
+    dir.write('notes.md', 'a staged note\n')
+    git(['add', 'notes.md'])
+    dir.write('libs/test/CHANGELOG.md', `${CHANGELOG}- another feature\n`)
+
+    await createGitCommitStep().execute(context())
+
+    expect(git(['show', '--name-only', '--format=', 'HEAD'])).toBe('libs/test/CHANGELOG.md')
+  })
+
+  it('leaves a file it did not write staged after the release commit', async () => {
+    dir.write('notes.md', 'a staged note\n')
+    git(['add', 'notes.md'])
+    dir.write('libs/test/CHANGELOG.md', `${CHANGELOG}- another feature\n`)
+
+    await createGitCommitStep().execute(context())
+
+    expect(git(['diff', '--cached', '--name-only'])).toBe('notes.md')
+  })
+
   it('records a changelog brought up to date on the same version', async () => {
     dir.write('libs/test/CHANGELOG.md', `${CHANGELOG}- another feature\n`)
 
