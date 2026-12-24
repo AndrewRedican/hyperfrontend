@@ -365,6 +365,9 @@ export default defineRailway(() => {
       FORGE_TRUSTED_PROXY_HOPS: '2',
       // why: no mirror, webhook or backup turn runs until the instance has passed the probe of the host's edge
       FORGE_OUTBOUND: 'off',
+      // why: two transport and two page children, the fewest the service takes, keep its memory near 1.4 GB at the default object bound instead of 2.2 GB, so the container's ceiling can be 2 GB
+      FORGE_GIT_CHILDREN: '2',
+      FORGE_BROWSE_CHILDREN: '2',
       // why: the instance runs `git --version` at start and refuses to start without Git, which Railpack's runtime image lacks; `...` keeps the packages Railpack adds for Node.js
       RAILPACK_DEPLOY_APT_PACKAGES: '... git',
       // why: the origin exists only once Railway has given the service a domain, and the session keys and the Google client's secret are set by hand and never written here; a variable this file does not name would be planned for removal, which the provision step refuses
@@ -375,8 +378,8 @@ export default defineRailway(() => {
       ...logsOf('LOGS_KEY_FORGE'),
     },
     volumeMounts: { '/data': forgeData },
-    // why: Forge takes up to 30 seconds to stop, and Railway kills the process 10 seconds after the terminate signal when this is left unset; 35 leaves the stop its room. Four transport and four page children, the service, the README worker and the background repack are counted at about 2,234 MiB together, hence 3 GB and one processor
-    deploy: { drainingSeconds: 35, limitOverride: { containers: { cpu: 1, memoryBytes: 3000000000 } } },
+    // why: Forge takes up to 30 seconds to stop, and Railway kills the process 10 seconds after the terminate signal when this is left unset; 35 leaves the stop its room. Two transport and two page children, the service, the README worker and the background repack are counted at about 1,434 MiB together, hence 2 GB; Railway bills what is used, so the ceiling bounds what a flood can cost
+    deploy: { drainingSeconds: 35, limitOverride: { containers: { cpu: 0.5, memoryBytes: 2000000000 } } },
     // why: the data directory's lease admits one process at a time, so a second replica is never added
     replicas: { 'europe-west4-drams3a': 1 },
   })
