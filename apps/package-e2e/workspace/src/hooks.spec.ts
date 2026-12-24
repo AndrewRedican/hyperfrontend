@@ -9,14 +9,17 @@
 
 import type { ConsumerRun } from '@hyperfrontend/testing/consumer'
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, before } from 'node:test'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { usePackedConsumer } from '@hyperfrontend/testing/consumer'
 import { createTempDir } from '@hyperfrontend/testing/fs'
 
-/** The hooks of the consumer: a fixer and a message check for a commit, a version check for a push, and the bump `hf push` makes first. */
+/**
+ * The hooks of the consumer: a fixer and a message check for a commit; for a push, a step that keeps what it reads on
+ * standard input, a version check and a slow step; and the bump `hf push` makes first.
+ */
 const HOOKS = [
   "import { defineHooks } from '@hyperfrontend/workspace/git-hooks'",
   '',
@@ -24,6 +27,7 @@ const HOOKS = [
   "  'pre-commit': [{ name: 'fix', run: ['node', 'tools/fix.mjs'], stageFixed: true }],",
   "  'commit-msg': [{ name: 'message', run: ['node', 'tools/message.mjs'], passArgs: true, failText: 'Start the message with a type.' }],",
   "  'pre-push': [",
+  "    { name: 'lines', run: ['node', 'tools/lines.mjs'] },",
   "    { name: 'version-check', run: ['hf', 'run', 'core:version-check'], failText: 'Push with npx hf push.' },",
   "    { name: 'slow', run: ['node', '-e', 'process.exit(0)'] },",
   '  ],',
@@ -51,6 +55,20 @@ const MESSAGE = [
   '',
 ].join('\n')
 
+/** The step that keeps the lines Git hands the pre-push hook, in a file the repository ignores. */
+const LINES = [
+  "import { mkdirSync, writeFileSync } from 'node:fs'",
+  '',
+  'const chunks = []',
+  'for await (const chunk of process.stdin) chunks.push(chunk)',
+  "mkdirSync('.hf', { recursive: true })",
+  "writeFileSync('.hf/lines.txt', Buffer.concat(chunks))",
+  '',
+].join('\n')
+
+/** Where the step keeps the lines, in the consumer. */
+const LINES_FILE = join('.hf', 'lines.txt')
+
 /** The workspace written into the consumer: one library with the release targets of the package. */
 const WORKSPACE = {
   '.gitignore': 'node_modules\n.hf\n',
@@ -58,6 +76,7 @@ const WORKSPACE = {
   'hooks.config.ts': HOOKS,
   'tools/fix.mjs': FIX,
   'tools/message.mjs': MESSAGE,
+  'tools/lines.mjs': LINES,
   'notes/staged.txt': 'staged, with a trailing space \n',
   'notes/partial.txt': 'partly staged, with a trailing space \n',
   'packages/core/project.json': {
@@ -206,20 +225,32 @@ describe('git commit through the installed hooks', () => {
 
 describe('git push through the installed hooks', () => {
   let plain: GitRun
+  let linesOfPlain: { read: string; written: string }
   let skipped: GitRun
   let pushed: ConsumerRun
 
   before(() => {
     git(['checkout', '-q', '--', 'notes/partial.txt'])
     plain = git(['push', '--set-upstream', 'origin', 'main'])
+    linesOfPlain = {
+      read: readFileSync(join(consumer.path, LINES_FILE), 'utf8'),
+      written: `refs/heads/main ${git(['rev-parse', 'HEAD']).stdout.trim()} refs/heads/main ${'0'.repeat(40)}\n`,
+    }
     consumer.write('hooks.local.config.ts', "export default { skip: ['slow'] }\n")
     skipped = git(['push', '--set-upstream', 'origin', 'main'], { HF_HOOKS_SKIP: 'version-check' })
     spawnSync('git', ['update-ref', '-d', 'refs/heads/main'], { cwd: remote.path })
     pushed = hf(['push', '--set-upstream', 'origin', 'main'])
   })
 
-  it('refuses a plain push that lacks a due bump, with the text of the version check', () => {
-    expect({ status: plain.status, said: plain.stderr.includes('Push with npx hf push.') }).toEqual({ status: 1, said: true })
+  it('refuses a plain push that lacks a due bump, for the version its manifest lacks, with the text of the version check', () => {
+    expect({
+      status: plain.status,
+      said: ['package.json: version-mismatch', 'Push with npx hf push.'].map((text) => plain.stderr.includes(text)),
+    }).toEqual({ status: 1, said: [true, true] })
+  })
+
+  it('hands a step the lines Git wrote to the hook, on its standard input', () => {
+    expect(linesOfPlain.read).toBe(linesOfPlain.written)
   })
 
   it('lists the steps a clone and an invocation skipped, each with what skipped it', () => {
@@ -238,5 +269,74 @@ describe('git push through the installed hooks', () => {
 
   it('leaves the local file of the clone ignored', () => {
     expect(git(['status', '--porcelain', '--ignored', '--', 'hooks.local.config.ts']).stdout).toBe('!! hooks.local.config.ts\n')
+  })
+})
+
+describe('git push of a branch that is not the one checked out', () => {
+  let refused: GitRun
+  let remoteAfterRefusal: string | undefined
+  let linesAfterRefusal: boolean
+  let notes: GitRun
+  let linesOfNotes: string
+  let tag: GitRun
+
+  before(() => {
+    consumer.write('packages/core/src/triple.ts', 'export const triple = (value: number): number => value * 3\n')
+    git(['add', '-A'])
+    git(['commit', '-q', '-m', 'feat(core): add triple'])
+    hf(['run', 'core:version'])
+    git(['checkout', '-q', '-b', 'feature'])
+    consumer.write('packages/core/src/quad.ts', 'export const quad = (value: number): number => value * 4\n')
+    git(['add', '-A'])
+    git(['commit', '-q', '-m', 'feat(core): add quad'])
+    rmSync(join(consumer.path, LINES_FILE), { force: true })
+    refused = git(['push', 'origin', 'main'])
+    remoteAfterRefusal = subjects(remote.path).at(0)
+    linesAfterRefusal = existsSync(join(consumer.path, LINES_FILE))
+    git(['notes', 'add', '-m', 'reviewed', 'main'])
+    // why: a step of the working tree runs for a push of notes, and the version check would judge feature's missing bump, which this push does not carry
+    notes = git(['push', 'origin', 'refs/notes/commits'], { HF_HOOKS_SKIP: 'version-check' })
+    linesOfNotes = readFileSync(join(consumer.path, LINES_FILE), 'utf8')
+    git(['tag', 'v-main', 'main'])
+    tag = git(['push', 'origin', 'v-main'], { HF_HOOKS_SKIP: 'version-check' })
+  })
+
+  it('refuses main pushed from a feature branch, naming the branch and commit carried and every step not run', () => {
+    expect({
+      status: refused.status,
+      said: [
+        `pre-push refused the push: it carries main at ${git(['rev-parse', 'main']).stdout.slice(0, 12)}, but the working tree holds feature at ${git(['rev-parse', 'feature']).stdout.slice(0, 12)},`,
+        'Not run: lines, version-check.',
+        'To push main, push it from a checkout of it: git checkout main && git push',
+        "CI's version check judges the push either way.",
+      ].map((text) => refused.stderr.includes(text)),
+    }).toEqual({ status: 1, said: [true, true, true, true] })
+  })
+
+  it('runs no step for a push it refuses, and sends nothing', () => {
+    expect({ lines: linesAfterRefusal, remote: remoteAfterRefusal }).toEqual({ lines: false, remote: 'chore(core): release version 0.1.0' })
+  })
+
+  it('does not refuse a push of notes from another branch, and hands its steps the line Git wrote', () => {
+    expect({
+      status: notes.status,
+      refused: notes.stderr.includes('refused the push'),
+      lines: linesOfNotes.startsWith('refs/notes/commits '),
+    }).toEqual({
+      status: 0,
+      refused: false,
+      lines: true,
+    })
+  })
+
+  it('does not refuse a push of a tag of a commit that is not checked out', () => {
+    expect({ status: tag.status, refused: tag.stderr.includes('refused the push') }).toEqual({ status: 0, refused: false })
+  })
+
+  it('leaves the repository as it was: no checkout, nothing staged and nothing changed', () => {
+    expect({
+      worktrees: git(['worktree', 'list', '--porcelain']).stdout.match(/^worktree /gm)?.length,
+      status: git(['status', '--porcelain']).stdout,
+    }).toEqual({ worktrees: 1, status: '' })
   })
 })
