@@ -3,6 +3,8 @@ import { execFileSync } from 'node:child_process'
 import { beforeEach } from 'node:test'
 import { describe, expect, it, jest } from '@hyperfrontend/testing'
 import { createGitClient, DEFAULT_GIT_CLIENT_CONFIG } from './factory'
+import { recoverStaged, setAsideStaged } from './operations/set-aside'
+import { hasStagedChanges } from './operations/stage'
 
 jest.mock('node:child_process')
 
@@ -22,6 +24,10 @@ jest.mock('./operations/stage', () => ({
   hasUnstagedChanges: jest.fn().mockReturnValue(false),
   discardChanges: jest.fn().mockReturnValue(true),
   discardAllChanges: jest.fn().mockReturnValue(true),
+}))
+jest.mock('./operations/set-aside', () => ({
+  setAsideStaged: jest.fn().mockReturnValue({ snapshot: null, recovered: null }),
+  recoverStaged: jest.fn().mockReturnValue(null),
 }))
 jest.mock('./operations/head-info', () => ({
   ...jest.requireActual<typeof import('./operations/head-info')>('./operations/head-info'),
@@ -86,9 +92,19 @@ jest.mock('./operations/manage-tags', () => ({
 }))
 jest.mock('./operations/operation-state', () => ({
   ...jest.requireActual<typeof import('./operations/operation-state')>('./operations/operation-state'),
-  getOperationState: jest
-    .fn()
-    .mockReturnValue({ inProgress: false, reason: null, details: { rebaseMerge: false, rebaseApply: false, mergeHead: false } }),
+  getOperationState: jest.fn().mockReturnValue({
+    inProgress: false,
+    reason: null,
+    details: {
+      rebaseMerge: false,
+      rebaseApply: false,
+      mergeHead: false,
+      cherryPickHead: false,
+      revertHead: false,
+      sequencer: false,
+      bisectLog: false,
+    },
+  }),
   isOperationInProgress: jest.fn().mockReturnValue(false),
 }))
 
@@ -352,6 +368,34 @@ describe('createGitClient', () => {
       const result = client.hasStagedChanges()
 
       expect(result).toBe(false)
+    })
+
+    it('hands the paths it is given to the staged check, with its own options', () => {
+      const client = createGitClient({ cwd: '/repo/ws', timeout: 5000 })
+
+      client.hasStagedChanges(['libs/a/package.json'])
+
+      expect(hasStagedChanges).toHaveBeenLastCalledWith(
+        expect.objectContaining({ cwd: '/repo/ws', timeout: 5000, files: ['libs/a/package.json'] })
+      )
+    })
+
+    it('hands the kept paths to the set-aside, with its own options', () => {
+      const client = createGitClient({ cwd: '/repo/ws', timeout: 5000 })
+
+      client.setAsideStaged({ keep: ['libs/a/package.json'] })
+
+      expect(setAsideStaged).toHaveBeenLastCalledWith(
+        expect.objectContaining({ cwd: '/repo/ws', timeout: 5000, keep: ['libs/a/package.json'] })
+      )
+    })
+
+    it('recovers staged changes with its own options', () => {
+      const client = createGitClient({ cwd: '/repo/ws', timeout: 5000 })
+
+      client.recoverStaged()
+
+      expect(recoverStaged).toHaveBeenLastCalledWith(expect.objectContaining({ cwd: '/repo/ws', timeout: 5000 }))
     })
 
     it('provides hasUnstagedChanges method', () => {

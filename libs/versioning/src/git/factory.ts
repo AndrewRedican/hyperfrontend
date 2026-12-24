@@ -7,6 +7,7 @@ import type { GitLogOptions } from './operations/log'
 import type { CreateTagOptions } from './operations/manage-tags'
 import type { GitOperationState } from './operations/operation-state'
 import type { ListTagsOptions } from './operations/query-tags'
+import type { RestoreOutcome, SetAsideStagedOptions, StagedSetAside } from './operations/set-aside'
 import type { StageOptions, DiscardChangesOptions } from './operations/stage'
 import type { RepositoryStatus } from './operations/status'
 import type { GitCommandOptions, GitFetchOptions, GitPushOptions } from './remote'
@@ -17,6 +18,7 @@ import { getCommitLog, getCommitsBetween, getCommitsSince, getCommit, commitExis
 import { createTag, deleteTag, pushTag } from './operations/manage-tags'
 import { getOperationState, isOperationInProgress } from './operations/operation-state'
 import { getTags, getTag, tagExists, getLatestTag, getTagsForPackage } from './operations/query-tags'
+import { recoverStaged, setAsideStaged } from './operations/set-aside'
 import { stage, unstage, stageAll, hasStagedChanges, hasUnstagedChanges, discardChanges, discardAllChanges } from './operations/stage'
 import {
   getStatus,
@@ -192,14 +194,44 @@ export interface GitClient {
   getCurrentBranch(): string | null
 
   /**
-   * Checks if there are staged changes.
+   * Checks whether the index differs from HEAD, in the whole index or only in the named paths.
+   *
+   * Paths are relative to the client's working directory, written with `/`, and matched by
+   * Git; a directory covers everything under it. Left out, the whole index counts; an empty
+   * list names nothing and answers false. When Git cannot answer (outside a repository, a path
+   * outside it), the answer is true.
+   *
+   * @param files - Paths to limit the check to
+   * @returns True if a named path, or any path when none are named, is staged with a change
+   * @throws {Error} When a path holds a character the client refuses, as `stage` does
    */
-  hasStagedChanges(): boolean
+  hasStagedChanges(files?: readonly string[]): boolean
 
   /**
    * Checks if there are unstaged changes.
    */
   hasUnstagedChanges(): boolean
+
+  /**
+   * Sets aside everything staged outside the kept paths, until the answer's `restore` puts it
+   * back. Paths are relative to the client's working directory and matched by Git; an empty
+   * list keeps nothing. A file under the Git directory records the snapshot until then, and
+   * what an earlier run left set aside is put back first.
+   *
+   * @param options - The paths kept
+   * @returns The snapshot, or null when nothing was set aside, what was recovered, and the way to put it back
+   * @throws {Error} During a merge, rebase, cherry-pick, revert or bisect with something to set
+   *   aside, for a path marked skip-worktree or assume-unchanged, or when Git refuses
+   */
+  setAsideStaged(options: Omit<SetAsideStagedOptions, 'cwd' | 'timeout'>): StagedSetAside
+
+  /**
+   * Puts back what a lost run left set aside, where the index still holds what HEAD held then.
+   *
+   * @returns The paths put back and the paths left as they are, or null when nothing was left
+   * @throws {Error} When the snapshot's file or its trees cannot be read
+   */
+  recoverStaged(): RestoreOutcome | null
 
   /**
    * Discards uncommitted changes to tracked files.
@@ -400,8 +432,10 @@ export function createGitClient(config: GitClientConfig = {}): GitClient {
     createEmptyCommit: (message, options) => createEmptyCommit(message, { ...opts, ...options }),
     getHead: () => getHead(opts),
     getCurrentBranch: () => getCurrentBranch(opts),
-    hasStagedChanges: () => hasStagedChanges(opts),
+    hasStagedChanges: (files) => hasStagedChanges({ ...opts, files }),
     hasUnstagedChanges: () => hasUnstagedChanges(opts),
+    setAsideStaged: (options) => setAsideStaged({ ...opts, ...options }),
+    recoverStaged: () => recoverStaged(opts),
     discardChanges: (options) => discardChanges({ ...opts, ...options }),
     discardAllChanges: () => discardAllChanges(opts),
     hasUntrackedFiles: () => hasUntrackedFiles(opts),
