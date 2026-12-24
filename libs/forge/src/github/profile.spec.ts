@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@hyperfrontend/testing'
-import { uploadsOf } from './profile'
+import { rootOf, uploadsOf } from './profile'
 
 describe('uploadsOf', () => {
   it.each([
@@ -12,5 +12,17 @@ describe('uploadsOf', () => {
     ['github.com over plain HTTP', 'http://api.github.com', 'http://api.github.com'],
   ])('answers where %s takes files', (_what, root, uploads) => {
     expect(uploadsOf(root)).toBe(uploads)
+  })
+})
+
+describe('rootOf', () => {
+  it.each([
+    ['github.com', 'https://github.com', 'https://api.github.com'],
+    ['an account of GHE.com', 'https://acme.ghe.com', 'https://api.acme.ghe.com'],
+    ['a GitHub Enterprise Server', 'https://github.example.com', 'https://github.example.com/api/v3'],
+    ['a name that only looks like GHE.com', 'https://acme.ghe.com.example.com', 'https://acme.ghe.com.example.com/api/v3'],
+    ['GHE.com over plain HTTP', 'http://acme.ghe.com', 'http://acme.ghe.com/api/v3'],
+  ])('answers where the API of %s is', (_what, origin, root) => {
+    expect(rootOf(origin)).toBe(root)
   })
 })

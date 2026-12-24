@@ -8,6 +8,9 @@ const PUBLIC_ORIGIN = 'https://github.com'
 // note: The API of that origin.
 const PUBLIC_API = 'https://api.github.com'
 
+// note: The web origin of a GHE.com account, whose API is served under `api.` of the same name.
+const OWN_ORIGIN = /^https:\/\/([a-z0-9-]+\.ghe\.com)$/
+
 // note: An API of GitHub's own on a name of its own, github.com's or a GHE.com account's, whose files go to the same name under `uploads.`.
 const OWN_API = /^https:\/\/api\.((?:[a-z0-9-]+\.ghe\.com)|github\.com)$/
 
@@ -37,6 +40,25 @@ export function uploadsOf(root: string): string {
   return root.endsWith(SERVER_API) ? `${root.slice(0, -SERVER_API.length)}/api/uploads` : root
 }
 
+/**
+ * Answers where GitHub's API is for a web origin, where nothing names its root.
+ *
+ * @param origin - The web origin of the server, without a trailing slash.
+ * @returns The root of its API.
+ *
+ * @example The three kinds of server
+ * ```typescript
+ * rootOf('https://github.com') // => 'https://api.github.com'
+ * rootOf('https://acme.ghe.com') // => 'https://api.acme.ghe.com'
+ * rootOf('https://github.example.com') // => 'https://github.example.com/api/v3'
+ * ```
+ */
+export function rootOf(origin: string): string {
+  if (origin === PUBLIC_ORIGIN) return PUBLIC_API
+  const own = OWN_ORIGIN.exec(origin)
+  return own === null ? `${origin}${SERVER_API}` : `https://api.${own[1] as string}`
+}
+
 /** How GitHub's API is reached and called. */
 export const PROFILE: HostProfile = /*#__PURE__*/ freeze({
   kind: 'github',
@@ -45,7 +67,7 @@ export const PROFILE: HostProfile = /*#__PURE__*/ freeze({
   nested: false,
   // why: GitHub's limit on many calls in a short time may come as a bare 403, with nothing but its words to tell it by
   limitPhrase: /secondary rate limit|abuse detection/i,
-  rootOf: (origin: string) => (origin === PUBLIC_ORIGIN ? PUBLIC_API : `${origin}/api/v3`),
+  rootOf,
   baseOf: (path: string) => `/repos/${path}`,
   headersOf: (token: string) => ({
     accept: 'application/vnd.github+json',
