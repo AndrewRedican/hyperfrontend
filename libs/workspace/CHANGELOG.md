@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.13.2](https://github.com/AndrewRedican/hyperfrontend/compare/05a2e53f30784dc39a6f8071d70fb046bbb67a93...8e646125b30baba837731889a210d91c52f7421b) - 2026-12-24
+
+### Bug Fixes
+
+- refuse hf push of another branch before push steps
+- end a failure excerpt at either coverage table
+
+### Dependency Updates
+
+- **lib-testing:** render the coverage table as Markdown
+- **lib-forge:** find a GHE.com account's API under its api. name
+- **lib-forge:** add a GitHub releases adapter with streamed uploads
+- **lib-forge:** export the repository address type from the root
+
 ## [0.13.1](https://github.com/AndrewRedican/hyperfrontend/compare/21684180f17fd662b995d28b415f0427b1a7ef97...4125d237787ced28ced477b4facbdcf881df975d) - 2026-12-24
 
 ### Bug Fixes
