@@ -1,4 +1,4 @@
-import { mkdirSync, symlinkSync } from 'node:fs'
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, sep } from 'node:path'
 import { beforeEach } from 'node:test'
@@ -67,6 +67,16 @@ describe('formatWhere', () => {
 })
 
 describe('formatText', () => {
+  it('reads a configuration written since an earlier lookup found none', async () => {
+    rmSync(join(workspace.path, '.prettierrc'))
+    const unconfigured = await formatText(createFsTree(workspace.path), 'a.ts', 'const  a = "x";')
+    writeFileSync(join(workspace.path, '.prettierrc'), '{ "semi": false, "singleQuote": true }\n')
+    expect({ unconfigured, configured: await formatText(createFsTree(workspace.path), 'a.ts', 'const  a = "x";') }).toEqual({
+      unconfigured: 'const a = "x";\n',
+      configured: "const a = 'x'\n",
+    })
+  })
+
   it('formats a text with the configuration that applies at the path', async () => {
     expect(await formatText(createFsTree(workspace.path), 'a.ts', 'const  a = "x";')).toBe("const a = 'x'\n")
   })

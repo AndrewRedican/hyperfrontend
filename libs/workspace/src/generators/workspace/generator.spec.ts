@@ -1,6 +1,8 @@
+import { execFileSync } from 'node:child_process'
 import { join, posix } from 'node:path'
 import { createMemoryTree } from '@hyperfrontend/project-scope/vfs'
 import { describe, expect, it } from '@hyperfrontend/testing'
+import { useTempDir } from '@hyperfrontend/testing/fs'
 import { readJson } from '../shared/tree'
 import { workspaceGenerator } from './generator'
 
@@ -17,6 +19,7 @@ describe('workspaceGenerator', () => {
     expect(tree.listChanges().map((change) => change.path)).toEqual([
       '.gitignore',
       '.hfignore',
+      '.prettierrc',
       'hf.json',
       'lint.base.config.ts',
       'tsconfig.base.json',
@@ -138,5 +141,76 @@ describe('workspaceGenerator', () => {
     const tree = createMemoryTree({}, { root: REPO_ROOT })
     await workspaceGenerator(tree)
     expect(tree.read('lint.base.config.ts', 'utf-8')).toContain("import { PROJECTS_FAMILY } from '@hyperfrontend/workspace/lint'")
+  })
+
+  describe('the prettier configuration', () => {
+    /** A prettier that answers, for each file it formats, the options it was given that the written configuration sets. */
+    const PRETTIER = [
+      'module.exports = {',
+      '  format: async (source, options) => JSON.stringify({ semi: options.semi, singleQuote: options.singleQuote, printWidth: options.printWidth }),',
+      "  getFileInfo: async (file) => ({ ignored: false, inferredParser: file.endsWith('.ts') ? 'typescript' : null }),",
+      '  resolveConfig: async () => null,',
+      '}',
+      '',
+    ].join('\n')
+
+    const dir = useTempDir({
+      tree: { 'node_modules/prettier/package.json': { name: 'prettier', main: 'index.js' }, 'node_modules/prettier/index.js': PRETTIER },
+    })
+
+    it('is written in the style the generators write code in where the repository has none', async () => {
+      const tree = createMemoryTree()
+      await workspaceGenerator(tree, { skipFormat: true })
+      expect(readJson(tree, '.prettierrc')).toEqual({ semi: false, singleQuote: true, trailingComma: 'es5', printWidth: 140 })
+    })
+
+    it.each([
+      ['a .prettierrc of its own', { '.prettierrc': '{ "semi": true }\n' }, '{ "semi": true }\n'],
+      ['a configuration file of another name', { 'prettier.config.mjs': 'export default {}\n' }, null],
+      ['a field of its manifest', { 'package.json': '{ "name": "consumer", "prettier": { "semi": true } }' }, null],
+      [
+        "a .gitignore, which makes it a repository the generator adopts, formatted by prettier's defaults",
+        { '.gitignore': 'mine\n' },
+        null,
+      ],
+    ])('is not written where the repository has %s', async (_, files, kept) => {
+      const tree = createMemoryTree(files)
+      await workspaceGenerator(tree, { skipFormat: true })
+      expect(tree.read('.prettierrc', 'utf-8')).toBe(kept)
+    })
+
+    it('is not written into a repository whose code was committed before the workspace was set up', async () => {
+      dir.write('src/index.ts', 'export const a = "a";\n')
+      execFileSync('git', ['init', '-q'], { cwd: dir.path })
+      execFileSync('git', ['add', 'src'], { cwd: dir.path })
+      execFileSync(
+        'git',
+        ['-c', 'user.name=Spec', '-c', 'user.email=spec@example.com', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'code'],
+        {
+          cwd: dir.path,
+        }
+      )
+      const tree = createMemoryTree({}, { root: dir.path })
+      await workspaceGenerator(tree, { skipFormat: true })
+      expect(tree.read('.prettierrc', 'utf-8')).toBeNull()
+    })
+
+    it('formats what the generator wrote by the configuration it writes, before that is on disk', async () => {
+      const tree = createMemoryTree({}, { root: dir.path })
+      await workspaceGenerator(tree)
+      expect(tree.read('lint.base.config.ts', 'utf-8')).toBe('{"semi":false,"singleQuote":true,"printWidth":140}')
+    })
+
+    it('formats an adopted repository that configures no prettier by what prettier finds alone', async () => {
+      const tree = createMemoryTree({ '.gitignore': 'mine\n' }, { root: dir.path })
+      await workspaceGenerator(tree)
+      expect(tree.read('lint.base.config.ts', 'utf-8')).toBe('{}')
+    })
+
+    it("formats by the repository's own configuration alone where it has one", async () => {
+      const tree = createMemoryTree({ 'prettier.config.mjs': 'export default {}\n' }, { root: dir.path })
+      await workspaceGenerator(tree)
+      expect(tree.read('lint.base.config.ts', 'utf-8')).toBe('{}')
+    })
   })
 })

@@ -39,6 +39,8 @@ export interface Prettier {
   getFileInfo(file: string, options: FileInfoOptions): Promise<FileSupport>
   /** The configuration that applies to a file, or null when none does. */
   resolveConfig(file: string, options: ResolveConfigOptions): Promise<Record<string, unknown> | null>
+  /** Forgets the configurations found so far, a missing one included, so the next lookup reads the disk again. */
+  clearConfigCache?(): Promise<void>
 }
 
 /**
@@ -106,6 +108,8 @@ export async function formatText(
   const systemPath = join(tree.root, path)
   const support = await prettier.getFileInfo(systemPath, { ignorePath: join(tree.root, '.prettierignore') })
   if (support.ignored || support.inferredParser === null) return content
+  // why: prettier remembers a directory it found no configuration in, and a tree committed since may have written one there
+  await prettier.clearConfigCache?.()
   return prettier.format(content, { ...(await prettier.resolveConfig(systemPath, { editorconfig: true })), filepath: systemPath })
 }
 

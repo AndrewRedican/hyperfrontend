@@ -10,9 +10,10 @@ import type { WorkspaceGeneratorOptions } from './options'
 import { join } from 'node:path'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { DEFAULT_HOOKS, SOURCES_LOCAL_FILE, stubDirectory, writeHooksSetup, writeStubs } from '../hooks/generator'
-import { formatFiles } from '../shared/format'
+import { formatFiles, prettierOf } from '../shared/format'
 import { generateFiles } from '../shared/templates'
-import { updateJson } from '../shared/tree'
+import { updateJson, writeJson } from '../shared/tree'
+import { PRETTIER_CONFIG, PRETTIER_FILE, prettierConfigured, untrackedWorkspace, withWrittenConfig } from './prettier'
 
 /** The file whose presence marks a workspace root. */
 const WORKSPACE_FILE = 'hf.json'
@@ -49,8 +50,11 @@ const TEMPLATES = join(typeof __dirname === 'string' ? __dirname : import.meta.d
 /**
  * Writes the root configuration of a workspace: `hf.json` with the target defaults of the
  * packaged executors, `tsconfig.base.json` with an empty alias map, a base lint configuration
- * registering the `projects` rule family, `.hfignore`, and a `.gitignore` when there is none.
- * The root manifest, where there is one, becomes an ES module package, since the configurations
+ * registering the `projects` rule family, `.hfignore`, and a `.gitignore` when there is none. A
+ * repository whose setup this run creates, with no `.gitignore` and nothing in the workspace
+ * tracked but the root manifest, also gets a `.prettierrc` in the style the generators write code
+ * in, unless prettier reads a configuration of its own there already, so that formatting keeps
+ * that code as it is written. The root manifest, where there is one, becomes an ES module package, since the configurations
  * written are modules, and gains the Node.js type declarations the configurations name, on the
  * major of the running Node.js, for the next `npm install` to fetch. Asked for hooks, it also
  * writes a first `hooks.config.ts`, ignores the clone's local file and installs the stubs; asked
@@ -74,7 +78,7 @@ const TEMPLATES = join(typeof __dirname === 'string' ? __dirname : import.meta.d
  *
  * const tree = createFsTree(process.cwd())
  * await workspaceGenerator(tree, { skipFormat: true })
- * commitChanges(tree) // writes hf.json, tsconfig.base.json, lint.base.config.ts, .hfignore and, when missing, .gitignore; settles package.json
+ * commitChanges(tree) // writes hf.json, tsconfig.base.json, lint.base.config.ts, .hfignore and, when missing, .gitignore and .prettierrc; settles package.json
  * ```
  *
  * @example With Git hooks, installed again on every install of the repository
@@ -93,12 +97,17 @@ export async function workspaceGenerator(
       '--prepare adds a script to the root package.json beside --hooks: pass --hooks, from a directory that has a package.json'
     )
   }
+  // why: a repository with no .gitignore and no code tracked yet is one whose setup this run creates, so its formatting starts in the generators' style; any other is adopted, and where it configures no prettier it formats by prettier's defaults on purpose
+  const formatting = !tree.exists('.gitignore') && untrackedWorkspace(tree.root) && !prettierConfigured(tree)
   generateFiles(tree, TEMPLATES, '.', {})
   tree.write('.hfignore', HF_IGNORE)
   if (!tree.exists('.gitignore')) tree.write('.gitignore', GIT_IGNORE)
+  if (formatting) writeJson(tree, PRETTIER_FILE, PRETTIER_CONFIG)
   if (tree.exists(ROOT_MANIFEST)) settleRootManifest(tree)
   if (options.hooks === true) writeHooks(tree, options.prepare === true, env)
-  if (!options.skipFormat) await formatFiles(tree)
+  if (options.skipFormat === true) return
+  const prettier = prettierOf(tree.root)
+  await formatFiles(tree, formatting ? withWrittenConfig(prettier) : prettier)
 }
 
 /**
