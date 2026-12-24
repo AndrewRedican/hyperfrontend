@@ -26,6 +26,7 @@ const immutable: ShieldSettings = {
     targets: [
       { name: 'statistics', serviceId: 'ec78af16-6ffe-4a2c-a845-e91f30b22514' },
       { name: 'run-state', serviceId: 'aab4d995-499b-4552-9ae6-da0eed35b136' },
+      { name: 'forge', serviceId: 'deff1c4f-328a-4ada-8720-6712878234a7' },
     ],
     ruleAllowance: 3,
   },
