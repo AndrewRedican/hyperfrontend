@@ -191,6 +191,10 @@ describe('stripView', () => {
     it.each(['read', 'inspect', 'trace'] as const)('marks no stance but %s on a page written in it', (stance) => {
       expect(strip({ stance }).split('aria-current="true"')).toHaveLength(2)
     })
+
+    it('offers none on a page no stance changes, and keeps the way to clone', () => {
+      expect(strip({ stance: null })).toContain('<div class="acts"><details class="pop">')
+    })
   })
 
   describe('the way to clone', () => {

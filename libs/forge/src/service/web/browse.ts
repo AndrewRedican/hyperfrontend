@@ -193,13 +193,13 @@ function startPicks(files: readonly TreeEntry[]): readonly StartPick[] {
 export function browseHandlers(deps: PageDeps): BrowseHandlers {
   const { runtime } = deps
   const clone = (visit: Visit): string => `${runtime.values.http.FORGE_ORIGIN}${visit.names.base}.git`
-  const strip = async (visit: Visit, latest: RefTip | null): Promise<string> =>
+  const strip = async (visit: Visit, latest: RefTip | null, stances = true): Promise<string> =>
     stripView({
       names: visit.names,
       record: visit.record,
       provenance: await provenanceOf(deps, visit.record),
       latest,
-      stance: visit.prefs.stance,
+      stance: stances ? visit.prefs.stance : null,
       here: visit.here,
       clone: clone(visit),
       now: runtime.now(),
@@ -238,7 +238,8 @@ export function browseHandlers(deps: PageDeps): BrowseHandlers {
       if (!own) throw httpError(404, 'not-found')
       return answerPage(deps, visit, {
         title: path,
-        body: `${await strip(visit, null)}${ledeView(visit.record)}${emptyView(visit.record, clone(visit))}`,
+        // why: the three stances show one and the same page of a repository without a commit, so none is offered
+        body: `${await strip(visit, null, false)}${ledeView(visit.record)}${emptyView(visit.record, clone(visit))}`,
       })
     }
     const { resolved } = read
