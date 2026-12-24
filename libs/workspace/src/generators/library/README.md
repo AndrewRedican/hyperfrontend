@@ -1,6 +1,6 @@
 # library
 
-Creates a TypeScript library of the workspace: its `package.json` and `project.json` (with the typecheck, test and build targets), its TypeScript, lint and test configurations, an alias in `tsconfig.base.json`, a README and an entry module. With `--publishable`, the generator named make-publishable runs on it next.
+Creates a TypeScript library of the workspace: its `package.json` and `project.json` (with the typecheck, test and build targets), its TypeScript, lint and test configurations, an alias in `tsconfig.base.json`, a README, and an entry module with a spec that loads it. With `--publishable`, the generator named make-publishable runs on it next.
 
 ```bash
 npx hf generate library my-utils \
@@ -21,6 +21,8 @@ npx hf generate library my-utils --publishable --formats=esm,cjs
 | `--keywords`    | npm keywords, used with `--publishable`                                                                             |
 | `--formats`     | The bundle formats, used with `--publishable`                                                                       |
 | `--skipFormat`  | Leave the written files unformatted                                                                                 |
+
+The test configuration measures every source module, the entry included, against full coverage, and the spec it starts with loads the entry, so the tests pass as generated and code written into the entry is measured. A module that only re-exports has nothing to measure: name it in [`coverageExclude`](https://www.hyperfrontend.dev/docs/libraries/testing/runner/#api-TestConfig) once it is one.
 
 The licence comes from the root manifest. The manifest states no repository: the build writes the root manifest's, with the library's directory, into the package it publishes, so a package published from the library carries both. The version flow links the changelog it writes to the root manifest's repository too, so the root is the one place either is stated.
 

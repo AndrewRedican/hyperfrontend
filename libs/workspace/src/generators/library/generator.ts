@@ -140,7 +140,8 @@ function writeProjectJson(tree: Tree, plan: LibraryPlan): void {
  * `tsconfig.base.json`; then, for a publishable one, runs the generator named
  * `make-publishable` on it, the workspace's own where it provides one. The README names the
  * package and what it is for, and says how to install it only once the library is publishable.
- * It writes nothing where the library's directory is already there, another project holds its
+ * The entry comes with a spec that loads it, so the tests pass as generated and the entry's
+ * code is measured against the coverage the test configuration demands. It writes nothing where the library's directory is already there, another project holds its
  * name, or another package or an alias of the base tsconfig holds its package name.
  *
  * @param tree - The tree, rooted at the workspace
