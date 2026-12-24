@@ -24,4 +24,4 @@ PRAGMA application_id = ${LINES_APPLICATION_ID};
 `
 
 /** The scripts that build the schema of a store of lines, in order, under the same rules as the scripts of the four stores. */
-export const LINE_MIGRATIONS: readonly string[] = freeze([SCHEMA_1])
+export const LINE_MIGRATIONS: readonly string[] = /*#__PURE__*/ freeze([SCHEMA_1])

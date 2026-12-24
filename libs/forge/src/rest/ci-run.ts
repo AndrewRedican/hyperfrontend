@@ -53,7 +53,7 @@ interface PullRequestEvent {
 }
 
 /** What each event that starts a run is to a pipeline, on the hosts whose events are named alike. */
-export const TRIGGERS: Readonly<Record<string, CiRun['trigger']>> = freeze({
+export const TRIGGERS: Readonly<Record<string, CiRun['trigger']>> = /*#__PURE__*/ freeze({
   push: 'push',
   pull_request: 'change',
   workflow_dispatch: 'manual',

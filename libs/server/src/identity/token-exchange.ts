@@ -24,7 +24,7 @@ export interface TokenRequest {
 }
 
 // note: The error codes OAuth 2.0 and OpenID Connect register for an authorization answer and a token answer. Only these reach a log line; any other text a provider sends is noted as `other`.
-const REGISTERED_ERRORS: readonly string[] = freeze([
+const REGISTERED_ERRORS: readonly string[] = /*#__PURE__*/ freeze([
   'access_denied',
   'invalid_request',
   'unauthorized_client',

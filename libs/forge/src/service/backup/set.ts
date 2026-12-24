@@ -75,7 +75,7 @@ const HEX_64 = /^[0-9a-f]{64}$/
 const REPOSITORY_ID = /^[0-9a-f]{32}$/
 
 /** The keys of a set, each under a prefix of its own so that finding the sets never lists their objects. */
-export const SET_KEYS = freeze({
+export const SET_KEYS = /*#__PURE__*/ freeze({
   /** The prefix of every marker. */
   markers: 'started/',
   /** The prefix of every manifest. */

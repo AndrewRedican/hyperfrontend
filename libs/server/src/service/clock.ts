@@ -22,7 +22,7 @@ export interface ClockDeps {
 export const LONGEST_TIMER_MS = 2147483647
 
 /** The clock a service runs on when none is injected: the wall clock and the global timers, bound when the module loads. */
-export const systemClock: ServiceClock = freeze({
+export const systemClock: ServiceClock = /*#__PURE__*/ freeze({
   now: () => dateNow(),
   setTimeout: (callback: () => void, ms: number) => setTimeout(callback, ms),
   // why: the contract types a handle as opaque, and the only handles this clock is given are the ones it returned

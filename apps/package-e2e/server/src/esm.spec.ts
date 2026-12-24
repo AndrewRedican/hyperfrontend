@@ -331,6 +331,107 @@ describe('@hyperfrontend/server ESM', () => {
     expect(shipped).toEqual({ exit: 0, lines: ['started', 'stopping cause=signal signal=SIGTERM', 'stopped'] })
   })
 
+  it('exports the two steps of the forward entry', () => {
+    const names = consumer.run(async () => {
+      const entry = await import('@hyperfrontend/server/forward')
+      return Object.keys(entry)
+        .filter((name) => typeof entry[name] === 'function')
+        .sort()
+    })
+    expect(names).toEqual(['byHost', 'forward'])
+  })
+
+  it('forwards a chunked upload by its host to an upstream that reads the client at one hop for the gateway', () => {
+    const forwarded = consumer.run(async () => {
+      const { createHash, timingSafeEqual } = await import('node:crypto')
+      const { request } = await import('node:http')
+      const { jsonResponse, route, router, startService } = await import('@hyperfrontend/server')
+      const { asSecret } = await import('@hyperfrontend/server/environment')
+      const { byHost, forward } = await import('@hyperfrontend/server/forward')
+      const KEY = 'gateway-key-'.repeat(4)
+      const digestOf = (text: string): Buffer => createHash('sha256').update(text).digest()
+      const gatewayDigest = digestOf(KEY)
+      const isGatewayKey = (presented: unknown): boolean =>
+        typeof presented === 'string' && timingSafeEqual(digestOf(presented), gatewayDigest)
+      const upstream = await startService({
+        port: 0,
+        host: '127.0.0.1',
+        trustedProxyHops: (headers) => (isGatewayKey(headers['x-gateway-key']) ? 1 : 0),
+        steps: [
+          router({
+            echo: route('POST', '/echo', async (incoming, context) =>
+              jsonResponse(200, {
+                digest: createHash('sha256')
+                  .update(await incoming.body.bytes(2 * 1048576))
+                  .digest('hex'),
+                host: incoming.headers.host,
+                forwardedFor: incoming.headers['x-forwarded-for'],
+                apiKey: incoming.headers['x-api-key'],
+                expect: incoming.headers.expect,
+                client: context.client.address,
+              })
+            ),
+          }),
+        ],
+      })
+      const gateway = await startService({
+        port: 0,
+        host: '127.0.0.1',
+        trustedProxyHops: 1,
+        steps: [
+          byHost({
+            'api.example': forward({
+              origin: `http://127.0.0.1:${upstream.port}`,
+              name: 'api',
+              key: asSecret({ minLength: 32 }).read(KEY),
+              keyHeader: 'x-gateway-key',
+            }),
+          }),
+        ],
+      })
+      const call = (
+        method: string,
+        headers: Record<string, string>,
+        chunks: number
+      ): Promise<{ status: number | undefined; text: string }> =>
+        new Promise((resolve, reject) => {
+          const outgoing = request({ host: '127.0.0.1', port: gateway.port, method, path: '/echo', agent: false, headers }, (response) => {
+            const received: Buffer[] = []
+            response.on('data', (chunk: Buffer) => received.push(chunk))
+            response.on('end', () => resolve({ status: response.statusCode, text: Buffer.concat(received).toString('utf8') }))
+          })
+          outgoing.on('error', reject)
+          for (let index = 0; index < chunks; index += 1) {
+            outgoing.write(Buffer.alloc(65536, 'Z'))
+          }
+          outgoing.end()
+        })
+      try {
+        const upload = await call(
+          'POST',
+          { host: 'api.example', 'x-forwarded-for': '198.51.100.1, 203.0.113.5', 'x-api-key': 'client-key' },
+          16
+        )
+        const other = await call('GET', { host: 'other.example' }, 0)
+        const echoed = JSON.parse(upload.text)
+        return { status: upload.status, ...echoed, host: echoed.host.replace(String(upstream.port), '<port>'), other: other.status }
+      } finally {
+        await gateway.close()
+        await upstream.close()
+      }
+    })
+    expect(forwarded).toEqual({
+      status: 200,
+      digest: createHash('sha256').update(Buffer.alloc(1048576, 'Z')).digest('hex'),
+      host: '127.0.0.1:<port>',
+      forwardedFor: '203.0.113.5',
+      apiKey: 'client-key',
+      expect: '100-continue',
+      client: '203.0.113.5',
+      other: 404,
+    })
+  })
+
   it('exports the store functions from the store entry', () => {
     const names = consumer.run(async () => {
       const entry = await import('@hyperfrontend/server/store')

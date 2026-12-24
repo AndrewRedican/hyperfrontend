@@ -215,6 +215,7 @@ const coreLibraries: NavItem[] = [
     children: [
       { slug: 'architecture', href: '/docs/libraries/server/architecture' },
       { slug: 'environment', href: '/docs/libraries/server/environment' },
+      { slug: 'forward', href: '/docs/libraries/server/forward' },
       { slug: 'identity', href: '/docs/libraries/server/identity' },
       { slug: 'lines', href: '/docs/libraries/server/lines' },
       { slug: 'manifest', href: '/docs/libraries/server/manifest' },

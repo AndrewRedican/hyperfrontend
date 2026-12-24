@@ -235,13 +235,7 @@ The script has to learn, on whichever host runs it, which pull request it is che
 
 ```ts
 import { appendFileSync, readFileSync } from 'node:fs'
-import { absent } from '@hyperfrontend/forge'
-import type { RepositoryAddress } from '@hyperfrontend/forge/address'
-import { ciHostOf } from '@hyperfrontend/forge/any-host'
-import { forgejoChangeRequests, forgejoEnvironment } from '@hyperfrontend/forge/forgejo'
-import { githubChangeRequests, githubEnvironment } from '@hyperfrontend/forge/github'
-import { gitlabChangeRequests, gitlabEnvironment } from '@hyperfrontend/forge/gitlab'
-import { repositoryAt } from '@hyperfrontend/forge/hosts'
+import { changeRequestsOf, ciHostOf } from '@hyperfrontend/forge/any-host'
 ```
 
 Replace the line `const base: string[] = []` with:
@@ -269,30 +263,12 @@ if (ci?.summary) ci.summary(markdown)
 Then add the rest to the end of the file:
 
 ```ts
-/** Picks the adapter of the host the repository is on. */
-function changeRequestsOf(repository: RepositoryAddress | null) {
-  switch (repository?.host.kind) {
-    case 'github':
-      return githubChangeRequests(githubEnvironment(repository, process.env))
-    case 'gitlab':
-      return gitlabChangeRequests(gitlabEnvironment(repository, process.env))
-    case 'forgejo':
-      return forgejoChangeRequests(forgejoEnvironment(repository, process.env))
-    default:
-      return absent(`No adapter for the remote ${repository?.base ?? 'origin'}.`)
-  }
-}
-
-if (change === null) {
+if (ci === null || change === null) {
   console.log(notCi ?? 'Not a pull request run, so there is no note to keep.')
 } else if (change.fork) {
   console.log("A fork's pull request: its token cannot write a note, so the table stays in the job.")
 } else {
-  const server = process.env['FORGEJO_SERVER_URL']
-  const declared = server ? { [new URL(server).hostname]: { kind: 'forgejo', origin: server } as const } : undefined
-  const origin = ['remote', 'get-url', 'origin']
-  const remote = execFileSync('git', origin, { encoding: 'utf8' }).trim()
-  const { value: changes, reason } = changeRequestsOf(repositoryAt(remote, declared))
+  const { value: changes, reason } = changeRequestsOf(ci, process.env)
   if (changes === null) throw new Error(reason)
   const request = await changes.find(change.headBranch, change.baseBranch)
   if (request === null) throw new Error(`No open pull request for ${change.headBranch}.`)
@@ -300,7 +276,7 @@ if (change === null) {
 }
 ```
 
-[`repositoryAt`](/docs/libraries/forge/hosts#api-repositoryAt) reads the `origin` remote into a [`RepositoryAddress`](/docs/libraries/forge/address#api-RepositoryAddress) whose `host.kind` says which adapter applies. github.com, gitlab.com and codeberg.org are known by name; a Forgejo instance of your own is not, so the script [declares](/docs/libraries/forge/hosts#api-DeclaredHosts) the server its CI names. Each environment reader, such as [`githubEnvironment`](/docs/libraries/forge/github#api-githubEnvironment), takes the host's token from the variable its CI uses: `GITHUB_TOKEN`, `GITLAB_TOKEN` or `FORGEJO_TOKEN`. [`githubChangeRequests`](/docs/libraries/forge/github#api-githubChangeRequests), [`gitlabChangeRequests`](/docs/libraries/forge/gitlab#api-gitlabChangeRequests) and [`forgejoChangeRequests`](/docs/libraries/forge/forgejo#api-forgejoChangeRequests) answer the same [`ChangeRequests`](/docs/libraries/forge#api-ChangeRequests), so the code after the `switch` reads the same on every host. [`find`](/docs/libraries/forge#api-ChangeRequests-method-find) answers the open pull request from the [`headBranch`](/docs/libraries/forge#api-ChangeRun-prop-headBranch) into the base. A pull request from a [`fork`](/docs/libraries/forge#api-ChangeRun-prop-fork) is passed over first: no host hands such a run a token that may write to your repository.
+[`changeRequestsOf`](/docs/libraries/forge/any-host#api-changeRequestsOf) opens the pull requests through the adapter of the host the job runs on. The CI host already names that host in [`kind`](/docs/libraries/forge#api-CiHost-prop-kind) and the repository in [`repository`](/docs/libraries/forge#api-CiHost-prop-repository), read from the job's own variables, so a Forgejo instance of your own needs nothing declared. It takes the variables beside the CI host for the token, from the variable each host's CI uses: `GITHUB_TOKEN`, `GITLAB_TOKEN` or `FORGEJO_TOKEN`. Every adapter answers the same [`ChangeRequests`](/docs/libraries/forge#api-ChangeRequests), so the code after it reads the same on every host. [`find`](/docs/libraries/forge#api-ChangeRequests-method-find) answers the open pull request from the [`headBranch`](/docs/libraries/forge#api-ChangeRun-prop-headBranch) into the base. A pull request from a [`fork`](/docs/libraries/forge#api-ChangeRun-prop-fork) is passed over first: no host hands such a run a token that may write to your repository.
 
 Run the script again. After the table it prints why it found no pull request:
 
@@ -493,4 +469,4 @@ git push
 
 The job passes, and the pull request still holds one comment: the same one, edited, now reading `### Coverage: 100.00% of lines` over a table with no uncovered lines.
 
-You now have a coverage gate you own. Each push tests only what the change reaches, merges those projects' reports into one table, and keeps it as one comment that every later push edits. The script never asks which host it runs on: [`ciHostOf`](/docs/libraries/forge/any-host#api-ciHostOf) reads the run, the remote picks the adapter, and the host differs only in the job file and the token it hands the step.
+You now have a coverage gate you own. Each push tests only what the change reaches, merges those projects' reports into one table, and keeps it as one comment that every later push edits. The script never asks which host it runs on: [`ciHostOf`](/docs/libraries/forge/any-host#api-ciHostOf) reads the run and the host it runs on, [`changeRequestsOf`](/docs/libraries/forge/any-host#api-changeRequestsOf) picks the adapter from it, and the host differs only in the job file and the token it hands the step.

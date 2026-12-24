@@ -131,18 +131,19 @@ export type ForgeSettings = {
 export type ResolvedLimits = { readonly [Name in keyof ForgeLimits]-?: number }
 
 /** The range and the default of each limit. */
-export const LIMIT_RANGES: Readonly<Record<keyof ForgeLimits, readonly [min: number, max: number, fallback: number]>> = freeze({
-  repositories: [1, 100000, 1000],
-  profiles: [1, 100000, 10000],
-  collaborators: [1, 10000, 100],
-  hooks: [1, 100, 10],
-  tokens: [1, 1000, 20],
-  tokenDays: [1, 3660, 366],
-  profileIdleDays: [30, 3660, 180],
-  trashDays: [1, 3660, 30],
-  backupDays: [1, 3660, 30],
-  backupMonths: [0, 1200, 12],
-})
+export const LIMIT_RANGES: Readonly<Record<keyof ForgeLimits, readonly [min: number, max: number, fallback: number]>> =
+  /*#__PURE__*/ freeze({
+    repositories: [1, 100000, 1000],
+    profiles: [1, 100000, 10000],
+    collaborators: [1, 10000, 100],
+    hooks: [1, 100, 10],
+    tokens: [1, 1000, 20],
+    tokenDays: [1, 3660, 366],
+    profileIdleDays: [30, 3660, 180],
+    trashDays: [1, 3660, 30],
+    backupDays: [1, 3660, 30],
+    backupMonths: [0, 1200, 12],
+  })
 
 /** The tenant when the settings name none. */
 export const DEFAULT_TENANT = 'forge'

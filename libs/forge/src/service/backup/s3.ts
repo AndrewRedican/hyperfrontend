@@ -57,7 +57,7 @@ interface S3Body {
   readonly sha256: string
 }
 
-const OPTION_NAMES: readonly string[] = freeze([
+const OPTION_NAMES: readonly string[] = /*#__PURE__*/ freeze([
   'endpoint',
   'region',
   'bucket',

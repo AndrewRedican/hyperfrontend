@@ -1,5 +1,6 @@
 import type { GitCommitOptions } from './commit'
 import { execFileSync } from 'node:child_process'
+import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { DEFAULT_COMMIT_OPTIONS, escapeFilePath } from './commit'
 
 /**
@@ -25,6 +26,15 @@ export interface StageOptions extends GitCommitOptions {
 
   /** Force add (ignore gitignore) */
   readonly force?: boolean
+
+  /** Throw Git's own message when it refuses, instead of answering false */
+  readonly throwOnRefusal?: boolean
+}
+
+/** What a failed Git process carries beside its message. */
+interface GitFailure {
+  /** What Git wrote to its standard error */
+  readonly stderr?: unknown
 }
 
 /**
@@ -32,11 +42,16 @@ export interface StageOptions extends GitCommitOptions {
  *
  * @param files - Array of file paths relative to working directory
  * @param options - Configuration for the staging operation
- * @returns True if staging succeeded
+ * @returns True if staging succeeded; false when Git refuses, unless `throwOnRefusal` is set
+ * @throws {Error} With Git's message when Git refuses and `throwOnRefusal` is set
  *
  * @example Stage files for commit
  * stage(['package.json', 'CHANGELOG.md'])
  * stage(['.'], { all: true })
+ *
+ * @example Learn why Git refused
+ * stage(['missing.txt'], { throwOnRefusal: true })
+ * // throws - Git refused to stage missing.txt: fatal: pathspec 'missing.txt' did not match any files
  */
 export function stage(files: readonly string[], options: StageOptions = {}): boolean {
   const opts = { ...DEFAULT_COMMIT_OPTIONS, ...options }
@@ -64,8 +79,10 @@ export function stage(files: readonly string[], options: StageOptions = {}): boo
       stdio: ['pipe', 'pipe', 'pipe'],
     })
     return true
-  } catch {
-    return false
+  } catch (error) {
+    if (!opts.throwOnRefusal) return false
+    const said = String((error as GitFailure).stderr ?? '').trim() || (error as Error).message
+    throw createError(`Git refused to stage ${files.join(', ')}: ${said}`)
   }
 }
 
@@ -114,19 +131,67 @@ export function stageAll(options: GitCommitOptions = {}): boolean {
 }
 
 /**
- * Checks if there are staged changes.
- *
- * @param options - Configuration for the operation
- * @returns True if there are staged changes ready to commit
- *
- * @example Check for staged changes before committing
- * if (hasStagedChanges()) { createCommit('...') }
+ * Options for checking the index for staged changes.
  */
-export function hasStagedChanges(options: GitCommitOptions = {}): boolean {
-  const opts = { ...DEFAULT_COMMIT_OPTIONS, ...options }
+export interface HasStagedChangesOptions extends GitCommitOptions {
+  /**
+   * Paths the check is limited to, relative to the working directory and written with `/`.
+   * A directory covers everything under it. Left out, the whole index is compared with HEAD;
+   * an empty list names nothing, so nothing in it can be staged.
+   */
+  readonly files?: readonly string[]
+}
+
+/**
+ * Checks whether the index differs from HEAD, in the whole index or only in the named paths.
+ *
+ * Git itself matches the paths, from the working directory: a workspace below the repository
+ * root names its files from its own directory, and how that directory is spelled (a Windows
+ * short name, a symbolic link) does not enter the match. A staged addition, change or
+ * deletion of a named path counts; a named path Git does not know counts as unchanged. Git for
+ * Windows also reads `\` as a separator; Git elsewhere does not, so there
+ * `libs\test\package.json` does not name `libs/test/package.json`.
+ *
+ * When Git cannot answer, as outside a repository or for a path outside it, the answer is
+ * true: a caller that commits when something is staged then meets Git's own failure, rather
+ * than skipping as if nothing were staged.
+ *
+ * @param options - Working directory, timeout, and the paths to limit the check to
+ * @returns True if a named path, or any path when none are named, is staged with a change
+ * @throws {Error} When a path is empty, too long, or holds a character outside letters,
+ *   digits, `/`, `\`, `-`, `_`, `.` and space
+ *
+ * @example Ignoring what someone else staged
+ * ```typescript
+ * // why: another file was staged before the release ran; only the release's own files decide
+ * stage(['libs/test/package.json', 'libs/test/CHANGELOG.md'])
+ * hasStagedChanges({ files: ['libs/test/package.json', 'libs/test/CHANGELOG.md'] })
+ * // => false when both files already hold what HEAD holds
+ * hasStagedChanges()
+ * // => true: the whole index holds the other file
+ * ```
+ *
+ * @example An empty list is not the whole index
+ * ```typescript
+ * hasStagedChanges({ files: [] })
+ * // => false, whatever is staged
+ * ```
+ */
+export function hasStagedChanges(options: HasStagedChangesOptions = {}): boolean {
+  const { files, ...rest } = options
+  const opts = { ...DEFAULT_COMMIT_OPTIONS, ...rest }
+
+  if (files && files.length === 0) {
+    return false
+  }
+
+  const args = ['diff', '--cached', '--quiet']
+  if (files) {
+    args.push('--', ...files.map((file) => escapeFilePath(file)))
+  }
 
   try {
-    execFileSync('git', ['diff', '--cached', '--quiet'], {
+    execFileSync('git', args, {
       encoding: 'utf-8',
       cwd: opts.cwd,
       timeout: opts.timeout,

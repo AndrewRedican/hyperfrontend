@@ -87,4 +87,4 @@ PRAGMA application_id = ${APPLICATION_ID};
  * Every script after the first only adds a table, an index or a column that may be null, so the release before it keeps working on the file.
  * A script that removes or renames also raises the `readable_from` row of `meta` to its own number, and every release below it then refuses the file.
  */
-export const MIGRATIONS: readonly string[] = freeze([SCHEMA_1])
+export const MIGRATIONS: readonly string[] = /*#__PURE__*/ freeze([SCHEMA_1])

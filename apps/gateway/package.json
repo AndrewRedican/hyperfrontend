@@ -1,0 +1,11 @@
+{
+  "name": "@hyperfrontend/gateway",
+  "version": "0.0.0",
+  "description": "The one public door of the run-state and statistics APIs: it tells them apart by host, forwards each request to its service over the private network with the gateway's key, and consults the shield as the services do.",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@hyperfrontend/immutable-api-utils": "1.0.8",
+    "@hyperfrontend/server": "0.9.0"
+  }
+}

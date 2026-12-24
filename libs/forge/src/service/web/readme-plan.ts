@@ -36,7 +36,7 @@ export const README_TEXT_BYTES = 524288
 export const README_MARKDOWN_BYTES = 65536
 
 // note: The names a README goes by, in the order they are looked for, compared without regard to case.
-const NAMES: readonly string[] = freeze(['readme.md', 'readme.markdown', 'readme', 'readme.txt'])
+const NAMES: readonly string[] = /*#__PURE__*/ freeze(['readme.md', 'readme.markdown', 'readme', 'readme.txt'])
 
 const GAVE_UP = 'This README could not be rendered, so it is shown as text.'
 const BUSY = 'The README renderer is busy, so this README is shown as text; reload the page to render it.'

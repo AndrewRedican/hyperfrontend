@@ -59,7 +59,7 @@ export interface SqliteSettings {
 }
 
 // note: The names of the options, which are all an options object may hold.
-const OPTIONS: readonly string[] = freeze([
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze([
   'path',
   'busyTimeoutMs',
   'synchronous',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@hyperfrontend/testing'
-import { repeatsCredential } from './repeated-credential'
+import { repeatsCredential, repeatsHost } from './repeated-credential'
 
 describe('repeatsCredential', () => {
   it.each([
@@ -26,4 +26,20 @@ describe('repeatsCredential', () => {
   ])('is false for %j', (rawHeaders) => {
     expect(repeatsCredential(rawHeaders)).toBe(false)
   })
+})
+
+describe('repeatsHost', () => {
+  it.each([[['Host', 'api.example', 'Host', 'admin.example']], [['Host', 'api.example', 'host', 'admin.example']]])(
+    'is true for %j',
+    (rawHeaders) => {
+      expect(repeatsHost(rawHeaders)).toBe(true)
+    }
+  )
+
+  it.each([[['Host', 'api.example']], [[]], [['Host', 'api.example', 'X-Note', 'host']], [['X-Note', 'Host', 'Host', 'api.example']]])(
+    'is false for %j',
+    (rawHeaders) => {
+      expect(repeatsHost(rawHeaders)).toBe(false)
+    }
+  )
 })

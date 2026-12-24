@@ -107,10 +107,10 @@ const DIGEST_LENGTH = 43
 const DELIVERY_KEY = /^[A-Za-z0-9_-]{1,255}$/
 
 /** The answer to a delivery the host's verifier refused. */
-export const SIGNATURE_REFUSED: WebhookReading = freeze({ event: null, problem: 'signature', member: null })
+export const SIGNATURE_REFUSED: WebhookReading = /*#__PURE__*/ freeze({ event: null, problem: 'signature', member: null })
 
 /** The answer to a delivery whose body is no JSON object. */
-export const BODY_REFUSED: WebhookReading = freeze({ event: null, problem: 'body', member: null })
+export const BODY_REFUSED: WebhookReading = /*#__PURE__*/ freeze({ event: null, problem: 'body', member: null })
 
 /**
  * Answers an event read.

@@ -197,8 +197,11 @@ export function createMockGitClient(commits: readonly Partial<ConventionalCommit
     }),
     getHead: () => 'abc123',
     getCurrentBranch: () => 'main',
+    getOperationState: () => ({ inProgress: false, reason: null, details: {} }),
     hasStagedChanges: () => false,
     hasUnstagedChanges: () => false,
+    setAsideStaged: () => ({ snapshot: null, recovered: null, restore: () => ({ restored: [], superseded: [] }) }),
+    recoverStaged: () => null,
     hasUntrackedFiles: () => false,
     getStatus: () => ({
       clean: true,

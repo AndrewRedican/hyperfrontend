@@ -16,7 +16,7 @@ import { sha256Hex, tenantProblem } from './rules'
 import { storeError } from './store-error'
 
 // note: The names of the options, which are all an options object may hold.
-const OPTIONS: readonly string[] = freeze(['root', 'sync'])
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['root', 'sync'])
 
 /** Writes bytes through an open file descriptor and answers how many of them the system took. */
 export type DescriptorWrite = (descriptor: number, bytes: Uint8Array) => number

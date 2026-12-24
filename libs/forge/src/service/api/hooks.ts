@@ -29,7 +29,7 @@ interface HookAnswer {
 const HOOK_ID = /^[0-9a-f]{32}$/
 
 // note: The events a hook may ask for: a changed branch, a changed tag.
-const EVENTS: readonly string[] = freeze(['push', 'tag'])
+const EVENTS: readonly string[] = /*#__PURE__*/ freeze(['push', 'tag'])
 
 /**
  * Describes a hook for an answer.

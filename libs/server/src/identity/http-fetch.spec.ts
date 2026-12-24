@@ -1,6 +1,6 @@
 import type { IncomingMessage, RequestOptions, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import type { RequestFunction } from './http-fetch'
+import type { RequestFunction } from '../service/request-function'
 import type { HttpAnswer, HttpCall } from './types'
 import { createServer, request as plainRequest } from 'node:http'
 import { createDeferred, describe, expect, it, waitUntil } from '@hyperfrontend/testing'

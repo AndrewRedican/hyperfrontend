@@ -7,7 +7,7 @@ import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 export type Role = 'prose' | 'source' | 'test' | 'settings' | 'automation' | 'data' | 'asset' | 'legal' | 'generated'
 
 /** What each role is called on a page. */
-export const ROLE_LABELS: Readonly<Record<Role, string>> = freeze({
+export const ROLE_LABELS: Readonly<Record<Role, string>> = /*#__PURE__*/ freeze({
   prose: 'Documentation',
   source: 'Source',
   test: 'Tests',
@@ -20,7 +20,7 @@ export const ROLE_LABELS: Readonly<Record<Role, string>> = freeze({
 })
 
 // note: How much a file of each role helps someone new to a repository, before its name and its depth are weighed.
-const ROLE_HELP: Readonly<Record<Role, number>> = freeze({
+const ROLE_HELP: Readonly<Record<Role, number>> = /*#__PURE__*/ freeze({
   prose: 0.9,
   source: 0.5,
   legal: 0.35,
@@ -32,7 +32,7 @@ const ROLE_HELP: Readonly<Record<Role, number>> = freeze({
   generated: 0,
 })
 
-const LOCKS = createSet([
+const LOCKS = /*#__PURE__*/ createSet([
   'package-lock.json',
   'npm-shrinkwrap.json',
   'yarn.lock',
@@ -45,29 +45,84 @@ const LOCKS = createSet([
   'poetry.lock',
   'uv.lock',
 ])
-const GENERATED_DIRECTORIES = createSet(['dist', 'build', 'out', 'generated', 'vendor', 'node_modules', '__snapshots__', 'coverage'])
-const AUTOMATION_DIRECTORIES = createSet(['.github', '.gitlab', '.circleci', '.husky', 'scripts', 'ci'])
-const AUTOMATION_NAMES = createSet(['makefile', 'dockerfile', 'justfile', 'jenkinsfile', '.gitlab-ci.yml', 'procfile'])
-const TEST_DIRECTORIES = createSet(['test', 'tests', '__tests__', 'e2e', 'spec', '__mocks__', '__fixtures__', 'fixtures'])
-const PROSE_DIRECTORIES = createSet(['docs', 'doc', 'documentation', 'guides'])
-const ASSET_DIRECTORIES = createSet(['assets', 'public', 'static', 'images', 'img', 'fonts', 'media'])
-const PROSE_NAMES = createSet(['readme', 'changelog', 'contributing', 'authors', 'history', 'news', 'todo', 'security', 'code_of_conduct'])
-const LEGAL_STEMS = freeze(['license', 'licence', 'copying', 'notice', 'patents', 'unlicense'])
-const PROSE_ENDINGS = createSet(['md', 'markdown', 'mdx', 'txt', 'rst', 'adoc'])
-const SETTINGS_ENDINGS = createSet(['json', 'jsonc', 'json5', 'yaml', 'yml', 'toml', 'ini', 'cfg', 'conf', 'env', 'properties'])
-const DATA_ENDINGS = createSet(['csv', 'tsv', 'sql', 'xml', 'ndjson', 'parquet'])
-const AUTOMATION_ENDINGS = createSet(['sh', 'bash', 'zsh', 'ps1', 'bat', 'cmd'])
-const PICTURE_ENDINGS = createSet(['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'svg', 'ico', 'bmp'])
-const ASSET_ENDINGS = createSet(['woff', 'woff2', 'ttf', 'otf', 'eot', 'mp3', 'mp4', 'webm', 'wav', 'pdf', 'zip', 'gz', 'tar'])
+const GENERATED_DIRECTORIES = /*#__PURE__*/ createSet([
+  'dist',
+  'build',
+  'out',
+  'generated',
+  'vendor',
+  'node_modules',
+  '__snapshots__',
+  'coverage',
+])
+const AUTOMATION_DIRECTORIES = /*#__PURE__*/ createSet(['.github', '.gitlab', '.circleci', '.husky', 'scripts', 'ci'])
+const AUTOMATION_NAMES = /*#__PURE__*/ createSet(['makefile', 'dockerfile', 'justfile', 'jenkinsfile', '.gitlab-ci.yml', 'procfile'])
+const TEST_DIRECTORIES = /*#__PURE__*/ createSet(['test', 'tests', '__tests__', 'e2e', 'spec', '__mocks__', '__fixtures__', 'fixtures'])
+const PROSE_DIRECTORIES = /*#__PURE__*/ createSet(['docs', 'doc', 'documentation', 'guides'])
+const ASSET_DIRECTORIES = /*#__PURE__*/ createSet(['assets', 'public', 'static', 'images', 'img', 'fonts', 'media'])
+const PROSE_NAMES = /*#__PURE__*/ createSet([
+  'readme',
+  'changelog',
+  'contributing',
+  'authors',
+  'history',
+  'news',
+  'todo',
+  'security',
+  'code_of_conduct',
+])
+const LEGAL_STEMS = /*#__PURE__*/ freeze(['license', 'licence', 'copying', 'notice', 'patents', 'unlicense'])
+const PROSE_ENDINGS = /*#__PURE__*/ createSet(['md', 'markdown', 'mdx', 'txt', 'rst', 'adoc'])
+const SETTINGS_ENDINGS = /*#__PURE__*/ createSet([
+  'json',
+  'jsonc',
+  'json5',
+  'yaml',
+  'yml',
+  'toml',
+  'ini',
+  'cfg',
+  'conf',
+  'env',
+  'properties',
+])
+const DATA_ENDINGS = /*#__PURE__*/ createSet(['csv', 'tsv', 'sql', 'xml', 'ndjson', 'parquet'])
+const AUTOMATION_ENDINGS = /*#__PURE__*/ createSet(['sh', 'bash', 'zsh', 'ps1', 'bat', 'cmd'])
+const PICTURE_ENDINGS = /*#__PURE__*/ createSet(['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'svg', 'ico', 'bmp'])
+const ASSET_ENDINGS = /*#__PURE__*/ createSet([
+  'woff',
+  'woff2',
+  'ttf',
+  'otf',
+  'eot',
+  'mp3',
+  'mp4',
+  'webm',
+  'wav',
+  'pdf',
+  'zip',
+  'gz',
+  'tar',
+])
 
 // note: What a name holds when the file is where someone new would start.
-const STARTERS = freeze(['guide', 'start', 'intro', 'overview', 'tutorial', 'usage', 'install', 'architecture', 'contributing'])
+const STARTERS = /*#__PURE__*/ freeze([
+  'guide',
+  'start',
+  'intro',
+  'overview',
+  'tutorial',
+  'usage',
+  'install',
+  'architecture',
+  'contributing',
+])
 
 // note: Names of files that record and do not explain, which help someone new less than their role says.
-const LEDGERS = createSet(['changelog', 'history', 'news', 'authors', 'security', 'code_of_conduct', 'todo'])
+const LEDGERS = /*#__PURE__*/ createSet(['changelog', 'history', 'news', 'authors', 'security', 'code_of_conduct', 'todo'])
 
 // note: Names a newcomer is helped by, each with what the file is.
-const KNOWN_NAMES = createMap<string, string>([
+const KNOWN_NAMES = /*#__PURE__*/ createMap<string, string>([
   ['readme', 'Start here'],
   ['changelog', 'What changed, by version'],
   ['contributing', 'How to contribute'],
@@ -92,7 +147,7 @@ const KNOWN_NAMES = createMap<string, string>([
 ])
 
 // note: What a file is by the ending of its name, where no name above says more.
-const KNOWN_ENDINGS = createMap<string, string>([
+const KNOWN_ENDINGS = /*#__PURE__*/ createMap<string, string>([
   ['ts', 'TypeScript'],
   ['tsx', 'TypeScript'],
   ['mts', 'TypeScript'],

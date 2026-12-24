@@ -30,7 +30,15 @@ describe('getOperationState', () => {
         expect.objectContaining({
           inProgress: true,
           reason: 'rebase-interactive',
-          details: { rebaseMerge: true, rebaseApply: false, mergeHead: false },
+          details: {
+            rebaseMerge: true,
+            rebaseApply: false,
+            mergeHead: false,
+            cherryPickHead: false,
+            revertHead: false,
+            sequencer: false,
+            bisectLog: false,
+          },
         })
       )
     })
@@ -49,7 +57,15 @@ describe('getOperationState', () => {
         expect.objectContaining({
           inProgress: true,
           reason: 'rebase-apply',
-          details: { rebaseMerge: false, rebaseApply: true, mergeHead: false },
+          details: {
+            rebaseMerge: false,
+            rebaseApply: true,
+            mergeHead: false,
+            cherryPickHead: false,
+            revertHead: false,
+            sequencer: false,
+            bisectLog: false,
+          },
         })
       )
     })
@@ -68,7 +84,15 @@ describe('getOperationState', () => {
         expect.objectContaining({
           inProgress: true,
           reason: 'merge-in-progress',
-          details: { rebaseMerge: false, rebaseApply: false, mergeHead: true },
+          details: {
+            rebaseMerge: false,
+            rebaseApply: false,
+            mergeHead: true,
+            cherryPickHead: false,
+            revertHead: false,
+            sequencer: false,
+            bisectLog: false,
+          },
         })
       )
     })
@@ -85,7 +109,15 @@ describe('getOperationState', () => {
         expect.objectContaining({
           inProgress: false,
           reason: null,
-          details: { rebaseMerge: false, rebaseApply: false, mergeHead: false },
+          details: {
+            rebaseMerge: false,
+            rebaseApply: false,
+            mergeHead: false,
+            cherryPickHead: false,
+            revertHead: false,
+            sequencer: false,
+            bisectLog: false,
+          },
         })
       )
     })
@@ -102,7 +134,15 @@ describe('getOperationState', () => {
         expect.objectContaining({
           inProgress: true,
           reason: 'rebase-interactive',
-          details: { rebaseMerge: true, rebaseApply: true, mergeHead: true },
+          details: {
+            rebaseMerge: true,
+            rebaseApply: true,
+            mergeHead: true,
+            cherryPickHead: true,
+            revertHead: true,
+            sequencer: true,
+            bisectLog: true,
+          },
         })
       )
     })
@@ -120,6 +160,26 @@ describe('getOperationState', () => {
     })
   })
 
+  describe.each([
+    ['CHERRY_PICK_HEAD', 'cherry-pick-in-progress', 'cherryPickHead'],
+    ['REVERT_HEAD', 'revert-in-progress', 'revertHead'],
+    ['sequencer', 'sequencer-in-progress', 'sequencer'],
+    ['BISECT_LOG', 'bisect-in-progress', 'bisectLog'],
+  ])('%s detection', (name, reason, detail) => {
+    it(`returns ${reason} when ${name} exists`, () => {
+      mockExecFileSync.mockReturnValue('.git\n')
+      mockExistsSync.mockImplementation((path) => String(path).endsWith(name))
+
+      const state = getOperationState()
+
+      expect(state).toEqual({
+        inProgress: true,
+        reason,
+        details: expect.objectContaining({ [detail]: true, rebaseMerge: false, rebaseApply: false, mergeHead: false }),
+      })
+    })
+  })
+
   describe('error handling', () => {
     it('returns stable state when git command fails', () => {
       mockExecFileSync.mockImplementation(() => {
@@ -132,7 +192,15 @@ describe('getOperationState', () => {
         expect.objectContaining({
           inProgress: false,
           reason: null,
-          details: { rebaseMerge: false, rebaseApply: false, mergeHead: false },
+          details: {
+            rebaseMerge: false,
+            rebaseApply: false,
+            mergeHead: false,
+            cherryPickHead: false,
+            revertHead: false,
+            sequencer: false,
+            bisectLog: false,
+          },
         })
       )
     })

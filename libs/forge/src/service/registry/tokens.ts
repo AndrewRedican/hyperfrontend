@@ -72,7 +72,7 @@ export type TokenWriterDeps = Pick<TokenDeps, 'collections' | 'tenant' | 'prefix
 const DAY_MS = 86400000
 
 /** The scopes each choice gives. */
-export const SCOPES: Readonly<Record<TokenScope, readonly string[]>> = freeze({
+export const SCOPES: Readonly<Record<TokenScope, readonly string[]>> = /*#__PURE__*/ freeze({
   read: ['git:read'],
   write: ['git:read', 'git:write'],
   admin: ['admin'],

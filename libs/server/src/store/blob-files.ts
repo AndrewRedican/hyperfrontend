@@ -29,7 +29,7 @@ export interface BlobFileSystem {
 }
 
 // note: The functions the store reads the disk with when a spec replaces neither.
-const NODE_FILE_SYSTEM: BlobFileSystem = freeze({ link: linkSync, inspect: lstatSync })
+const NODE_FILE_SYSTEM: BlobFileSystem = /*#__PURE__*/ freeze({ link: linkSync, inspect: lstatSync })
 
 /**
  * Reads the code of what a file function threw.

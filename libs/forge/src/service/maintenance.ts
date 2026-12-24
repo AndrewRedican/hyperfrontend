@@ -40,7 +40,7 @@ const DAY_MS = 86400000
 export const EXPIRED_TOKEN_DAYS = 30
 
 // note: What this one call packs with. Each pair comes after the instance's own and wins over it, so `gc.auto` stays 0 in every other child and no push or fetch ever packs. In the foreground the call's time limit, the background slot and the stop of the service hold the work; one thread, a 64 MiB window and a 32 MiB delta cache bound its memory.
-const GC_PAIRS: readonly string[] = freeze([
+const GC_PAIRS: readonly string[] = /*#__PURE__*/ freeze([
   '-c',
   'gc.auto=6700',
   '-c',
@@ -54,7 +54,7 @@ const GC_PAIRS: readonly string[] = freeze([
 ])
 
 // note: The lines of `count-objects -v` that make up a repository's size on disk, each in KiB: loose objects, packs and garbage.
-const SIZE_LINES: readonly string[] = freeze(['size', 'size-pack', 'size-garbage'])
+const SIZE_LINES: readonly string[] = /*#__PURE__*/ freeze(['size', 'size-pack', 'size-garbage'])
 
 // note: A deleted repository in the trash: its id, then the instance's time when it was deleted, in milliseconds.
 const TRASHED = /^[0-9a-f]{32}-(\d{1,16})\.git$/

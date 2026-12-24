@@ -57,8 +57,27 @@ const GIT_IGNORE = '.gitignore'
 /** The file in which a clone overrides sources, as the resolution hook reads it; named here so that no generator carries the hook. */
 export const SOURCES_LOCAL_FILE = 'hf.local.json'
 
-/** The files that hold one clone's preferences, which no repository tracks: what it leaves out of the hooks, and the sources it overrides. */
-const LOCAL_FILES: readonly string[] = [LOCAL_HOOKS_CONFIG, SOURCES_LOCAL_FILE]
+/** The directory the engine writes its graph state and its logs to. */
+const ENGINE_DIRECTORY = '.hf/'
+
+/** What no repository tracks: the files of one clone's preferences, what it leaves out of the hooks and the sources it overrides, and the directory the engine writes. */
+const IGNORED: readonly string[] = [LOCAL_HOOKS_CONFIG, SOURCES_LOCAL_FILE, ENGINE_DIRECTORY]
+
+/**
+ * A line of an ignore file, or an entry of the list above, as the path it names from the root.
+ * Git drops the spaces that end a line unless one is escaped, and a directory's contents, `.hf/*`
+ * or `.hf/**`, are as ignored as the directory.
+ *
+ * @param line - A line of `.gitignore`, or an entry it should hold
+ * @returns The path, without a leading slash, the spaces after it, or what names the directory's contents or the directory
+ */
+function ignoredPath(line: string): string {
+  return line
+    .replace(/(?<!\\)[ \t]+$/, '')
+    .replace(/^\//, '')
+    .replace(/\/\*{1,2}$/, '')
+    .replace(/\/$/, '')
+}
 
 /** The permissions of a stub: Git runs only a hook it may execute. */
 const EXECUTABLE = 0o755
@@ -69,7 +88,8 @@ const HERE = typeof __dirname === 'string' ? __dirname : import.meta.dirname
 
 /**
  * Writes what a workspace's hooks start from: the first configuration, unless the workspace has
- * one, and the lines that keep a clone's local files out of the repository.
+ * one, and the lines that keep a clone's local files and the engine's `.hf` directory out of the
+ * repository.
  *
  * @param tree - The tree, rooted at the workspace
  *
@@ -77,16 +97,18 @@ const HERE = typeof __dirname === 'string' ? __dirname : import.meta.dirname
  * ```typescript
  * import { writeHooksSetup } from '@hyperfrontend/workspace/generators/hooks'
  *
- * writeHooksSetup(tree) // writes hooks.config.ts when missing, and adds hooks.local.config.ts and hf.local.json to .gitignore
+ * writeHooksSetup(tree) // writes hooks.config.ts when missing, and adds hooks.local.config.ts, hf.local.json and .hf/ to .gitignore
  * ```
  */
 export function writeHooksSetup(tree: Tree): void {
   if (!tree.exists(HOOKS_CONFIG)) tree.write(HOOKS_CONFIG, DEFAULT_CONFIG)
   const ignored = tree.read(GIT_IGNORE, 'utf-8') ?? ''
-  const listed = ignored.split(/\r?\n/)
-  const missing = LOCAL_FILES.filter((file) => !listed.includes(file))
+  const listed = ignored.split(/\r?\n/).map(ignoredPath)
+  const missing = IGNORED.filter((entry) => !listed.includes(ignoredPath(entry)))
   if (missing.length === 0) return
-  tree.write(GIT_IGNORE, `${ignored}${ignored === '' || ignored.endsWith('\n') ? '' : '\n'}${missing.join('\n')}\n`)
+  // why: a file whose lines end in CRLF keeps them, so the lines added do not mix two endings in one file
+  const newline = ignored.includes('\r\n') ? '\r\n' : '\n'
+  tree.write(GIT_IGNORE, `${ignored}${ignored === '' || ignored.endsWith('\n') ? '' : newline}${missing.join(newline)}${newline}`)
 }
 
 /**

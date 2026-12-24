@@ -9,7 +9,8 @@ export type { GitLogOptions } from './log'
 export type { CreateTagOptions } from './manage-tags'
 export type { GitOperationStateReason, GitOperationState, GitOperationStateOptions } from './operation-state'
 export type { GitTagOptions, ListTagsOptions } from './query-tags'
-export type { StageOptions, DiscardChangesOptions } from './stage'
+export type { SetAsideStagedOptions, StagedSetAside, StagedSnapshot, RestoreOutcome } from './set-aside'
+export type { StageOptions, DiscardChangesOptions, HasStagedChangesOptions } from './stage'
 export type { GitStatusOptions, FileStatus, FileStatusEntry, RepositoryStatus } from './status'
 export { DEFAULT_COMMIT_OPTIONS, commit, amendCommit, amendCommitNoEdit, createEmptyCommit, escapeFilePath, escapeAuthor } from './commit'
 export { DEFAULT_DIFF_OPTIONS, getChangedFilesBetween, getChangedFilesBetweenWithStatus, getCommitWithFiles } from './diff'
@@ -29,6 +30,7 @@ export {
 export { createTag, deleteTag, pushTag, escapeGitMessage } from './manage-tags'
 export { DEFAULT_OPERATION_STATE_OPTIONS, getOperationState, isOperationInProgress } from './operation-state'
 export { DEFAULT_TAG_OPTIONS, getTags, getTag, tagExists, getLatestTag, getTagsForPackage, escapeGitTagPattern } from './query-tags'
+export { recoverStaged, setAsideStaged } from './set-aside'
 export { stage, unstage, stageAll, hasStagedChanges, hasUnstagedChanges, discardChanges, discardAllChanges } from './stage'
 export {
   DEFAULT_STATUS_OPTIONS,

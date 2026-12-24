@@ -97,7 +97,8 @@ export type { GitLogOptions } from './git/operations/log'
 export type { CreateTagOptions } from './git/operations/manage-tags'
 export type { GitOperationState, GitOperationStateReason, GitOperationStateOptions } from './git/operations/operation-state'
 export type { GitTagOptions, ListTagsOptions } from './git/operations/query-tags'
-export type { StageOptions } from './git/operations/stage'
+export type { SetAsideStagedOptions, StagedSetAside, StagedSnapshot, RestoreOutcome } from './git/operations/set-aside'
+export type { StageOptions, HasStagedChangesOptions } from './git/operations/stage'
 export type { GitStatusOptions, FileStatus, FileStatusEntry, RepositoryStatus } from './git/operations/status'
 export type { RegistryType } from './registry/factory'
 export type { PackageInfo } from './registry/models/package-info'
@@ -404,6 +405,7 @@ export {
   getTagsForPackage,
   escapeGitTagPattern,
 } from './git/operations/query-tags'
+export { recoverStaged, setAsideStaged } from './git/operations/set-aside'
 export { stage, unstage, stageAll, hasStagedChanges, hasUnstagedChanges } from './git/operations/stage'
 export {
   DEFAULT_STATUS_OPTIONS,

@@ -8,7 +8,7 @@ const CONNECTION_HEADERS: readonly string[] = ['connection', 'keep-alive', 'tran
 const DECIMAL_COUNT = /^(0|[1-9][0-9]*)$/
 
 // note: The prototype every object literal has, read once so a later change to the global cannot widen what counts as plain.
-const OBJECT_PROTOTYPE: unknown = getPrototypeOf({})
+const OBJECT_PROTOTYPE: unknown = /*#__PURE__*/ getPrototypeOf({})
 
 /**
  * Reports whether a value is a plain object: one written as a literal, or one without a prototype.

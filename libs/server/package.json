@@ -1,6 +1,6 @@
 {
   "name": "@hyperfrontend/server",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "Build Node.js HTTP services that start, stop and fail cleanly, with sign-in, storage and scheduled jobs built in.",
   "license": "MIT",
   "type": "module",
@@ -12,6 +12,7 @@
   "exports": {
     ".": "./src/index.js",
     "./environment": "./src/environment/index.js",
+    "./forward": "./src/forward/index.js",
     "./identity": "./src/identity/index.js",
     "./lines": "./src/lines/index.js",
     "./manifest": "./src/manifest/index.js",
@@ -30,6 +31,7 @@
     "http",
     "http-server",
     "router",
+    "reverse-proxy",
     "middleware",
     "service",
     "streaming",

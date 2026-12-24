@@ -20,7 +20,7 @@ import {
 import { storeError } from './store-error'
 
 // note: The names of the options, which are all an options object may hold.
-const OPTIONS: readonly string[] = freeze(['maxBytes', 'maxTotalBytes'])
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['maxBytes', 'maxTotalBytes'])
 
 /** One blob as the store keeps it. */
 interface Held {

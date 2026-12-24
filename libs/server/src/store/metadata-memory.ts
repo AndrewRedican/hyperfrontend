@@ -19,7 +19,7 @@ import {
 } from './rules'
 
 // note: The names of the options, which are all an options object may hold.
-const OPTIONS: readonly string[] = freeze(['maxDocumentBytes', 'maxDocuments'])
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['maxDocumentBytes', 'maxDocuments'])
 
 /** One document as the store keeps it. */
 interface Held {

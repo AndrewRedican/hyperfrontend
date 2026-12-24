@@ -17,10 +17,10 @@ export interface SessionCookieOptions {
 }
 
 // note: The name of the one option, which is all an options object may hold.
-const OPTIONS: readonly string[] = freeze(['refresh'])
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['refresh'])
 
 // note: The five methods of sessions, in the order their problems are listed.
-const SESSIONS_METHODS: readonly string[] = freeze(['read', 'issue', 'rotate', 'clear', 'revoke'])
+const SESSIONS_METHODS: readonly string[] = /*#__PURE__*/ freeze(['read', 'issue', 'rotate', 'clear', 'revoke'])
 
 /**
  * Lists what is wrong with the two arguments of the authenticator.

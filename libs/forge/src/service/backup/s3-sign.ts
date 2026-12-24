@@ -30,7 +30,7 @@ export interface S3Credentials {
 }
 
 /** The SHA-256 of no bytes: the payload of a request without a body. */
-export const EMPTY_SHA256 = createHash('sha256').update('').digest('hex')
+export const EMPTY_SHA256 = /*#__PURE__*/ createHash('sha256').update('').digest('hex')
 
 /**
  * Encodes a text as AWS Signature Version 4 canonicalises it: every byte but the unreserved characters of RFC 3986 as a percent and two

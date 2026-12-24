@@ -109,6 +109,7 @@ describe('libraryGenerator', () => {
       'libs/alpha/package.json',
       'libs/alpha/project.json',
       'libs/alpha/README.md',
+      'libs/alpha/src/index.spec.ts',
       'libs/alpha/src/index.ts',
       'libs/alpha/test.config.ts',
       'libs/alpha/tsconfig.json',

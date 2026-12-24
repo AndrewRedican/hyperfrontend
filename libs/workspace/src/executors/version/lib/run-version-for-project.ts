@@ -1,4 +1,5 @@
 import type { FlowConfig, FlowResult } from '@hyperfrontend/versioning/flow/models'
+import type { StagedSetAside } from '@hyperfrontend/versioning/git/operations'
 import type { ProjectConfiguration } from '../../../runner/contract'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -7,7 +8,7 @@ import { joinPosix, workspaceRelativePath } from '@hyperfrontend/project-scope/c
 import { readPackageJsonIfExists } from '@hyperfrontend/project-scope/project/package'
 import { createVersionFlow } from '@hyperfrontend/versioning/flow'
 import { executeFlow } from '@hyperfrontend/versioning/flow/executor'
-import { stage, amendCommitNoEdit } from '@hyperfrontend/versioning/git/operations'
+import { stage, amendCommitNoEdit, recoverStaged, setAsideStaged } from '@hyperfrontend/versioning/git/operations'
 import { changedFromHead } from './changed-from-head'
 import { changelogRepository } from './changelog-repository'
 import { isInUnstableGitState } from './is-in-unstable-git-state'
@@ -123,6 +124,13 @@ function implicitDependents(projects: Readonly<Record<string, ProjectConfigurati
  * - Links the changelog to the repository the root manifest states, before the project's own manifest and the remote
  * - Updates dependent package versions
  * - Tracks all modified files
+ * - When it commits, first puts back what a lost run left set aside, then lets the flow's commit
+ *   step set aside what was staged before the run, and sets it aside again around the amend
+ *   that adds the follow-up files: the version commit carries the release alone, its hooks run
+ *   on the real index, and a file staged before the run that the release writes is committed as
+ *   the working tree holds it
+ * - Fails the run when the follow-up files cannot be staged or amended into the version commit,
+ *   or what was set aside cannot be put back; both errors are reported, the first one first
  *
  * @param options - Configuration options for versioning
  * @returns Result containing success status, version info, and modified files
@@ -202,15 +210,36 @@ export async function runVersion(options: RunVersionOptions): Promise<RunVersion
     }
   }
 
-  logger.debug('Checking if git is in an unstable state (rebase/merge)')
+  logger.debug('Checking if git is in an unstable state (merge, rebase, cherry-pick, revert, bisect)')
   if (isInUnstableGitState(workspaceRoot)) {
-    logger.info('Skipping - git is in rebase/merge state')
+    logger.info('Skipping - a merge, rebase, cherry-pick, revert or bisect is in progress')
     return {
       success: true,
       bumped: false,
       previousVersion: null,
       newVersion: null,
       modifiedFiles: [],
+    }
+  }
+
+  if (!dryRun && !skipCommit) {
+    try {
+      // why: a run lost between setting aside and putting back leaves a snapshot under the Git directory; this puts it back before anything is staged again, never over what was committed since
+      const recovered = recoverStaged({ cwd: workspaceRoot })
+      if (recovered) {
+        logger.warn(
+          `Staged again what an earlier run left set aside: ${recovered.restored.join(', ') || 'nothing'}; left as staged since: ${recovered.superseded.join(', ') || 'nothing'}`
+        )
+      }
+    } catch (error) {
+      return {
+        success: false,
+        bumped: false,
+        previousVersion: null,
+        newVersion: null,
+        modifiedFiles: [],
+        error: `Could not put back what an earlier run left set aside: ${(error as Error).message}`,
+      }
     }
   }
 
@@ -363,13 +392,10 @@ export async function runVersion(options: RunVersionOptions): Promise<RunVersion
     modifiedFiles.push(...followUpFiles)
 
     if (!dryRun && !skipCommit) {
-      logger.debug('Staging and amending commit with the follow-up files')
-      try {
-        stage(followUpFiles, { cwd: workspaceRoot })
-        amendCommitNoEdit({ cwd: workspaceRoot })
-        logger.info('Amended commit to include the follow-up files')
-      } catch (error) {
-        logger.warn(`Could not amend commit with the follow-up files: ${error}`)
+      const failure = amendWithFollowUps(workspaceRoot, followUpFiles)
+      if (failure) {
+        logger.error(failure)
+        return { success: false, bumped: true, previousVersion, newVersion, modifiedFiles, error: failure, flowResult }
       }
     }
   }
@@ -384,4 +410,45 @@ export async function runVersion(options: RunVersionOptions): Promise<RunVersion
     modifiedFiles,
     flowResult,
   }
+}
+
+/**
+ * Stages the follow-up files and amends them into the version commit, with what else is staged set aside meanwhile.
+ *
+ * @param workspaceRoot - Absolute path to the workspace root
+ * @param files - The follow-up files, workspace-relative
+ * @returns What failed, the first failure first, or null when the commit carries the files and the staging is back
+ */
+function amendWithFollowUps(workspaceRoot: string, files: readonly string[]): string | null {
+  const logger = getLogger()
+  let aside: StagedSetAside
+  try {
+    // why: the amend must carry the follow-up files alone and its hooks must run on the real index; note: the run put back whatever an earlier run left set aside when it began
+    aside = setAsideStaged({ cwd: workspaceRoot, keep: files })
+  } catch (error) {
+    return `Could not set aside what is staged before amending the version commit: ${(error as Error).message}`
+  }
+  if (aside.snapshot)
+    logger.warn(
+      `Set aside ${aside.snapshot.paths.length} staged path(s) until the amend is made; ${aside.snapshot.file} records them until they are back`
+    )
+
+  let failure: string | null = null
+  try {
+    logger.debug('Staging and amending commit with the follow-up files')
+    stage(files, { cwd: workspaceRoot, throwOnRefusal: true })
+    amendCommitNoEdit({ cwd: workspaceRoot })
+    logger.info('Amended commit to include the follow-up files')
+  } catch (error) {
+    failure = `Could not amend the version commit with the follow-up files: ${(error as Error).message}`
+  }
+
+  try {
+    const { superseded } = aside.restore()
+    if (superseded.length > 0)
+      logger.warn(`Left as staged after the release commit (the release or a hook changed them): ${superseded.join(', ')}`)
+  } catch (error) {
+    failure = failure ? `${failure}; then ${(error as Error).message}` : (error as Error).message
+  }
+  return failure
 }

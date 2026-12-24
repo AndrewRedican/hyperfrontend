@@ -8,10 +8,11 @@
  * @module git-hooks/command
  */
 
+import type { Writable } from 'node:stream'
 import type { ProgressSink } from '../progress/terminal'
 import type { HookName, HookStep } from './config'
 import type { LoadedHooks } from './load'
-import type { HookHost } from './run'
+import type { HookHost, HookRun } from './run'
 import type { SkipSources } from './skips'
 import { spawn } from 'node:child_process'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
@@ -26,6 +27,7 @@ import { refusal } from '../runner/refusal'
 import { GIT_HOOKS, PUSH_STEPS } from './config'
 import { loadHooks } from './load'
 import { launchOf } from './program'
+import { pushedAway, pushedLines, refusedPush } from './pushed'
 import { runHook } from './run'
 import { namesOf, skipReason, unknownSkips } from './skips'
 import { fullyStaged, gitIn, restage } from './staged'
@@ -51,6 +53,8 @@ interface StartOptions {
   readonly env?: NodeJS.ProcessEnv
   /** Whether the platform shell starts it. */
   readonly shell?: boolean
+  /** What it reads on standard input; this process's standard input when none is given. */
+  readonly input?: Buffer | null
 }
 
 /** A `hooks run` read from the command line. */
@@ -106,10 +110,22 @@ function parseRun(argv: readonly string[]): RunRequest {
  * @returns The exit code, 1 for a program that cannot be started
  */
 function started(root: string, file: string, args: readonly string[], options: StartOptions): Promise<number> {
+  const { input = null, ...spawnOptions } = options
   return createPromise((resolve) => {
-    const child = spawn(file, args, { ...options, cwd: root, stdio: 'inherit', windowsHide: true })
+    const child = spawn(file, args, {
+      ...spawnOptions,
+      cwd: root,
+      stdio: input === null ? 'inherit' : ['pipe', 'inherit', 'inherit'],
+      windowsHide: true,
+    })
     child.on('error', () => resolve(1))
     child.on('close', (code) => resolve(code ?? 1))
+    if (input === null) return
+    // why: spawned with a pipe for standard input, the child always has a stream there
+    const stdin = child.stdin as Writable
+    // why: a step that never reads its input may end before it is written, and the broken pipe is no failure of the hook
+    stdin.on('error', () => undefined)
+    stdin.end(input)
   })
 }
 
@@ -118,20 +134,47 @@ function started(root: string, file: string, args: readonly string[], options: S
  * workspace root, with the step's variables over the environment.
  *
  * @param session - The workspace root and the stream written to
+ * @param input - The bytes every step reads on standard input, or null for this process's standard input
  * @returns The host the runner is given
  */
-function processHost(session: HooksSession): HookHost {
+function processHost(session: HooksSession, input: Buffer | null): HookHost {
   const git = gitIn(session.root)
   return {
     start: (step: HookStep, args) => {
       const launch = launchOf([...step.run, ...args], process, process.platform)
-      return started(session.root, launch.file, launch.args, { env: { ...process.env, ...step.env }, shell: launch.shell })
+      return started(session.root, launch.file, launch.args, {
+        env: { ...process.env, ...step.env },
+        shell: launch.shell,
+        input,
+      })
     },
     now: () => performance.now(),
     terminal: createTerminal(session.sink, process.env),
     fullyStaged: () => fullyStaged(git),
     restage: (before) => restage(git, before),
   }
+}
+
+/**
+ * Runs the steps of pre-push, each reading on standard input the lines Git wrote to the hook.
+ * Where the push carries a branch whose commit is not the one checked out, the steps, which judge
+ * the working tree, would judge something other than what reaches the remote: none runs, and the
+ * push is refused with a message saying why and how to push. A push of tags, notes or any other
+ * ref that is no branch, or of deletions, runs the steps as a push of the commit checked out.
+ *
+ * @param run - The hook, its steps, Git's arguments and which steps are skipped
+ * @param session - The workspace root and the stream written to
+ * @returns The exit code: 0 when every step that ran succeeded, 1 otherwise or when the push is refused
+ */
+async function runPrePush(run: HookRun, session: HooksSession): Promise<number> {
+  const input = await pushedLines(process.stdin, run.args)
+  const host = processHost(session, input)
+  const pushed = pushedAway(input?.toString('utf8') ?? '', gitIn(session.root))
+  const running = run.steps.map((step) => step.name).filter((step) => run.skipOf(step) === null)
+  // why: where the person left every step out, nothing would judge the working tree, so there is nothing to refuse
+  if (pushed.away.length === 0 || running.length === 0) return runHook(run, host)
+  host.terminal.line(refusedPush(running, pushed))
+  return 1
 }
 
 /**
@@ -144,16 +187,20 @@ function processHost(session: HooksSession): HookHost {
  */
 async function runNamed(request: RunRequest, session: HooksSession, loaded: LoadedHooks): Promise<number> {
   const { config, local } = loaded
-  const host = processHost(session)
+  const host = processHost(session, null)
   const sources: SkipSources = { env: process.env, local, only: request.only, skip: request.skip }
   for (const line of unknownSkips(config, sources)) host.terminal.line(line)
   const steps = config[request.hook] ?? []
   if (steps.length === 0) return 0
-  return runHook({ hook: request.hook, steps, args: request.args, skipOf: (step) => skipReason(request.hook, step, sources) }, host)
+  const run: HookRun = { hook: request.hook, steps, args: request.args, skipOf: (step) => skipReason(request.hook, step, sources) }
+  return request.hook === 'pre-push' ? runPrePush(run, session) : runHook(run, host)
 }
 
 /**
  * Runs `hooks run <hook>`: the steps of a hook, in order, as the stub of that hook starts them.
+ * The steps of pre-push read on standard input the lines Git wrote to the hook; a push of a branch
+ * whose commit is not the one checked out runs none of them and is refused, naming each branch
+ * and commit, every step not run, and how to push.
  *
  * @param argv - The arguments after `hooks`
  * @param session - The workspace root and the stream written to

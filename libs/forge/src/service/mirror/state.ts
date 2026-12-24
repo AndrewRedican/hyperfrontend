@@ -47,12 +47,12 @@ export const MOST_LISTED = 1000
 export const LISTED_BYTES = 524288
 
 /** The state of a mirror that has not run. */
-export const EMPTY_MIRROR_STATE: MirrorStateDocument = freeze({
+export const EMPTY_MIRROR_STATE: MirrorStateDocument = /*#__PURE__*/ freeze({
   schema: 1,
-  lastMirrored: freeze({}),
-  diverged: freeze({}),
+  lastMirrored: /*#__PURE__*/ freeze({}),
+  diverged: /*#__PURE__*/ freeze({}),
   divergedCount: 0,
-  extra: freeze([]),
+  extra: /*#__PURE__*/ freeze([]),
   extraCount: 0,
   lastAttemptAt: null,
   lastSuccessAt: null,

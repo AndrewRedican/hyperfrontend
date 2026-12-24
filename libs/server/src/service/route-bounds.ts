@@ -20,10 +20,10 @@ export type RouteBoundName = keyof RouteBounds
 export type RouteBoundsReceiver = (bounds: unknown) => void
 
 // note: A registered symbol, so a router and a listener of two copies of the kernel in one process meet on the same member.
-export const ROUTE_BOUNDS: symbol = symbolFor('@hyperfrontend/server/route-bounds')
+export const ROUTE_BOUNDS: symbol = /*#__PURE__*/ symbolFor('@hyperfrontend/server/route-bounds')
 
 // note: The bounds a route may set, in the order a router lists their problems.
-export const ROUTE_BOUND_NAMES: readonly RouteBoundName[] = freeze([
+export const ROUTE_BOUND_NAMES: readonly RouteBoundName[] = /*#__PURE__*/ freeze([
   'requestTimeoutMs',
   'readIdleTimeoutMs',
   'streamIdleTimeoutMs',

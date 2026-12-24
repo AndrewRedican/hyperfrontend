@@ -37,10 +37,10 @@ const C0_CONTROL = /[^ -\uffff]/
 const NEVER_IN_A_SEGMENT = /[\\\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/
 
 // note: How specific each kind is when two patterns match one path; a pattern that has no segment at a position ranks last there.
-const RANK = freeze({ static: 0, param: 1, wildcard: 2, none: 3 })
+const RANK = /*#__PURE__*/ freeze({ static: 0, param: 1, wildcard: 2, none: 3 })
 
 // note: The root pattern, which has no segment.
-const ROOT: ParsedPattern = freeze([])
+const ROOT: ParsedPattern = /*#__PURE__*/ freeze([])
 
 /**
  * Reports whether some canonical path can hold a static segment.

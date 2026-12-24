@@ -23,10 +23,10 @@ export interface DeclaredHost {
 export type DeclaredHosts = Readonly<Record<string, DeclaredHost>>
 
 /** Every provider the package knows the address scheme of, in a fixed order. */
-export const KNOWN_HOSTS: readonly KnownHost[] = freeze(['github', 'gitlab', 'bitbucket', 'azure-devops', 'forgejo', 'forge'])
+export const KNOWN_HOSTS: readonly KnownHost[] = /*#__PURE__*/ freeze(['github', 'gitlab', 'bitbucket', 'azure-devops', 'forgejo', 'forge'])
 
 /** The address scheme of every known provider, by its key. */
-export const SCHEMES: Readonly<Record<KnownHost, AddressScheme>> = freeze({
+export const SCHEMES: Readonly<Record<KnownHost, AddressScheme>> = /*#__PURE__*/ freeze({
   github: githubAddress,
   gitlab: gitlabAddress,
   bitbucket: bitbucketAddress,
@@ -36,12 +36,12 @@ export const SCHEMES: Readonly<Record<KnownHost, AddressScheme>> = freeze({
 })
 
 /** Every hostname a scheme claims exactly, with its kind. */
-export const HOSTNAMES: ReadonlyMap<string, KnownHost> = createMap<string, KnownHost>(
-  KNOWN_HOSTS.flatMap((kind) => SCHEMES[kind].hostnames.map((hostname): [string, KnownHost] => [hostname, kind]))
+export const HOSTNAMES: ReadonlyMap<string, KnownHost> = /*#__PURE__*/ createMap<string, KnownHost>(
+  /*#__PURE__*/ KNOWN_HOSTS.flatMap((kind) => SCHEMES[kind].hostnames.map((hostname): [string, KnownHost] => [hostname, kind]))
 )
 
 // note: The order the naming habits are asked in: a hostname that carries two providers' words belongs to the earlier one.
-const LIKELY_ORDER: readonly KnownHost[] = freeze(['azure-devops', 'github', 'gitlab', 'bitbucket', 'forgejo'])
+const LIKELY_ORDER: readonly KnownHost[] = /*#__PURE__*/ freeze(['azure-devops', 'github', 'gitlab', 'bitbucket', 'forgejo'])
 
 /**
  * Tells whether a host's kind is one the package knows the address scheme of.

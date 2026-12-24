@@ -51,9 +51,9 @@ interface HeldGrant {
 }
 
 // note: The names of the options, of the members of one grant and of one pin, which are all each object may hold.
-const OPTIONS: readonly string[] = freeze(['maxLifetimeMs', 'grants'])
-const GRANT_MEMBERS: readonly string[] = freeze(['claims', 'subject', 'tenant', 'roles', 'scopes'])
-const PIN_MEMBERS: readonly string[] = freeze(['claim', 'value'])
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['maxLifetimeMs', 'grants'])
+const GRANT_MEMBERS: readonly string[] = /*#__PURE__*/ freeze(['claims', 'subject', 'tenant', 'roles', 'scopes'])
+const PIN_MEMBERS: readonly string[] = /*#__PURE__*/ freeze(['claim', 'value'])
 
 // note: The longest claim read as text, which is also the longest text a pin may have; a longer claim equals nothing.
 const LONGEST_CLAIM = 1024

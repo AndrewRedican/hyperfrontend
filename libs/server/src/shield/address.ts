@@ -272,8 +272,8 @@ export function rangeCovers(outer: AddressRange, inner: AddressRange): boolean {
 
 // note: Ranges that stand for infrastructure, never for a client on the internet: private, shared (CGNAT, where Railway's edge peers live), loopback, link-local, unspecified, benchmarking, multicast and reserved space.
 // why: the documentation ranges are left out: no packet from them is routed, so excluding one cuts off nothing, and examples and specs use them as clients
-const NOT_PUBLIC: readonly AddressRange[] = freeze(
-  [
+const NOT_PUBLIC: readonly AddressRange[] = /*#__PURE__*/ freeze(
+  /*#__PURE__*/ [
     '0.0.0.0/8',
     '10.0.0.0/8',
     '100.64.0.0/10',

@@ -6,7 +6,7 @@ It is a service on [`@hyperfrontend/server`](../../libs/server/README.md), built
 
 ## Who calls it
 
-Every caller has a key of its own, sent as `X-Api-Key`, and the callers are the `immutable` section of [`service.config.ts`](service.config.ts), fixed when the service is built. A consumer is a service that reads the list and reports offences: statistics, run-state, the artifact host and Forge. Its offences are recorded under the name its key has there; nothing in the body says whose they are. The operator decides by hand. A caller whose key is not set is refused, and the service starts all the same, so it can be deployed before its keys exist.
+Every caller has a key of its own, sent as `X-Api-Key`, and the callers are the `immutable` section of [`service.config.ts`](service.config.ts), fixed when the service is built. A consumer is a service that reads the list and reports offences: statistics, run-state, the artifact host, Forge and the gateway. Its offences are recorded under the name its key has there; nothing in the body says whose they are. The operator decides by hand. A caller whose key is not set is refused, and the service starts all the same, so it can be deployed before its keys exist.
 
 A consumer connects with [`connectShield`](../../libs/server/src/shield/README.md), given `SHIELD_ORIGIN` and `SHIELD_KEY`: it asks for the list every 30 seconds with its ETag and sends each offence within a second.
 
@@ -29,7 +29,9 @@ The policy is the kernel's, described with the reason codes in the [shield modul
 
 ## The edge
 
-Every minute, given `SHIELD_RAILWAY_TOKEN`, the shield writes the IPv4 exclusions in force into the edge rules of each service `edge.targets` names in [`service.config.ts`](service.config.ts), statistics and run-state, through Railway's API. It takes at most two of a service's three rules, whose names begin with `shield:`, and leaves every other rule as it stands. When the exclusions do not all fit, the newest go first. A service whose rules already say the same is not written. Without the token it writes no rules, and the services refuse the excluded clients themselves.
+Every minute, given a Railway token, the shield writes the IPv4 exclusions in force into the edge rules of each service `edge.targets` names in [`service.config.ts`](service.config.ts), statistics, run-state and Forge, through Railway's API. It takes at most two of a service's three rules, whose names begin with `shield:`, and leaves every other rule as it stands. When the exclusions do not all fit, the newest go first. A service whose rules already say the same is not written. Without a token it writes no rules, and the services refuse the excluded clients themselves.
+
+The token is one of two kinds, and Railway reads each only under its own header. A project token of the services' environment, in `SHIELD_RAILWAY_PROJECT_TOKEN`, is sent as `Project-Access-Token` and reaches that environment alone. An account token, in `SHIELD_RAILWAY_TOKEN`, is sent as `Authorization: Bearer` and reaches every project of the account. When both are set the project token is used, so one replaces the other by setting the new variable and deleting the old one once the edge rules have been written with it.
 
 ## Deciding by hand
 
@@ -57,20 +59,22 @@ A range is an address, where an IPv6 address stands for its /64, or a network wi
 
 ## Environment
 
-| Variable                   | Default  | What it sets                                                                         |
-| -------------------------- | -------- | ------------------------------------------------------------------------------------ |
-| `SHIELD_DATA_DIR`          | required | The absolute path of the directory that holds `shield.db`: a volume, in a deployment |
-| `PORT`                     | `8080`   | The port it listens on                                                               |
-| `HOST`                     | `::`     | The interface it listens on; `::` takes IPv6 and IPv4                                |
-| `SHIELD_RAILWAY_TOKEN`     | unset    | The Railway token the edge rules are written with                                    |
-| `SHIELD_KEY_STATISTICS`    | unset    | The key of the statistics service                                                    |
-| `SHIELD_KEY_RUN_STATE`     | unset    | The key of the run-state service                                                     |
-| `SHIELD_KEY_ARTIFACT_HOST` | unset    | The key of the artifact host                                                         |
-| `SHIELD_KEY_FORGE`         | unset    | The key of Forge                                                                     |
-| `SHIELD_KEY_OPERATOR`      | unset    | The operator's key                                                                   |
-| `LOGS_ORIGIN`, `LOGS_KEY`  | unset    | The [log service](../logs/README.md) and the shield's key there                      |
+| Variable                       | Default  | What it sets                                                                             |
+| ------------------------------ | -------- | ---------------------------------------------------------------------------------------- |
+| `SHIELD_DATA_DIR`              | required | The absolute path of the directory that holds `shield.db`: a volume, in a deployment     |
+| `PORT`                         | `8080`   | The port it listens on                                                                   |
+| `HOST`                         | `::`     | The interface it listens on; `::` takes IPv6 and IPv4                                    |
+| `SHIELD_RAILWAY_TOKEN`         | unset    | A Railway account token the edge rules are written with                                  |
+| `SHIELD_RAILWAY_PROJECT_TOKEN` | unset    | A Railway project token of the services' environment, used in place of the account token |
+| `SHIELD_KEY_STATISTICS`        | unset    | The key of the statistics service                                                        |
+| `SHIELD_KEY_RUN_STATE`         | unset    | The key of the run-state service                                                         |
+| `SHIELD_KEY_ARTIFACT_HOST`     | unset    | The key of the artifact host                                                             |
+| `SHIELD_KEY_FORGE`             | unset    | The key of Forge                                                                         |
+| `SHIELD_KEY_GATEWAY`           | unset    | The key of the gateway                                                                   |
+| `SHIELD_KEY_OPERATOR`          | unset    | The operator's key                                                                       |
+| `LOGS_ORIGIN`, `LOGS_KEY`      | unset    | The [log service](../logs/README.md) and the shield's key there                          |
 
-A key has at least 32 characters. Started without a variable it requires, or with a malformed one, the service names the variable, starts nothing and exits with code 78. A consumer asking for a list it already holds is left out of the log service, since every consumer asks every half minute.
+A key has at least 32 characters, and a project token is printable ASCII without spaces. Started without a variable it requires, or with a malformed one, the service names the variable, starts nothing and exits with code 78. A consumer asking for a list it already holds is left out of the log service, since every consumer asks every half minute.
 
 ## Adding a caller
 

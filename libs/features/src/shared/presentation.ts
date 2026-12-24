@@ -62,7 +62,7 @@ const ABSOLUTE_FALLBACK_WIDTH = 530
 const ABSOLUTE_FALLBACK_HEIGHT = 550
 
 // note: Hardcoded knobs the dialog/popup dynamic size derives from — viewport-height coverage, width-to-height aspect ratio, and the max fraction of either axis before shrink-to-fit.
-const SIZE_CONFIG = freeze({
+const SIZE_CONFIG = /*#__PURE__*/ freeze({
   coverage: 0.6,
   aspectRatio: ABSOLUTE_FALLBACK_WIDTH / ABSOLUTE_FALLBACK_HEIGHT,
   maxCoverage: 0.9,
@@ -122,7 +122,7 @@ export interface ResolvedPosition {
 }
 
 // note: Compound-value lookup; the bare 'center' shorthand resolves before it.
-const POSITION_AXES = freeze({
+const POSITION_AXES = /*#__PURE__*/ freeze({
   'top-left': { vertical: 'start', horizontal: 'start' },
   'top-center': { vertical: 'start', horizontal: 'center' },
   'top-right': { vertical: 'start', horizontal: 'end' },

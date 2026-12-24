@@ -5,7 +5,7 @@ import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { environmentFrom } from '../rest/variables'
 
 // note: The name GitLab's command line reads a token under, and the names its CI gives the server and the API.
-const NAMES: VariableNames = freeze({
+const NAMES: VariableNames = /*#__PURE__*/ freeze({
   token: 'GITLAB_TOKEN',
   publicToken: null,
   server: 'CI_SERVER_URL',

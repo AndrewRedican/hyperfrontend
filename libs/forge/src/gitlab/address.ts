@@ -54,10 +54,10 @@ function addresses(repository: RepositoryAddress): WebAddresses {
  * How GitLab names a project and writes the addresses of its pages. Groups nest to any depth, so the whole path of a remote
  * is the project's. A hostname with `gitlab` in it is taken for a self-managed instance.
  */
-export const gitlabAddress: AddressScheme = freeze({
+export const gitlabAddress: AddressScheme = /*#__PURE__*/ freeze({
   kind: 'gitlab',
   numbering: 'separate',
-  hostnames: freeze(['gitlab.com']),
+  hostnames: /*#__PURE__*/ freeze(['gitlab.com']),
   claims: (hostname: string) => (hostname === 'gitlab.com' ? 'exact' : hostname.includes('gitlab') ? 'likely' : null),
   repository: (remote, origin) => repositoryOn(gitlabAddress, origin, remote.path),
   repositoryOfPage: (page) => {

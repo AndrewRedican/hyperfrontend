@@ -5,7 +5,7 @@ import { applyFailureHeaderRules, applyHeaderRules, setsLifetime } from '../poli
 import { validateHeaderRule } from '../policy/serve-config'
 
 // note: The two directives by which a response refuses a lifetime in a shared cache.
-const UNSHARED: readonly string[] = freeze(['no-store', 'private'])
+const UNSHARED: readonly string[] = /*#__PURE__*/ freeze(['no-store', 'private'])
 
 /**
  * Lists the names of the directives of the `Cache-Control` a header record holds, in any spelling of the header's name.

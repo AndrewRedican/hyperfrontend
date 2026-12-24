@@ -67,6 +67,26 @@ describe('stage', () => {
     expect(result).toBe(false)
   })
 
+  it("throws Git's own message when told to and Git refuses", () => {
+    mockExecFileSync.mockImplementation(() => {
+      throw Object.assign(new Error('Command failed: git add missing.txt'), {
+        stderr: "fatal: pathspec 'missing.txt' did not match any files\n",
+      })
+    })
+
+    expect(() => stage(['missing.txt'], { throwOnRefusal: true })).toThrow(
+      "Git refused to stage missing.txt: fatal: pathspec 'missing.txt' did not match any files"
+    )
+  })
+
+  it('throws the error message when told to and Git wrote nothing', () => {
+    mockExecFileSync.mockImplementation(() => {
+      throw new Error('spawnSync git ETIMEDOUT')
+    })
+
+    expect(() => stage(['package.json'], { throwOnRefusal: true })).toThrow('Git refused to stage package.json: spawnSync git ETIMEDOUT')
+  })
+
   it('uses custom options', () => {
     mockExecFileSync.mockReturnValue('')
 
@@ -189,6 +209,36 @@ describe('hasStagedChanges', () => {
     hasStagedChanges({ cwd: '/custom', timeout: 5000 })
 
     expect(mockExecFileSync).toHaveBeenCalledWith('git', expect.any(Array), expect.objectContaining({ cwd: '/custom', timeout: 5000 }))
+  })
+
+  it('limits the probe to the named paths after a separator', () => {
+    mockExecFileSync.mockReturnValue('')
+
+    hasStagedChanges({ files: ['libs/a/package.json', 'libs/a/CHANGELOG.md'] })
+
+    expect(mockExecFileSync).toHaveBeenCalledWith(
+      'git',
+      ['diff', '--cached', '--quiet', '--', 'libs/a/package.json', 'libs/a/CHANGELOG.md'],
+      expect.any(Object)
+    )
+  })
+
+  it('does not pass the paths on as an option of the spawn', () => {
+    mockExecFileSync.mockReturnValue('')
+
+    hasStagedChanges({ cwd: '/custom', files: ['package.json'] })
+
+    expect(mockExecFileSync.mock.calls[0]?.[2]).not.toHaveProperty('files')
+  })
+
+  it('answers false for an empty list without running git', () => {
+    hasStagedChanges({ files: [] })
+
+    expect(mockExecFileSync).not.toHaveBeenCalled()
+  })
+
+  it('refuses a path holding a character outside the accepted set', () => {
+    expect(() => hasStagedChanges({ files: ['package$name.json'] })).toThrow('Invalid character in path')
   })
 })
 

@@ -206,12 +206,15 @@ export default defineRailway(() => {
       STATISTICS_TRUSTED_PROXY_HOPS: '2',
       // why: the token is set in the dashboard and never written here, and a variable this file does not name would be planned for removal, which the provision step refuses
       STATISTICS_REPOSITORY_TOKEN: preserve(),
+      // why: a request the gateway forwards carries one forwarded entry and the gateway's key, which is the gateway's own variable, referenced so the secret lives in one place; while it reads as empty every request is read at the edge's hops
+      STATISTICS_GATEWAY_KEY: '${{gateway.GATEWAY_KEY_STATISTICS}}',
       ...shieldOf('SHIELD_KEY_STATISTICS'),
       ...logsOf('LOGS_KEY_STATISTICS'),
     },
     volumeMounts: { '/data': statisticsData },
     // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
     deploy: { drainingSeconds: 20, limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
+    // why: the gateway reaches the service on the private network at `statistics.railway.internal`, the name Railway gives a service by default, left undeclared as the shield's is
     // why: a volume belongs to one deployment at a time, so a second replica is never added
     replicas: { 'europe-west4-drams3a': 1 },
   })
@@ -236,12 +239,15 @@ export default defineRailway(() => {
       RUN_STATE_TRUSTED_PROXY_HOPS: '2',
       // why: the webhook's secret is set on Railway once the webhook is made on the host, and never written here; a variable this file does not name would be planned for removal, which the provision step refuses
       RUN_STATE_GITHUB_WEBHOOK_SECRET: preserve(),
+      // why: a request the gateway forwards carries one forwarded entry and the gateway's key, which is the gateway's own variable, referenced so the secret lives in one place; while it reads as empty every request is read at the edge's hops
+      RUN_STATE_GATEWAY_KEY: '${{gateway.GATEWAY_KEY_RUN_STATE}}',
       ...shieldOf('SHIELD_KEY_RUN_STATE'),
       ...logsOf('LOGS_KEY_RUN_STATE'),
     },
     volumeMounts: { '/data': runStateData },
     // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
     deploy: { drainingSeconds: 20, limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
+    // why: the gateway reaches the service on the private network at `run-state.railway.internal`, the name Railway gives a service by default, left undeclared as the shield's is
     replicas: { 'europe-west4-drams3a': 1 },
   })
   // why: the releases are one SQLite file and a directory of blobs that must outlive every deploy, and a built service refuses to boot beside files its build did not write, so both live on a volume of their own
@@ -287,20 +293,21 @@ export default defineRailway(() => {
     healthcheck: '/readyz',
     env: {
       SHIELD_DATA_DIR: '/data',
-      // why: the keys and the platform token are set by hand and never written here, and a variable this file does not name would be planned for removal, which the provision step refuses
+      // why: the keys and the platform tokens are set by hand and never written here, and a variable this file does not name would be planned for removal, which the provision step refuses
       SHIELD_KEY_STATISTICS: preserve(),
       SHIELD_KEY_RUN_STATE: preserve(),
       SHIELD_KEY_ARTIFACT_HOST: preserve(),
       SHIELD_KEY_FORGE: preserve(),
+      SHIELD_KEY_GATEWAY: preserve(),
       SHIELD_KEY_OPERATOR: preserve(),
       SHIELD_RAILWAY_TOKEN: preserve(),
+      SHIELD_RAILWAY_PROJECT_TOKEN: preserve(),
       ...logsOf('LOGS_KEY_SHIELD'),
     },
     volumeMounts: { '/data': shieldData },
     // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
     deploy: { drainingSeconds: 20, limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
-    // why: the shield has no public domain: only the services of this project reach it, by this name on the private network
-    networking: { privateNetworkEndpoint: 'shield' },
+    // why: the shield has no public domain: only the services of this project reach it on the private network, at `shield.railway.internal`, the name Railway gives a service by default; declared, a default name never settles, since Railway reads it back as no networking at all and every provision applies it again, which redeploys the service
     // why: one SQLite file belongs to one process, so a second replica is never added
     replicas: { 'europe-west4-drams3a': 1 },
   })
@@ -326,13 +333,13 @@ export default defineRailway(() => {
       LOGS_KEY_ARTIFACT_HOST: preserve(),
       LOGS_KEY_SHIELD: preserve(),
       LOGS_KEY_FORGE: preserve(),
+      LOGS_KEY_GATEWAY: preserve(),
       LOGS_KEY_OPERATOR: preserve(),
     },
     volumeMounts: { '/data': logsData },
     // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
     deploy: { drainingSeconds: 20, limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
-    // why: the lines hold the addresses and paths of clients, so the service has no public domain: only the services of this project reach it, by this name on the private network
-    networking: { privateNetworkEndpoint: 'logs' },
+    // why: the lines hold the addresses and paths of clients, so the service has no public domain: only the services of this project reach it on the private network, at `logs.railway.internal`, the name Railway gives a service by default, left undeclared as the shield's is
     // why: one SQLite file belongs to one process, so a second replica is never added
     replicas: { 'europe-west4-drams3a': 1 },
   })
@@ -358,6 +365,9 @@ export default defineRailway(() => {
       FORGE_TRUSTED_PROXY_HOPS: '2',
       // why: no mirror, webhook or backup turn runs until the instance has passed the probe of the host's edge
       FORGE_OUTBOUND: 'off',
+      // why: two transport and two page children, the fewest the service takes, keep its memory near 1.4 GB at the default object bound instead of 2.2 GB, so the container's ceiling can be 2 GB
+      FORGE_GIT_CHILDREN: '2',
+      FORGE_BROWSE_CHILDREN: '2',
       // why: the instance runs `git --version` at start and refuses to start without Git, which Railpack's runtime image lacks; `...` keeps the packages Railpack adds for Node.js
       RAILPACK_DEPLOY_APT_PACKAGES: '... git',
       // why: the origin exists only once Railway has given the service a domain, and the session keys and the Google client's secret are set by hand and never written here; a variable this file does not name would be planned for removal, which the provision step refuses
@@ -368,9 +378,40 @@ export default defineRailway(() => {
       ...logsOf('LOGS_KEY_FORGE'),
     },
     volumeMounts: { '/data': forgeData },
-    // why: Forge takes up to 30 seconds to stop, and Railway kills the process 10 seconds after the terminate signal when this is left unset; 35 leaves the stop its room. Four transport and four page children, the service, the README worker and the background repack are counted at about 2,234 MiB together, hence 3 GB and one processor
-    deploy: { drainingSeconds: 35, limitOverride: { containers: { cpu: 1, memoryBytes: 3000000000 } } },
+    // why: Forge takes up to 30 seconds to stop, and Railway kills the process 10 seconds after the terminate signal when this is left unset; 35 leaves the stop its room. Two transport and two page children, the service, the README worker and the background repack are counted at about 1,434 MiB together, hence 2 GB; Railway bills what is used, so the ceiling bounds what a flood can cost
+    deploy: { drainingSeconds: 35, limitOverride: { containers: { cpu: 0.5, memoryBytes: 2000000000 } } },
     // why: the data directory's lease admits one process at a time, so a second replica is never added
+    replicas: { 'europe-west4-drams3a': 1 },
+  })
+  const gateway = service('gateway', {
+    source: hyperfrontend,
+    build: {
+      buildCommand: 'npm i && npx hf run-many -t build -p service-gateway',
+      buildEnvironment: 'V3',
+      builder: 'RAILPACK',
+      watchPatterns: pipelineOwned,
+    },
+    // why: a built service is started by node itself, so the platform's terminate signal reaches the process and it drains before it exits
+    start: 'node dist/apps/gateway/main.cjs',
+    // why: the gateway keeps nothing and asks nothing of the services behind it to be ready, so a deploy is taken once it listens
+    healthcheck: '/readyz',
+    env: {
+      // why: the edge hands the gateway an X-Forwarded-For of exactly the client and the edge's own address, so the client is read two hops back
+      GATEWAY_TRUSTED_PROXY_HOPS: '2',
+      // why: each upstream is reached over the private network at the name Railway gives a service by default, and is told apart by the public name a request was sent to
+      GATEWAY_ORIGIN_RUN_STATE: 'http://run-state.railway.internal:8080',
+      GATEWAY_HOST_RUN_STATE: 'runs.hyperfrontend.dev',
+      GATEWAY_ORIGIN_STATISTICS: 'http://statistics.railway.internal:8080',
+      GATEWAY_HOST_STATISTICS: 'stats.hyperfrontend.dev',
+      // why: the keys the upstreams know the gateway by are set by hand and never written here, and a variable this file does not name would be planned for removal, which the provision step refuses
+      GATEWAY_KEY_RUN_STATE: preserve(),
+      GATEWAY_KEY_STATISTICS: preserve(),
+      ...shieldOf('SHIELD_KEY_GATEWAY'),
+      ...logsOf('LOGS_KEY_GATEWAY'),
+    },
+    // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
+    deploy: { drainingSeconds: 20, limitOverride: { containers: { cpu: 0.5, memoryBytes: 256000000 } } },
+    // why: the count of each address's requests is kept in the process's memory, so a second replica would double what one address may send
     replicas: { 'europe-west4-drams3a': 1 },
   })
   return project('hyperfrontend', {
@@ -398,6 +439,7 @@ export default defineRailway(() => {
       logs,
       forgeData,
       forge,
+      gateway,
     ],
   })
 })

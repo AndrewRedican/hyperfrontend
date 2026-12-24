@@ -7,7 +7,7 @@ import { symbolFor } from '@hyperfrontend/immutable-api-utils/built-in-copy/symb
 import { headersProblem, isPlainObject, setHeader } from './headers'
 
 // note: A registered symbol, so two copies of the kernel inlined into one process recognise each other's failures.
-const BRAND = symbolFor('@hyperfrontend/server/http-error')
+const BRAND = /*#__PURE__*/ symbolFor('@hyperfrontend/server/http-error')
 
 // note: One word of a failure code; a code is such words joined by single hyphens.
 const CODE_WORD = /^[a-z0-9]+$/

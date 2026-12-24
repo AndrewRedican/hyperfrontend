@@ -92,6 +92,21 @@ if (git.isClean()) {
   git.createTag('v1.1.0', { message: 'Release v1.1.0' })
 }
 
+// Commit your own files alone, with commit hooks on the real index: set aside what else is
+// staged, then put it back whatever happens. Paths are relative to the client's cwd. Until
+// restore() runs, a file under the Git directory records the snapshot; if the run is lost,
+// the next setAsideStaged() or recoverStaged() puts it back, never over what was committed.
+const releaseFiles = ['libs/a/package.json', 'libs/a/CHANGELOG.md']
+const aside = git.setAsideStaged({ keep: releaseFiles })
+try {
+  git.stage(releaseFiles, { throwOnRefusal: true })
+  // an empty list names nothing and answers false
+  if (git.hasStagedChanges(releaseFiles)) git.createCommit('chore(lib-a): release version 1.1.0')
+} finally {
+  const { superseded } = aside.restore()
+  if (superseded.length > 0) console.warn(`left as staged after the commit: ${superseded.join(', ')}`)
+}
+
 // Check for in-progress operations before committing
 const state = git.getOperationState()
 if (state.inProgress) {

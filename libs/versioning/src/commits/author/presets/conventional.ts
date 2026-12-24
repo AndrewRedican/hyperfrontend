@@ -15,7 +15,7 @@ import { typeStep } from '../steps/type'
  * does not supply their own sequence. Matches decision D8:
  * `resolve-scope → type → scope → subject → body → breaking → issues → preview → commit`.
  */
-export const conventionalPreset: readonly Step[] = freeze([
+export const conventionalPreset: readonly Step[] = /*#__PURE__*/ freeze([
   resolveScopeStep,
   typeStep,
   scopeStep,

@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.11.1](https://github.com/AndrewRedican/hyperfrontend/compare/8b4a212fe6607aac1fbf9b25e464ad0ae8da1a6c...4125d237787ced28ced477b4facbdcf881df975d) - 2026-12-24
+
+### Bug Fixes
+
+- let bundlers drop host schemes and tables never read
+
+### Dependency Updates
+
+- **lib-server:** let bundlers drop module constants never read
+- **lib-server:** forward requests to services chosen by host
+
 ## [0.11.0](https://github.com/AndrewRedican/hyperfrontend/compare/21684180f17fd662b995d28b415f0427b1a7ef97...369c19a27bc9f4275cd1a95699901e932e3b9604) - 2026-12-23
 
 ### Features

@@ -104,10 +104,10 @@ export const README_KEPT_BYTES = 16777216
 const ENTRY_BYTES = 64
 
 // note: The worker's bounds. The worst 64 KiB input measured needed 45 MiB of heap, and an ordinary README of 44 KiB 21 MiB.
-const WORKER_LIMITS = freeze({ maxOldGenerationSizeMb: 64, maxYoungGenerationSizeMb: 16, stackSizeMb: 4 })
+const WORKER_LIMITS = /*#__PURE__*/ freeze({ maxOldGenerationSizeMb: 64, maxYoungGenerationSizeMb: 16, stackSizeMb: 4 })
 
-const GAVE_UP: ReadmeGaveUp = freeze({ kind: 'gave-up' })
-const BUSY: ReadmeBusy = freeze({ kind: 'busy' })
+const GAVE_UP: ReadmeGaveUp = /*#__PURE__*/ freeze({ kind: 'gave-up' })
+const BUSY: ReadmeBusy = /*#__PURE__*/ freeze({ kind: 'busy' })
 
 /**
  * Reads what a worker posted as the answer to a render.

@@ -92,7 +92,7 @@ export const README_MOST_NODES = 100000
 export const README_MOST_BYTES = 1048576
 
 // note: The tag of each heading level; any other level writes the heading's children alone.
-const HEADINGS = createMap<unknown, string>([
+const HEADINGS = /*#__PURE__*/ createMap<unknown, string>([
   [1, 'h1'],
   [2, 'h2'],
   [3, 'h3'],
@@ -102,14 +102,14 @@ const HEADINGS = createMap<unknown, string>([
 ])
 
 // note: The class of each alignment: the pages' policy allows no style attribute.
-const ALIGNMENTS = createMap<unknown, string>([
+const ALIGNMENTS = /*#__PURE__*/ createMap<unknown, string>([
   ['left', 'a-l'],
   ['center', 'a-c'],
   ['right', 'a-r'],
 ])
 
 // note: The schemes a link may leave the instance by.
-const SCHEMES: readonly string[] = freeze(['https:', 'http:', 'mailto:'])
+const SCHEMES: readonly string[] = /*#__PURE__*/ freeze(['https:', 'http:', 'mailto:'])
 
 const SCHEME = /^[A-Za-z][A-Za-z0-9+.-]*:/
 const IMAGE = /\.(?:png|jpg|jpeg|gif|webp)$/i
@@ -229,7 +229,7 @@ function pictured(target: unknown, alt: string, sink: Sink): void {
 }
 
 // note: The renderer of each kind; a kind without one writes its children, or its escaped value.
-const RENDERERS = createMap<string, Renderer>([
+const RENDERERS = /*#__PURE__*/ createMap<string, Renderer>([
   ['root', each],
   ['paragraph', wrapped('p')],
   ['blockquote', wrapped('blockquote')],

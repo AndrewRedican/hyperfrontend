@@ -68,8 +68,8 @@ export interface RestoreSummary {
   readonly database: 'restored' | 'absent'
 }
 
-// note: A restore has no caller to cut it short, so its store calls are given a signal that never aborts.
-const NEVER = new AbortController().signal
+// note: A restore has no caller to cut it short, so its store calls are given the signal of a controller that never aborts.
+const NEVER = /*#__PURE__*/ new AbortController()
 
 // note: The longest one Git call of a restore may take, the default bound of a bundle; and the most output kept of a call that prints little, and of a listing of refs.
 const CALL_MS = 1800000
@@ -88,7 +88,7 @@ const REFS_BYTES = 268435456
  */
 async function download(store: BackupStore, key: string, object: StoredObject, file: string): Promise<void> {
   if (object.key !== key) throw createError(`the set's manifest names another object where ${key} belongs`)
-  const stream = await store.get(key, NEVER)
+  const stream = await store.get(key, NEVER.signal)
   if (stream === null) throw createError(`the set names an object the backup store does not hold: ${key}`)
   const differs = `the object ${key} is not what the set's manifest says: its size or its SHA-256 differs`
   const hash = createHash('sha256')
@@ -118,9 +118,9 @@ async function download(store: BackupStore, key: string, object: StoredObject, f
 async function manifestOf(store: BackupStore, set: string): Promise<BackupManifest> {
   if (set !== 'latest' && !SET_ID.test(set)) throw createError('the set must be a set id of 17 digits, or latest')
   const named =
-    set === 'latest' ? setsOf(await everyObject(store, SET_KEYS.manifests, NEVER), SET_KEYS.manifests, '.json').at(-1)?.[0] : set
+    set === 'latest' ? setsOf(await everyObject(store, SET_KEYS.manifests, NEVER.signal), SET_KEYS.manifests, '.json').at(-1)?.[0] : set
   if (named === undefined) throw createError('the backup store holds no complete set')
-  const manifest = await fetchManifest(store, named, NEVER)
+  const manifest = await fetchManifest(store, named, NEVER.signal)
   if (manifest === null)
     throw createError(`the set ${named} has no manifest that can be read: it is incomplete, damaged, or not in this store`)
   return manifest

@@ -11,7 +11,7 @@ import { exchange, refusalCode, retryAfterMs } from './transport'
 import { createWriter } from './writer'
 
 // note: What a try that got no answer is read as.
-const NO_ANSWER: Reply = freeze({ status: null, code: null, retryAfterMs: null })
+const NO_ANSWER: Reply = /*#__PURE__*/ freeze({ status: null, code: null, retryAfterMs: null })
 
 /**
  * Builds the client of a run-state service for one repository: `RunStatus` and `RunRecords` over the service's HTTP interface, on the

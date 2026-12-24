@@ -50,10 +50,20 @@ interface Placed {
 }
 
 // note: The order of the roles on a page that is read to understand: what explains first, what is machinery last.
-const READ_ORDER: readonly Role[] = freeze(['prose', 'source', 'test', 'legal', 'data', 'asset', 'automation', 'settings', 'generated'])
+const READ_ORDER: readonly Role[] = /*#__PURE__*/ freeze([
+  'prose',
+  'source',
+  'test',
+  'legal',
+  'data',
+  'asset',
+  'automation',
+  'settings',
+  'generated',
+])
 
 // note: The roles a reader who wants to understand is not shown until asked.
-const MACHINERY: readonly Role[] = freeze(['automation', 'settings', 'generated'])
+const MACHINERY: readonly Role[] = /*#__PURE__*/ freeze(['automation', 'settings', 'generated'])
 
 /**
  * Compares two names without regard to case, and by case where they are otherwise the same.

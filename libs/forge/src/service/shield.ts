@@ -87,7 +87,7 @@ export function forgeSignatures(namespaces: readonly string[]): readonly Scanner
 }
 
 // note: The values of `Sec-Fetch-Site` a browser sends for a link it followed: from a page of the instance, of its site, or of another.
-const BROWSER_SITES: readonly string[] = freeze(['same-origin', 'same-site', 'cross-site'])
+const BROWSER_SITES: readonly string[] = /*#__PURE__*/ freeze(['same-origin', 'same-site', 'cross-site'])
 
 /**
  * Judges a request's path against scanners' signatures: a match is annotated `tripwire=<code>` and reported to the shield, unless a browser

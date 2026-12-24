@@ -16,7 +16,7 @@ import { credentialKey, requireIdentity, serviceKey } from '@hyperfrontend/serve
 import { openLines } from '@hyperfrontend/server/lines'
 import { defineReasons } from '@hyperfrontend/server/shield'
 import { rateLimit } from '@hyperfrontend/server/store'
-import { pushEdge } from './edge'
+import { edgeCredential, pushEdge } from './edge'
 import { environmentShape } from './environment'
 import { githubMetaRanges } from './host/github/meta'
 import { openKin } from './kin'
@@ -179,7 +179,10 @@ export function defineShield(deps: ShieldDeps): ServiceDefinition<ShieldEnvironm
         throw error
       })
       const boundaries = { signal: context.signal, report: quietTurns(context.report) }
-      const token = values.edge.SHIELD_RAILWAY_TOKEN?.reveal() ?? null
+      const credential = edgeCredential(
+        values.edge.SHIELD_RAILWAY_PROJECT_TOKEN?.reveal() ?? null,
+        values.edge.SHIELD_RAILWAY_TOKEN?.reveal() ?? null
+      )
       const edge = settings.edge
       const schedules = [
         startSchedule(
@@ -190,7 +193,7 @@ export function defineShield(deps: ShieldDeps): ServiceDefinition<ShieldEnvironm
           { name: 'kin', everyMs: DAY_MS, maxTurnMs: MINUTE_MS, turn: async (turn) => void (await kin.refresh(turn.signal)) },
           boundaries
         ),
-        ...(edge === null || token === null
+        ...(edge === null || credential === null
           ? []
           : [
               startSchedule(
@@ -201,7 +204,7 @@ export function defineShield(deps: ShieldDeps): ServiceDefinition<ShieldEnvironm
                   turn: async (turn) => {
                     const at = now()
                     const inForce = ledger.exclusions().filter((exclusion) => exclusion.until === null || exclusion.until > at)
-                    await pushEdge({ settings: edge, token, fetch: deps.fetchEdge }, inForce, turn.signal)
+                    await pushEdge({ settings: edge, credential, fetch: deps.fetchEdge }, inForce, turn.signal)
                   },
                 },
                 boundaries

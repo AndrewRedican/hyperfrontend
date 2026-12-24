@@ -30,13 +30,13 @@ export interface StripView {
   readonly now: number
 }
 
-const STANCE_SAYS: Readonly<Record<Stance, readonly [string, string]>> = freeze({
+const STANCE_SAYS: Readonly<Record<Stance, readonly [string, string]>> = /*#__PURE__*/ freeze({
   read: ['Read', 'Understand what this is'],
   inspect: ['Inspect', 'Find and read code'],
   trace: ['Trace', 'Follow what is happening'],
 })
 
-const STANDING_SAYS: Readonly<Record<MirrorStanding, readonly [string, string]>> = freeze({
+const STANDING_SAYS: Readonly<Record<MirrorStanding, readonly [string, string]>> = /*#__PURE__*/ freeze({
   steady: ['', ''],
   waiting: ['', 'not run yet'],
   stale: ['warn', 'behind'],

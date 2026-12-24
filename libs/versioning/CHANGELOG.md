@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.14.0](https://github.com/AndrewRedican/hyperfrontend/compare/718263b7ff587a4b250b641884a379de0893874f...4125d237787ced28ced477b4facbdcf881df975d) - 2026-12-24
+
+### Features
+
+- set aside staged changes, scope the staged check
+
+### Bug Fixes
+
+- let bundlers drop unused presets and matchers
+- let a release commit take only the files it wrote
+
+### Dependency Updates
+
+- **lib-forge:** let bundlers drop host schemes and tables never read
+
 ## [0.13.1](https://github.com/AndrewRedican/hyperfrontend/compare/21da40f96e9417c902e8baa3fdf200be2e9c7c35...44925b1890bee8315888290454e5875fa4ce98e3) - 2026-12-21
 
 ### Bug Fixes

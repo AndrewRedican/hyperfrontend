@@ -5,7 +5,7 @@ import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { environmentFrom } from '../rest/variables'
 
 // note: The names GitHub's command line and its CI share.
-const NAMES: VariableNames = freeze({
+const NAMES: VariableNames = /*#__PURE__*/ freeze({
   token: 'GITHUB_TOKEN',
   publicToken: 'GH_TOKEN',
   server: 'GITHUB_SERVER_URL',

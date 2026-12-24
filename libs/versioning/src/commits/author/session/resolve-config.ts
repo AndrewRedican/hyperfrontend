@@ -23,8 +23,8 @@ const TYPE_DESCRIPTIONS: Readonly<Record<string, string>> = {
  * Default type enum rendered by the `type` step when the caller does not
  * supply their own list. Each conventional type is paired with a short hint.
  */
-export const DEFAULT_SESSION_TYPES: readonly SessionType[] = freeze(
-  CONVENTIONAL_TYPES.map((name) => ({ name, description: describeType(name) }) as const)
+export const DEFAULT_SESSION_TYPES: readonly SessionType[] = /*#__PURE__*/ freeze(
+  /*#__PURE__*/ CONVENTIONAL_TYPES.map((name) => ({ name, description: describeType(name) }) as const)
 )
 
 /**

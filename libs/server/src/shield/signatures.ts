@@ -36,10 +36,10 @@ function lastSegment(code: string, test: (segment: string) => boolean): ScannerS
 }
 
 // note: Directory names of version control systems.
-const VCS = freeze(['.git', '.svn', '.hg', '.bzr', '_darcs', 'cvs'])
+const VCS = /*#__PURE__*/ freeze(['.git', '.svn', '.hg', '.bzr', '_darcs', 'cvs'])
 
 // note: Names of administration consoles no service here runs, as a first or any later segment.
-const CONSOLES = freeze([
+const CONSOLES = /*#__PURE__*/ freeze([
   'phpmyadmin',
   'pma',
   'myadmin',
@@ -62,13 +62,13 @@ const CONSOLES = freeze([
 ])
 
 // note: Endings of database dumps and editor backups.
-const BACKUP_ENDINGS = freeze(['.sql', '.sql.gz', '.sql.zip', '.bak', '.swp', '.swo', '.orig', '.original', '.old', '~'])
+const BACKUP_ENDINGS = /*#__PURE__*/ freeze(['.sql', '.sql.gz', '.sql.zip', '.bak', '.swp', '.swo', '.orig', '.original', '.old', '~'])
 
 // note: Endings of scripts no service here runs.
-const PHP_ENDINGS = freeze(['.php', '.php3', '.php4', '.php5', '.php7', '.phtml', '.phar'])
+const PHP_ENDINGS = /*#__PURE__*/ freeze(['.php', '.php3', '.php4', '.php5', '.php7', '.phtml', '.phar'])
 
 // note: Generic configuration names a scanner tries; dubious, since a tool of ours could ask for one by mistake.
-const CONFIG_NAMES = freeze([
+const CONFIG_NAMES = /*#__PURE__*/ freeze([
   'config.json',
   'config.js',
   'config.yml',
@@ -89,19 +89,19 @@ const CONFIG_NAMES = freeze([
  * `scan.wordpress`, not `scan.php`, and a `.git` directory is `scan.vcs`, not `scan.dotfile`. `.well-known` is no dotfile: it holds
  * `security.txt`, ACME challenges and discovery documents.
  */
-export const KNOWN_SIGNATURES: readonly ScannerSignature[] = freeze([
-  anySegment('scan.wordpress', (segment) => segment.startsWith('wp-') || segment === 'xmlrpc.php' || segment === 'wordpress'),
-  anySegment('scan.vcs', (segment) => VCS.includes(segment)),
-  anySegment(
+export const KNOWN_SIGNATURES: readonly ScannerSignature[] = /*#__PURE__*/ freeze([
+  /*#__PURE__*/ anySegment('scan.wordpress', (segment) => segment.startsWith('wp-') || segment === 'xmlrpc.php' || segment === 'wordpress'),
+  /*#__PURE__*/ anySegment('scan.vcs', (segment) => VCS.includes(segment)),
+  /*#__PURE__*/ anySegment(
     'scan.dev-server',
     (segment) => segment.startsWith('@fs') || segment.startsWith('@id') || segment.startsWith('@vite') || segment.startsWith('__vite')
   ),
-  anySegment('scan.admin-console', (segment) => CONSOLES.includes(segment) || segment.startsWith('phpmyadmin')),
-  anySegment('scan.probe-marker', (segment) => segment.startsWith('reconx-')),
-  anySegment('scan.php', (segment) => PHP_ENDINGS.some((ending) => segment.endsWith(ending))),
-  lastSegment('scan.backup-file', (segment) => BACKUP_ENDINGS.some((ending) => segment.endsWith(ending))),
-  anySegment('scan.dotfile', (segment) => segment.startsWith('.') && segment !== '.well-known'),
-  lastSegment('scan.config-file', (segment) => CONFIG_NAMES.includes(segment)),
+  /*#__PURE__*/ anySegment('scan.admin-console', (segment) => CONSOLES.includes(segment) || segment.startsWith('phpmyadmin')),
+  /*#__PURE__*/ anySegment('scan.probe-marker', (segment) => segment.startsWith('reconx-')),
+  /*#__PURE__*/ anySegment('scan.php', (segment) => PHP_ENDINGS.some((ending) => segment.endsWith(ending))),
+  /*#__PURE__*/ lastSegment('scan.backup-file', (segment) => BACKUP_ENDINGS.some((ending) => segment.endsWith(ending))),
+  /*#__PURE__*/ anySegment('scan.dotfile', (segment) => segment.startsWith('.') && segment !== '.well-known'),
+  /*#__PURE__*/ lastSegment('scan.config-file', (segment) => CONFIG_NAMES.includes(segment)),
 ])
 
 /**

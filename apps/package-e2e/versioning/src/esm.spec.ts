@@ -5,6 +5,7 @@
  * with no loader hooks, so the entries resolve and behave as a consumer's `import` sees them.
  */
 
+import { dirname } from 'node:path'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { usePackedConsumer } from '@hyperfrontend/testing/consumer'
 
@@ -104,6 +105,74 @@ describe('@hyperfrontend/versioning ESM', () => {
       return parseChangelog(changelog).entries.length
     })
     expect(entries).toBe(1)
+  })
+
+  it('limits the staged check to the paths it is given', () => {
+    const repository = dirname(consumer.write('repository/release.json', '{ "version": "1.0.0" }\n'))
+    const answers = consumer.run(
+      async (cwd) => {
+        const { execFileSync } = await import('node:child_process')
+        const { writeFileSync } = await import('node:fs')
+        const { join } = await import('node:path')
+        const { createGitClient } = await import('@hyperfrontend/versioning')
+        const git = (args: string[]) =>
+          execFileSync('git', ['-c', 'user.name=E2E', '-c', 'user.email=e2e@example.com', '-c', 'commit.gpgsign=false', ...args], {
+            cwd,
+            stdio: 'ignore',
+          })
+        git(['init', '-q'])
+        writeFileSync(join(cwd, 'notes.md'), 'a note\n')
+        git(['add', '-A'])
+        git(['commit', '-q', '-m', 'chore: start'])
+        writeFileSync(join(cwd, 'notes.md'), 'a staged note\n')
+        git(['add', 'notes.md'])
+        const client = createGitClient({ cwd })
+        return { named: client.hasStagedChanges(['release.json']), empty: client.hasStagedChanges([]), whole: client.hasStagedChanges() }
+      },
+      { args: repository }
+    )
+    expect(answers).toEqual({ named: false, empty: false, whole: true })
+  })
+
+  it('commits the kept files alone and stages again what else was staged', () => {
+    const repository = dirname(consumer.write('aside/release.json', '{ "version": "1.0.0" }\n'))
+    const outcome = consumer.run(
+      async (cwd) => {
+        const { execFileSync } = await import('node:child_process')
+        const { writeFileSync } = await import('node:fs')
+        const { join } = await import('node:path')
+        const { createGitClient } = await import('@hyperfrontend/versioning')
+        const git = (args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+        git(['init', '-q'])
+        writeFileSync(join(cwd, 'notes.md'), 'a note\n')
+        git(['add', '-A'])
+        git(['commit', '-q', '-m', 'chore: start'])
+        writeFileSync(join(cwd, 'notes.md'), 'a staged note\n')
+        git(['add', 'notes.md'])
+        writeFileSync(join(cwd, 'release.json'), '{ "version": "1.1.0" }\n')
+        const client = createGitClient({ cwd })
+        const aside = client.setAsideStaged({ keep: ['release.json'] })
+        try {
+          client.stage(['release.json'])
+          client.createCommit('chore(lib-a): release version 1.1.0')
+        } finally {
+          aside.restore()
+        }
+        return { committed: git(['show', '--name-only', '--format=', 'HEAD']), staged: git(['diff', '--cached', '--name-only']) }
+      },
+      {
+        args: repository,
+        env: {
+          GIT_CONFIG_NOSYSTEM: '1',
+          GIT_CONFIG_GLOBAL: consumer.write('aside.gitconfig', '[commit]\n\tgpgsign = false\n'),
+          GIT_AUTHOR_NAME: 'E2E',
+          GIT_AUTHOR_EMAIL: 'e2e@example.com',
+          GIT_COMMITTER_NAME: 'E2E',
+          GIT_COMMITTER_EMAIL: 'e2e@example.com',
+        },
+      }
+    )
+    expect(outcome).toEqual({ committed: 'release.json', staged: 'notes.md' })
   })
 
   it('serialises a parsed changelog back to the same text', () => {

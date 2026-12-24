@@ -58,10 +58,10 @@ function addresses(repository: RepositoryAddress): WebAddresses {
  * How GitHub names a repository and writes the addresses of its pages.
  * A hostname with `github` in it is taken for a GitHub Enterprise Server.
  */
-export const githubAddress: AddressScheme = freeze({
+export const githubAddress: AddressScheme = /*#__PURE__*/ freeze({
   kind: 'github',
   numbering: 'shared',
-  hostnames: freeze(['github.com']),
+  hostnames: /*#__PURE__*/ freeze(['github.com']),
   claims: (hostname: string) => (hostname === 'github.com' ? 'exact' : hostname.includes('github') ? 'likely' : null),
   repository: (remote, origin) => repositoryOn(githubAddress, origin, remote.path),
   repositoryOfPage: (page) => ownerAndName(githubAddress, page.hostname === RAW_HOSTNAME ? PUBLIC_ORIGIN : page.origin, page.pathname),

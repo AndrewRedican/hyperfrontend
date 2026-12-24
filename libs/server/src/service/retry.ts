@@ -31,7 +31,7 @@ const DEFAULT_CAP_MS = 300000
 const NOT_A_POLICY = 'The policy must be an object.'
 
 // note: Every field a policy has.
-const FIELDS: readonly string[] = freeze(['attempts', 'baseMs', 'factor', 'capMs', 'jitter'])
+const FIELDS: readonly string[] = /*#__PURE__*/ freeze(['attempts', 'baseMs', 'factor', 'capMs', 'jitter'])
 
 /**
  * Tells whether a value is a number inside a range, whole or not.

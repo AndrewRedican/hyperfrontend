@@ -5,17 +5,22 @@
   "problem": "I want my Git host's events to do something useful, such as telling the team's chat that CI failed on main, but a webhook receiver is a public address: anyone can post a forged event to it, a large body can fill its memory, a flood can drown it, the host sends the same delivery again, and a stop in the middle of a request loses it.",
   "outcome": "A service that takes GitHub's, GitLab's or Forgejo's event for a finished CI run, reads it under a size limit, refuses any delivery the host did not sign, checks the members it uses, counts deliveries per watched repository, posts each failure on the watched branch to a chat once however often it is redelivered, and finishes the delivery in hand before it stops.",
   "priority": "P1",
-  "packages": ["@hyperfrontend/forge", "@hyperfrontend/server", "@hyperfrontend/json-utils", "@hyperfrontend/logging"],
+  "packages": ["@hyperfrontend/forge", "@hyperfrontend/server", "@hyperfrontend/logging"],
   "verification": {
     "kind": "authored",
-    "verifiedAgainst": "@hyperfrontend/forge@0.8.0",
-    "verifiedOn": "2026-12-20"
+    "verifiedAgainst": "@hyperfrontend/forge@0.11.0",
+    "verifiedOn": "2026-12-23"
   },
   "complexity": "intermediate",
   "estMinutes": 30,
   "apis": [
-    { "package": "@hyperfrontend/forge", "symbol": "verifyWebhook" },
-    { "package": "@hyperfrontend/forge", "symbol": "verifyGitlabWebhook" },
+    { "package": "@hyperfrontend/forge", "symbol": "readWebhook" },
+    { "package": "@hyperfrontend/forge", "symbol": "webhookTypeOf" },
+    { "package": "@hyperfrontend/forge", "symbol": "readGitlabWebhook" },
+    { "package": "@hyperfrontend/forge", "symbol": "WebhookKind" },
+    { "package": "@hyperfrontend/forge", "symbol": "WebhookEvent" },
+    { "package": "@hyperfrontend/forge", "symbol": "WebhookRunEvent" },
+    { "package": "@hyperfrontend/forge", "symbol": "WebhookRun" },
     { "package": "@hyperfrontend/server", "symbol": "defineService" },
     { "package": "@hyperfrontend/server", "symbol": "runService" },
     { "package": "@hyperfrontend/server", "symbol": "startService" },
@@ -35,8 +40,6 @@
     { "package": "@hyperfrontend/server", "symbol": "memoryKeyValueStore" },
     { "package": "@hyperfrontend/server", "symbol": "KeyValueStore" },
     { "package": "@hyperfrontend/server", "symbol": "KeyValueWriteOptions" },
-    { "package": "@hyperfrontend/json-utils", "symbol": "createValidator" },
-    { "package": "@hyperfrontend/json-utils", "symbol": "Schema" },
     { "package": "@hyperfrontend/logging", "symbol": "logger" },
     { "package": "@hyperfrontend/logging", "symbol": "Logger" }
   ],
@@ -59,8 +62,7 @@
       "/docs/libraries/forge/any-host",
       "/docs/libraries/forge/gitlab",
       "/docs/libraries/server",
-      "/docs/libraries/server/store",
-      "/docs/libraries/utils/json"
+      "/docs/libraries/server/store"
     ],
     "explanation": ["/docs/libraries/server/architecture"]
   },

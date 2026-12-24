@@ -6,10 +6,8 @@ import type { TestConfig } from '@hyperfrontend/testing/runner'
 const config: TestConfig = {
   environments: [{ name: 'node', testMatch: ['src/**/*.spec.ts'] }],
   coverageInclude: ['src/**/*.ts'],
-  coverageExclude: [
-    // why: a re-export barrel has no behaviour of its own; every symbol it names is covered where it is defined.
-    'src/**/index.ts',
-  ],
+  // why: a module that only re-exports, as an entry does once its code has moved into modules of their own, has no behaviour to measure; name each such barrel here, as 'src/index.ts', and never a module that holds code
+  coverageExclude: [],
   coverageThresholds: { lines: 100, branches: 100, functions: 100 },
 }
 

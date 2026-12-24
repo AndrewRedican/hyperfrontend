@@ -48,7 +48,7 @@ railway config apply
 
 ## Adding a private service
 
-`shield` and `logs` are the models: no public domain, a `privateNetworkEndpoint` the other services reach at `http://<name>.railway.internal:8080`, and a key per caller.
+`shield` and `logs` are the models: no public domain, the private name Railway gives a service by default, which the other services reach at `http://<service>.railway.internal:8080`, and a key per caller. The file declares no `privateNetworkEndpoint` for them: Railway reads a default name back as no networking at all, so declared, it is planned and applied again on every provision, and each apply redeploys the service.
 
 1. Declare the service with its volume, whose region and size are named, and each key it holds as `preserve()`. A key set by hand that this file does not name is planned for removal, which the provision step refuses, so a key is declared before it is set.
 2. Give each caller the address and its key by reference, as `shieldOf` and `logsOf` do. A reference to a key not yet set reads as empty.

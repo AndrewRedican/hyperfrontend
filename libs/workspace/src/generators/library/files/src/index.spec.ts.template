@@ -1,0 +1,7 @@
+import { describe, expect, it } from '@hyperfrontend/testing'
+
+describe('<%= packageName %>', () => {
+  it('loads its entry', async () => {
+    await expect(import('./index')).resolves.toBeDefined()
+  })
+})

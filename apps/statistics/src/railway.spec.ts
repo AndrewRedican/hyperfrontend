@@ -18,21 +18,42 @@ function deployed(value: VariableValue): string {
 }
 
 /**
- * Evaluates the Railway configuration the main pipeline applies before it deploys, and reads the environment it declares for one service.
+ * Evaluates the Railway configuration the main pipeline applies before it deploys, and reads the variables it declares for one service.
  *
  * @param name - The service's name in the configuration.
- * @returns Its variables as the process would see them, with the port Railway sets.
+ * @returns Its variables as the configuration declares them.
  */
-async function railwayEnvironment(name: string): Promise<Record<string, string>> {
+async function declaredVariables(name: string): Promise<Record<string, VariableValue>> {
   const definition = await railway(createRailwayContext({ environment: 'production' }), project)
   const resources: ResourceNode[] = (definition.resources ?? []).flat()
   const service = resources.find((resource) => resource.type === 'service' && resource.name === name)
-  const variables = service?.type === 'service' ? (service.variables ?? {}) : {}
+  return service?.type === 'service' ? (service.variables ?? {}) : {}
+}
+
+/**
+ * Reads the environment the configuration declares for one service, as the process would see it.
+ *
+ * @param name - The service's name in the configuration.
+ * @returns Its variables, with the port Railway sets.
+ */
+async function railwayEnvironment(name: string): Promise<Record<string, string>> {
+  const variables = await declaredVariables(name)
   return { PORT: '8080', ...Object.fromEntries(Object.entries(variables).map(([key, value]) => [key, deployed(value)])) }
 }
 
 describe('the Railway configuration of statistics', () => {
   it('declares an environment the service boots with', async () => {
     expect(environment.check(await railwayEnvironment('statistics'))).toEqual([])
+  })
+
+  it("knows the gateway by the gateway's own key for it, referenced so the secret lives in one place", async () => {
+    expect((await declaredVariables('statistics'))['STATISTICS_GATEWAY_KEY']).toEqual({
+      type: 'literal',
+      value: '${{gateway.GATEWAY_KEY_STATISTICS}}',
+    })
+  })
+
+  it('is reached by the gateway at the private name Railway gives the service by default', async () => {
+    expect((await railwayEnvironment('gateway'))['GATEWAY_ORIGIN_STATISTICS']).toBe('http://statistics.railway.internal:8080')
   })
 })

@@ -50,6 +50,7 @@ railway ssh --service logs -- node dist/apps/logs/main.cjs operator sources
 | `LOGS_KEY_ARTIFACT_HOST` | unset    | The key of the artifact host                                                       |
 | `LOGS_KEY_SHIELD`        | unset    | The key of the shield                                                              |
 | `LOGS_KEY_FORGE`         | unset    | The key of Forge                                                                   |
+| `LOGS_KEY_GATEWAY`       | unset    | The key of the gateway                                                             |
 | `LOGS_KEY_OPERATOR`      | unset    | The operator's key                                                                 |
 
 A key has at least 32 characters. Started without a variable it requires, or with a malformed one, the service names the variable, starts nothing and exits with code 78.

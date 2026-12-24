@@ -108,8 +108,11 @@ export function createMockGitClient(options: MockGitClientOptions = {}): GitClie
     createEmptyCommit: jest.fn(),
     getHead: () => 'abc123',
     getCurrentBranch: () => 'main',
+    getOperationState: () => ({ inProgress: false, reason: null, details: {} }),
     hasStagedChanges: () => false,
     hasUnstagedChanges: () => false,
+    setAsideStaged: () => ({ snapshot: null, recovered: null, restore: () => ({ restored: [], superseded: [] }) }),
+    recoverStaged: () => null,
     hasUntrackedFiles: () => false,
     getStatus: () => ({
       clean: true,

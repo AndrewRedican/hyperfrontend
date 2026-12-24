@@ -2,7 +2,7 @@ import type { Ruleset } from '../models/ruleset'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 
 /** Type enum used by the preset: the Conventional Commits defaults and `security`. */
-export const CONVENTIONAL_TYPES: readonly string[] = freeze([
+export const CONVENTIONAL_TYPES: readonly string[] = /*#__PURE__*/ freeze([
   'feat',
   'fix',
   'security',
@@ -29,7 +29,7 @@ export const CONVENTIONAL_TYPES: readonly string[] = freeze([
  * | header-max-length  | warn  | `{ maxLength: 72 }`      |
  * | imperative-mood    | warn  | —                        |
  */
-export const conventionalPreset: Ruleset = freeze({
+export const conventionalPreset: Ruleset = /*#__PURE__*/ freeze({
   'type-enum': ['error', { types: CONVENTIONAL_TYPES }],
   'subject-empty': ['error'],
   'scope-enum': ['off'],

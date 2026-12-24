@@ -52,11 +52,11 @@ export interface ResolvedLeaseOptions {
 const INVALID = 'store-argument-invalid'
 
 // note: The members the options of an `enqueue` and of a `lease` may hold.
-const ENQUEUE_OPTIONS: readonly string[] = freeze(['delayMs', 'retry'])
-const LEASE_OPTIONS: readonly string[] = freeze(['leaseMs', 'limit'])
+const ENQUEUE_OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['delayMs', 'retry'])
+const LEASE_OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['leaseMs', 'limit'])
 
 // note: The policy of a job enqueued into a queue that names none.
-const DEFAULT_POLICY = freeze({ attempts: 5 })
+const DEFAULT_POLICY = /*#__PURE__*/ freeze({ attempts: 5 })
 
 /**
  * Tells whether a value is an object with members to read.

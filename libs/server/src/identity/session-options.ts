@@ -70,7 +70,7 @@ const LONGEST_ABSOLUTE = 2592000000
 const SHORTEST_ROTATE_AFTER = 1000
 
 // note: The names of the options, which are all an options object may hold.
-const OPTIONS: readonly string[] = freeze([
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze([
   'keys',
   'name',
   'protection',
@@ -84,7 +84,7 @@ const OPTIONS: readonly string[] = freeze([
 ])
 
 // note: The three functions a store must have, in the order their problems are listed.
-const STORE_FUNCTIONS: readonly string[] = freeze(['get', 'set', 'compareAndSet'])
+const STORE_FUNCTIONS: readonly string[] = /*#__PURE__*/ freeze(['get', 'set', 'compareAndSet'])
 
 /**
  * Lists what is wrong with the three lifetimes, each as it will be used: given, or its default.

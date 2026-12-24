@@ -67,7 +67,7 @@ export interface Turn {
 }
 
 // note: The names an annotation may not take: the fields every turn's line already has.
-const RESERVED_NAMES: readonly string[] = freeze(['schedule', 'outcome', 'ms', 'failures', 'since'])
+const RESERVED_NAMES: readonly string[] = /*#__PURE__*/ freeze(['schedule', 'outcome', 'ms', 'failures', 'since'])
 
 /**
  * Builds the reason a turn's signal aborts with.

@@ -5,7 +5,7 @@ import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { environmentFrom } from '../rest/variables'
 
 // note: The names Forgejo's CI gives a job.
-const NAMES: VariableNames = freeze({
+const NAMES: VariableNames = /*#__PURE__*/ freeze({
   token: 'FORGEJO_TOKEN',
   publicToken: null,
   server: 'FORGEJO_SERVER_URL',

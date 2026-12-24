@@ -8,8 +8,8 @@
   "packages": ["@hyperfrontend/forge", "@hyperfrontend/testing", "@hyperfrontend/workspace"],
   "verification": {
     "kind": "authored",
-    "verifiedAgainst": "@hyperfrontend/forge@0.8.0",
-    "verifiedOn": "2026-12-20"
+    "verifiedAgainst": "@hyperfrontend/forge@0.11.0",
+    "verifiedOn": "2026-12-23"
   },
   "complexity": "intermediate",
   "estMinutes": 40,
@@ -20,14 +20,9 @@
     { "package": "@hyperfrontend/testing", "symbol": "percentOf" },
     { "package": "@hyperfrontend/testing", "symbol": "findThresholdShortfalls" },
     { "package": "@hyperfrontend/forge", "symbol": "ciHostOf" },
+    { "package": "@hyperfrontend/forge", "symbol": "CiHost" },
     { "package": "@hyperfrontend/forge", "symbol": "CiRun" },
-    { "package": "@hyperfrontend/forge", "symbol": "repositoryAt" },
-    { "package": "@hyperfrontend/forge", "symbol": "githubChangeRequests" },
-    { "package": "@hyperfrontend/forge", "symbol": "gitlabChangeRequests" },
-    { "package": "@hyperfrontend/forge", "symbol": "forgejoChangeRequests" },
-    { "package": "@hyperfrontend/forge", "symbol": "githubEnvironment" },
-    { "package": "@hyperfrontend/forge", "symbol": "gitlabEnvironment" },
-    { "package": "@hyperfrontend/forge", "symbol": "forgejoEnvironment" },
+    { "package": "@hyperfrontend/forge", "symbol": "changeRequestsOf" },
     { "package": "@hyperfrontend/forge", "symbol": "ChangeRequests" }
   ],
   "prerequisites": {

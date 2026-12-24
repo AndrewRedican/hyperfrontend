@@ -4,7 +4,7 @@ import { freeze, hasOwn } from '@hyperfrontend/immutable-api-utils/built-in-copy
 import { isHttpError } from '@hyperfrontend/server'
 
 // why: Git prints a refusal's text/plain body after `remote:`, so a caller who may not push learns why instead of a bare status text
-const REASONS: Readonly<Record<string, string>> = freeze({
+const REASONS: Readonly<Record<string, string>> = /*#__PURE__*/ freeze({
   'scope-missing': 'This token has neither the git:read nor the git:write scope, so it cannot reach a repository.',
   forbidden:
     'You may read this repository but not push to it: a push needs a token with the git:write scope, and write access for its owner.',

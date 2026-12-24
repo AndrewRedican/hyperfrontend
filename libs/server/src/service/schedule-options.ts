@@ -129,7 +129,7 @@ const DEFAULT_LEASE_MS = 30000
 const SCHEDULE_NAME = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/
 
 // note: Every option a schedule has, in the order its problems are listed.
-const OPTIONS: readonly string[] = freeze(['name', 'everyMs', 'turn', 'maxTurnMs', 'memory', 'lease', 'leaseTtlMs', 'retry'])
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['name', 'everyMs', 'turn', 'maxTurnMs', 'memory', 'lease', 'leaseTtlMs', 'retry'])
 
 /**
  * Tells whether a value carries a function under each of the names given.

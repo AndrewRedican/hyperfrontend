@@ -6,7 +6,7 @@
   "dependencies": {
     "@hyperfrontend/immutable-api-utils": "1.0.8",
     "@hyperfrontend/json-utils": "1.1.7",
-    "@hyperfrontend/versioning": "0.13.1"
+    "@hyperfrontend/versioning": "0.14.0"
   },
   "bin": {
     "hf-lint": "./bin/hf-lint.mjs"

@@ -9,7 +9,7 @@ import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 export type Method = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'QUERY' | 'OPTIONS'
 
 // note: Every method a route may name, in the order an Allow header lists them.
-export const ROUTE_METHODS: readonly Method[] = freeze(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'QUERY', 'OPTIONS'])
+export const ROUTE_METHODS: readonly Method[] = /*#__PURE__*/ freeze(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'QUERY', 'OPTIONS'])
 
 /**
  * Tells what is wrong with the method of a route: a value that is no method a route may name, or a method no request could arrive with, because Node's HTTP parser answers 400 to a method it does not know before a step is asked.

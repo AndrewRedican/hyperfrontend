@@ -12,6 +12,7 @@ import { excludedClients, openShield, reportRefusals, tripwire } from '@hyperfro
 import { badgeRoutes } from './badges/routes'
 import { answerDownloads } from './downloads'
 import { environment } from './environment'
+import { trustedHops } from './gateway-hops'
 import { tokenIssuers } from './identity/claims'
 import { readLimits } from './limits'
 import { answerPackages } from './packages'
@@ -133,7 +134,7 @@ export function defineStatistics(deps: StatisticsDeps): ServiceDefinition<typeof
         {
           port: values.http.PORT,
           host: values.http.HOST,
-          trustedProxyHops: values.http.STATISTICS_TRUSTED_PROXY_HOPS,
+          trustedProxyHops: trustedHops(values.http.STATISTICS_GATEWAY_KEY, values.http.STATISTICS_TRUSTED_PROXY_HOPS),
           steps: [
             health(),
             readiness({ checks: { store: async () => (await metadata.get(TENANT, 'service', READY_PROBE)) === null } }),

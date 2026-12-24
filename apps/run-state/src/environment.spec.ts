@@ -1,7 +1,7 @@
 import { defineEnvironment } from '@hyperfrontend/server/environment'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { SETTINGS, WEBHOOK_SECRET } from './__test-utils__/run'
-import { asCount, asDirectory, asWebhookSecret, environmentShape } from './environment'
+import { asCount, asDirectory, asGatewayKey, asWebhookSecret, environmentShape } from './environment'
 
 describe('asCount', () => {
   it.each([
@@ -67,5 +67,51 @@ describe("a repository's webhook secret", () => {
     expect(environment.check({ ...base, RUN_STATE_WEBHOOK_ACME: 'short' })).toEqual([
       { name: 'RUN_STATE_WEBHOOK_ACME', group: 'webhooks', problem: 'malformed', expected: 'a secret of at least 32 characters' },
     ])
+  })
+})
+
+describe('asGatewayKey', () => {
+  it.each([
+    ['32 visible characters', 'k'.repeat(32)],
+    ['512 visible characters', 'k'.repeat(512)],
+    ['punctuation and digits alone', '!"#$%&\'()*+,-./0123456789:;<=>?@[\\]^_`{|}~'],
+  ])('reads a key of %s', (_name, raw) => {
+    expect(asGatewayKey().read(raw)?.reveal()).toBe(raw)
+  })
+
+  it.each([
+    ['31 characters', 'k'.repeat(31)],
+    ['513 characters', 'k'.repeat(513)],
+    ['a space', `${'k'.repeat(16)} ${'k'.repeat(16)}`],
+    ['a character outside ASCII', `${'k'.repeat(32)}é`],
+    ['a line feed at its end', `${'k'.repeat(32)}\n`],
+  ])('refuses a key with %s', (_name, raw) => {
+    expect(asGatewayKey().read(raw)).toBeUndefined()
+  })
+
+  it('never prints the key it read', () => {
+    expect(String(asGatewayKey().read('k'.repeat(32)))).toBe('[secret]')
+  })
+})
+
+describe('RUN_STATE_GATEWAY_KEY', () => {
+  const environment = defineEnvironment(environmentShape(SETTINGS))
+  const base = { RUN_STATE_ALLOWED_ORIGINS: 'https://site.example', RUN_STATE_DATA_DIR: '/data', RUN_STATE_KEY_KEYED: 'k'.repeat(32) }
+
+  it('is read as null where it is not set, so the service boots before the gateway has a key', () => {
+    expect(environment.load(base).http.RUN_STATE_GATEWAY_KEY).toBeNull()
+  })
+
+  it('is refused where it is malformed, by its name and without its value', () => {
+    expect(environment.check({ ...base, RUN_STATE_GATEWAY_KEY: 'short' })).toEqual([
+      { name: 'RUN_STATE_GATEWAY_KEY', group: 'http', problem: 'malformed', expected: 'a key of 32 to 512 visible characters' },
+    ])
+  })
+})
+
+describe('HOST', () => {
+  it('is every IPv6 and IPv4 interface by default, so the private network reaches the service', () => {
+    const base = { RUN_STATE_ALLOWED_ORIGINS: 'https://site.example', RUN_STATE_DATA_DIR: '/data', RUN_STATE_KEY_KEYED: 'k'.repeat(32) }
+    expect(defineEnvironment(environmentShape(SETTINGS)).load(base).http.HOST).toBe('::')
   })
 })

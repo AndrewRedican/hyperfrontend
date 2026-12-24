@@ -13,7 +13,7 @@ import { integerOptionProblem, LONGEST_LIFETIME_MS, routeNameProblem, sha256Hex,
 import { isStoreError } from './store-error'
 
 // note: The names of the options, which are all an options object may hold.
-const OPTIONS: readonly string[] = freeze(['name', 'store', 'limit', 'perMs', 'burst', 'subject', 'whenUnavailable'])
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['name', 'store', 'limit', 'perMs', 'burst', 'subject', 'whenUnavailable'])
 
 /** Who a request is counted against. */
 export interface RateLimitSubject {

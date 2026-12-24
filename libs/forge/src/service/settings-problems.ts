@@ -29,7 +29,7 @@ const VISIBLE = /^[!-~]{1,255}$/
 const SITE_NAME = /^(?:(?!["\\])[ -~]){1,64}$/
 
 // note: The namespaces the probe steps answer ahead of the router, so a namespace of either name could never be reached.
-const PROBE_PATHS: readonly string[] = freeze(['healthz', 'readyz'])
+const PROBE_PATHS: readonly string[] = /*#__PURE__*/ freeze(['healthz', 'readyz'])
 
 /**
  * Answers a problem unless a condition holds.

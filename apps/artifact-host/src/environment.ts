@@ -15,7 +15,7 @@ const DIGITS = /^(?:0|[1-9][0-9]{0,8})$/
 export type HttpVariables = {
   /** The port it listens on. */
   readonly PORT: Variable<number>
-  /** The interface it listens on. */
+  /** The interface it listens on: every IPv6 and IPv4 interface by default. */
   readonly HOST: Variable<string>
   /** How many forwarded entries of a request the kernel believes. */
   readonly ARTIFACT_HOST_TRUSTED_PROXY_HOPS: Variable<number>
@@ -115,7 +115,8 @@ export function environmentShape(settings: ArtifactHostSettings): ArtifactHostEn
     http: {
       // why: port 0 is allowed so that a spec and the docs site's round trip can let the operating system pick a free port
       PORT: optional(asPort({ allowZero: true }), 8080),
-      HOST: optional(asText(), '0.0.0.0'),
+      // why: a platform's private network may reach the service over IPv6 alone, and `::` takes IPv4 too
+      HOST: optional(asText(), '::'),
       // why: requests are counted by client address, which behind a platform's proxies is the address the kernel takes once it believes this many forwarded entries
       ARTIFACT_HOST_TRUSTED_PROXY_HOPS: optional(asCount(0, 16), 0),
     },

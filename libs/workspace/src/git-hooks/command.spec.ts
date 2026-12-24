@@ -3,7 +3,8 @@ import type { Mock } from '@hyperfrontend/testing'
 import { execFileSync, spawn } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { beforeEach } from 'node:test'
+import { Readable } from 'node:stream'
+import { afterEach, beforeEach } from 'node:test'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { queueMicrotask } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { describe, expect, it, jest } from '@hyperfrontend/testing'
@@ -182,6 +183,163 @@ describe('the commands of the hooks', () => {
       })
       await ran(runHooksCommand, ['run', 'pre-commit'])
       expect(execFileSync('git', ['show', ':a.ts'], { cwd: dir.path, encoding: 'utf8' })).toBe('a, formatted\n')
+    })
+  })
+
+  describe('hooks run pre-push, given what Git pushes', () => {
+    /** The arguments Git gives the pre-push hook. */
+    const ARGS = ['origin', 'git@example.com:acme/repo.git']
+
+    /** A pre-push hook of three steps. */
+    const PUSH_CONFIG = `export default {
+  'pre-push': [
+    { name: 'audit', run: ['node', 'audit.mjs'] },
+    { name: 'version', run: ['node', 'version.mjs'] },
+    { name: 'checks', run: ['node', 'checks.mjs'] },
+  ],
+}
+`
+
+    /**
+     * Makes the directory a repository with main checked out and a feature branch a commit ahead of it.
+     *
+     * @returns The commits of main and feature
+     */
+    function repository(): Record<'main' | 'feature', string> {
+      dir.write('hooks.config.ts', PUSH_CONFIG)
+      const git = (args: readonly string[]): string =>
+        execFileSync('git', ['-c', 'user.name=Spec', '-c', 'user.email=spec@example.com', '-c', 'commit.gpgsign=false', ...args], {
+          cwd: dir.path,
+          encoding: 'utf8',
+        }).trim()
+      git(['init', '-q', '-b', 'main'])
+      git(['add', '-A'])
+      git(['commit', '-q', '-m', 'main'])
+      git(['checkout', '-q', '-b', 'feature'])
+      git(['commit', '-q', '--allow-empty', '-m', 'feature'])
+      git(['checkout', '-q', 'main'])
+      return { main: git(['rev-parse', 'main']), feature: git(['rev-parse', 'feature']) }
+    }
+
+    /**
+     * Has Git write the line of a branch to the hook, as a push does.
+     *
+     * @param branch - The branch pushed
+     * @param commit - Its commit
+     * @returns The line written
+     */
+    function pushes(branch: string, commit: string): string {
+      return writes(`refs/heads/${branch} ${commit} refs/heads/${branch} ${'0'.repeat(40)}\n`)
+    }
+
+    /**
+     * Has Git write a line to the hook.
+     *
+     * @param line - The line, ending in a newline
+     * @returns The line written
+     */
+    function writes(line: string): string {
+      jest.replaceProperty(process, 'stdin', Readable.from([line]) as typeof process.stdin)
+      return line
+    }
+
+    /**
+     * Keeps each child started, ending it with 0.
+     *
+     * @returns The children, filled in as they start
+     */
+    function kept(): ReturnType<typeof createFakeChildProcess>[] {
+      const all: ReturnType<typeof createFakeChildProcess>[] = []
+      children((child) => {
+        all.push(child)
+        child.exit(0)
+      })
+      return all
+    }
+
+    afterEach(() => {
+      jest.restoreAllMocks()
+    })
+
+    it('hands each step the lines Git wrote, on standard input, where the push carries the commit checked out', async () => {
+      const { main } = repository()
+      const line = pushes('main', main)
+      const all = kept()
+      await ran(runHooksCommand, ['run', 'pre-push', ...ARGS])
+      expect(all.map((child) => child.stdin.text())).toEqual([line, line, line])
+    })
+
+    it('starts each step with a pipe for standard input and the terminal for its output', async () => {
+      const { main } = repository()
+      pushes('main', main)
+      await ran(runHooksCommand, ['run', 'pre-push', ...ARGS])
+      expect(started().map((child) => child.options['stdio'])).toEqual([
+        ['pipe', 'inherit', 'inherit'],
+        ['pipe', 'inherit', 'inherit'],
+        ['pipe', 'inherit', 'inherit'],
+      ])
+    })
+
+    it('starts no step where the push carries a branch whose commit is not the one checked out', async () => {
+      const { feature } = repository()
+      pushes('feature', feature)
+      await ran(runHooksCommand, ['run', 'pre-push', ...ARGS])
+      expect(started()).toEqual([])
+    })
+
+    it('refuses the push, naming the branch and commit carried, what is checked out and every step not run', async () => {
+      const { main, feature } = repository()
+      pushes('feature', feature)
+      const { code, written } = await ran(runHooksCommand, ['run', 'pre-push', ...ARGS])
+      expect({ code, said: written.split(/\r?\n/).slice(0, 3) }).toEqual({
+        code: 1,
+        said: [
+          `pre-push refused the push: it carries feature at ${feature.slice(0, 12)}, but the working tree holds main at ${main.slice(0, 12)}, and the steps judge the working tree.`,
+          'Not run: audit, version, checks.',
+          'To push feature, push it from a checkout of it: git checkout feature && git push',
+        ],
+      })
+    })
+
+    it('leaves the steps the person skipped out of those it says were not run', async () => {
+      jest.stubEnv('HF_HOOKS_SKIP', 'audit')
+      const { feature } = repository()
+      pushes('feature', feature)
+      expect((await ran(runHooksCommand, ['run', 'pre-push', ...ARGS])).written).toContain('Not run: version, checks.')
+    })
+
+    it('lets the push through where the person skipped every step', async () => {
+      jest.stubEnv('HF_HOOKS_SKIP', 'audit,version,checks')
+      const { feature } = repository()
+      pushes('feature', feature)
+      expect({ code: (await ran(runHooksCommand, ['run', 'pre-push', ...ARGS])).code, started: started() }).toEqual({
+        code: 0,
+        started: [],
+      })
+    })
+
+    it.each([
+      ['a tag', 'refs/tags/v1.0.0', 'refs/tags/v1.0.0'],
+      ['notes', 'refs/notes/commits', 'refs/notes/commits'],
+      ['a branch deleted', '(delete)', 'refs/heads/old'],
+    ])('runs every step for a push of %s of another commit, as for a push of the commit checked out', async (_, local, ref) => {
+      const { feature } = repository()
+      writes(`${local} ${local === '(delete)' ? '0'.repeat(40) : feature} ${ref} ${'0'.repeat(40)}\n`)
+      const { code } = await ran(runHooksCommand, ['run', 'pre-push', ...ARGS])
+      expect({ code, started: started().map((child) => child.args) }).toEqual({
+        code: 0,
+        started: [['audit.mjs'], ['version.mjs'], ['checks.mjs']],
+      })
+    })
+
+    it('counts a step that ends before reading its input by its exit code alone', async () => {
+      const { main } = repository()
+      pushes('main', main)
+      children((child) => {
+        child.stdin.emit('error', createError('write EPIPE'))
+        child.exit(0)
+      })
+      expect((await ran(runHooksCommand, ['run', 'pre-push', ...ARGS])).code).toBe(0)
     })
   })
 

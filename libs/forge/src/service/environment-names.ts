@@ -1,7 +1,7 @@
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 
 /** Every environment variable Forge reads by a fixed name, which no setting may name for a secret of its own. */
-export const ENVIRONMENT_NAMES: readonly string[] = freeze([
+export const ENVIRONMENT_NAMES: readonly string[] = /*#__PURE__*/ freeze([
   'PORT',
   'HOST',
   'FORGE_ORIGIN',

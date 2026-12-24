@@ -3,8 +3,9 @@ import { DisplayMode as Modes } from './types'
 
 // note: Shared by the config validator and the mode resolver so the modes a build refuses and the modes it composes are decided by one rule.
 
+// why: a bundler cannot prove reading a member of `freeze`'s result runs no getter, so a bare literal of these reads keeps `DisplayMode` in every bundle; as the callee of a pure-marked copy they are dropped with it when unused.
 /** Display modes that need a surviving opener, which an isolated origin withholds from cross-origin hosts. */
-export const WINDOWED_DISPLAY_MODES: readonly DisplayMode[] = [Modes.Popup, Modes.Standalone]
+export const WINDOWED_DISPLAY_MODES: readonly DisplayMode[] = /*#__PURE__*/ [Modes.Popup, Modes.Standalone].slice()
 
 /**
  * Reports whether a declared isolation still permits the windowed display modes.

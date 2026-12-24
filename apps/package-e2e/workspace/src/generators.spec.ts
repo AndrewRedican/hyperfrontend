@@ -123,6 +123,10 @@ describe('hf generate workspace', () => {
     ).toEqual([])
   })
 
+  it('gives the repository a prettier configuration in the style the generators write code in', () => {
+    expect(readJson('.prettierrc')).toEqual({ semi: false, singleQuote: true, trailingComma: 'es5', printWidth: 140 })
+  })
+
   it('refuses to run twice', () => {
     expect(hf(['generate', 'workspace']).stderr).toContain('hf.json already exists')
   })
@@ -133,6 +137,11 @@ describe('hf generate library', () => {
     // why: a description formatting rewrites, so the README a later step must recognise is not the text the generator wrote
     hf(['generate', 'library', 'alpha', '--description=Reads *.ts files.'])
     expect(readJson('libs/alpha/package.json')).toEqual(expect.objectContaining({ name: '@acme/alpha', private: true, license: 'MIT' }))
+  })
+
+  it('passes the tests it is generated with, which load its entry', () => {
+    const run = hf(['run', 'alpha:test'])
+    expect({ status: run.status, ran: (run.stdout + run.stderr).includes('loads its entry') }).toEqual({ status: 0, ran: true })
   })
 
   it('prints what a second library would change under --dry-run, and writes nothing', () => {
@@ -153,10 +162,10 @@ describe('hf generate library', () => {
 
   it('shows the edge from a library that imports another', () => {
     hf(['generate', 'library', 'beta'])
-    writeFileSync(join(consumer.path, 'libs', 'alpha', 'src', 'index.ts'), 'export const alpha = (value: number): number => value + 1;\n')
+    writeFileSync(join(consumer.path, 'libs', 'alpha', 'src', 'index.ts'), 'export const alpha = (value: number): number => value + 1\n')
     writeFileSync(
       join(consumer.path, 'libs', 'beta', 'src', 'index.ts'),
-      'import { alpha } from "@acme/alpha";\n\nexport const beta = alpha(1);\n'
+      "import { alpha } from '@acme/alpha'\n\nexport const beta = alpha(1)\n"
     )
     expect(hf(['graph', 'explain', 'beta']).stdout).toContain('→ project:alpha')
   })
@@ -166,13 +175,28 @@ describe('the tasks of a generated library', () => {
   before(() => {
     consumer.write(
       'libs/alpha/src/index.spec.ts',
-      'import { describe, expect, it } from "@hyperfrontend/testing";\nimport { alpha } from "./index";\n\ndescribe("alpha", () => {\n  it("adds one", () => {\n    expect(alpha(1)).toBe(2);\n  });\n});\n'
+      "import { describe, expect, it } from '@hyperfrontend/testing'\nimport { alpha } from './index'\n\ndescribe('alpha', () => {\n  it('adds one', () => {\n    expect(alpha(1)).toBe(2)\n  })\n})\n"
     )
   })
 
   it.each(['typecheck', 'test', 'lint'])('runs %s on the library and exits 0', (target) => {
     const run = hf(['run', `alpha:${target}`])
     expect({ status: run.status, output: run.stdout + run.stderr }).toEqual({ status: 0, output: expect.any(String) })
+  })
+
+  it('measures the code of the entry, failing the coverage gate for a function no test calls', () => {
+    const entry = join(consumer.path, 'libs', 'alpha', 'src', 'index.ts')
+    const written = read('libs/alpha/src/index.ts')
+    writeFileSync(entry, `${written}\nexport const untested = (): number => 0\n`)
+    try {
+      const run = hf(['run', 'alpha:test'])
+      expect({ status: run.status, said: (run.stdout + run.stderr).includes('function coverage does not meet threshold') }).toEqual({
+        status: 1,
+        said: true,
+      })
+    } finally {
+      writeFileSync(entry, written)
+    }
   })
 
   it('builds every library into the output path the workspace configures', () => {
@@ -189,7 +213,7 @@ describe('the tasks of a generated library', () => {
     git('commit', '--quiet', '--no-verify', '-m', 'feat: two libraries')
     writeFileSync(
       join(consumer.path, 'libs', 'alpha', 'src', 'index.ts'),
-      'export const alpha = (value: number): number => value + 1; // changed\n'
+      'export const alpha = (value: number): number => value + 1 // changed\n'
     )
     const run = hf(['affected', '-t', 'test', '--base=HEAD'])
     expect(run.stdout + run.stderr).toContain('hf affected: 2 tasks selected')
@@ -280,7 +304,7 @@ describe('hf generate rename and move', () => {
     hf(['generate', 'rename', 'alpha', 'gamma'])
     writeFileSync(
       join(consumer.path, 'libs', 'beta', 'src', 'index.ts'),
-      'import { alpha } from "@acme/gamma";\n\nexport const beta = alpha(1);\n'
+      "import { alpha } from '@acme/gamma'\n\nexport const beta = alpha(1)\n"
     )
     expect({
       pkg: readJson<{ name: string }>('libs/alpha/package.json').name,

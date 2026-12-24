@@ -19,10 +19,10 @@ const PUBLIC_ORIGIN = 'https://github.com'
 const PUBLIC_API = 'https://api.github.com'
 
 // note: The longest page GitHub answers.
-const PAGE: PageSize = freeze({ name: 'per_page', count: 100, fewer: 25 })
+const PAGE: PageSize = /*#__PURE__*/ freeze({ name: 'per_page', count: 100, fewer: 25 })
 
 // note: How GitHub's API is reached and called.
-const PROFILE: HostProfile = freeze({
+const PROFILE: HostProfile = /*#__PURE__*/ freeze({
   kind: 'github',
   name: 'GitHub',
   tokenSource: 'GH_TOKEN or GITHUB_TOKEN holds one for github.com, or for the server GITHUB_SERVER_URL names',
@@ -39,10 +39,10 @@ const PROFILE: HostProfile = freeze({
 })
 
 // note: What ties a person to the repository. Anybody else who can comment is a stranger, a past contributor included.
-const MEMBERS: readonly unknown[] = freeze(['OWNER', 'MEMBER', 'COLLABORATOR'])
+const MEMBERS: readonly unknown[] = /*#__PURE__*/ freeze(['OWNER', 'MEMBER', 'COLLABORATOR'])
 
 // note: What GitHub does its own way with the pull requests of a repository.
-const DIALECT: HostDialect = freeze<HostDialect>({
+const DIALECT: HostDialect = /*#__PURE__*/ freeze<HostDialect>({
   requests: '/pulls',
   size: PAGE,
   opening: ({ headBranch, baseBranch, title, body }) => ({ title, head: headBranch, base: baseBranch, body }),

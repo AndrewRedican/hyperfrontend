@@ -65,7 +65,7 @@ export interface RefusedSeal {
 const VERSION = 1
 
 // note: Byte 1 of a value: one byte tells the kinds apart, and a value of another kind is refused, never downgraded.
-const KIND_BYTES: Readonly<Record<SealedKind, number>> = freeze({ 'encrypted-session': 1, 'signed-session': 2, flow: 3 })
+const KIND_BYTES: Readonly<Record<SealedKind, number>> = /*#__PURE__*/ freeze({ 'encrypted-session': 1, 'signed-session': 2, flow: 3 })
 
 // note: The purposes the two keys are derived for, bound into each key by HKDF.
 const SEAL_INFO = 'hyperfrontend/identity/v1/seal'
@@ -81,8 +81,8 @@ const MAC_BYTES = 32
 const VERIFIER = /^[A-Za-z0-9_-]{43}$/
 
 // note: The members of each payload, in the order they are written.
-const SESSION_MEMBERS: readonly string[] = freeze(['sid', 'iss', 'sub', 'ten', 'rol', 'cat', 'rat', 'exp', 'gen'])
-const FLOW_MEMBERS: readonly string[] = freeze(['fid', 'iss', 'cid', 'st', 'no', 'cv', 'rt', 'exp'])
+const SESSION_MEMBERS: readonly string[] = /*#__PURE__*/ freeze(['sid', 'iss', 'sub', 'ten', 'rol', 'cat', 'rat', 'exp', 'gen'])
+const FLOW_MEMBERS: readonly string[] = /*#__PURE__*/ freeze(['fid', 'iss', 'cid', 'st', 'no', 'cv', 'rt', 'exp'])
 
 /**
  * Builds the refusal of a value that did not open.

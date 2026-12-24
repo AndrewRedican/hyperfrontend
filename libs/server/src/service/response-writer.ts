@@ -2,15 +2,16 @@ import type { ServiceClock } from './clock'
 import type { ServiceResponse } from './contract'
 import type { Exchange } from './exchange'
 import type { HttpError } from './http-error'
-import type { WriteLimits, Writing } from './response-wait'
+import type { WriteLimits, WriterConnection, Writing } from './response-wait'
 import { Readable } from 'node:stream'
 import { createError, createRangeError, createTypeError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { parseInt } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { httpError, renderFailure } from './http-error'
+import { endBodiless, endWith } from './linger'
 import { guardStream, isStale, releaseBody, renderedFailure } from './response-check'
-import { drained, flushed } from './response-wait'
+import { drained } from './response-wait'
 import { streamIdle } from './stream-idle'
 
 /** Why a stream body could not be written to its end. */
@@ -21,10 +22,16 @@ interface StreamFailure {
   readonly code: 'stream-failed' | 'stream-idle'
 }
 
-export type { WriteLimits } from './response-wait'
+export type { WriteLimits, WriterConnection } from './response-wait'
 
 // note: The largest single write of a buffer body, so a wait for the client covers at most this many bytes.
 const SLICE_BYTES = 65536
+
+// note: The connection of a response written outside a registry: never closing for a drain, and nothing to mark or hold.
+const DETACHED: Omit<WriterConnection, 'closing'> = {
+  mark: () => undefined,
+  hold: () => () => undefined,
+}
 
 /**
  * Finds the length a response declares.
@@ -39,7 +46,9 @@ function declaredLength(headers: Readonly<Record<string, string>>): string | nul
 
 /**
  * Writes the head: the headers as they are spelled, in their order, then the cookies, the length and, when the
- * connection will not be kept, `Connection: close`.
+ * connection will not be kept, `Connection: close`, which also marks the connection so that no request after it runs a step.
+ * For a request still arriving, an unread body is discarded, and the response's end will be held back once its last byte is out, unless the
+ * client waits for a `100 Continue` it was never sent: such a client may never send its body, and with none sent there is nothing to read.
  *
  * @param writing - The response on its way out.
  * @param response - The response whose status and headers are written.
@@ -64,8 +73,14 @@ function writeHead(writing: Writing, response: ServiceResponse, length: string |
     res.setHeader('Content-Length', length)
   }
   // why: a connection whose request is still arriving cannot carry another exchange, and a draining service keeps none past its last exchange in flight
-  if (writing.closing() || !req.complete) {
+  if (writing.connection.closing() || !req.complete) {
     res.setHeader('Connection', 'close')
+    writing.connection.mark()
+  }
+  if (!req.complete) {
+    const { exchange } = writing
+    exchange.reading.discard()
+    writing.lingers = (writing.limits.lingerMs ?? 0) > 0 && (!exchange.expectsContinue || exchange.reading.continued)
   }
   res.writeHead(response.status)
   writing.headSent = true
@@ -194,8 +209,7 @@ async function sendStream(writing: Writing, response: ServiceResponse, body: Rea
     if (!writing.headSent) {
       writeHead(writing, response, declared)
     }
-    exchange.res.end()
-    await flushed(writing)
+    await endWith(writing, null)
     return
   }
   releaseBody(body)
@@ -236,8 +250,7 @@ async function send(writing: Writing, response: ServiceResponse): Promise<void> 
     releaseBody(body)
     const kept = head || status === 304 ? declared : '0'
     writeHead(writing, response, status === 204 ? null : Buffer.isBuffer(body) ? `${body.length}` : kept)
-    res.end()
-    await flushed(writing)
+    await endBodiless(writing)
     return
   }
   if (body instanceof Readable) {
@@ -253,8 +266,7 @@ async function send(writing: Writing, response: ServiceResponse): Promise<void> 
       return
     }
   }
-  res.end(body.subarray(offset))
-  await flushed(writing)
+  await endWith(writing, body.subarray(offset))
 }
 
 /**
@@ -289,11 +301,17 @@ async function lastResort(writing: Writing): Promise<void> {
  * Every wait for the client is bounded by `writeIdleTimeoutMs`, a stream's source by the exchange's stream bound, and a stream that is not
  * written to its end is destroyed. A request body still unread when a stream starts to be written is discarded.
  *
+ * When the head goes out while the request is still arriving, the head says `Connection: close` and every unread byte of the request is
+ * dropped. Under a `lingerMs` above 0 the exchange then ends as `sent` once the answer's last byte is on the socket, and the response's own
+ * end, after which Node closes the connection, waits until the request completes or `lingerMs` passes, so a client that reads while it
+ * sends gets the whole answer, not a reset. A client that asked for `100 Continue` and was never sent one gets today's immediate end.
+ *
  * @param exchange - The exchange the response answers.
  * @param response - What the outermost boundary resolved with, so a value that has passed the response check.
- * @param limits - The bound of each wait for the client.
- * @param clock - The clock the waits are timed on.
+ * @param limits - The bound of each wait for the client, and how long an end is held back.
+ * @param clock - The clock the waits and the hold are timed on.
  * @param closing - Whether the shutdown of the service closes the connection after this response, read when a head is written.
+ * @param connection - What the registry is told of the connection: a head that closes it, and an end held back. A connection outside a registry when omitted.
  * @returns A promise that resolves when the write is over, whatever its outcome.
  *
  * @example Writing what the pipeline answered, at least one microtask after the request event
@@ -309,13 +327,14 @@ export async function writeResponse(
   response: ServiceResponse,
   limits: WriteLimits,
   clock: ServiceClock,
-  closing: () => boolean
+  closing: () => boolean,
+  connection: Omit<WriterConnection, 'closing'> = DETACHED
 ): Promise<void> {
   if (exchange.outcome !== null) {
     releaseBody(response)
     return
   }
-  const writing: Writing = { exchange, limits, clock, closing, headSent: false }
+  const writing: Writing = { exchange, limits, clock, connection: { ...connection, closing }, headSent: false, lingers: false }
   try {
     await send(writing, response)
   } catch (error) {

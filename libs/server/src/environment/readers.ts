@@ -58,22 +58,22 @@ const MAX_PORT = 65535
 const DURATION = /^(0|[1-9][0-9]{0,14})(ms|s|m|h)$/
 
 // note: Milliseconds in one of each unit a duration may be written in.
-const UNIT_MILLISECONDS: Readonly<Record<string, number>> = freeze({ ms: 1, s: 1000, m: 60000, h: 3600000 })
+const UNIT_MILLISECONDS: Readonly<Record<string, number>> = /*#__PURE__*/ freeze({ ms: 1, s: 1000, m: 60000, h: 3600000 })
 
 // note: The units a bound is written in when one divides it exactly, largest first; milliseconds otherwise.
-const BOUND_UNITS: readonly string[] = freeze(['h', 'm', 's'])
+const BOUND_UNITS: readonly string[] = /*#__PURE__*/ freeze(['h', 'm', 's'])
 
 // note: The hosts that never leave the machine, as a parsed URL spells them; plain http to one of them crosses no network.
-const LOOPBACK_HOSTS: readonly string[] = freeze(['localhost', '127.0.0.1', '[::1]'])
+const LOOPBACK_HOSTS: readonly string[] = /*#__PURE__*/ freeze(['localhost', '127.0.0.1', '[::1]'])
 
 // note: The shortest secret accepted when a declaration names no length.
 const DEFAULT_SECRET_LENGTH = 16
 
 // note: The two options of a duration reader.
-const DURATION_OPTIONS: readonly string[] = freeze(['minMs', 'maxMs'])
+const DURATION_OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['minMs', 'maxMs'])
 
 // note: The one option of a secret reader.
-const SECRET_OPTIONS: readonly string[] = freeze(['minLength'])
+const SECRET_OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['minLength'])
 
 /**
  * Checks the options of a reader that has one switch: the options are an object, the switch is a boolean when given, and nothing else is a member.

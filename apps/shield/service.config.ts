@@ -13,6 +13,7 @@ const immutable: ShieldSettings = {
     { name: 'run-state', variable: 'SHIELD_KEY_RUN_STATE', role: 'consumer' },
     { name: 'artifact-host', variable: 'SHIELD_KEY_ARTIFACT_HOST', role: 'consumer' },
     { name: 'forge', variable: 'SHIELD_KEY_FORGE', role: 'consumer' },
+    { name: 'gateway', variable: 'SHIELD_KEY_GATEWAY', role: 'consumer' },
     { name: 'operator', variable: 'SHIELD_KEY_OPERATOR', role: 'operator' },
   ],
   reasons: [],
@@ -26,6 +27,7 @@ const immutable: ShieldSettings = {
     targets: [
       { name: 'statistics', serviceId: 'ec78af16-6ffe-4a2c-a845-e91f30b22514' },
       { name: 'run-state', serviceId: 'aab4d995-499b-4552-9ae6-da0eed35b136' },
+      { name: 'forge', serviceId: 'deff1c4f-328a-4ada-8720-6712878234a7' },
     ],
     ruleAllowance: 3,
   },

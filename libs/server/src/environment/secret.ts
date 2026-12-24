@@ -6,7 +6,7 @@ import { symbolFor } from '@hyperfrontend/immutable-api-utils/built-in-copy/symb
 const MASK = '[secret]'
 
 // why: Node's inspection looks a custom printer up under this registered symbol, so naming it needs no import of a Node built-in.
-const INSPECT = symbolFor('nodejs.util.inspect.custom')
+const INSPECT = /*#__PURE__*/ symbolFor('nodejs.util.inspect.custom')
 
 /**
  * Prints the mask, whatever asked for a printable form.

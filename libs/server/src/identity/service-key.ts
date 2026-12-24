@@ -61,8 +61,8 @@ interface HeldKey {
 const NAME = /^[a-z0-9][a-z0-9-]{0,31}$/
 
 // note: The names of the options and of the members of one key, which are all each object may hold.
-const OPTIONS: readonly string[] = freeze(['keys', 'realm'])
-const KEY_MEMBERS: readonly string[] = freeze(['secret', 'tenant', 'roles', 'scopes'])
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['keys', 'realm'])
+const KEY_MEMBERS: readonly string[] = /*#__PURE__*/ freeze(['secret', 'tenant', 'roles', 'scopes'])
 
 // note: The bounds of the options and of what a request may present.
 const MOST_KEYS = 32
@@ -71,7 +71,7 @@ const LONGEST_SECRET = 512
 const LONGEST_TENANT = 128
 
 // note: The one refusal of this authenticator: a value that is no key, and a key nobody configured, are told apart by nothing.
-const UNKNOWN: Reading = freeze({ outcome: 'refused', status: 401, code: 'key-unknown' })
+const UNKNOWN: Reading = /*#__PURE__*/ freeze({ outcome: 'refused', status: 401, code: 'key-unknown' })
 
 /**
  * Reveals a configured secret once and keeps only its digest.

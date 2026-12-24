@@ -200,20 +200,62 @@ function readRuleset(value: unknown): EdgeRuleset | null {
   return typeof ruleset === 'object' && ruleset !== null && isArray(ruleset.rules) ? (ruleset as EdgeRuleset) : null
 }
 
+/** The kind of platform token: a project token reaches one environment of one project, an account token every project of the account. */
+export type EdgeTokenKind = 'project' | 'account'
+
+/** The platform token the edge rules are written with, and its kind, which decides the header it is sent in. */
+export interface EdgeCredential {
+  /** The kind of token. */
+  readonly kind: EdgeTokenKind
+  /** The token. */
+  readonly token: string
+}
+
 /** What a push of the edge is built from. */
 export interface EdgeOptions {
   /** The endpoint, the environment, the services and the allowance. */
   readonly settings: EdgeSettings
-  /** The platform token. */
-  readonly token: string
+  /** The platform token and its kind. */
+  readonly credential: EdgeCredential
   /** The transport. */
   readonly fetch: EdgeFetch
 }
 
 /**
+ * Chooses the token the edge rules are written with: the project token when it is set, else the account token. Both may be set while one
+ * replaces the other, so the swap is made in the service's variables alone: the project token set, the account token deleted once the
+ * project token has written.
+ *
+ * @param project - The project token, or `null` when none is set.
+ * @param account - The account token, or `null` when none is set.
+ * @returns The token with its kind, or `null` when neither is set and no rules are written.
+ *
+ * @example Preferring the narrower token while both are set
+ * ```typescript
+ * edgeCredential('a-project-token', 'an-account-token') // => { kind: 'project', token: 'a-project-token' }
+ * edgeCredential(null, null) // => null
+ * ```
+ */
+export function edgeCredential(project: string | null, account: string | null): EdgeCredential | null {
+  if (project !== null) return freeze({ kind: 'project', token: project })
+  return account === null ? null : freeze({ kind: 'account', token: account })
+}
+
+/**
+ * The header a token is sent in: the platform reads a project token only from `Project-Access-Token` and an account token only from
+ * `Authorization`, and refuses either under the other's header.
+ *
+ * @param credential - The token and its kind.
+ * @returns The header, by name.
+ */
+function tokenHeader(credential: EdgeCredential): Record<string, string> {
+  return credential.kind === 'project' ? { 'Project-Access-Token': credential.token } : { Authorization: `Bearer ${credential.token}` }
+}
+
+/**
  * Asks the platform.
  *
- * @param options - The endpoint, the token and the transport.
+ * @param options - The endpoint, the token with its kind, and the transport.
  * @param query - The GraphQL document, a read or a write.
  * @param variables - Its variables.
  * @param signal - Aborts the call.
@@ -227,7 +269,7 @@ async function ask(
 ): Promise<Record<string, unknown>> {
   const answer = await options.fetch(options.settings.api, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${options.token}`, 'Content-Type': 'application/json' },
+    headers: { ...tokenHeader(options.credential), 'Content-Type': 'application/json' },
     body: stringify({ query, variables }),
     signal,
   })

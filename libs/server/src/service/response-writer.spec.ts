@@ -632,4 +632,25 @@ describe('writeResponse end callbacks', () => {
     await written
     expect(pending()).toBe(0)
   })
+
+  it('ends a lingering response written without a registry when its linger passes', async () => {
+    const { exchange, res, timers, clock } = start({ method: 'POST', complete: false })
+    Object.assign(res, {
+      write: (chunk: Uint8Array, done?: () => void) => {
+        res.calls.push(['write', chunk])
+        // how: a socket calls a write back on a later tick, never inside the write
+        setImmediate(() => done?.())
+        return true
+      },
+    })
+    await writeResponse(
+      exchange,
+      { status: 413, headers: {}, body: Buffer.from('no') },
+      { writeIdleTimeoutMs: 30000, lingerMs: 5000 },
+      clock,
+      () => false
+    )
+    timers.find((timer) => timer.ms === 5000 && !timer.cleared)?.callback()
+    expect(res.calls.at(-1)).toEqual(['end'])
+  })
 })

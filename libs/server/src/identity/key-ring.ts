@@ -16,7 +16,7 @@ type RingEntry = readonly [id: string, secret: Uint8Array]
 const MASK = '[secret]'
 
 // why: Node's inspection looks a custom printer up under this registered symbol, so naming it needs no import of a Node built-in.
-const INSPECT = symbolFor('nodejs.util.inspect.custom')
+const INSPECT = /*#__PURE__*/ symbolFor('nodejs.util.inspect.custom')
 
 // note: The most keys a ring holds: the current one and the ones still being retired.
 const MOST_KEYS = 4

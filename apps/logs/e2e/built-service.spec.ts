@@ -127,6 +127,7 @@ describe('the built log service', () => {
         'run-state: nothing held',
         'artifact-host: nothing held',
         'shield: nothing held',
+        'gateway: nothing held',
       ])
     })
 

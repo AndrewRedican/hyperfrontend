@@ -30,7 +30,7 @@ export interface AuthorizationRequest {
 const VERIFIER_BYTES = 32
 
 // note: The parameters of a provider's answer the relying party reads. One that arrives twice has no single value to judge.
-const ANSWER_PARAMETERS: readonly string[] = freeze(['state', 'code', 'error', 'iss'])
+const ANSWER_PARAMETERS: readonly string[] = /*#__PURE__*/ freeze(['state', 'code', 'error', 'iss'])
 
 // note: The most characters of a state and of an authorization code an answer may carry.
 const LONGEST_STATE = 512

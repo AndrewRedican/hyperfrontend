@@ -1,5 +1,6 @@
-import type { ClientRequest, IncomingMessage, RequestOptions } from 'node:http'
+import type { RequestOptions } from 'node:http'
 import type { ServiceClock } from '../service/clock'
+import type { RequestFunction } from '../service/request-function'
 import type { HttpAnswer, HttpFetch } from './types'
 import { request as plainRequest } from 'node:http'
 import { request as tlsRequest } from 'node:https'
@@ -8,9 +9,6 @@ import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { systemClock } from '../service/clock'
 import { parseProviderUrl } from './issuer'
-
-/** Starts one request, as `request` of `node:http` and of `node:https` do when they are given options and a listener. */
-export type RequestFunction = (options: RequestOptions, onResponse: (response: IncomingMessage) => void) => ClientRequest
 
 /** The injectable boundary of the tier's own HTTP client. */
 export interface HttpFetchDeps {

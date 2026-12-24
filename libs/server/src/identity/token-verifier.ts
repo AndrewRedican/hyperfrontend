@@ -90,15 +90,15 @@ interface TrustedIssuer {
 }
 
 // note: The names of the options and of the members of one issuer, which are all each object may hold.
-const OPTIONS: readonly string[] = freeze(['issuers', 'clockSkewMs', 'keySets'])
-const ISSUER_MEMBERS: readonly string[] = freeze(['issuer', 'audience', 'jwksUri', 'algorithms', 'types', 'mapClaims'])
+const OPTIONS: readonly string[] = /*#__PURE__*/ freeze(['issuers', 'clockSkewMs', 'keySets'])
+const ISSUER_MEMBERS: readonly string[] = /*#__PURE__*/ freeze(['issuer', 'audience', 'jwksUri', 'algorithms', 'types', 'mapClaims'])
 
 // note: The two algorithms the tier verifies, which is what an issuer accepts when it lists none.
-const ALGORITHMS: readonly TokenAlgorithm[] = freeze(['RS256', 'ES256'])
+const ALGORITHMS: readonly TokenAlgorithm[] = /*#__PURE__*/ freeze(['RS256', 'ES256'])
 
 // note: The most characters of a bearer token, and the kinds of token a header's `typ` may name for one.
 const LONGEST_BEARER_TOKEN = 8192
-const BEARER_TYPES: readonly TokenType[] = freeze(['jwt', 'at+jwt'])
+const BEARER_TYPES: readonly TokenType[] = /*#__PURE__*/ freeze(['jwt', 'at+jwt'])
 
 // note: The bounds of the options.
 const MOST_ISSUERS = 16
