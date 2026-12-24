@@ -21,7 +21,7 @@ export interface ForgeErrorOptions {
 }
 
 // note: A registered symbol, so an adapter, a client and a consumer that each inline a copy of the package recognise one another's failures.
-const BRAND = symbolFor('@hyperfrontend/forge/error')
+const BRAND = /*#__PURE__*/ symbolFor('@hyperfrontend/forge/error')
 
 // note: Every kind a failure has, for the predicate.
 const KINDS: readonly string[] = ['refused', 'unavailable', 'limited']

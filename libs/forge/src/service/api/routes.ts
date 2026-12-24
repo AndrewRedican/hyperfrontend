@@ -12,7 +12,7 @@ import { requireOwner } from '../registry/access'
 import { apiAnswer, isRefusal, refusalAnswer } from './bodies'
 
 // note: Every route of the owner's API: its method and its path below the prefix, by the handler's name.
-const ROUTES: Readonly<Record<string, readonly [Method, string]>> = freeze({
+const ROUTES: Readonly<Record<string, readonly [Method, string]>> = /*#__PURE__*/ freeze({
   status: ['GET', '/status'],
   listRepositories: ['GET', '/repositories'],
   createRepository: ['PUT', '/repositories/:ns/:name'],

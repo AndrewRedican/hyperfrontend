@@ -76,35 +76,35 @@ function tone(light: string, dark: string): ForgeTone {
 }
 
 /** Forge's own theme: paper, ink and one steel blue, with ember kept for what changed. */
-export const DEFAULT_THEME: ForgeTheme = freeze({
-  surface: tone('#f7f4ee', '#171614'),
-  raised: tone('#fffdf9', '#201e1b'),
-  sunk: tone('#efeae0', '#100f0e'),
-  ink: tone('#1d1b18', '#e9e4da'),
-  muted: tone('#655f56', '#a59e91'),
-  line: tone('#d6cfc1', '#39352f'),
-  accent: tone('#2a5a86', '#8fb7dc'),
-  onAccent: tone('#ffffff', '#10202e'),
-  heat: tone('#b94a14', '#f08a4b'),
-  added: tone('#2b7445', '#6fc08a'),
-  removed: tone('#ae4028', '#ee8a72'),
-  notice: tone('#7d5f0c', '#d9b44a'),
-  syntax: freeze({
-    keyword: tone('#7a3e9d', '#c79bdf'),
-    text: tone('#2c6a40', '#8fcf9f'),
-    number: tone('#9a4f14', '#e3a568'),
-    comment: tone('#6f695e', '#8f887b'),
-    name: tone('#2a5a86', '#8fb7dc'),
-    mark: tone('#655f56', '#a59e91'),
+export const DEFAULT_THEME: ForgeTheme = /*#__PURE__*/ freeze({
+  surface: /*#__PURE__*/ tone('#f7f4ee', '#171614'),
+  raised: /*#__PURE__*/ tone('#fffdf9', '#201e1b'),
+  sunk: /*#__PURE__*/ tone('#efeae0', '#100f0e'),
+  ink: /*#__PURE__*/ tone('#1d1b18', '#e9e4da'),
+  muted: /*#__PURE__*/ tone('#655f56', '#a59e91'),
+  line: /*#__PURE__*/ tone('#d6cfc1', '#39352f'),
+  accent: /*#__PURE__*/ tone('#2a5a86', '#8fb7dc'),
+  onAccent: /*#__PURE__*/ tone('#ffffff', '#10202e'),
+  heat: /*#__PURE__*/ tone('#b94a14', '#f08a4b'),
+  added: /*#__PURE__*/ tone('#2b7445', '#6fc08a'),
+  removed: /*#__PURE__*/ tone('#ae4028', '#ee8a72'),
+  notice: /*#__PURE__*/ tone('#7d5f0c', '#d9b44a'),
+  syntax: /*#__PURE__*/ freeze({
+    keyword: /*#__PURE__*/ tone('#7a3e9d', '#c79bdf'),
+    text: /*#__PURE__*/ tone('#2c6a40', '#8fcf9f'),
+    number: /*#__PURE__*/ tone('#9a4f14', '#e3a568'),
+    comment: /*#__PURE__*/ tone('#6f695e', '#8f887b'),
+    name: /*#__PURE__*/ tone('#2a5a86', '#8fb7dc'),
+    mark: /*#__PURE__*/ tone('#655f56', '#a59e91'),
   }),
-  fonts: freeze({
+  fonts: /*#__PURE__*/ freeze({
     text: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif',
     code: 'ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace',
   }),
 })
 
 // note: The custom property each tone of a theme is written as, in the order the sheet lists them.
-const TONES: readonly (readonly [string, (theme: ForgeTheme) => ForgeTone])[] = freeze([
+const TONES: readonly (readonly [string, (theme: ForgeTheme) => ForgeTone])[] = /*#__PURE__*/ freeze([
   ['surface', (theme: ForgeTheme) => theme.surface],
   ['raised', (theme: ForgeTheme) => theme.raised],
   ['sunk', (theme: ForgeTheme) => theme.sunk],
@@ -165,9 +165,22 @@ function isFont(value: unknown): boolean {
   return typeof value === 'string' && value.length <= 200 && FONT.test(value)
 }
 
-const TONE_NAMES = freeze(['surface', 'raised', 'sunk', 'ink', 'muted', 'line', 'accent', 'onAccent', 'heat', 'added', 'removed', 'notice'])
+const TONE_NAMES = /*#__PURE__*/ freeze([
+  'surface',
+  'raised',
+  'sunk',
+  'ink',
+  'muted',
+  'line',
+  'accent',
+  'onAccent',
+  'heat',
+  'added',
+  'removed',
+  'notice',
+])
 
-const SYNTAX_NAMES = freeze(['keyword', 'text', 'number', 'comment', 'name', 'mark'])
+const SYNTAX_NAMES = /*#__PURE__*/ freeze(['keyword', 'text', 'number', 'comment', 'name', 'mark'])
 
 /**
  * Checks a theme as a consumer gave it: every token present, no other member, every colour a hexadecimal colour and every font a plain

@@ -202,4 +202,4 @@ enhance(doc)
  * scheme needs no reload, a directory's row unfolds where it is, a file's row previews (floating under a pointer that rests on it, in
  * place from the row's own control for a finger or a key), and an address can be copied.
  */
-export const SCRIPT = `(function () {\n'use strict'\nvar ICONS = ${stringify({ chevron: icon('chevron'), peek: icon('peek'), copy: icon('copy') })}\n${BEHAVIOUR}})()\n`
+export const SCRIPT = `(function () {\n'use strict'\nvar ICONS = ${/*#__PURE__*/ stringify({ chevron: icon('chevron'), peek: icon('peek'), copy: icon('copy') })}\n${BEHAVIOUR}})()\n`

@@ -40,7 +40,7 @@ interface TokenParams {
 const FORM_BYTES = 4096
 
 // note: What a person's deletion of their own profile is refused with, by how the deletion ended.
-const REFUSALS: Readonly<Record<Exclude<ProfileDeletion, 'deleted'>, readonly [number, string]>> = freeze({
+const REFUSALS: Readonly<Record<Exclude<ProfileDeletion, 'deleted'>, readonly [number, string]>> = /*#__PURE__*/ freeze({
   'not-found': [404, 'not-found'],
   owner: [409, 'profile-owner'],
   changed: [409, 'profile-changed'],

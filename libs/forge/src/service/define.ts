@@ -48,7 +48,7 @@ import { marksProblems, staticParts } from './web/static'
 import { themeProblems } from './web/theme'
 
 // note: The members ForgeOptions has; any other is refused.
-const OPTION_NAMES: readonly string[] = freeze([
+const OPTION_NAMES: readonly string[] = /*#__PURE__*/ freeze([
   'settings',
   'readmeWorker',
   'openStores',

@@ -12,7 +12,7 @@ import { lexYaml } from './yaml'
 /** The largest file whose text is coloured, in bytes; a larger one is shown in one ink. */
 export const HIGHLIGHT_BYTES = 262144
 
-const LEXERS = createMap<string, Lexer>([
+const LEXERS = /*#__PURE__*/ createMap<string, Lexer>([
   ...['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'].map((ending): [string, Lexer] => [ending, lexCode]),
   ...['json', 'jsonc', 'json5'].map((ending): [string, Lexer] => [ending, lexJson]),
   ...['yaml', 'yml'].map((ending): [string, Lexer] => [ending, lexYaml]),

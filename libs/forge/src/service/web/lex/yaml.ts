@@ -3,7 +3,7 @@ import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { COLON, DASH, DOUBLE, HASH, isDigit, lineEnd, quotedEnd, SINGLE, SPACE, within } from './chars'
 import { emptySpans, mark } from './paint'
 
-const WORDS = createSet(['true', 'false', 'null', 'yes', 'no', 'on', 'off', '~'])
+const WORDS = /*#__PURE__*/ createSet(['true', 'false', 'null', 'yes', 'no', 'on', 'off', '~'])
 
 /**
  * Finds the colon that ends a key on a line: one followed by a space or the line's end, a quoted key read whole, a comment ending the

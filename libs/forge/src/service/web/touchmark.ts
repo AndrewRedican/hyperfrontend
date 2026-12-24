@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 
 // note: Twelve hues of one weight, each dark enough for white ink and clear of a light and a dark page.
-const HUES = freeze([
+const HUES = /*#__PURE__*/ freeze([
   '#b4472e',
   '#a8581a',
   '#8a6a12',
@@ -18,7 +18,7 @@ const HUES = freeze([
 ])
 
 // note: The dies, the outline a mark is struck into, on a field of 48: a round, a cut square, a hexagon, a shield and an arch.
-const DIES = freeze([
+const DIES = /*#__PURE__*/ freeze([
   'M24 3a21 21 0 1 0 0 42a21 21 0 1 0 0-42z',
   'M12 4h24l8 8v24l-8 8H12l-8-8V12z',
   'M24 2.5l18.6 10.75v21.5L24 45.5 5.4 34.75v-21.5z',
@@ -27,11 +27,11 @@ const DIES = freeze([
 ])
 
 // note: The lattice a glyph is drawn on: three columns and three rows of points.
-const COLUMNS = freeze([15, 24, 33])
-const ROWS = freeze([14, 24, 34])
+const COLUMNS = /*#__PURE__*/ freeze([15, 24, 33])
+const ROWS = /*#__PURE__*/ freeze([14, 24, 34])
 
 // note: The strokes a glyph is chosen from, as column and row of each end, given for the left half. One off the centre line is struck again mirrored.
-const STROKES: readonly (readonly [number, number, number, number])[] = freeze([
+const STROKES: readonly (readonly [number, number, number, number])[] = /*#__PURE__*/ freeze([
   [1, 0, 1, 1],
   [1, 1, 1, 2],
   [0, 0, 0, 1],

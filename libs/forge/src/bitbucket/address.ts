@@ -26,10 +26,10 @@ function addresses(repository: RepositoryAddress): WebAddresses {
  * How Bitbucket names a repository and writes the addresses of its pages.
  * A hostname with `bitbucket` in it is taken for a self-managed instance.
  */
-export const bitbucketAddress: AddressScheme = freeze({
+export const bitbucketAddress: AddressScheme = /*#__PURE__*/ freeze({
   kind: 'bitbucket',
   numbering: 'separate',
-  hostnames: freeze(['bitbucket.org']),
+  hostnames: /*#__PURE__*/ freeze(['bitbucket.org']),
   claims: (hostname: string) => (hostname === 'bitbucket.org' ? 'exact' : hostname.includes('bitbucket') ? 'likely' : null),
   repository: (remote, origin) => repositoryOn(bitbucketAddress, origin, remote.path),
   repositoryOfPage: (page) => ownerAndName(bitbucketAddress, page.origin, page.pathname),

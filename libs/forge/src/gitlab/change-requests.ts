@@ -15,10 +15,10 @@ import { firstRecord } from '../rest/pages'
 import { idAt, namesAt, pageAt, textAt, valueAt } from '../rest/record'
 
 // note: The longest page GitLab answers, and how many notes of a million characters fit in one that is read.
-const PAGE: PageSize = freeze({ name: 'per_page', count: 100, fewer: 5 })
+const PAGE: PageSize = /*#__PURE__*/ freeze({ name: 'per_page', count: 100, fewer: 5 })
 
 // note: How GitLab's API is reached and called.
-const PROFILE: HostProfile = freeze({
+const PROFILE: HostProfile = /*#__PURE__*/ freeze({
   kind: 'gitlab',
   name: 'GitLab',
   tokenSource: 'GITLAB_TOKEN holds one for gitlab.com, or for the server CI_SERVER_URL names',
@@ -58,7 +58,7 @@ function madeCommit(row: HostRecord, commit: string): boolean {
 }
 
 // note: What GitLab does its own way with the merge requests of a project.
-const DIALECT: HostDialect = freeze<HostDialect>({
+const DIALECT: HostDialect = /*#__PURE__*/ freeze<HostDialect>({
   requests: '/merge_requests',
   size: PAGE,
   opening: ({ headBranch, baseBranch, title, body }) => ({

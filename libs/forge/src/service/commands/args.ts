@@ -40,14 +40,14 @@ interface CommandOptions {
 }
 
 // note: The options of each command, every one of which takes a value.
-const COMMANDS: ReadonlyMap<string, CommandOptions> = createMap<string, CommandOptions>([
+const COMMANDS: ReadonlyMap<string, CommandOptions> = /*#__PURE__*/ createMap<string, CommandOptions>([
   ['serve', { required: ['settings'], optional: ['linter'] }],
   ['token', { required: ['settings', 'scopes', 'days', 'name'], optional: [] }],
   ['restore', { required: ['settings', 'from', 'to'], optional: ['set', 'tokens'] }],
 ])
 
 // note: The scopes a token may carry.
-const SCOPES: readonly string[] = freeze(['git:read', 'git:write', 'admin'])
+const SCOPES: readonly string[] = /*#__PURE__*/ freeze(['git:read', 'git:write', 'admin'])
 
 /** What the value of an option must be. */
 interface ValueRule {
@@ -58,7 +58,7 @@ interface ValueRule {
 }
 
 // note: The options whose values the command line alone can judge; a path is judged by what is there, and a count of days also by the settings.
-const RULES: ReadonlyMap<string, ValueRule> = createMap<string, ValueRule>([
+const RULES: ReadonlyMap<string, ValueRule> = /*#__PURE__*/ createMap<string, ValueRule>([
   [
     'scopes',
     {

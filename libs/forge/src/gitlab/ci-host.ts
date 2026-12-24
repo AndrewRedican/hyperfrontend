@@ -21,7 +21,7 @@ const PUBLIC_SERVER = 'https://gitlab.com'
 const MERGED_EVENTS: readonly string[] = ['merged_result', 'merge_train']
 
 // note: The variables through which a job holds its credentials; the job token is also inside the repository's address.
-const CREDENTIAL_VARIABLES: readonly string[] = freeze([
+const CREDENTIAL_VARIABLES: readonly string[] = /*#__PURE__*/ freeze([
   'CI_JOB_TOKEN',
   'CI_REPOSITORY_URL',
   'CI_REGISTRY_PASSWORD',

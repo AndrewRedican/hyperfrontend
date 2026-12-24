@@ -40,7 +40,7 @@ export interface OwnerTokenOptions {
 }
 
 // note: The scopes a token may carry, in the order a record lists them.
-const SCOPE_ORDER: readonly OwnerTokenScope[] = freeze(['git:read', 'git:write', 'admin'])
+const SCOPE_ORDER: readonly OwnerTokenScope[] = /*#__PURE__*/ freeze(['git:read', 'git:write', 'admin'])
 
 /**
  * Finds the owner a token is made for.

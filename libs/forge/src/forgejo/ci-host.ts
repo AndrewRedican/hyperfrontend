@@ -20,7 +20,7 @@ import { forgejoAddress } from './address'
 import { forgejoJobs, forgejoStartRun } from './ci-calls'
 
 // note: The variables through which a job holds its credentials and the means to ask for more, under both prefixes the runner writes.
-const CREDENTIAL_VARIABLES: readonly string[] = freeze([
+const CREDENTIAL_VARIABLES: readonly string[] = /*#__PURE__*/ freeze([
   'FORGEJO_TOKEN',
   'GITHUB_TOKEN',
   'ACTIONS_ID_TOKEN_REQUEST_URL',

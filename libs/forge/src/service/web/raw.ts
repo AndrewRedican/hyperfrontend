@@ -28,7 +28,7 @@ interface RawRead {
 export const RAW_BUFFERED_BYTES = 1048576
 
 // note: The four kinds of picture a browser is told to show; every other file is text or bytes, an SVG included, since it can carry script.
-const IMAGES = createMap<string, string>([
+const IMAGES = /*#__PURE__*/ createMap<string, string>([
   ['png', 'image/png'],
   ['jpg', 'image/jpeg'],
   ['jpeg', 'image/jpeg'],

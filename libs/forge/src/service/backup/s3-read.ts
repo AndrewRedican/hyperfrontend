@@ -5,7 +5,13 @@ import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 export type OverBound = 'refuse' | 'cut'
 
 // note: The five entities XML escapes, as a listing writes a key that holds one.
-const ENTITIES: Readonly<Record<string, string>> = freeze({ '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'", '&amp;': '&' })
+const ENTITIES: Readonly<Record<string, string>> = /*#__PURE__*/ freeze({
+  '&lt;': '<',
+  '&gt;': '>',
+  '&quot;': '"',
+  '&apos;': "'",
+  '&amp;': '&',
+})
 
 /**
  * Reads every element of one name out of an XML answer, without its tags.

@@ -11,7 +11,7 @@ import { verifyGitlabWebhook } from './webhook'
 const EVENT_HEADER = 'x-gitlab-event'
 
 // note: What each event GitLab names is about, and the object_kind its body must hold; every other event is `other`.
-const EVENTS: Readonly<Record<string, readonly [WebhookEventType, string]>> = freeze({
+const EVENTS: Readonly<Record<string, readonly [WebhookEventType, string]>> = /*#__PURE__*/ freeze({
   'Push Hook': ['ref', 'push'],
   'Tag Push Hook': ['ref', 'tag_push'],
   'Pipeline Hook': ['run', 'pipeline'],

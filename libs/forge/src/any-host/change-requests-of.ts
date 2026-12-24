@@ -32,7 +32,7 @@ interface ChangeRequestAdapter {
 }
 
 // note: The adapter of each kind of host a CI host can run on.
-const ADAPTERS: Readonly<Record<string, ChangeRequestAdapter>> = freeze({
+const ADAPTERS: Readonly<Record<string, ChangeRequestAdapter>> = /*#__PURE__*/ freeze({
   github: { name: 'GitHub', environment: githubEnvironment, changeRequests: githubChangeRequests },
   gitlab: { name: 'GitLab', environment: gitlabEnvironment, changeRequests: gitlabChangeRequests },
   forgejo: { name: 'Forgejo', environment: forgejoEnvironment, changeRequests: forgejoChangeRequests },

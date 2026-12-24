@@ -47,7 +47,7 @@ export interface RunBounds {
 /**
  * The bounds every writer, reader and implementation of the run-state service holds a document to.
  */
-export const RUN_BOUNDS: RunBounds = freeze({
+export const RUN_BOUNDS: RunBounds = /*#__PURE__*/ freeze({
   headerBytes: 8192,
   legReportBytes: 8192,
   phaseReportBytes: 8192,

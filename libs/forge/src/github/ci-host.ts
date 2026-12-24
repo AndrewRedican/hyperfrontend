@@ -23,7 +23,7 @@ import { githubJobs, githubStartRun } from './ci-calls'
 const PUBLIC_SERVER = 'https://github.com'
 
 // note: The variables through which a job holds its credentials and the means to ask for more.
-const CREDENTIAL_VARIABLES: readonly string[] = freeze([
+const CREDENTIAL_VARIABLES: readonly string[] = /*#__PURE__*/ freeze([
   'GITHUB_TOKEN',
   'ACTIONS_ID_TOKEN_REQUEST_URL',
   'ACTIONS_ID_TOKEN_REQUEST_TOKEN',

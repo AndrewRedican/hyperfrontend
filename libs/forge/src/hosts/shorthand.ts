@@ -1,7 +1,7 @@
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 
 // note: npm's own prefixes, each with the origin it stands for; `gist` is a prefix of npm's and no host's scheme.
-const PREFIX_ORIGINS: ReadonlyMap<string, string> = createMap([
+const PREFIX_ORIGINS: ReadonlyMap<string, string> = /*#__PURE__*/ createMap([
   ['github', 'https://github.com'],
   ['gitlab', 'https://gitlab.com'],
   ['bitbucket', 'https://bitbucket.org'],

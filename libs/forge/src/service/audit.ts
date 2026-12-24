@@ -123,7 +123,7 @@ function changesOf(path: string, changes: RefChanges | null): Readonly<Record<st
 }
 
 /** Every record Forge appends, each held to the kernel's rule of an audit entry. */
-export const AUDIT = freeze({
+export const AUDIT = /*#__PURE__*/ freeze({
   /**
    * A push that changed refs.
    *

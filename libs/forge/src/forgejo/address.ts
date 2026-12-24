@@ -3,7 +3,7 @@ import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { addressesFrom, below, escapePath, lineFragment, ownerAndName, queryOf, revisionText } from '../address/parts'
 
 // note: The words a hostname of a self-managed instance tends to carry: Forgejo's own, its ancestor's, and the largest instance's.
-const NAMING_HABIT: readonly string[] = freeze(['forgejo', 'gitea', 'codeberg'])
+const NAMING_HABIT: readonly string[] = /*#__PURE__*/ freeze(['forgejo', 'gitea', 'codeberg'])
 
 /**
  * Writes a revision the way Forgejo routes one: its kind, then its name or id.
@@ -65,10 +65,10 @@ function addresses(repository: RepositoryAddress): WebAddresses {
  * How Forgejo names a repository and writes the addresses of its pages; Codeberg is an instance of it.
  * An address of a file and one of a directory share a route, so neither can be read back.
  */
-export const forgejoAddress: AddressScheme = freeze({
+export const forgejoAddress: AddressScheme = /*#__PURE__*/ freeze({
   kind: 'forgejo',
   numbering: 'shared',
-  hostnames: freeze(['codeberg.org']),
+  hostnames: /*#__PURE__*/ freeze(['codeberg.org']),
   claims: (hostname: string) =>
     hostname === 'codeberg.org' ? 'exact' : NAMING_HABIT.some((word) => hostname.includes(word)) ? 'likely' : null,
   repository: (remote, origin) => ownerAndName(forgejoAddress, origin, remote.path),

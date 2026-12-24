@@ -19,7 +19,7 @@ export type RecordRefs = ReturnType<typeof refsRecorder>
 export const MIRROR_PULL_SCHEDULE = 'mirror-pull'
 
 /** What a pull that did not run leaves in its state: another holds the repository's lock, or the volume is too full to fetch into. */
-export const MIRROR_PULL_SKIPS: readonly string[] = freeze(['repository-busy', 'volume-full'])
+export const MIRROR_PULL_SKIPS: readonly string[] = /*#__PURE__*/ freeze(['repository-busy', 'volume-full'])
 
 // note: The longest a timer holds; the background pool's queue is unbounded and each call in it is bounded in time.
 const UNBOUNDED_MS = 2147483647

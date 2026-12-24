@@ -68,9 +68,15 @@ export interface Page {
 const PAGE_POLICY =
   "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
-const ESCAPES: Readonly<Record<string, string>> = freeze({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })
+const ESCAPES: Readonly<Record<string, string>> = /*#__PURE__*/ freeze({
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+})
 
-const LOOK_NAMES: Readonly<Record<Look, string>> = freeze({ auto: 'automatic', light: 'light', dark: 'dark' })
+const LOOK_NAMES: Readonly<Record<Look, string>> = /*#__PURE__*/ freeze({ auto: 'automatic', light: 'light', dark: 'dark' })
 
 /**
  * Escapes a text for HTML, in an element or an attribute: `&`, `<`, `>`, `"` and `'`.

@@ -21,7 +21,7 @@ export type ReadmeRender = {
 export type ReadmeAnswer = RenderedReadme | null
 
 /** The data a render worker is started with. */
-export const README_WORKER_DATA: ReadmeWorkerData = freeze({ forge: 'readme' })
+export const README_WORKER_DATA: ReadmeWorkerData = /*#__PURE__*/ freeze({ forge: 'readme' })
 
 /** What a render worker posts once it serves renders. */
 export const README_READY = 'ready'

@@ -25,18 +25,18 @@ import {
 } from './chars'
 import { emptySpans, mark } from './paint'
 
-const KEYWORDS = createSet(
-  (
+const KEYWORDS = /*#__PURE__*/ createSet(
+  /*#__PURE__*/ (
     'abstract as async await break case catch class const continue debugger declare default delete do else enum export extends finally for ' +
     'from function if implements import in instanceof interface keyof let namespace new of override private protected public readonly ' +
     'return satisfies static super switch this throw try type typeof var void while with yield'
   ).split(' ')
 )
 
-const LITERALS = createSet(['true', 'false', 'null', 'undefined', 'NaN', 'Infinity'])
+const LITERALS = /*#__PURE__*/ createSet(['true', 'false', 'null', 'undefined', 'NaN', 'Infinity'])
 
 // note: The keywords whose next name is the one being declared.
-const DECLARERS = createSet(['function', 'class', 'interface', 'type', 'enum', 'namespace'])
+const DECLARERS = /*#__PURE__*/ createSet(['function', 'class', 'interface', 'type', 'enum', 'namespace'])
 
 /**
  * Finds where a regular expression that starts at a slash ends: after the slash that closes it and its flags, a slash inside a class or

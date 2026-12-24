@@ -11,7 +11,7 @@ interface IconShape {
 }
 
 // note: Forge's icons, one family: lines of 1.5 on a field of 16, mitred, corners cut at 45 degrees where another family rounds them.
-const ICONS = freeze({
+const ICONS = /*#__PURE__*/ freeze({
   directory: { stroke: 'M1.75 3.25h4.5l1.5 1.75h6.5v8.25H1.75z' },
   file: { stroke: 'M3.25 1.75h6l3.5 3.5v9h-9.5z' },
   prose: { stroke: 'M3.25 1.75h6l3.5 3.5v9h-9.5zM5.75 8h4.5M5.75 11h4.5' },
@@ -82,7 +82,7 @@ function shapesOf(name: IconName): string {
  * Every icon once, as symbols a page holds out of sight: each icon on the page is then a reference to its symbol, so a listing of
  * thousands of rows carries each drawing once.
  */
-export const ICON_SPRITE = `<svg class="sprite" aria-hidden="true">${(keys(ICONS) as IconName[]).map((name) => `<symbol id="i-${name}" viewBox="0 0 16 16">${shapesOf(name)}</symbol>`).join('')}</svg>`
+export const ICON_SPRITE = `<svg class="sprite" aria-hidden="true">${/*#__PURE__*/ (keys(ICONS) as IconName[]).map((name) => `<symbol id="i-${name}" viewBox="0 0 16 16">${shapesOf(name)}</symbol>`).join('')}</svg>`
 
 /**
  * Writes one of Forge's icons as a reference to its symbol in the page, drawn in the colour of the text around it. It is decoration:

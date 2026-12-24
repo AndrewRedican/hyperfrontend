@@ -9,7 +9,11 @@ const ORIGIN = 'https://dev.azure.com'
 const ORGANISATION_SUFFIX = '.visualstudio.com'
 
 // note: The letters Azure DevOps writes before a version to say what kind it is.
-const VERSION_PREFIX: Readonly<Record<(NamedRevision | CommitRevision)['kind'], string>> = freeze({ branch: 'GB', tag: 'GT', commit: 'GC' })
+const VERSION_PREFIX: Readonly<Record<(NamedRevision | CommitRevision)['kind'], string>> = /*#__PURE__*/ freeze({
+  branch: 'GB',
+  tag: 'GT',
+  commit: 'GC',
+})
 
 /**
  * Reads the organisation, project and repository a path names, in the three forms the service has:
@@ -85,10 +89,10 @@ function addresses(repository: RepositoryAddress): WebAddresses {
  * How Azure DevOps names a repository and writes the addresses of its pages. Every repository is addressed on `dev.azure.com`,
  * whichever hostname a remote names it by.
  */
-export const azureDevOpsAddress: AddressScheme = freeze({
+export const azureDevOpsAddress: AddressScheme = /*#__PURE__*/ freeze({
   kind: 'azure-devops',
   numbering: 'separate',
-  hostnames: freeze(['dev.azure.com', 'visualstudio.com']),
+  hostnames: /*#__PURE__*/ freeze(['dev.azure.com', 'visualstudio.com']),
   claims: (hostname: string) =>
     hostname === 'dev.azure.com' || hostname === 'visualstudio.com'
       ? 'exact'

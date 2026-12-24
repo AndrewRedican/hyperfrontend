@@ -17,10 +17,10 @@ export interface Preferences {
 }
 
 /** The schemes, in the order the switch goes through them. */
-export const LOOKS: readonly Look[] = freeze(['auto', 'light', 'dark'])
+export const LOOKS: readonly Look[] = /*#__PURE__*/ freeze(['auto', 'light', 'dark'])
 
 /** The stances, in the order their switch shows them. */
-export const STANCES: readonly Stance[] = freeze(['read', 'inspect', 'trace'])
+export const STANCES: readonly Stance[] = /*#__PURE__*/ freeze(['read', 'inspect', 'trace'])
 
 /** The longest address a preference returns to, and the longest a page writes into one of its own links. */
 export const ADDRESS_MOST_BYTES = 2048

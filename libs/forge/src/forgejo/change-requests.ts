@@ -17,7 +17,7 @@ import { idAt, namesAt, pageAt, textAt, valueAt } from '../rest/record'
 const PULL_REF = 'refs/pull/'
 
 // note: How Forgejo's API is reached and called.
-const PROFILE: HostProfile = freeze({
+const PROFILE: HostProfile = /*#__PURE__*/ freeze({
   kind: 'forgejo',
   name: 'Forgejo',
   tokenSource: 'FORGEJO_TOKEN holds one for the server FORGEJO_SERVER_URL names',
@@ -40,10 +40,10 @@ function headBranchOf(row: HostRecord): string {
 }
 
 // note: What Forgejo does its own way with the pull requests of a repository.
-const DIALECT: HostDialect = freeze<HostDialect>({
+const DIALECT: HostDialect = /*#__PURE__*/ freeze<HostDialect>({
   requests: '/pulls',
   // note: The longest page an instance answers unless its owner raised the bound.
-  size: freeze({ name: 'limit', count: 50, fewer: 5 }),
+  size: /*#__PURE__*/ freeze({ name: 'limit', count: 50, fewer: 5 }),
   opening: ({ headBranch, baseBranch, title, body }) => ({ title, head: headBranch, base: baseBranch, body }),
   // compat: a server that does not know the filter by head answers every open pull request, and each is checked below all the same
   // how: the list is the newest first unless it is asked otherwise

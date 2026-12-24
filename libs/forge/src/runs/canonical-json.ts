@@ -4,7 +4,7 @@ import { keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 
 // note: The types of a value JSON holds as a member; a member of any other type is left out, as `JSON.stringify` leaves it out.
-const HELD: ReadonlySet<string> = createSet(['object', 'string', 'number', 'boolean', 'bigint'])
+const HELD: ReadonlySet<string> = /*#__PURE__*/ createSet(['object', 'string', 'number', 'boolean', 'bigint'])
 
 /**
  * Writes JSON text with the members of every object in ascending order of code unit and no space: what "the same content"

@@ -36,7 +36,7 @@ function pathOf(line: string): string {
 }
 
 // note: The header lines that repeat what the section's own heading says: which file, and the two sides' names.
-const REPEATED = freeze(['diff --git ', 'index ', '--- ', '+++ '])
+const REPEATED = /*#__PURE__*/ freeze(['diff --git ', 'index ', '--- ', '+++ '])
 
 /**
  * Says how a line of a file's part is marked, or `null` for a header line that only repeats the heading.

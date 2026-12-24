@@ -14,10 +14,10 @@ export type AccessLevel = 'none' | 'read' | 'write' | 'owner'
 export type Need = 'read' | 'write' | 'owner' | 'session'
 
 // note: The levels in order, so two can be compared by place.
-const ORDER: readonly AccessLevel[] = freeze(['none', 'read', 'write', 'owner'])
+const ORDER: readonly AccessLevel[] = /*#__PURE__*/ freeze(['none', 'read', 'write', 'owner'])
 
 /** The need of every route, fixed; the transport's `info/refs` is keyed by the service it asks for, and its row is the one the handler spawns from. */
-export const NEEDS: Readonly<Record<string, Need>> = freeze({
+export const NEEDS: Readonly<Record<string, Need>> = /*#__PURE__*/ freeze({
   'git.info-refs:git-upload-pack': 'read',
   'git.info-refs:git-receive-pack': 'write',
   'git.upload-pack': 'read',

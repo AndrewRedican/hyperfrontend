@@ -28,10 +28,10 @@ function addresses(repository: RepositoryAddress): WebAddresses {
  * How a Forge instance names a repository and writes the addresses of its pages.
  * An instance has no hostname of its own, so the scheme claims none: a caller declares the hostname of the instance it uses.
  */
-export const forgeAddress: AddressScheme = freeze({
+export const forgeAddress: AddressScheme = /*#__PURE__*/ freeze({
   kind: 'forge',
   numbering: 'none',
-  hostnames: freeze([]),
+  hostnames: /*#__PURE__*/ freeze([]),
   claims: () => null,
   repository: (remote, origin) => ownerAndName(forgeAddress, origin, remote.path),
   repositoryOfPage: (page) => ownerAndName(forgeAddress, page.origin, page.pathname),

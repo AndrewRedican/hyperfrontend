@@ -36,7 +36,7 @@ interface MutableCounts {
 }
 
 // note: The queues, in the order the status lists them.
-const KINDS: readonly QueueKind[] = freeze(['webhooks', 'mirror-push'])
+const KINDS: readonly QueueKind[] = /*#__PURE__*/ freeze(['webhooks', 'mirror-push'])
 
 /**
  * Builds the queues of an instance: the job queue counts nothing, so the status reports only what this process enqueued and finished.

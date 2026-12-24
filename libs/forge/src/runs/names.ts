@@ -4,7 +4,7 @@ import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 export type RunStateName = 'tenant' | 'host' | 'run' | 'attempt' | 'leg' | 'project' | 'change'
 
 // note: The shape of each kind of name; an attempt is an integer from 1 to 999, written without a leading zero.
-const SHAPES: Readonly<Record<RunStateName, RegExp>> = freeze({
+const SHAPES: Readonly<Record<RunStateName, RegExp>> = /*#__PURE__*/ freeze({
   tenant: /^[a-z0-9][a-z0-9-]{0,62}$/,
   host: /^[a-z][a-z0-9]{0,15}$/,
   run: /^[A-Za-z0-9._-]{1,64}$/,
