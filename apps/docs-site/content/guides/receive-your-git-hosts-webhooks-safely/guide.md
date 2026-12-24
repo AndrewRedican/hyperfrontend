@@ -8,11 +8,10 @@ The examples come from a receiver for the event each host sends when a CI run fi
 
 ## 1. Start a service that listens
 
-Install the packages: [`@hyperfrontend/forge`](/docs/libraries/forge/any-host) verifies the deliveries, [`@hyperfrontend/server`](/docs/libraries/server) runs the service, [`@hyperfrontend/json-utils`](/docs/libraries/utils/json) checks the payloads and [`@hyperfrontend/logging`](/docs/libraries/logging) reports a failed post:
+Install the packages: [`@hyperfrontend/forge`](/docs/libraries/forge/any-host) verifies and reads the deliveries, [`@hyperfrontend/server`](/docs/libraries/server) runs the service and [`@hyperfrontend/logging`](/docs/libraries/logging) reports a failed post:
 
 ```bash
-npm install @hyperfrontend/forge @hyperfrontend/server \
-  @hyperfrontend/json-utils @hyperfrontend/logging
+npm install @hyperfrontend/forge @hyperfrontend/server @hyperfrontend/logging
 ```
 
 Define the service with [`defineService`](/docs/libraries/server#api-defineService). Its environment is declared with [`defineEnvironment`](/docs/libraries/server/environment#api-defineEnvironment), so a deployment missing a variable stops before it listens, and the secret is read with [`asSecret`](/docs/libraries/server/environment#api-asSecret), which never prints:
@@ -25,26 +24,27 @@ Define the service with [`defineService`](/docs/libraries/server#api-defineServi
 | `WEBHOOK_BRANCH`       | The branch whose failures are posted; `main` when unset                  |
 | `CHAT_WEBHOOK_URL`     | The chat's incoming webhook, which carries its own token: keep it secret |
 
-The host is read by a [`Reader`](/docs/libraries/server/environment#api-Reader) of your own, which names the hosts that `hosts.ts` describes in step 4. The route's [`Handler`](/docs/libraries/server#api-Handler) is written in steps 2 to 6:
+The host is read by a [`Reader`](/docs/libraries/server/environment#api-Reader) of your own into the [`WebhookKind`](/docs/libraries/forge#api-WebhookKind) that step 3 hands the reader. The route's [`Handler`](/docs/libraries/server#api-Handler) is written in steps 2 to 6:
 
 ```ts
 // service.ts
-import { verifyWebhook } from '@hyperfrontend/forge/any-host'
+import type { WebhookKind } from '@hyperfrontend/forge'
+import { readWebhook, webhookTypeOf } from '@hyperfrontend/forge/any-host'
 import { logger } from '@hyperfrontend/logging'
 import { defineService, health, httpError, jsonResponse, route, router, startService } from '@hyperfrontend/server'
 import type { Handler, ServiceResponse } from '@hyperfrontend/server'
 import { asList, asPort, asSecret, asText, asUrl, defineEnvironment, optional, required } from '@hyperfrontend/server/environment'
 import type { Reader } from '@hyperfrontend/server/environment'
 import { memoryKeyValueStore, rateLimit } from '@hyperfrontend/server/store'
-import { HOSTS } from './hosts.js'
 
-type HostKind = keyof typeof HOSTS
+// The hosts whose finished runs this receiver takes.
+const HOSTS: readonly string[] = ['github', 'gitlab', 'forgejo']
 
 // Reads WEBHOOK_HOST: the host whose deliveries this receiver takes.
-const asHost: Reader<HostKind> = {
+const asHost: Reader<WebhookKind> = {
   expected: 'github, gitlab or forgejo',
   secret: false,
-  read: (raw) => (Object.hasOwn(HOSTS, raw) ? (raw as HostKind) : undefined),
+  read: (raw) => (HOSTS.includes(raw) ? (raw as WebhookKind) : undefined),
 }
 
 export const service = defineService({
@@ -60,7 +60,6 @@ export const service = defineService({
   }),
   start(values, context) {
     const kind = values.webhook.WEBHOOK_HOST
-    const host = HOSTS[kind]
     const secret = values.webhook.WEBHOOK_SECRET.reveal()
     const branch = values.webhook.WEBHOOK_BRANCH
     const chatUrl = values.chat.CHAT_WEBHOOK_URL
@@ -84,7 +83,7 @@ export const service = defineService({
 
 ## 2. Read the body under a limit
 
-Answer an event you do not act on with 204 before reading its body, then read the rest with [`request.body.bytes`](/docs/libraries/server#api-RequestBody) and a limit a little above the largest event you take. A body past the limit is refused with 413 while it arrives, so it never fills memory:
+Answer an event you do not act on with 204 before reading its body. [`webhookTypeOf`](/docs/libraries/forge/any-host#api-webhookTypeOf) tells what a delivery is about from the header its host names events in, `run` for a run of a pipeline; nothing signs that header, so it only lets you decline early. Then read the rest with [`request.body.bytes`](/docs/libraries/server#api-RequestBody) and a limit a little above the largest event you take. A body past the limit is refused with 413 while it arrives, so it never fills memory:
 
 ```ts
 // The most a delivery may weigh: well above a finished run's event.
@@ -95,23 +94,25 @@ const NOTHING: ServiceResponse = { status: 204, headers: {}, body: null }
 ```
 
 ```ts
-if (request.headers[host.eventHeader] !== host.event) return NOTHING
+if (webhookTypeOf(kind, request.headers) !== 'run') return NOTHING
 const body = await request.body.bytes(MAX_DELIVERY_BYTES)
 ```
 
 Subscribe the webhook to that one event as well, so the host never sends the others.
 
-## 3. Verify it before anything reads it
+## 3. Verify it, then read it
 
-[`verifyWebhook`](/docs/libraries/forge/any-host#api-verifyWebhook) checks the delivery by the scheme of the host you name. Hand it the bytes exactly as they arrived, and parse nothing until it answers `true`:
+[`readWebhook`](/docs/libraries/forge/any-host#api-readWebhook) checks the delivery by the scheme of the host you name and, only once the signature holds, reads it into the same [`WebhookEvent`](/docs/libraries/forge#api-WebhookEvent) on every host. Hand it the bytes exactly as they arrived:
 
 ```ts
-if (!(await verifyWebhook(kind, request.headers, body, secret))) {
-  throw httpError(401, 'signature-invalid')
-}
+const reading = await readWebhook(kind, request.headers, body, secret)
+const { event, problem, member } = reading
+if (problem === 'signature') throw httpError(401, 'signature-invalid')
+if (event === null) return jsonResponse(422, { problem: member ?? problem })
+if (event.type !== 'run') return NOTHING
 ```
 
-A service that only ever takes one host can call that host's own verifier instead, such as [`verifyGitlabWebhook`](/docs/libraries/forge/gitlab#api-verifyGitlabWebhook).
+It checks the members it reads, and nothing else, so a payload the host extends later still passes. A body that breaks them is refused with the [`member`](/docs/libraries/forge#api-WebhookRefused-prop-member) that failed, as a JSON Pointer and never its value. The header only chooses which shape is checked, and the body must agree with it, so a body resent under another event's header is refused too. A service that only ever takes one host can call that host's own reader instead, such as [`readGitlabWebhook`](/docs/libraries/forge/gitlab#api-readGitlabWebhook).
 
 Then add the webhook on the host, at your service's public `https` address followed by `/hooks`:
 
@@ -121,199 +122,15 @@ Then add the webhook on the host, at your service's public `https` address follo
 | GitLab  | Pipeline events              | A signing token, whole, `whsec_` and all | JSON always                          |
 | Forgejo | Workflow run events, Failure | The webhook's secret                     | `application/json`, the default      |
 
-**On GitLab, use the signing token** (GitLab 19.0 and later). It signs the body together with the delivery's id and time, and the time must be within 300 seconds of your clock, so keep the clock synchronised. GitLab's older secret token is sent as plain text in `X-Gitlab-Token` and **does not cover the body**: whoever sees one delivery can send any body with it. If your webhook still has one, move without a gap: add a signing token beside it, give your service the `whsec_` value, then remove the secret token. Never let one service accept either.
+**On GitLab, use the signing token** (GitLab 19.0 and later). It signs the body together with the delivery's id and time, and the time must be within 300 seconds of your clock, so keep the clock synchronised. GitLab's older secret token is sent as plain text in `X-Gitlab-Token` and **does not cover the body**: whoever sees one delivery can send any body with it, and `readWebhook` reads that body as it reads a signed one. If your webhook still has one, move without a gap: add a signing token beside it, give your service the `whsec_` value, then remove the secret token. Never let one service accept either.
 
-## 4. Validate what you use
+## 4. Refuse a repository you do not watch
 
-Check every member you read, and nothing else, so a payload the host extends later still passes. [`createValidator`](/docs/libraries/utils/json#api-createValidator) builds a check from a [`Schema`](/docs/libraries/utils/json#api-Schema) once. Keep what is particular to each host in one table, `hosts.ts`: the header and event of step 2, the key of step 5, and the payload's members:
-
-```ts
-// hosts.ts
-import { createHash } from 'node:crypto'
-import type { IncomingHttpHeaders } from 'node:http'
-import { createValidator } from '@hyperfrontend/json-utils'
-import type { Schema } from '@hyperfrontend/json-utils'
-
-/** A finished CI run, in the same words for every host. */
-export interface CiRun {
-  readonly repository: string
-  readonly failed: boolean
-  readonly branch: string | null
-  readonly name: string
-  readonly url: string
-}
-
-/** A payload read: the first member that breaks the schema, or the run. */
-export type Reading = { readonly problem: string } | { readonly run: CiRun }
-
-/** Where a host puts what the receiver reads. */
-export interface HostEvents {
-  /** The header that names the event. */
-  readonly eventHeader: string
-  /** The event a finished CI run is delivered as. */
-  readonly event: string
-  /** What names the delivery on every redelivery, if the request has it. */
-  delivery(headers: IncomingHttpHeaders, body: Uint8Array): string | undefined
-  /** Checks the members the receiver uses, then reads them. */
-  read(payload: unknown): Reading
-}
-
-const text: Schema = { type: 'string', minLength: 1 }
-const textOrNull: Schema = { type: ['string', 'null'] }
-
-// An object with these members, of these shapes; others are left alone.
-function shape(members: Record<string, Schema>): Schema {
-  return { type: 'object', properties: members, required: Object.keys(members) }
-}
-
-// One header's value, where it has exactly one.
-function single(value: string | string[] | undefined): string | undefined {
-  return typeof value === 'string' ? value : undefined
-}
-
-// The SHA-256 of a body, in URL-safe base64.
-function digestOf(body: Uint8Array): string {
-  return createHash('sha256').update(body).digest('base64url')
-}
-
-type RunOf<Payload> = (payload: Payload) => CiRun
-
-// Reads a payload only once it holds to the schema.
-function reader<Payload>(schema: Schema, runOf: RunOf<Payload>) {
-  const check = createValidator(schema)
-  return (payload: unknown): Reading => {
-    const { valid, errors } = check(payload)
-    if (!valid) return { problem: errors[0]?.path ?? '/' }
-    return { run: runOf(payload as Payload) }
-  }
-}
-
-interface GithubWorkflowRun {
-  action: string
-  repository: { full_name: string }
-  workflow_run: {
-    conclusion: string | null
-    head_branch: string | null
-    name: string
-    html_url: string
-  }
-}
-
-interface GitlabPipeline {
-  project: { path_with_namespace: string }
-  object_attributes: {
-    status: string
-    ref: string
-    tag: boolean
-    url: string
-  }
-}
-
-interface ForgejoWorkflowRun {
-  run: {
-    status: string
-    prettyref: string
-    workflow_id: string
-    html_url: string
-    repository: { full_name: string }
-  }
-}
-
-export const HOSTS = {
-  github: {
-    eventHeader: 'x-github-event',
-    event: 'workflow_run',
-    // the delivery id is outside the signature: key on the body
-    delivery: (_headers, body) => digestOf(body),
-    read: reader(
-      shape({
-        action: text,
-        repository: shape({ full_name: text }),
-        workflow_run: shape({
-          conclusion: textOrNull,
-          head_branch: textOrNull,
-          name: text,
-          html_url: text,
-        }),
-      }),
-      ({ action, repository, workflow_run: run }: GithubWorkflowRun) => ({
-        repository: repository.full_name,
-        failed: action === 'completed' && run.conclusion === 'failure',
-        branch: run.head_branch,
-        name: run.name,
-        url: run.html_url,
-      })
-    ),
-  },
-  gitlab: {
-    eventHeader: 'x-gitlab-event',
-    event: 'Pipeline Hook',
-    // the same on every retry, and signed with the body under a signing token
-    delivery: (headers) => single(headers['webhook-id']),
-    read: reader(
-      shape({
-        project: shape({ path_with_namespace: text }),
-        object_attributes: shape({
-          status: text,
-          ref: text,
-          tag: { type: 'boolean' },
-          url: text,
-        }),
-      }),
-      ({ project, object_attributes: pipeline }: GitlabPipeline) => ({
-        repository: project.path_with_namespace,
-        failed: pipeline.status === 'failed',
-        branch: pipeline.tag ? null : pipeline.ref,
-        name: 'pipeline',
-        url: pipeline.url,
-      })
-    ),
-  },
-  forgejo: {
-    eventHeader: 'x-forgejo-event',
-    event: 'workflow_run_failure',
-    // Replay resends the body under a new X-Forgejo-Delivery: key on the body
-    delivery: (_headers, body) => digestOf(body),
-    read: reader(
-      shape({
-        run: shape({
-          status: text,
-          prettyref: text,
-          workflow_id: text,
-          html_url: text,
-          repository: shape({ full_name: text }),
-        }),
-      }),
-      ({ run }: ForgejoWorkflowRun) => ({
-        repository: run.repository.full_name,
-        failed: run.status === 'failure',
-        branch: run.prettyref,
-        name: run.workflow_id,
-        url: run.html_url,
-      })
-    ),
-  },
-} satisfies Record<string, HostEvents>
-```
-
-In the handler, check the delivery's key, read the payload with [`request.body.json`](/docs/libraries/server#api-RequestBody), which reads the same bytes again, and refuse a repository you do not watch before anything is counted against it:
+A [`WebhookRunEvent`](/docs/libraries/forge#api-WebhookRunEvent) reads the same on every host: the repository by its [`path`](/docs/libraries/forge#api-WebhookRepository-prop-path) on the host, such as `acme/app`, and the [`run`](/docs/libraries/forge#api-WebhookRun) by how it ended, the branch it ran for, its name and its page. Refuse a repository you do not watch before anything is counted against it:
 
 ```ts
-// A delivery's key: a UUID, GitLab's webhook-id, or a body's digest.
-const DELIVERY_ID = /^[A-Za-z0-9_-]{1,255}$/
-```
-
-```ts
-const key = host.delivery(request.headers, body)
-if (key === undefined || !DELIVERY_ID.test(key)) {
-  throw httpError(400, 'delivery-invalid')
-}
-const reading = host.read(await request.body.json(MAX_DELIVERY_BYTES))
-if ('problem' in reading) {
-  return jsonResponse(422, { problem: reading.problem })
-}
-const { run } = reading
-const count = perRepository.get(run.repository)
+const { delivery: key, repository, run } = event
+const count = perRepository.get(repository.path)
 if (count === undefined) throw httpError(403, 'repository-unwatched')
 ```
 
@@ -340,13 +157,7 @@ const perRepository = new Map(
 )
 ```
 
-The host sends a delivery again when someone presses its redeliver, replay or resend button. A redelivery passes every check above, so act on a key only the first time you see it. Each host names a delivery in its own way, which `hosts.ts` already reads:
-
-| Host    | Key                     | Why                                                                     |
-| ------- | ----------------------- | ----------------------------------------------------------------------- |
-| GitHub  | The SHA-256 of the body | `X-GitHub-Delivery` is outside the signature, so anyone may change it   |
-| GitLab  | `webhook-id`            | The same on every retry, and signed with the body under a signing token |
-| Forgejo | The SHA-256 of the body | Replay sends the same body under a new `X-Forgejo-Delivery`             |
+The host sends a delivery again when someone presses its redeliver, replay or resend button. A redelivery passes every check above, so act on a key only the first time you see it. The event's [`delivery`](/docs/libraries/forge#api-WebhookEventBase-prop-delivery) is that key, the same on every redelivery: on GitLab the delivery's `webhook-id`, and on GitHub and Forgejo the SHA-256 of the body, since GitHub's delivery id is outside its signature and Forgejo's changes on a replay.
 
 [`compareAndSet`](/docs/libraries/server/store#api-KeyValueStore) with `null` as the expected value claims the key in one step, so of two copies arriving together only one goes on, and [`ttlMs`](/docs/libraries/server/store#api-KeyValueWriteOptions-prop-ttlMs) forgets it once nobody can redeliver it any more. Keep a GitLab key for at least ten minutes, twice the signing token's window:
 
@@ -366,7 +177,8 @@ Run the rest of the handler inside the count:
 
 ```ts
 return count(request, context, async () => {
-  if (!run.failed || run.branch !== branch) return NOTHING
+  if (run.outcome !== 'failure') return NOTHING
+  if (run.refName !== branch) return NOTHING
   const first = await seen.compareAndSet(TENANT, key, null, CLAIM, KEPT)
   if (!first) {
     context.annotate('delivery', 'repeated')
@@ -375,6 +187,8 @@ return count(request, context, async () => {
   // step 6 goes here
 })
 ```
+
+A run's [`outcome`](/docs/libraries/forge#api-WebhookRun-prop-outcome) is `null` until it ends, and `failure` for every ending other than `success`, `cancelled` and `skipped`, a run that timed out included.
 
 A memory store starts empty after a restart; the key-value store of [`openSqliteStores`](/docs/libraries/server/store/sqlite#api-openSqliteStores) keeps the keys across one.
 
@@ -407,8 +221,9 @@ async function post(url: string, text: string, signal: AbortSignal) {
 ```
 
 ```ts
-const where = `${run.branch} in ${run.repository}`
-const text = `${run.name} failed on ${where}: ${run.url}`
+const where = `${run.refName} in ${repository.path}`
+const link = run.url === null ? '' : `: ${run.url}`
+const text = `${run.name ?? 'The pipeline'} failed on ${where}${link}`
 if (!(await post(chatUrl, text, context.signal))) {
   await seen.delete(TENANT, key)
   throw httpError(502, 'chat-unavailable')
@@ -416,6 +231,8 @@ if (!(await post(chatUrl, text, context.signal))) {
 context.annotate('delivery', 'posted')
 return { status: 202, headers: {}, body: null }
 ```
+
+A GitLab pipeline has a [`name`](/docs/libraries/forge#api-WebhookRun-prop-name) only where its configuration gives it one.
 
 ## 7. Shut down cleanly
 
@@ -433,22 +250,23 @@ This is the whole definition, `graceMs` included:
 
 ```ts
 // service.ts
-import { verifyWebhook } from '@hyperfrontend/forge/any-host'
+import type { WebhookKind } from '@hyperfrontend/forge'
+import { readWebhook, webhookTypeOf } from '@hyperfrontend/forge/any-host'
 import { logger } from '@hyperfrontend/logging'
 import { defineService, health, httpError, jsonResponse, route, router, startService } from '@hyperfrontend/server'
 import type { Handler, ServiceResponse } from '@hyperfrontend/server'
 import { asList, asPort, asSecret, asText, asUrl, defineEnvironment, optional, required } from '@hyperfrontend/server/environment'
 import type { Reader } from '@hyperfrontend/server/environment'
 import { memoryKeyValueStore, rateLimit } from '@hyperfrontend/server/store'
-import { HOSTS } from './hosts.js'
 
-type HostKind = keyof typeof HOSTS
+// The hosts whose finished runs this receiver takes.
+const HOSTS: readonly string[] = ['github', 'gitlab', 'forgejo']
 
 // Reads WEBHOOK_HOST: the host whose deliveries this receiver takes.
-const asHost: Reader<HostKind> = {
+const asHost: Reader<WebhookKind> = {
   expected: 'github, gitlab or forgejo',
   secret: false,
-  read: (raw) => (Object.hasOwn(HOSTS, raw) ? (raw as HostKind) : undefined),
+  read: (raw) => (HOSTS.includes(raw) ? (raw as WebhookKind) : undefined),
 }
 
 // The most a delivery may weigh: well above a finished run's event.
@@ -456,9 +274,6 @@ const MAX_DELIVERY_BYTES = 262_144
 
 // How long a key is kept: GitHub allows a redelivery for three days.
 const REMEMBER_MS = 3 * 24 * 60 * 60 * 1000
-
-// A delivery's key: a UUID, GitLab's webhook-id, or a body's digest.
-const DELIVERY_ID = /^[A-Za-z0-9_-]{1,255}$/
 
 // Keeps this receiver's entries apart from anything else in the stores.
 const TENANT = 'webhooks'
@@ -503,7 +318,6 @@ export const service = defineService({
   }),
   start(values, context) {
     const kind = values.webhook.WEBHOOK_HOST
-    const host = HOSTS[kind]
     const secret = values.webhook.WEBHOOK_SECRET.reveal()
     const branch = values.webhook.WEBHOOK_BRANCH
     const chatUrl = values.chat.CHAT_WEBHOOK_URL
@@ -524,30 +338,25 @@ export const service = defineService({
 
     const handle: Handler = async (request, context) => {
       // 2. Read the body under a limit, and only for the event you act on.
-      if (request.headers[host.eventHeader] !== host.event) return NOTHING
+      if (webhookTypeOf(kind, request.headers) !== 'run') return NOTHING
       const body = await request.body.bytes(MAX_DELIVERY_BYTES)
 
-      // 3. Verify it before anything reads it.
-      if (!(await verifyWebhook(kind, request.headers, body, secret))) {
-        throw httpError(401, 'signature-invalid')
-      }
+      // 3. Verify it, then read it.
+      const reading = await readWebhook(kind, request.headers, body, secret)
+      const { event, problem, member } = reading
+      if (problem === 'signature') throw httpError(401, 'signature-invalid')
+      if (event === null) return jsonResponse(422, { problem: member ?? problem })
+      if (event.type !== 'run') return NOTHING
 
-      // 4. Validate what you use.
-      const key = host.delivery(request.headers, body)
-      if (key === undefined || !DELIVERY_ID.test(key)) {
-        throw httpError(400, 'delivery-invalid')
-      }
-      const reading = host.read(await request.body.json(MAX_DELIVERY_BYTES))
-      if ('problem' in reading) {
-        return jsonResponse(422, { problem: reading.problem })
-      }
-      const { run } = reading
-      const count = perRepository.get(run.repository)
+      // 4. Refuse a repository you do not watch.
+      const { delivery: key, repository, run } = event
+      const count = perRepository.get(repository.path)
       if (count === undefined) throw httpError(403, 'repository-unwatched')
 
       // 5. Count it against its repository, and drop a redelivery.
       return count(request, context, async () => {
-        if (!run.failed || run.branch !== branch) return NOTHING
+        if (run.outcome !== 'failure') return NOTHING
+        if (run.refName !== branch) return NOTHING
         const first = await seen.compareAndSet(TENANT, key, null, CLAIM, KEPT)
         if (!first) {
           context.annotate('delivery', 'repeated')
@@ -555,8 +364,9 @@ export const service = defineService({
         }
 
         // 6. Act; on a failure forget the key, so a redelivery tries again.
-        const where = `${run.branch} in ${run.repository}`
-        const text = `${run.name} failed on ${where}: ${run.url}`
+        const where = `${run.refName} in ${repository.path}`
+        const link = run.url === null ? '' : `: ${run.url}`
+        const text = `${run.name ?? 'The pipeline'} failed on ${where}${link}`
         if (!(await post(chatUrl, text, context.signal))) {
           await seen.delete(TENANT, key)
           throw httpError(502, 'chat-unavailable')
@@ -598,10 +408,10 @@ Press the host's redeliver or replay button for that delivery. Nothing is posted
 request method=POST route=receive status=204 outcome=sent ms=3 delivery=repeated
 ```
 
-From a second terminal, send a forged delivery and an oversized one. Set `EVENT` to your host's header and event from `hosts.ts`, such as `x-github-event: workflow_run`:
+From a second terminal, send a forged delivery and an oversized one. Set `EVENT` to the header of a run event on your host: `x-github-event: workflow_run`, `x-gitlab-event: Pipeline Hook` or `x-forgejo-event-type: workflow_run_failure`:
 
 ```bash
-EVENT='x-forgejo-event: workflow_run_failure'
+EVENT='x-forgejo-event-type: workflow_run_failure'
 JSON='content-type: application/json'
 curl -s -o /dev/null -w '%{http_code}\n' \
   -H "$EVENT" -H "$JSON" -d '{"run":{}}' localhost:8080/hooks
