@@ -114,6 +114,25 @@ npx hf hooks run pre-push --only=version-check
 npx hf push --set-upstream origin feature
 ```
 
+### What a push carries
+
+Git writes one line per ref a push updates to the pre-push hook's standard input: the local ref, the local commit, the remote ref and the remote commit. The hook reads the lines and hands every step the same bytes on its own standard input, so a step such as `git lfs pre-push` reads what Git wrote. Run by hand, without Git's two arguments or from a terminal, the hook reads nothing, and each step reads the hook's own standard input. Run with the two arguments, the hook reads its standard input until it is closed, as Git closes it.
+
+The steps judge the working tree, so they can judge a push only when the working tree holds what it carries. A line to a branch, under refs/heads, carries its local commit to the remote. When every such commit is the one checked out, as with `git push` or `git push origin HEAD:main`, the steps run. When one is not, such as main pushed from a feature branch, a branch pushed by name while a different one is checked out, or anything pushed from a branch that has no commit yet, no step runs and the push is refused. The remote commit plays no part, so a force push is judged as any other.
+
+```text
+pre-push refused the push: it carries main at 1a2b3c4d5e6f, but the working tree holds feature at 9f8e7d6c5b4a, and the steps judge the working tree.
+Not run: audit, version-check, checks.
+To push main, push it from a checkout of it: git checkout main && git push
+To push without the steps, leave them out with HF_HOOKS_SKIP or hooks.local.config.ts, or skip the hook with git push --no-verify; CI's version check judges the push either way.
+```
+
+The message lists every step not run, and offers no step to skip on its own. A refused push sends nothing, so a step such as `git lfs pre-push` loses no upload: it runs when the branch is pushed from a checkout of it. A step the person skips is left out of the list, and where every step is skipped, nothing judges the working tree and the push goes through.
+
+A line that deletes a ref, or updates a tag, notes, Gerrit's refs/meta/config, a commit for review under Gerrit's refs/for or any other ref that is no branch, never refuses a push. A push of those alone runs the steps as a push of the commit checked out does, so a step that reads Git's lines sees every push, and the checks of the working tree run as they did before.
+
+The hook itself writes nothing to the repository: no checkout, no index entry, no file. The steps write what they always write; `hf affected`, for one, keeps its graph and the logs of its tasks under `.hf`.
+
 ## Change requests
 
 When asked, `hf push` finds the change request (a pull request or a merge request) of the branch it pushed once the push steps and the push succeed, or opens one, and says so in one line. It asks for one under `--change-request`, or on every push once [`changeRequests.open`](https://www.hyperfrontend.dev/docs/libraries/workspace/git-hooks/#api-ChangeRequestSettings-prop-open) is `true` in the settings below; a push asks for none otherwise:
