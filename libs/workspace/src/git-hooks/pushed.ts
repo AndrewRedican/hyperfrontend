@@ -5,10 +5,15 @@
  * the working tree the steps judge is not what the push carries, and the push is refused. A line
  * that deletes a ref, or updates a tag, notes or any other ref that is no branch, never is.
  *
+ * Before `hf push` runs its push steps, which commit on the branch checked out, it reads the same
+ * from the arguments it hands `git push`: a refspec that sends a branch by any other name would
+ * leave those commits behind, so no step runs.
+ *
  * @module git-hooks/pushed
  */
 
 import type { Git } from './staged'
+import { positionalsOf } from '../change-requests/target'
 
 /** What Git gives the hook on standard input. */
 export interface PushInput extends AsyncIterable<unknown> {
@@ -41,6 +46,12 @@ const DELETED = /^0+$/
 
 /** Where a remote keeps its branches. */
 const BRANCHES = 'refs/heads/'
+
+/** The word of `git push` that makes the next argument a tag: `git push origin tag v1.0.0`. */
+const TAG_WORD = 'tag'
+
+/** The mark of a forced refspec. */
+const FORCED = /^\+/
 
 /**
  * Reads the lines Git writes to the pre-push hook, to the end. A rehearsal by hand gives neither
@@ -107,6 +118,83 @@ export function pushedAway(lines: string, git: Git): PushedAway {
 }
 
 /**
+ * The branch one refspec of `git push` sends, unless it is the branch checked out. A refspec is
+ * `<src>`, `<src>:<dst>` or either with a leading `+`. Its source is read as Git reads it; the
+ * branch checked out, or HEAD, is what the push steps commit on, so it is never named. A source
+ * that is a branch sends to refs/heads under the destination's name or its own; any other source
+ * sends to refs/heads only to a destination written in full. A deletion, a tag, a source Git
+ * cannot read and anything sent outside refs/heads name nothing: `git push` and the pre-push hook
+ * judge those.
+ *
+ * @param refspec - One refspec, as written
+ * @param branch - The branch checked out, or null for a detached HEAD
+ * @param git - Runs git in the workspace
+ * @returns The branch sent, or null
+ */
+function sentByName(refspec: string, branch: string | null, git: Git): PushedBranch | null {
+  const [source = '', ...rest] = refspec.replace(FORCED, '').split(':')
+  if (source === '') return null
+  const local = answerOf(git, ['rev-parse', '--symbolic-full-name', source]) ?? ''
+  if (local === 'HEAD' || (branch !== null && local === `${BRANCHES}${branch}`)) return null
+  const ref = remoteRefOf(local, rest.join(':'))
+  if (!ref.startsWith(BRANCHES)) return null
+  const commit = answerOf(git, ['rev-parse', '--verify', '--quiet', `${source}^{commit}`])
+  return commit === null ? null : { local: local === '' ? source : local, ref, commit }
+}
+
+/**
+ * The ref a refspec updates on the remote, as far as it can be told without asking the remote.
+ *
+ * @param local - The source's full name, empty for a commit named otherwise
+ * @param destination - What follows the colon, empty for a refspec without one
+ * @returns The remote ref, or empty where the remote would decide
+ */
+function remoteRefOf(local: string, destination: string): string {
+  if (destination === '') return local
+  if (destination.startsWith('refs/')) return destination
+  return local.startsWith(BRANCHES) ? `${BRANCHES}${destination}` : ''
+}
+
+/**
+ * The branches `git push` would send by a name other than the branch checked out, read from its
+ * arguments before it runs. The push steps of `hf push` commit on the branch checked out, so a
+ * push of main from a feature branch would carry main without them, and bump the version on the
+ * feature branch instead. A push that names no refspec, or that pushes by an option (`--all`,
+ * `--branches`, `--mirror`, `--tags`, `--delete` and the rest), is not read here: the pre-push
+ * hook judges what Git then sends. A branch pushed by its name is named even when it points at the
+ * commit checked out, since a push step's commit moves HEAD and leaves it behind.
+ *
+ * @param args - The arguments `hf push` hands `git push`
+ * @param git - Runs git in the workspace
+ * @returns The branches sent by another name, and what is checked out
+ *
+ * @example Pushing main from a feature branch, and pushing the feature branch to main
+ * ```typescript
+ * import { gitIn } from '@hyperfrontend/workspace/git-hooks'
+ *
+ * const git = gitIn(process.cwd())
+ * pushedByName(['origin', 'main'], git)
+ * // => { away: [{ local: 'refs/heads/main', ref: 'refs/heads/main', commit: '1a2b...' }], head: '9f8e...', branch: 'feature' }
+ * pushedByName(['origin', 'HEAD:main'], git) // => { away: [], head: '9f8e...', branch: 'feature' }
+ * ```
+ */
+export function pushedByName(args: readonly string[], git: Git): PushedAway {
+  const refspecs = (positionalsOf(args) ?? []).slice(1)
+  const branch = answerOf(git, ['symbolic-ref', '--short', '--quiet', 'HEAD'])
+  const away: PushedBranch[] = []
+  for (let index = 0; index < refspecs.length; index += 1) {
+    const refspec = refspecs[index] as string
+    if (refspec === TAG_WORD) {
+      index += 1
+      continue
+    }
+    const sent = sentByName(refspec, branch, git)
+    if (sent !== null) away.push(sent)
+  }
+  return { away, head: answerOf(git, ['rev-parse', '--verify', '--quiet', 'HEAD']), branch }
+}
+
+/**
  * A commit as the refusal names it: the first twelve characters of its name.
  *
  * @param commit - The commit's full name
@@ -165,15 +253,64 @@ function checkoutOf(pushed: PushedBranch): string {
  * ```
  */
 export function refusedPush(steps: readonly string[], pushed: PushedAway): string {
-  const carried = pushed.away.map((branch) => `${branch.ref.slice(BRANCHES.length)} at ${shortOf(branch.commit)}`).join(', ')
-  const branches = pushed.away.map(checkoutOf).filter((name, index, all) => all.indexOf(name) === index)
-  const checkouts = branches.map((name) => `git checkout ${name} && git push`).join(', then ')
-  const way =
-    branches.length === 1 ? `${branches[0] as string}, push it from a checkout of it` : 'each branch, push it from a checkout of its own'
   return [
-    `pre-push refused the push: it carries ${carried}, but the working tree holds ${holding(pushed)}, and the steps judge the working tree.`,
+    `pre-push refused the push: it carries ${carriedOf(pushed)}, but the working tree holds ${holding(pushed)}, and the steps judge the working tree.`,
     `Not run: ${steps.join(', ')}.`,
-    `To push ${way}: ${checkouts}`,
+    checkoutsOf(pushed, 'git push'),
     "To push without the steps, leave them out with HF_HOOKS_SKIP or hooks.local.config.ts, or skip the hook with git push --no-verify; CI's version check judges the push either way.",
   ].join('\n')
+}
+
+/**
+ * What `hf push` says when it refuses a push that sends a branch by a name other than the branch
+ * checked out: each branch and commit, every push step not run, and how to push from a checkout of
+ * the branch. Nothing has run and nothing is pushed.
+ *
+ * @param steps - The names of the push steps not run, in order, at least one
+ * @param pushed - What the arguments send and what is checked out, with at least one branch sent by another name
+ * @returns The text the command ends on
+ *
+ * @example Pushing main from a feature branch, with a version step
+ * ```typescript
+ * refusedSteps(['version'], {
+ *   away: [{ local: 'refs/heads/main', ref: 'refs/heads/main', commit: '1a2b...' }],
+ *   head: '9f8e...',
+ *   branch: 'feature',
+ * })
+ * // => 'hf push refused the push: it sends main at 1a2b..., but the working tree holds feature at 9f8e..., and the push steps commit on the branch checked out.\n'
+ * //  + 'Not run: version.\n'
+ * //  + 'To push main, push it from a checkout of it: git checkout main && hf push'
+ * ```
+ */
+export function refusedSteps(steps: readonly string[], pushed: PushedAway): string {
+  return [
+    `hf push refused the push: it sends ${carriedOf(pushed)}, but the working tree holds ${holding(pushed)}, and the push steps commit on the branch checked out.`,
+    `Not run: ${steps.join(', ')}.`,
+    checkoutsOf(pushed, 'hf push'),
+  ].join('\n')
+}
+
+/**
+ * The branches a refused push carries, as a refusal names them.
+ *
+ * @param pushed - What the push carries, with at least one branch pushed away
+ * @returns Each branch at its commit, joined by commas
+ */
+function carriedOf(pushed: PushedAway): string {
+  return pushed.away.map((branch) => `${branch.ref.slice(BRANCHES.length)} at ${shortOf(branch.commit)}`).join(', ')
+}
+
+/**
+ * How to push each branch a refused push carries: from a checkout of it.
+ *
+ * @param pushed - What the push carries, with at least one branch pushed away
+ * @param push - The command that pushes from the checkout
+ * @returns The line of the refusal
+ */
+function checkoutsOf(pushed: PushedAway, push: string): string {
+  const branches = pushed.away.map(checkoutOf).filter((name, index, all) => all.indexOf(name) === index)
+  const checkouts = branches.map((name) => `git checkout ${name} && ${push}`).join(', then ')
+  const way =
+    branches.length === 1 ? `${branches[0] as string}, push it from a checkout of it` : 'each branch, push it from a checkout of its own'
+  return `To push ${way}: ${checkouts}`
 }

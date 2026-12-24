@@ -362,6 +362,44 @@ describe('the commands of the hooks', () => {
       expect([(await ran(runPushCommand, [])).code, started().map((child) => child.file)]).toEqual([1, [process.execPath]])
     })
 
+    /**
+     * Makes the directory a repository with main checked out and a second branch beside it.
+     */
+    function branches(): void {
+      const git = (args: readonly string[]): string =>
+        execFileSync('git', ['-c', 'user.name=Spec', '-c', 'user.email=spec@example.com', '-c', 'commit.gpgsign=false', ...args], {
+          cwd: dir.path,
+          encoding: 'utf8',
+        })
+      git(['init', '-q', '-b', 'main'])
+      git(['add', '-A'])
+      git(['commit', '-q', '-m', 'main'])
+      git(['branch', 'release'])
+    }
+
+    it('refuses a push of another branch by name before any push step runs, and pushes nothing', async () => {
+      branches()
+      const { code, written } = await ran(runPushCommand, ['origin', 'release'])
+      expect({ code, started: started(), refused: written.includes('hf push refused the push: it sends release at ') }).toEqual({
+        code: 1,
+        started: [],
+        refused: true,
+      })
+    })
+
+    it('runs the push steps for a push of the branch checked out to another name', async () => {
+      branches()
+      await ran(runPushCommand, ['origin', 'HEAD:release'])
+      expect(started().map((child) => child.args[0])).toEqual(['version.mjs', 'push'])
+    })
+
+    it('leaves a push of another branch to git and its pre-push hook where every push step is skipped', async () => {
+      jest.stubEnv('HF_HOOKS_SKIP', 'version')
+      branches()
+      await ran(runPushCommand, ['origin', 'release'])
+      expect(started().map((child) => [child.file, ...child.args])).toEqual([['git', 'push', 'origin', 'release']])
+    })
+
     it('pushes straight away where the configuration lists no push step', async () => {
       dir.write('hooks.config.ts', 'export default {}\n')
       await ran(runPushCommand, ['origin'])
