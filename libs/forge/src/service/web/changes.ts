@@ -75,18 +75,19 @@ function countOf(text: string): number | null {
 }
 
 /**
- * Reads what `log --numstat -z` writes under the pages' format: per changeset the mark, five fields, then a field per file.
+ * Reads what `log --numstat -z` writes under the pages' format: per changeset the mark, five fields, then a field per file. A changeset
+ * the output was cut in is read as far as it goes, the fields it does not reach empty.
  *
  * @param text - The output, whole or cut.
- * @returns The changesets, the last of which may lack files when the output was cut.
+ * @returns The changesets, the last of which may lack files or fields when the output was cut.
  */
 function changesetsOf(text: string): readonly Changeset[] {
   // how: Git puts a line feed before a changeset's first file and may put one before the next mark, so every field is read without it
   const fields = text.split('\0').map((field) => (field.startsWith('\n') ? field.slice(1) : field))
   const sets: Changeset[] = []
   let at = fields.indexOf(MARK)
-  while (at !== -1 && at + 5 < fields.length) {
-    const [id, parents, author, time, subject] = fields.slice(at + 1, at + 6) as [string, string, string, string, string]
+  while (at !== -1 && at + 1 < fields.length) {
+    const [id, author, time, subject = '', parents = ''] = fields.slice(at + 1, at + 6) as [string, string?, string?, string?, string?]
     const next = fields.indexOf(MARK, at + 6)
     const files = fields.slice(at + 6, next === -1 ? fields.length : next).flatMap((line): TouchedFile[] => {
       const first = line.indexOf('\t')
@@ -96,7 +97,14 @@ function changesetsOf(text: string): readonly Changeset[] {
         : [freeze({ path: line.slice(second + 1), added: countOf(line.slice(0, first)), removed: countOf(line.slice(first + 1, second)) })]
     })
     sets.push(
-      freeze({ id, parents: freeze(parents === '' ? [] : parents.split(' ')), author, time: Number(time), subject, files: freeze(files) })
+      freeze({
+        id,
+        parents: freeze(parents === '' ? [] : parents.split(' ')),
+        author: author ?? '',
+        time: Number(time ?? 0),
+        subject,
+        files: freeze(files),
+      })
     )
     at = next
   }
@@ -128,7 +136,8 @@ export function changeGit(git: Pick<GitRunner, 'run'>, repository: PageRepositor
             // why: what shapes a diff goes with the files alone; `--diff-merges` without `--numstat` makes Git write every merge's whole patch, which counts against the bound and runs into the mark of the changeset after it
             ...(files ? ['--diff-merges=first-parent', '--no-renames', '--no-ext-diff', '--no-textconv', '--numstat'] : []),
             '-z',
-            '--format=%x01%x00%H%x00%P%x00%an%x00%at%x00%s%x00',
+            // why: the parents come last, since a merge may name thousands of them: a header that passes the bound then cuts them, and not what a row says
+            '--format=%x01%x00%H%x00%an%x00%at%x00%s%x00%P%x00',
             `--skip=${from}`,
             `--max-count=${most}`,
             to,
@@ -141,7 +150,14 @@ export function changeGit(git: Pick<GitRunner, 'run'>, repository: PageRepositor
       if (!first.truncated) return freeze({ sets })
       // why: a read cut at its bound may have cut the last changeset's files, and a changeset shown with some of its files would be a wrong one; it and the ones after it are read again without their files, so a page holds the changesets its number says and none is skipped
       const whole = sets.slice(0, -1)
-      const bare = changesetsOf(pageOutput(await read(skip + whole.length, count - whole.length, false)))
+      const bare: Changeset[] = []
+      while (whole.length + bare.length < count) {
+        const again = await read(skip + whole.length + bare.length, count - whole.length - bare.length, false)
+        const got = changesetsOf(pageOutput(again))
+        // why: a changeset whose header alone passes the bound is the only one of its read, and is kept as far as it was read, so every read moves on
+        bare.push(...(again.truncated && got.length > 1 ? got.slice(0, -1) : got))
+        if (!again.truncated || got.length === 0) break
+      }
       return freeze({ sets: freeze([...whole, ...bare.map((set) => freeze({ ...set, files: null }))]) })
     },
     files: async (tree: string) => {

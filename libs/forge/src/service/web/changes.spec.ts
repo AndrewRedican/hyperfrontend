@@ -29,7 +29,7 @@ const END = '\0'
 // note: What every read of changesets passes Git, around what shapes the diff a read with the files takes them from.
 const LOG = ['log', '--first-parent', '--no-color']
 const FILES = ['--diff-merges=first-parent', '--no-renames', '--no-ext-diff', '--no-textconv', '--numstat']
-const FORMAT = ['-z', '--format=%x01%x00%H%x00%P%x00%an%x00%at%x00%s%x00']
+const FORMAT = ['-z', '--format=%x01%x00%H%x00%an%x00%at%x00%s%x00%P%x00']
 
 /**
  * Builds the calls that read what changed over a stand-in runner that answers what it is told, and keeps the calls it was given.
@@ -55,7 +55,7 @@ function standIn(...answers: readonly Partial<GitResult>[]): { git: ChangeGit; c
  * @returns The bytes of the changeset.
  */
 function logged(id: string, subject: string, files: readonly string[]): string {
-  const head = `${[MARK, id, PARENT, 'Ada Okafor', '1796774400', subject].join(END)}${END}${END}`
+  const head = `${[MARK, id, 'Ada Okafor', '1796774400', subject, PARENT].join(END)}${END}${END}`
   return files.length === 0 ? head : `${head}\n${files.join(END)}${END}`
 }
 
@@ -385,7 +385,7 @@ describe('changeGit', () => {
   })
 
   it('reads every changeset without its files when the read was cut inside the first one', async () => {
-    const cut = { stdout: Buffer.from([MARK, ID, PARENT, 'Ada Ok'].join(END)), truncated: true, code: null }
+    const cut = { stdout: Buffer.from([MARK, ID, 'Ada Ok'].join(END)), truncated: true, code: null }
     const bare = { stdout: Buffer.from(`${logged(ID, 'newest', [])}${logged(PARENT, 'older', [])}`) }
     expect((await standIn(cut, bare).git.changesets(ID, 0, 2)).sets.map((set) => [set.id, set.files])).toEqual([
       [ID, null],
@@ -400,6 +400,65 @@ describe('changeGit', () => {
     )
     await git.changesets(ID, 40, 20)
     expect(calls[1]?.args.slice(-3)).toEqual(['--skip=40', '--max-count=20', ID])
+  })
+
+  describe('a changeset whose header alone passes the bound', () => {
+    // note: A read without the files cut inside the subject of its only changeset, and one cut inside the parents of its only changeset.
+    const LONG_SUBJECT: Partial<GitResult> = {
+      stdout: Buffer.from([MARK, THIRD, 'Ada Okafor', '1796774400', 'a long subj'].join(END)),
+      truncated: true,
+      code: null,
+    }
+    const MANY_PARENTS: Partial<GitResult> = {
+      stdout: Buffer.from([MARK, THIRD, 'Ada Okafor', '1796774400', 'octopus', `${PARENT} ${FOURTH} ${ID.slice(0, 7)}`].join(END)),
+      truncated: true,
+      code: null,
+    }
+
+    it('keeps it as far as it was read, and reads on past it, so the page holds as many as it asked for', async () => {
+      const after = { stdout: Buffer.from(logged(FOURTH, 'oldest', [])) }
+      expect((await standIn(CUT, LONG_SUBJECT, after).git.changesets(ID, 40, 4)).sets.map((set) => [set.id, set.subject])).toEqual([
+        [ID, 'newest'],
+        [PARENT, 'second'],
+        [THIRD, 'a long subj'],
+        [FOURTH, 'oldest'],
+      ])
+    })
+
+    it('reads on from the changeset after it', async () => {
+      const { git, calls } = standIn(CUT, LONG_SUBJECT, { stdout: Buffer.from(logged(FOURTH, 'oldest', [])) })
+      await git.changesets(ID, 40, 4)
+      expect(calls[2]?.args.slice(-3)).toEqual(['--skip=43', '--max-count=1', ID])
+    })
+
+    it('reads one whose parents were cut as a merge, with everything a row says', async () => {
+      expect((await standIn(CUT, MANY_PARENTS).git.changesets(ID, 40, 3)).sets[2]).toEqual({
+        id: THIRD,
+        parents: [PARENT, FOURTH, ID.slice(0, 7)],
+        author: 'Ada Okafor',
+        time: 1796774400,
+        subject: 'octopus',
+        files: null,
+      })
+    })
+
+    it('stops where a cut read holds no changeset at all', async () => {
+      const { git, calls } = standIn(CUT, { stdout: Buffer.alloc(0), truncated: true, code: null })
+      await git.changesets(ID, 40, 20)
+      expect(calls).toHaveLength(2)
+    })
+
+    it('reads a changeset cut right after its id with nothing else it is', async () => {
+      const bare = { stdout: Buffer.from([MARK, THIRD].join(END)), truncated: true, code: null }
+      expect((await standIn(CUT, bare).git.changesets(ID, 40, 3)).sets[2]).toEqual({
+        id: THIRD,
+        parents: [],
+        author: '',
+        time: 0,
+        subject: '',
+        files: null,
+      })
+    })
   })
 
   it('fails when Git fails', async () => {
