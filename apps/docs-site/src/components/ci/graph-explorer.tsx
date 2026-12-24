@@ -3,6 +3,7 @@
 import type { CanvasEdge, CanvasGraph, GraphFilters, ResourceKind } from '@/lib/ci/graph-view'
 import type { EdgeKind, ExplorerDocument, ExplorerLink, ExplorerProject, Role } from '@/lib/ci/model'
 import type { Pending } from './placeholder'
+import { SelectMenu } from '@/components/select-menu'
 import { readGraph } from '@/host/graph'
 import {
   ALL_KINDS,
@@ -232,22 +233,20 @@ function Toolbar({ document, filters, onFilters, query, onQuery }: ToolbarProps)
         ))}
       </div>
       <div className={row}>
-        <label className={label} htmlFor="ci-graph-focus">
+        <span id="ci-graph-focus-label" className={label}>
           Around
-        </label>
-        <select
+        </span>
+        <SelectMenu
           id="ci-graph-focus"
+          labelledBy="ci-graph-focus-label"
+          className="w-60"
           value={filters.focus ?? ''}
-          onChange={(event) => onFilters({ ...filters, focus: event.target.value === '' ? null : event.target.value })}
-          className="rounded border border-slate-300 bg-white px-2 py-0.5 text-xs text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-white"
-        >
-          <option value="">every project</option>
-          {document.projects.map((project) => (
-            <option key={project.name} value={project.name}>
-              {project.name}
-            </option>
-          ))}
-        </select>
+          onChange={(value) => onFilters({ ...filters, focus: value === '' ? null : value })}
+          options={[
+            { value: '', label: 'every project' },
+            ...document.projects.map((project) => ({ value: project.name, label: project.name })),
+          ]}
+        />
         {filters.focus === null ? null : (
           <>
             <span className={label}>within</span>

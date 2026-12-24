@@ -4939,8 +4939,8 @@
 }
 
 @layer components {
-  /* A control that shows one chosen value and opens a list to choose another: the version picker of a size page and the focus of the
-     downloads page. The control and its list are drawn in the site's own surfaces, so both follow the theme where a native list
+  /* A control that shows one chosen value and opens a list to choose another: the version picker of a size page, the focus of the
+     downloads page and the focus of the task graph. The control and its list are drawn in the site's own surfaces, so both follow the theme where a native list
      follows the operating system's. */
   .select-menu {
     position: relative;
