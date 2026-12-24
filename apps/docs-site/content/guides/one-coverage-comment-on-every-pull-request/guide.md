@@ -270,13 +270,13 @@ if (ci === null || change === null) {
 } else {
   const { value: changes, reason } = changeRequestsOf(ci, process.env)
   if (changes === null) throw new Error(reason)
-  const request = await changes.find(change.headBranch, change.baseBranch)
-  if (request === null) throw new Error(`No open pull request for ${change.headBranch}.`)
+  const request = await changes.get(change.id)
+  if (request === null) throw new Error(`No pull request ${change.id}.`)
   console.log(`Coverage belongs to ${request.url}`)
 }
 ```
 
-[`changeRequestsOf`](/docs/libraries/forge/any-host#api-changeRequestsOf) opens the pull requests through the adapter of the host the job runs on. The CI host already names that host in [`kind`](/docs/libraries/forge#api-CiHost-prop-kind) and the repository in [`repository`](/docs/libraries/forge#api-CiHost-prop-repository), read from the job's own variables, so a Forgejo instance of your own needs nothing declared. It takes the variables beside the CI host for the token, from the variable each host's CI uses: `GITHUB_TOKEN`, `GITLAB_TOKEN` or `FORGEJO_TOKEN`. Every adapter answers the same [`ChangeRequests`](/docs/libraries/forge#api-ChangeRequests), so the code after it reads the same on every host. [`find`](/docs/libraries/forge#api-ChangeRequests-method-find) answers the open pull request from the [`headBranch`](/docs/libraries/forge#api-ChangeRun-prop-headBranch) into the base. A pull request from a [`fork`](/docs/libraries/forge#api-ChangeRun-prop-fork) is passed over first: no host hands such a run a token that may write to your repository.
+[`changeRequestsOf`](/docs/libraries/forge/any-host#api-changeRequestsOf) opens the pull requests through the adapter of the host the job runs on. The CI host already names that host in [`kind`](/docs/libraries/forge#api-CiHost-prop-kind) and the repository in [`repository`](/docs/libraries/forge#api-CiHost-prop-repository), read from the job's own variables, so a Forgejo instance of your own needs nothing declared. It takes the variables beside the CI host for the token, from the variable each host's CI uses: `GITHUB_TOKEN`, `GITLAB_TOKEN` or `FORGEJO_TOKEN`. Every adapter answers the same [`ChangeRequests`](/docs/libraries/forge#api-ChangeRequests), so the code after it reads the same on every host. [`get`](/docs/libraries/forge#api-ChangeRequests-method-get) answers the pull request by the [`id`](/docs/libraries/forge#api-ChangeRun-prop-id) the run already holds, so nothing is searched for by branch. A pull request from a [`fork`](/docs/libraries/forge#api-ChangeRun-prop-fork) is passed over first: no host hands such a run a token that may write to your repository.
 
 Run the script again. After the table it prints why it found no pull request:
 
