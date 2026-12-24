@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.13.1](https://github.com/AndrewRedican/hyperfrontend/compare/21684180f17fd662b995d28b415f0427b1a7ef97...df7de4d1d7feaac243fdd512deed74a791b03ff5) - 2026-12-24
+
+### Bug Fixes
+
+- bind a generated service to every interface
+- keep the engine's .hf directory out of git
+- give a new workspace a .prettierrc in its style
+- measure the entry of a generated library
+- refuse a push the working tree does not hold
+- keep earlier staging out of the version commit
+
+### Dependency Updates
+
+- **lib-versioning:** let bundlers drop unused presets and matchers
+- **lib-versioning:** let a release commit take only the files it wrote
+- **lib-versioning:** set aside staged changes, scope the staged check
+- **lib-forge:** let bundlers drop host schemes and tables never read
+
 ## [0.13.0](https://github.com/AndrewRedican/hyperfrontend/compare/718263b7ff587a4b250b641884a379de0893874f...d7825314b45fc2e0fe2c4e6e8680eadda757aa8f) - 2026-12-22
 
 ### Features

@@ -250,11 +250,11 @@ flowchart TB
 
 | Library | Version |
 | --- | --- |
-| `@hyperfrontend/builder` | `0.8.1` |
+| `@hyperfrontend/builder` | `0.8.2` |
 | `@hyperfrontend/cryptography` | `2.0.1` |
 | `@hyperfrontend/data-utils` | `1.0.6` |
-| `@hyperfrontend/features` | `0.15.2` |
-| `@hyperfrontend/forge` | `0.11.0` |
+| `@hyperfrontend/features` | `0.15.3` |
+| `@hyperfrontend/forge` | `0.11.1` |
 | `@hyperfrontend/function-utils` | `1.0.6` |
 | `@hyperfrontend/immutable-api-utils` | `1.0.8` |
 | `@hyperfrontend/json-utils` | `1.1.7` |
@@ -266,11 +266,11 @@ flowchart TB
 | `@hyperfrontend/project-scope` | `0.7.1` |
 | `@hyperfrontend/questions` | `0.4.1` |
 | `@hyperfrontend/random-generator-utils` | `0.2.6` |
-| `@hyperfrontend/server` | `0.8.1` |
+| `@hyperfrontend/server` | `0.9.0` |
 | `@hyperfrontend/state-machine` | `0.2.6` |
 | `@hyperfrontend/string-utils` | `1.0.7` |
 | `@hyperfrontend/testing` | `0.7.1` |
 | `@hyperfrontend/time-utils` | `1.1.3` |
 | `@hyperfrontend/ui-utils` | `0.0.15` |
-| `@hyperfrontend/versioning` | `0.13.1` |
-| `@hyperfrontend/workspace` | `0.13.0` |
+| `@hyperfrontend/versioning` | `0.14.0` |
+| `@hyperfrontend/workspace` | `0.13.1` |

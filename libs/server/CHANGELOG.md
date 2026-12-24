@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.9.0](https://github.com/AndrewRedican/hyperfrontend/compare/718263b7ff587a4b250b641884a379de0893874f...df7de4d1d7feaac243fdd512deed74a791b03ff5) - 2026-12-24
+
+### Features
+
+- forward requests to services chosen by host
+
+### Bug Fixes
+
+- let bundlers drop module constants never read
+
 ## [0.8.1](https://github.com/AndrewRedican/hyperfrontend/compare/1a04a4f96068dbc7f94944e657a64f19237e066b...44925b1890bee8315888290454e5875fa4ce98e3) - 2026-12-21
 
 ### Dependency Updates
