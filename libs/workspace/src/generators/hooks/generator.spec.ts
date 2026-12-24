@@ -37,20 +37,38 @@ describe('writeHooksSetup', () => {
   })
 
   it.each([
-    ['a repository without a .gitignore', {}, 'hooks.local.config.ts\nhf.local.json\n'],
-    ['a .gitignore that ends on a line break', { '.gitignore': 'dist\n' }, 'dist\nhooks.local.config.ts\nhf.local.json\n'],
-    ['a .gitignore that ends without one', { '.gitignore': 'dist' }, 'dist\nhooks.local.config.ts\nhf.local.json\n'],
+    ['a repository without a .gitignore', {}, 'hooks.local.config.ts\nhf.local.json\n.hf/\n'],
+    ['a .gitignore that ends on a line break', { '.gitignore': 'dist\n' }, 'dist\nhooks.local.config.ts\nhf.local.json\n.hf/\n'],
+    ['a .gitignore that ends without one', { '.gitignore': 'dist' }, 'dist\nhooks.local.config.ts\nhf.local.json\n.hf/\n'],
     [
-      'a .gitignore that lists one already',
+      'a .gitignore of CRLF lines that lists one already',
       { '.gitignore': 'hooks.local.config.ts\r\ndist\r\n' },
-      'hooks.local.config.ts\r\ndist\r\nhf.local.json\n',
+      'hooks.local.config.ts\r\ndist\r\nhf.local.json\r\n.hf/\r\n',
     ],
     [
-      'a .gitignore that lists both already',
-      { '.gitignore': 'hf.local.json\nhooks.local.config.ts\n' },
-      'hf.local.json\nhooks.local.config.ts\n',
+      'a .gitignore of CRLF lines that ends without one',
+      { '.gitignore': 'dist' + '\r\n' + 'out' },
+      'dist\r\nout\r\nhooks.local.config.ts\r\nhf.local.json\r\n.hf/\r\n',
     ],
-  ])('keeps the local files of a clone out of %s', (_, files, ignored) => {
+    [
+      'a .gitignore that lists the local files already',
+      { '.gitignore': 'hf.local.json\nhooks.local.config.ts\n' },
+      'hf.local.json\nhooks.local.config.ts\n.hf/\n',
+    ],
+    [
+      'a .gitignore that lists all of them already',
+      { '.gitignore': 'hf.local.json\n.hf\nhooks.local.config.ts\n' },
+      'hf.local.json\n.hf\nhooks.local.config.ts\n',
+    ],
+    ...['.hf', '.hf/', '/.hf', '/.hf/', '.hf/  ', '.hf/*', '/.hf/**'].map(
+      (line) =>
+        [
+          `a .gitignore that lists the engine's directory as ${line}`,
+          { '.gitignore': `${line}\n` },
+          `${line}\nhooks.local.config.ts\nhf.local.json\n`,
+        ] as const
+    ),
+  ])('keeps the local files of a clone, and what the engine writes, out of %s', (_, files, ignored) => {
     const tree = createMemoryTree(files)
     writeHooksSetup(tree)
     expect(tree.read('.gitignore', 'utf-8')).toBe(ignored)
