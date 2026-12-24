@@ -299,8 +299,7 @@ export default defineRailway(() => {
     volumeMounts: { '/data': shieldData },
     // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
     deploy: { drainingSeconds: 20, limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
-    // why: the shield has no public domain: only the services of this project reach it, by this name on the private network
-    networking: { privateNetworkEndpoint: 'shield' },
+    // why: the shield has no public domain: only the services of this project reach it on the private network, at `shield.railway.internal`, the name Railway gives a service by default; declared, a default name never settles, since Railway reads it back as no networking at all and every provision applies it again, which redeploys the service
     // why: one SQLite file belongs to one process, so a second replica is never added
     replicas: { 'europe-west4-drams3a': 1 },
   })
@@ -331,8 +330,7 @@ export default defineRailway(() => {
     volumeMounts: { '/data': logsData },
     // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
     deploy: { drainingSeconds: 20, limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
-    // why: the lines hold the addresses and paths of clients, so the service has no public domain: only the services of this project reach it, by this name on the private network
-    networking: { privateNetworkEndpoint: 'logs' },
+    // why: the lines hold the addresses and paths of clients, so the service has no public domain: only the services of this project reach it on the private network, at `logs.railway.internal`, the name Railway gives a service by default, left undeclared as the shield's is
     // why: one SQLite file belongs to one process, so a second replica is never added
     replicas: { 'europe-west4-drams3a': 1 },
   })
