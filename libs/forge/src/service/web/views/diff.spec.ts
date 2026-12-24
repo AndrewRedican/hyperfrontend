@@ -177,6 +177,18 @@ describe('diffView', () => {
     ])('names a file %s', (_what, name, written) => {
       expect(shown(`diff --git a/${name} b/${name}`, '@@ -0,0 +1 @@', '+new')).toContain(`<summary><span>${written}</span>`)
     })
+
+    // note: The first lines Git 2 writes for such names with path quoting off, copied from its output.
+    it.each([
+      ['a quote', String.raw`"a/say \"hi\".txt" "b/say \"hi\".txt"`, 'say &quot;hi&quot;.txt'],
+      ['a backslash', String.raw`"a/back\\slash" "b/back\\slash"`, 'back\\slash'],
+      ['a tab and a control character', String.raw`"a/tab\tand\001bell" "b/tab\tand\001bell"`, 'tab\tand\u0001bell'],
+      ['a letter no ASCII has beside a byte Git writes in octal', String.raw`"a/café \177" "b/café \177"`, 'café \u007f'],
+      ['a letter no ASCII has that Git writes in octal', String.raw`"a/caf\303\251" "b/caf\303\251"`, 'café'],
+      ['an escape Git does not write', String.raw`"a/odd\q" "b/odd\q"`, 'oddq'],
+    ])('names a file whose name holds %s, which Git writes between quotes', (_what, names, written) => {
+      expect(shown(`diff --git ${names}`, '@@ -0,0 +1 @@', '+new')).toContain(`<summary><span>${written}</span>`)
+    })
   })
 
   it('shows nothing of what stands above the first file', () => {

@@ -1,5 +1,9 @@
 import type { DiffText } from '../git'
+import { createTextDecoder, createTextEncoder } from '@hyperfrontend/immutable-api-utils/built-in-copy/encoding'
+import { parseInt } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { fromCharCode } from '@hyperfrontend/immutable-api-utils/built-in-copy/string'
+import { uint8ArrayFrom } from '@hyperfrontend/immutable-api-utils/built-in-copy/typed-arrays'
 import { escapeHtml } from '../html'
 import { countsOf, note } from './parts'
 
@@ -24,15 +28,54 @@ export const DIFF_SHOWN_LINES = 10000
 const OPEN_FILES = 25
 const OPEN_LINES = 400
 
+// note: The bytes that open and close a name Git quotes, and that start an escape inside one.
+const QUOTE = 0x22
+const BACKSLASH = 0x5c
+
+// note: The bytes Git writes as a backslash and one character, by that character.
+const NAMED: Readonly<Record<string, number>> = /*#__PURE__*/ freeze({ a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13, '"': 34, '\\': 92 })
+
+// note: A byte Git writes as a backslash and three octal digits.
+const OCTAL = /^[0-3][0-7]{2}$/
+
 /**
- * Reads the path a diff's first line of a file names: both sides name the same path, so it is the first half of what follows the prefix.
+ * Reads a name Git wrote between quotes, as it does for a name that holds a quote, a backslash or a control character even with path
+ * quoting off. A backslash before one of Git's letters names one byte, and before three octal digits any byte; the bytes are UTF-8.
  *
- * @param line - A line that starts `diff --git a/`.
+ * @param text - Text that starts with the opening quote.
+ * @returns The name, to its closing quote or to the end of the text where none closes it.
+ */
+function unquoted(text: string): string {
+  // how: the quote and the backslash are ASCII, which never occurs inside the bytes of another character, so the bytes are read one by one
+  const input = createTextEncoder().encode(text)
+  const output: number[] = []
+  for (let at = 1; at < input.length && input[at] !== QUOTE; at += 1) {
+    if (input[at] !== BACKSLASH) {
+      output.push(input[at] as number)
+      continue
+    }
+    const digits = fromCharCode(...input.subarray(at + 1, at + 4))
+    if (OCTAL.test(digits)) {
+      output.push(parseInt(digits, 8))
+      at += 3
+    } else {
+      output.push(NAMED[digits.charAt(0)] ?? (input[at + 1] as number))
+      at += 1
+    }
+  }
+  return createTextDecoder().decode(uint8ArrayFrom(output))
+}
+
+/**
+ * Reads the path a diff's first line of a file names: both sides name the same path, so it is the first of the two names, without its
+ * `a/`. A name Git quoted is read from between its quotes; any other is the first half of what follows the prefix.
+ *
+ * @param line - A line that starts `diff --git `.
  * @returns Where the file lies below the repository's root.
  */
 function pathOf(line: string): string {
-  const rest = line.slice('diff --git a/'.length)
-  return rest.slice(0, (rest.length - 3) / 2)
+  const names = line.slice('diff --git '.length)
+  return names.startsWith('"') ? unquoted(names).slice('a/'.length) : names.slice('a/'.length, (names.length - 1) / 2)
 }
 
 // note: The header lines that repeat what the section's own heading says: which file, and the two sides' names.
