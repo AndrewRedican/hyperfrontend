@@ -141,6 +141,6 @@ const DIALECT: HostDialect = /*#__PURE__*/ freeze<HostDialect>({
  */
 export function gitlabChangeRequests(environment: HostEnvironment, options?: ChangeRequestOptions): Capability<ChangeRequests> {
   const notePrefix = notePrefixOf(options)
-  const { value: rest, reason } = openHost(environment, PROFILE)
+  const { value: rest, reason } = openHost(environment, PROFILE, 'change requests')
   return rest === null ? absent(reason) : present(changeRequestsOver(rest, DIALECT, notePrefix))
 }

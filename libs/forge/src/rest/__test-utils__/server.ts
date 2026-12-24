@@ -18,8 +18,16 @@ export interface ReceivedRequest {
   readonly query: Readonly<Record<string, string>>
   /** The `authorization` header, or the empty text. */
   readonly authorization: string
-  /** The parsed body of a write, or null. */
+  /** The parsed body of a write sent as JSON, or null. */
   readonly body: Readonly<Record<string, string>> | null
+  /** The `accept` header, or the empty text. */
+  readonly accept: string
+  /** The `content-type` header, or the empty text. */
+  readonly contentType: string
+  /** The `content-length` header, or the empty text where the body came in chunks. */
+  readonly contentLength: string
+  /** The body's bytes, whatever it holds. */
+  readonly bytes: Buffer
 }
 
 /** What a stand-in answers with. A body that is a text is sent as it is, and anything else as JSON. */
@@ -66,13 +74,18 @@ async function receive(message: IncomingMessage): Promise<ReceivedRequest> {
     chunks.push(chunk as Buffer)
   }
   const { pathname, searchParams } = createURL(message.url ?? '/', 'http://loopback')
-  const text = Buffer.concat(chunks).toString('utf8')
+  const bytes = Buffer.concat(chunks)
+  const contentType = message.headers['content-type'] ?? ''
   return {
     method: message.method ?? '',
     urlPath: pathname,
     query: fromEntries(searchParams),
     authorization: message.headers.authorization ?? '',
-    body: text === '' ? null : (parse(text) as Record<string, string>),
+    body: bytes.length === 0 || !contentType.includes('json') ? null : (parse(bytes.toString('utf8')) as Record<string, string>),
+    accept: message.headers.accept ?? '',
+    contentType,
+    contentLength: message.headers['content-length'] ?? '',
+    bytes,
   }
 }
 

@@ -27,8 +27,8 @@ const BRAND = /*#__PURE__*/ symbolFor('@hyperfrontend/forge/error')
 const KINDS: readonly string[] = ['refused', 'unavailable', 'limited']
 
 /**
- * Builds the one kind of error a call on a host or a service rejects with. A thing that is not there is no failure:
- * a call resolves `null` for it.
+ * Builds the one kind of error a call on a host or a service rejects with. A thing that is not there is no failure of a read:
+ * it resolves `null` for it.
  *
  * @param kind - Whether the other side said no, gave no answer, or said to wait.
  * @param message - What failed, for a person.

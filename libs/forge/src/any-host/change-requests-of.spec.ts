@@ -137,7 +137,7 @@ describe('changeRequestsOf', () => {
       'ok'
     )
     const posted = sent.find((request) => request.init.method === 'POST')
-    expect((parse(posted?.init.body ?? '{}') as { body?: string }).body).toBe('<!-- tool:checks -->\nok')
+    expect((parse((posted?.init.body as string | undefined) ?? '{}') as { body?: string }).body).toBe('<!-- tool:checks -->\nok')
   })
 
   it('asks the host nothing until a member is called', () => {

@@ -1,6 +1,6 @@
 # github
 
-The pull requests of a repository on GitHub or on a GitHub Enterprise Server, and the CI job a process runs in. It implements [`ChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ChangeRequests) over GitHub's REST API, on the global `fetch`: which pull request a branch or a commit belongs to, opening one, and keeping a note on it. It imports no Node.js built-in and calls no command-line tool.
+The pull requests and the releases of a repository on GitHub or on a GitHub Enterprise Server, and the CI job a process runs in. It implements [`ChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ChangeRequests) and [`Releases`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases) over GitHub's REST API, on the global `fetch`: which pull request a branch or a commit belongs to, opening one, and keeping a note on it; a tag's release page, and the files attached to it. It imports no Node.js built-in and calls no command-line tool.
 
 ## Usage
 
@@ -124,13 +124,64 @@ if (ci === null) {
 - **The repository the run belongs to** is GITHUB_REPOSITORY on the server GITHUB_SERVER_URL names, or github.com without it: the base repository on a fork's pull request. [`changeRequestsOf`](https://www.hyperfrontend.dev/docs/libraries/forge/any-host/#api-changeRequestsOf) opens its pull requests with the token [`githubEnvironment`](https://www.hyperfrontend.dev/docs/libraries/forge/github/#api-githubEnvironment) takes. A GitHub Enterprise Server is read from the variables, whatever its name.
 - **A Forgejo or a Gitea job is turned away**, though it sets GitHub's variables too. Read it with [`forgejoActionsHost`](https://www.hyperfrontend.dev/docs/libraries/forge/forgejo/#api-forgejoActionsHost), or let [`ciHostOf`](https://www.hyperfrontend.dev/docs/libraries/forge/any-host/#api-ciHostOf) choose.
 
+## Releases
+
+[`githubReleases`](https://www.hyperfrontend.dev/docs/libraries/forge/github/#api-githubReleases) answers the release pages of a repository, from the same environment as the pull requests and absent for the same reasons, with no request made to find out. In a workflow the token needs `contents: write`. A release made with the workflow's own token starts no workflow: no event that token causes starts a run, but a dispatch.
+
+```typescript
+import { createReadStream } from 'node:fs'
+import { stat } from 'node:fs/promises'
+import { githubEnvironment, githubReleases } from '@hyperfrontend/forge/github'
+import { repositoryAt } from '@hyperfrontend/forge/hosts'
+
+const repository = repositoryAt('git@github.com:acme/app.git')
+const { value: releases, reason } = githubReleases(githubEnvironment(repository, process.env))
+
+if (releases === null) {
+  console.log(reason)
+} else {
+  const notes = '## Fixes\n\n- The login page loads again.'
+  const tag = 'v1.4.0'
+  const created = { tag, title: tag, notes, prerelease: false }
+  const release = await releases.create(created)
+  console.log(release.url) // => https://github.com/acme/app/releases/tag/v1.4.0
+
+  const path = 'dist/app-1.4.0.tgz'
+  const { size } = await stat(path)
+  const asset = {
+    name: 'app-1.4.0.tgz',
+    contentType: 'application/gzip',
+    size,
+    content: () => createReadStream(path),
+  }
+  await releases.attach?.(tag, asset)
+}
+```
+
+| Member | Requests, in order                                                                                                                                                                                                 | Read as                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Find   | `GET releases/tags/<tag>`                                                                                                                                                                                          | The tag's published release, a prerelease included; its address is checked to be a web address. A draft is never found, since GitHub answers this route with a published release only, and neither is a release of a repository the token cannot see, since GitHub answers 404 for it                                                                                                                                                                                                                     |
+| Create | `GET commits/refs/tags/<tag>` for its commit's id alone, `POST releases`, and after GitHub refuses the creation as invalid (422), `GET releases/tags/<tag>`                                                                           | Refused, with nothing created, where GitHub finds no commit for the tag: no such tag, a tag of something else, or a repository the token cannot see. The release is made at that commit and published at once, and GitHub makes it the repository's latest release unless it is a prerelease. A creation GitHub refuses for a tag that has a published release by then answers that release, its title and notes as they were; any other refusal rejects with GitHub's sentence |
+| Attach | `GET releases/tags/<tag>`, `GET releases/<id>/assets`, `DELETE releases/assets/<id>` for each file of the same name, then the file sent to `<uploads>/repos/<owner>/<repository>/releases/<id>/assets?name=<name>` | Refused before anything is removed for a tag with no published release, and for a release GitHub answers `immutable: true`; a release without that member is not immutable. A file another call removed first counts as removed                                                                                                                                                                                                                                                                           |
+
+- **A tag is sent whole, every character outside ASCII letters, digits and `-_.!~*'()` encoded, its slashes and percent signs among them**, so no part of it reads as a path of its own; GitHub takes a slash encoded in all three routes. It is also checked first by Git's rule for the name of a ref, for its meaning: a tag that rule refuses cannot be on GitHub, so [`find`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases-method-find) answers `null` for it, and [`create`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases-method-create) and [`attach`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases-prop-attach) reject it as refused.
+- **A file is checked before any call.** Its name is at most 255 ASCII letters, digits, `.`, `-` and `_`, the first and the last no `.`: GitHub renames any other name, and a renamed file would never be found again to be replaced. Its media type is a `type/subtype`, with parameters if any, of visible ASCII and spaces. Its size is a whole number of bytes below 2 GiB, GitHub's limit. A file that fails the check is refused.
+- **Replacing takes more than one call.** Every file of the same name is removed, whatever its state, an upload that failed before included, then the new one is sent, so a failed upload leaves the release without the file until the call is made again. Two calls at the same moment for one name may both remove, and the second upload is refused with GitHub's sentence.
+- **An immutable release takes no file**, and [`create`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases-method-create) publishes at once: in a repository that makes its releases immutable, [`attach`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases-prop-attach) refuses every release it made.
+- **The file is sent as a stream** of the bytes [`content`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ReleaseAsset-prop-content) gives, read once per upload, with its size as the length. Content that gives more bytes or fewer is refused, and content that fails is unavailable. A redirect is followed on the same origin as for any write, with the file sent again from a new call of its content.
+- **Attaching needs a `fetch` that sends a stream with its length.** Without a [`fetch`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-HostEnvironment-prop-fetch) of your own, [`attach`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases-prop-attach) is `null` where the global one sends no stream, as in most browsers. Node.js's sends it with its length; a browser that sends a stream sends no length, and whether GitHub takes such an upload has not been tried. A `fetch` of your own is handed the stream with `duplex: 'half'`, and is trusted to send it with its length.
+- **Files go where the API's root says.** An API at `https://api.github.com` takes them at `https://uploads.github.com`, and one at `https://api.<name>.ghe.com` at `https://uploads.<name>.ghe.com`; one whose root ends in `/api/v3`, as on a GitHub Enterprise Server, takes them at the same root ending in `/api/uploads`; any other root, such as a proxy's, at that root. The upload address GitHub writes in its answer is never requested, so on github.com and GHE.com the token goes to those two origins of GitHub's and no other.
+- **An upload is bounded by its progress.** It fails as unavailable after 30 seconds without `fetch` reading the next part of the file, the time its content takes to give it included, and 30 seconds from the last part to the end of the answer. Every other call has 30 seconds in all.
+- **Notes go as they are.** GitHub refuses notes past its own limit, and the rejection quotes it, since notes cut short would publish a release that says less than it should with nobody told.
+- **Every other bound is the pull requests' own**, below: a redirect on the same origin only, a list read to its end, and an answer of at most 32 MiB.
+
 ## The token and the API
 
 [`githubEnvironment`](https://www.hyperfrontend.dev/docs/libraries/forge/github/#api-githubEnvironment) reads the token from GITHUB_TOKEN and the API's root from GITHUB_API_URL, both for the server GITHUB_SERVER_URL names, or github.com without it. GH_TOKEN is for github.com alone, where it comes first. For a repository anywhere else it answers no token, so a remote with a look-alike name is never sent yours.
 
-A [`HostEnvironment`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-HostEnvironment) written by hand does the same with a token from elsewhere. Without an [`apiRoot`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-HostEnvironment-prop-apiRoot) the API is `https://api.github.com` for github.com, and `/api/v3` below the web origin of any other server. The token has to read and write pull requests.
+A [`HostEnvironment`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-HostEnvironment) written by hand does the same with a token from elsewhere. Without an [`apiRoot`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-HostEnvironment-prop-apiRoot) the API is `https://api.github.com` for github.com, and `/api/v3` below the web origin of any other server. The token has to read and write pull requests for the pull requests, and the repository's contents for its releases.
 
-## What each member asks GitHub
+## What each member of the pull requests asks GitHub
 
 | Member       | Request                                      | Read as                                                                                                                                                                                                                                 |
 | ------------ | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -2,8 +2,6 @@ import type { Capability } from '../capability'
 import type { ChangeRequestOptions, ChangeRequests } from '../change-requests'
 import type { HostEnvironment } from '../host-environment'
 import type { HostDialect } from '../rest/change-requests'
-import type { HostProfile } from '../rest/open-host'
-import type { PageSize } from '../rest/pages'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { absent, present } from '../capability'
 import { changeRequestsOver } from '../rest/change-requests'
@@ -11,32 +9,7 @@ import { notePrefixOf } from '../rest/notes'
 import { openHost } from '../rest/open-host'
 import { firstRecord } from '../rest/pages'
 import { idAt, namesAt, pageAt, textAt, valueAt } from '../rest/record'
-
-// note: The one origin whose API is served from another host.
-const PUBLIC_ORIGIN = 'https://github.com'
-
-// note: The API of that origin.
-const PUBLIC_API = 'https://api.github.com'
-
-// note: The longest page GitHub answers.
-const PAGE: PageSize = /*#__PURE__*/ freeze({ name: 'per_page', count: 100, fewer: 25 })
-
-// note: How GitHub's API is reached and called.
-const PROFILE: HostProfile = /*#__PURE__*/ freeze({
-  kind: 'github',
-  name: 'GitHub',
-  tokenSource: 'GH_TOKEN or GITHUB_TOKEN holds one for github.com, or for the server GITHUB_SERVER_URL names',
-  nested: false,
-  // why: GitHub's limit on many calls in a short time may come as a bare 403, with nothing but its words to tell it by
-  limitPhrase: /secondary rate limit|abuse detection/i,
-  rootOf: (origin: string) => (origin === PUBLIC_ORIGIN ? PUBLIC_API : `${origin}/api/v3`),
-  baseOf: (path: string) => `/repos/${path}`,
-  headersOf: (token: string) => ({
-    accept: 'application/vnd.github+json',
-    authorization: `Bearer ${token}`,
-    'x-github-api-version': '2022-11-28',
-  }),
-})
+import { PAGE, PROFILE } from './profile'
 
 // note: What ties a person to the repository. Anybody else who can comment is a stranger, a past contributor included.
 const MEMBERS: readonly unknown[] = /*#__PURE__*/ freeze(['OWNER', 'MEMBER', 'COLLABORATOR'])
@@ -119,6 +92,6 @@ const DIALECT: HostDialect = /*#__PURE__*/ freeze<HostDialect>({
  */
 export function githubChangeRequests(environment: HostEnvironment, options?: ChangeRequestOptions): Capability<ChangeRequests> {
   const notePrefix = notePrefixOf(options)
-  const { value: rest, reason } = openHost(environment, PROFILE)
+  const { value: rest, reason } = openHost(environment, PROFILE, 'change requests')
   return rest === null ? absent(reason) : present(changeRequestsOver(rest, DIALECT, notePrefix))
 }
