@@ -10,7 +10,7 @@ import { resolveDefaultWorkerPath, runPrePass } from '../dependencies/pre-pass'
 import { resolveDepEntry } from '../dependencies/resolve-dep-entry'
 import { depsRootOf } from '../fs/deps-root'
 
-const log = logger.channel('builder:bundle:declarations:dts-pre-pass')
+const log = /*#__PURE__*/ logger.channel('builder:bundle:declarations:dts-pre-pass')
 
 const workspaceDtsOutputFile = (entry: BuildContext['workspaceBundledDeps'][number]): string =>
   entry.subPath ? `${entry.specifier}/index.d.ts` : `${entry.packageName}/index.d.ts`

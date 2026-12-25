@@ -1,15 +1,15 @@
 {
   "name": "@hyperfrontend/network-protocol",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "description": "Production-grade network protocol for secure, real-time cross-window and cross-process communication with a session-keyed authenticated envelope, routing, and message queueing.",
   "dependencies": {
-    "@hyperfrontend/cryptography": "2.0.1",
-    "@hyperfrontend/data-utils": "1.0.6",
-    "@hyperfrontend/json-utils": "1.1.7",
-    "@hyperfrontend/logging": "1.0.6",
-    "@hyperfrontend/random-generator-utils": "0.2.6",
-    "@hyperfrontend/string-utils": "1.0.7",
-    "@hyperfrontend/immutable-api-utils": "1.0.8"
+    "@hyperfrontend/cryptography": "2.0.2",
+    "@hyperfrontend/data-utils": "1.0.7",
+    "@hyperfrontend/json-utils": "1.1.8",
+    "@hyperfrontend/logging": "1.0.7",
+    "@hyperfrontend/random-generator-utils": "0.2.7",
+    "@hyperfrontend/string-utils": "1.0.8",
+    "@hyperfrontend/immutable-api-utils": "1.0.9"
   },
   "exports": {
     "./browser/channel": "./src/browser/channel/index.js",

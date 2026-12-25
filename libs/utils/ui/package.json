@@ -1,6 +1,6 @@
 {
   "name": "@hyperfrontend/ui-utils",
-  "version": "0.0.15",
+  "version": "0.0.16",
   "description": "Modular DOM utilities for dynamic styling, gesture detection, element lifecycle, and color manipulation.",
   "license": "MIT",
   "sideEffects": false,
@@ -41,12 +41,12 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@hyperfrontend/function-utils": "1.0.6",
-    "@hyperfrontend/random-generator-utils": "0.2.6",
-    "@hyperfrontend/list-utils": "0.1.6",
-    "@hyperfrontend/data-utils": "1.0.6",
-    "@hyperfrontend/immutable-api-utils": "1.0.8",
-    "@hyperfrontend/logging": "1.0.6"
+    "@hyperfrontend/function-utils": "1.0.7",
+    "@hyperfrontend/random-generator-utils": "0.2.7",
+    "@hyperfrontend/list-utils": "0.1.7",
+    "@hyperfrontend/data-utils": "1.0.7",
+    "@hyperfrontend/immutable-api-utils": "1.0.9",
+    "@hyperfrontend/logging": "1.0.7"
   },
   "funding": {
     "type": "github",

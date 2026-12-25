@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.14.1](https://github.com/AndrewRedican/hyperfrontend/compare/05a2e53f30784dc39a6f8071d70fb046bbb67a93...b38a6c72356aac4a9eeb334419f2c2628176b732) - 2026-12-25
+
+### Dependency Updates
+
+- **lib-builder:** let bundlers drop module constants never read
+- **lib-builder:** keep the pre-pass worker out of the dependencies entry
+
 ## [0.14.0](https://github.com/AndrewRedican/hyperfrontend/compare/718263b7ff587a4b250b641884a379de0893874f...4125d237787ced28ced477b4facbdcf881df975d) - 2026-12-24
 
 ### Features

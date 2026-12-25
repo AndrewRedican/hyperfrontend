@@ -9,7 +9,7 @@ import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/
 import { logger } from '@hyperfrontend/logging'
 import { join } from '@hyperfrontend/project-scope/core'
 
-const log = logger.channel('builder:bin:native:dispatch')
+const log = /*#__PURE__*/ logger.channel('builder:bin:native:dispatch')
 
 /**
  * Caller-supplied options threaded through {@link dispatchInjectWorker}.

@@ -10,7 +10,7 @@ import { resolveDefaultWorkerPath, runPrePass } from '../dependencies/pre-pass'
 import { depsRootOf } from '../fs/deps-root'
 import { dtsPathFor } from './sibling-resolver'
 
-const log = logger.channel('builder:bundle:declarations:dts-per-entry')
+const log = /*#__PURE__*/ logger.channel('builder:bundle:declarations:dts-per-entry')
 
 const buildSiblingDescriptors = (entries: EntryPoint[], context: BuildContext, currentSrcPath: string): SiblingEntryDescriptor[] => {
   const descriptors: SiblingEntryDescriptor[] = []

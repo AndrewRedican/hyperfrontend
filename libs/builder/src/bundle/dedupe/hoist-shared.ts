@@ -13,7 +13,7 @@ import { renderChunk } from './extract-chunk'
 import { planHoists } from './plan-hoists'
 import { rewriteEntry } from './rewrite-entry'
 
-const log = logger.channel('builder:bundle:dedupe')
+const log = /*#__PURE__*/ logger.channel('builder:bundle:dedupe')
 
 const FORMATS: ReadonlyArray<ChunkFormat> = ['esm', 'cjs']
 

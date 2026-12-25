@@ -9,7 +9,7 @@ import { destructureRequires } from './destructure-requires'
 import { walkFiles } from './orphan-chunks'
 import { hasDynamicSpecifier } from './specifiers'
 
-const log = logger.channel('builder:bundle:dependencies:prune')
+const log = /*#__PURE__*/ logger.channel('builder:bundle:dependencies:prune')
 
 const CJS_CHUNK = 'index.cjs'
 

@@ -14,7 +14,7 @@ export interface CjsGlobalsPassResult {
   chunksShimmed: number
 }
 
-const CJS_GLOBALS = createSet<string>(['require', '__filename', '__dirname'])
+const CJS_GLOBALS = /*#__PURE__*/ createSet<string>(['require', '__filename', '__dirname'])
 
 const collectTopLevelBindings = (sourceFile: ts.SourceFile): Set<string> => {
   const bound = createSet<string>([])

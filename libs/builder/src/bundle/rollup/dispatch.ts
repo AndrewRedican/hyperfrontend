@@ -10,7 +10,7 @@ import { logger } from '@hyperfrontend/logging'
 import { join } from '@hyperfrontend/project-scope/core'
 import { ascendForWorker } from '../worker-locator'
 
-const log = logger.channel('builder:bundle:rollup:dispatch')
+const log = /*#__PURE__*/ logger.channel('builder:bundle:rollup:dispatch')
 
 /**
  * Caller-supplied options threaded through {@link dispatchRollupWorker}.

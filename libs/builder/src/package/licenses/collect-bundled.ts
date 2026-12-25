@@ -10,7 +10,7 @@ import { exists, join, readJsonFile } from '@hyperfrontend/project-scope/core'
 import { findOwningProjectRoot, loadWorkspacePathMappings } from '../../bundle/dependencies/resolve-workspace-bundled-deps'
 import { readDependencyLicense } from './collect'
 
-const log = logger.channel('builder:package:licenses')
+const log = /*#__PURE__*/ logger.channel('builder:package:licenses')
 
 /**
  * Inputs to {@link collectBundledThirdPartyLicenses}.

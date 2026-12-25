@@ -10,7 +10,7 @@ import { pruneOrphanChunks } from './orphan-chunks'
 import { stripDeadPropertiesPass } from './property-strip-pass'
 import { stripCommentsPass } from './strip-comments'
 
-const log = logger.channel('builder:bundle:dependencies:prune')
+const log = /*#__PURE__*/ logger.channel('builder:bundle:dependencies:prune')
 
 /**
  * Aggregate result of pruning dead dependency code from `_dependencies/`.

@@ -8,7 +8,7 @@ import { stripDeadExports } from './dead-exports'
 import { collectEntryFiles, walkFiles } from './orphan-chunks'
 import { collectImportEdges } from './used-exports'
 
-const log = logger.channel('builder:bundle:dependencies:prune')
+const log = /*#__PURE__*/ logger.channel('builder:bundle:dependencies:prune')
 
 // why: the strip → re-derive → strip cycle converges in passes bounded by the chunk-import depth; this cap is a runaway guard, logged if ever reached.
 const MAX_ITERATIONS = 50

@@ -29,7 +29,7 @@ import { runPackagePhase } from './package/run-package-phase'
 
 const NEVER_WORKSPACE: IsWorkspacePackagePredicate = () => false
 
-const log = logger.channel('builder')
+const log = /*#__PURE__*/ logger.channel('builder')
 
 /**
  * Removes the output of a build that failed, so no later step picks up a half build: the

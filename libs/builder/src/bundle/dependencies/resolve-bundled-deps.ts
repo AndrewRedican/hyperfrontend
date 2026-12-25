@@ -13,7 +13,7 @@ import { exists, readJsonFile } from '@hyperfrontend/project-scope/core/fs'
  * monolithic `lib/typescript.d.ts` defeats `rollup-plugin-dts`. The framework
  * refuses to bundle it so this invariant cannot be undone by configuration.
  */
-const ALWAYS_EXCLUDED = createSet(['typescript'])
+const ALWAYS_EXCLUDED = /*#__PURE__*/ createSet(['typescript'])
 
 /**
  * Inputs to {@link resolveBundledDeps}.

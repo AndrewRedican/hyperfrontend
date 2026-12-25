@@ -7,7 +7,7 @@ import { toBinBuildDescriptor } from '../../bundle/rollup/descriptor'
 import { dispatchRollupWorker, resolveDefaultRollupWorkerPath } from '../../bundle/rollup/dispatch'
 import { normalizeFormats } from '../format'
 
-const log = logger.channel('builder:bin:script')
+const log = /*#__PURE__*/ logger.channel('builder:bin:script')
 
 const resolveWorkerOrThrow = (): RollupWorkerInvocation => {
   const invocation = resolveDefaultRollupWorkerPath()

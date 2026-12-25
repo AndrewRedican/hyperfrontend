@@ -4,7 +4,7 @@ import { logger } from '@hyperfrontend/logging'
 import { join, readFileContent, writeFileContent } from '@hyperfrontend/project-scope/core'
 import { stripComments } from './dependencies/prune/strip-comments'
 
-const log = logger.channel('builder:bundle:strip-comments')
+const log = /*#__PURE__*/ logger.channel('builder:bundle:strip-comments')
 
 const stripFile = (file: string, result: CommentStripResult): void => {
   const source = readFileContent(file)
