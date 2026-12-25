@@ -74,15 +74,15 @@ npx hf run service-forge:e2e
 
 ## Deployment
 
-The instance is declared in [`.railway/railway.ts`](../../.railway/railway.ts) and named by `metadata.deploy` in [`project.json`](project.json). On `main` the pipeline deploys it after its own tasks have passed, whenever a change can alter its build.
+The instance is declared in [`.railway/railway.ts`](../../.railway/railway.ts), which holds each value with its reason, and named by `metadata.deploy` in [`project.json`](project.json). On `main` the pipeline deploys it after its own tasks have passed, whenever a change can alter its build.
 
-- **One replica on one volume.** The volume `forge-data`, 5,000 MB (the largest Railway's Hobby plan allows), is mounted at `/data`, which `FORGE_DATA_DIR` names; the backup sets go to `/data/backups`. The settings keep 7 daily and 6 monthly sets, about 2.3 GB at this repository's size when it was sized.
+- **One replica on one volume.** The volume `forge-data`, the largest Railway's Hobby plan allows, is mounted at `/data`, which `FORGE_DATA_DIR` names; the backup sets go to `/data/backups`.
 - **Started by `tini -- node dist/apps/forge/main.cjs`.** tini is process 1 of the container: it reaps a Git process orphaned when a clone or a push is cut mid-transfer, which Node.js as process 1 never does, and passes the terminate signal on to the instance. The instance needs up to 30 seconds to finish what is in flight, and Railway waits 35 before it kills it. It sets its own umask, so what it writes is for its user alone.
-- **0.5 vCPU and 2 GB.** Two transport and two page children, the service, the README worker and the background repack are counted at about 1,434 MiB together.
+- **Fewer Git children than the defaults.** `FORGE_GIT_CHILDREN` and `FORGE_BROWSE_CHILDREN` are sized to the memory the service is given, by the [sizing rule](../../libs/forge/src/service/README.md) of the library.
 - **Git and tini in the image.** `RAILPACK_DEPLOY_APT_PACKAGES` adds both to the runtime image Railpack builds, which has neither, and the instance refuses to start without Git.
 - **Outbound work on.** `FORGE_OUTBOUND=on`, written out: mirrors, webhooks and backup turns run, the first backup turn at start.
-- **512 MiB without a credential:** a day to one address, an hour of one repository, and an hour from the whole instance. A full clone of this repository answers about 165 MiB, so each allows three, and egress stays under about 360 GiB a month.
-- **A push of at most 285 seconds.** Railway's edge ends a request whose body has not finished uploading within 300 seconds, so `FORGE_PUSH_TIMEOUT` is just under it and a slow push is refused by the instance, in its own words.
-- **A free-space floor of 1 GiB.** `FORGE_MIN_FREE_BYTES` is half its default: 13 backup sets and the repository leave about 2.2 GiB of the volume, which the default floor would nearly meet.
+- **Three budgets without a credential:** a day to one address, an hour of one repository, and an hour from the whole instance. Each allows a few full clones of this repository, which puts a ceiling on a month's egress.
+- **A bound on a push.** Railway's edge ends a request whose body has not finished uploading within a fixed time, so `FORGE_PUSH_TIMEOUT` is just under it and a slow push is refused by the instance, in its own words.
+- **A lower free-space floor.** `FORGE_MIN_FREE_BYTES` is below its default, which the backup sets and the repository would nearly meet on this volume.
 
 Three values are set by hand on Railway and kept by the declaration, never written in it: `FORGE_ORIGIN`, `FORGE_SESSION_KEYS` and `FORGE_GOOGLE_CLIENT_SECRET`. The origin exists only once Railway has given the service a domain. Until all three are set, each start names those missing, starts nothing and exits with code 78, and the pipeline's deploy task reports the deployment `FAILED`. Once they are set and the redirect address is on the Google client, redeploy `forge` with the `railway-redeploy` workflow. [`src/railway.spec.ts`](src/railway.spec.ts) checks that the declaration and those three values make an environment the instance boots with.
