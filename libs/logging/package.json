@@ -1,6 +1,6 @@
 {
   "name": "@hyperfrontend/logging",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Structured logging with configurable severity levels and error-resilient execution.",
   "license": "MIT",
   "sideEffects": false,

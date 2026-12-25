@@ -1,13 +1,13 @@
 {
   "name": "@hyperfrontend/builder",
-  "version": "0.8.3",
+  "version": "0.8.4",
   "description": "Composable, vendor-neutral build toolkit for TypeScript libraries, JS bins, and Node SEA native binaries.",
   "license": "MIT",
   "dependencies": {
-    "@hyperfrontend/logging": "1.0.7",
+    "@hyperfrontend/logging": "1.0.8",
     "@hyperfrontend/immutable-api-utils": "1.0.9",
-    "@hyperfrontend/project-scope": "0.7.2",
-    "@hyperfrontend/versioning": "0.14.1",
+    "@hyperfrontend/project-scope": "0.7.3",
+    "@hyperfrontend/versioning": "0.14.2",
     "@rollup/plugin-commonjs": "29.0.3",
     "@rollup/plugin-json": "6.1.0",
     "@rollup/plugin-node-resolve": "16.0.3",
