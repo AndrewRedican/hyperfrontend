@@ -27,6 +27,8 @@ export default [
             'typescript',
             // why: the embedded builder's TypeScript plugin resolves tslib from the consumer's node_modules at build time; it is never imported here, so the graph cannot see it.
             'tslib',
+            // why: the tree-shaking spec bundles the sources with rollup after compiling them with typescript; the published package never imports it.
+            'rollup',
             // why: rollup platform bindings are optionalDependencies so the build executor resolves its native binding on a cold install; they are never imported, so the graph cannot see them.
             '@rollup/rollup-android-arm-eabi',
             '@rollup/rollup-android-arm64',
