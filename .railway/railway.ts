@@ -353,8 +353,8 @@ export default defineRailway(() => {
       builder: 'RAILPACK',
       watchPatterns: pipelineOwned,
     },
-    // why: a built service is started by node itself, so the platform's terminate signal reaches the process and it drains before it exits
-    start: 'node dist/apps/forge/main.cjs',
+    // why: a clone or push cut mid-transfer orphans a Git process to process 1, and Node.js as process 1 waits for none: three cut clones left three dead processes on 2026-12-25, and at the container's limit of 1,000 no Git child starts until a deploy. tini is process 1 instead: it reaps them and passes the platform's terminate signal on to node, so the instance still drains before it exits
+    start: 'tini -- node dist/apps/forge/main.cjs',
     // why: the readiness probe answers once the stores on the volume are open and Git has answered, so a deploy is not taken before the instance can serve
     healthcheck: '/readyz',
     env: {
@@ -368,8 +368,8 @@ export default defineRailway(() => {
       // why: two transport and two page children, the fewest the service takes, keep its memory near 1.4 GB at the default object bound instead of 2.2 GB, so the container's ceiling can be 2 GB
       FORGE_GIT_CHILDREN: '2',
       FORGE_BROWSE_CHILDREN: '2',
-      // why: the instance runs `git --version` at start and refuses to start without Git, which Railpack's runtime image lacks; `...` keeps the packages Railpack adds for Node.js
-      RAILPACK_DEPLOY_APT_PACKAGES: '... git',
+      // why: the instance runs `git --version` at start and refuses to start without Git, and the start command runs under tini; Railpack's runtime image has neither; `...` keeps the packages Railpack adds for Node.js
+      RAILPACK_DEPLOY_APT_PACKAGES: '... git tini',
       // why: the origin exists only once Railway has given the service a domain, and the session keys and the Google client's secret are set by hand and never written here; a variable this file does not name would be planned for removal, which the provision step refuses
       FORGE_ORIGIN: preserve(),
       FORGE_SESSION_KEYS: preserve(),
