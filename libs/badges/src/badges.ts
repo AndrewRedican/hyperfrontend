@@ -231,6 +231,26 @@ export function sizeBadge(headline: SizeHeadline | null, theme: Theme): string {
 }
 
 /**
+ * Draws a package's unpacked size badge: the sum of the sizes of the files its tarball holds, which is what an install writes to disk
+ * for the package itself, in decimal units, on blue.
+ *
+ * @param bytes - The unpacked size in bytes, or null while no verified report is held.
+ * @param theme - The look.
+ * @returns The image, as SVG text.
+ *
+ * @example A package of a megabyte and a half
+ * ```typescript
+ * unpackedBadge(1_532_774, 'plain').includes('<title>unpacked: 1.53 MB</title>') // => true
+ * ```
+ */
+export function unpackedBadge(bytes: number | null, theme: Theme): string {
+  let part: Pick<Badge, 'value' | 'ground'> = { value: 'pending', ground: GREY }
+  if (bytes !== null)
+    part = isSafeInteger(bytes) && bytes >= 0 ? { value: formatBytes(bytes), ground: BLUE } : { value: INVALID, ground: GREY }
+  return drawBadge({ label: 'unpacked', mark: null, ...part }, theme)
+}
+
+/**
  * Draws the repository's stars badge, on blue.
  *
  * @param count - The stars, or null while none are known.
