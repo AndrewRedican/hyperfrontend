@@ -8,8 +8,8 @@
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { findProjectRoot, findWorkspaceRoot } from '@hyperfrontend/project-scope/project/root'
 
-const workspaceRoots = createMap<string, string | null>()
-const projectRoots = createMap<string, string | null>()
+const workspaceRoots = /*#__PURE__*/ createMap<string, string | null>()
+const projectRoots = /*#__PURE__*/ createMap<string, string | null>()
 
 /**
  * An answer read once per directory.

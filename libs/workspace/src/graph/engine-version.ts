@@ -26,7 +26,7 @@ interface EngineManifest {
 
 // why: the CommonJS build of this module has no import.meta.dirname, and the ES module, which the specs load, has no __dirname
 /* node:coverage ignore next 1 */
-const MODULE_DIRECTORY = typeof __dirname === 'string' ? __dirname : import.meta.dirname
+const MODULE_DIRECTORY = /*#__PURE__*/ (() => (typeof __dirname === 'string' ? __dirname : import.meta.dirname))()
 
 /**
  * The version of the engine a module belongs to: that of the nearest `package.json` at or above

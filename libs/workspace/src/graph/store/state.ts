@@ -93,7 +93,7 @@ export interface Verification {
 }
 
 /** The state files, by the key of the state they hold. */
-export const STATE_FILES = freeze({
+export const STATE_FILES = /*#__PURE__*/ freeze({
   files: 'files.json',
   imports: 'imports.json',
   graph: 'graph.json',

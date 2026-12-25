@@ -57,16 +57,17 @@ export interface TaskInputs {
 }
 
 /** The targets that strip types before running, so a type-only import does not reach them. */
-export const TYPE_BLIND_TARGETS = freeze(['test', 'lint'] as const)
+export const TYPE_BLIND_TARGETS = /*#__PURE__*/ freeze(['test', 'lint'] as const)
 
 /** The targets whose artifact derives from production files alone, so only those reach their dependencies. */
-export const PRODUCTION_REACH_TARGETS = freeze(['build'] as const)
+export const PRODUCTION_REACH_TARGETS = /*#__PURE__*/ freeze(['build'] as const)
 
 /** The targets that read the lint configuration; every other target's closure starts without it, whatever its inputs say. */
-export const LINT_CONFIG_READERS = freeze(['lint'] as const)
+export const LINT_CONFIG_READERS = /*#__PURE__*/ freeze(['lint'] as const)
 
+// why: the members are read off frozen objects, which a bundler cannot prove free of effects, so the reads sit inside a call it may drop whole
 /** The roles the `production` named input excludes. */
-const PRODUCTION_EXCLUDED: ReadonlySet<Role> = createSet<Role>([Roles.Spec, Roles.TestConfig, Roles.LintConfig])
+const PRODUCTION_EXCLUDED: ReadonlySet<Role> = /*#__PURE__*/ (() => createSet<Role>([Roles.Spec, Roles.TestConfig, Roles.LintConfig]))()
 
 /** The characters of an extended glob the workspace compiler does not read. */
 const EXTGLOB = /[?*+@!]\(/

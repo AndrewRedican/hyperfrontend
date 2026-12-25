@@ -70,8 +70,9 @@ interface RunRequest {
   readonly skip: readonly string[]
 }
 
+// why: a bundler cannot prove that spreading a list has no effect, so the spread sits inside a call it may drop whole
 /** The hooks the command line runs by name. */
-const RUNNABLE: readonly string[] = [...GIT_HOOKS, PUSH_STEPS]
+const RUNNABLE: readonly string[] = /*#__PURE__*/ (() => [...GIT_HOOKS, PUSH_STEPS])()
 
 /** The flags `hooks run` takes. */
 const RUN_FLAGS = ['only', 'skip']

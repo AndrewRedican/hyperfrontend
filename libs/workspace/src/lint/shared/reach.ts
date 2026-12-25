@@ -20,7 +20,7 @@ interface Reach {
 }
 
 /** The walks computed so far, by graph. */
-const reaches = createWeakMap<WorkspaceGraph, Reach>()
+const reaches = /*#__PURE__*/ createWeakMap<WorkspaceGraph, Reach>()
 
 /**
  * The direct dependencies and reachable sets of a graph, computed once.

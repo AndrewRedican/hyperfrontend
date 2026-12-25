@@ -9,7 +9,7 @@
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 
 /** What happened to one file between two revisions. */
-export const ChangeStatus = freeze({
+export const ChangeStatus = /*#__PURE__*/ freeze({
   Added: 'added',
   Modified: 'modified',
   Deleted: 'deleted',
@@ -40,7 +40,7 @@ export interface ChangeSet {
 }
 
 /** The closed set of rules an affected decision can rest on. */
-export const ReasonRule = freeze({
+export const ReasonRule = /*#__PURE__*/ freeze({
   ChangedInput: 'changed-input',
   ReachableFromEntry: 'reachable-from-entry',
   Unreachable: 'unreachable',

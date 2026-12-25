@@ -41,7 +41,7 @@ const DEFAULT_E2E_DIRECTORY = 'e2e'
 
 // why: the CommonJS build of this module has no import.meta.dirname, and the ES module, which the specs load, has no __dirname
 /* node:coverage ignore next 1 */
-const TEMPLATES = typeof __dirname === 'string' ? __dirname : import.meta.dirname
+const TEMPLATES = /*#__PURE__*/ (() => (typeof __dirname === 'string' ? __dirname : import.meta.dirname))()
 
 /** A `build` target as far as the generator merges into it. */
 interface BuildTarget {

@@ -24,7 +24,7 @@ const MAKE_PUBLISHABLE = 'make-publishable'
 
 // why: the CommonJS build of this module has no import.meta.dirname, and the ES module, which the specs load, has no __dirname
 /* node:coverage ignore next 1 */
-const TEMPLATES = join(typeof __dirname === 'string' ? __dirname : import.meta.dirname, 'files')
+const TEMPLATES = /*#__PURE__*/ (() => join(typeof __dirname === 'string' ? __dirname : import.meta.dirname, 'files'))()
 
 /** The options settled. */
 export interface LibraryPlan {

@@ -22,22 +22,22 @@ import { BASE_TSCONFIG } from '../shared/tsconfig-paths'
 
 // why: the CommonJS build of this module has no import.meta.dirname, and the ES module, which the specs load, has no __dirname
 /* node:coverage ignore next 1 */
-const HERE = typeof __dirname === 'string' ? __dirname : import.meta.dirname
+const HERE = /*#__PURE__*/ (() => (typeof __dirname === 'string' ? __dirname : import.meta.dirname))()
 
 /** The templates every service is written from. */
-const TEMPLATES = join(HERE, 'files')
+const TEMPLATES = /*#__PURE__*/ join(HERE, 'files')
 
 /** The templates written over the first for a service with a scheduled turn: the turn, the service and its spec. */
-const SCHEDULE_TEMPLATES = join(HERE, 'files-schedule')
+const SCHEDULE_TEMPLATES = /*#__PURE__*/ join(HERE, 'files-schedule')
 
 /** The package a service is written on. */
 const KERNEL = '@hyperfrontend/server'
 
 /** The first release of the kernel that has the runner a service is written on. */
-const KERNEL_FLOOR = parseVersionStrict('0.2.0')
+const KERNEL_FLOOR = /*#__PURE__*/ parseVersionStrict('0.2.0')
 
 /** The first release of the kernel that has the schedule a scheduled service is written on. */
-const SCHEDULE_FLOOR = parseVersionStrict('0.3.0')
+const SCHEDULE_FLOOR = /*#__PURE__*/ parseVersionStrict('0.3.0')
 
 /** What the name of an environment variable may be: capitals, digits and underscores after a first capital. */
 const VARIABLE_NAME = /^[A-Z][A-Z0-9_]*$/

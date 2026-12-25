@@ -18,7 +18,7 @@ import { parseURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
 import { refusal } from '../runner/refusal'
 
 /** The Git hooks a workspace configures, in the order a commit and a push reach them. */
-export const GIT_HOOKS = freeze(['pre-commit', 'commit-msg', 'pre-push'] as const)
+export const GIT_HOOKS = /*#__PURE__*/ freeze(['pre-commit', 'commit-msg', 'pre-push'] as const)
 
 /** One of the Git hooks. */
 export type GitHook = (typeof GIT_HOOKS)[number]
@@ -86,8 +86,9 @@ export interface LocalHooksConfig {
   readonly skip?: readonly string[]
 }
 
+// why: a bundler cannot prove that spreading a list has no effect, so the spread sits inside a call it may drop whole
 /** The lists of steps a configuration may hold. */
-const HOOK_NAMES: readonly string[] = [...GIT_HOOKS, PUSH_STEPS]
+const HOOK_NAMES: readonly string[] = /*#__PURE__*/ (() => [...GIT_HOOKS, PUSH_STEPS])()
 
 /** The member of a configuration that holds the settings of the change requests, beside the hooks. */
 const CHANGE_REQUESTS = 'changeRequests'

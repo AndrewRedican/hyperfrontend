@@ -20,7 +20,7 @@ import { refusal } from '../runner/refusal'
 export const STUB_MARKER = '# hf-hooks:'
 
 /** Who wrote a stub. */
-export const StubOrigin = freeze({
+export const StubOrigin = /*#__PURE__*/ freeze({
   /** This package. */
   Own: 'own',
   /** Lefthook, whose stubs call a tool a ported repository no longer installs. */

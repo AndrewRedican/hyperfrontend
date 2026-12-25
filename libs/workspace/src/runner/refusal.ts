@@ -10,7 +10,7 @@ import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/er
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 
 /** The cause every refusal carries. */
-const REFUSED = freeze({ refused: true })
+const REFUSED = /*#__PURE__*/ freeze({ refused: true })
 
 /**
  * An error saying why a task cannot run.

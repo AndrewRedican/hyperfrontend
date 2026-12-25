@@ -42,7 +42,7 @@ interface Adapter {
 export const UNCLAIMED = 'the remote is on a host nobody claims; declare it under changeRequests.hosts in hooks.config.ts'
 
 /** The adapters, by the kind of host. */
-const ADAPTERS: ReadonlyMap<string, Adapter> = createMap<string, Adapter>([
+const ADAPTERS: ReadonlyMap<string, Adapter> = /*#__PURE__*/ createMap<string, Adapter>([
   ['github', { environment: githubEnvironment, open: (environment) => githubChangeRequests(environment) }],
   ['gitlab', { environment: gitlabEnvironment, open: (environment) => gitlabChangeRequests(environment) }],
   ['forgejo', { environment: forgejoEnvironment, open: (environment) => forgejoChangeRequests(environment) }],

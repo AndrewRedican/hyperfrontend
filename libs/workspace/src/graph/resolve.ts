@@ -20,7 +20,7 @@ import { registryPackages } from './own-install'
 import { Role, roleOf } from './roles'
 
 /** The Node modules a bare name may import. */
-const BUILTINS = createSet<string>(builtinModules)
+const BUILTINS = /*#__PURE__*/ createSet<string>(builtinModules)
 
 /** The extensions tried for a path written without one, in order. */
 const EXTENSIONS = ['.ts', '.tsx', '.d.ts', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts', '.json']
@@ -89,7 +89,7 @@ export function substituteWildcard(pattern: string, value: string): string {
 }
 
 /** Each project table's projects by root, built on first use. */
-const rootIndexes = createWeakMap<ReadonlyMap<string, ProjectRecord>, Map<string, ProjectRecord>>()
+const rootIndexes = /*#__PURE__*/ createWeakMap<ReadonlyMap<string, ProjectRecord>, Map<string, ProjectRecord>>()
 
 /**
  * The project owning a file: the one with the deepest root above it, the workspace itself last.
@@ -216,7 +216,7 @@ function fromOwnInstall(resolver: Resolver, from: string, specifier: string): Re
 }
 
 /** Each resolver's alias resolutions by specifier, which do not depend on the importing file. */
-const aliasResolutions = createWeakMap<Resolver, Map<string, Resolution | null>>()
+const aliasResolutions = /*#__PURE__*/ createWeakMap<Resolver, Map<string, Resolution | null>>()
 
 /**
  * The project the first alias target of a specifier names that some project holds.

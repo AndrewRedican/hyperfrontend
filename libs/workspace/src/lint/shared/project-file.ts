@@ -34,8 +34,8 @@ export interface PackageFile {
   readonly description?: unknown
 }
 
-const files = createMap<string, ProjectFile | null>()
-const manifests = createMap<string, PackageFile | null>()
+const files = /*#__PURE__*/ createMap<string, ProjectFile | null>()
+const manifests = /*#__PURE__*/ createMap<string, PackageFile | null>()
 
 /**
  * Reads a JSON file as an object.

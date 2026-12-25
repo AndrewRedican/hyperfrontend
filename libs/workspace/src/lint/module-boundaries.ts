@@ -284,7 +284,7 @@ function requiredSpecifier(node: Node): string | null {
   return isRequire && argument?.kind === 'Literal' && typeof argument.value === 'string' ? argument.value : null
 }
 
-export default defineRule<ModuleBoundariesOptions | undefined, Node>({
+export default /*#__PURE__*/ defineRule<ModuleBoundariesOptions | undefined, Node>({
   id: 'projects/module-boundaries',
   language: 'code',
   fixable: true,

@@ -13,7 +13,7 @@ import { compareText } from '../graph/order'
 import { Style } from './terminal'
 
 /** How a task ended, as a reader is shown it. */
-export const Ending = freeze({
+export const Ending = /*#__PURE__*/ freeze({
   /** It ran and succeeded. */
   Passed: 'passed',
   /** It ran and did not succeed. */
@@ -39,19 +39,21 @@ export interface MatrixTask {
   readonly ending: Ending
 }
 
+// why: the members are read off frozen objects, which a bundler cannot prove free of effects, so the reads sit inside a call it may drop whole
 /** The mark and the style of each ending. */
-const MARKS: Readonly<Record<Ending, readonly [string, Style]>> = freeze({
-  [Ending.Passed]: ['✓', Style.Green],
-  [Ending.Failed]: ['✗', Style.Red],
-  [Ending.Skipped]: ['-', Style.Yellow],
-  [Ending.NotRun]: ['·', Style.Dim],
-})
+const MARKS: Readonly<Record<Ending, readonly [string, Style]>> = /*#__PURE__*/ (() =>
+  freeze({
+    [Ending.Passed]: ['✓', Style.Green],
+    [Ending.Failed]: ['✗', Style.Red],
+    [Ending.Skipped]: ['-', Style.Yellow],
+    [Ending.NotRun]: ['·', Style.Dim],
+  }))()
 
 /** The endings in the order a reader is told of them: in the legend and in the totals. */
-export const ENDINGS: readonly Ending[] = freeze([Ending.Passed, Ending.Failed, Ending.Skipped, Ending.NotRun])
+export const ENDINGS: readonly Ending[] = /*#__PURE__*/ (() => freeze([Ending.Passed, Ending.Failed, Ending.Skipped, Ending.NotRun]))()
 
 /** The endings from the gravest: a cell holding several tasks shows the first of these among them. */
-const GRAVEST_FIRST: readonly Ending[] = freeze([Ending.Failed, Ending.Skipped, Ending.NotRun, Ending.Passed])
+const GRAVEST_FIRST: readonly Ending[] = /*#__PURE__*/ (() => freeze([Ending.Failed, Ending.Skipped, Ending.NotRun, Ending.Passed]))()
 
 /**
  * The mark of an ending, in its style.
