@@ -123,8 +123,8 @@ const STARS: ReadmeBadge = {
   link: () => REPOSITORY,
 }
 
-/** The badges a library README carries, in the order of its two rows and of the reports of their absence. */
-export const LIBRARY_BADGES: readonly ReadmeBadge[] = freeze([
+/** The badges every library README carries, in the order of its two rows and of the reports of their absence. */
+const SHARED_BADGES: readonly ReadmeBadge[] = [
   BUILD,
   COVERAGE,
   packageBadge('npm version badge', 'npm version', 'version', (subject) => `https://www.npmjs.com/package/${subject.packageName}`),
@@ -134,8 +134,53 @@ export const LIBRARY_BADGES: readonly ReadmeBadge[] = freeze([
   packageBadge('npm downloads badge', 'npm downloads', 'downloads', (subject) => `https://www.npmjs.com/package/${subject.packageName}`),
   STARS,
   packageBadge('Node version badge', 'Node Version', 'node', () => null),
-  packageBadge('Tree-shakeable badge', 'Tree Shakeable', 'tree-shaking', (subject) => `${sizePage(subject.packageName)}#exports`),
+]
+
+/** Whether a bundler can drop what an application does not use of a package. */
+const TREE_SHAKING = packageBadge(
+  'Tree-shakeable badge',
+  'Tree Shakeable',
+  'tree-shaking',
+  (subject) => `${sizePage(subject.packageName)}#exports`
+)
+
+/** What an install writes to disk for a package itself. */
+const UNPACKED = packageBadge('Unpacked size badge', 'Unpacked size', 'unpacked', (subject) => sizePage(subject.packageName))
+
+/** The badges a library README carries: the shared ones, then the tree-shaking badge. */
+export const LIBRARY_BADGES: readonly ReadmeBadge[] = freeze([...SHARED_BADGES, TREE_SHAKING])
+
+/** The packages that bring a command line or a build with them, where what an install writes to disk matters beside what a bundle keeps. */
+export const TOOLING_PACKAGES: readonly string[] = freeze([
+  '@hyperfrontend/builder',
+  '@hyperfrontend/features',
+  '@hyperfrontend/forge',
+  '@hyperfrontend/linter',
+  '@hyperfrontend/versioning',
+  '@hyperfrontend/workspace',
 ])
+
+/** The badges a tooling package's README carries: a library's, then the unpacked size. */
+export const TOOLING_BADGES: readonly ReadmeBadge[] = freeze([...SHARED_BADGES, TREE_SHAKING, UNPACKED])
+
+/** Every badge a library README may carry, which is what an image is recognised among. */
+export const KNOWN_BADGES: readonly ReadmeBadge[] = freeze([...SHARED_BADGES, TREE_SHAKING, UNPACKED])
+
+/**
+ * The badges the README of a package carries: a library's, and for a tooling package its unpacked size after them.
+ *
+ * @param packageName - The package's full name
+ * @returns The badges, in the order of the README's two rows
+ *
+ * @example
+ * ```typescript
+ * libraryBadges('@hyperfrontend/builder').at(-1)?.name // => 'Unpacked size badge'
+ * libraryBadges('@hyperfrontend/nexus').at(-1)?.name // => 'Tree-shakeable badge'
+ * ```
+ */
+export function libraryBadges(packageName: string): readonly ReadmeBadge[] {
+  return TOOLING_PACKAGES.includes(packageName) ? TOOLING_BADGES : LIBRARY_BADGES
+}
 
 /** How many badges a library's first row holds. */
 const FIRST_ROW = 4
@@ -181,7 +226,7 @@ export interface ReadBadge {
  * readBadge('https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/nexus/size.svg')?.subject // => '@hyperfrontend/nexus'
  * ```
  */
-export function readBadge(source: string, badges: readonly ReadmeBadge[] = LIBRARY_BADGES): ReadBadge | null {
+export function readBadge(source: string, badges: readonly ReadmeBadge[] = KNOWN_BADGES): ReadBadge | null {
   const address = source.replace(/&amp;/g, '&')
   for (const badge of badges) {
     const [before, after] = badge.address
@@ -211,8 +256,8 @@ function badgeMarkup(badge: ReadmeBadge, subject: BadgeSubject): string[] {
 }
 
 /**
- * The badge block a library README opens with: two centred rows for a published package, the contributors badge between the markers of
- * the all-contributors specification; one row of the build and coverage for a project npm has no package for.
+ * The badge block a library README opens with: two centred rows of the package's badges for a published package, the contributors badge
+ * between the markers of the all-contributors specification; one row of the build and coverage for a project npm has no package for.
  *
  * @param subject - The project and package
  * @param published - Whether npm has the package
@@ -238,6 +283,7 @@ export function libraryBadgeBlock(subject: BadgeSubject, published: boolean): st
     }),
     '</p>',
   ]
-  const rows = published ? [row(LIBRARY_BADGES.slice(0, FIRST_ROW)), row(LIBRARY_BADGES.slice(FIRST_ROW))] : [row(UNPUBLISHED_BADGES)]
+  const badges = libraryBadges(subject.packageName)
+  const rows = published ? [row(badges.slice(0, FIRST_ROW)), row(badges.slice(FIRST_ROW))] : [row(UNPUBLISHED_BADGES)]
   return rows.flat().join('\n')
 }

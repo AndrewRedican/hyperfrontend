@@ -1,5 +1,16 @@
 import { describe, expect, it } from '@hyperfrontend/testing'
-import { badgeImage, BADGE_ORIGINS, LIBRARY_BADGES, libraryBadgeBlock, readBadge, sizePage, UNPUBLISHED_BADGES } from './badges'
+import {
+  badgeImage,
+  BADGE_ORIGINS,
+  LIBRARY_BADGES,
+  libraryBadgeBlock,
+  libraryBadges,
+  readBadge,
+  sizePage,
+  TOOLING_BADGES,
+  TOOLING_PACKAGES,
+  UNPUBLISHED_BADGES,
+} from './badges'
 
 /** The library of the cases. */
 const NEXUS = { project: 'lib-nexus', packageName: '@hyperfrontend/nexus' }
@@ -55,6 +66,31 @@ describe('LIBRARY_BADGES', () => {
   })
 })
 
+describe('TOOLING_BADGES', () => {
+  it("lists a library's badges, then the unpacked size", () => {
+    expect(TOOLING_BADGES.map((badge) => badge.name)).toEqual([...LIBRARY_BADGES.map((badge) => badge.name), 'Unpacked size badge'])
+  })
+
+  it('draws the unpacked size from statistics and links it to the size page', () => {
+    const unpacked = TOOLING_BADGES[TOOLING_BADGES.length - 1] as (typeof TOOLING_BADGES)[number]
+    const builder = { project: 'lib-builder', packageName: '@hyperfrontend/builder' }
+    expect({ image: badgeImage(unpacked, builder), link: unpacked.link(builder) }).toEqual({
+      image: 'https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/builder/unpacked.svg',
+      link: 'https://www.hyperfrontend.dev/docs/sizes/builder/',
+    })
+  })
+})
+
+describe('libraryBadges', () => {
+  it('gives each tooling package the tooling badges', () => {
+    expect(TOOLING_PACKAGES.filter((packageName) => libraryBadges(packageName) !== TOOLING_BADGES)).toEqual([])
+  })
+
+  it('gives any other package the library badges', () => {
+    expect(libraryBadges('@hyperfrontend/nexus')).toBe(LIBRARY_BADGES)
+  })
+})
+
 describe('badgeImage', () => {
   it("encodes a project's name in the query", () => {
     expect(badgeImage(LIBRARY_BADGES[0] as (typeof LIBRARY_BADGES)[number], { project: 'a/b', packageName: '@x/y' })).toBe(
@@ -74,6 +110,8 @@ describe('readBadge', () => {
     ['https://runs.hyperfrontend.dev/v1/hyperfrontend/badge.svg?project=lib-nexus', 'Build badge', 'lib-nexus'],
     ['https://runs.hyperfrontend.dev/v1/hyperfrontend/coverage.svg?project=a%2Fb', 'Coverage badge', 'a/b'],
     ['https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/nexus/size.svg', 'Size badge', '@hyperfrontend/nexus'],
+    ['https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/nexus/tree-shaking.svg', 'Tree-shakeable badge', '@hyperfrontend/nexus'],
+    ['https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/builder/unpacked.svg', 'Unpacked size badge', '@hyperfrontend/builder'],
     ['https://stats.hyperfrontend.dev/v1/repository/badges/stars.svg', 'GitHub stars badge', null],
   ])('reads %s as the %s of %s', (source, name, subject) => {
     const read = readBadge(source)
@@ -131,6 +169,18 @@ describe('libraryBadgeBlock', () => {
       '  <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/nexus/node.svg" alt="Node Version">',
       '  <a href="https://www.hyperfrontend.dev/docs/sizes/nexus/#exports">',
       '    <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/nexus/tree-shaking.svg" alt="Tree Shakeable">',
+      '  </a>',
+      '</p>',
+    ])
+  })
+
+  it("closes a tooling package's second row on the tree-shakeable badge and its unpacked size", () => {
+    expect(libraryBadgeBlock({ project: 'lib-builder', packageName: '@hyperfrontend/builder' }, true).split(/\r?\n/).slice(-7)).toEqual([
+      '  <a href="https://www.hyperfrontend.dev/docs/sizes/builder/#exports">',
+      '    <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/builder/tree-shaking.svg" alt="Tree Shakeable">',
+      '  </a>',
+      '  <a href="https://www.hyperfrontend.dev/docs/sizes/builder/">',
+      '    <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/builder/unpacked.svg" alt="Unpacked size">',
       '  </a>',
       '</p>',
     ])
