@@ -15,8 +15,8 @@
     "dev:hosted": "run-p build:watch hf:dev"
   },
   "dependencies": {
-    "@hyperfrontend/features": "0.15.0",
-    "@hyperfrontend/random-generator-utils": "0.2.5",
+    "@hyperfrontend/features": "0.15.3",
+    "@hyperfrontend/random-generator-utils": "0.2.6",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
