@@ -8,7 +8,7 @@ import { logger } from '@hyperfrontend/logging'
 import { flattenDeclarationPaths } from './flatten-paths'
 import { resolveTscScript } from './resolve-tsc-script'
 
-const log = logger.channel('builder:bundle:declarations')
+const log = /*#__PURE__*/ logger.channel('builder:bundle:declarations')
 
 const HEARTBEAT_INTERVAL_MS = 5000
 const BYTES_PER_MB = 1024 * 1024

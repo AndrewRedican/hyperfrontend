@@ -7,7 +7,7 @@ const TSC_SCRIPT = 'typescript/bin/tsc'
 
 // why: the CommonJS build of this module has no import.meta.dirname, and the ES module, which the specs load, has no __dirname
 /* node:coverage ignore next 1 */
-const MODULE_DIRECTORY = typeof __dirname === 'string' ? __dirname : import.meta.dirname
+const MODULE_DIRECTORY = /*#__PURE__*/ (() => (typeof __dirname === 'string' ? __dirname : import.meta.dirname))()
 
 /**
  * The compiler's entry script as Node resolves it from one directory, or null.

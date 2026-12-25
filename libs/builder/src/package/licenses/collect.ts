@@ -5,7 +5,7 @@ import { logger } from '@hyperfrontend/logging'
 import { exists, join, readDirectory, readFileContent, readJsonFile } from '@hyperfrontend/project-scope/core'
 import { constructLicenseUrl } from './license-url'
 
-const log = logger.channel('builder:package:licenses')
+const log = /*#__PURE__*/ logger.channel('builder:package:licenses')
 
 const matchPattern = (content: string, source: string): boolean =>
   // lint-disable-next-line no-unsafe-regex -- @preserve: SPDX patterns are static, vetted strings declared inline

@@ -4,7 +4,7 @@ import { exists, getDirname, join, readFileContent } from '@hyperfrontend/projec
 import { isUnderDir } from '../../fs/under-dir'
 import { collectChunkSpecifiers, hasDynamicSpecifier } from './specifiers'
 
-const log = logger.channel('builder:bundle:dependencies:prune')
+const log = /*#__PURE__*/ logger.channel('builder:bundle:dependencies:prune')
 
 /**
  * Computes the set of files reachable from a set of root files by following

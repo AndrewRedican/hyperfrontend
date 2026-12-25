@@ -14,7 +14,7 @@ import { currentPlatformMatches, currentPlatformTarget } from './platform-check'
 import { generateSeaBlob } from './sea-blob'
 import { generateSeaConfig } from './sea-config'
 
-const log = logger.channel('builder:bin:native')
+const log = /*#__PURE__*/ logger.channel('builder:bin:native')
 
 const BYTES_PER_MB = 1024 * 1024
 const formatMB = (bytes: number): string => (bytes / BYTES_PER_MB).toFixed(1)

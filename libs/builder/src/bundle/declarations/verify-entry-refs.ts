@@ -7,7 +7,7 @@ import { logger } from '@hyperfrontend/logging'
 import { exists, getDirname, join, readFileContent, relativePath } from '@hyperfrontend/project-scope/core'
 import { entryDirOf } from '../fs/entry-dir'
 
-const log = logger.channel('builder:bundle:declarations:verify-entry-refs')
+const log = /*#__PURE__*/ logger.channel('builder:bundle:declarations:verify-entry-refs')
 
 const INDEX_DTS_NAME = 'index.d.ts'
 

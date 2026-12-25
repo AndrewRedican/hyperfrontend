@@ -11,7 +11,7 @@ import { logger } from '@hyperfrontend/logging'
 import { join } from '@hyperfrontend/project-scope/core'
 import { ascendForWorker } from '../worker-locator'
 
-const log = logger.channel('builder:bundle:dependencies:pre-pass')
+const log = /*#__PURE__*/ logger.channel('builder:bundle:dependencies:pre-pass')
 
 /**
  * Pre-pass kind. Mirrors `PrePassWorkerJobKind` on the worker side.

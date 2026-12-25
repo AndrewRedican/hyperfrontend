@@ -37,7 +37,7 @@ import { toCjsBuildDescriptor, toEsmBuildDescriptor, toIifeBuildDescriptor, toUm
 import { dispatchRollupWorker, resolveDefaultRollupWorkerPath } from './rollup/dispatch'
 import { stripBundleCommentsPass } from './strip-bundle-comments'
 
-const log = logger.channel('builder:bundle')
+const log = /*#__PURE__*/ logger.channel('builder:bundle')
 
 /**
  * Resolved worker invocation: absolute path + any extra Node argv prepended to the spawned child.

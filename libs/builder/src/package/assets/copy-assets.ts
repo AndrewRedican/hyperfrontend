@@ -12,7 +12,7 @@ import {
   relativePath,
 } from '@hyperfrontend/project-scope/core'
 
-const log = logger.channel('builder:package:assets')
+const log = /*#__PURE__*/ logger.channel('builder:package:assets')
 
 const resolveTargetDir = (outputPath: string, to?: string): string => (!to || to === '.' ? outputPath : join(outputPath, to))
 

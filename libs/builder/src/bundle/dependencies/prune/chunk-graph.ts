@@ -50,20 +50,22 @@ export interface ChunkModel {
   exportSurfaceStatements: Set<ts.Statement>
 }
 
-const EVAL_SIDE_EFFECT_KINDS = createSet<ts.SyntaxKind>([
-  ts.SyntaxKind.CallExpression,
-  ts.SyntaxKind.NewExpression,
-  ts.SyntaxKind.AwaitExpression,
-  ts.SyntaxKind.YieldExpression,
-  ts.SyntaxKind.TaggedTemplateExpression,
-])
+// why: each kind is read off the compiler's module, which a bundler cannot prove free of effects, so the reads sit inside a call it may drop whole
+const EVAL_SIDE_EFFECT_KINDS = /*#__PURE__*/ (() =>
+  createSet<ts.SyntaxKind>([
+    ts.SyntaxKind.CallExpression,
+    ts.SyntaxKind.NewExpression,
+    ts.SyntaxKind.AwaitExpression,
+    ts.SyntaxKind.YieldExpression,
+    ts.SyntaxKind.TaggedTemplateExpression,
+  ]))()
 
 /**
  * Globals whose call observably only mutates-then-returns its (fresh-literal)
  * argument and is therefore side-effect-free: `freeze`/`seal`/`preventExtensions`
  * all behave this way on a freshly-built object/array literal.
  */
-const PURE_GLOBAL_CALLEES = createSet<string>(['Object.freeze', 'Object.seal', 'Object.preventExtensions'])
+const PURE_GLOBAL_CALLEES = /*#__PURE__*/ createSet<string>(['Object.freeze', 'Object.seal', 'Object.preventExtensions'])
 
 /**
  * Resolution of a chunk's top-level bindings, used to recognize a pure callee

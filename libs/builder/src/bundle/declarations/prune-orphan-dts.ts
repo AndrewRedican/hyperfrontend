@@ -8,7 +8,7 @@ import { depsRootOf } from '../fs/deps-root'
 import { entryDirOf } from '../fs/entry-dir'
 import { isUnderDir } from '../fs/under-dir'
 
-const log = logger.channel('builder:bundle:declarations:prune-orphans')
+const log = /*#__PURE__*/ logger.channel('builder:bundle:declarations:prune-orphans')
 
 const ORPHAN_DTS_RE = /\.d\.ts$|\.d\.ts\.map$/
 const INDEX_DTS_NAME = 'index.d.ts'

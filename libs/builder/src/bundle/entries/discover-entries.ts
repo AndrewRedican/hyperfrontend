@@ -9,7 +9,7 @@ import { exists, isDirectory, join, readDirectory } from '@hyperfrontend/project
  */
 export const SOURCE_DIR = 'src'
 
-const PLATFORM_DIRS = freeze(['browser', 'node'] as const)
+const PLATFORM_DIRS = /*#__PURE__*/ freeze(['browser', 'node'] as const)
 
 const isPlatformDir = (name: string): name is EntryPointPlatform => (PLATFORM_DIRS as readonly string[]).includes(name)
 
