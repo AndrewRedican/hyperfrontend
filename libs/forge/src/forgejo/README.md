@@ -1,6 +1,6 @@
 # forgejo
 
-The pull requests of a repository on a Forgejo instance, Codeberg among them, and the CI job a process runs in. It implements [`ChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ChangeRequests) over Forgejo's REST API, on the global `fetch`: which pull request a branch or a commit belongs to, opening one, and keeping a note on it. It imports no Node.js built-in and calls no command-line tool.
+The pull requests and the releases of a repository on a Forgejo instance, Codeberg among them, and the CI job a process runs in. It implements [`ChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ChangeRequests) and [`Releases`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases) over Forgejo's REST API, on the global `fetch`: which pull request a branch or a commit belongs to, opening one, and keeping a note on it. It imports no Node.js built-in and calls no command-line tool.
 
 ## Usage
 
@@ -128,11 +128,63 @@ if (ci === null) {
 - **A fork's pull request gets no workload token.** Forgejo turns the identity provider off for it.
 - **A value for a later job may not span lines**, nor a name hold anything but letters, digits, `_` and `-`: the batch is refused before anything is written.
 
+## Releases
+
+[`forgejoReleases`](https://www.hyperfrontend.dev/docs/libraries/forge/forgejo/#api-forgejoReleases) answers the release pages of a repository, from the same environment as the pull requests and absent for the same reasons, with no request made to find out. It implements [`Releases`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases). The token has to write repositories.
+
+```typescript
+import { createReadStream } from 'node:fs'
+import { stat } from 'node:fs/promises'
+import { forgejoEnvironment, forgejoReleases } from '@hyperfrontend/forge/forgejo'
+import { repositoryAt } from '@hyperfrontend/forge/hosts'
+
+const repository = repositoryAt('https://codeberg.org/acme/app.git')
+const { value: releases, reason } = forgejoReleases(forgejoEnvironment(repository, process.env))
+
+if (releases === null) {
+  console.log(reason)
+} else {
+  const notes = '## Fixes\n\n- The login page loads again.'
+  const tag = 'v1.4.0'
+  const created = { tag, title: tag, notes, prerelease: false }
+  const release = await releases.create(created)
+  console.log(release.url) // => https://codeberg.org/acme/app/releases/tag/v1.4.0
+
+  const path = 'dist/app-1.4.0.tgz'
+  const { size } = await stat(path)
+  const asset = {
+    name: 'app-1.4.0.tgz',
+    contentType: 'application/gzip',
+    size,
+    content: () => createReadStream(path),
+  }
+  await releases.attach?.(tag, asset)
+}
+```
+
+| Member | Requests, in order                                                                                                                                                             | Read as                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Find   | `GET releases/tags/<tag>`                                                                                                                                                      | The tag's published release, a prerelease included; its address is checked to be a web address. A draft is never found, though Forgejo answers one to a token that may write. Neither is the release of a tag that differs by case, which Forgejo answers for this one, nor a release of a repository the token cannot see, since Forgejo answers 404 for it                                                                                                |
+| Create | `GET tags/<tag>` for its commit, `POST releases`, and after Forgejo refuses the creation as a conflict (409), `GET releases/tags/<tag>`                                        | Refused, with nothing created, where Forgejo holds no such tag: it would make a missing one at the head of the default branch. The release is made at the commit the tag names and published at once. A creation Forgejo refuses for a tag that has a published release by then answers that release, its title and notes as they were; one a draft stands in the way of is refused, and so is one for a tag whose release Forgejo keeps under another case |
+| Attach | `GET releases/tags/<tag>`, the file sent to `releases/<id>/assets?name=<name>`, then `DELETE releases/<id>/assets/<id>` for each file of the same name the release held before | Refused before anything is sent for a tag with no published release, a draft's included. The files a release holds are read from the release itself. A file another call removed first counts as removed                                                                                                                                                                                                                                                    |
+
+- **A tag is sent whole, every character outside ASCII letters, digits and `-_.!~*'()` encoded, its slashes and percent signs among them**, so no part of it reads as a path of its own. It is also checked first by Git's rule for the name of a ref: a tag that rule refuses cannot be on Forgejo, so [`find`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases-method-find) answers `null` for it, and [`create`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases-method-create) and [`attach`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases-prop-attach) reject it as refused.
+- **Forgejo keeps one release for tags that differ by case alone**, and answers the release of `v1.0.0` when asked for `V1.0.0`. A release is the tag's only when its tag is the same letter for letter: otherwise [`find`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases-method-find) answers `null`, [`attach`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases-prop-attach) is refused, and [`create`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases-method-create) is refused naming the tag that holds the release.
+- **A draft stands in the way.** Forgejo keeps one release per tag, a draft included. [`create`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases-method-create) never publishes a draft somebody else wrote, and never writes over it: it is refused, saying a draft holds the tag.
+- **Two creations at the same moment both succeed**, as one release: Forgejo refuses neither, and the title and notes of the later one stand. A tag removed between the two calls of one creation is made again, at the commit it named.
+- **A file's name and media type are checked before any call**, by the rule GitHub's adapter has, so one script attaches the same file on every host. The name is at most 255 ASCII letters, digits, `.`, `-` and `_`, the first and the last no `.`. The media type is a `type/subtype`, with parameters if any, of visible ASCII and spaces. The size is a whole number of bytes. A file that fails the check is refused. Forgejo's bound on a file's size is its operator's, and a file past it is refused with Forgejo's sentence.
+- **The media type is not kept.** Forgejo stores none and serves a file by what its bytes look like, so a JSON file comes back as plain text. Every file is sent as `application/octet-stream`.
+- **Replacing sends first and removes after.** Forgejo lets two files of one release share a name, so the new file is there before the ones the release held are removed, and an upload that fails removes nothing. Between the two, and after a removal that fails, the release holds both and Forgejo serves the older by its name; the next call for that name removes every one it finds. A link somebody added to the release under the same name is left as it is.
+- **The file is sent as a stream** of the bytes [`content`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ReleaseAsset-prop-content) gives, read once per upload, with its size as the length. Content that gives more bytes or fewer is refused, and content that fails is unavailable.
+- **Attaching needs a `fetch` that sends a stream with its length.** Without a [`fetch`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-HostEnvironment-prop-fetch) of your own, [`attach`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases-prop-attach) is `null` where the global one sends no stream, as in most browsers. A `fetch` of your own is handed the stream with `duplex: 'half'`, and is trusted to send it with its length.
+- **An upload is bounded by its progress.** It fails as unavailable after 30 seconds without `fetch` reading the next part of the file, the time its content takes to give it included, and 30 seconds from the last part to the end of the answer. Every other call has 30 seconds in all.
+- **Notes go as they are**, and so does the prerelease mark, which Forgejo keeps.
+
 ## The token and the API
 
 [`forgejoEnvironment`](https://www.hyperfrontend.dev/docs/libraries/forge/forgejo/#api-forgejoEnvironment) reads the token from FORGEJO_TOKEN, and the API's root from FORGEJO_API_URL. Both are for the server FORGEJO_SERVER_URL names, which has to be set: no instance is the usual one, so a token without a server could be anyone's. A Forgejo CI job has all three.
 
-A [`HostEnvironment`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-HostEnvironment) written by hand does the same with a token from elsewhere. Without an [`apiRoot`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-HostEnvironment-prop-apiRoot) the API is `/api/v1` below the repository's web origin; an instance mounted below a path needs one. Its repository path must leave the mount out, as an SSH remote does: an HTTPS remote that still holds it answers no capability, with that as the reason. The token has to write repositories and issues, since Forgejo counts a comment as an issue's, and to read its own user.
+A [`HostEnvironment`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-HostEnvironment) written by hand does the same with a token from elsewhere. Without an [`apiRoot`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-HostEnvironment-prop-apiRoot) the API is `/api/v1` below the repository's web origin; an instance mounted below a path needs one. Its repository path must leave the mount out, as an SSH remote does: an HTTPS remote that still holds it answers no capability, with that as the reason. For the pull requests the token has to write repositories and issues, since Forgejo counts a comment as an issue's, and to read its own user; for the releases, to write repositories.
 
 ## What each member asks Forgejo
 
