@@ -10,7 +10,11 @@ const ADVANCES: readonly number[] = freeze([
   1676,
 ])
 
-// magic: the advance of M, which any character outside the table is drawn at; U+2713 among them, since Verdana 2.35 has no glyph for it
+// ref: the same hmtx table, U+2013: the en dash that joins the two figures of a range, as wide as a digit
+const EN_DASH = 0x2013
+const EN_DASH_ADVANCE = 1302
+
+// magic: the advance of M, which any other character outside the table is drawn at; U+2713 among them, since Verdana 2.35 has no glyph for it
 const FALLBACK = 1726
 
 /** The size the text of a badge is drawn at, in units. */
@@ -20,18 +24,20 @@ export const FONT_SIZE = 11
 export const UNITS_PER_EM = 2048
 
 /**
- * The advance of one character of Verdana, in the font's units: from the table for U+0020 to U+007E, the advance of `M` for any other.
+ * The advance of one character of Verdana, in the font's units: from the table for U+0020 to U+007E, its own for the en dash, and the
+ * advance of `M` for any other.
  *
  * @param character - One code point, as a string.
  * @returns Its advance, in units of an em of 2048.
  *
- * @example Two characters of the table and one outside it
+ * @example Two characters of the table, the en dash and one outside it
  * ```typescript
- * [advanceOf('i'), advanceOf('M'), advanceOf('✓')] // => [562, 1726, 1726]
+ * [advanceOf('i'), advanceOf('M'), advanceOf('–'), advanceOf('✓')] // => [562, 1726, 1302, 1726]
  * ```
  */
 export function advanceOf(character: string): number {
   const code = character.codePointAt(0) ?? 0
+  if (code === EN_DASH) return EN_DASH_ADVANCE
   return code >= 0x20 && code <= 0x7e ? (ADVANCES[code - 0x20] as number) : FALLBACK
 }
 
