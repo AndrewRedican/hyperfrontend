@@ -77,9 +77,15 @@ CommonJS main with every package inlined, so there is no pin to check. The proje
 `"kind": "service"` in `metadata.deploy`: without it, its service is held to the pin. The rule reads
 the project's `build` target, which is the target a deploy follows, and requires its `executor` to be
 `@hyperfrontend/workspace:service`. It takes the target's `options.outputPath` when that is a string
-and `dist/<project root>` otherwise, and requires `start` to be exactly `node <output>/main.cjs`. The
-path is written in double quotes, `node "<output>/main.cjs"`, when it holds a character other than
-letters, digits and `_ @ % + = : , . / -`, a space for example, so that a shell passes it on whole.
+and `dist/<project root>` otherwise, and requires `start` to be exactly `node <output>/main.cjs`, alone
+or after `tini --`. The path is written in double quotes, `node "<output>/main.cjs"`, when it holds a
+character other than letters, digits and `_ @ % + = : , . / -`, a space for example, so that a shell
+passes it on whole.
+
+`tini` is an init: as process 1 of the container it reaps the processes orphaned to it, which Node.js
+as process 1 never does, and it passes the platform's terminate signal on to the main. A service whose
+children can be orphaned, as a Git process is when a clone is cut, starts under it. No other wrapper is
+accepted, since the rule cannot know that one passes the signal on.
 
 The rule reads the `build` target as the task runner resolves it:
 
@@ -97,7 +103,8 @@ written bare or quoted. An assertion around the value, such as `as const`, is re
 or a computed key such as `[key]` after that property, or in options that state no `start`, could
 override the command, so the rule reports it. A computed `['start']` is read as `start`.
 
-A wrong start command is fixable when it is a string literal: `--fix` writes the command.
+A wrong start command is fixable when it is a string literal: `--fix` writes the command, after
+`tini --` when the command written starts with it.
 
 The examples read this `apps/hello/project.json`:
 
@@ -125,12 +132,18 @@ A start command that puts `npx` between the platform and the process:
 const hello = service('hello', { start: 'npx node dist/apps/hello/main.cjs' })
 ```
 
-**Error**: `Service 'hello' must start with 'node dist/apps/hello/main.cjs': a built service runs the main its build wrote, with nothing between the platform's signal and the process.`
+**Error**: `Service 'hello' must start with 'node dist/apps/hello/main.cjs', alone or after 'tini --': a built service runs the main its build wrote, with nothing but an init between the platform's signal and the process.`
 
 ### ✅ Correct (built service)
 
 ```typescript
 const hello = service('hello', { start: 'node dist/apps/hello/main.cjs' })
+```
+
+Under the init, which the service's runtime image must hold:
+
+```typescript
+const hello = service('hello', { start: 'tini -- node dist/apps/hello/main.cjs' })
 ```
 
 ## When Not To Use It
