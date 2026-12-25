@@ -21,6 +21,8 @@ const EXACT = /^\d+\.\d+\.\d+$/
 const EXECUTOR = '@hyperfrontend/workspace:service'
 /** The kinds of node that wrap an expression without changing its value. */
 const WRAPPERS: readonly string[] = ['TSAsExpression', 'TSSatisfiesExpression', 'TSTypeAssertion', 'TSNonNullExpression']
+/** The init a built service may start under: as process 1 it reaps the processes orphaned to it and passes the platform's signal on. */
+const INIT = 'tini --'
 /** A path a shell passes on as one word, unchanged, without quotes. */
 const PLAIN = /^[\w@%+=:,./-]+$/
 
@@ -225,10 +227,13 @@ export default defineRule<undefined, Node>({
         context.report({ start: name.start, end: name.end, message })
         return
       }
-      const command = startCommand(output)
+      const main = startCommand(output)
       const { value: start, override } = readStart(options)
-      if (override === undefined && start?.kind === 'Literal' && start.value === command) return
-      const message = `Service '${service}' must start with '${command}': a built service runs the main its build wrote, with nothing between the platform's signal and the process.`
+      const written = start?.kind === 'Literal' && typeof start.value === 'string' ? start.value : ''
+      // why: a command written under the init keeps it, so the fix corrects the main and leaves the choice of an init as it was made.
+      const command = written.startsWith(`${INIT} `) ? `${INIT} ${main}` : main
+      if (override === undefined && written === command) return
+      const message = `Service '${service}' must start with '${main}', alone or after '${INIT}': a built service runs the main its build wrote, with nothing but an init between the platform's signal and the process.`
       if (override !== undefined || start?.kind !== 'Literal' || typeof start.value !== 'string') {
         const unread = override ?? start ?? options
         context.report({ start: unread.start, end: unread.end, message })

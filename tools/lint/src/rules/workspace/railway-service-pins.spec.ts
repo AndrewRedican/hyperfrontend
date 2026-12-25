@@ -63,7 +63,7 @@ const at = (
  * @returns The message
  */
 const mustStart = (name: string, command: string): string =>
-  `Service '${name}' must start with '${command}': a built service runs the main its build wrote, with nothing between the platform's signal and the process.`
+  `Service '${name}' must start with '${command}', alone or after 'tini --': a built service runs the main its build wrote, with nothing but an init between the platform's signal and the process.`
 
 /**
  * What the rule reports for a service whose pin cannot be read or is no exact version.
@@ -92,6 +92,9 @@ const UNKNOWN = `${PINNED}; ${service('omega', serve('9.9.9'))}`
 const MAIN = 'node dist/apps/hello/main.cjs'
 const STARTED = `${service('hello', MAIN)}; ${PINNED}`
 const THROUGH_NPX = `${service('hello', `npx ${MAIN}`)}; ${PINNED}`
+const UNDER_INIT = `${service('hello', `tini -- ${MAIN}`)}; ${PINNED}`
+const INIT_THROUGH_NPX = `${service('hello', `tini -- npx ${MAIN}`)}; ${PINNED}`
+const OTHER_INIT = `${service('hello', `dumb-init ${MAIN}`)}; ${PINNED}`
 const ARGUMENT = `${service('hello', `${MAIN} --port 8080`)}; ${PINNED}`
 const MAINLESS = `service('hello', { build: {} }); ${PINNED}`
 const TEMPLATE = `service('hello', { start: \`${MAIN}\` }); ${PINNED}`
@@ -148,6 +151,7 @@ testRule(rule, {
     { name: 'a railway.ts outside a .railway directory', path: workspaces.file('clean', 'apps/railway.ts'), text: STALE },
     { name: 'another file of the .railway directory', path: workspaces.file('clean', '.railway/other.ts'), text: STALE },
     { name: 'a built service starting the main of its default output', path: BUILT, text: STARTED },
+    { name: 'a built service starting the main of its default output under the init', path: BUILT, text: UNDER_INIT },
     { name: 'a built service starting the main of its stated output path', path: STATED, text: STATED_MAIN },
     { name: 'a built service whose output path holds a token', path: TOKEN, text: service('token', TOKEN_MAIN) },
     { name: 'a built service whose output path a default of its executor gives', path: KEYED, text: service('keyed', KEYED_MAIN) },
@@ -263,6 +267,20 @@ testRule(rule, {
       path: BUILT,
       text: THROUGH_NPX,
       errors: [at(THROUGH_NPX, `'npx ${MAIN}'`, mustStart('hello', MAIN))],
+      output: STARTED,
+    },
+    {
+      name: 'a built service started through npx under the init',
+      path: BUILT,
+      text: INIT_THROUGH_NPX,
+      errors: [at(INIT_THROUGH_NPX, `'tini -- npx ${MAIN}'`, mustStart('hello', MAIN))],
+      output: UNDER_INIT,
+    },
+    {
+      name: 'a built service started under another init',
+      path: BUILT,
+      text: OTHER_INIT,
+      errors: [at(OTHER_INIT, `'dumb-init ${MAIN}'`, mustStart('hello', MAIN))],
       output: STARTED,
     },
     {
