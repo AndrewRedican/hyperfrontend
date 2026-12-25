@@ -363,8 +363,16 @@ export default defineRailway(() => {
       FORGE_BACKUP_DIR: '/data/backups',
       // why: the edge hands the service an X-Forwarded-For of exactly the client and the edge's own address, so every limit counts by the client only two hops back
       FORGE_TRUSTED_PROXY_HOPS: '2',
-      // why: no mirror, webhook or backup turn runs until the instance has passed the probe of the host's edge
-      FORGE_OUTBOUND: 'off',
+      // why: the instance has passed the probe of the host's edge, so its mirror, webhook and backup turns run; written out because a variable this file stops naming would be planned for removal, which the provision step refuses
+      FORGE_OUTBOUND: 'on',
+      // why: egress is billed, and a full clone of this repository answers about 165 MiB; 512 MiB lets one address take three full clones a day, one repository three an hour and the whole instance three an hour without a credential, at most about 360 GiB a month
+      FORGE_ANONYMOUS_BYTES_PER_DAY: '536870912',
+      FORGE_REPOSITORY_ANONYMOUS_BYTES_PER_HOUR: '536870912',
+      FORGE_ANONYMOUS_BYTES_PER_HOUR: '536870912',
+      // why: the volume gives 4.49 GiB, and 13 backup sets with the repository leave 2.19 of it; under the default floor of 2 GiB a backup turn needs 2.16, so 1 GiB keeps the turns running as the sets fill
+      FORGE_MIN_FREE_BYTES: '1073741824',
+      // why: Railway's edge ends a request whose body has not finished uploading within 300 seconds, with a 502; just under it a slow push is refused by the instance, in its own words
+      FORGE_PUSH_TIMEOUT: '285s',
       // why: two transport and two page children, the fewest the service takes, keep its memory near 1.4 GB at the default object bound instead of 2.2 GB, so the container's ceiling can be 2 GB
       FORGE_GIT_CHILDREN: '2',
       FORGE_BROWSE_CHILDREN: '2',
