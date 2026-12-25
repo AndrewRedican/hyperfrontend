@@ -78,6 +78,39 @@ The answer is absent with a reason where the host does not say which it is, wher
 
 A CI host's repository can be a mirror whose change requests live elsewhere: GitLab CI for an external repository, or a Forgejo mirror running Actions. The answer is then the mirror's.
 
+## The releases of the job's repository
+
+[`releasesOf`](https://www.hyperfrontend.dev/docs/libraries/forge/any-host/#api-releasesOf) answers the release pages of the repository a job runs for, through the adapter of the host it runs on, the way [`changeRequestsOf`](https://www.hyperfrontend.dev/docs/libraries/forge/any-host/#api-changeRequestsOf) answers its change requests: a script that publishes a tag's release names no host.
+
+```typescript
+import { appendFileSync, readFileSync } from 'node:fs'
+import { ciHostOf, releasesOf } from '@hyperfrontend/forge/any-host'
+
+const files = { readText: (path: string) => readFileSync(path, 'utf8'), append: (path: string, text: string) => appendFileSync(path, text) }
+const { value: ci, reason: notCi } = ciHostOf(process.env, { files })
+const ref = ci?.run.ref ?? ''
+const tag = ref.startsWith('refs/tags/') ? ref.slice('refs/tags/'.length) : null
+
+if (ci === null || tag === null) {
+  console.log(notCi ?? 'Not a run for a tag, so there is no release to publish.')
+} else {
+  const { value: releases, reason } = releasesOf(ci, process.env)
+  if (releases === null) throw new Error(reason)
+  const notes = readFileSync('notes.md', 'utf8')
+  const created = { tag, title: tag, notes, prerelease: false }
+  const release = (await releases.find(tag)) ?? (await releases.create(created))
+  console.log(release.url)
+}
+```
+
+It takes the variables beside the host for the token, the one each host's environment reader takes, as for the change requests: GITHUB_TOKEN, with GH_TOKEN first on github.com alone; GITLAB_TOKEN; FORGEJO_TOKEN. It makes no request, and nothing waits or retries. The one option is a [`fetch`](https://www.hyperfrontend.dev/docs/libraries/forge/any-host/#api-ReleasesOfOptions-prop-fetch) where the global one is not wanted, checked first: a member that is no option, or a `fetch` that is no function, is a `TypeError` that names every problem.
+
+The answer is absent with a reason where the host does not say which it is, where it is Forge, which has no release pages, where no adapter is for its kind, and where the job names no repository or no server. After that, every reason is the adapter's own, such as a missing token.
+
+The three hosts differ in what a release is, and each page says how: [GitHub](https://www.hyperfrontend.dev/docs/libraries/forge/github/) refuses a file for an immutable release, [GitLab](https://www.hyperfrontend.dev/docs/libraries/forge/gitlab/) has no prerelease mark and keeps a file in its package registry, and [Forgejo](https://www.hyperfrontend.dev/docs/libraries/forge/forgejo/) keeps one release per tag, a draft included, whatever the case of its letters. What is the same on all three: a tag the host lacks is refused, a release that exists is answered as it is, and a file's name and media type are checked by one rule before any call, its size by each host's own bound.
+
+A CI host's repository can be a mirror whose releases live elsewhere, as for the change requests. The answer is then the mirror's.
+
 ## Reading a delivery
 
 [`readWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/any-host/#api-readWebhook) verifies a delivery by the scheme of the host that sent it, then reads it into a [`WebhookEvent`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-WebhookEvent): a ref that changed, a run that changed state, or anything else, the same on every host. A receiver cannot read a delivery it has not verified. Where the host is known when you write the code, call its reader instead: [`readGithubWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/github/#api-readGithubWebhook), [`readGitlabWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/gitlab/#api-readGitlabWebhook), [`readForgejoWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/forgejo/#api-readForgejoWebhook) or [`readForgeWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-readForgeWebhook).
