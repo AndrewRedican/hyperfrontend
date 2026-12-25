@@ -2,7 +2,6 @@ import type { Capability } from '../capability'
 import type { ChangeRequestOptions, ChangeRequests } from '../change-requests'
 import type { HostEnvironment } from '../host-environment'
 import type { HostDialect } from '../rest/change-requests'
-import type { HostProfile } from '../rest/open-host'
 import type { HostRecord } from '../rest/record'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { absent, present } from '../capability'
@@ -12,21 +11,10 @@ import { changeRequestsOver } from '../rest/change-requests'
 import { notePrefixOf } from '../rest/notes'
 import { openHost } from '../rest/open-host'
 import { idAt, namesAt, pageAt, textAt, valueAt } from '../rest/record'
+import { PROFILE } from './profile'
 
 // note: What the head of a pull request is named by once its branch is gone, and where it was pushed without a branch.
 const PULL_REF = 'refs/pull/'
-
-// note: How Forgejo's API is reached and called.
-const PROFILE: HostProfile = /*#__PURE__*/ freeze({
-  kind: 'forgejo',
-  name: 'Forgejo',
-  tokenSource: 'FORGEJO_TOKEN holds one for the server FORGEJO_SERVER_URL names',
-  nested: false,
-  limitPhrase: null,
-  rootOf: (origin: string) => `${origin}/api/v1`,
-  baseOf: (path: string) => `/repos/${path}`,
-  headersOf: (token: string) => ({ accept: 'application/json', authorization: `token ${token}` }),
-})
 
 /**
  * Reads the branch of a pull request's head. The label keeps the name where the ref no longer is one.

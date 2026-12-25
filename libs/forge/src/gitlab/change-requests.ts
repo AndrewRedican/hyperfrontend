@@ -2,8 +2,6 @@ import type { Capability } from '../capability'
 import type { ChangeRequest, ChangeRequestOptions, ChangeRequests } from '../change-requests'
 import type { HostEnvironment } from '../host-environment'
 import type { HostDialect } from '../rest/change-requests'
-import type { HostProfile } from '../rest/open-host'
-import type { PageSize } from '../rest/pages'
 import type { HostRecord } from '../rest/record'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { absent, present } from '../capability'
@@ -13,21 +11,7 @@ import { notePrefixOf } from '../rest/notes'
 import { openHost } from '../rest/open-host'
 import { firstRecord } from '../rest/pages'
 import { idAt, namesAt, pageAt, textAt, valueAt } from '../rest/record'
-
-// note: The longest page GitLab answers, and how many notes of a million characters fit in one that is read.
-const PAGE: PageSize = /*#__PURE__*/ freeze({ name: 'per_page', count: 100, fewer: 5 })
-
-// note: How GitLab's API is reached and called.
-const PROFILE: HostProfile = /*#__PURE__*/ freeze({
-  kind: 'gitlab',
-  name: 'GitLab',
-  tokenSource: 'GITLAB_TOKEN holds one for gitlab.com, or for the server CI_SERVER_URL names',
-  nested: true,
-  limitPhrase: null,
-  rootOf: (origin: string) => `${origin}/api/v4`,
-  baseOf: (path: string) => `/projects/${encodeURIComponent(path)}`,
-  headersOf: (token: string) => ({ accept: 'application/json', authorization: `Bearer ${token}` }),
-})
+import { PAGE, PROFILE } from './profile'
 
 /**
  * Reads the state of a merge request. One that is locked is being merged, and has not landed yet.
