@@ -37,6 +37,12 @@ export const RUN_STATE_ORIGIN = process.env.NEXT_PUBLIC_RUN_STATE_ORIGIN || 'htt
 export const REPO_URL = 'https://github.com/AndrewRedican/hyperfrontend'
 
 /**
+ * The repository's page on the project's own Forge instance, which mirrors the
+ * GitHub repository and serves it for cloning, without a trailing slash.
+ */
+export const FORGE_REPO_URL = 'https://git.hyperfrontend.dev/hyperfrontend/hyperfrontend'
+
+/**
  * The address the support page invites readers to write to.
  *
  */

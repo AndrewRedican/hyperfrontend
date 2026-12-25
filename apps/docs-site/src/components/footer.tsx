@@ -2,6 +2,7 @@ import { TrackedLink } from '@/components/analytics/tracked-link'
 import { ConsentSettingsButton } from '@/components/consent/consent-settings-button'
 import { DevHuntBadge } from '@/components/devhunt-badge'
 import { ADDRESSES, filePage } from '@/lib/repository'
+import { FORGE_REPO_URL } from '@/lib/site'
 import Link from 'next/link'
 import { createDate } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { docLayout } from '../lib/doc-layout'
@@ -47,6 +48,9 @@ export function Footer({ width = docLayout.bar }: FooterProps = {}) {
             >
               GitHub
             </TrackedLink>
+            <a href={FORGE_REPO_URL} target="_blank" rel="noopener noreferrer" className={FOOTER_LINK_CLASSES}>
+              Forge mirror
+            </a>
             <a href="https://github.com/sponsors/AndrewRedican" target="_blank" rel="noopener noreferrer" className={FOOTER_LINK_CLASSES}>
               Sponsor
             </a>
