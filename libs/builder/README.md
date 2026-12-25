@@ -33,6 +33,9 @@
   <a href="https://www.hyperfrontend.dev/docs/sizes/builder/#exports">
     <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/builder/tree-shaking.svg" alt="Tree Shakeable">
   </a>
+  <a href="https://www.hyperfrontend.dev/docs/sizes/builder/">
+    <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/builder/unpacked.svg" alt="Unpacked size">
+  </a>
 </p>
 
 <p align="center">
