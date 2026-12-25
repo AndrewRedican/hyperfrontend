@@ -1,6 +1,6 @@
 {
   "name": "@hyperfrontend/state-machine",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "description": "Lightweight, functional state management library with Redux-inspired actions/reducers, async operation orchestration, and lifecycle-aware component abstractions for predictable application state.",
   "license": "MIT",
   "sideEffects": false,
@@ -41,8 +41,8 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@hyperfrontend/data-utils": "1.0.6",
-    "@hyperfrontend/immutable-api-utils": "1.0.8"
+    "@hyperfrontend/data-utils": "1.0.7",
+    "@hyperfrontend/immutable-api-utils": "1.0.9"
   },
   "funding": {
     "type": "github",

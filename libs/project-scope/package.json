@@ -1,10 +1,10 @@
 {
   "name": "@hyperfrontend/project-scope",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "Comprehensive project analysis, technology stack detection, and transactional virtual file system for Node.js tooling.",
   "dependencies": {
-    "@hyperfrontend/immutable-api-utils": "1.0.8",
-    "@hyperfrontend/logging": "1.0.6"
+    "@hyperfrontend/immutable-api-utils": "1.0.9",
+    "@hyperfrontend/logging": "1.0.7"
   },
   "exports": {
     ".": "./src/index.js",

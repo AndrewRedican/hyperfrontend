@@ -1,12 +1,12 @@
 {
   "name": "@hyperfrontend/linter",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "A linter for TypeScript, JavaScript, JSX, JSON and Markdown with its own parsers and no external runtime packages.",
   "license": "MIT",
   "dependencies": {
-    "@hyperfrontend/immutable-api-utils": "1.0.8",
-    "@hyperfrontend/json-utils": "1.1.7",
-    "@hyperfrontend/versioning": "0.14.0"
+    "@hyperfrontend/immutable-api-utils": "1.0.9",
+    "@hyperfrontend/json-utils": "1.1.8",
+    "@hyperfrontend/versioning": "0.14.1"
   },
   "bin": {
     "hf-lint": "./bin/hf-lint.mjs"
