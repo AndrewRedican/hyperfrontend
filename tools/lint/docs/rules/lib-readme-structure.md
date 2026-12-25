@@ -27,6 +27,14 @@ Must include the following badges in a centered paragraph block:
 | Node version   | `https://stats.hyperfrontend.dev/v1/badges/<package>/node.svg`                   |
 | Tree-shakeable | `https://stats.hyperfrontend.dev/v1/badges/<package>/tree-shaking.svg`           |
 
+A tooling package (`TOOLING_PACKAGES` in `tools/package/src/readme/badges.ts`: the builder, features, forge, the linter, versioning and the workspace engine) brings a command line or a build with it, so its block carries one more badge after those ten, what an install writes to disk for the package itself:
+
+| Badge         | Image                                                              |
+| ------------- | ------------------------------------------------------------------ |
+| Unpacked size | `https://stats.hyperfrontend.dev/v1/badges/<package>/unpacked.svg` |
+
+The badge in any other README is reported: `The Unpacked size badge is not among the badges this package's README carries`.
+
 The badges are the ones `tools/package/src/readme/badges.ts` describes, which the generator writes. A build or coverage badge must name the README's own project, and a package badge the README's own package, so a block copied from another README, or a rename that missed a badge, is reported: `The npm version badge names @hyperfrontend/other; this README's package is @hyperfrontend/utils`.
 
 ### Short Description

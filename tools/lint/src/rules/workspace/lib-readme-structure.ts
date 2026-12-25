@@ -10,9 +10,10 @@ import type { MarkdownNode, RuleContext } from '@hyperfrontend/linter'
 import { basename, dirname } from 'node:path'
 import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
 import { defineRule } from '@hyperfrontend/linter'
+import { libraryBadges } from '@hyperfrontend/package/readme/badges'
 import { isPublishableLibrary, readPackageFile, readProjectFile } from '@hyperfrontend/workspace/lint'
 import { keyFeatureFindings } from './shared/key-features.ts'
-import { badgeBlock, REQUIRED_BADGES, shortDescription, shownBadges } from './shared/readme.ts'
+import { badgeBlock, shortDescription, shownBadges } from './shared/readme.ts'
 
 /** A heading and the content under it. */
 interface Section {
@@ -156,7 +157,8 @@ export default defineRule<undefined, MarkdownNode>({
         else {
           const shown = shownBadges(badges.text)
           const own = { project: readProjectFile(root)?.name ?? null, package: readPackageFile(root)?.name ?? null }
-          for (const badge of REQUIRED_BADGES) {
+          const carried = libraryBadges(typeof own.package === 'string' ? own.package : '')
+          for (const badge of carried) {
             const found = shown.filter((entry) => entry.badge === badge)
             if (found.length === 0) report(`Missing required badge: ${badge.name}`)
             const expected = badge.scope === 'project' ? own.project : badge.scope === 'package' ? own.package : null
@@ -164,6 +166,9 @@ export default defineRule<undefined, MarkdownNode>({
               if (expected !== null && subject !== expected)
                 report(`The ${badge.name} names ${String(subject)}; this README's ${badge.scope} is ${expected}`)
             }
+          }
+          for (const { badge } of shown) {
+            if (!carried.includes(badge)) report(`The ${badge.name} is not among the badges this package's README carries`)
           }
         }
         if (shortDescription(content, badges?.endLine ?? 0) === null)

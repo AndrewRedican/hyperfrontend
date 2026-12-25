@@ -40,7 +40,10 @@ workspace.write(
   'libs/unnamed/project.json',
   '{ "name": "lib-unnamed", "projectType": "library", "targets": { "build": {}, "publish": {} } }'
 )
+workspace.write('libs/tool/project.json', '{ "name": "lib-tool", "projectType": "library", "targets": { "build": {}, "publish": {} } }')
+workspace.write('libs/tool/package.json', '{ "name": "@hyperfrontend/builder" }')
 const README = workspace.libraryFile('README.md')
+const TOOL_README = join(workspace.root, 'libs', 'tool', 'README.md')
 
 const BADGE_URLS = LIBRARY_BADGES.map((badge) => badgeImage(badge, { project: 'lib-pub', packageName: '@s/pub' }))
 const badges = (urls: readonly string[] = BADGE_URLS): string =>
@@ -92,6 +95,16 @@ const COPIED = COMPLETE.replace('badge.svg?project=lib-pub', 'badge.svg?project=
   '/v1/badges/@s/pub/version.svg',
   '/v1/badges/@s/other/version.svg'
 )
+// why: a library's readme with a tooling package's badge after its own, the same readme as a tooling package's, and that one without the badge
+const TREE_SHAKING = '  <img src="https://stats.hyperfrontend.dev/v1/badges/@s/pub/tree-shaking.svg">\n'
+const LIBRARY_AS_TOOLING = COMPLETE.replace(TREE_SHAKING, `${TREE_SHAKING}${TREE_SHAKING.replace('tree-shaking', 'unpacked')}`)
+const TOOLING = LIBRARY_AS_TOOLING.replace(/project=lib-pub/g, 'project=lib-tool')
+  .replace(/\/v1\/badges\/@s\/pub\//g, '/v1/badges/@hyperfrontend/builder/')
+  .replace('package=%40s%2Fpub', 'package=%40hyperfrontend%2Fbuilder')
+const TOOLING_AS_LIBRARY = TOOLING.replace(
+  '  <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/builder/unpacked.svg">\n',
+  ''
+)
 const ELSEWHERE = COMPLETE.replace('https://www.hyperfrontend.dev/docs/libraries/pub/', 'https://example.com/docs/').replace(
   'package=%40s%2Fpub',
   'package=other'
@@ -135,6 +148,7 @@ testRule(rule, {
       path: join(workspace.root, 'libs', 'unnamed', 'README.md'),
       text: COMPLETE.replace(/• 👉 See \[\*\*guides.*\n/, '').replace(/project=lib-pub/g, 'project=lib-unnamed'),
     },
+    { name: "a tooling package's readme, which shows its unpacked size after a library's badges", path: TOOL_README, text: TOOLING },
     { name: 'a markdown file that is no readme', path: workspace.libraryFile('ARCHITECTURE.md'), text: '# Nothing\n' },
     { name: 'a readme outside a publishable library', path: workspace.internalFile('README.md'), text: '# Nothing\n' },
     {
@@ -191,6 +205,18 @@ testRule(rule, {
         "The Build badge names lib-other; this README's project is lib-pub",
         "The npm version badge names @s/other; this README's package is @s/pub",
       ].map((message) => whole(COPIED, message)),
+    },
+    {
+      name: "a tooling package's readme without its unpacked size",
+      path: TOOL_README,
+      text: TOOLING_AS_LIBRARY,
+      errors: [whole(TOOLING_AS_LIBRARY, 'Missing required badge: Unpacked size badge')],
+    },
+    {
+      name: "a library's readme that shows a tooling package's badge",
+      path: README,
+      text: LIBRARY_AS_TOOLING,
+      errors: [whole(LIBRARY_AS_TOOLING, "The Unpacked size badge is not among the badges this package's README carries")],
     },
     {
       name: 'links that point elsewhere',
