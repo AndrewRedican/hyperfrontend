@@ -15,7 +15,7 @@ import { ReasonRule as Rules } from '../selection'
 import { GLOBAL_CONFIG } from '../store/meta'
 
 /** What kind of configuration a changed file is. */
-export const ConfigurationKind = freeze({
+export const ConfigurationKind = /*#__PURE__*/ freeze({
   /** The project's `package.json`. */
   Manifest: 'manifest',
   /** The project's `project.json`, a tsconfig, or its test or lint configuration. */
@@ -26,7 +26,7 @@ export const ConfigurationKind = freeze({
 export type ConfigurationKind = (typeof ConfigurationKind)[keyof typeof ConfigurationKind]
 
 /** The basenames of a project's own configuration files. */
-const CONFIGURATION_FILES = freeze(['project.json', 'test.config.ts', 'lint.config.ts'] as const)
+const CONFIGURATION_FILES = /*#__PURE__*/ freeze(['project.json', 'test.config.ts', 'lint.config.ts'] as const)
 
 /**
  * Whether a file is one whose change invalidates the whole workspace.

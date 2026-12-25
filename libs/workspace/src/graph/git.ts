@@ -14,7 +14,7 @@ import { join } from 'node:path'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 
 /** Each root to its environment, settled once per process. */
-const environments = createMap<string, NodeJS.ProcessEnv | undefined>()
+const environments = /*#__PURE__*/ createMap<string, NodeJS.ProcessEnv | undefined>()
 
 /**
  * Whether git finds a repository at or above a directory.

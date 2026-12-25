@@ -29,8 +29,8 @@ interface BaseConfig {
 /** The file that holds the aliases. */
 export const BASE_CONFIG = 'tsconfig.base.json'
 
-const aliasesByRoot = createMap<string, readonly PathAlias[]>()
-const rootsByDirectory = createMap<string, string | null>()
+const aliasesByRoot = /*#__PURE__*/ createMap<string, readonly PathAlias[]>()
+const rootsByDirectory = /*#__PURE__*/ createMap<string, string | null>()
 
 /**
  * The nearest directory at or above another that holds a `tsconfig.base.json`.

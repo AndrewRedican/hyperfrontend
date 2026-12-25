@@ -33,6 +33,9 @@
   <a href="https://www.hyperfrontend.dev/docs/sizes/forge/#exports">
     <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/forge/tree-shaking.svg" alt="Tree Shakeable">
   </a>
+  <a href="https://www.hyperfrontend.dev/docs/sizes/forge/">
+    <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/forge/unpacked.svg" alt="Unpacked size">
+  </a>
 </p>
 
 <p align="center">

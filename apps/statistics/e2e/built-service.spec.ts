@@ -183,6 +183,7 @@ describe('the built statistics service, sealed with a stand-in issuer and fakes 
       ['/v1/badges/@hyperfrontend/nexus/node.svg', 'node: &gt;=18.0.0'],
       ['/v1/badges/@hyperfrontend/nexus/tree-shaking.svg', 'tree shakeable: ✓'],
       ['/v1/badges/@hyperfrontend/nexus/size.svg', 'size: 52.4 kB'],
+      ['/v1/badges/@hyperfrontend/nexus/unpacked.svg', 'unpacked: 971 kB'],
       ['/v1/repository/badges/stars.svg', 'stars: 12'],
       ['/v1/repository/badges/contributors.svg', 'all contributors: 4'],
       ['/v1/repository/badges/license.svg', 'license: MIT'],

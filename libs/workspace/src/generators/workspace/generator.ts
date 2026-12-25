@@ -45,7 +45,7 @@ const GIT_IGNORE = `node_modules\ndist\ntmp\ncoverage\n.hf\n${SOURCES_LOCAL_FILE
 
 // why: the CommonJS build of this module has no import.meta.dirname, and the ES module, which the specs load, has no __dirname
 /* node:coverage ignore next 1 */
-const TEMPLATES = join(typeof __dirname === 'string' ? __dirname : import.meta.dirname, 'files')
+const TEMPLATES = /*#__PURE__*/ (() => join(typeof __dirname === 'string' ? __dirname : import.meta.dirname, 'files'))()
 
 /**
  * Writes the root configuration of a workspace: `hf.json` with the target defaults of the

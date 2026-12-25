@@ -22,13 +22,13 @@ export interface Selector {
 }
 
 /** The directories whose files never count as runtime sources. */
-const SKIPPED_DIRECTORIES = createSet(['__fixtures__', 'node_modules'])
+const SKIPPED_DIRECTORIES = /*#__PURE__*/ createSet(['__fixtures__', 'node_modules'])
 
 /** The TypeScript file names that are not runtime sources: specs, declarations and the test setup. */
 const NOT_RUNTIME = /\.(spec|d)\.ts$|^test\.setup\.ts$/
 
 /** Whether each project root runs on Node, as read so far. */
-const nodeProjects = createMap<string, boolean>()
+const nodeProjects = /*#__PURE__*/ createMap<string, boolean>()
 
 /**
  * Whether a directory holds a runtime source importing a `node:` module, at any depth.

@@ -104,7 +104,7 @@ export interface Configured<Value> {
 const WORKSPACE_FILE = 'hf.json'
 
 /** The `hf.json` of each root read so far. */
-const configurations = createMap<string, WorkspaceFile>()
+const configurations = /*#__PURE__*/ createMap<string, WorkspaceFile>()
 
 /**
  * The `hf.json` of a root, read once.

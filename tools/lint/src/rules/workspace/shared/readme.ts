@@ -5,8 +5,8 @@
  * @module rules/workspace/shared/readme
  */
 
-import type { ReadBadge, ReadmeBadge } from '@hyperfrontend/package/readme/badges'
-import { LIBRARY_BADGES, readBadge } from '@hyperfrontend/package/readme/badges'
+import type { ReadBadge } from '@hyperfrontend/package/readme/badges'
+import { readBadge } from '@hyperfrontend/package/readme/badges'
 
 /** A run of centred paragraphs. */
 export interface CentredBlock {
@@ -48,9 +48,6 @@ export function imageSources(text: string): string[] {
 export function shownBadges(text: string): ReadBadge[] {
   return imageSources(text).flatMap((source) => readBadge(source) ?? [])
 }
-
-/** The badges a library README carries, in the order their absence is reported. */
-export const REQUIRED_BADGES: readonly ReadmeBadge[] = LIBRARY_BADGES
 
 /**
  * Whether a line opens a centred paragraph.

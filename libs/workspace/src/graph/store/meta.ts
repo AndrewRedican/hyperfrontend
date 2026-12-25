@@ -21,7 +21,7 @@ import { sourcesHash } from './hashes'
 export const SCHEMA = 'hf-graph/1'
 
 /** The files whose change invalidates the whole graph: aliases, externals, inputs. */
-export const GLOBAL_CONFIG = freeze(['hf.json', 'package.json', 'package-lock.json', 'tsconfig.base.json'] as const)
+export const GLOBAL_CONFIG = /*#__PURE__*/ freeze(['hf.json', 'package.json', 'package-lock.json', 'tsconfig.base.json'] as const)
 
 /** The alias naming the graph package, whose sources decide the algorithm where a workspace runs it from source. */
 const GRAPH_ALIAS = '@hyperfrontend/workspace/graph'

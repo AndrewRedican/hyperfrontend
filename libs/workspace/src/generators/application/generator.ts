@@ -13,7 +13,7 @@ import { planRunnableProject, writeRunnableProject } from '../shared/runnable-pr
 
 // why: the CommonJS build of this module has no import.meta.dirname, and the ES module, which the specs load, has no __dirname
 /* node:coverage ignore next 1 */
-const TEMPLATES = join(typeof __dirname === 'string' ? __dirname : import.meta.dirname, 'files')
+const TEMPLATES = /*#__PURE__*/ (() => join(typeof __dirname === 'string' ? __dirname : import.meta.dirname, 'files'))()
 
 /**
  * Creates an application: a `project.json` that states `projectType: 'application'` with the

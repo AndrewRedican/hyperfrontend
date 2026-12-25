@@ -65,8 +65,9 @@ export interface MovePathOptions {
 /** The file that holds the workspace's path aliases. */
 export const BASE_TSCONFIG = 'tsconfig.base.json'
 
+// why: the separator is read off Node's path module, which a bundler cannot prove free of effects, so the read sits inside a call it may drop whole
 /** The lead of an alias path written from the current directory; a tsconfig separates with a forward slash on every platform. */
-const FROM_HERE = `.${posix.sep}`
+const FROM_HERE = /*#__PURE__*/ (() => `.${posix.sep}`)()
 
 /**
  * Sort paths object alphabetically by key.

@@ -41,8 +41,9 @@ export interface ProcessSources {
 /** The name of the shell Node.js runs a command line through on every platform but Windows, which is how a wrapper is told from a command. */
 export const SHELL_WRAPPER = 'sh'
 
+// why: the separator is read off Node's path module, which a bundler cannot prove free of effects, so the read sits inside a call it may drop whole
 /** The directory Linux describes its processes in, one directory a process, named by its id. */
-const PROC = posix.join(posix.sep, 'proc')
+const PROC = /*#__PURE__*/ (() => posix.join(posix.sep, 'proc'))()
 
 /** A name made of digits alone, as the directory of a process is. */
 const NUMERIC = /^\d+$/

@@ -6,19 +6,19 @@ It is a service on [`@hyperfrontend/server`](../../libs/server/README.md), built
 
 ## What it answers
 
-| Request                                          | Answer                                                                                   |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| `GET /v1/downloads`                              | The whole history: every tracked package npm knows, with one count for each day          |
-| `GET /v1/downloads?since=2026-11-17`             | The same, holding only that day and the days after it; `400` when it is not a real day   |
-| `GET /v1/packages`                               | Every tracked package's facts and month of downloads, and the repository's               |
-| `GET /v1/badges/{scope}/{name}/{badge}.svg`      | One package badge: `version`, `downloads`, `license`, `node`, `tree-shaking` or `size`   |
-| `GET /v1/repository/badges/{badge}.svg`          | One badge of the repository: `stars`, `contributors` or `license`                        |
-| `GET /v1/sizes/{scope}/{name}`                   | `{ schema: 1, versions }`: every version a report or a failure is held for, newest first |
-| `GET /v1/sizes/{scope}/{name}/{version}`         | The version's report as it was received, once npm's tarball confirms it; `404` before    |
-| `PUT /v1/sizes/{scope}/{name}/{version}`         | Stores a size report; only a workload granted `sizes:write`                              |
-| `PUT /v1/sizes/{scope}/{name}/{version}/failure` | Records that the analyser of a format cannot measure the version; the same grant         |
-| `GET /healthz`                                   | `ok`, from the moment the service listens                                                |
-| `GET /readyz`                                    | `200` once its store is open and read, which is before it listens                        |
+| Request                                          | Answer                                                                                             |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `GET /v1/downloads`                              | The whole history: every tracked package npm knows, with one count for each day                    |
+| `GET /v1/downloads?since=2026-11-17`             | The same, holding only that day and the days after it; `400` when it is not a real day             |
+| `GET /v1/packages`                               | Every tracked package's facts and month of downloads, and the repository's                         |
+| `GET /v1/badges/{scope}/{name}/{badge}.svg`      | One package badge: `version`, `downloads`, `license`, `node`, `tree-shaking`, `size` or `unpacked` |
+| `GET /v1/repository/badges/{badge}.svg`          | One badge of the repository: `stars`, `contributors` or `license`                                  |
+| `GET /v1/sizes/{scope}/{name}`                   | `{ schema: 1, versions }`: every version a report or a failure is held for, newest first           |
+| `GET /v1/sizes/{scope}/{name}/{version}`         | The version's report as it was received, once npm's tarball confirms it; `404` before              |
+| `PUT /v1/sizes/{scope}/{name}/{version}`         | Stores a size report; only a workload granted `sizes:write`                                        |
+| `PUT /v1/sizes/{scope}/{name}/{version}/failure` | Records that the analyser of a format cannot measure the version; the same grant                   |
+| `GET /healthz`                                   | `ok`, from the moment the service listens                                                          |
+| `GET /readyz`                                    | `200` once its store is open and read, which is before it listens                                  |
 
 On a volume that holds no history yet, the history route answers `503` with a `Retry-After` header until the first collection has finished, which takes a minute or two. An answer may be reused for five minutes. Responses carry the CORS grant for the origins the environment lists and for no other. The history, the package list and a package's size list are counted per client address, an IPv6 address by its first 64 bits; past `STATISTICS_READS_PER_MINUTE` they answer `429` with a `Retry-After` header. A version's report is counted apart, against `STATISTICS_REPORT_READS_PER_MINUTE`.
 

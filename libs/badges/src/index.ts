@@ -16,6 +16,7 @@ export {
   sizeBadge,
   starsBadge,
   treeShakingBadge,
+  unpackedBadge,
   versionBadge,
 } from './badges'
 export { drawBadge, escapeXml, textOn } from './draw'

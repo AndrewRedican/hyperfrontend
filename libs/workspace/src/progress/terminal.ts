@@ -9,7 +9,7 @@
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 
 /** The ways a piece of text is set apart on a terminal. */
-export const Style = freeze({
+export const Style = /*#__PURE__*/ freeze({
   Green: '32',
   Red: '31',
   Yellow: '33',

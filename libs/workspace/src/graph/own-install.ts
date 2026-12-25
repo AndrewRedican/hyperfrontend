@@ -38,7 +38,7 @@ const PACKAGE_SPECIFIER = /^(?![a-zA-Z]:[\\/])[@\w]/
 const ALIASING_EXECUTORS: readonly string[] = ['@hyperfrontend/workspace:test', '@hyperfrontend/workspace:e2e']
 
 /** The answers given so far, by the file set of the workspace they were read from, then by project. */
-const answers = createWeakMap<ReadonlySet<string>, Map<string, ReadonlySet<string>>>()
+const answers = /*#__PURE__*/ createWeakMap<ReadonlySet<string>, Map<string, ReadonlySet<string>>>()
 
 /**
  * The configurations a TypeScript configuration extends, as it writes them.

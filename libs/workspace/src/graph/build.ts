@@ -74,7 +74,7 @@ export interface BuildOptions {
 }
 
 /** The graphs built so far, by root. */
-const graphs = createMap<string, WorkspaceGraph>()
+const graphs = /*#__PURE__*/ createMap<string, WorkspaceGraph>()
 
 /**
  * The graph of a workspace, built on first request.

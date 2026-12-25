@@ -84,7 +84,7 @@ const EXECUTABLE = 0o755
 
 // why: the CommonJS build of this module has no import.meta.dirname, and the ES module, which the specs load, has no __dirname
 /* node:coverage ignore next 1 */
-const HERE = typeof __dirname === 'string' ? __dirname : import.meta.dirname
+const HERE = /*#__PURE__*/ (() => (typeof __dirname === 'string' ? __dirname : import.meta.dirname))()
 
 /**
  * Writes what a workspace's hooks start from: the first configuration, unless the workspace has

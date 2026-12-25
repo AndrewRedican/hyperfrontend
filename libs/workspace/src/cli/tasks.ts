@@ -62,12 +62,13 @@ interface Reporter {
   readonly finish: (stopped: number | null, notRun: number, outcomes: readonly TaskOutcome[]) => void
 }
 
+// why: the members are read off frozen objects, which a bundler cannot prove free of effects, so the reads sit inside a call it may drop whole
 /** The ending the view shows for each status of the runner. */
-const ENDINGS: Readonly<Record<TaskOutcome['status'], Ending>> = {
+const ENDINGS: Readonly<Record<TaskOutcome['status'], Ending>> = /*#__PURE__*/ (() => ({
   succeeded: Ending.Passed,
   failed: Ending.Failed,
   skipped: Ending.Skipped,
-}
+}))()
 
 /**
  * Runs a program in a child from the workspace root, with inherited standard streams or, given a

@@ -93,8 +93,9 @@ interface Decision {
 /** The prefix of a workspace-rooted input. */
 const WORKSPACE_ROOT = '{workspaceRoot}/'
 
+// why: a bundler cannot prove that spreading a list has no effect, so the spread sits inside a call it may drop whole
 /** The edge kinds a tool's implementation reaches through: every kind but `type`, since a type-only import changes nothing the tool does. */
-const TOOL_KINDS: ReadonlySet<EdgeKind> = createSet([...ALL_KINDS].filter((kind) => kind !== Kinds.Type))
+const TOOL_KINDS: ReadonlySet<EdgeKind> = /*#__PURE__*/ (() => createSet([...ALL_KINDS].filter((kind) => kind !== Kinds.Type)))()
 
 /** The extension a code file's specifier leaves out, and the index file a directory specifier stands for. */
 const CODE_EXTENSION = /(\/index)?\.(d\.)?[cm]?[jt]sx?$/

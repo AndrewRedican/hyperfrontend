@@ -10,7 +10,7 @@ import { posix } from 'node:path'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 
 /** The roles a file can play. */
-export const Role = freeze({
+export const Role = /*#__PURE__*/ freeze({
   Production: 'production',
   Spec: 'spec',
   TestConfig: 'test-config',
@@ -29,7 +29,7 @@ export type Role = (typeof Role)[keyof typeof Role]
  * writes them. A spec compares the list with the workspace's `hf.json`, so an exclusion added
  * there without a matching rule here is noticed rather than silently treated as production.
  */
-export const PRODUCTION_EXCLUSIONS = freeze([
+export const PRODUCTION_EXCLUSIONS = /*#__PURE__*/ freeze([
   '!{projectRoot}/lint.config.ts',
   '!{projectRoot}/**/?(*.)+(spec|test).[jt]s?(x)?(.snap)',
   '!{projectRoot}/tsconfig.spec.json',
@@ -39,13 +39,13 @@ export const PRODUCTION_EXCLUSIONS = freeze([
 ] as const)
 
 /** The extensions of files the graph parses as code. */
-const CODE_EXTENSIONS = freeze(['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'] as const)
+const CODE_EXTENSIONS = /*#__PURE__*/ freeze(['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'] as const)
 
 /** The extensions a spec or test file carries, the way the `production` exclusion spells them. */
-const SPEC_EXTENSIONS = freeze(['.ts', '.tsx', '.js', '.jsx'] as const)
+const SPEC_EXTENSIONS = /*#__PURE__*/ freeze(['.ts', '.tsx', '.js', '.jsx'] as const)
 
 /** Configuration files a project's targets read, by basename. */
-const BUILD_CONFIG_FILES = freeze(['project.json', 'package.json', 'hf.json', 'tsconfig.json', 'tsconfig.base.json'] as const)
+const BUILD_CONFIG_FILES = /*#__PURE__*/ freeze(['project.json', 'package.json', 'hf.json', 'tsconfig.json', 'tsconfig.base.json'] as const)
 
 /**
  * Whether a basename is a spec, test or snapshot as the `production` exclusion

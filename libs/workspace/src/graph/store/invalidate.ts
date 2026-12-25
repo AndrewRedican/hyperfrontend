@@ -19,7 +19,7 @@ import { hashesByPath } from './files'
 import { metaDifferences } from './meta'
 
 /** How much of a build is redone. */
-export const UpdateMode = freeze({
+export const UpdateMode = /*#__PURE__*/ freeze({
   Cold: 'cold',
   Incremental: 'incremental',
   Warm: 'warm',
@@ -47,7 +47,7 @@ export interface UpdatePlan {
 }
 
 /** The meta keys whose change means the persisted imports were read by another reader. */
-const READER_KEYS = freeze(['schema', 'reader', 'algorithm', 'node'] as const)
+const READER_KEYS = /*#__PURE__*/ freeze(['schema', 'reader', 'algorithm', 'node'] as const)
 
 /**
  * Plans a build.

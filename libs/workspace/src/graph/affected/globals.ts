@@ -86,7 +86,7 @@ export interface Judgement {
 type Edit<Content> = readonly [previous: Content, current: Content]
 
 /** The reason each judged file leaves a task out. */
-const SKIPS: Readonly<Record<GlobalFile, (file: string, task: string) => Reason>> = freeze({
+const SKIPS: Readonly<Record<GlobalFile, (file: string, task: string) => Reason>> = /*#__PURE__*/ freeze({
   'hf.json': sameResolution,
   'tsconfig.base.json': sameAliases,
   'package-lock.json': sameInstalls,
@@ -94,7 +94,7 @@ const SKIPS: Readonly<Record<GlobalFile, (file: string, task: string) => Reason>
 })
 
 /** No file: what a configuration file judged without readers selects the readers of. */
-const NO_READERS: ReadonlyMap<string, Reader> = createMap()
+const NO_READERS: ReadonlyMap<string, Reader> = /*#__PURE__*/ createMap()
 
 /**
  * Leaves a task to what it reads.

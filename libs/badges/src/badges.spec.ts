@@ -10,6 +10,7 @@ import {
   sizeBadge,
   starsBadge,
   treeShakingBadge,
+  unpackedBadge,
   versionBadge,
 } from './badges'
 import { MARKS } from './marks'
@@ -199,6 +200,20 @@ describe('sizeBadge', () => {
       { title: 'size: pending', ground: '#939393' },
       { title: 'packed: invalid', ground: '#939393' },
       { title: 'size: invalid', ground: '#939393' },
+    ])
+  })
+})
+
+describe('unpackedBadge', () => {
+  it('draws the unpacked size in decimal units on blue', () => {
+    expect(shown(unpackedBadge(1_532_774, 'plain'))).toEqual({ title: 'unpacked: 1.53 MB', ground: '#007ec6' })
+  })
+
+  it('shows pending while no report is held and invalid for a figure out of shape', () => {
+    expect([shown(unpackedBadge(null, 'plain')), shown(unpackedBadge(-3, 'plain')), shown(unpackedBadge(1.5, 'dark'))]).toEqual([
+      { title: 'unpacked: pending', ground: '#939393' },
+      { title: 'unpacked: invalid', ground: '#939393' },
+      { title: 'unpacked: invalid', ground: '#939393' },
     ])
   })
 })

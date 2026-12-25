@@ -10,13 +10,14 @@ import {
   sizeBadge,
   starsBadge,
   treeShakingBadge,
+  unpackedBadge,
   versionBadge,
 } from '@hyperfrontend/badges'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { hasOwn } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { httpError, route } from '@hyperfrontend/server'
 import { lastMonth } from '../downloads'
-import { newestVerified } from '../sizes/model'
+import { newestUnpacked, newestVerified } from '../sizes/model'
 import { answerBadge, badgeDrawings, themeOf } from './answer'
 
 /** What the badge routes draw from. */
@@ -81,6 +82,10 @@ export function badgeRoutes(sources: BadgeSources): Record<string, Route> {
           ? null
           : { kind: newest.headline.kind, bytes: newest.headline.bytes, smallest: newest.headline.smallest?.bytes ?? null }
       return { values: [headline], draw: (theme) => sizeBadge(headline, theme) }
+    },
+    'unpacked.svg': (name) => {
+      const unpacked = newestUnpacked(held.sizes.get(name))
+      return { values: [unpacked], draw: (theme) => unpackedBadge(unpacked, theme) }
     },
   }
   const repositoryBadges: Readonly<Record<string, () => Shown>> = {

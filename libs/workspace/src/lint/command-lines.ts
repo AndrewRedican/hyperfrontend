@@ -95,7 +95,7 @@ function linesOf(target: JsonObjectNode): JsonStringNode[] {
   return lines.filter(isString)
 }
 
-export default defineRule<CommandLinesOptions | undefined, JsonTreeNode>({
+export default /*#__PURE__*/ defineRule<CommandLinesOptions | undefined, JsonTreeNode>({
   id: 'projects/command-lines',
   language: 'json',
   fixable: false,

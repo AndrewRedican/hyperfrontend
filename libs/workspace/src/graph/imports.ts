@@ -23,7 +23,7 @@ import { installedEngineVersion } from './engine-version'
 import { readAliases } from './workspace'
 
 /** Where the remembered imports live under the workspace. */
-export const CACHE_FILE = join('node_modules', '.cache', 'hyperfrontend-lint', 'imports.json')
+export const CACHE_FILE = /*#__PURE__*/ join('node_modules', '.cache', 'hyperfrontend-lint', 'imports.json')
 
 /** The extensions of the files whose imports count. */
 const CODE_EXTENSIONS = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/
@@ -35,7 +35,7 @@ const CACHE_FORMAT = '3'
 const PARSER_ALIAS = '@hyperfrontend/linter'
 
 /** The kinds whose braces make the `require` calls inside them dynamic for Nx. */
-const DYNAMIC_SCOPES = createSet(['SwitchStatement', 'ClassBody', 'StaticBlock', 'TSModuleBlock'])
+const DYNAMIC_SCOPES = /*#__PURE__*/ createSet(['SwitchStatement', 'ClassBody', 'StaticBlock', 'TSModuleBlock'])
 
 /** The cache file's shape. */
 interface ImportCache {
@@ -67,7 +67,7 @@ interface Position {
 export type ImportTable = ReadonlyMap<string, readonly FileImport[] | null>
 
 /** The reader versions computed so far, by root. */
-const readerVersions = createMap<string, string>()
+const readerVersions = /*#__PURE__*/ createMap<string, string>()
 
 /**
  * Whether a file's imports count: a code file outside any node_modules.

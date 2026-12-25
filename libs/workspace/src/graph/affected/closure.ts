@@ -69,13 +69,14 @@ interface GraphIndex {
 }
 
 /** Every edge kind. */
-export const ALL_KINDS: ReadonlySet<EdgeKind> = createSet(values(Kinds))
+export const ALL_KINDS: ReadonlySet<EdgeKind> = /*#__PURE__*/ createSet(/*#__PURE__*/ values(Kinds))
 
+// why: the members are read off frozen objects, which a bundler cannot prove free of effects, so the reads sit inside a call it may drop whole
 /** The roles left out when a project counts whole. */
-const EXCLUDED_ROLES: ReadonlySet<Role> = createSet<Role>([Role.Spec, Role.TestConfig, Role.LintConfig])
+const EXCLUDED_ROLES: ReadonlySet<Role> = /*#__PURE__*/ (() => createSet<Role>([Role.Spec, Role.TestConfig, Role.LintConfig]))()
 
 /** The indexes built so far, by graph. */
-const indexes = createWeakMap<WorkspaceGraph, GraphIndex>()
+const indexes = /*#__PURE__*/ createWeakMap<WorkspaceGraph, GraphIndex>()
 
 /**
  * The strongly connected components of the project graph with more than one member, by member.

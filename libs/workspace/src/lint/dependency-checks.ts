@@ -88,7 +88,7 @@ function removal(object: JsonObjectNode, property: JsonPropertyNode): Fix {
   return last ? { start: object.start + 1, end: object.end - 1, text: '' } : { start: object.start + 1, end: property.end + 1, text: '' }
 }
 
-export default defineRule<DependencyChecksOptions | undefined, JsonTreeNode>({
+export default /*#__PURE__*/ defineRule<DependencyChecksOptions | undefined, JsonTreeNode>({
   id: 'projects/dependency-checks',
   language: 'json',
   fixable: true,

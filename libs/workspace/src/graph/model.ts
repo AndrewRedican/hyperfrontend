@@ -10,7 +10,7 @@ import type { Role } from './roles'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 
 /** The kinds of node. */
-export const NodeKind = freeze({
+export const NodeKind = /*#__PURE__*/ freeze({
   Project: 'project',
   File: 'file',
   Entry: 'entry',
@@ -114,7 +114,7 @@ export interface ProjectRecord {
 }
 
 /** The forms an import takes, by what the statement brings in; `unresolved` for a load whose specifier is not a literal. */
-export const ImportKind = freeze({
+export const ImportKind = /*#__PURE__*/ freeze({
   Value: 'value',
   Type: 'type',
   SideEffect: 'side-effect',
@@ -296,7 +296,7 @@ export type GraphNode = ProjectNode | FileNode | EntryNode | ExternalNode | Tool
 export const RUN_COMMANDS = '@hyperfrontend/workspace:run-commands'
 
 /** The kinds of edge, by what produces them. */
-export const EdgeKind = freeze({
+export const EdgeKind = /*#__PURE__*/ freeze({
   Value: 'value',
   Type: 'type',
   SideEffect: 'side-effect',

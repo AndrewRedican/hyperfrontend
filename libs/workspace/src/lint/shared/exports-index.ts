@@ -67,9 +67,9 @@ const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs']
 /** The source extension each emitted extension is written from. */
 const SOURCE_OF: Readonly<Record<string, string>> = { '.js': '.ts', '.mjs': '.mts', '.cjs': '.cts' }
 
-const programs = createMap<string, Node | null>()
-const declarationsByFile = createMap<string, readonly Declaration[]>()
-const exportsByFile = createMap<string, readonly ModuleExport[]>()
+const programs = /*#__PURE__*/ createMap<string, Node | null>()
+const declarationsByFile = /*#__PURE__*/ createMap<string, readonly Declaration[]>()
+const exportsByFile = /*#__PURE__*/ createMap<string, readonly ModuleExport[]>()
 
 /**
  * Whether a path names an existing file.

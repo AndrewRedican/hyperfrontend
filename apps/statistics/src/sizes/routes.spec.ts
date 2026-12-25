@@ -195,6 +195,14 @@ describe('a report written, then read', () => {
     expect(image).toContain('<title>size: 715 B–52.4 kB</title>')
   })
 
+  it('draws the unpacked size badge from the newest verified report', async () => {
+    const image = await whileRunning(npmKnowing(), {}, async (running) => {
+      await send(running, 'PUT', `${NEXUS}/1.0.0`, { token: running.token(), body: reportText() })
+      return (await send(running, 'GET', '/v1/badges/@hyperfrontend/nexus/unpacked.svg')).text
+    })
+    expect(image).toContain('<title>unpacked: 971 kB</title>')
+  })
+
   it('lists the newest verified report among the packages', async () => {
     const size = await whileRunning(npmKnowing(), {}, async (running) => {
       await send(running, 'PUT', `${NEXUS}/1.0.0`, { token: running.token(), body: reportText() })
