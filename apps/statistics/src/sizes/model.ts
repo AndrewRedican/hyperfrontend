@@ -220,3 +220,18 @@ export function newestVerified(entries: ReadonlyMap<string, SizeEntry> | undefin
   const found = newestFirst(entries).find(([, entry]) => entry.state === 'verified')
   return found === undefined ? null : { version: found[0], format: found[1].format, headline: found[1].headline as StoredHeadline }
 }
+
+/**
+ * The unpacked size of the newest version of a package that has a verified report: the sum of the sizes of its tarball's files.
+ *
+ * @param entries - The package's entries, by version.
+ * @returns The size in bytes, or null where no report is verified.
+ *
+ * @example
+ * ```typescript
+ * newestUnpacked(held.get('@hyperfrontend/nexus')) // => 971080
+ * ```
+ */
+export function newestUnpacked(entries: ReadonlyMap<string, SizeEntry> | undefined): number | null {
+  return newestFirst(entries).find(([, entry]) => entry.state === 'verified')?.[1].unpacked ?? null
+}

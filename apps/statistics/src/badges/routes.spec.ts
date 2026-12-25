@@ -142,6 +142,7 @@ describe('the badges of a service that has read nothing yet', () => {
     ['/v1/badges/@hyperfrontend/nexus/license.svg', 'license: pending'],
     ['/v1/badges/@hyperfrontend/nexus/node.svg', 'node: pending'],
     ['/v1/badges/@hyperfrontend/nexus/tree-shaking.svg', 'tree shakeable: pending'],
+    ['/v1/badges/@hyperfrontend/nexus/unpacked.svg', 'unpacked: pending'],
     ['/v1/repository/badges/stars.svg', 'stars: pending'],
     ['/v1/repository/badges/contributors.svg', 'all contributors: pending'],
     ['/v1/repository/badges/license.svg', 'license: pending'],
