@@ -2,6 +2,7 @@
 import { BROWSER_AND_NODE_GLOBALS, CODE, CODE_RULES, JAVASCRIPT, JSDOC_RULES, SCRIPT, TYPESCRIPT, on } from '@hyperfrontend/linter'
 import { WORKSPACE_FAMILIES } from './tools/lint/config/families.ts'
 import { documentationScopes } from './tools/lint/config/documentation-scopes.ts'
+import { publishedSources } from './tools/lint/config/published-sources.ts'
 import { DEPENDENCY_CONSTRAINTS, REQUIRE_JSDOC } from './tools/lint/config/rule-sets.ts'
 
 /**
@@ -221,4 +222,5 @@ export default [
   },
   // why: a lint process runs from its project's root, so the working directory names the project whose documentation these blocks scope.
   ...documentationScopes(process.cwd()),
+  ...publishedSources(process.cwd()),
 ]
