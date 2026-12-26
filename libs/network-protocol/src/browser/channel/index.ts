@@ -8,8 +8,8 @@ import { createChannelStoreFactory } from '../../lib/channel/creators/create-cha
 import { createReceiver } from '../receiver'
 import { createSender } from '../sender'
 
-export const createChannel = createChannelFactory(createSender, createReceiver)
-export const createChannelStore = createChannelStoreFactory(createChannel)
+export const createChannel = /*#__PURE__*/ createChannelFactory(createSender, createReceiver)
+export const createChannelStore = /*#__PURE__*/ createChannelStoreFactory(createChannel)
 export type {
   HelloExchange,
   Protocol,

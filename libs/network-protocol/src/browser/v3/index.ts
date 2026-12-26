@@ -9,7 +9,7 @@ import { createKeyAgreement, expandKey, getRandomValues, open, seal, stretchPass
 import { uint8ArrayToUtf8String, utf8StringToUint8Array } from '@hyperfrontend/string-utils/browser'
 import { createV3ProtocolFactory } from '../../lib/protocol/session/create-v3-protocol-factory'
 
-export const createProtocol = createV3ProtocolFactory({
+export const createProtocol = /*#__PURE__*/ createV3ProtocolFactory({
   getRandomValues,
   createKeyAgreement,
   stretchPassword,

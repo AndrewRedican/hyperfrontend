@@ -9,7 +9,7 @@ import { createKeyAgreement, expandKey, getRandomValues, open, seal, stretchPass
 import { uint8ArrayToUtf8String, utf8StringToUint8Array } from '@hyperfrontend/string-utils/node'
 import { createV4ProtocolFactory } from '../../lib/protocol/session/create-v4-protocol-factory'
 
-export const createProtocol = createV4ProtocolFactory({
+export const createProtocol = /*#__PURE__*/ createV4ProtocolFactory({
   getRandomValues,
   createKeyAgreement,
   stretchPassword,
