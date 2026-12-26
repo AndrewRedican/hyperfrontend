@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.2](https://github.com/AndrewRedican/hyperfrontend/compare/47ed6807d2c979c2aef0a873419b6d9a3ce12baf...e77fd84e01ee626543291f4604bcc413de2e03f1) - 2026-12-26
+
+### Bug Fixes
+
+- let bundlers drop matchers and key tables never read
+
+### Dependency Updates
+
+- **lib-builder:** let bundlers drop the help text never read
+
 ## [0.8.1](https://github.com/AndrewRedican/hyperfrontend/compare/f325ad8d070c4cf3327f72e89cb9036e3ad49b21...b38a6c72356aac4a9eeb334419f2c2628176b732) - 2026-12-25
 
 ### Dependency Updates

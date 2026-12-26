@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.15.5](https://github.com/AndrewRedican/hyperfrontend/compare/47ed6807d2c979c2aef0a873419b6d9a3ce12baf...e77fd84e01ee626543291f4604bcc413de2e03f1) - 2026-12-26
+
+### Dependency Updates
+
+- **lib-testing:** let bundlers drop matchers and key tables never read
+- **lib-builder:** let bundlers drop the help text never read
+- **lib-network-protocol:** let bundlers drop bound factories never read
+- **lib-cryptography:** let bundlers drop bound functions never read
+- **lib-data-utils:** let bundlers drop the depth traversal never read
+- **lib-immutable-api-utils:** let bundlers drop namespaces never read
+
 ## [0.15.4](https://github.com/AndrewRedican/hyperfrontend/compare/05a2e53f30784dc39a6f8071d70fb046bbb67a93...b38a6c72356aac4a9eeb334419f2c2628176b732) - 2026-12-25
 
 ### Dependency Updates

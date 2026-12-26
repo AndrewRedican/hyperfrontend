@@ -1,6 +1,6 @@
 {
   "name": "@hyperfrontend/string-utils",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "Isomorphic string encoding utilities with unified APIs for browser and Node.js environments.",
   "license": "MIT",
   "sideEffects": false,
@@ -27,7 +27,7 @@
     "binary-data"
   ],
   "dependencies": {
-    "@hyperfrontend/immutable-api-utils": "1.0.9"
+    "@hyperfrontend/immutable-api-utils": "1.0.10"
   },
   "exports": {
     "./browser": "./src/browser/index.js",

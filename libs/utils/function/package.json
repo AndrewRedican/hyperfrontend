@@ -1,6 +1,6 @@
 {
   "name": "@hyperfrontend/function-utils",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Higher-order function utilities for behavioral modification and composition.",
   "license": "MIT",
   "sideEffects": false,

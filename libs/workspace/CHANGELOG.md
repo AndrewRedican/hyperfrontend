@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.13.7](https://github.com/AndrewRedican/hyperfrontend/compare/8b768b48b4c02e86415772bb3bdd4a8c279b15ab...e77fd84e01ee626543291f4604bcc413de2e03f1) - 2026-12-26
+
+### Bug Fixes
+
+- let bundlers drop the command table never read
+
+### Dependency Updates
+
+- **lib-linter:** let bundlers drop module sets and maps never read
+- **lib-builder:** let bundlers drop the help text never read
+- **lib-versioning:** let bundlers drop the log format never read
+- **lib-data-utils:** let bundlers drop the depth traversal never read
+- **lib-immutable-api-utils:** let bundlers drop namespaces never read
+- **lib-linter:** add the require-pure-annotation rule
+
 ## [0.13.6](https://github.com/AndrewRedican/hyperfrontend/compare/79005e764c2c3a56a05182a390f8d9bcaefaf6d3...eed5f9315702e4867f9c8b9d4e794fedb8eb08c9) - 2026-12-26
 
 ### Dependency Updates
