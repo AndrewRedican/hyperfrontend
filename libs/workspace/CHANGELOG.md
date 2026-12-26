@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.13.6](https://github.com/AndrewRedican/hyperfrontend/compare/79005e764c2c3a56a05182a390f8d9bcaefaf6d3...eed5f9315702e4867f9c8b9d4e794fedb8eb08c9) - 2026-12-26
+
+### Dependency Updates
+
+- **lib-forge:** refuse a tag that holds half a surrogate pair
+
 ## [0.13.5](https://github.com/AndrewRedican/hyperfrontend/compare/733fcdf362c4d9a5292a7c41da429902f26d0536...4f391f57757c7c7deff7b0314a22e00aa8a81669) - 2026-12-26
 
 ### Dependency Updates

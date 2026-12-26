@@ -3,7 +3,7 @@
   "version": "0.14.1",
   "description": "Versioning library with changelog parsing, conventional commits, and semver flow orchestration.",
   "dependencies": {
-    "@hyperfrontend/forge": "0.13.0",
+    "@hyperfrontend/forge": "0.13.1",
     "@hyperfrontend/immutable-api-utils": "1.0.9",
     "@hyperfrontend/json-utils": "1.1.8",
     "@hyperfrontend/logging": "1.0.7",
