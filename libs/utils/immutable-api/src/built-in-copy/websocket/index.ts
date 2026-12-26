@@ -52,7 +52,7 @@ export const CLOSED = readyStates.CLOSED
  * (Safe copy) Namespace object containing all WebSocket utilities.
  * Note: Importing this imports all methods in this namespace (no tree-shaking).
  */
-export const WebSocket = _freeze({
+export const WebSocket = /*#__PURE__*/ _freeze({
   createWebSocket,
   CONNECTING,
   OPEN,

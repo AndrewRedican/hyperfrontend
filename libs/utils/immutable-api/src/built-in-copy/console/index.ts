@@ -104,7 +104,7 @@ export const timeLog = /*#__PURE__*/ _console.timeLog.bind(_console)
  * (Safe copy) Namespace object containing all Console methods.
  * Note: Importing this imports all methods in this namespace (no tree-shaking).
  */
-export const Console = _freeze({
+export const Console = /*#__PURE__*/ _freeze({
   log,
   warn,
   error,

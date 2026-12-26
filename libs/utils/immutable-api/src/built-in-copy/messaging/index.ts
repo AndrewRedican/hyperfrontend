@@ -142,7 +142,7 @@ export const postMessageToBroadcast = (channel: BroadcastChannel, message: unkno
  * (Safe copy) Namespace object containing all Messaging functions.
  * Note: Importing this imports all methods in this namespace (no tree-shaking).
  */
-export const Messaging = _freeze({
+export const Messaging = /*#__PURE__*/ _freeze({
   structuredClone,
   createMessageChannel,
   createBroadcastChannel,

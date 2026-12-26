@@ -133,7 +133,7 @@ export const cancelAnimationFrame = _cancelAnimationFrame
  * (Safe copy) Namespace object containing all Timer/Scheduling functions.
  * Note: Importing this imports all methods in this namespace (no tree-shaking).
  */
-export const Timers = _freeze({
+export const Timers = /*#__PURE__*/ _freeze({
   setTimeout,
   setInterval,
   clearTimeout,

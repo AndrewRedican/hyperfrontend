@@ -22,6 +22,6 @@ export const createSet = <T>(iterable?: Iterable<T> | null): Set<T> => _Reflect.
  * (Safe copy) Namespace object containing Set factory.
  * Note: Importing this imports all methods in this namespace (no tree-shaking).
  */
-export const Set = _freeze({
+export const Set = /*#__PURE__*/ _freeze({
   create: createSet,
 } as const)

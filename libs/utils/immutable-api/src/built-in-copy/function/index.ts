@@ -47,7 +47,7 @@ export const functionBind = _FunctionPrototype.bind
  * (Safe copy) Namespace object containing Function utilities.
  * Note: Importing this imports all methods in this namespace (no tree-shaking).
  */
-export const Function = _freeze({
+export const Function = /*#__PURE__*/ _freeze({
   create: createFunction,
   prototype: functionPrototype,
   call: functionCall,

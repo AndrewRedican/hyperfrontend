@@ -165,7 +165,7 @@ export const createAggregateError = (errors: Iterable<unknown>, message?: string
  * (Safe copy) Namespace object containing Error factory functions.
  * Note: Importing this imports all methods in this namespace (no tree-shaking).
  */
-export const Error = _freeze({
+export const Error = /*#__PURE__*/ _freeze({
   create: createError,
   TypeError: createTypeError,
   RangeError: createRangeError,

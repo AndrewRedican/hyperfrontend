@@ -29,7 +29,7 @@ export const of = _Array.of
  * (Safe copy) Namespace object containing all Array static methods.
  * Note: Importing this imports all methods in this namespace (no tree-shaking).
  */
-export const Array = _freeze({
+export const Array = /*#__PURE__*/ _freeze({
   isArray,
   from,
   of,

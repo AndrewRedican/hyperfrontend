@@ -23,6 +23,6 @@ export const createWeakMap = <K extends WeakKey, V>(iterable?: Iterable<readonly
  * (Safe copy) Namespace object containing WeakMap factory.
  * Note: Importing this imports all methods in this namespace (no tree-shaking).
  */
-export const WeakMap = _freeze({
+export const WeakMap = /*#__PURE__*/ _freeze({
   create: createWeakMap,
 } as const)

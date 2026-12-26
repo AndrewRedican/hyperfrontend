@@ -29,7 +29,7 @@ export const raw = _String.raw
  * (Safe copy) Namespace object containing all String static methods.
  * Note: Importing this imports all methods in this namespace (no tree-shaking).
  */
-export const String = _freeze({
+export const String = /*#__PURE__*/ _freeze({
   fromCharCode,
   fromCodePoint,
   raw,
