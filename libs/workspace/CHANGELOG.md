@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.13.5](https://github.com/AndrewRedican/hyperfrontend/compare/733fcdf362c4d9a5292a7c41da429902f26d0536...4f391f57757c7c7deff7b0314a22e00aa8a81669) - 2026-12-26
+
+### Dependency Updates
+
+- **lib-forge:** publish releases on GitLab
+- **lib-forge:** publish releases on Forgejo
+
 ## [0.13.4](https://github.com/AndrewRedican/hyperfrontend/compare/47ed6807d2c979c2aef0a873419b6d9a3ce12baf...160ce8fc14ecd792d74a67b9276202ee0c26f5fa) - 2026-12-25
 
 ### Bug Fixes

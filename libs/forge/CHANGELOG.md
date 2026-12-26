@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.13.0](https://github.com/AndrewRedican/hyperfrontend/compare/47ed6807d2c979c2aef0a873419b6d9a3ce12baf...4f391f57757c7c7deff7b0314a22e00aa8a81669) - 2026-12-26
+
+### Features
+
+- choose the releases adapter of a CI job's host
+- publish releases on GitLab
+- publish releases on Forgejo
+
 ## [0.12.1](https://github.com/AndrewRedican/hyperfrontend/compare/f325ad8d070c4cf3327f72e89cb9036e3ad49b21...b38a6c72356aac4a9eeb334419f2c2628176b732) - 2026-12-25
 
 ### Dependency Updates
