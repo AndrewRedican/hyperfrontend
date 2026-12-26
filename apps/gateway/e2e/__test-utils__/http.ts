@@ -15,6 +15,8 @@ export interface Sent {
   readonly forwardedFor?: string
   /** The `X-Api-Key` it carries, as a writer with the service's key sends it; none when omitted. */
   readonly apiKey?: string
+  /** The `X-Gateway-Key` it carries, as the gateway itself sends it to a service; none when omitted. */
+  readonly gatewayKey?: string
 }
 
 /** What came back. */
@@ -32,7 +34,7 @@ export interface Answer {
  *
  * @param origin - Where the request goes.
  * @param target - The path and query.
- * @param sent - The method, the host, the body, the forwarded entries and the key.
+ * @param sent - The method, the host, the body, the forwarded entries and the keys.
  * @returns What came back.
  */
 export function send(origin: string, target: string, sent: Sent = {}): Promise<Answer> {
@@ -50,6 +52,7 @@ export function send(origin: string, target: string, sent: Sent = {}): Promise<A
           ...(sent.body === undefined ? {} : { 'content-length': `${sent.body.length}` }),
           ...(sent.forwardedFor === undefined ? {} : { 'x-forwarded-for': sent.forwardedFor }),
           ...(sent.apiKey === undefined ? {} : { 'x-api-key': sent.apiKey }),
+          ...(sent.gatewayKey === undefined ? {} : { 'x-gateway-key': sent.gatewayKey }),
         },
       },
       (response) => {

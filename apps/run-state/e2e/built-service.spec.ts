@@ -2,13 +2,14 @@
  * The built service, end to end: built from its own sources by the service executor, sealed with settings whose one issuer is a stand-in
  * that serves its key set on the loopback interface, started as the platform starts it under plain Node.js on a SQLite store in a
  * directory of its own, written a whole main run by the published client with workload tokens of that issuer, read back through the client
- * and the badge, told of a queued run by a signed delivery of the host's webhook, stopped with SIGTERM, and started again on the same directory.
+ * and the badge, told of a queued run by a signed delivery of the host's webhook, asked round the gateway, stopped with SIGTERM, and
+ * started again on the same directory. Every other request carries the gateway's key, as one the gateway forwards does.
  *
  * @module service-run-state/e2e
  */
 
 import type { AttemptRef, AttemptState, QueuedRun } from '@hyperfrontend/forge/runs'
-import type { RunStateClient, UndeliveredWrite } from '@hyperfrontend/forge/runs/client'
+import type { RunStateClient, RunStateFetch, UndeliveredWrite } from '@hyperfrontend/forge/runs/client'
 import type { ChildExit } from '@hyperfrontend/testing/process'
 import type { StandInIssuer } from '../src/__test-utils__/issuer'
 import type { IssuerSettings, RunStateSettings } from '../src/settings'
@@ -46,7 +47,7 @@ import {
   runningTask,
 } from '../src/__test-utils__/documents'
 import { standInIssuers } from '../src/__test-utils__/issuer'
-import { ciClaims, SETTINGS, SITE, TENANT, WEBHOOK_SECRET } from '../src/__test-utils__/run'
+import { ciClaims, GATEWAY_SECRET, SETTINGS, SITE, TENANT, WEBHOOK_SECRET } from '../src/__test-utils__/run'
 import { delivery, deliveryHeaders, workflowRun } from '../src/host/github/__test-utils__/deliveries'
 import { buildWithSettings } from './__test-utils__/build'
 import { serveIssuer } from './__test-utils__/issuer'
@@ -69,6 +70,18 @@ const TIMES = ['startedAt', 'endedAt', 'generatedAt']
 
 // why: the service holds each time to a window around its own clock, the real one here, so the samples written at the unit specs' clock are moved to five minutes before the suite started
 const SHIFT = dateNow() - NOW - 300000
+
+/**
+ * Sends a request as the gateway forwards one: with the gateway's key beside its own headers.
+ *
+ * @param address - Where the request goes.
+ * @param init - Its method, headers and body.
+ * @returns What the service answered.
+ */
+const throughGateway = (
+  address: string,
+  init: Omit<RequestInit, 'headers'> & { headers?: Record<string, string> } = {}
+): Promise<Response> => fetch(address, { ...init, headers: { ...init.headers, 'X-Gateway-Key': GATEWAY_SECRET } })
 
 /**
  * Moves the times of a sample document from the unit specs' clock to the real one.
@@ -101,7 +114,7 @@ function settingsFor(issuer: StandInIssuer): RunStateSettings {
 }
 
 /**
- * Builds the published client of the suite's tenant on the real clock and the global `fetch`.
+ * Builds the published client of the suite's tenant on the real clock, its requests sent as the gateway forwards them.
  *
  * @param origin - The service's address.
  * @param issuer - The issuer that signs the job's workload tokens, or null for a client that only reads.
@@ -109,6 +122,7 @@ function settingsFor(issuer: StandInIssuer): RunStateSettings {
  */
 function clientOf(origin: string, issuer: StandInIssuer | null): RunStateClient {
   let signed = 0
+  const sent: RunStateFetch = (address, init) => throughGateway(address, init)
   const ciHost =
     issuer === null
       ? null
@@ -117,7 +131,7 @@ function clientOf(origin: string, issuer: StandInIssuer | null): RunStateClient 
         )
   return runStateClient(
     { service: origin, tenant: TENANT, host: REF.host, audience: 'run-state', ciHost, serviceKey: null },
-    { now: dateNow }
+    { now: dateNow, fetch: sent }
   )
 }
 
@@ -129,7 +143,7 @@ function clientOf(origin: string, issuer: StandInIssuer | null): RunStateClient 
  */
 async function deliverQueued(origin: string): Promise<number> {
   const body = stringify(delivery('requested', workflowRun(3, { run_started_at: createDate(dateNow()).toISOString() })))
-  const response = await fetch(new URL(`/v1/${TENANT}/hosts/github/events`, origin), {
+  const response = await throughGateway(`${origin}/v1/${TENANT}/hosts/github/events`, {
     method: 'POST',
     headers: deliveryHeaders(body),
     body,
@@ -196,6 +210,7 @@ describe('the built run-state service, sealed with a stand-in issuer', () => {
     service = startService(built.directory, {
       RUN_STATE_DATA_DIR: data,
       RUN_STATE_ALLOWED_ORIGINS: SITE,
+      RUN_STATE_GATEWAY_KEY: GATEWAY_SECRET,
       RUN_STATE_WEBHOOK_ACME: WEBHOOK_SECRET,
     })
     first = await started(service)
@@ -282,7 +297,7 @@ describe('the built run-state service, sealed with a stand-in issuer', () => {
     })
 
     it("draws the project badge as passing, on shields' bright green", async () => {
-      const response = await fetch(badgeAddress(first.origin, TENANT, PROJECT))
+      const response = await throughGateway(badgeAddress(first.origin, TENANT, PROJECT))
       const image = await response.text()
       expect({
         status: response.status,
@@ -302,7 +317,7 @@ describe('the built run-state service, sealed with a stand-in issuer', () => {
     })
 
     it("draws the project's coverage badge", async () => {
-      expect(await (await fetch(badgeAddress(first.origin, TENANT, PROJECT, { kind: 'coverage' }))).text()).toEqual(
+      expect(await (await throughGateway(badgeAddress(first.origin, TENANT, PROJECT, { kind: 'coverage' }))).text()).toEqual(
         expect.stringContaining('<title>coverage: 98.3%</title>')
       )
     })
@@ -318,12 +333,17 @@ describe('the built run-state service, sealed with a stand-in issuer', () => {
     it('refuses a write whose token a key outside the served set signed', async () => {
       const impostor = standInIssuers(dateNow).create(served?.issuer.issuer ?? '')
       const token = impostor.sign(ciClaims({ kind: 'main', run: '2' }, 'e2e-impostor'))
-      const response = await fetch(new URL(runStatePaths(TENANT).attempt({ ...REF, run: '2' }), first.origin), {
+      const response = await throughGateway(`${first.origin}${runStatePaths(TENANT).attempt({ ...REF, run: '2' })}`, {
         method: 'PUT',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: stringify(moved(MAIN_HEADER)),
       })
       expect(response.status).toBe(401)
+    })
+
+    it('refuses a read that came round the gateway, and still answers the platform its probe', async () => {
+      const [read, probe] = [await fetch(badgeAddress(first.origin, TENANT, PROJECT)), await fetch(`${first.origin}/healthz`)]
+      expect({ read: read.status, probe: probe.status }).toEqual({ read: 403, probe: 200 })
     })
   })
 
@@ -349,10 +369,14 @@ describe('the built run-state service, sealed with a stand-in issuer', () => {
     let coverage: string
 
     before(async () => {
-      again = startService(built.directory, { RUN_STATE_DATA_DIR: data, RUN_STATE_ALLOWED_ORIGINS: SITE })
+      again = startService(built.directory, {
+        RUN_STATE_DATA_DIR: data,
+        RUN_STATE_ALLOWED_ORIGINS: SITE,
+        RUN_STATE_GATEWAY_KEY: GATEWAY_SECRET,
+      })
       const origin = (await started(again)).origin
       reread = await clientOf(origin, null).attempt(REF)
-      coverage = await (await fetch(badgeAddress(origin, TENANT, PROJECT, { kind: 'coverage', theme: 'dark' }))).text()
+      coverage = await (await throughGateway(badgeAddress(origin, TENANT, PROJECT, { kind: 'coverage', theme: 'dark' }))).text()
       await sendSignal(again.child, 'SIGTERM')
       await ended(again)
     })

@@ -2,7 +2,8 @@
  * The built service, end to end: built from its own sources by the service executor, sealed with settings whose one issuer is a stand-in
  * that serves its key set on the loopback interface and whose npm and GitHub are fakes served there too, started as the platform starts it
  * under plain Node.js on a SQLite store and a blob directory of its own, sent a size report with a workload token of that issuer, read back
- * through every route and badge, stopped with SIGTERM, and started again on the same directory.
+ * through every route and badge, asked round the gateway, stopped with SIGTERM, and started again on the same directory. Every other
+ * request carries the gateway's key, as one the gateway forwards does.
  *
  * @module service-statistics/e2e
  */
@@ -23,7 +24,7 @@ import { describe, expect, it, waitUntil } from '@hyperfrontend/testing'
 import { createTempDir } from '@hyperfrontend/testing/fs'
 import { cleanSignalExit, sendSignal } from '@hyperfrontend/testing/process'
 import { reportText, tarballIntegrity } from '../src/__test-utils__/report'
-import { mainClaims, SETTINGS, SITE } from '../src/__test-utils__/run-statistics'
+import { GATEWAY_SECRET, mainClaims, SETTINGS, SITE } from '../src/__test-utils__/run-statistics'
 import { buildWithSettings } from './__test-utils__/build'
 import { serveIssuer } from './__test-utils__/issuer'
 import { discard, ended, lines, started, startService } from './__test-utils__/process'
@@ -65,6 +66,7 @@ function startOn(built: BuiltService, data: string): ServiceProcess {
   return startService(built.directory, {
     STATISTICS_DATA_DIR: data,
     STATISTICS_ALLOWED_ORIGINS: SITE,
+    STATISTICS_GATEWAY_KEY: GATEWAY_SECRET,
     STATISTICS_COLLECT_EVERY: '500ms',
     STATISTICS_REQUEST_GAP: '0ms',
     STATISTICS_LOG_LEVEL: 'info',
@@ -88,14 +90,26 @@ async function settled(service: ServiceProcess): Promise<void> {
 }
 
 /**
- * Reads a route as text.
+ * Sends a request as the gateway forwards one: with the gateway's key beside its own headers.
+ *
+ * @param address - Where the request goes.
+ * @param init - Its method, headers and body.
+ * @returns What the service answered.
+ */
+const throughGateway = (
+  address: string,
+  init: Omit<RequestInit, 'headers'> & { headers?: Record<string, string> } = {}
+): Promise<Response> => fetch(address, { ...init, headers: { ...init.headers, 'X-Gateway-Key': GATEWAY_SECRET } })
+
+/**
+ * Reads a route as text, as the gateway forwards a read.
  *
  * @param origin - The service's address.
  * @param path - The route's path.
  * @returns The status and the body.
  */
 async function read(origin: string, path: string): Promise<{ status: number; text: string }> {
-  const response = await fetch(new URL(path, origin))
+  const response = await throughGateway(`${origin}${path}`)
   return { status: response.status, text: await response.text() }
 }
 
@@ -133,7 +147,7 @@ describe('the built statistics service, sealed with a stand-in issuer and fakes 
     service = startOn(built, data)
     first = await started(service)
     await settled(service)
-    const response = await fetch(new URL(`${SIZES}/1.0.0`, first.origin), {
+    const response = await throughGateway(`${first.origin}${SIZES}/1.0.0`, {
       method: 'PUT',
       headers: { Authorization: `Bearer ${served.issuer.sign(mainClaims({ jti: 'e2e-1' }))}`, 'Content-Type': 'application/json' },
       body: REPORT,
@@ -201,12 +215,17 @@ describe('the built statistics service, sealed with a stand-in issuer and fakes 
     })
 
     it('refuses a write whose token a key outside the served set signed', async () => {
-      const response = await fetch(new URL(`${SIZES}/1.0.0`, first.origin), {
+      const response = await throughGateway(`${first.origin}${SIZES}/1.0.0`, {
         method: 'PUT',
         headers: { Authorization: 'Bearer not.a.token', 'Content-Type': 'application/json' },
         body: REPORT,
       })
       expect(response.status).toBe(401)
+    })
+
+    it('refuses a read that came round the gateway, and still answers the platform its probe', async () => {
+      const [asked, probe] = [await fetch(`${first.origin}/v1/downloads`), await fetch(`${first.origin}/healthz`)]
+      expect({ read: asked.status, probe: probe.status }).toEqual({ read: 403, probe: 200 })
     })
   })
 

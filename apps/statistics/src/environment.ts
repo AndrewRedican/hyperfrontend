@@ -89,9 +89,7 @@ export function asToken(): Reader<Secret> {
 }
 
 /**
- * Reads the key the gateway in front of the service is known by: 32 to 512 visible characters, as the gateway reads its copy. The key is
- * optional, so that the service is called directly until it is set, and the kernel refuses a secret with a fallback, so this reader is declared
- * no secret and keeps the text behind `reveal`, as a secret is.
+ * Reads the key the gateway in front of the service is known by: 32 to 512 visible characters, as the gateway reads its copy.
  *
  * @returns A frozen reader that yields the key.
  *
@@ -105,7 +103,7 @@ export function asGatewayKey(): Reader<Secret> {
   const secret = asSecret({ minLength: 32 })
   return freeze({
     expected: 'a key of 32 to 512 visible characters',
-    secret: false,
+    secret: true,
     read: (raw: string): Secret | undefined => (GATEWAY_KEY.test(raw) ? secret.read(raw) : undefined),
   })
 }
@@ -117,10 +115,8 @@ export const environmentShape = {
     PORT: optional(asPort({ allowZero: true }), 8080),
     // why: a platform's private network may reach the service over IPv6 alone, and `::` takes IPv4 too
     HOST: optional(asText(), '::'),
-    // why: reads are counted by client address, which behind a platform's proxies is the address the kernel takes once it believes this many forwarded entries
-    STATISTICS_TRUSTED_PROXY_HOPS: optional(asCount(0, 16), 0),
-    // why: the service is called directly as well as through the gateway until its public name moves, so it boots without the key and reads every request at the platform's hops until the key is set
-    STATISTICS_GATEWAY_KEY: optional<Secret | null>(asGatewayKey(), null),
+    // why: the service has no public name, and over the private network anything may call it: the key is what tells the gateway from the rest, so the service does not start without one
+    STATISTICS_GATEWAY_KEY: required(asGatewayKey()),
   },
   site: {
     STATISTICS_ALLOWED_ORIGINS: required(asList(asCorsOrigin())),

@@ -241,15 +241,22 @@ async function ask(
 
 /**
  * Pushes the IPv4 exclusions in force to the edge rules of every service the settings name, writing a service's rules only when the
- * shield's own have changed. A service that fails does not stop the others; the push fails once all were tried.
+ * shield's own have changed. A service that fails does not stop the others; the push fails once all were tried, and says which failed
+ * on the line of its turn, as `failed=statistics,forge`.
  *
  * @param options - The settings, the token and the transport.
  * @param exclusions - The exclusions in force, newest first.
  * @param signal - Aborts the push.
+ * @param annotate - Writes a name and a value on the line of the turn the push runs in; nothing is written when left out.
  * @returns What it did for each service.
  * @throws {Error} After every service was tried, when one failed: the message names each failed service.
  */
-export async function pushEdge(options: EdgeOptions, exclusions: readonly Exclusion[], signal: AbortSignal): Promise<EdgeOutcome[]> {
+export async function pushEdge(
+  options: EdgeOptions,
+  exclusions: readonly Exclusion[],
+  signal: AbortSignal,
+  annotate: (name: string, value: string) => void = () => undefined
+): Promise<EdgeOutcome[]> {
   const outcomes: EdgeOutcome[] = []
   const failed: string[] = []
   for (const target of options.settings.targets) {
@@ -269,6 +276,8 @@ export async function pushEdge(options: EdgeOptions, exclusions: readonly Exclus
     }
   }
   if (failed.length > 0) {
+    // why: a failed turn's line carries the error's name and nothing of its message, so the services are named on the line itself
+    annotate('failed', failed.join(','))
     throw createError(`the edge rules of ${failed.join(', ')} could not be written`)
   }
   return outcomes

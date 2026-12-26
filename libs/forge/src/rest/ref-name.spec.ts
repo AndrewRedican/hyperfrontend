@@ -37,4 +37,18 @@ describe('isTagName', () => {
   ])('refuses %j, as Git does', (tag) => {
     expect(isTagName(tag)).toBe(false)
   })
+
+  it('takes a tag with a whole surrogate pair', () => {
+    expect(isTagName('v1-\ud83d\ude80')).toBe(true)
+  })
+
+  it.each([
+    ['a high surrogate at its end', 'v1\ud800'],
+    ['a high surrogate before another character', 'v\ud800x'],
+    ['two high surrogates', 'v\ud800\ud800'],
+    ['a low surrogate alone', 'v\udc00'],
+    ['a pair the wrong way round', 'v\udc00\ud800'],
+  ])('refuses %s, which no address can carry', (_name, tag) => {
+    expect(isTagName(tag)).toBe(false)
+  })
 })

@@ -34,7 +34,7 @@ async function badge(
   path: string,
   headers: Record<string, string> = {}
 ): Promise<{ status: number; headers: Headers; image: string }> {
-  const response = await fetch(new URL(path, running.origin), { headers })
+  const response = await running.ask(path, { headers })
   return { status: response.status, headers: response.headers, image: await response.text() }
 }
 

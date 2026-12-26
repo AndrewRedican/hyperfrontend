@@ -31,7 +31,7 @@ describe('GET /v1/packages', () => {
       await turnLine(() => running.turns, 'turn schedule=repository outcome=completed')
       await turnLine(() => running.turns, 'turn schedule=facts outcome=completed')
       await turnLine(() => running.turns, 'turn schedule=collect outcome=completed')
-      return (await (await fetch(new URL('/v1/packages', running.origin))).json()) as PackagesAnswer
+      return (await (await running.ask('/v1/packages')).json()) as PackagesAnswer
     })
     expect({
       count: answer.packages.length,
@@ -60,7 +60,7 @@ describe('GET /v1/packages', () => {
     const github = createFakeGithub()
     github.mode = 'silent'
     const seen = await whileRunning(npm, { github }, async (running) => {
-      const response = await fetch(new URL('/v1/packages', running.origin))
+      const response = await running.ask('/v1/packages')
       const answer = (await response.json()) as PackagesAnswer
       return { cache: response.headers.get('cache-control'), first: answer.packages[0], repository: answer.repository }
     })
@@ -87,7 +87,7 @@ describe('the read limits', () => {
     const npm = createFakeNpm('2026-09-11')
     const statuses = await whileRunning(npm, { env: { STATISTICS_READS_PER_MINUTE: '2' } }, async (running) => {
       const read = async (): Promise<string> => {
-        const response = await fetch(new URL('/v1/packages', running.origin))
+        const response = await running.ask('/v1/packages')
         return `${response.status} ${response.headers.get('retry-after') ?? '-'}`
       }
       return [await read(), await read(), await read()]
@@ -98,8 +98,8 @@ describe('the read limits', () => {
   it('counts the history and the package list together', async () => {
     const npm = createFakeNpm('2026-09-11')
     const status = await whileRunning(npm, { env: { STATISTICS_READS_PER_MINUTE: '1' } }, async (running) => {
-      await fetch(new URL('/v1/downloads', running.origin))
-      return (await fetch(new URL('/v1/packages', running.origin))).status
+      await running.ask('/v1/downloads')
+      return (await running.ask('/v1/packages')).status
     })
     expect(status).toBe(429)
   })
@@ -107,8 +107,8 @@ describe('the read limits', () => {
   it('counts a read of the head of an answer as a read', async () => {
     const npm = createFakeNpm('2026-09-11')
     const status = await whileRunning(npm, { env: { STATISTICS_READS_PER_MINUTE: '1' } }, async (running) => {
-      await fetch(new URL('/v1/packages', running.origin), { method: 'HEAD' })
-      return (await fetch(new URL('/v1/packages', running.origin))).status
+      await running.ask('/v1/packages', { method: 'HEAD' })
+      return (await running.ask('/v1/packages')).status
     })
     expect(status).toBe(429)
   })
@@ -124,18 +124,18 @@ describe('the read limits', () => {
         '/v1/packages',
       ]
       const answered: number[] = []
-      for (const path of [...paths, ...paths.slice(0, 4)]) answered.push((await fetch(new URL(path, running.origin))).status)
+      for (const path of [...paths, ...paths.slice(0, 4)]) answered.push((await running.ask(path)).status)
       return answered
     })
     expect(statuses).toEqual([200, 200, 200, 200, 200, 200, 200, 200, 200])
   })
 
-  it('counts each client by the address a trusted proxy forwarded', async () => {
+  it('counts each client by the address the gateway forwarded', async () => {
     const npm = createFakeNpm('2026-09-11')
-    const env = { STATISTICS_READS_PER_MINUTE: '1', STATISTICS_TRUSTED_PROXY_HOPS: '1' }
+    const env = { STATISTICS_READS_PER_MINUTE: '1' }
     const statuses = await whileRunning(npm, { env }, async (running) => {
       const from = async (address: string): Promise<number> =>
-        (await fetch(new URL('/v1/packages', running.origin), { headers: { 'X-Forwarded-For': address } })).status
+        (await running.ask('/v1/packages', { headers: { 'X-Forwarded-For': address } })).status
       return [await from('203.0.113.7'), await from('203.0.113.8'), await from('203.0.113.7')]
     })
     expect(statuses).toEqual([200, 200, 429])

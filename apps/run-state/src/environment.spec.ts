@@ -57,7 +57,12 @@ describe('asWebhookSecret', () => {
 
 describe("a repository's webhook secret", () => {
   const environment = defineEnvironment(environmentShape(SETTINGS))
-  const base = { RUN_STATE_ALLOWED_ORIGINS: 'https://site.example', RUN_STATE_DATA_DIR: '/data', RUN_STATE_KEY_KEYED: 'k'.repeat(32) }
+  const base = {
+    RUN_STATE_ALLOWED_ORIGINS: 'https://site.example',
+    RUN_STATE_DATA_DIR: '/data',
+    RUN_STATE_KEY_KEYED: 'k'.repeat(32),
+    RUN_STATE_GATEWAY_KEY: 'g'.repeat(32),
+  }
 
   it('is read as null where it is not set, so the service boots without it', () => {
     expect(environment.load(base).webhooks).toEqual({ RUN_STATE_WEBHOOK_ACME: null })
@@ -98,8 +103,10 @@ describe('RUN_STATE_GATEWAY_KEY', () => {
   const environment = defineEnvironment(environmentShape(SETTINGS))
   const base = { RUN_STATE_ALLOWED_ORIGINS: 'https://site.example', RUN_STATE_DATA_DIR: '/data', RUN_STATE_KEY_KEYED: 'k'.repeat(32) }
 
-  it('is read as null where it is not set, so the service boots before the gateway has a key', () => {
-    expect(environment.load(base).http.RUN_STATE_GATEWAY_KEY).toBeNull()
+  it('is required, so the service never starts open to whatever can reach it', () => {
+    expect(environment.check(base)).toEqual([
+      { name: 'RUN_STATE_GATEWAY_KEY', group: 'http', problem: 'missing', expected: 'a key of 32 to 512 visible characters' },
+    ])
   })
 
   it('is refused where it is malformed, by its name and without its value', () => {
@@ -111,7 +118,12 @@ describe('RUN_STATE_GATEWAY_KEY', () => {
 
 describe('HOST', () => {
   it('is every IPv6 and IPv4 interface by default, so the private network reaches the service', () => {
-    const base = { RUN_STATE_ALLOWED_ORIGINS: 'https://site.example', RUN_STATE_DATA_DIR: '/data', RUN_STATE_KEY_KEYED: 'k'.repeat(32) }
+    const base = {
+      RUN_STATE_ALLOWED_ORIGINS: 'https://site.example',
+      RUN_STATE_DATA_DIR: '/data',
+      RUN_STATE_KEY_KEYED: 'k'.repeat(32),
+      RUN_STATE_GATEWAY_KEY: 'g'.repeat(32),
+    }
     expect(defineEnvironment(environmentShape(SETTINGS)).load(base).http.HOST).toBe('::')
   })
 })

@@ -1,9 +1,9 @@
 /**
  * The built gateway, end to end: the gateway and the run-state service each built from their own sources by the service executor and
  * started as the platform starts them under plain Node.js, the gateway in front of run-state and of a stand-in for the statistics service,
- * read through the gateway and directly to compare the answers byte for byte, sent an upload the service refuses, read through by two
- * clients that run-state, knowing the gateway's key, counts apart, read past the statistics budget while a keyed write still lands, asked
- * for a host it does not know, and stopped with SIGTERM.
+ * read through the gateway and with the gateway's key in hand to compare the answers byte for byte, sent an upload the service refuses,
+ * read through by two clients that run-state counts apart, read round the gateway, which run-state refuses, read past the statistics
+ * budget while a keyed write still lands, asked for a host it does not know, and stopped with SIGTERM.
  *
  * @module service-gateway/e2e
  */
@@ -80,11 +80,10 @@ describe('the built gateway in front of the built run-state service', () => {
       { name: 'service-run-state', root: join('apps', 'run-state') },
       join(work.path, 'run-state')
     )
-    // why: run-state stands behind the edge's two hops as deployed, and allows each address five reads, so a read counted against the gateway's address instead of the client's is refused sooner
+    // why: run-state allows each address five reads, so a read counted against the gateway's address instead of the client's is refused sooner
     runState = startService(runStateBuild.directory, {
       RUN_STATE_DATA_DIR: work.mkdir('data'),
       RUN_STATE_ALLOWED_ORIGINS: 'https://site.example',
-      RUN_STATE_TRUSTED_PROXY_HOPS: '2',
       RUN_STATE_READS_PER_MINUTE: `${READS_PER_MINUTE}`,
       RUN_STATE_GATEWAY_KEY: RUNS_KEY,
     })
@@ -124,26 +123,36 @@ describe('the built gateway in front of the built run-state service', () => {
       expect(front.release).toBe(built.release)
     })
 
-    it('answers a read of the runs as the service answers it directly, byte for byte', async () => {
+    it('answers a read of the runs as the service answers one that holds the key itself, byte for byte', async () => {
       const target = `/v1/${TENANT}/runs`
-      const [through, direct] = [await send(front.origin, target, { host: RUNS_HOST }), await send(runs.origin, target)]
-      expect(comparable(through)).toEqual(comparable(direct))
+      const [through, keyed] = [
+        await send(front.origin, target, { host: RUNS_HOST }),
+        await send(runs.origin, target, { gatewayKey: RUNS_KEY }),
+      ]
+      expect(comparable(through)).toEqual(comparable(keyed))
     })
 
-    it('answers a badge as the service answers it directly, byte for byte', async () => {
+    it('answers a badge as the service answers one that holds the key itself, byte for byte', async () => {
       const target = `/v1/${TENANT}/badge.svg`
-      const [through, direct] = [await send(front.origin, target, { host: RUNS_HOST }), await send(runs.origin, target)]
-      expect(comparable(through)).toEqual(comparable(direct))
+      const [through, keyed] = [
+        await send(front.origin, target, { host: RUNS_HOST }),
+        await send(runs.origin, target, { gatewayKey: RUNS_KEY }),
+      ]
+      expect(comparable(through)).toEqual(comparable(keyed))
+    })
+
+    it('is the one way to the service, which refuses a read that came round it', async () => {
+      expect((await send(runs.origin, `/v1/${TENANT}/runs`)).status).toBe(403)
     })
 
     it('passes on the service refusing an upload without a token', async () => {
       const body = Buffer.alloc(1048576, 7)
       const target = `/v1/${TENANT}/graph`
-      const [through, direct] = [
+      const [through, keyed] = [
         await send(front.origin, target, { method: 'PUT', host: RUNS_HOST, body }),
-        await send(runs.origin, target, { method: 'PUT', body }),
+        await send(runs.origin, target, { method: 'PUT', body, gatewayKey: RUNS_KEY }),
       ]
-      expect({ through: through.status, direct: direct.status }).toEqual({ through: 401, direct: 401 })
+      expect({ through: through.status, keyed: keyed.status }).toEqual({ through: 401, keyed: 401 })
     })
 
     it('forwards a request for the other host to the other service', async () => {

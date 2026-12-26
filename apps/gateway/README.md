@@ -32,35 +32,38 @@ Each request's line carries the client's address and the host it was for, ahead 
 
 ## Environment
 
-| Variable                            | Default     | What it sets                                                                                             |
-| ----------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------- |
-| `GATEWAY_ORIGIN_RUN_STATE`          | required    | Where run-state is: `https`, or plain `http` on loopback or a name under `.railway.internal`             |
-| `GATEWAY_HOST_RUN_STATE`            | required    | The host a request for run-state names, lower-case and without a port                                    |
-| `GATEWAY_KEY_RUN_STATE`             | unset       | The key run-state knows the gateway by, 32 to 512 visible characters; none is sent while it is unset     |
-| `GATEWAY_ORIGIN_STATISTICS`         | required    | Where statistics is, under the same rule                                                                 |
-| `GATEWAY_HOST_STATISTICS`           | required    | The host a request for statistics names, which must differ from run-state's                              |
-| `GATEWAY_KEY_STATISTICS`            | unset       | The key statistics knows the gateway by                                                                  |
-| `GATEWAY_TRUSTED_PROXY_HOPS`        | `2`         | How many entries of `X-Forwarded-For` are believed: Railway's edge hands on the client and its own entry |
-| `GATEWAY_REQUESTS_PER_MINUTE`       | `1200`      | How many requests one address, or one IPv6 /64, may make a minute                                        |
-| `GATEWAY_BYTES_PER_HOUR_RUN_STATE`  | `134217728` | How many bytes of answers run-state may send in any sixty minutes, up to 999,999,999                     |
-| `GATEWAY_BYTES_PER_HOUR_STATISTICS` | `134217728` | The same for statistics                                                                                  |
-| `PORT`                              | `8080`      | The port it listens on                                                                                   |
-| `HOST`                              | `::`        | The interface it listens on; `::` takes IPv6 and IPv4                                                    |
-| `SHIELD_ORIGIN`, `SHIELD_KEY`       | unset       | The shield and the gateway's key there; without both it keeps its exclusions in the process              |
-| `LOGS_ORIGIN`, `LOGS_KEY`           | unset       | The log store and the gateway's key there; without both it writes to its standard output alone           |
+| Variable                            | Default     | What it sets                                                                                                                                     |
+| ----------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GATEWAY_ORIGIN_RUN_STATE`          | required    | Where run-state is: `https`, or plain `http` on loopback or a name under `.railway.internal`                                                     |
+| `GATEWAY_HOST_RUN_STATE`            | required    | The host a request for run-state names, lower-case and without a port                                                                            |
+| `GATEWAY_KEY_RUN_STATE`             | unset       | The key run-state knows the gateway by, 32 to 512 visible characters; none is sent while it is unset, and run-state refuses a request without it |
+| `GATEWAY_ORIGIN_STATISTICS`         | required    | Where statistics is, under the same rule                                                                                                         |
+| `GATEWAY_HOST_STATISTICS`           | required    | The host a request for statistics names, which must differ from run-state's                                                                      |
+| `GATEWAY_KEY_STATISTICS`            | unset       | The key statistics knows the gateway by, under the same rule                                                                                     |
+| `GATEWAY_TRUSTED_PROXY_HOPS`        | `2`         | How many entries of `X-Forwarded-For` are believed: Railway's edge hands on the client and its own entry                                         |
+| `GATEWAY_REQUESTS_PER_MINUTE`       | `1200`      | How many requests one address, or one IPv6 /64, may make a minute                                                                                |
+| `GATEWAY_BYTES_PER_HOUR_RUN_STATE`  | `134217728` | How many bytes of answers run-state may send in any sixty minutes, up to 999,999,999                                                             |
+| `GATEWAY_BYTES_PER_HOUR_STATISTICS` | `134217728` | The same for statistics                                                                                                                          |
+| `PORT`                              | `8080`      | The port it listens on                                                                                                                           |
+| `HOST`                              | `::`        | The interface it listens on; `::` takes IPv6 and IPv4                                                                                            |
+| `SHIELD_ORIGIN`, `SHIELD_KEY`       | unset       | The shield and the gateway's key there; without both it keeps its exclusions in the process                                                      |
+| `LOGS_ORIGIN`, `LOGS_KEY`           | unset       | The log store and the gateway's key there; without both it writes to its standard output alone                                                   |
 
 Started without a variable it requires, or with a malformed one, the gateway names the variable, starts nothing and exits with code 78. Started with both services on one host, it exits with code 1.
 
 ## Running it
 
+With [run-state](../run-state/README.md#running-it) and [statistics](../statistics/README.md#running-it) each running on a port of its own, started with its key:
+
 ```bash
 export GATEWAY_ORIGIN_RUN_STATE=http://127.0.0.1:8081 GATEWAY_HOST_RUN_STATE=runs.localhost
 export GATEWAY_ORIGIN_STATISTICS=http://127.0.0.1:8082 GATEWAY_HOST_STATISTICS=stats.localhost
+export GATEWAY_KEY_RUN_STATE="$RUN_STATE_GATEWAY_KEY" GATEWAY_KEY_STATISTICS="$STATISTICS_GATEWAY_KEY"
 npx hf run service-gateway:dev
 curl -H 'Host: runs.localhost' http://127.0.0.1:8080/v1/hyperfrontend/runs
 ```
 
-The specs drive the whole gateway through the runner in front of two stand-in services on loopback, and the end-to-end suite builds the gateway and the run-state service, starts both builds under Node.js with the gateway in front, and compares what each read answers through the gateway with what the service answers directly:
+The specs drive the whole gateway through the runner in front of two stand-in services on loopback, and the end-to-end suite builds the gateway and the run-state service, starts both builds under Node.js with the gateway in front, compares what each read answers through the gateway with what the service answers a request that carries the key itself, and reads round the gateway to be refused:
 
 ```bash
 npx hf run service-gateway:test
@@ -71,4 +74,4 @@ npx hf run service-gateway:e2e
 
 The gateway is declared in [`.railway/railway.ts`](../../.railway/railway.ts), with no volume, and named by `metadata.deploy` in [`project.json`](project.json). On `main` the pipeline deploys it after its own tasks have passed, whenever a change can alter its build. Railway starts it with `node dist/apps/gateway/main.cjs`, so a terminate signal reaches the process, which finishes the requests in flight before it exits. It runs as one replica, since each address's count is kept in its memory.
 
-Its public names are added on Railway by hand: a custom domain cannot be declared in the file, and a provision leaves an undeclared one alone. The two keys are set by hand on the gateway, after the deploy, with `openssl rand -base64 48`.
+Its public names are added on Railway by hand: a custom domain cannot be declared in the file, and a provision leaves an undeclared one alone. The two keys are set by hand on the gateway, with `openssl rand -base64 48`, and each service reads its own by reference: a service does not start until its key is set.

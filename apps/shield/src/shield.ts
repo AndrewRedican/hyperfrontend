@@ -201,7 +201,7 @@ export function defineShield(deps: ShieldDeps): ServiceDefinition<ShieldEnvironm
                   turn: async (turn) => {
                     const at = now()
                     const inForce = ledger.exclusions().filter((exclusion) => exclusion.until === null || exclusion.until > at)
-                    await pushEdge({ settings: edge, token, fetch: deps.fetchEdge }, inForce, turn.signal)
+                    await pushEdge({ settings: edge, token, fetch: deps.fetchEdge }, inForce, turn.signal, turn.annotate)
                   },
                 },
                 boundaries

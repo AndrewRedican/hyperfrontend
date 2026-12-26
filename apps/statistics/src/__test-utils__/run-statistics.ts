@@ -24,6 +24,9 @@ import { standInIssuers } from './issuer'
 /** The one site the running service lets read it from a browser. */
 export const SITE = 'https://site.example'
 
+/** The key the specs' gateway is known by: the running service refuses a request without it, so `ask` presents it. */
+export const GATEWAY_SECRET = 'a-gateway-key-the-specs-know-it-by-00040'
+
 /** The settings a spec's service is built with: the tracked packages of the real ones, read from the fakes' addresses. */
 export const SETTINGS: StatisticsSettings = {
   packages: config.immutable.packages,
@@ -134,8 +137,16 @@ export interface RunningStatistics {
   readonly stores: MemoryStores
   /** Signs a token of the main run's job, with claims laid over the job's own */
   token(claims?: Readonly<Record<string, unknown>>): string
+  /** Sends a request to the service as the gateway forwards one, with the gateway's key beside the headers given */
+  ask(path: string, init?: AskInit): Promise<Response>
   /** Asks the service to stop, as its platform would, and resolves with its exit code */
   stop(): Promise<number>
+}
+
+/** What a request to the running service is sent with: what `fetch` takes, its headers as a record. */
+export interface AskInit extends Omit<RequestInit, 'headers'> {
+  /** The request's own headers, sent beside the gateway's key */
+  readonly headers?: Readonly<Record<string, string>>
 }
 
 /** The outcome of a run that never started. */
@@ -216,6 +227,7 @@ function launch(npm: FakeNpm, options: RunOptions): Launched {
       HOST: '127.0.0.1',
       STATISTICS_ALLOWED_ORIGINS: SITE,
       STATISTICS_DATA_DIR: '/nowhere',
+      STATISTICS_GATEWAY_KEY: GATEWAY_SECRET,
       STATISTICS_COLLECT_EVERY: '20ms',
       STATISTICS_REQUEST_GAP: '0ms',
       STATISTICS_LOG_LEVEL: 'info',
@@ -275,7 +287,7 @@ function launch(npm: FakeNpm, options: RunOptions): Launched {
  * @example
  * ```typescript
  * const running = await runStatistics(createFakeNpm('2026-09-11'))
- * const response = await fetch(new URL('/v1/downloads', running.origin))
+ * const response = await running.ask('/v1/downloads')
  * await running.stop()
  * ```
  */
@@ -294,8 +306,9 @@ export async function runStatistics(npm: FakeNpm, options: RunOptions = {}): Pro
     },
     { timeout: 10000 }
   )
+  const origin = `http://127.0.0.1:${started.slice('started port='.length).trim()}`
   return {
-    origin: `http://127.0.0.1:${started.slice('started port='.length).trim()}`,
+    origin,
     get lines(): string[] {
       return run.written.filter((entry) => entry.startsWith('turn schedule=collect '))
     },
@@ -306,6 +319,7 @@ export async function runStatistics(npm: FakeNpm, options: RunOptions = {}): Pro
     standardError: run.standardError,
     stores: run.stores,
     token: (claims) => run.issuer.sign(mainClaims({ jti: `token-${(signed += 1)}`, ...claims })),
+    ask: (path, init = {}) => fetch(`${origin}${path}`, { ...init, headers: { 'X-Gateway-Key': GATEWAY_SECRET, ...init.headers } }),
     stop: () => {
       // why: the runner holds the process until the service is stopped; once it has stopped nothing listens for the signal
       run.emit('SIGTERM')
@@ -324,7 +338,7 @@ export async function runStatistics(npm: FakeNpm, options: RunOptions = {}): Pro
  *
  * @example
  * ```typescript
- * const status = await whileRunning(createFakeNpm('2026-09-11'), {}, async (running) => (await fetch(new URL('/healthz', running.origin))).status)
+ * const status = await whileRunning(createFakeNpm('2026-09-11'), {}, async (running) => (await running.ask('/healthz')).status)
  * ```
  */
 export async function whileRunning<Result>(

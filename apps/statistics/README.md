@@ -71,20 +71,19 @@ Everything it collects is kept in one SQLite file, `statistics.db` in the data d
 
 ## Environment
 
-| Variable                             | Default  | What it sets                                                                                                                                                                                                                |
-| ------------------------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `STATISTICS_ALLOWED_ORIGINS`         | required | The origins a browser may read the service from, separated by commas; an entry such as `https://docs-site-*-hyperfrontend.vercel.app` grants every origin whose first label the `*` completes                               |
-| `STATISTICS_DATA_DIR`                | required | The directory its store lives in, an absolute path: a volume the deployment mounts                                                                                                                                          |
-| `PORT`                               | `8080`   | The port it listens on                                                                                                                                                                                                      |
-| `HOST`                               | `::`     | The interface it listens on; `::` takes IPv6 and IPv4                                                                                                                                                                       |
-| `STATISTICS_TRUSTED_PROXY_HOPS`      | `0`      | How many forwarded entries of a request it believes when it takes the client's address; `2` behind Railway's edge                                                                                                           |
-| `STATISTICS_GATEWAY_KEY`             | unset    | The key the gateway in front of it sends under `X-Gateway-Key`, 32 to 512 visible characters: a request that presents it is read one forwarded entry back, any other at `STATISTICS_TRUSTED_PROXY_HOPS` and served the same |
-| `STATISTICS_READS_PER_MINUTE`        | `600`    | How many reads of the history, the package list and the size lists one address may make a minute                                                                                                                            |
-| `STATISTICS_REPORT_READS_PER_MINUTE` | `60`     | How many size reports one address may read a minute                                                                                                                                                                         |
-| `STATISTICS_REPOSITORY_TOKEN`        | none     | A token that reads public repositories, asked with by the repository's adapter                                                                                                                                              |
-| `STATISTICS_COLLECT_EVERY`           | `1h`     | The time between two turns of each schedule, such as `30m`                                                                                                                                                                  |
-| `STATISTICS_REQUEST_GAP`             | `1s`     | The pause between two requests to npm or to the host, a courtesy to a public API, `1h` at most; keep it in production                                                                                                       |
-| `STATISTICS_LOG_LEVEL`               | `log`    | How much it writes of its own: `log` writes a collection that brought something new and one that failed; `info` adds the turns that found nothing new                                                                       |
+| Variable                             | Default  | What it sets                                                                                                                                                                                  |
+| ------------------------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `STATISTICS_ALLOWED_ORIGINS`         | required | The origins a browser may read the service from, separated by commas; an entry such as `https://docs-site-*-hyperfrontend.vercel.app` grants every origin whose first label the `*` completes |
+| `STATISTICS_DATA_DIR`                | required | The directory its store lives in, an absolute path: a volume the deployment mounts                                                                                                            |
+| `PORT`                               | `8080`   | The port it listens on                                                                                                                                                                        |
+| `HOST`                               | `::`     | The interface it listens on; `::` takes IPv6 and IPv4                                                                                                                                         |
+| `STATISTICS_GATEWAY_KEY`             | required | The key the [gateway](../gateway/README.md) in front of it sends under `X-Gateway-Key`, 32 to 512 visible characters                                                                          |
+| `STATISTICS_READS_PER_MINUTE`        | `600`    | How many reads of the history, the package list and the size lists one address may make at once; the allowance refills at that many a minute                                                  |
+| `STATISTICS_REPORT_READS_PER_MINUTE` | `60`     | How many size reports one address may read at once, refilled the same way                                                                                                                     |
+| `STATISTICS_REPOSITORY_TOKEN`        | none     | A token that reads public repositories, asked with by the repository's adapter                                                                                                                |
+| `STATISTICS_COLLECT_EVERY`           | `1h`     | The time between two turns of each schedule, such as `30m`                                                                                                                                    |
+| `STATISTICS_REQUEST_GAP`             | `1s`     | The pause between two requests to npm or to the host, a courtesy to a public API, `1h` at most; keep it in production                                                                         |
+| `STATISTICS_LOG_LEVEL`               | `log`    | How much it writes of its own: `log` writes a collection that brought something new and one that failed; `info` adds the turns that found nothing new                                         |
 
 Started without a variable it requires, or with a malformed one, the service names the variable, starts nothing and exits with code 78.
 
@@ -92,10 +91,17 @@ Started without a variable it requires, or with a malformed one, the service nam
 
 ```bash
 mkdir -p tmp/statistics
+export STATISTICS_GATEWAY_KEY=a-local-gateway-key-of-32-characters-or-more
 STATISTICS_ALLOWED_ORIGINS=http://localhost:3000 STATISTICS_DATA_DIR="$PWD/tmp/statistics" npx hf run service-statistics:dev
 ```
 
-That runs it from its sources and collects from npm and GitHub for real. To build it and run the build:
+That runs it from its sources and collects from npm and GitHub for real. A request reads it with the key:
+
+```bash
+curl -H "X-Gateway-Key: $STATISTICS_GATEWAY_KEY" http://127.0.0.1:8080/v1/packages
+```
+
+To build it and run the build:
 
 ```bash
 npx hf run service-statistics:build
@@ -112,7 +118,7 @@ turn schedule=facts outcome=completed ms=24711 failures=0 requests=26 result=cha
 turn schedule=repository outcome=completed ms=402 failures=0 requests=1 result=rate-limited kind=rate-limited
 ```
 
-To point a local documentation site at it, set `NEXT_PUBLIC_STATISTICS_ORIGIN=http://localhost:8080` for the site. The specs never reach npm or GitHub: they drive the whole service through the runner against fakes of both, on stores in memory.
+A browser sends no key, so to point a local documentation site at it, run a [gateway in front of it](../gateway/README.md#running-it) with the same key and set `NEXT_PUBLIC_STATISTICS_ORIGIN` for the site to the gateway's name for the service, `http://stats.localhost:8080` there. The specs never reach npm or GitHub: they drive the whole service through the runner against fakes of both, on stores in memory.
 
 ```bash
 npx hf run service-statistics:test
@@ -123,4 +129,4 @@ The second builds the service sealed with a stand-in issuer and fakes of npm and
 
 ## Deployment
 
-The service is declared in [`.railway/railway.ts`](../../.railway/railway.ts) and named by `metadata.deploy` in [`project.json`](project.json). On `main` the pipeline deploys it after its own tasks have passed, whenever a change can alter its build. Railway's edge stands two forwarded hops in front of it, so `STATISTICS_TRUSTED_PROXY_HOPS` is 2 there; the gateway reaches it on the private network at `statistics.railway.internal` and writes one forwarded entry, the client it read, so `STATISTICS_GATEWAY_KEY` is the gateway's `GATEWAY_KEY_STATISTICS`, referenced. Railway starts it with `node dist/apps/statistics/main.cjs`, so a terminate signal reaches the process: it ends the turns in flight, then finishes the requests in flight for up to 10 seconds, closes its store, and exits. That is inside the 15 seconds the runner gives a stop while the turns unwind in under 5. Its data directory is a volume, which Railway mounts on one deployment at a time: each deploy stops the old process before the new one starts, so the service has no origin from the moment the old one leaves rotation until the new one answers its readiness probe, which waits on the store alone. A badge whose cached copy expires inside that gap is broken until it is asked for again.
+The service is declared in [`.railway/railway.ts`](../../.railway/railway.ts) and named by `metadata.deploy` in [`project.json`](project.json). On `main` the pipeline deploys it after its own tasks have passed, whenever a change can alter its build. It has no public name: the gateway reaches it on the private network at `statistics.railway.internal`, and `STATISTICS_GATEWAY_KEY` is the gateway's `GATEWAY_KEY_STATISTICS`, referenced. Railway starts it with `node dist/apps/statistics/main.cjs`, so a terminate signal reaches the process: it ends the turns in flight, then finishes the requests in flight for up to 10 seconds, closes its store, and exits. That is inside the 15 seconds the runner gives a stop while the turns unwind in under 5. Its data directory is a volume, which Railway mounts on one deployment at a time: each deploy stops the old process before the new one starts, so the service has no origin from the moment the old one leaves rotation until the new one answers its readiness probe, which waits on the store alone. A badge whose cached copy expires inside that gap is broken until it is asked for again.

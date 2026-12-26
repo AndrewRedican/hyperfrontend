@@ -65,7 +65,7 @@ const DELIVERIES_PER_MINUTE = 120
  * import config from '../service.config'
  *
  * const limits = createLimits({ store: memoryKeyValueStore(), writes: config.immutable.writeLimits, readsPerMinute: 600, now: Date.now })
- * // the 601st read of one address inside a minute answers 429 with Retry-After
+ * // one address may make 600 reads at once and ten more each second after; a read past that answers 429 with Retry-After
  * ```
  */
 export function createLimits(options: LimitOptions): Limits {
