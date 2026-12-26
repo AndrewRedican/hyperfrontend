@@ -134,6 +134,7 @@ export const RULE_IDS: readonly string[] = [
   'readme-paragraph-length',
   'require-codeblock-language',
   'require-node-protocol',
+  'require-pure-annotation',
   'require-yield',
   'typescript/adjacent-overload-signatures',
   'typescript/ban-ts-comment',
