@@ -171,7 +171,7 @@ export const it: ItApi = /*#__PURE__*/ Object.assign(
         if (passed) throw new Error(`expected "${title}" to fail, it passed`)
       })
     },
-    each: buildEach((title, body, timeoutMs) => {
+    each: /*#__PURE__*/ buildEach((title, body, timeoutMs) => {
       nodeIt(title, timeoutOptions(timeoutMs), adaptBody(body as TestBody, timeoutMs))
     }),
   }
@@ -191,7 +191,7 @@ export const describe: DescribeApi = /*#__PURE__*/ Object.assign(
     skip: (title: string, body?: SuiteBody): void => {
       nodeDescribe(title, { skip: true }, body ?? (() => undefined))
     },
-    each: buildEach((title, body) => {
+    each: /*#__PURE__*/ buildEach((title, body) => {
       nodeDescribe(title, body as SuiteBody)
     }),
   }

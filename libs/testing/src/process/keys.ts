@@ -2,7 +2,7 @@
  * The byte sequences a terminal sends for the keys an interactive prompt reacts to, as a
  * raw-mode stdin receives them.
  */
-export const Keys = Object.freeze({
+export const Keys = /*#__PURE__*/ Object.freeze({
   /** Carriage return, which submits a prompt. */
   Enter: '\r',
   /** A lone ESC byte, which prompts commonly read as dismissal. */
@@ -47,4 +47,4 @@ export type Key = (typeof Keys)[keyof typeof Keys]
 /**
  * The markers a terminal in bracketed-paste mode wraps pasted text in.
  */
-export const PASTE = Object.freeze({ start: '\x1B[200~', end: '\x1B[201~' } as const)
+export const PASTE = /*#__PURE__*/ Object.freeze({ start: '\x1B[200~', end: '\x1B[201~' } as const)

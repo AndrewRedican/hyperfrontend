@@ -33,6 +33,7 @@ export function processRegistry<TMember>(name: string): Set<TMember> {
   return ((globalThis as Record<symbol, unknown>)[key] ??= new Set<TMember>()) as Set<TMember>
 }
 
+/* lint-disable require-pure-annotation -- each call below writes its registry to a global as this module loads, the effect the tree-shaking spec names deliberate */
 /**
  * Every mock created in this process, so the bulk helpers reach mocks the test never named.
  */
@@ -48,6 +49,7 @@ export const installedSpies = processRegistry<MockFn>('installedSpies')
  * replacements were made.
  */
 export const replacements = processRegistry<Restorable>('replacements')
+/* lint-enable require-pure-annotation */
 
 /**
  * Clears recorded calls on every mock created in this process.
