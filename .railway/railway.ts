@@ -293,14 +293,13 @@ export default defineRailway(() => {
     healthcheck: '/readyz',
     env: {
       SHIELD_DATA_DIR: '/data',
-      // why: the keys and the platform tokens are set by hand and never written here, and a variable this file does not name would be planned for removal, which the provision step refuses
+      // why: the keys and the platform token are set by hand and never written here, and a variable this file does not name would be planned for removal, which the provision step refuses
       SHIELD_KEY_STATISTICS: preserve(),
       SHIELD_KEY_RUN_STATE: preserve(),
       SHIELD_KEY_ARTIFACT_HOST: preserve(),
       SHIELD_KEY_FORGE: preserve(),
       SHIELD_KEY_GATEWAY: preserve(),
       SHIELD_KEY_OPERATOR: preserve(),
-      SHIELD_RAILWAY_TOKEN: preserve(),
       SHIELD_RAILWAY_PROJECT_TOKEN: preserve(),
       ...logsOf('LOGS_KEY_SHIELD'),
     },
