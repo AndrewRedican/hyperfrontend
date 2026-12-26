@@ -2,17 +2,17 @@
   "schemaVersion": 1,
   "type": "how-to",
   "title": "How to publish release notes from your CHANGELOG.md",
-  "problem": "My release job has a version and a CHANGELOG.md, and every attempt to get one from the other is a regex over markdown headings that breaks the first time an entry carries a compare link, a scope, or a breaking marker.",
-  "outcome": "A script that renders exactly one version's sections as the release body, refuses to publish when the version is missing from the file, flags breaking changes, and produces byte-identical output every time it runs.",
+  "problem": "My release job has a tag and a CHANGELOG.md, and every attempt to get a release out of them is a regex over markdown headings that breaks the first time an entry carries a compare link, a scope, or a breaking marker, followed by a command that works on one host.",
+  "outcome": "A CI job that runs on a tag, renders exactly that version's sections as the release body, refuses to publish when the version is missing from the file, flags breaking changes, and publishes the release once, from the same script on GitHub, GitLab and Forgejo.",
   "priority": "P1",
-  "packages": ["@hyperfrontend/versioning"],
+  "packages": ["@hyperfrontend/versioning", "@hyperfrontend/forge"],
   "verification": {
     "kind": "authored",
-    "verifiedAgainst": "@hyperfrontend/versioning@0.6.3",
-    "verifiedOn": "2026-08-20"
+    "verifiedAgainst": "@hyperfrontend/forge@0.13.1",
+    "verifiedOn": "2026-12-26"
   },
   "complexity": "beginner",
-  "estMinutes": 10,
+  "estMinutes": 15,
   "apis": [
     {
       "package": "@hyperfrontend/versioning",
@@ -41,21 +41,43 @@
     {
       "package": "@hyperfrontend/versioning",
       "symbol": "SerializeOptions"
+    },
+    {
+      "package": "@hyperfrontend/forge",
+      "symbol": "ciHostOf"
+    },
+    {
+      "package": "@hyperfrontend/forge",
+      "symbol": "CiHost"
+    },
+    {
+      "package": "@hyperfrontend/forge",
+      "symbol": "CiRun"
+    },
+    {
+      "package": "@hyperfrontend/forge",
+      "symbol": "releasesOf"
+    },
+    {
+      "package": "@hyperfrontend/forge",
+      "symbol": "Releases"
     }
   ],
   "prerequisites": {
     "knowledge": [
       "A `CHANGELOG.md` in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format",
-      "A release job that already knows the version it is publishing"
+      "A repository on GitHub, GitLab, or a Forgejo instance such as Codeberg, whose CI you can turn on",
+      "Release tags named `v` and the version, such as `v1.4.0`"
     ]
   },
   "related": {
-    "guides": ["replace-commitizen-and-commitlint", "publish-a-typescript-library-to-npm"],
+    "guides": ["make-a-tool-work-with-any-git-host", "replace-commitizen-and-commitlint", "publish-a-typescript-library-to-npm"],
     "reference": [
       "/docs/libraries/versioning",
       "/docs/libraries/versioning/changelog",
       "/docs/libraries/versioning/changelog/parse",
-      "/docs/libraries/versioning/changelog/serialize"
+      "/docs/libraries/versioning/changelog/serialize",
+      "/docs/libraries/forge/any-host"
     ]
   },
   "keywords": [
@@ -63,7 +85,12 @@
     "CHANGELOG.md",
     "Keep a Changelog",
     "GitHub release",
-    "gh release create",
+    "GitLab release",
+    "Forgejo release",
+    "Codeberg",
+    "GitHub Actions",
+    "GitLab CI",
+    "Forgejo Actions",
     "changelog parser",
     "breaking changes",
     "compare URL",
