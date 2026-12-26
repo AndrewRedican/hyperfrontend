@@ -45,7 +45,7 @@ interface Asset {
 }
 
 /** What crawlers are told when the settings give no text of their own: the instance's own space, and every route whose answers are bytes, fragments, diffs or Git's. */
-export const DEFAULT_ROBOTS = [
+export const DEFAULT_ROBOTS = /*#__PURE__*/ [
   'User-agent: *',
   'Disallow: /-/',
   'Disallow: /*/*/raw/',

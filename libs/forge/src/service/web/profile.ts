@@ -47,7 +47,7 @@ const REFUSALS: Readonly<Record<Exclude<ProfileDeletion, 'deleted'>, readonly [n
 })
 
 // note: The form that deletes a person's own profile, with what goes and what stays, folded away at the end of the page.
-const DELETION_FORM = [
+const DELETION_FORM = /*#__PURE__*/ [
   '<details class="more"><summary>Delete my profile</summary>',
   '<p class="note">This ends your sessions, revokes your tokens, removes your collaborations and then your profile, with your name and any email your provider gave. What stays: the audit log, which keeps your issuer and subject; the names Git wrote into commits; deliveries already sent; and backups made before, until they are deleted. Signing in again makes a new, empty profile.</p>',
   '<form class="inline" method="post" action="/-/profile/delete">',
