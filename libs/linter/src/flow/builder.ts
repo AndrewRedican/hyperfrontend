@@ -47,7 +47,7 @@ export interface Context {
 }
 
 /** The fields never evaluated: type positions. */
-const SKIPPED_FIELDS = createSet<string>([
+const SKIPPED_FIELDS = /*#__PURE__*/ createSet<string>([
   'typeAnnotation',
   'typeParameters',
   'returnType',
@@ -57,10 +57,10 @@ const SKIPPED_FIELDS = createSet<string>([
 ])
 
 /** The kinds of node that open a code path of their own. */
-const FUNCTIONS = createSet<string>(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'])
+const FUNCTIONS = /*#__PURE__*/ createSet<string>(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'])
 
 /** The kinds of node evaluated as nothing: declarations of types and ambient things, imports. */
-const SKIPPED_KINDS = createSet<string>([
+const SKIPPED_KINDS = /*#__PURE__*/ createSet<string>([
   'TSInterfaceDeclaration',
   'TSTypeAliasDeclaration',
   'TSDeclareFunction',

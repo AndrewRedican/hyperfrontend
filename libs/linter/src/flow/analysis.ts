@@ -12,7 +12,7 @@ import { createWeakMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/
 import { Builder } from './builder'
 
 /** The analyses built so far, by program. */
-const analyses = createWeakMap<Node, FlowAnalysis>()
+const analyses = /*#__PURE__*/ createWeakMap<Node, FlowAnalysis>()
 
 /**
  * Analyses a program's control flow.

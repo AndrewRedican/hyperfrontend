@@ -83,7 +83,7 @@ export interface JsdocBlock {
 }
 
 /** The tags whose text after them is never a type, even in braces. */
-const TYPELESS = createSet<string>([
+const TYPELESS = /*#__PURE__*/ createSet<string>([
   'default',
   'defaultvalue',
   'description',
@@ -97,7 +97,7 @@ const TYPELESS = createSet<string>([
 ])
 
 /** The tags whose text after them is never a name. */
-const NAMELESS = createSet<string>([
+const NAMELESS = /*#__PURE__*/ createSet<string>([
   'access',
   'author',
   'default',
