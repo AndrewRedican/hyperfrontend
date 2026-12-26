@@ -3,4 +3,4 @@ import { generateKey } from '../generate-key/node'
 import { subtle } from '../subtle/node'
 import { createDecrypt } from './create-decrypt'
 
-export const decrypt = createDecrypt(arrayBufferToUtf8String, generateKey, subtle)
+export const decrypt = /*#__PURE__*/ createDecrypt(arrayBufferToUtf8String, generateKey, subtle)

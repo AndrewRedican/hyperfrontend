@@ -9,4 +9,4 @@ import { createTimeBasedPasswords } from './create-get-time-based-passwords'
  * @param baseTimeWindow - The base time window in minutes that defines password validity periods
  * @returns An object containing generator functions for current, previous, and next window passwords
  */
-export const getTimeBasedPasswords = createTimeBasedPasswords(getTimeBasedPassword)
+export const getTimeBasedPasswords = /*#__PURE__*/ createTimeBasedPasswords(getTimeBasedPassword)

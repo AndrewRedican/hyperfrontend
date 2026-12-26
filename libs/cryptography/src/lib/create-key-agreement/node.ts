@@ -6,4 +6,4 @@ import { createKeyAgreementFactory } from './create-key-agreement'
  *
  * @returns A fresh agreement exposing this side's public key and `deriveSecret`
  */
-export const createKeyAgreement = createKeyAgreementFactory(subtle)
+export const createKeyAgreement = /*#__PURE__*/ createKeyAgreementFactory(subtle)

@@ -10,4 +10,4 @@ import { createStretchPassword } from './create-stretch-password'
  * @param options - Iteration count and output length; see `StretchPasswordOptions`
  * @returns The derived key material
  */
-export const stretchPassword = createStretchPassword(subtle, utf8StringToUint8Array)
+export const stretchPassword = /*#__PURE__*/ createStretchPassword(subtle, utf8StringToUint8Array)
