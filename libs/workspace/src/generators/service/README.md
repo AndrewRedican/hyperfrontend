@@ -1,6 +1,6 @@
 # service
 
-Creates a service of the workspace, a project that is built, run and deployed and never imported, written on [`@hyperfrontend/server`](https://www.hyperfrontend.dev/docs/libraries/server/): its `project.json` (stating the service kind, with the build, dev, typecheck and test targets), a private ES module `package.json` that depends on the kernel, its TypeScript, lint and test configurations, a `service.config.ts`, the service itself in `src/service.ts` with a spec that drives it whole, and an entry module, `src/main.ts`, that runs it. The new project's type check, lint and tests succeed as written.
+Creates a service of the workspace, a project that is built, run and deployed and never imported, written on [`@hyperfrontend/server`](https://www.hyperfrontend.dev/docs/libraries/server/): its `project.json` (stating the service kind, with the build, dev, typecheck and test targets), a private ES module `package.json` that depends on the kernel, its TypeScript, lint and test configurations, a `service.config.ts`, the service itself in `src/service.ts` with a spec that drives it whole, and an entry module, `src/main.ts`, that runs it. With [`@hyperfrontend/testing`](https://www.hyperfrontend.dev/docs/libraries/testing/) installed, which its test configuration and spec import, the new project's type check, lint and tests succeed as written.
 
 ```bash
 npx hf generate service api --description="The public API" --tags=type:service
