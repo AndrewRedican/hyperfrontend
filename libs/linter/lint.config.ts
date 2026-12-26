@@ -10,6 +10,11 @@ export default [
     },
   },
   {
+    // why: a module under rules/ is imported on first use and by no entry, so a bundle holds its values only where it holds the rule that reads them
+    files: ['src/rules/**/*.ts'],
+    rules: { 'require-pure-annotation': 'off' },
+  },
+  {
     files: ['**/*.json'],
     rules: {
       'projects/dependency-checks': [
