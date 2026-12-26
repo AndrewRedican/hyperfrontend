@@ -202,11 +202,9 @@ export default defineRailway(() => {
     env: {
       STATISTICS_DATA_DIR: '/data',
       STATISTICS_ALLOWED_ORIGINS: 'https://www.hyperfrontend.dev,https://docs-site-*-hyperfrontend.vercel.app',
-      // why: the edge hands the service an X-Forwarded-For of exactly the client and the edge's own address, so reads are counted by the client only two hops back
-      STATISTICS_TRUSTED_PROXY_HOPS: '2',
       // why: the token is set in the dashboard and never written here, and a variable this file does not name would be planned for removal, which the provision step refuses
       STATISTICS_REPOSITORY_TOKEN: preserve(),
-      // why: a request the gateway forwards carries one forwarded entry and the gateway's key, which is the gateway's own variable, referenced so the secret lives in one place; while it reads as empty every request is read at the edge's hops
+      // why: the service refuses a request without the gateway's key, which is the gateway's own variable, referenced so the secret lives in one place
       STATISTICS_GATEWAY_KEY: '${{gateway.GATEWAY_KEY_STATISTICS}}',
       ...shieldOf('SHIELD_KEY_STATISTICS'),
       ...logsOf('LOGS_KEY_STATISTICS'),
@@ -235,11 +233,9 @@ export default defineRailway(() => {
     env: {
       RUN_STATE_DATA_DIR: '/data',
       RUN_STATE_ALLOWED_ORIGINS: 'https://www.hyperfrontend.dev,https://docs-site-*-hyperfrontend.vercel.app',
-      // why: the edge hands the service an X-Forwarded-For of exactly the client and the edge's own address, so reads are counted by the client only two hops back
-      RUN_STATE_TRUSTED_PROXY_HOPS: '2',
       // why: the webhook's secret is set on Railway once the webhook is made on the host, and never written here; a variable this file does not name would be planned for removal, which the provision step refuses
       RUN_STATE_GITHUB_WEBHOOK_SECRET: preserve(),
-      // why: a request the gateway forwards carries one forwarded entry and the gateway's key, which is the gateway's own variable, referenced so the secret lives in one place; while it reads as empty every request is read at the edge's hops
+      // why: the service refuses a request without the gateway's key, which is the gateway's own variable, referenced so the secret lives in one place
       RUN_STATE_GATEWAY_KEY: '${{gateway.GATEWAY_KEY_RUN_STATE}}',
       ...shieldOf('SHIELD_KEY_RUN_STATE'),
       ...logsOf('LOGS_KEY_RUN_STATE'),
