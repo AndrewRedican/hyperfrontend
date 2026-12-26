@@ -1,28 +1,40 @@
 import type { IncomingHttpHeaders } from 'node:http'
-import type { TrustedProxyHops } from '@hyperfrontend/server'
+import type { ServiceRequest, ServiceResponse, StepContext } from '@hyperfrontend/server'
 import type { Secret } from '@hyperfrontend/server/environment'
 import { describe, expect, it } from '@hyperfrontend/testing'
-import { GATEWAY_KEY_HEADER, trustedHops } from './gateway-hops'
+import { GATEWAY_HOPS, GATEWAY_KEY_HEADER, gatewayOnly } from './gateway-only'
 
 // note: A key of 40 visible characters, the shape the gateway's own variable takes.
 const KEY = 'a-gateway-key-the-specs-know-it-by-00040'
 
-/**
- * Wraps a text as the environment's reader hands it over.
- *
- * @param text - What `reveal` returns.
- * @returns A value whose `reveal` gives the text back.
- */
-const secretOf = (text: string): Secret => ({ reveal: () => text })
+/** What one request through the step left behind. */
+interface Seen {
+  /** The status it was answered with: the next step's 200, or the refusal's. */
+  readonly status: number
+  /** The refusal's code, or null when the request went on. */
+  readonly code: string | null
+  /** What the step annotated the request's event with. */
+  readonly notes: Readonly<Record<string, string>>
+}
 
 /**
- * Asks a service's trusted hops how many entries it believes of one request.
+ * Sends one request through the step of a service that knows the key, in front of a next step that answers 200.
  *
- * @param hops - The trusted hops, a count or a choice per request.
  * @param headers - The request's headers.
- * @returns The count it believes.
+ * @returns The status, the refusal's code and the annotations.
  */
-const hopsFor = (hops: TrustedProxyHops, headers: IncomingHttpHeaders): number => (typeof hops === 'function' ? hops(headers) : hops)
+async function sendThrough(headers: IncomingHttpHeaders): Promise<Seen> {
+  const secret: Secret = { reveal: () => KEY }
+  const notes: Record<string, string> = {}
+  const request = { method: 'GET', path: '/v1/acme-app/runs', headers } as unknown as ServiceRequest
+  const context = { annotate: (name: string, value: string) => void (notes[name] = value) } as unknown as StepContext
+  const answered = async (): Promise<ServiceResponse> =>
+    gatewayOnly(secret)(request, context, async () => ({ status: 200 }) as unknown as ServiceResponse)
+  return answered().then(
+    (response) => ({ status: response.status, code: null, notes }),
+    (error: unknown) => ({ status: (error as { status: number }).status, code: (error as { code: string }).code, notes })
+  )
+}
 
 describe('GATEWAY_KEY_HEADER', () => {
   it('is the header the gateway sends its key under', () => {
@@ -30,13 +42,15 @@ describe('GATEWAY_KEY_HEADER', () => {
   })
 })
 
-describe('trustedHops', () => {
-  it('is the platform count itself while no key is set', () => {
-    expect(trustedHops(null, 2)).toBe(2)
+describe('GATEWAY_HOPS', () => {
+  it('is the one entry the gateway writes', () => {
+    expect(GATEWAY_HOPS).toBe(1)
   })
+})
 
-  it('believes one entry of a request that presents the key', () => {
-    expect(hopsFor(trustedHops(secretOf(KEY), 2), { [GATEWAY_KEY_HEADER]: KEY })).toBe(1)
+describe('gatewayOnly', () => {
+  it('lets a request that presents the key go on', async () => {
+    expect(await sendThrough({ [GATEWAY_KEY_HEADER]: KEY })).toEqual({ status: 200, code: null, notes: {} })
   })
 
   it.each([
@@ -46,11 +60,7 @@ describe('trustedHops', () => {
     ['with all of the key but its last character', { [GATEWAY_KEY_HEADER]: KEY.slice(0, -1) }],
     ['with an empty header', { [GATEWAY_KEY_HEADER]: '' }],
     ['with the key under another header', { 'x-api-key': KEY }],
-  ])('believes the platform count of a request %s', (_name, headers: IncomingHttpHeaders) => {
-    expect(hopsFor(trustedHops(secretOf(KEY), 2), headers)).toBe(2)
-  })
-
-  it('believes the platform count of the service, whatever it is, for a request without the key', () => {
-    expect(hopsFor(trustedHops(secretOf(KEY), 0), {})).toBe(0)
+  ])('refuses a request %s', async (_name, headers: IncomingHttpHeaders) => {
+    expect(await sendThrough(headers)).toEqual({ status: 403, code: 'gateway-only', notes: { refused: 'gateway-only' } })
   })
 })

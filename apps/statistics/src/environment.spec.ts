@@ -69,8 +69,10 @@ describe('asGatewayKey', () => {
 describe('STATISTICS_GATEWAY_KEY', () => {
   const base = { STATISTICS_ALLOWED_ORIGINS: 'https://site.example', STATISTICS_DATA_DIR: '/data' }
 
-  it('is read as null where it is not set, so the service boots before the gateway has a key', () => {
-    expect(environment.load(base).http.STATISTICS_GATEWAY_KEY).toBeNull()
+  it('is required, so the service never starts open to whatever can reach it', () => {
+    expect(environment.check(base)).toEqual([
+      { name: 'STATISTICS_GATEWAY_KEY', group: 'http', problem: 'missing', expected: 'a key of 32 to 512 visible characters' },
+    ])
   })
 
   it('is refused where it is malformed, by its name and without its value', () => {
@@ -82,6 +84,11 @@ describe('STATISTICS_GATEWAY_KEY', () => {
 
 describe('HOST', () => {
   it('is every IPv6 and IPv4 interface by default, so the private network reaches the service', () => {
-    expect(environment.load({ STATISTICS_ALLOWED_ORIGINS: 'https://site.example', STATISTICS_DATA_DIR: '/data' }).http.HOST).toBe('::')
+    const base = {
+      STATISTICS_ALLOWED_ORIGINS: 'https://site.example',
+      STATISTICS_DATA_DIR: '/data',
+      STATISTICS_GATEWAY_KEY: 'g'.repeat(32),
+    }
+    expect(environment.load(base).http.HOST).toBe('::')
   })
 })

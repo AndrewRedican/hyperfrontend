@@ -67,7 +67,7 @@ describe('service-statistics, once it has collected', () => {
   })
 
   it('answers the history of every tracked package', async () => {
-    const answer = (await (await fetch(new URL('/v1/downloads', running.origin))).json()) as DownloadsAnswer
+    const answer = (await (await running.ask('/v1/downloads')).json()) as DownloadsAnswer
     expect({ frontier: answer.frontier, packages: answer.packages.map((entry) => entry.package) }).toEqual({
       frontier: '2026-09-11',
       packages: config.immutable.packages,
@@ -75,7 +75,7 @@ describe('service-statistics, once it has collected', () => {
   })
 
   it('answers the days on and after the day asked for', async () => {
-    const answer = (await (await fetch(new URL('/v1/downloads?since=2026-09-10', running.origin))).json()) as DownloadsAnswer
+    const answer = (await (await running.ask('/v1/downloads?since=2026-09-10')).json()) as DownloadsAnswer
     expect(answer.packages[0].days).toEqual([
       { day: '2026-09-10', downloads: 10 },
       { day: '2026-09-11', downloads: 11 },
@@ -83,25 +83,25 @@ describe('service-statistics, once it has collected', () => {
   })
 
   it('refuses a since that is no calendar day', async () => {
-    expect((await fetch(new URL('/v1/downloads?since=today', running.origin))).status).toBe(400)
+    expect((await running.ask('/v1/downloads?since=today')).status).toBe(400)
   })
 
   it('lets the site read an answer from a browser', async () => {
-    const response = await fetch(new URL('/v1/downloads', running.origin), { headers: { Origin: SITE } })
+    const response = await running.ask('/v1/downloads', { headers: { Origin: SITE } })
     expect(response.headers.get('access-control-allow-origin')).toBe(SITE)
   })
 
   it('grants no other origin', async () => {
-    const response = await fetch(new URL('/v1/downloads', running.origin), { headers: { Origin: 'https://elsewhere.example' } })
+    const response = await running.ask('/v1/downloads', { headers: { Origin: 'https://elsewhere.example' } })
     expect(response.headers.get('access-control-allow-origin')).toBeNull()
   })
 
   it('answers the health probe', async () => {
-    expect(await (await fetch(new URL('/healthz', running.origin))).text()).toBe('ok')
+    expect(await (await running.ask('/healthz')).text()).toBe('ok')
   })
 
   it('answers the readiness probe as ready', async () => {
-    expect((await fetch(new URL('/readyz', running.origin))).status).toBe(200)
+    expect((await running.ask('/readyz')).status).toBe(200)
   })
 
   it('finds on its next turn that npm has counted no new day, with one request', async () => {
@@ -185,16 +185,16 @@ describe('service-statistics, before its first collection has finished', () => {
   })
 
   it('answers the history route with 503 and a time to ask again', async () => {
-    const response = await fetch(new URL('/v1/downloads', running.origin))
+    const response = await running.ask('/v1/downloads')
     expect({ status: response.status, retryAfter: response.headers.get('retry-after') }).toEqual({ status: 503, retryAfter: '30' })
   })
 
   it('answers the readiness probe as ready, since its store is open and read', async () => {
-    expect((await fetch(new URL('/readyz', running.origin))).status).toBe(200)
+    expect((await running.ask('/readyz')).status).toBe(200)
   })
 
   it('answers the health probe all the same', async () => {
-    expect((await fetch(new URL('/healthz', running.origin))).status).toBe(200)
+    expect((await running.ask('/healthz')).status).toBe(200)
   })
 
   it('exits with code 0 when it is asked to stop with a collection in flight', async () => {
@@ -215,7 +215,7 @@ describe('service-statistics, on a volume that holds what an earlier run collect
     await whileRunning(npm, { stores }, (running) => lineOf(running, COLLECTED))
     npm.mode = 'silent'
     const answer = await whileRunning(npm, { stores }, async (running) => {
-      const response = await fetch(new URL('/v1/downloads', running.origin))
+      const response = await running.ask('/v1/downloads')
       return ((await response.json()) as DownloadsAnswer).frontier
     })
     expect(answer).toBe('2026-09-11')
@@ -267,7 +267,7 @@ describe('service-statistics, allowed to more than one site', () => {
       createFakeNpm('2026-09-11'),
       { env: { STATISTICS_ALLOWED_ORIGINS: `${SITE}, https://other.example` } },
       async (running) => {
-        const response = await fetch(new URL('/v1/downloads', running.origin), { headers: { Origin: 'https://other.example' } })
+        const response = await running.ask('/v1/downloads', { headers: { Origin: 'https://other.example' } })
         return response.headers.get('access-control-allow-origin')
       }
     )
@@ -280,7 +280,7 @@ describe('service-statistics, allowed to more than one site', () => {
       createFakeNpm('2026-09-11'),
       { env: { STATISTICS_ALLOWED_ORIGINS: `${SITE},https://docs-*-team.host.example` } },
       async (running) => {
-        const response = await fetch(new URL('/v1/downloads', running.origin), { headers: { Origin: preview } })
+        const response = await running.ask('/v1/downloads', { headers: { Origin: preview } })
         return response.headers.get('access-control-allow-origin')
       }
     )
@@ -293,7 +293,7 @@ describe('service-statistics, allowed to more than one site', () => {
       { env: { STATISTICS_ALLOWED_ORIGINS: `${SITE},https://docs-*-team.host.example` } },
       async (running) => {
         const headers = { Origin: 'https://docs-4f2a9c1de-team.host.example.attacker.example' }
-        const response = await fetch(new URL('/v1/downloads', running.origin), { headers })
+        const response = await running.ask('/v1/downloads', { headers })
         return response.headers.get('access-control-allow-origin')
       }
     )
@@ -372,7 +372,7 @@ describe('service-statistics, started with an environment it cannot run in', () 
 describe('service-statistics, started with the longest gap between requests it accepts', () => {
   it('starts and answers its health probe', async () => {
     const status = await whileRunning(createFakeNpm('2026-09-11'), { env: { STATISTICS_REQUEST_GAP: '1h' } }, async (running) => {
-      const response = await fetch(new URL('/healthz', running.origin))
+      const response = await running.ask('/healthz')
       return response.status
     })
     expect(status).toBe(200)

@@ -41,7 +41,7 @@ interface SendOptions {
  * @returns What it answered.
  */
 async function send(running: RunningStatistics, method: string, path: string, options: SendOptions = {}): Promise<Answered> {
-  const response = await fetch(new URL(path, running.origin), {
+  const response = await running.ask(path, {
     method,
     headers: {
       ...(options.token === undefined ? {} : { Authorization: `Bearer ${options.token}` }),
