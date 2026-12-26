@@ -29,7 +29,7 @@ The policy is the kernel's, described with the reason codes in the [shield modul
 
 ## The edge
 
-Every minute, given a Railway token, the shield writes the IPv4 exclusions in force into the edge rules of each service `edge.targets` names in [`service.config.ts`](service.config.ts), the gateway and Forge, which are the services with a public name, through Railway's API. It takes at most two of a service's three rules, whose names begin with `shield:`, and leaves every other rule as it stands. When the exclusions do not all fit, the newest go first. A service whose rules already say the same is not written. Without a token it writes no rules, and the services refuse the excluded clients themselves.
+Every minute, given a Railway token, the shield writes the IPv4 exclusions in force into the edge rules of each service `edge.targets` names in [`service.config.ts`](service.config.ts), the gateway and Forge, which are the services with a public name, through Railway's API. It takes at most two of a service's three rules, whose names begin with `shield:`, and leaves every other rule as it stands. When the exclusions do not all fit, the newest go first. A service whose rules already say the same is not written. A service whose rules cannot be written does not stop the others: the turn's line reads `turn schedule=edge outcome=failed` and names each such service under `failed`. Without a token it writes no rules, and the services refuse the excluded clients themselves.
 
 The token is a project token of the services' environment, in `SHIELD_RAILWAY_PROJECT_TOKEN`. It is sent as `Project-Access-Token` and reaches that environment alone.
 

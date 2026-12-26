@@ -176,6 +176,19 @@ describe('pushEdge', () => {
     )
   })
 
+  it('names every service that failed on the line of its turn', async () => {
+    const settings = {
+      ...SETTINGS,
+      targets: [{ name: 'down', serviceId: 'down' }, ...SETTINGS.targets, { name: 'out', serviceId: 'down' }],
+    }
+    const reply: Reply = (body) => (body.variables['serviceId'] === 'down' ? { status: 500, body: {} } : holding(null)(body))
+    const annotated: string[] = []
+    await pushEdge({ settings, token: TOKEN, fetch: platform(reply) }, excluded(1), signal, (name, value) =>
+      annotated.push(`${name}=${value}`)
+    ).catch(() => undefined)
+    expect(annotated).toEqual(['failed=down,out'])
+  })
+
   it('fails on an answer with errors', async () => {
     await expect(
       pushEdge(
