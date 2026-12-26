@@ -56,7 +56,8 @@ function countReads(name: string, options: ReadLimitOptions, limit: number, patt
  * @example The limits of a service on a memory store
  * ```typescript
  * const reads = readLimits({ store: memoryKeyValueStore(), readsPerMinute: 600, reportReadsPerMinute: 60, now: Date.now })
- * // the 601st read of /v1/downloads from one address inside a minute answers 429 with Retry-After, and so does its 61st report
+ * // one address may read /v1/downloads 600 times at once and ten more each second after, and 60 reports and one more each second;
+ * // a read past either answers 429 with Retry-After
  * ```
  */
 export function readLimits(options: ReadLimitOptions): Step[] {
