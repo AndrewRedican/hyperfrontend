@@ -13,6 +13,10 @@ describe('advanceOf', () => {
     expect([...PRINTABLE].reduce((sum, character) => sum + advanceOf(character), 0)).toBe(119696)
   })
 
+  it("draws the en dash of a range at its own advance, a digit's", () => {
+    expect([advanceOf('–'), advanceOf('0')]).toEqual([1302, 1302])
+  })
+
   it('draws a character outside the table at the advance of M', () => {
     expect(['✓', 'é', '\u001f', '\u007f'].map(advanceOf)).toEqual([1726, 1726, 1726, 1726])
   })

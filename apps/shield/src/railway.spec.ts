@@ -49,6 +49,6 @@ describe('the Railway configuration of shield', () => {
       Object.keys(variables)
         .filter((key) => variables[key]?.type === 'preserve')
         .sort()
-    ).toEqual([...config.immutable.callers.map((caller) => caller.variable), 'SHIELD_RAILWAY_TOKEN', 'SHIELD_RAILWAY_PROJECT_TOKEN'].sort())
+    ).toEqual([...config.immutable.callers.map((caller) => caller.variable), 'SHIELD_RAILWAY_PROJECT_TOKEN'].sort())
   })
 })

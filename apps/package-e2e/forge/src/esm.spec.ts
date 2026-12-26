@@ -396,4 +396,42 @@ describe('@hyperfrontend/forge ESM', () => {
     })
     expect(answered).toEqual({ kind: 'forgejo', reason: null })
   })
+
+  it("reaches a tag job's releases from the any-host entry, and each host's own from its entry", () => {
+    const answered = consumer.run(async () => {
+      const { ciHostOf, releasesOf } = await import('@hyperfrontend/forge/any-host')
+      const { forgejoReleases } = await import('@hyperfrontend/forge/forgejo')
+      const { gitlabReleases } = await import('@hyperfrontend/forge/gitlab')
+      const variables = {
+        FORGEJO_ACTIONS: 'true',
+        GITHUB_ACTIONS: 'true',
+        FORGEJO_SERVER_URL: 'https://codeberg.org',
+        FORGEJO_API_URL: 'https://codeberg.org/api/v1',
+        FORGEJO_REPOSITORY: 'acme/app',
+        FORGEJO_RUN_ID: '9001',
+        FORGEJO_EVENT_NAME: 'push',
+        FORGEJO_SHA: '4f2a9c1',
+        FORGEJO_REF: 'refs/tags/v1.4.0',
+        FORGEJO_TOKEN: 'a-token',
+      }
+      const files = { readText: (): string => '', append: (): void => undefined }
+      const ci = ciHostOf(variables, { files }).value
+      if (ci === null) return null
+      const { value: releases, reason } = releasesOf(ci, variables)
+      return {
+        reason,
+        members: releases === null ? [] : Object.keys(releases),
+        attaches: typeof releases?.attach,
+        forgejo: forgejoReleases({ repository: null, token: null }).reason,
+        gitlab: gitlabReleases({ repository: null, token: null }).reason,
+      }
+    })
+    expect(answered).toEqual({
+      reason: null,
+      members: ['find', 'create', 'attach'],
+      attaches: 'function',
+      forgejo: 'No repository was given, so Forgejo has no releases to answer for.',
+      gitlab: 'No repository was given, so GitLab has no releases to answer for.',
+    })
+  })
 })

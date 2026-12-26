@@ -1,6 +1,6 @@
 # gitlab
 
-The merge requests of a project on GitLab, self-managed or not, and the CI job a process runs in. It implements [`ChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ChangeRequests) over GitLab's REST API, on the global `fetch`: which merge request a branch or a commit belongs to, opening one, and keeping a note on it. It imports no Node.js built-in and calls no command-line tool.
+The merge requests and the releases of a project on GitLab, self-managed or not, and the CI job a process runs in. It implements [`ChangeRequests`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ChangeRequests) and [`Releases`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases) over GitLab's REST API, on the global `fetch`: which merge request a branch or a commit belongs to, opening one, and keeping a note on it. It imports no Node.js built-in and calls no command-line tool.
 
 ## Usage
 
@@ -136,11 +136,67 @@ if (ci === null) {
 - **An ID token is fixed for the job.** Its audience is declared under id_tokens in the job's definition and it lasts the job's timeout, so asking again answers the same token.
 - **A list handed on cannot drive a matrix.** GitLab's `parallel:matrix` is fixed in the definition; a later job reads the list as a variable.
 
+## Releases
+
+[`gitlabReleases`](https://www.hyperfrontend.dev/docs/libraries/forge/gitlab/#api-gitlabReleases) answers the release pages of a project, from the same environment as the merge requests and absent for the same reasons, with no request made to find out. It implements [`Releases`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases). The token needs the scope named api and the Developer role or one above it.
+
+```typescript
+import { createReadStream } from 'node:fs'
+import { stat } from 'node:fs/promises'
+import { gitlabEnvironment, gitlabReleases } from '@hyperfrontend/forge/gitlab'
+import { repositoryAt } from '@hyperfrontend/forge/hosts'
+
+const repository = repositoryAt('git@gitlab.com:acme/tools/app.git')
+const { value: releases, reason } = gitlabReleases(gitlabEnvironment(repository, process.env))
+
+if (releases === null) {
+  console.log(reason)
+} else {
+  const notes = '## Fixes\n\n- The login page loads again.'
+  const tag = 'v1.4.0'
+  const created = { tag, title: tag, notes, prerelease: false }
+  const release = await releases.create(created)
+  console.log(release.url) // => https://gitlab.com/acme/tools/app/-/releases/v1.4.0
+
+  const path = 'dist/app-1.4.0.tgz'
+  const { size } = await stat(path)
+  const asset = {
+    name: 'app-1.4.0.tgz',
+    contentType: 'application/gzip',
+    size,
+    content: () => createReadStream(path),
+  }
+  await releases.attach?.(tag, asset)
+}
+```
+
+| Member | Requests, in order                                                                                                                                                                                                                                                                                                                | Read as                                                                                                                                                                                                                                                                                                                      |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Find   | `GET releases/<tag>`                                                                                                                                                                                                                                                                                                              | The tag's release, one dated in the future included; its address is checked to be a web address. A release of a project the token cannot see is not found, since GitLab answers 404 for it; a token that sees the project and may not read its code is refused                                                               |
+| Create | `GET repository/tags/<tag>`, `POST releases`, and after GitLab refuses the creation as a conflict (409) or as invalid (400), `GET releases/<tag>`                                                                                                                                                                                 | Refused, with nothing created, where GitLab holds no such tag. The release is made of the tag as it is: no ref is sent, so GitLab never makes a tag. A creation GitLab refuses for a tag that has a release by then answers that release, its title and notes as they were; any other refusal rejects with GitLab's sentence |
+| Attach | `GET releases/<tag>`, the project itself read for its address, `DELETE releases/<tag>/assets/links/<id>` for each link of the same name to another address, `POST releases/<tag>/assets/links` unless a link of the name to the file's address is there, then the file sent to `packages/generic/release-assets/<version>/<name>` | Refused before anything is written for a tag with no release. The links a release holds are read from the release itself. The release links to the file's address in the project's package registry, then the file is published there                                                                                        |
+
+- **GitLab has no mark for a prerelease.** [`prerelease`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-NewRelease-prop-prerelease) is not sent, and a release made with it is a release like any other.
+- **A release for a protected tag needs a token that may create that tag**, though the tag exists, and so does a link of such a release: GitLab asks for it before anything else, and refuses with its own sentence. The link is made before the file is published, so a token that is refused has published nothing.
+- **A file of a release is a file of a package.** GitLab's releases hold links, not files, so the file goes to the project's package registry as a generic package named `release-assets`, and the release gets a link of the file's name to it, of the type GitLab calls a package. The project needs its package registry on, which it is unless somebody turned it off.
+- **The package's version is the tag, written in the characters a version may have.** ASCII letters, digits, `.` and `-` stay as they are, and every other byte of the tag's UTF-8 is written as `_` and two hexadecimal digits in lower case: `v1.4.0` stays `v1.4.0`, and `app@1.4.0` is `app_401.4.0`. Two tags never share a version.
+- **The link's address is the API's own, by the project's number**, so it survives a project that is renamed or moved: the address GitLab answers for the project itself, then `/packages/generic/release-assets/<version>/<name>`. That address is written into the link and never requested, so the token goes nowhere GitLab names. For a project that is not public, GitLab asks whoever follows the link and is not signed in for a token.
+- **Replacing keeps the link and the older file.** A second file of the same name is published beside the first, and GitLab serves the newest for the address, so the link that is there already leads to the new bytes. The older bytes stay in the package until somebody removes them there. A group that refuses duplicate generic packages refuses the second file, with GitLab's sentence.
+- **A link is there before its file.** An upload that fails leaves a link that leads nowhere until the call is made again, and a link of the same name to another address is removed first. Two calls at the same moment for one name both make the link, GitLab refuses one of them, and that call goes on once it finds the link the other made.
+- **A tag is sent whole, every character outside ASCII letters, digits and `-_.!~*'()` encoded, its slashes and percent signs among them**, so no part of it reads as a path of its own. It is also checked first by Git's rule for the name of a ref: a tag that rule refuses cannot be on GitLab, so [`find`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases-method-find) answers `null` for it, and [`create`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases-method-create) and [`attach`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases-prop-attach) reject it as refused.
+- **A file's name and media type are checked before any call**, by the rule GitHub's adapter has, so one script attaches the same file on every host. The name is at most 255 ASCII letters, digits, `.`, `-` and `_`, the first and the last no `.`. The media type is a `type/subtype`, with parameters if any, of visible ASCII and spaces. The size is a whole number of bytes. A file that fails the check is refused. GitLab's bound on a package file's size is the instance's, and a file past it is refused with GitLab's sentence.
+- **The media type is not kept.** A package file has none, so every file is sent as `application/octet-stream`.
+- **The file is sent as a stream** of the bytes [`content`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-ReleaseAsset-prop-content) gives, read once per upload, with its size as the length. Content that gives more bytes or fewer is refused, and content that fails is unavailable.
+- **Attaching needs a `fetch` that sends a stream with its length.** Without a [`fetch`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-HostEnvironment-prop-fetch) of your own, [`attach`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-Releases-prop-attach) is `null` where the global one sends no stream, as in most browsers. A `fetch` of your own is handed the stream with `duplex: 'half'`, and is trusted to send it with its length.
+- **An upload is bounded by its progress.** It fails as unavailable after 30 seconds without `fetch` reading the next part of the file, the time its content takes to give it included, and 30 seconds from the last part to the end of the answer. Every other call has 30 seconds in all.
+- **Notes go as they are**, as the release's description.
+- **The token is GITLAB_TOKEN, as for the merge requests.** The job's own token is not read, though GitLab would take it for a release.
+
 ## The token and the API
 
 [`gitlabEnvironment`](https://www.hyperfrontend.dev/docs/libraries/forge/gitlab/#api-gitlabEnvironment) reads the token from GITLAB_TOKEN, and the API's root from CI_API_V4_URL. Both are for the server CI_SERVER_URL names, or gitlab.com without it. For a project anywhere else it answers no token. The token a CI job is given by itself is not read: GitLab lets it neither open a merge request nor write a note.
 
-A [`HostEnvironment`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-HostEnvironment) written by hand does the same with a token from elsewhere. Without an [`apiRoot`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-HostEnvironment-prop-apiRoot) the API is `/api/v4` below the project's web origin; an instance mounted below a path needs one. Its repository path must leave the mount out, as an SSH remote does: an HTTPS remote that still holds it answers no capability, with that as the reason. The token needs the scope named api, which covers reading and writing.
+A [`HostEnvironment`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-HostEnvironment) written by hand does the same with a token from elsewhere. Without an [`apiRoot`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-HostEnvironment-prop-apiRoot) the API is `/api/v4` below the project's web origin; an instance mounted below a path needs one. Its repository path must leave the mount out, as an SSH remote does: an HTTPS remote that still holds it answers no capability, with that as the reason. The token needs the scope named api, which covers reading and writing, and for the releases the Developer role or one above it.
 
 ## What each member asks GitLab
 

@@ -123,18 +123,15 @@ describe('defineShield: schedules', () => {
 
   it('pushes the exclusions in force to the edge with a token', async () => {
     const store = await seeded()
-    const shield = await runShield({ stores: { metadata: store }, env: { SHIELD_RAILWAY_TOKEN: 'a-platform-token' } })
+    const shield = await runShield({ stores: { metadata: store }, env: { SHIELD_RAILWAY_PROJECT_TOKEN: 'a-project-token' } })
     await waitUntil(() => shield.edge.length >= 2, { timeout: TURN_WAIT_MS })
     await shield.stop()
     const written = shield.edge[1]?.body as { variables: { input: { edgeRules: { rules: { if: { value: string[] } }[] } } } }
     expect([...(written.variables.input.edgeRules.rules[0]?.if.value ?? [])].sort()).toEqual(['203.0.113.1/32', '203.0.113.2/32'])
   })
 
-  it('writes the edge with the project token, not the account token, while both are set', async () => {
-    const shield = await runShield({
-      stores: { metadata: await seeded() },
-      env: { SHIELD_RAILWAY_TOKEN: 'an-account-token', SHIELD_RAILWAY_PROJECT_TOKEN: 'a-project-token' },
-    })
+  it('writes the edge with the project token, as a project access token', async () => {
+    const shield = await runShield({ stores: { metadata: await seeded() }, env: { SHIELD_RAILWAY_PROJECT_TOKEN: 'a-project-token' } })
     await waitUntil(() => shield.edge.length >= 2, { timeout: TURN_WAIT_MS })
     await shield.stop()
     expect(shield.edge.map((call) => call.headers)).toEqual(
@@ -150,7 +147,7 @@ describe('defineShield: schedules', () => {
   })
 
   it('pushes nothing to the edge without an edge', async () => {
-    const shield = await runShield({ settings: { ...SETTINGS, edge: null }, env: { SHIELD_RAILWAY_TOKEN: 'a-platform-token' } })
+    const shield = await runShield({ settings: { ...SETTINGS, edge: null }, env: { SHIELD_RAILWAY_PROJECT_TOKEN: 'a-project-token' } })
     await waitUntil(() => shield.meta.length > 0, { timeout: TURN_WAIT_MS })
     await shield.stop()
     expect(shield.edge).toEqual([])
@@ -159,7 +156,7 @@ describe('defineShield: schedules', () => {
   it('reads no published ranges without a source', async () => {
     const shield = await runShield({
       settings: { ...SETTINGS, kin: { ranges: [], github: null } },
-      env: { SHIELD_RAILWAY_TOKEN: 'a-platform-token' },
+      env: { SHIELD_RAILWAY_PROJECT_TOKEN: 'a-project-token' },
     })
     await waitUntil(() => shield.edge.length > 0, { timeout: TURN_WAIT_MS })
     await shield.stop()
