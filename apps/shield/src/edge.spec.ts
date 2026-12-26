@@ -3,7 +3,7 @@ import type { EdgeCall, EdgeRuleset } from './edge'
 import type { EdgeSettings } from './settings'
 import { parse, stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { describe, expect, it } from '@hyperfrontend/testing'
-import { edgeCredential, planRules, pushEdge } from './edge'
+import { planRules, pushEdge } from './edge'
 
 /**
  * Builds exclusions of public IPv4 addresses, newest first.
@@ -27,7 +27,7 @@ const FOREIGN = {
   then: { action: 'allow' },
 }
 
-const ACCOUNT = { kind: 'account', token: 't' } as const
+const TOKEN = 't'
 
 const SETTINGS: EdgeSettings = {
   api: 'https://platform.test/graphql',
@@ -130,12 +130,12 @@ describe('planRules', () => {
 describe('pushEdge', () => {
   it('writes the rules of a service that has none', async () => {
     const calls: { query: string; variables: Record<string, unknown> }[] = []
-    await pushEdge({ settings: SETTINGS, credential: ACCOUNT, fetch: platform(holding(null), calls) }, excluded(1), signal)
+    await pushEdge({ settings: SETTINGS, token: TOKEN, fetch: platform(holding(null), calls) }, excluded(1), signal)
     expect(calls.map((call) => call.query.split(' ')[0])).toEqual(['query', 'mutation'])
   })
 
   it('reports what it wrote', async () => {
-    expect(await pushEdge({ settings: SETTINGS, credential: ACCOUNT, fetch: platform(holding(null)) }, excluded(2), signal)).toEqual([
+    expect(await pushEdge({ settings: SETTINGS, token: TOKEN, fetch: platform(holding(null)) }, excluded(2), signal)).toEqual([
       { name: 'stats', result: 'written', ranges: 2, left: 0 },
     ])
   })
@@ -143,7 +143,7 @@ describe('pushEdge', () => {
   it('leaves rules that already say the same', async () => {
     const standing = planRules(null, excluded(2), 3).ruleset as EdgeRuleset
     const withIds = { version: 1, rules: standing.rules.map((rule, index) => ({ ...rule, id: `rul_${index}` })) }
-    expect(await pushEdge({ settings: SETTINGS, credential: ACCOUNT, fetch: platform(holding(withIds)) }, excluded(2), signal)).toEqual([
+    expect(await pushEdge({ settings: SETTINGS, token: TOKEN, fetch: platform(holding(withIds)) }, excluded(2), signal)).toEqual([
       { name: 'stats', result: 'same', ranges: 2, left: 0 },
     ])
   })
@@ -151,9 +151,7 @@ describe('pushEdge', () => {
   it('writes a service the platform answers without an instance', async () => {
     const reply: Reply = (body) =>
       body.query.startsWith('query') ? { status: 200, body: { data: { serviceInstance: null } } } : { status: 200, body: { data: {} } }
-    expect((await pushEdge({ settings: SETTINGS, credential: ACCOUNT, fetch: platform(reply) }, excluded(1), signal))[0]?.result).toBe(
-      'written'
-    )
+    expect((await pushEdge({ settings: SETTINGS, token: TOKEN, fetch: platform(reply) }, excluded(1), signal))[0]?.result).toBe('written')
   })
 
   it('writes a service without an edge configuration', async () => {
@@ -161,22 +159,19 @@ describe('pushEdge', () => {
       body.query.startsWith('query')
         ? { status: 200, body: { data: { serviceInstance: { edgeConfig: null } } } }
         : { status: 200, body: { data: {} } }
-    expect((await pushEdge({ settings: SETTINGS, credential: ACCOUNT, fetch: platform(reply) }, excluded(1), signal))[0]?.result).toBe(
-      'written'
-    )
+    expect((await pushEdge({ settings: SETTINGS, token: TOKEN, fetch: platform(reply) }, excluded(1), signal))[0]?.result).toBe('written')
   })
 
   it('reads rules of another shape as none', async () => {
     expect(
-      (await pushEdge({ settings: SETTINGS, credential: ACCOUNT, fetch: platform(holding({ rules: 'x' })) }, excluded(1), signal))[0]
-        ?.result
+      (await pushEdge({ settings: SETTINGS, token: TOKEN, fetch: platform(holding({ rules: 'x' })) }, excluded(1), signal))[0]?.result
     ).toBe('written')
   })
 
   it('fails after trying every service when one fails', async () => {
     const settings = { ...SETTINGS, targets: [{ name: 'down', serviceId: 'down' }, ...SETTINGS.targets] }
     const reply: Reply = (body) => (body.variables['serviceId'] === 'down' ? { status: 500, body: {} } : holding(null)(body))
-    await expect(pushEdge({ settings, credential: ACCOUNT, fetch: platform(reply) }, excluded(1), signal)).rejects.toThrow(
+    await expect(pushEdge({ settings, token: TOKEN, fetch: platform(reply) }, excluded(1), signal)).rejects.toThrow(
       'the edge rules of down could not be written'
     )
   })
@@ -184,7 +179,7 @@ describe('pushEdge', () => {
   it('fails on an answer with errors', async () => {
     await expect(
       pushEdge(
-        { settings: SETTINGS, credential: ACCOUNT, fetch: platform(() => ({ status: 200, body: { errors: [{}], data: null } })) },
+        { settings: SETTINGS, token: TOKEN, fetch: platform(() => ({ status: 200, body: { errors: [{}], data: null } })) },
         [],
         signal
       )
@@ -193,31 +188,17 @@ describe('pushEdge', () => {
 
   it('fails on an answer without data', async () => {
     await expect(
-      pushEdge({ settings: SETTINGS, credential: ACCOUNT, fetch: platform(() => ({ status: 200, body: { data: null } })) }, [], signal)
+      pushEdge({ settings: SETTINGS, token: TOKEN, fetch: platform(() => ({ status: 200, body: { data: null } })) }, [], signal)
     ).rejects.toThrow('stats')
   })
 
-  it.each([
-    ['an account token as a bearer', { kind: 'account', token: 'the-token' }, { Authorization: 'Bearer the-token' }],
-    ['a project token as a project access token', { kind: 'project', token: 'the-token' }, { 'Project-Access-Token': 'the-token' }],
-  ] as const)('sends %s', async (_title, credential, header) => {
+  it('sends the token as a project access token', async () => {
     const headers: Readonly<Record<string, string>>[] = []
     const fetch = async (_url: string, call: EdgeCall): Promise<Response> => {
       headers.push(call.headers)
       return new Response(stringify({ data: { serviceInstance: { edgeConfig: { edgeRules: null } } } }))
     }
-    await pushEdge({ settings: SETTINGS, credential, fetch }, [], signal)
-    expect(headers).toEqual([{ ...header, 'Content-Type': 'application/json' }])
-  })
-})
-
-describe('edgeCredential', () => {
-  it.each([
-    ['the project token while both are set', 'p', 'a', { kind: 'project', token: 'p' }],
-    ['the project token alone', 'p', null, { kind: 'project', token: 'p' }],
-    ['the account token alone', null, 'a', { kind: 'account', token: 'a' }],
-    ['nothing without a token', null, null, null],
-  ] as const)('chooses %s', (_title, project, account, chosen) => {
-    expect(edgeCredential(project, account)).toEqual(chosen)
+    await pushEdge({ settings: SETTINGS, token: 'the-token', fetch }, [], signal)
+    expect(headers).toEqual([{ 'Project-Access-Token': 'the-token', 'Content-Type': 'application/json' }])
   })
 })

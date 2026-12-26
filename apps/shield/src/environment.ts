@@ -25,9 +25,7 @@ export type DataVariables = {
 
 /** What the service asks the platform with. */
 export type EdgeVariables = {
-  /** An account token the edge rules are written with, sent as a bearer, or `null`. */
-  readonly SHIELD_RAILWAY_TOKEN: Variable<Secret | null>
-  /** A project token of the services' environment, sent as `Project-Access-Token` and preferred over the account token, or `null`. */
+  /** A project token of the services' environment, which the edge rules are written with, or `null`. */
   readonly SHIELD_RAILWAY_PROJECT_TOKEN: Variable<Secret | null>
 }
 
@@ -66,29 +64,10 @@ export function asDirectory(): Reader<string> {
 }
 
 /**
- * Reads the platform token the edge rules are written with. The edge is optional, so the variable is too, and the kernel refuses a secret
- * with a fallback: this reader is declared no secret and keeps the text out of reach instead, behind `reveal`, as a secret is.
- *
- * @returns A frozen reader that yields the token.
- *
- * @example
- * ```typescript
- * asToken().read('a-token')?.reveal() // => 'a-token'
- * ```
- */
-export function asToken(): Reader<Secret> {
-  return freeze({
-    expected: 'a platform token',
-    secret: false,
-    read: (raw: string): Secret => freeze({ reveal: () => raw }),
-  })
-}
-
-/**
  * Reads a project token of the platform: text with no space, control character or character outside ASCII, since it is sent as a header's
  * value whole. A token pasted with a line break or with its header's name is refused at start, naming the variable, rather than failing
- * every write of the edge afterwards. The token is optional, as {@link asToken} explains, so this reader is declared no secret and keeps the
- * text behind `reveal`.
+ * every write of the edge afterwards. The edge is optional, so the variable is too, and the kernel refuses a secret with a fallback: this
+ * reader is declared no secret and keeps the text out of reach instead, behind `reveal`, as a secret is.
  *
  * @returns A frozen reader that yields the token.
  *
@@ -139,7 +118,7 @@ export function asCallerKey(): Reader<Secret> {
  * import config from '../service.config'
  *
  * defineEnvironment(environmentShape(config.immutable)).variables.map(({ name }) => name)
- * // => ['PORT', 'HOST', 'SHIELD_DATA_DIR', 'SHIELD_RAILWAY_TOKEN', 'SHIELD_RAILWAY_PROJECT_TOKEN', 'LOGS_ORIGIN', 'LOGS_KEY', 'SHIELD_KEY_STATISTICS', 'SHIELD_KEY_RUN_STATE', 'SHIELD_KEY_ARTIFACT_HOST', 'SHIELD_KEY_FORGE', 'SHIELD_KEY_GATEWAY', 'SHIELD_KEY_OPERATOR']
+ * // => ['PORT', 'HOST', 'SHIELD_DATA_DIR', 'SHIELD_RAILWAY_PROJECT_TOKEN', 'LOGS_ORIGIN', 'LOGS_KEY', 'SHIELD_KEY_STATISTICS', 'SHIELD_KEY_RUN_STATE', 'SHIELD_KEY_ARTIFACT_HOST', 'SHIELD_KEY_FORGE', 'SHIELD_KEY_GATEWAY', 'SHIELD_KEY_OPERATOR']
  * ```
  */
 export function environmentShape(settings: ShieldSettings): ShieldEnvironment {
@@ -154,9 +133,7 @@ export function environmentShape(settings: ShieldSettings): ShieldEnvironment {
       SHIELD_DATA_DIR: required(asDirectory()),
     },
     edge: {
-      // why: the edge is optional, so the token is too, and the kernel refuses a secret with a fallback: this reader keeps the text behind `reveal` instead
-      SHIELD_RAILWAY_TOKEN: optional<Secret | null>(asToken(), null),
-      // why: a project token reaches one environment of one project where an account token reaches every project, and both may be set while one replaces the other, so the narrower one is a variable of its own that wins when set
+      // why: the edge is optional, so the token is too; a project token reaches one environment of one project, where an account token would reach every project
       SHIELD_RAILWAY_PROJECT_TOKEN: optional<Secret | null>(asProjectToken(), null),
     },
     // why: without both variables the service writes to its standard output alone, as it does in development and under its specs

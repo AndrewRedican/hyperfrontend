@@ -1,15 +1,14 @@
 import { defineEnvironment } from '@hyperfrontend/server/environment'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import config from '../service.config'
-import { asDirectory, asProjectToken, asToken, environmentShape } from './environment'
+import { asDirectory, asProjectToken, environmentShape } from './environment'
 
 describe('environmentShape', () => {
-  it('declares where the service listens, its data, the platform tokens and a key per caller', () => {
+  it('declares where the service listens, its data, the platform token and a key per caller', () => {
     expect(defineEnvironment(environmentShape(config.immutable)).variables.map(({ name }) => name)).toEqual([
       'PORT',
       'HOST',
       'SHIELD_DATA_DIR',
-      'SHIELD_RAILWAY_TOKEN',
       'SHIELD_RAILWAY_PROJECT_TOKEN',
       'LOGS_ORIGIN',
       'LOGS_KEY',
@@ -30,12 +29,6 @@ describe('asDirectory', () => {
 
   it('refuses a relative path', () => {
     expect(asDirectory().read('data')).toBeUndefined()
-  })
-})
-
-describe('asToken', () => {
-  it('keeps the token behind reveal', () => {
-    expect(asToken().read('a-token')?.reveal()).toBe('a-token')
   })
 })
 
