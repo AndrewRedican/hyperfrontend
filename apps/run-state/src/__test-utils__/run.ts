@@ -37,6 +37,9 @@ export const TENANT = 'acme-app'
 /** The secret of the one service key of the specs' settings. */
 export const KEY_SECRET = 'a-service-key-of-at-least-32-characters'
 
+/** The key the specs' gateway is known by: the running service refuses a request without it, so `send` presents it unless a spec says otherwise. */
+export const GATEWAY_SECRET = 'a-gateway-key-the-specs-know-it-by-00040'
+
 /** The secret of the webhook of the specs' repository on the host `ci`. */
 export const WEBHOOK_SECRET = 'a-webhook-secret-of-at-least-32-characters'
 
@@ -236,7 +239,7 @@ export interface Running {
   readonly written: string[]
   /** Signs the token of a workload of the issuer that numbers its tries. */
   token(workload: Workload): string
-  /** Sends a request, with a bearer token where one is given and a JSON body where one is given. */
+  /** Sends a request as the gateway would, with a bearer token where one is given and a JSON body where one is given. */
   send(method: string, path: string, token?: string | null, body?: unknown, headers?: Readonly<Record<string, string>>): Promise<Answer>
   /** Makes the writes of one workload for one attempt. */
   session(workload: Workload): Session
@@ -308,6 +311,7 @@ function launch(options: RunOptions): Launched {
       HOST: '127.0.0.1',
       RUN_STATE_ALLOWED_ORIGINS: SITE,
       RUN_STATE_DATA_DIR: '/nowhere',
+      RUN_STATE_GATEWAY_KEY: GATEWAY_SECRET,
       RUN_STATE_KEY_KEYED: KEY_SECRET,
       RUN_STATE_WEBHOOK_ACME: WEBHOOK_SECRET,
       ...options.env,
@@ -422,6 +426,7 @@ export async function runRunState(options: RunOptions = {}): Promise<Running> {
     const response = await fetch(createURL(path, origin), {
       method,
       headers: {
+        'X-Gateway-Key': GATEWAY_SECRET,
         ...(token === null ? {} : { Authorization: `Bearer ${token}` }),
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
         ...headers,

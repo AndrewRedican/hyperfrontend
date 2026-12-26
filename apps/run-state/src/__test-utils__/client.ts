@@ -4,7 +4,7 @@ import type { Running, Workload } from './run'
 import { runStateClient } from '@hyperfrontend/forge/runs/client'
 import { promiseResolve } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { COMMIT } from './documents'
-import { KEY_SECRET, TENANT } from './run'
+import { GATEWAY_SECRET, KEY_SECRET, TENANT } from './run'
 
 /** How a spec's client proves who writes: a workload of the issuer, the service key, or nothing. */
 export type Proof = Workload | 'key' | null
@@ -15,7 +15,7 @@ export interface ClientSetup {
   readonly proof?: Proof
   /** The service's name for the CI host the client writes for; `keyed` for the key, else `ci`, when omitted. */
   readonly host?: string
-  /** Stands in for the global `fetch`, which the client uses when omitted. */
+  /** Stands in for the global `fetch`, which the client uses when omitted. Either way the request carries the gateway's key, as one forwarded by the gateway does. */
   readonly fetch?: RunStateFetch
 }
 
@@ -111,6 +111,10 @@ export function clientOf(service: Running, setup: ClientSetup = {}): SpecClient 
   const asked: string[] = []
   const notices: string[] = []
   const waits: number[] = []
+  const sent: RunStateFetch = setup.fetch ?? ((address, init) => fetch(address, init))
+  // why: the service refuses a request that came round the gateway, and the client under test is one the gateway stands in front of
+  const throughGateway: RunStateFetch = (address, init) =>
+    sent(address, { ...init, headers: { ...init.headers, 'X-Gateway-Key': GATEWAY_SECRET } })
   const client = runStateClient(
     {
       service: service.origin,
@@ -122,7 +126,7 @@ export function clientOf(service: Running, setup: ClientSetup = {}): SpecClient 
       notice: (message) => notices.push(message),
     },
     {
-      ...(setup.fetch === undefined ? {} : { fetch: setup.fetch }),
+      fetch: throughGateway,
       now: () => service.clock.now,
       sleep: (ms) => {
         waits.push(ms)

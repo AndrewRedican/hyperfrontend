@@ -17,7 +17,7 @@ import { bearerToken, createTokenVerifier, requireIdentity, requireRole, service
 import { openLines } from '@hyperfrontend/server/lines'
 import { excludedClients, openShield, reportRefusals, tripwire } from '@hyperfrontend/server/shield'
 import { environmentShape } from './environment'
-import { trustedHops } from './gateway-hops'
+import { GATEWAY_HOPS, gatewayOnly } from './gateway-only'
 import { githubEventRoutes } from './host/github/events'
 import { createTrust } from './identity/trust'
 import { createLimits } from './limits'
@@ -226,10 +226,11 @@ export function defineRunState(deps: RunStateDeps): ServiceDefinition<RunStateEn
         {
           port: values.http.PORT,
           host: values.http.HOST,
-          trustedProxyHops: trustedHops(values.http.RUN_STATE_GATEWAY_KEY, values.http.RUN_STATE_TRUSTED_PROXY_HOPS),
+          trustedProxyHops: GATEWAY_HOPS,
           steps: [
             health(),
             readiness({ checks: { store: async () => (await stores.metadata.get(SERVICE_TENANT, 'runs', 'ready')) === null } }),
+            gatewayOnly(values.http.RUN_STATE_GATEWAY_KEY),
             excludedClients(shield),
             cors({ origins: values.site.RUN_STATE_ALLOWED_ORIGINS, headers: ['If-None-Match'] }),
             reportRefusals(shield, service.limits.reads),

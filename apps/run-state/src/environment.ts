@@ -14,16 +14,14 @@ const DIGITS = /^(?:0|[1-9][0-9]{0,8})$/
 // note: The key the gateway is known by, as the gateway reads its own copy: 32 to 512 visible ASCII characters.
 const GATEWAY_KEY = /^[!-~]{32,512}$/
 
-/** Where the service listens, and how many proxies in front of it are believed. */
+/** Where the service listens, and the gateway it listens behind. */
 export type HttpVariables = {
   /** The port it listens on. */
   readonly PORT: Variable<number>
   /** The interface it listens on: every IPv6 and IPv4 interface by default. */
   readonly HOST: Variable<string>
-  /** How many forwarded entries of a request the kernel believes. */
-  readonly RUN_STATE_TRUSTED_PROXY_HOPS: Variable<number>
-  /** The key the gateway in front of the service sends, or null before one is set: a request that presents it is read one hop back. */
-  readonly RUN_STATE_GATEWAY_KEY: Variable<Secret | null>
+  /** The key the gateway in front of the service sends: a request without it is refused. */
+  readonly RUN_STATE_GATEWAY_KEY: Variable<Secret>
 }
 
 /** Which sites may read the service from a browser. */
@@ -131,9 +129,7 @@ export function asWebhookSecret(): Reader<Secret> {
 }
 
 /**
- * Reads the key the gateway in front of the service is known by: 32 to 512 visible characters, as the gateway reads its copy. The key is
- * optional, so that the service is called directly until it is set, and the kernel refuses a secret with a fallback, so this reader is declared
- * no secret and keeps the text behind `reveal`, as a secret is.
+ * Reads the key the gateway in front of the service is known by: 32 to 512 visible characters, as the gateway reads its copy.
  *
  * @returns A frozen reader that yields the key.
  *
@@ -147,7 +143,7 @@ export function asGatewayKey(): Reader<Secret> {
   const secret = asSecret({ minLength: 32 })
   return freeze({
     expected: 'a key of 32 to 512 visible characters',
-    secret: false,
+    secret: true,
     read: (raw: string): Secret | undefined => (GATEWAY_KEY.test(raw) ? secret.read(raw) : undefined),
   })
 }
@@ -166,7 +162,7 @@ export function asGatewayKey(): Reader<Secret> {
  * import config from '../service.config'
  *
  * defineEnvironment(environmentShape(config.immutable)).variables.map(({ name }) => name)
- * // => ['PORT', 'HOST', 'RUN_STATE_TRUSTED_PROXY_HOPS', 'RUN_STATE_GATEWAY_KEY', 'RUN_STATE_ALLOWED_ORIGINS', 'RUN_STATE_DATA_DIR', ...]
+ * // => ['PORT', 'HOST', 'RUN_STATE_GATEWAY_KEY', 'RUN_STATE_ALLOWED_ORIGINS', 'RUN_STATE_DATA_DIR', ...]
  * ```
  */
 export function environmentShape(settings: RunStateSettings): RunStateEnvironment {
@@ -176,10 +172,8 @@ export function environmentShape(settings: RunStateSettings): RunStateEnvironmen
       PORT: optional(asPort({ allowZero: true }), 8080),
       // why: a platform's private network may reach the service over IPv6 alone, and `::` takes IPv4 too
       HOST: optional(asText(), '::'),
-      // why: reads are counted by client address, which behind a platform's proxies is the address the kernel takes once it believes this many forwarded entries
-      RUN_STATE_TRUSTED_PROXY_HOPS: optional(asCount(0, 16), 0),
-      // why: the service is called directly as well as through the gateway until its public name moves, so it boots without the key and reads every request at the platform's hops until the key is set
-      RUN_STATE_GATEWAY_KEY: optional<Secret | null>(asGatewayKey(), null),
+      // why: the service has no public name, and over the private network anything may call it: the key is what tells the gateway from the rest, so the service does not start without one
+      RUN_STATE_GATEWAY_KEY: required(asGatewayKey()),
     },
     site: {
       RUN_STATE_ALLOWED_ORIGINS: required(asList(asCorsOrigin())),

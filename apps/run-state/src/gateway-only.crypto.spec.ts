@@ -1,10 +1,11 @@
 import type { IncomingHttpHeaders } from 'node:http'
+import type { ServiceRequest, ServiceResponse, StepContext } from '@hyperfrontend/server'
 import type { Secret } from '@hyperfrontend/server/environment'
 import type { Mock } from '@hyperfrontend/testing'
 import { timingSafeEqual } from 'node:crypto'
 import { beforeEach } from 'node:test'
 import { describe, expect, it, jest } from '@hyperfrontend/testing'
-import { GATEWAY_KEY_HEADER, trustedHops } from './gateway-hops'
+import { GATEWAY_KEY_HEADER, gatewayOnly } from './gateway-only'
 
 // why: the module binds `timingSafeEqual` at link time, so a replacement that calls through is the only way to see what it compares
 jest.mock('node:crypto', () => {
@@ -18,31 +19,33 @@ const compared = timingSafeEqual as unknown as Mock
 const KEY = 'a-gateway-key-the-specs-know-it-by-00040'
 
 /**
- * Asks the trusted hops of a service that knows the key how many entries it believes of one request.
+ * Sends one request through the step of a service that knows the key, whatever the step answers.
  *
  * @param headers - The request's headers.
- * @returns The count it believes.
  */
-function hopsOf(headers: IncomingHttpHeaders): number {
+async function sendThrough(headers: IncomingHttpHeaders): Promise<void> {
   const secret: Secret = { reveal: () => KEY }
-  const hops = trustedHops(secret, 2)
-  return typeof hops === 'function' ? hops(headers) : hops
+  const request = { method: 'GET', path: '/', headers } as unknown as ServiceRequest
+  const context = { annotate: () => undefined } as unknown as StepContext
+  const answered = async (): Promise<ServiceResponse> =>
+    gatewayOnly(secret)(request, context, async () => ({ status: 200 }) as unknown as ServiceResponse)
+  await answered().catch(() => undefined)
 }
 
 describe('the comparison of a presented key', () => {
   beforeEach(() => compared.mockClear())
 
-  it('compares two digests of 32 bytes in constant time, whatever the length of the guess', () => {
-    hopsOf({ [GATEWAY_KEY_HEADER]: 'short' })
-    hopsOf({ [GATEWAY_KEY_HEADER]: `${KEY}${KEY}` })
+  it('compares two digests of 32 bytes in constant time, whatever the length of the guess', async () => {
+    await sendThrough({ [GATEWAY_KEY_HEADER]: 'short' })
+    await sendThrough({ [GATEWAY_KEY_HEADER]: `${KEY}${KEY}` })
     expect(compared.mock.calls.map((call) => (call as Buffer[]).map((argument) => argument.length))).toEqual([
       [32, 32],
       [32, 32],
     ])
   })
 
-  it('makes no comparison for a request without the header', () => {
-    hopsOf({})
+  it('makes no comparison for a request without the header', async () => {
+    await sendThrough({})
     expect(compared.mock.calls).toEqual([])
   })
 })

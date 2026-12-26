@@ -39,6 +39,8 @@ Every path in the table follows `/v1/{tenant}`, where the tenant is the service'
 
 Reads need no credential, and a tenant the settings do not mark public answers `404` to every read. Every read carries a weak entity tag and answers `304` to a reader that holds it. `GET /healthz` and `GET /readyz` answer the platform.
 
+The service stands behind the [gateway](../gateway/README.md) and answers no one else: every request but those two probes must carry the gateway's key under `X-Gateway-Key`, and one without it answers `403` before anything is read or counted. Its line in the log carries `refused=gateway-only`. The client of a request is the one forwarded entry the gateway wrote.
+
 A badge's query takes `project` and `theme` (`dark`, for the root README's look) at most once each, and nothing else; any other query answers `400` with no image. The service keeps in memory the names of the projects it holds a status or a coverage of, and answers any other name with an image made at boot, without reading its store. A held name's image is drawn again at most every 30 seconds, and at most 4,096 images are kept. A test task of a main run carries its coverage in its ended report; the leg whose coverage a tenant's badges read is the repository's `coverageLeg` in the settings. No badge read is counted against a client's address.
 
 ## Queued runs
@@ -65,17 +67,16 @@ A run stays on the list until its attempt opens, the host says it ended, or six 
 
 ## Environment
 
-| Variable                       | Default  | What it sets                                                                                                                                                                                                               |
-| ------------------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `RUN_STATE_DATA_DIR`           | required | The absolute path of the directory that holds `run-state.db`: a volume, in a deployment                                                                                                                                    |
-| `RUN_STATE_ALLOWED_ORIGINS`    | required | The origins a browser may read the service from, separated by commas; an entry such as `https://docs-site-*-hyperfrontend.vercel.app` grants every origin whose first label the `*` completes                              |
-| `PORT`                         | `8080`   | The port it listens on                                                                                                                                                                                                     |
-| `HOST`                         | `::`     | The interface it listens on; `::` takes IPv6 and IPv4                                                                                                                                                                      |
-| `RUN_STATE_TRUSTED_PROXY_HOPS` | `0`      | How many proxies stand in front of it; reads are counted by the client address it yields                                                                                                                                   |
-| `RUN_STATE_GATEWAY_KEY`        | unset    | The key the gateway in front of it sends under `X-Gateway-Key`, 32 to 512 visible characters: a request that presents it is read one forwarded entry back, any other at `RUN_STATE_TRUSTED_PROXY_HOPS` and served the same |
-| `RUN_STATE_RETAIN_RUNS`        | `500`    | How many runs of each kind a repository keeps                                                                                                                                                                              |
-| `RUN_STATE_ABANDONED_AFTER`    | `3h`     | How long an attempt without an end may be silent before it reads as abandoned                                                                                                                                              |
-| `RUN_STATE_READS_PER_MINUTE`   | `600`    | How many reads one address may make a minute                                                                                                                                                                               |
+| Variable                     | Default  | What it sets                                                                                                                                                                                  |
+| ---------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RUN_STATE_DATA_DIR`         | required | The absolute path of the directory that holds `run-state.db`: a volume, in a deployment                                                                                                       |
+| `RUN_STATE_ALLOWED_ORIGINS`  | required | The origins a browser may read the service from, separated by commas; an entry such as `https://docs-site-*-hyperfrontend.vercel.app` grants every origin whose first label the `*` completes |
+| `PORT`                       | `8080`   | The port it listens on                                                                                                                                                                        |
+| `HOST`                       | `::`     | The interface it listens on; `::` takes IPv6 and IPv4                                                                                                                                         |
+| `RUN_STATE_GATEWAY_KEY`      | required | The key the [gateway](../gateway/README.md) in front of it sends under `X-Gateway-Key`, 32 to 512 visible characters                                                                          |
+| `RUN_STATE_RETAIN_RUNS`      | `500`    | How many runs of each kind a repository keeps                                                                                                                                                 |
+| `RUN_STATE_ABANDONED_AFTER`  | `3h`     | How long an attempt without an end may be silent before it reads as abandoned                                                                                                                 |
+| `RUN_STATE_READS_PER_MINUTE` | `600`    | How many reads one address may make a minute                                                                                                                                                  |
 
 A service key of the settings adds one required variable, the one the key names, for its secret of at least 32 characters; none is configured. A repository's webhook adds one optional variable, the one it names, for its secret of at least 32 characters: unset, the service starts and answers every delivery for the tenant `404`. This repository's is `RUN_STATE_GITHUB_WEBHOOK_SECRET`. Started without a variable it requires, or with a malformed one, the service names the variable, starts nothing and exits with code 78.
 
@@ -83,10 +84,17 @@ A service key of the settings adds one required variable, the one the key names,
 
 ```bash
 mkdir -p /tmp/run-state
+export RUN_STATE_GATEWAY_KEY=a-local-gateway-key-of-32-characters-or-more
 RUN_STATE_DATA_DIR=/tmp/run-state RUN_STATE_ALLOWED_ORIGINS=http://localhost:3000 npx hf run service-run-state:dev
 ```
 
-That runs it from its sources on Node.js 24, with its store in `/tmp/run-state`. A local writer needs a workload token of a configured issuer, so locally the service is read rather than written. The specs drive the whole service through the runner, on memory stores and with stand-in issuers:
+That runs it from its sources on Node.js 24, with its store in `/tmp/run-state`. A request reads it with the key, and a browser reads it through a [gateway run in front of it](../gateway/README.md#running-it) with the same key:
+
+```bash
+curl -H "X-Gateway-Key: $RUN_STATE_GATEWAY_KEY" http://127.0.0.1:8080/v1/hyperfrontend/runs
+```
+
+A local writer needs a workload token of a configured issuer, so locally the service is read rather than written. The specs drive the whole service through the runner, on memory stores and with stand-in issuers:
 
 ```bash
 npx hf run service-run-state:test
@@ -100,4 +108,4 @@ npx hf run service-run-state:e2e
 
 ## Deployment
 
-The service is declared in [`.railway/railway.ts`](../../.railway/railway.ts), with a volume mounted at `/data` that `RUN_STATE_DATA_DIR` names, and named by `metadata.deploy` in [`project.json`](project.json). On `main` the pipeline deploys it after its own tasks have passed, whenever a change can alter its build. Railway starts it with `node dist/apps/run-state/main.cjs`, so a terminate signal reaches the process, which finishes the requests in flight and closes its store before it exits. Railway's edge stands two forwarded hops in front of it, so `RUN_STATE_TRUSTED_PROXY_HOPS` is 2 there. The gateway reaches it on the private network at `run-state.railway.internal` and writes one forwarded entry, the client it read, so `RUN_STATE_GATEWAY_KEY` is the gateway's `GATEWAY_KEY_RUN_STATE`, referenced. A service key still reaches its writes under `X-Api-Key`, through the gateway or not.
+The service is declared in [`.railway/railway.ts`](../../.railway/railway.ts), with a volume mounted at `/data` that `RUN_STATE_DATA_DIR` names, and named by `metadata.deploy` in [`project.json`](project.json). On `main` the pipeline deploys it after its own tasks have passed, whenever a change can alter its build. Railway starts it with `node dist/apps/run-state/main.cjs`, so a terminate signal reaches the process, which finishes the requests in flight and closes its store before it exits. It has no public name: the gateway reaches it on the private network at `run-state.railway.internal`, and `RUN_STATE_GATEWAY_KEY` is the gateway's `GATEWAY_KEY_RUN_STATE`, referenced. A service key reaches its writes under `X-Api-Key`, through the gateway.
