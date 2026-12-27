@@ -10,7 +10,7 @@ import type { ChildProcess, SpawnOptions } from 'node:child_process'
 import type { CiLog } from '@hyperfrontend/forge'
 import type { CoverageTotals } from '@hyperfrontend/forge/runs'
 import type { NearLimit } from '@hyperfrontend/testing/runner'
-import type { Outcome as OutcomeKind, PlanTask } from './model'
+import type { Outcome as OutcomeKind, PlanTask, PortableOutputs } from './model'
 import { spawn } from 'node:child_process'
 import { closeSync, mkdirSync, openSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
@@ -83,6 +83,8 @@ export interface RunOutcome {
   readonly coverage?: CoverageTotals
   /** The tests and spec files a test task that succeeded passed close to their time limit; absent when there are none. */
   readonly nearLimit?: readonly NearLimit[]
+  /** What a task that succeeded built that must be the same bytes on every platform, read as its process exited; absent when it recorded nothing. */
+  readonly portable?: PortableOutputs
 }
 
 /** How a task executes. */

@@ -120,6 +120,9 @@ export interface RunIdentity {
   readonly url: string | null
 }
 
+/** The outputs a task built that must be the same bytes on every platform: the SHA-256 of each file of an output, by the output's name and the file's path. */
+export type PortableOutputs = Readonly<Record<string, Readonly<Record<string, string>>>>
+
 /** Where and when an inherited task really ran. */
 export interface Origin {
   /** The id of the workflow run, or null for a run on this machine. */
@@ -243,6 +246,8 @@ export interface TaskResult {
   readonly coverage?: CoverageTotals
   /** The tests and spec files a test task that succeeded passed close to their time limit; absent when there are none. */
   readonly nearLimit?: readonly NearLimit[]
+  /** What a task that succeeded built that must be the same bytes on every platform; absent when it recorded nothing. */
+  readonly portable?: PortableOutputs
 }
 
 /** A task that had started and not ended when a results file was written. */

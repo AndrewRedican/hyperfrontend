@@ -5,7 +5,7 @@
  * `plan [--base <ref> | --planned-base] [--head <ref>] [--all] [--fallback-all] [--main] [--catch-up] [--inherit | --inherit-from <dir>] [--no-inherit] [--out <file>] [--summary] [--hand-off] [--checks] [--force]`,
  * `run [--plan <file>] [--environment linux|windows|macos] [--parallel <n>] [--heavy <n>] [--local] [--no-inherit] [--results <file>] [--summary] [--checks] [--wait-for <job>[,<job>]]`,
  * `finalize [--environment linux|windows|macos] [--summary]`, `open [--main]`, `close [--main]`, `verdict --require <job>[,<job>]`,
- * `graph-state [--expect <digest>]`, `tag`, `release [--lookback <n>]`, `dispatch-native --tags <tag>[,<tag>]`, `budget`, `cla`,
+ * `graph-state [--expect <digest>]`, `portable`, `tag`, `release [--lookback <n>]`, `dispatch-native --tags <tag>[,<tag>]`, `budget`, `cla`,
  * `version-check [--base <ref>] [--head <ref>]`, `attach --tag <tag> <file> [<file> ...]`,
  * `affected --target <target> [--base <ref>] [--head <ref>] [--json|--explain|--projects]`,
  * `summary --results <file> [--plan <file>] [--summary]`,
@@ -47,6 +47,7 @@ import { runLocalPlan } from '../src/pipeline/local'
 import { environmentOf, Outcome } from '../src/pipeline/model'
 import { createPlan } from '../src/pipeline/plan'
 import { resolvePlannedBase } from '../src/pipeline/planned-base'
+import { PORTABLE_VARIABLE, portablePathOf, withPortable } from '../src/pipeline/portable'
 import { inheritFrom, previousSources, sourceAt } from '../src/pipeline/previous'
 import { behindGate, publishGate } from '../src/pipeline/publish-gate'
 import { npmProbe, registryDrift } from '../src/pipeline/registry'
@@ -76,6 +77,9 @@ const PIPELINE_DIRECTORY = '.hf/pipeline'
 
 /** Where the tasks' logs are written, workspace-relative. */
 const LOG_DIRECTORY = `${PIPELINE_DIRECTORY}/logs`
+
+/** Where the tasks of a leg record the outputs that must be the same on every platform, workspace-relative. */
+const PORTABLE_DIRECTORY = `${PIPELINE_DIRECTORY}/portable`
 
 const { values, positionals } = parseArgs({ options: PIPELINE_OPTIONS, allowPositionals: true })
 const root = findUpwardWhere(process.cwd(), (directory) => existsSync(join(directory, 'hf.json')))
@@ -378,11 +382,12 @@ async function runEnvironment(
     parallel,
     heavy,
     run: behindGate(gate, controller.signal, async (task) => {
-      const env = { CI: '1', ...deployCommitOf(task.target) }
+      const portable = resolvePath(portablePathOf(task.id, PORTABLE_DIRECTORY))
+      const env = { CI: '1', [PORTABLE_VARIABLE]: portable, ...deployCommitOf(task.target) }
       // why: the limit starts here, after the gate, so a publish's wait for the sibling environments is not counted
       const ended = await executeTask(task, { ...shared, env, withhold: leg.withheldOf(task), timeoutMs: timeLimitMs(task.target) })
       // why: read as the process exits and before the slot starts another task, so no later task of the slot changes the file first
-      return sizes.settle(task, leg.measured(task, ended), ended.log === null ? '' : (readText(ended.log) ?? ''))
+      return sizes.settle(task, withPortable(leg.measured(task, ended), portable), ended.log === null ? '' : (readText(ended.log) ?? ''))
     }),
     readLog: (path) => readFileSync(join(root as string, path), 'utf8'),
     checks: checksOf(environment),
@@ -525,6 +530,8 @@ if (command === 'plan') {
   process.exitCode = jobs.verdict(values.require, process.env['NEEDS']) ? 0 : 1
 } else if (command === 'graph-state') {
   process.exitCode = jobs.graphState(values.expect) ? 0 : 1
+} else if (command === 'portable') {
+  exitWith(jobs.portable())
 } else if (command === 'tag') {
   process.exitCode = jobs.tag() ? 0 : 1
 } else if (command === 'release') {

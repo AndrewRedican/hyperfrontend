@@ -370,6 +370,13 @@ describe('runEnvironmentPlan with a report', () => {
     ).toEqual(expect.objectContaining({ nearLimit }))
   })
 
+  it('carries what a task built that must be the same on every platform into its result', async () => {
+    const portable = { widget: { 'index.mjs': 'aa' } }
+    expect(
+      (await ran(PLAN, { 'lib-b:test': { portable } }, { checks: null })).results.tasks.find((item) => item.id === 'lib-b:test')
+    ).toEqual(expect.objectContaining({ portable }))
+  })
+
   it("carries a task's coverage into its result", async () => {
     const lines = { covered: 1, total: 2 }
     const coverage = { lines, branches: lines, functions: lines }

@@ -41,7 +41,7 @@ const TAGS: Readonly<Record<OutcomeKind, string>> = { success: 'done', failure: 
  */
 export function taskResult(task: PlanTask, result: ScheduleResult, readLog: (path: string) => string): TaskResult {
   const { id, project, target, environment, reasons } = task
-  const { outcome, exitCode, detail, startedAt, endedAt, durationMs, log, coverage, nearLimit } = result
+  const { outcome, exitCode, detail, startedAt, endedAt, durationMs, log, coverage, nearLimit, portable } = result
   const ended: TaskResult = { id, project, target, environment, reasons, outcome, exitCode, detail, startedAt, endedAt, durationMs, log }
   const excerpt = outcome === Outcome.Failure && log !== null ? failureExcerpt(readLog(log)) : null
   return {
@@ -49,6 +49,7 @@ export function taskResult(task: PlanTask, result: ScheduleResult, readLog: (pat
     ...(excerpt === null ? {} : { excerpt }),
     ...(coverage === undefined ? {} : { coverage }),
     ...(nearLimit === undefined ? {} : { nearLimit }),
+    ...(portable === undefined ? {} : { portable }),
   }
 }
 

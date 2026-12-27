@@ -4,6 +4,8 @@
  * recent tag that has none, and `dispatch-native` starts the native builds of the new tags. Of the
  * job that always runs: `verdict` says whether the run passed from how the jobs it needs ended. Of
  * the plan job and the legs: `graph-state` builds the graph and hands its digest on, or compares it.
+ * Of the job that always runs too: `portable` compares what the legs built that must be the same
+ * bytes on every platform.
  * Of a change run: `budget` runs the binary budget check, an overrun allowed by the approval label
  * the pull request carries now, `cla` checks that everyone the pull request asks has signed the
  * Contributor License Agreement, and `version-check` checks the version of each library the change
@@ -21,17 +23,20 @@ import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { posix, resolve } from 'node:path'
 import { addressesOf } from '@hyperfrontend/forge/hosts'
+import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { values } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { buildState, stateStatus } from '@hyperfrontend/workspace/graph'
 import { CREDENTIAL_VARIABLES } from '../src/host/github/actions'
+import { githubArtifactFile } from '../src/host/github/artifacts'
 import { githubCla } from '../src/host/github/cla'
 import { neededJobs } from '../src/host/github/needs'
 import { githubReleases } from '../src/host/github/releases'
 import { HOST_LAYOUT } from '../src/host/layout'
 import { runCommand } from '../src/pipeline/execute'
 import { Environment as Environments } from '../src/pipeline/model'
+import { comparePortable, portableRecords } from '../src/pipeline/portable'
 import { verdictOf } from '../src/pipeline/verdict'
 import { fileAsset } from '../src/release/asset'
 import { claCheck } from '../src/release/cla'
@@ -119,6 +124,8 @@ export interface JobCommands {
   verdict(required: string, needs: string | undefined): boolean
   /** Builds the graph and hands its digest on; with a digest to expect, fails on another. */
   graphState(expect: string | undefined): boolean
+  /** Compares the outputs the legs recorded as the same on every platform; answers whether every leg built the same bytes. */
+  portable(): Promise<boolean>
   /** Runs the binary budget check against the change request's base; answers whether it passed. */
   budget(): Promise<boolean>
   /** Checks that everyone the change request asks has signed the Contributor License Agreement, by the register its base branch holds; answers whether it passed. */
@@ -133,7 +140,7 @@ export interface JobCommands {
  * The commands of the jobs around the legs, on the pipeline's host and workspace.
  *
  * @param context - The workspace, the host and where lines go
- * @returns What `tag`, `release`, `dispatch-native`, `verdict`, `graph-state`, `budget`, `cla`, `version-check` and `attach` call
+ * @returns What `tag`, `release`, `dispatch-native`, `verdict`, `graph-state`, `portable`, `budget`, `cla`, `version-check` and `attach` call
  */
 export function jobCommands(context: JobContext): JobCommands {
   const { root, host, say, readText, changes } = context
@@ -250,6 +257,24 @@ export function jobCommands(context: JobContext): JobCommands {
       }
       say(`graph.json digest ${digest}, the plan's ${expect}`)
       return digest === expect
+    },
+    portable: async () => {
+      const legs = values(Environments).flatMap((environment: Environment) => {
+        const text = readText(`${PIPELINE_DIRECTORY}/results-${environment}.json`)
+        return text === null ? [] : [parse(text) as RunResults]
+      })
+      const { records, lines: unread } = await portableRecords(legs, async (run, environment) => {
+        // why: a task that kept an earlier run's outcome recorded its outputs there, in the results that run's leg uploaded
+        const read = githubArtifactFile(process.env, fetch, run)
+        if (read === null) throw createError('no CI host hands the results of an earlier run')
+        const { artifact, file } = HOST_LAYOUT.legResults(environment)
+        return parse(await read(artifact, file)) as RunResults
+      })
+      for (const line of unread) warn(line)
+      const { passed, lines } = comparePortable(records)
+      for (const line of lines) say(line)
+      host?.summary?.(`${[...unread, ...lines].join('\n')}\n\n`)
+      return passed
     },
     budget: async () => {
       const change = host?.run.change ?? null
