@@ -72,6 +72,18 @@ interface GraphAnswer {
   readonly errors?: unknown
 }
 
+/** One error of a GraphQL answer, as much of it as the shield reads. */
+interface GraphError {
+  /** What the platform says went wrong. */
+  readonly message?: unknown
+}
+
+/** The cause of a call that failed, as much of it as the shield reads. */
+interface CallCause {
+  /** The status or the error of an answer the shield cannot use, or the code of a transport's fault. */
+  readonly code?: unknown
+}
+
 /** The service instance the read answers, as much of it as the shield reads. */
 interface EdgeInstance {
   /** The service's edge configuration, `null` before it has one. */
@@ -102,6 +114,18 @@ const REFUSED = 403
 const READ =
   'query Edge($serviceId: String!, $environmentId: String!) { serviceInstance(serviceId: $serviceId, environmentId: $environmentId) { edgeConfig { edgeRules } } }'
 const WRITE = 'mutation Rules($input: UpdateServiceEdgeRulesInput!) { updateServiceEdgeRules(input: $input) { id } }'
+
+// note: The headers the platform states a token's allowance in, and the name each takes on the line of a turn. A 200 carries the policy alone.
+const ALLOWANCE: readonly (readonly [header: string, name: string])[] = [
+  ['ratelimit-policy', 'rate-policy'],
+  ['x-ratelimit-limit', 'rate-limit'],
+  ['x-ratelimit-remaining', 'rate-remaining'],
+  ['x-ratelimit-reset', 'rate-reset'],
+  ['retry-after', 'retry-after'],
+]
+
+// note: The most of the platform's own error a line keeps, so that one service's does not push the others off it.
+const MOST_REASON = 64
 
 /**
  * Cuts a list into pieces of at most some length.
@@ -211,19 +235,42 @@ export interface EdgeOptions {
 }
 
 /**
- * Asks the platform.
+ * Builds the error of an answer the shield cannot use.
+ *
+ * @param reason - What was wrong with it: its status, the platform's own error, or a word of the shield's.
+ * @returns The error, whose cause carries the reason as its `code`, as the cause of a transport's fault carries its own.
+ */
+function unusable(reason: string): Error {
+  return createError(`the platform answered ${reason}`, { cause: { code: reason } })
+}
+
+/**
+ * Says why a call to the platform failed, for the line of a turn.
+ *
+ * @param error - What the call threw.
+ * @returns The code of its cause (the status or the error of an answer, the code of a transport's fault), else the error's name.
+ */
+function reasonOf(error: Error): string {
+  const code = (error.cause as CallCause | undefined)?.code
+  return typeof code === 'string' ? code : error.name
+}
+
+/**
+ * Asks the platform, and writes the allowance its answer states on the line of the turn.
  *
  * @param options - The endpoint, the token with its kind, and the transport.
  * @param query - The GraphQL document, a read or a write.
  * @param variables - Its variables.
  * @param signal - Aborts the call.
+ * @param annotate - Writes a name and a value on the line of the turn.
  * @returns The `data` member.
  */
 async function ask(
   options: EdgeOptions,
   query: string,
   variables: Readonly<Record<string, unknown>>,
-  signal: AbortSignal
+  signal: AbortSignal,
+  annotate: (name: string, value: string) => void
 ): Promise<Record<string, unknown>> {
   const answer = await options.fetch(options.settings.api, {
     method: 'POST',
@@ -232,17 +279,34 @@ async function ask(
     body: stringify({ query, variables }),
     signal,
   })
-  const body = parse(await answer.text()) as GraphAnswer
-  if (answer.status !== 200 || (isArray(body.errors) && body.errors.length > 0) || typeof body.data !== 'object' || body.data === null) {
-    throw createError(`the platform answered ${answer.status}${isArray(body.errors) ? ` with ${body.errors.length} errors` : ''}`)
+  for (const [header, name] of ALLOWANCE) {
+    const stated = answer.headers.get(header)
+    if (stated !== null) {
+      annotate(name, stated)
+    }
+  }
+  const text = await answer.text()
+  // why: a refusal's body may not be JSON, so the status is told before the body is parsed
+  if (answer.status !== 200) {
+    throw unusable(`${answer.status}`)
+  }
+  const body = parse(text) as GraphAnswer
+  if (isArray(body.errors) && body.errors.length > 0) {
+    const message = (body.errors[0] as GraphError).message
+    throw unusable(typeof message === 'string' ? message.slice(0, MOST_REASON) : 'errors')
+  }
+  if (typeof body.data !== 'object' || body.data === null) {
+    throw unusable('no-data')
   }
   return body.data
 }
 
 /**
  * Pushes the IPv4 exclusions in force to the edge rules of every service the settings name, writing a service's rules only when the
- * shield's own have changed. A service that fails does not stop the others; the push fails once all were tried, and says which failed
- * on the line of its turn, as `failed=statistics,forge`.
+ * shield's own have changed. A service that fails does not stop the others; the push fails once all were tried, and says on the line
+ * of its turn which failed and why, as `failed="gateway:429,forge:ECONNRESET"`: the status of an answer that was not 200, the platform's
+ * own error, `no-data`, the code of a transport's fault, else the error's name. The line also carries the allowance the platform's last
+ * answer stated, as `rate-policy`, `rate-limit`, `rate-remaining`, `rate-reset` and `retry-after`.
  *
  * @param options - The settings, the token and the transport.
  * @param exclusions - The exclusions in force, newest first.
@@ -258,27 +322,27 @@ export async function pushEdge(
   annotate: (name: string, value: string) => void = () => undefined
 ): Promise<EdgeOutcome[]> {
   const outcomes: EdgeOutcome[] = []
-  const failed: string[] = []
+  const failed: (readonly [name: string, reason: string])[] = []
   for (const target of options.settings.targets) {
     try {
       const ids = { serviceId: target.serviceId, environmentId: options.settings.environmentId }
-      const data = await ask(options, READ, ids, signal)
+      const data = await ask(options, READ, ids, signal, annotate)
       const instance = data['serviceInstance'] as EdgeInstance | null
       const standing = readRuleset(instance?.edgeConfig?.edgeRules)
       const plan = planRules(standing, exclusions, options.settings.ruleAllowance)
       const same = ownText(standing) === ownText(plan.ruleset)
       if (!same) {
-        await ask(options, WRITE, { input: { ...ids, edgeRules: plan.ruleset } }, signal)
+        await ask(options, WRITE, { input: { ...ids, edgeRules: plan.ruleset } }, signal, annotate)
       }
       outcomes.push({ name: target.name, result: same ? 'same' : 'written', ranges: plan.ranges, left: plan.left })
-    } catch {
-      failed.push(target.name)
+    } catch (error) {
+      failed.push([target.name, reasonOf(error as Error)])
     }
   }
   if (failed.length > 0) {
-    // why: a failed turn's line carries the error's name and nothing of its message, so the services are named on the line itself
-    annotate('failed', failed.join(','))
-    throw createError(`the edge rules of ${failed.join(', ')} could not be written`)
+    // why: a failed turn's line carries the error's name and nothing of its message, so the services and their reasons are on the line itself
+    annotate('failed', failed.map(([name, reason]) => `${name}:${reason}`).join(','))
+    throw createError(`the edge rules of ${failed.map(([name]) => name).join(', ')} could not be written`)
   }
   return outcomes
 }

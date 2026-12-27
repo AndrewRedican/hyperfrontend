@@ -70,6 +70,20 @@ const holding =
 
 const signal = new AbortController().signal
 
+/**
+ * Pushes to one service through a transport and collects what the push wrote on the line of its turn.
+ *
+ * @param fetch - The transport.
+ * @returns The line's annotations, the last value of each name.
+ */
+const lineOf = async (fetch: (url: string, call: EdgeCall) => Promise<Response>): Promise<Record<string, string>> => {
+  const line: Record<string, string> = {}
+  await pushEdge({ settings: SETTINGS, token: TOKEN, fetch }, excluded(1), signal, (name, value) => {
+    line[name] = value
+  }).catch(() => undefined)
+  return line
+}
+
 describe('planRules', () => {
   it('blocks one list of addresses with one clause', () => {
     expect(planRules(null, excluded(1), 3).ruleset.rules).toEqual([
@@ -176,7 +190,7 @@ describe('pushEdge', () => {
     )
   })
 
-  it('names every service that failed on the line of its turn', async () => {
+  it('names every service that failed, each with its status, on the line of its turn', async () => {
     const settings = {
       ...SETTINGS,
       targets: [{ name: 'down', serviceId: 'down' }, ...SETTINGS.targets, { name: 'out', serviceId: 'down' }],
@@ -186,7 +200,51 @@ describe('pushEdge', () => {
     await pushEdge({ settings, token: TOKEN, fetch: platform(reply) }, excluded(1), signal, (name, value) =>
       annotated.push(`${name}=${value}`)
     ).catch(() => undefined)
-    expect(annotated).toEqual(['failed=down,out'])
+    expect(annotated).toEqual(['failed=down:500,out:500'])
+  })
+
+  it('says the status of a refusal that is not JSON', async () => {
+    expect(await lineOf(async () => new Response('<html>Bad Gateway</html>', { status: 502 }))).toEqual({ failed: 'stats:502' })
+  })
+
+  it('says the name of what a 200 that is not JSON threw', async () => {
+    expect(await lineOf(async () => new Response('<html></html>'))).toEqual({ failed: 'stats:SyntaxError' })
+  })
+
+  it('says the code of a fault of the transport', async () => {
+    const fault = new TypeError('fetch failed', { cause: Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }) })
+    expect(await lineOf(() => Promise.reject(fault))).toEqual({ failed: 'stats:ECONNRESET' })
+  })
+
+  it.each([
+    ['the error the platform gave', { errors: [{ message: 'Not Authorized' }], data: null }, 'stats:Not Authorized'],
+    ['the start of a long error', { errors: [{ message: 'x'.repeat(100) }], data: null }, `stats:${'x'.repeat(64)}`],
+    ['that there were errors when the first has no message', { errors: [{}], data: null }, 'stats:errors'],
+    ['that the answer had no data', { data: null }, 'stats:no-data'],
+  ])('says %s', async (_title, body, failed) => {
+    expect(await lineOf(platform(() => ({ status: 200, body })))).toEqual({ failed })
+  })
+
+  it('writes the allowance the platform states on the line of its turn', async () => {
+    const headers = {
+      'RateLimit-Policy': '"default";q=1000;w=3600',
+      'X-RateLimit-Limit': '1000',
+      'X-RateLimit-Remaining': '998',
+      'X-RateLimit-Reset': '1798300800',
+    }
+    expect(await lineOf(async (url, call) => new Response((await platform(holding(null))(url, call)).body, { headers }))).toEqual({
+      'rate-policy': '"default";q=1000;w=3600',
+      'rate-limit': '1000',
+      'rate-remaining': '998',
+      'rate-reset': '1798300800',
+    })
+  })
+
+  it('writes how long the platform says to wait beside the status', async () => {
+    expect(await lineOf(async () => new Response('', { status: 429, headers: { 'Retry-After': '1800' } }))).toEqual({
+      'retry-after': '1800',
+      failed: 'stats:429',
+    })
   })
 
   it('fails on an answer with errors', async () => {
