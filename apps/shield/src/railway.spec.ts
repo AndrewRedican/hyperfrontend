@@ -39,6 +39,12 @@ function deployedEnvironment(variables: Record<string, VariableValue>): Record<s
 }
 
 describe('the Railway configuration of shield', () => {
+  it('declares every service whose edge rules the shield writes', async () => {
+    const definition = await railway(createRailwayContext({ environment: 'production' }), project)
+    const declared = (definition.resources ?? []).flat().map((resource) => (resource.type === 'service' ? resource.name : null))
+    expect((config.immutable.edge?.targets ?? []).map((target) => target.name).filter((name) => !declared.includes(name))).toEqual([])
+  })
+
   it('declares an environment the service boots with before any key or token is set', async () => {
     expect(defineEnvironment(environmentShape(config.immutable)).check(deployedEnvironment(await declaredVariables('shield')))).toEqual([])
   })

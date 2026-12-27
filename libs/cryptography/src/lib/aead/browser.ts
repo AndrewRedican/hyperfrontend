@@ -11,7 +11,7 @@ import { createSeal } from './create-seal'
  * @param plaintext - The bytes to protect
  * @returns The ciphertext followed by the 16-byte authentication tag
  */
-export const seal = createSeal(subtle)
+export const seal = /*#__PURE__*/ createSeal(subtle)
 
 /**
  * Opens a sealed message with AES-GCM under a caller-supplied key and nonce (browser implementation).
@@ -22,4 +22,4 @@ export const seal = createSeal(subtle)
  * @param sealed - The ciphertext followed by its authentication tag
  * @returns The original plaintext
  */
-export const open = createOpen(subtle)
+export const open = /*#__PURE__*/ createOpen(subtle)

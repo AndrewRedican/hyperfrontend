@@ -1,6 +1,6 @@
 import type { HostJob } from '@hyperfrontend/forge'
 import { describe, expect, it } from '@hyperfrontend/testing'
-import { closingOf } from './close'
+import { closingOf, portablePhaseOf } from './close'
 
 /** The jobs the layout of the cases maps to a phase, and the one it watches. */
 const LAYOUT = {
@@ -154,5 +154,31 @@ describe('closingOf', () => {
 
   it('ends the run as a failure with no word for the legs where the host cannot be asked', () => {
     expect(closingOf(null, LAYOUT, ['linux'], READ_AT)).toEqual({ phases: [], end: { schema: 1, outcome: 'failure', legs: null } })
+  })
+})
+
+describe('portablePhaseOf', () => {
+  it('reports a comparison every leg agreed in as a phase that succeeded, from its start to its end', () => {
+    expect(portablePhaseOf({ passed: true, compared: 2, startedAt: 100, endedAt: 250 }, 'portable')).toEqual({
+      schema: 1,
+      phase: 'portable',
+      state: 'ended',
+      outcome: 'success',
+      startedAt: 100,
+      endedAt: 250,
+      url: null,
+    })
+  })
+
+  it('reports a comparison in which two legs built other bytes as a phase that failed', () => {
+    expect(portablePhaseOf({ passed: false, compared: 1, startedAt: 100, endedAt: 250 }, 'portable')?.outcome).toBe('failure')
+  })
+
+  it('reports no phase where the comparison left nothing', () => {
+    expect(portablePhaseOf(null, 'portable')).toBeNull()
+  })
+
+  it('reports no phase where no output was built by more than one leg', () => {
+    expect(portablePhaseOf({ passed: true, compared: 0, startedAt: 100, endedAt: 250 }, 'portable')).toBeNull()
   })
 })

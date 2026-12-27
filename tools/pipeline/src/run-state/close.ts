@@ -2,13 +2,15 @@
  * How the job that always runs ends an attempt: from the host's own list of the run's jobs, the
  * phases to report and the attempt's end. Only the jobs the layout names count: the legs, the jobs
  * it maps to a phase and the jobs it watches; the closing job and the pipeline's own check runs,
- * which the list also holds, never do.
+ * which the list also holds, never do. The comparison of what the legs built for every platform is a
+ * phase of its own, made from the verdict the closing job's earlier step left.
  *
  * @module run-state/close
  */
 
 import type { HostJob } from '@hyperfrontend/forge'
 import type { AttemptEnd, EndedPhaseReport } from '@hyperfrontend/forge/runs'
+import type { PortableVerdict } from '../pipeline/portable'
 
 /** The jobs of the run the closing job reads, by their names on the host. */
 export interface ClosingJobs {
@@ -75,4 +77,18 @@ export function closingOf(jobs: readonly HostJob[] | null, layout: ClosingJobs, 
   const outcomes = [...ended.map((job) => job.outcome), ...planned.map((leg) => legs[leg])]
   const outcome: EndOutcome = outcomes.includes('failure') ? 'failure' : outcomes.includes('cancelled') ? 'cancelled' : 'success'
   return { phases, end: { schema: 1, outcome, legs } }
+}
+
+/**
+ * The phase the comparison of what the legs built is reported as: none where the comparison did not run or no output was built by
+ * more than one leg, since then nothing was compared.
+ *
+ * @param verdict - What the comparison left, or null where it left nothing
+ * @param phase - The phase's name
+ * @returns The ended phase, a failure where two legs built an output to other bytes; or null
+ */
+export function portablePhaseOf(verdict: PortableVerdict | null, phase: string): EndedPhaseReport | null {
+  if (verdict === null || verdict.compared === 0) return null
+  const { passed, startedAt, endedAt } = verdict
+  return { schema: 1, phase, state: 'ended', outcome: passed ? 'success' : 'failure', startedAt, endedAt, url: null }
 }

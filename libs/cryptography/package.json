@@ -1,6 +1,6 @@
 {
   "name": "@hyperfrontend/cryptography",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "Production-grade cryptographic primitives with isomorphic APIs for browser and Node.js environments.",
   "license": "MIT",
   "sideEffects": false,
@@ -35,11 +35,11 @@
     "security"
   ],
   "dependencies": {
-    "@hyperfrontend/data-utils": "1.0.7",
-    "@hyperfrontend/random-generator-utils": "0.2.7",
-    "@hyperfrontend/string-utils": "1.0.8",
-    "@hyperfrontend/time-utils": "1.1.4",
-    "@hyperfrontend/immutable-api-utils": "1.0.9"
+    "@hyperfrontend/data-utils": "1.0.8",
+    "@hyperfrontend/random-generator-utils": "0.2.8",
+    "@hyperfrontend/string-utils": "1.0.9",
+    "@hyperfrontend/time-utils": "1.1.5",
+    "@hyperfrontend/immutable-api-utils": "1.0.10"
   },
   "funding": {
     "type": "github",

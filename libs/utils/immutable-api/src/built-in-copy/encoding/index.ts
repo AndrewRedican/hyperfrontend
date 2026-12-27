@@ -53,7 +53,7 @@ export const btoa = (data: string): string => _btoa(data)
  * (Safe copy) Namespace object containing all encoding utilities.
  * Note: Importing this imports all methods in this namespace (no tree-shaking).
  */
-export const Encoding = _freeze({
+export const Encoding = /*#__PURE__*/ _freeze({
   createTextEncoder,
   createTextDecoder,
   atob,

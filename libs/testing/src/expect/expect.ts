@@ -109,10 +109,10 @@ export const expect: ExpectApi = /*#__PURE__*/ Object.assign(expectValue, {
       (received) => typeof received === 'number' && Math.abs(received - sample) < Math.pow(10, -precision) / 2
     ),
   not: {
-    objectContaining: negate(objectContaining, 'ObjectContaining'),
-    arrayContaining: negate(arrayContaining, 'ArrayContaining'),
-    stringContaining: negate(stringContaining, 'StringContaining'),
-    stringMatching: negate(stringMatching, 'StringMatching'),
+    objectContaining: /*#__PURE__*/ negate(objectContaining, 'ObjectContaining'),
+    arrayContaining: /*#__PURE__*/ negate(arrayContaining, 'ArrayContaining'),
+    stringContaining: /*#__PURE__*/ negate(stringContaining, 'StringContaining'),
+    stringMatching: /*#__PURE__*/ negate(stringMatching, 'StringMatching'),
   },
   assertions: (count: number): void => requireAssertionCount(count),
   hasAssertions: (): void => requireAssertionCount(-1),

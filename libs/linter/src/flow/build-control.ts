@@ -12,7 +12,7 @@ import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { context } from './builder'
 
 /** The kinds this module builds. */
-const CONTROL = createSet<string>([
+const CONTROL = /*#__PURE__*/ createSet<string>([
   'IfStatement',
   'ConditionalExpression',
   'LogicalExpression',
@@ -34,7 +34,7 @@ const CONTROL = createSet<string>([
 ])
 
 /** The statements a label attaches to rather than wrapping. */
-const LABELLED_CONTROL = createSet<string>([
+const LABELLED_CONTROL = /*#__PURE__*/ createSet<string>([
   'WhileStatement',
   'DoWhileStatement',
   'ForStatement',
@@ -44,7 +44,7 @@ const LABELLED_CONTROL = createSet<string>([
 ])
 
 /** The assignment operators that evaluate their right side only sometimes. */
-const SHORT_CIRCUIT_ASSIGNMENTS = createSet<string>(['&&=', '||=', '??='])
+const SHORT_CIRCUIT_ASSIGNMENTS = /*#__PURE__*/ createSet<string>(['&&=', '||=', '??='])
 
 /**
  * Whether a node forks or jumps.

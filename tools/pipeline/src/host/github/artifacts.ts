@@ -2,7 +2,8 @@
  * Reads a file out of an artifact a job of the run uploaded, through the REST interface: the
  * artifacts of the run are listed by name, the newest one that has not expired is downloaded, its
  * bytes are checked against the digest the host keeps for it, and the file is read out of the
- * archive. A job of the same run reads what another job left this way, once that job has ended.
+ * archive. A job of the same run reads what another job left this way, once that job has ended,
+ * and a job reads what an earlier run left by naming that run.
  *
  * @module host/github/artifacts
  */
@@ -53,6 +54,7 @@ export type ReadArtifactFile = (artifact: string, file: string) => Promise<strin
  *
  * @param env - The workflow environment
  * @param request - The request function
+ * @param earlier - The id of an earlier run whose artifacts are read in place of this run's
  * @returns The reader, rejecting with what was missing or what the host answered; null when the environment lacks the token, repository or run id
  *
  * @example The results the Windows leg uploaded
@@ -61,8 +63,9 @@ export type ReadArtifactFile = (artifact: string, file: string) => Promise<strin
  * const results = await read?.('pipeline-results-windows', 'results-windows.json')
  * ```
  */
-export function githubArtifactFile(env: GitHubEnvironment, request: BinaryFetch): ReadArtifactFile | null {
-  const { GITHUB_TOKEN: token, GITHUB_REPOSITORY: repository, GITHUB_RUN_ID: run } = env
+export function githubArtifactFile(env: GitHubEnvironment, request: BinaryFetch, earlier?: number): ReadArtifactFile | null {
+  const { GITHUB_TOKEN: token, GITHUB_REPOSITORY: repository } = env
+  const run = earlier ?? env.GITHUB_RUN_ID
   if (token === undefined || repository === undefined || run === undefined) return null
   const actions = `${apiUrlOf(env)}/repos/${repository}/actions`
   const answered = async (url: string): Promise<BinaryResponse> => {

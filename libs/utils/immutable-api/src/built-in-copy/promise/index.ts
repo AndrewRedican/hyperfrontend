@@ -61,7 +61,7 @@ export const promiseWithResolvers = /*#__PURE__*/ (_Promise as any).withResolver
  * (Safe copy) Namespace object containing all Promise factory functions.
  * Note: Importing this imports all methods in this namespace (no tree-shaking).
  */
-export const Promise = _freeze({
+export const Promise = /*#__PURE__*/ _freeze({
   create: createPromise,
   resolve: promiseResolve,
   reject: promiseReject,

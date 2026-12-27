@@ -137,6 +137,7 @@ export const PACKAGED_RULES: Readonly<Record<string, () => Promise<RuleModuleExp
   'readme-paragraph-length': () => import('./conventions/readme-paragraph-length'),
   'require-codeblock-language': () => import('./conventions/require-codeblock-language'),
   'require-node-protocol': () => import('./conventions/require-node-protocol'),
+  'require-pure-annotation': () => import('./conventions/require-pure-annotation'),
   'require-yield': () => import('./javascript/require-yield'),
   'typescript/adjacent-overload-signatures': () => import('./typescript/adjacent-overload-signatures'),
   'typescript/ban-ts-comment': () => import('./typescript/ban-ts-comment'),

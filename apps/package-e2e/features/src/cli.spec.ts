@@ -23,7 +23,7 @@ import { gunzipSync } from 'node:zlib'
 import { describe, it, expect } from '@hyperfrontend/testing'
 import { createTempDir } from '@hyperfrontend/testing/fs'
 import { cleanSignalExit, sendSignal, shimCommand } from '@hyperfrontend/testing/process'
-import { builtWidget, recordedWidget } from './support/widget-digests'
+import { builtWidget, expectedWidget, recordWidget } from './support/widget-digests'
 
 const require = createRequire(import.meta.url)
 
@@ -422,12 +422,13 @@ export default contract
       expect(rebuiltRelease).toBe(readFileSync(join(outDir, RELEASE_MANIFEST), 'utf8'))
     })
 
-    nodeIt('builds the fixed widget to the recorded file digests on every platform', (t) => {
+    nodeIt('builds the fixed widget to the files it must list and records their digests for the platforms to be compared', (t) => {
       const built = builtWidget(release?.files ?? [], outDir)
-      // why: The digest of each platform's run is printed with every file beneath it, so a leg that builds other bytes says which file differs and a deliberate change copies the new values from here.
       t.diagnostic(`${RELEASE_MANIFEST} sha256 on ${process.platform}: ${built.digest}`)
       release?.files.forEach((file) => t.diagnostic(`  ${file.sha256}  ${file.path}`))
-      expect(built).toEqual(recordedWidget(outDir))
+      // why: No platform's bytes are written down here: each leg hands its own to the pipeline, which fails the run when two legs differ.
+      recordWidget(built)
+      expect(built).toEqual(expectedWidget(outDir))
     })
 
     describe('installed into an isolated consumer', () => {

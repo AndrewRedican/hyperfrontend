@@ -12,7 +12,7 @@ export const HF_BUILD_EXIT_ERROR = 1
 /** Default config file basename resolved against `cwd` when `--config` is omitted. */
 export const HF_BUILD_DEFAULT_CONFIG_NAME = 'builder.config.json'
 
-const HELP_TEXT = [
+const HELP_TEXT = /*#__PURE__*/ [
   'Usage: hf-build [options]',
   '',
   'Options:',

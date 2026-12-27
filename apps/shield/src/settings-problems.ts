@@ -55,6 +55,9 @@ export function settingsProblems(settings: ShieldSettings): string[] {
           ...(isSafeInteger(settings.edge.ruleAllowance) && settings.edge.ruleAllowance >= 1 && settings.edge.ruleAllowance <= 100
             ? []
             : ['edge.ruleAllowance must be an integer from 1 to 100.']),
+          ...(isSafeInteger(settings.edge.callsPerHour) && settings.edge.callsPerHour >= 2 && settings.edge.callsPerHour <= 100000
+            ? []
+            : ['edge.callsPerHour must be an integer from 2 to 100000.']),
         ]),
   ]
 }

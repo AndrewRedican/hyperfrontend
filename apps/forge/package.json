@@ -5,10 +5,10 @@
   "type": "module",
   "private": true,
   "dependencies": {
-    "@hyperfrontend/forge": "0.13.1",
-    "@hyperfrontend/immutable-api-utils": "1.0.9",
-    "@hyperfrontend/linter": "0.4.2",
-    "@hyperfrontend/server": "0.9.1",
-    "@hyperfrontend/versioning": "0.14.1"
+    "@hyperfrontend/forge": "0.13.2",
+    "@hyperfrontend/immutable-api-utils": "1.0.10",
+    "@hyperfrontend/linter": "0.5.0",
+    "@hyperfrontend/server": "0.9.2",
+    "@hyperfrontend/versioning": "0.14.2"
   }
 }

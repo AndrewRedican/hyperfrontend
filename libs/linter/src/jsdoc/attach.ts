@@ -18,7 +18,7 @@ import { positionAt } from '../text/lines'
 import { parseJsdoc } from './parse'
 
 /** The declarations whose comment sits before the export wrapping them, when one does. */
-const DECLARATIONS = createSet<string>([
+const DECLARATIONS = /*#__PURE__*/ createSet<string>([
   'TSInterfaceDeclaration',
   'TSTypeAliasDeclaration',
   'TSEnumDeclaration',
@@ -27,7 +27,7 @@ const DECLARATIONS = createSet<string>([
 ])
 
 /** The expressions whose comment may sit before the statement or property holding them. */
-const EXPRESSIONS = createSet<string>([
+const EXPRESSIONS = /*#__PURE__*/ createSet<string>([
   'TSDeclareFunction',
   'ClassExpression',
   'ObjectExpression',
@@ -37,7 +37,7 @@ const EXPRESSIONS = createSet<string>([
 ])
 
 /** The parents an expression's search for a comment stops at, the comment before them counting. */
-const HOLDERS = createSet<string>([
+const HOLDERS = /*#__PURE__*/ createSet<string>([
   'AssignmentPattern',
   'VariableDeclaration',
   'ExpressionStatement',
@@ -49,7 +49,7 @@ const HOLDERS = createSet<string>([
 ])
 
 /** The parents that invoke an expression, before which a comment documents the call, not the expression. */
-const INVOCATIONS = createSet<string>(['CallExpression', 'NewExpression'])
+const INVOCATIONS = /*#__PURE__*/ createSet<string>(['CallExpression', 'NewExpression'])
 
 /** How far a block may sit from the node it documents. */
 export interface AttachSettings {
@@ -179,7 +179,7 @@ export function commentBefore(file: RuleFile, tree: Node, node: Node, settings: 
 }
 
 /** The blocks parsed so far, by comment start, per program. */
-const parsed = createWeakMap<Node, Map<number, JsdocBlock>>()
+const parsed = /*#__PURE__*/ createWeakMap<Node, Map<number, JsdocBlock>>()
 
 /**
  * The JSDoc block documenting a node, parsed once per comment.

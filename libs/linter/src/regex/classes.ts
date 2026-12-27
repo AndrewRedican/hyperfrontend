@@ -28,13 +28,13 @@ import { codePointOf } from './reader'
 export type AnyClassNode = CharacterClassNode | ExpressionCharacterClassNode
 
 /** The characters a `v` class only takes escaped. */
-const CLASS_SET_SYNTAX = createSet('()[]{}/-\\|'.split(''))
+const CLASS_SET_SYNTAX = /*#__PURE__*/ createSet(/*#__PURE__*/ '()[]{}/-\\|'.split(''))
 
 /** The punctuators a `v` class refuses doubled. */
-const RESERVED_DOUBLE_PUNCTUATORS = createSet('&!#$%*+,.:;<=>?@^`~'.split(''))
+const RESERVED_DOUBLE_PUNCTUATORS = /*#__PURE__*/ createSet(/*#__PURE__*/ '&!#$%*+,.:;<=>?@^`~'.split(''))
 
 /** The letters of the class escapes the legacy grammar keeps apart from a range. */
-const CLASS_ESCAPE_LETTERS = createSet('dDsSwW'.split(''))
+const CLASS_ESCAPE_LETTERS = /*#__PURE__*/ createSet(/*#__PURE__*/ 'dDsSwW'.split(''))
 
 /**
  * Whether a class or an operand can match a string of other than one character, which a negated

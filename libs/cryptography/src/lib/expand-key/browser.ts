@@ -10,4 +10,4 @@ import { createExpandKey } from './create-expand-key'
  * @param usages - The operations the key may perform: `'encrypt'`, `'decrypt'`, or both
  * @returns A non-extractable AES-GCM key limited to the given usages
  */
-export const expandKey = createExpandKey(subtle)
+export const expandKey = /*#__PURE__*/ createExpandKey(subtle)

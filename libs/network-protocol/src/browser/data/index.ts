@@ -6,7 +6,7 @@
 import { createHash } from '@hyperfrontend/cryptography/browser'
 import { createDataFactory } from '../../lib/data/creators/create-data-factory'
 
-export const createData = createDataFactory(createHash)
+export const createData = /*#__PURE__*/ createDataFactory(createHash)
 export type { JSONString, SerializedData, Data, DataCreater, SchemaCreater } from '../../lib/data/model'
 export type { State } from '../../lib/data/validations/is-valid-message'
 export { getSchema } from '../../lib/data/creators/get-schema'

@@ -17,6 +17,7 @@ import type { Envelope, GraphBody } from '@hyperfrontend/workspace/graph'
 import type { RunReport } from '../src/pipeline/environment'
 import type { RunOutcome } from '../src/pipeline/execute'
 import type { Environment, Plan, PlanTask, RunResults } from '../src/pipeline/model'
+import type { PortableVerdict } from '../src/pipeline/portable'
 import type { EarlierReads } from '../src/run-state/earlier'
 import type { OtherCheck } from '../src/run-state/other-checks'
 import type { AttemptWriter } from '../src/run-state/writer'
@@ -27,7 +28,9 @@ import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { HOST_LAYOUT } from '../src/host/layout'
 import { explorerDocument } from '../src/pipeline/explorer'
+import { PORTABLE_VERDICT } from '../src/pipeline/portable'
 import { pause } from '../src/pipeline/siblings'
+import { portablePhaseOf } from '../src/run-state/close'
 import { withCoverage } from '../src/run-state/coverage'
 import { withheldVariables } from '../src/run-state/credentials'
 import { mergesOf } from '../src/run-state/merges'
@@ -259,6 +262,7 @@ export function runStateCommands(context: RunStateContext): RunStateCommands {
         jobs,
         layout: { phases: HOST_LAYOUT.phases, watched: HOST_LAYOUT.watchedJobs },
         otherChecks,
+        portable: portablePhaseOf(readJson<PortableVerdict>(PORTABLE_VERDICT), HOST_LAYOUT.portablePhase),
         node: process.version,
         readAt,
       })

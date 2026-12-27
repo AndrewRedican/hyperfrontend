@@ -1,5 +1,5 @@
 /** The rules of what is read: a file with its line numbers and colours, a diff, and Markdown as it is rendered. */
-export const READING_RULES = [
+export const READING_RULES = /*#__PURE__*/ [
   '.blob{display:flex;overflow-x:auto;background:var(--sunk)}.blob pre{margin:0;padding:.6rem 0}',
   '.blob .lines{position:sticky;left:0;flex:none;padding-inline:.75rem .6rem;text-align:right;color:var(--muted);background:var(--sunk);border-right:1px solid var(--line);user-select:none}',
   '.blob .lines a{display:block;color:inherit}.blob .code{flex:1;min-width:max-content;tab-size:4}',

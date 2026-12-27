@@ -205,7 +205,16 @@ jobs:
           path: .hf/pipeline
           merge-multiple: true
 
+      - name: Compare portable outputs
+        id: portable
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # why: a task that kept an earlier run's outcome recorded its output in that run, whose results are read through the API
+        # why: an output that must be the same bytes on every platform is built by each leg, and only here are the legs' results together; each leg's bytes are compared with the others' and with nothing written down, so a deliberate change passes and a platform that builds other bytes fails
+        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts portable
+
       - name: Close run state
+        # why: the comparison above is a phase of the run, so the attempt is ended with it when it failed too
+        if: success() || steps.portable.outcome == 'failure'
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts close --main

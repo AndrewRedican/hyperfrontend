@@ -45,7 +45,7 @@ export const DEFAULT_LOG_OPTIONS: Required<Omit<GitLogOptions, 'from' | 'to' | '
  * Git log format string for structured output.
  * Uses ASCII delimiters that won't appear in commit messages.
  */
-const LOG_FORMAT = ['%H', '%an', '%ae', '%aI', '%cn', '%ce', '%cI', '%s', '%b', '%P', '%D'].join('%x00')
+const LOG_FORMAT = /*#__PURE__*/ ['%H', '%an', '%ae', '%aI', '%cn', '%ce', '%cI', '%s', '%b', '%P', '%D'].join('%x00')
 
 /**
  * Record separator for commit entries.

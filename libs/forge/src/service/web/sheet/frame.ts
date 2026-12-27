@@ -1,5 +1,5 @@
 /** The rules of every page's frame: the reset, type, the line at the top, the foot, and the small parts every view is built from. */
-export const FRAME_RULES = [
+export const FRAME_RULES = /*#__PURE__*/ [
   '*,*::before,*::after{box-sizing:border-box}',
   'html{-webkit-text-size-adjust:100%;text-size-adjust:100%}',
   'body{margin:0;font:1rem/1.55 var(--font-text);color:var(--ink);background:var(--surface);overflow-wrap:break-word}',

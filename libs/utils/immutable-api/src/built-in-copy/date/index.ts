@@ -75,7 +75,7 @@ export const dateUTC = _Date.UTC
  * (Safe copy) Namespace object containing Date factory and static methods.
  * Note: Importing this imports all methods in this namespace (no tree-shaking).
  */
-export const Date = _freeze({
+export const Date = /*#__PURE__*/ _freeze({
   create: createDate,
   now: dateNow,
   parse: dateParse,

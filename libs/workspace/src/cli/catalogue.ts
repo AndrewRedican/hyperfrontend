@@ -206,16 +206,16 @@ function answeringHelp(handler: Command, usage: string, within?: number): readon
 
 /** The commands by name, each with its usage; `run` is not among them, since the dispatch answers it itself. */
 export const COMMANDS: Readonly<Record<string, readonly [Command, string]>> = {
-  'run-many': answeringHelp(runMany, MANY_USAGE),
-  affected: answeringHelp(affected, AFFECTED_USAGE),
-  format: answeringHelp(format, FORMAT_USAGE),
-  generate: answeringHelp(generate, GENERATE_USAGE),
-  show: answeringHelp(show, SHOW_USAGE),
-  graph: answeringHelp((argv, session) => runGraph(argv, session.root, session), GRAPH_USAGE),
+  'run-many': /*#__PURE__*/ answeringHelp(runMany, MANY_USAGE),
+  affected: /*#__PURE__*/ answeringHelp(affected, AFFECTED_USAGE),
+  format: /*#__PURE__*/ answeringHelp(format, FORMAT_USAGE),
+  generate: /*#__PURE__*/ answeringHelp(generate, GENERATE_USAGE),
+  show: /*#__PURE__*/ answeringHelp(show, SHOW_USAGE),
+  graph: /*#__PURE__*/ answeringHelp((argv, session) => runGraph(argv, session.root, session), GRAPH_USAGE),
   // why: Git's own arguments follow the hook's name, and a help word read among them would skip the hook and exit cleanly
-  hooks: answeringHelp(runHooksCommand, HOOKS_USAGE, 2),
-  push: answeringHelp(runPushCommand, PUSH_USAGE),
-  watch: answeringHelp(runWatchCommand, WATCH_USAGE),
+  hooks: /*#__PURE__*/ answeringHelp(runHooksCommand, HOOKS_USAGE, 2),
+  push: /*#__PURE__*/ answeringHelp(runPushCommand, PUSH_USAGE),
+  watch: /*#__PURE__*/ answeringHelp(runWatchCommand, WATCH_USAGE),
 }
 
 /** What the command line prints about itself. */

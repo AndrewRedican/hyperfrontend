@@ -14,7 +14,7 @@ import { fromCodePoint } from '@hyperfrontend/immutable-api-utils/built-in-copy/
 import { codePointOf, hexValue, isAsciiLetter, isDigit, isOctalDigit } from './reader'
 
 /** The characters the single-letter control escapes stand for. */
-const CONTROL_ESCAPES = createMap<string, number>([
+const CONTROL_ESCAPES = /*#__PURE__*/ createMap<string, number>([
   ['t', 9],
   ['n', 10],
   ['v', 11],
@@ -23,7 +23,7 @@ const CONTROL_ESCAPES = createMap<string, number>([
 ])
 
 /** The sets the class escape letters stand for. */
-const CLASS_ESCAPES = createMap<string, CharacterSetKind>([
+const CLASS_ESCAPES = /*#__PURE__*/ createMap<string, CharacterSetKind>([
   ['d', 'digit'],
   ['D', 'digit'],
   ['s', 'space'],
@@ -33,13 +33,13 @@ const CLASS_ESCAPES = createMap<string, CharacterSetKind>([
 ])
 
 /** The characters a backslash may precede for themselves under the `u` or `v` flag. */
-const SYNTAX_CHARACTERS = createSet('^$\\.*+?()[]{}|/'.split(''))
+const SYNTAX_CHARACTERS = /*#__PURE__*/ createSet(/*#__PURE__*/ '^$\\.*+?()[]{}|/'.split(''))
 
 /** The punctuators a backslash may also precede for themselves inside a `v` class. */
-const CLASS_SET_RESERVED_PUNCTUATORS = createSet('&-!#%,:;<=>@`~'.split(''))
+const CLASS_SET_RESERVED_PUNCTUATORS = /*#__PURE__*/ createSet(/*#__PURE__*/ '&-!#%,:;<=>@`~'.split(''))
 
 /** The property names that match strings, which only the `v` flag admits. */
-const STRING_PROPERTIES = createSet([
+const STRING_PROPERTIES = /*#__PURE__*/ createSet([
   'Basic_Emoji',
   'Emoji_Keycap_Sequence',
   'RGI_Emoji_Modifier_Sequence',

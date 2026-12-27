@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.8](https://github.com/AndrewRedican/hyperfrontend/compare/47ed6807d2c979c2aef0a873419b6d9a3ce12baf...43aba60ed62340048b50b1ad27e3e9344236c49a) - 2026-12-27
+
+### Bug Fixes
+
+- let bundlers drop the depth traversal never read
+
+### Dependency Updates
+
+- **lib-builder:** let bundlers drop the help text never read
+- **lib-immutable-api-utils:** let bundlers drop namespaces never read
+
 ## [1.0.7](https://github.com/AndrewRedican/hyperfrontend/compare/718263b7ff587a4b250b641884a379de0893874f...b38a6c72356aac4a9eeb334419f2c2628176b732) - 2026-12-25
 
 ### Dependency Updates

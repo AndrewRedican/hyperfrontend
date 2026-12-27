@@ -54,6 +54,10 @@ describe('HOST_LAYOUT', () => {
     expect(HOST_LAYOUT.otherChecksPhase).toBe('other-checks')
   })
 
+  it('names the one phase that the comparison of what the legs built is reported as', () => {
+    expect(HOST_LAYOUT.portablePhase).toBe('portable')
+  })
+
   it('builds the binaries of a new builder tag with the builder native pipeline', () => {
     expect(HOST_LAYOUT.nativeBuilds).toEqual({ 'lib-builder': 'ci-lib-builder-native' })
   })

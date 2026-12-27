@@ -96,6 +96,12 @@ describe('githubArtifactFile', () => {
     ])
   })
 
+  it('lists the artifacts of an earlier run when one is named', async () => {
+    const host = hostOf({})
+    await githubArtifactFile(ENV, host.request, 41)?.(RECORDED_ARTIFACT, 'f').catch(() => undefined)
+    expect(host.asked).toEqual([`https://api.github.com/repos/o/r/actions/runs/41/artifacts?name=${RECORDED_ARTIFACT}&per_page=100`])
+  })
+
   it('takes the newest upload of a name a job run again uploaded twice', async () => {
     const later = archiveOf([{ name: 'results-windows.json', data: '{"attempt":2}' }])
     const [first] = RECORDED_LISTING.artifacts

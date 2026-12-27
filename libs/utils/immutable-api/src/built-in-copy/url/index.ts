@@ -95,7 +95,7 @@ export const createURLSearchParams = (
  * (Safe copy) Namespace object containing all URL utilities.
  * Note: Importing this imports all methods in this namespace (no tree-shaking).
  */
-export const URL = _freeze({
+export const URL = /*#__PURE__*/ _freeze({
   createURL,
   canParse,
   createObjectURL,

@@ -411,7 +411,7 @@ export const bigUint64ArrayOf = /*#__PURE__*/ _BigUint64Array.of.bind(_BigUint64
  * (Safe copy) Namespace object containing all TypedArray utilities.
  * Note: Importing this imports all methods in this namespace (no tree-shaking).
  */
-export const TypedArrays = _freeze({
+export const TypedArrays = /*#__PURE__*/ _freeze({
   createArrayBuffer,
   isView,
   createSharedArrayBuffer,

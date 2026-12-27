@@ -160,7 +160,7 @@ export const typeTag = (value: unknown): string => _Reflect.apply(_toString, val
  * Note: Importing this imports all methods in this namespace (no tree-shaking).
  * Named SafeObject instead of Object to avoid shadowing global Object during CJS module initialization.
  */
-export const SafeObject = _Object.freeze({
+export const SafeObject = /*#__PURE__*/ _Object.freeze({
   freeze,
   create,
   keys,

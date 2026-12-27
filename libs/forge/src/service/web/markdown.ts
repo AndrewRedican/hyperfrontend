@@ -231,11 +231,11 @@ function pictured(target: unknown, alt: string, sink: Sink): void {
 // note: The renderer of each kind; a kind without one writes its children, or its escaped value.
 const RENDERERS = /*#__PURE__*/ createMap<string, Renderer>([
   ['root', each],
-  ['paragraph', wrapped('p')],
-  ['blockquote', wrapped('blockquote')],
-  ['emphasis', wrapped('em')],
-  ['strong', wrapped('strong')],
-  ['delete', wrapped('del')],
+  ['paragraph', /*#__PURE__*/ wrapped('p')],
+  ['blockquote', /*#__PURE__*/ wrapped('blockquote')],
+  ['emphasis', /*#__PURE__*/ wrapped('em')],
+  ['strong', /*#__PURE__*/ wrapped('strong')],
+  ['delete', /*#__PURE__*/ wrapped('del')],
   ['break', (_node, sink) => void sink.parts.push('<br>')],
   ['thematicBreak', (_node, sink) => void sink.parts.push('<hr>')],
   ['text', (node, sink) => void sink.parts.push(escapeHtml(textOf(node.value)))],

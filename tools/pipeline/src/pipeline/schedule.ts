@@ -13,7 +13,7 @@
 import type { CoverageTotals } from '@hyperfrontend/forge/runs'
 import type { NearLimit } from '@hyperfrontend/testing/runner'
 import type { RunOutcome } from './execute'
-import type { Outcome as OutcomeKind, Weight } from './model'
+import type { Outcome as OutcomeKind, PortableOutputs, Weight } from './model'
 import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
@@ -56,6 +56,8 @@ export interface ScheduleResult {
   readonly coverage?: CoverageTotals
   /** The tests and spec files a test task that succeeded passed close to their time limit; absent when there are none. */
   readonly nearLimit?: readonly NearLimit[]
+  /** What a task that succeeded built that must be the same bytes on every platform; absent when it recorded nothing. */
+  readonly portable?: PortableOutputs
 }
 
 /** What a schedule needs. */
@@ -207,6 +209,7 @@ export async function runSchedule<Task extends ScheduleTask>(options: ScheduleOp
           ...result,
           ...(outcome.coverage === undefined ? {} : { coverage: outcome.coverage }),
           ...(outcome.nearLimit === undefined ? {} : { nearLimit: outcome.nearLimit }),
+          ...(outcome.portable === undefined ? {} : { portable: outcome.portable }),
         })
       })
     )

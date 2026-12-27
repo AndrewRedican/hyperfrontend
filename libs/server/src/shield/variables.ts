@@ -37,7 +37,7 @@ function asShieldKey(): Reader<Secret> {
  * ```typescript
  * const environment = defineEnvironment({ http: { PORT: optional(asPort(), 8080) }, shield: shieldVariables() })
  * const values = environment.load(process.env)
- * openShield({ service: 'statistics', origin: values.shield.SHIELD_ORIGIN, key: values.shield.SHIELD_KEY?.reveal() ?? null })
+ * openShield({ service: 'statistics', origin: values.shield.SHIELD_ORIGIN, key: values.shield.SHIELD_KEY })
  * ```
  */
 export function shieldVariables(): ShieldVariables {

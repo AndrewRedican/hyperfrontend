@@ -1077,6 +1077,13 @@
     "presets": {}
   },
   {
+    "id": "require-pure-annotation",
+    "family": "conventions",
+    "language": "code",
+    "fixable": true,
+    "presets": {}
+  },
+  {
     "id": "require-yield",
     "family": "core",
     "language": "code",

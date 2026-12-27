@@ -30,7 +30,7 @@ export const mapGroupBy = (_Map as any).groupBy
  * (Safe copy) Namespace object containing Map factory.
  * Note: Importing this imports all methods in this namespace (no tree-shaking).
  */
-export const Map = _freeze({
+export const Map = /*#__PURE__*/ _freeze({
   create: createMap,
   groupBy: mapGroupBy,
 } as const)

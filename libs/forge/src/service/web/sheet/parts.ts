@@ -1,5 +1,5 @@
 /** The rules of what lists things: a repository's strip, the stances, rows of files, commits, refs and repositories, and the marks on them. */
-export const PART_RULES = [
+export const PART_RULES = /*#__PURE__*/ [
   '.strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem 1.25rem;margin-bottom:1rem}',
   '.facts{display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;margin:0;padding:0;list-style:none;font-size:.875rem;color:var(--muted)}',
   '.fact,.fact>a{display:inline-flex;align-items:center;gap:.35rem}.fact a{color:inherit}.fact.warn{color:var(--notice)}.fact.fail{color:var(--removed)}',

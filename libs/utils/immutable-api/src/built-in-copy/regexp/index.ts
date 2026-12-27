@@ -23,6 +23,6 @@ export const createRegExp = (pattern: string | RegExp, flags?: string): RegExp =
  * (Safe copy) Namespace object containing RegExp factory.
  * Note: Importing this imports all methods in this namespace (no tree-shaking).
  */
-export const RegExp = _freeze({
+export const RegExp = /*#__PURE__*/ _freeze({
   create: createRegExp,
 } as const)

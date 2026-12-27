@@ -113,7 +113,7 @@ export const createTraversal: TraversalCreator<unknown> = (condition) => (target
 
 const condition: Condition = (config, key, value, path) => !(path.length < config.depth[0] || (config.depth[1] as number) < path.length)
 
-const traverseBetweenDepthRange = createTraversal(condition)
+const traverseBetweenDepthRange = /*#__PURE__*/ createTraversal(condition)
 
 /**
  * Invokes a callback function for every data point in the data structure of the target value to let you do read and write operations.

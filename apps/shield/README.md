@@ -29,7 +29,7 @@ The policy is the kernel's, described with the reason codes in the [shield modul
 
 ## The edge
 
-Every minute, given a Railway token, the shield writes the IPv4 exclusions in force into the edge rules of each service `edge.targets` names in [`service.config.ts`](service.config.ts), the gateway and Forge, which are the services with a public name, through Railway's API. It takes at most two of a service's three rules, whose names begin with `shield:`, and leaves every other rule as it stands. When the exclusions do not all fit, the newest go first. A service whose rules already say the same is not written. A service whose rules cannot be written does not stop the others: the turn's line reads `turn schedule=edge outcome=failed` and names each such service under `failed`. Without a token it writes no rules, and the services refuse the excluded clients themselves.
+Every minute, given a Railway token, the shield writes the IPv4 exclusions in force into the edge rules of each service `edge.targets` names in [`service.config.ts`](service.config.ts), the gateway, Forge and the demos, which are the services with a public address, through Railway's API. It takes at most two of a service's three rules, whose names begin with `shield:`, and leaves every other rule as it stands. When the exclusions do not all fit, the newest go first. A service whose rules already say the same is not written, and Railway is asked about a service only when the exclusions have changed or its rules were last read a quarter of an hour ago, so a rule changed by hand may stand that long. The shield makes at most `edge.callsPerHour` calls an hour, which is kept under the allowance of the token: a service the hour does not cover waits for a later turn, the one that waited longest first, and the turn's line fails and names it under `deferred`. A service whose rules cannot be written does not stop the others: the turn's line reads `turn schedule=edge outcome=failed` and names each such service under `failed` with the reason, as `failed="gateway:429,forge:ECONNRESET"`: the status Railway answered, Railway's own error, or the code of the connection's fault. Beside it the line carries the token's allowance as Railway's last answer stated it, under `rate-policy`, `rate-limit`, `rate-remaining`, `rate-reset` and `retry-after`. Without a token it writes no rules, and the services refuse the excluded clients themselves.
 
 The token is a project token of the services' environment, in `SHIELD_RAILWAY_PROJECT_TOKEN`. It is sent as `Project-Access-Token` and reaches that environment alone.
 
@@ -77,7 +77,7 @@ A key has at least 32 characters, and a project token is printable ASCII without
 
 ## Adding a caller
 
-1. Name it among the callers of [`service.config.ts`](service.config.ts), with the variable of its key and its role. A service whose edge the shield should also write goes among `edge.targets`, with its Railway service id.
+1. Name it among the callers of [`service.config.ts`](service.config.ts), with the variable of its key and its role. A service whose edge the shield should also write goes among `edge.targets`, under its name in the [Railway configuration](../../.railway/railway.ts) and with its Railway service id.
 2. Follow [Adding a private service](../../.railway/README.md#adding-a-private-service) for the key and the caller's two variables.
 
 ## Running it

@@ -8,7 +8,7 @@
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 
 /** Every tag name accepted: JSDoc's own, TypeScript's and TypeDoc's. */
-export const TAG_NAMES: ReadonlySet<string> = createSet<string>([
+export const TAG_NAMES: ReadonlySet<string> = /*#__PURE__*/ createSet<string>([
   'abstract',
   'access',
   'alias',
@@ -143,4 +143,4 @@ export const TAG_PREFERENCES: Readonly<Record<string, string>> = {
 }
 
 /** The inline tags JSDoc knows, written in braces inside a description. */
-export const INLINE_TAG_NAMES: ReadonlySet<string> = createSet<string>(['link', 'linkcode', 'linkplain', 'tutorial'])
+export const INLINE_TAG_NAMES: ReadonlySet<string> = /*#__PURE__*/ createSet<string>(['link', 'linkcode', 'linkplain', 'tutorial'])

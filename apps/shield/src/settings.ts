@@ -55,6 +55,8 @@ export type EdgeSettings = {
   readonly targets: readonly EdgeTarget[]
   /** How many edge rules the plan allows one service. The shield takes at most two and leaves the rest to rules of others. */
   readonly ruleAllowance: number
+  /** The most calls the shield makes to the platform's API in an hour, kept under what the platform allows the token. A service is counted as two, its read and its write. */
+  readonly callsPerHour: number
 }
 
 /** The structural settings the shield is built with. */

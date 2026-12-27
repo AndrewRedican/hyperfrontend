@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "type": "how-to",
+  "title": "How to run one shield for every service",
+  "problem": "Each of my services keeps its own list of excluded clients, so a scanner one service refuses starts fresh at the next, and nothing decides an exclusion once for all of them.",
+  "outcome": "A central shield that takes the offences every service reports, decides each by the kernel's policy under the reporting service's key, and serves one list that every service refuses from, still refusing from its last list while the central shield is down.",
+  "priority": "P1",
+  "packages": ["@hyperfrontend/server"],
+  "verification": {
+    "kind": "authored",
+    "verifiedAgainst": "@hyperfrontend/server@0.9.1",
+    "verifiedOn": "2026-12-26"
+  },
+  "complexity": "intermediate",
+  "estMinutes": 25,
+  "apis": [
+    { "package": "@hyperfrontend/server", "symbol": "connectShield" },
+    { "package": "@hyperfrontend/server", "symbol": "openShield" },
+    { "package": "@hyperfrontend/server", "symbol": "shieldVariables" },
+    { "package": "@hyperfrontend/server", "symbol": "excludedClients" },
+    { "package": "@hyperfrontend/server", "symbol": "tripwire" },
+    { "package": "@hyperfrontend/server", "symbol": "reportRefusals" },
+    { "package": "@hyperfrontend/server", "symbol": "defineReasons" },
+    { "package": "@hyperfrontend/server", "symbol": "exclusionUntil" },
+    { "package": "@hyperfrontend/server", "symbol": "isPublicAddress" },
+    { "package": "@hyperfrontend/server", "symbol": "subjectRange" },
+    { "package": "@hyperfrontend/server", "symbol": "keepableText" },
+    { "package": "@hyperfrontend/server", "symbol": "Exclusion" },
+    { "package": "@hyperfrontend/server", "symbol": "ExclusionReason" },
+    { "package": "@hyperfrontend/server", "symbol": "serviceKey" },
+    { "package": "@hyperfrontend/server", "symbol": "requireIdentity" },
+    { "package": "@hyperfrontend/server", "symbol": "Principal" },
+    { "package": "@hyperfrontend/server", "symbol": "asSecret" },
+    { "package": "@hyperfrontend/server", "symbol": "guard" },
+    { "package": "@hyperfrontend/server", "symbol": "startService" }
+  ],
+  "prerequisites": {
+    "knowledge": [
+      "Node.js 22.24 or later",
+      "Services on @hyperfrontend/server, behind a proxy that sets `X-Forwarded-For`",
+      "A private network the services share"
+    ]
+  },
+  "related": {
+    "guides": [
+      "put-routes-behind-an-identity-check",
+      "collect-the-logs-of-every-service",
+      "run-a-node-service-under-a-supervisor-and-a-proxy"
+    ],
+    "reference": [
+      "/docs/libraries/server/shield",
+      "/docs/libraries/server/identity",
+      "/docs/libraries/server/environment",
+      "/docs/libraries/server"
+    ]
+  },
+  "keywords": [
+    "shield",
+    "block scanners",
+    "IP blocklist",
+    "deny list",
+    "exclude clients",
+    "fail2ban alternative",
+    "WordPress probes",
+    "rate limit abuse",
+    "X-Forwarded-For",
+    "multiple services",
+    "central blocklist"
+  ]
+}

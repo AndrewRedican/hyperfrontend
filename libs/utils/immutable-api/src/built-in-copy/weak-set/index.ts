@@ -23,6 +23,6 @@ export const createWeakSet = <T extends WeakKey>(iterable?: Iterable<T> | null):
  * (Safe copy) Namespace object containing WeakSet factory.
  * Note: Importing this imports all methods in this namespace (no tree-shaking).
  */
-export const WeakSet = _freeze({
+export const WeakSet = /*#__PURE__*/ _freeze({
   create: createWeakSet,
 } as const)

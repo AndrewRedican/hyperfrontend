@@ -414,6 +414,7 @@ export default defineRailway(() => {
     },
     // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
     deploy: { drainingSeconds: 20, limitOverride: { containers: { cpu: 0.5, memoryBytes: 256000000 } } },
+    // why: no `cdn`, unlike the demos: Railway's CDN keeps one copy of a URL and answers every origin with it, whatever `Vary: Origin` says, and the two services grant origins by list, so a page of the site would be handed an answer granted to another origin or to none and its browser would refuse it
     // why: the count of each address's requests is kept in the process's memory, so a second replica would double what one address may send
     replicas: { 'europe-west4-drams3a': 1 },
   })

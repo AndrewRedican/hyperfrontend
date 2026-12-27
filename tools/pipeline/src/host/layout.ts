@@ -66,6 +66,8 @@ export interface RepositoryHostLayout {
   readonly phases: Readonly<Record<string, string>>
   /** The one phase that what others report on a run's commit is reported as: the runs of the other pipeline definitions, the checks of the host's applications and the marks set on the commit. */
   readonly otherChecksPhase: string
+  /** The one phase that the comparison of what the legs built for every platform is reported as. */
+  readonly portablePhase: string
   /** The jobs that are neither a leg nor a phase whose failure still fails the run, by their names on the host. */
   readonly watchedJobs: readonly string[]
   /** The few of the host's credential variables a publishing task keeps, because the registry's client asks the host with them. */
@@ -146,6 +148,7 @@ export const HOST_LAYOUT: RepositoryHostLayout = freeze({
     'dispatch-native-builds': 'native-builds',
   }),
   otherChecksPhase: 'other-checks',
+  portablePhase: 'portable',
   watchedJobs: freeze([]),
   provenanceVariables: freeze(['ACTIONS_ID_TOKEN_REQUEST_URL', 'ACTIONS_ID_TOKEN_REQUEST_TOKEN']),
   nativeBuilds: freeze({ 'lib-builder': 'ci-lib-builder-native' }),
