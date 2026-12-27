@@ -15,10 +15,10 @@ const WIDGET_METADATA = 'metadata.json'
  */
 const E2E_WIDGET_FILE_DIGESTS: Readonly<Record<string, string>> = {
   'README.md': '7f0d8fb5e5f2862359b71af73cbe5bdddff83d3f3713fce019355612770e7773',
-  'index.cjs': '67d0e94e964f4f9768859ff740d57129f20d31b2225381c0d1644864198c5abc',
+  'index.cjs': 'bead8f04f43d2c5e969eef604617c147349d35e44d15e10fdfb2d9b82749e8b5',
   'index.d.ts': '31af11da564fca247716dc0887f1752b07cd4c608ebcb8c3cdb9dd076fbfb921',
   'index.d.ts.map': 'fdb6171252550cfdfe284d69e9f4f19e32bd1ef7674c0012f1fc818dafb68061',
-  'index.mjs': 'fbae5ae1a62cb7ccaff13fbedeb1f79f478497b342b25e06997a0a732ba21a65',
+  'index.mjs': 'b5c80e7e9a18922d7b69a90d71b1aeaa9cddf0196843339ba2a2c2dbe628b675',
   'package.json': '6d75d88f9f2b0c9d8b43a838833053e5d2da80a14bdae3628b18a9c916205660',
 }
 
