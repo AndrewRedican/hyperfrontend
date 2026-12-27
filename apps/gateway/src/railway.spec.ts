@@ -9,16 +9,27 @@ import { environmentShape } from './environment'
 const STAND_IN = 'a-value-railway-fills-in-when-it-deploys'
 
 /**
- * Evaluates the Railway configuration the main pipeline applies before it deploys, and reads the variables it declares for one service.
+ * Evaluates the Railway configuration the main pipeline applies before it deploys, and finds one service in it.
+ *
+ * @param name - The service's name in the configuration.
+ * @returns The service as the configuration declares it, or `undefined` when it declares none of that name.
+ */
+async function declaredService(name: string): Promise<Extract<ResourceNode, { type: 'service' }> | undefined> {
+  const definition = await railway(createRailwayContext({ environment: 'production' }), project)
+  const resources: ResourceNode[] = (definition.resources ?? []).flat()
+  return resources.find(
+    (resource): resource is Extract<ResourceNode, { type: 'service' }> => resource.type === 'service' && resource.name === name
+  )
+}
+
+/**
+ * Reads the variables the Railway configuration declares for one service.
  *
  * @param name - The service's name in the configuration.
  * @returns Its variables as the configuration declares them.
  */
 async function declaredVariables(name: string): Promise<Record<string, VariableValue>> {
-  const definition = await railway(createRailwayContext({ environment: 'production' }), project)
-  const resources: ResourceNode[] = (definition.resources ?? []).flat()
-  const found = resources.find((resource) => resource.type === 'service' && resource.name === name)
-  return found?.type === 'service' ? (found.variables ?? {}) : {}
+  return (await declaredService(name))?.variables ?? {}
 }
 
 /**
@@ -53,5 +64,9 @@ describe('the Railway configuration of gateway', () => {
   it('names the two services by different hosts', async () => {
     const environment = deployedEnvironment(await declaredVariables('gateway'))
     expect(environment['GATEWAY_HOST_RUN_STATE']).not.toBe(environment['GATEWAY_HOST_STATISTICS'])
+  })
+
+  it("stays off Railway's CDN, which answers every origin with the one copy it kept of a URL", async () => {
+    expect((await declaredService('gateway'))?.cdn?.enabled ?? false).toBe(false)
   })
 })
