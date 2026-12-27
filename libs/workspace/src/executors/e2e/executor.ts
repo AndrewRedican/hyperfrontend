@@ -86,7 +86,8 @@ export function packPackage(distPath: string, workspaceRoot: string): string {
 }
 
 /**
- * Installs the tarball in the test project directory.
+ * Installs the tarball in the test project directory, beside whatever else the project depends on. The project's
+ * manifest and lock are read and never written, so a run leaves both as the repository holds them.
  *
  * @param tarballPath - The full path to the tarball file
  * @param testDir - The test project directory where the tarball will be installed
@@ -95,7 +96,8 @@ function installTarball(tarballPath: string, testDir: string): void {
   logger.info(`Installing ${tarballPath} in ${testDir}`)
 
   // why: the tarball sits under the workspace, whose path may hold a space, as in `C:\Users\Jane Doe`
-  const npm = shimCommand('npm', ['install', tarballPath, '--save-exact'])
+  // why: a saving install writes the tarball's hash into the lock, which changes with every build of the library
+  const npm = shimCommand('npm', ['install', tarballPath, '--no-save'])
   execFileSync(npm.file, npm.args, { cwd: testDir, encoding: 'utf-8', stdio: 'inherit', shell: npm.shell })
 
   logger.info(`Installation complete`)
