@@ -93,7 +93,12 @@ if (tag === null) {
 } else {
   const { value: releases, reason } = releasesOf(ci, process.env)
   if (releases === null) throw new Error(reason)
-  const release = await releases.create({ tag, title: tag, notes, prerelease: false })
+  const release = await releases.create({
+    tag,
+    title: tag,
+    notes,
+    prerelease: false,
+  })
   console.log(release.url)
 }
 ```

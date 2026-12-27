@@ -38,7 +38,12 @@ const environment = defineEnvironment({
   },
 })
 const { http, keys } = environment.load(process.env)
-const consumer = (secret) => ({ secret, tenant: 'acme', roles: ['consumer'], scopes: null })
+const consumer = (secret) => ({
+  secret,
+  tenant: 'acme',
+  roles: ['consumer'],
+  scopes: null,
+})
 const callers = requireIdentity(
   [serviceKey({ realm: 'shield', keys: { orders: consumer(keys.ORDERS_KEY), accounts: consumer(keys.ACCOUNTS_KEY) } })],
   { challenge: null }
@@ -139,7 +144,10 @@ const offences = route(
 )
 
 const service = await startService(
-  { port: http.PORT, steps: [health(), readiness(), router({ list, offences })] },
+  {
+    port: http.PORT,
+    steps: [health(), readiness(), router({ list, offences })],
+  },
   { report: (event) => console.log(formatEvent(event)) }
 )
 await waitForShutdown()
@@ -157,10 +165,21 @@ import { formatEvent, health, jsonResponse, readiness, route, router, startServi
 import { asPort, defineEnvironment, optional } from '@hyperfrontend/server/environment'
 import { excludedClients, openShield, shieldVariables, tripwire } from '@hyperfrontend/server/shield'
 
-const environment = defineEnvironment({ http: { PORT: optional(asPort(), 8080) }, shield: shieldVariables() })
+const environment = defineEnvironment({
+  http: { PORT: optional(asPort(), 8080) },
+  shield: shieldVariables(),
+})
 const values = environment.load(process.env)
 const report = (event) => console.log(formatEvent(event))
-const shield = openShield({ service: 'orders', origin: values.shield.SHIELD_ORIGIN, key: values.shield.SHIELD_KEY }, { report })
+const shield = openShield(
+  {
+    service: 'orders',
+    origin: values.shield.SHIELD_ORIGIN,
+    key: values.shield.SHIELD_KEY,
+  },
+  { report }
+)
+const listOrders = () => jsonResponse(200, { orders: [] })
 
 const service = await startService(
   {
@@ -170,7 +189,9 @@ const service = await startService(
       health(),
       readiness(),
       excludedClients(shield),
-      router({ orders: route('GET', '/orders', () => jsonResponse(200, { orders: [] })) }),
+      router({
+        orders: route('GET', '/orders', listOrders),
+      }),
       tripwire(shield),
     ],
   },
@@ -225,7 +246,11 @@ curl -H "X-Api-Key: $ORDERS_KEY" http://127.0.0.1:4000/v1/exclusions
         {
           "code": "scan.wordpress",
           "at": 1798311812020,
-          "evidence": { "method": "GET", "path": "/wp-login.php", "service": "orders" },
+          "evidence": {
+            "method": "GET",
+            "path": "/wp-login.php",
+            "service": "orders"
+          },
           "note": null
         }
       ],
