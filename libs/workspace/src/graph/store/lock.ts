@@ -3,7 +3,9 @@
  * The lock one writer of the state directory holds: a file that appears already holding the
  * writer's pid, stale once its writer is dead or it has outlived a bound, so a crashed build never
  * blocks the next one; a second writer waits for it, then proceeds. A lock is removed only while it
- * still holds the pid that was judged, so a writer never deletes its successor's lock.
+ * still holds the pid that was judged, so a writer never deletes its successor's lock. A lock its
+ * holder is still letting go of is waited for like a live one: Windows keeps a removed file's name
+ * until every handle on it has closed, and refuses to read or remove it meanwhile.
  *
  * @module graph/store/lock
  */
@@ -28,6 +30,9 @@ export interface LockOptions {
 
 /** The lock file's name within the state directory. */
 export const LOCK_FILE = '.lock'
+
+/** The codes a file system answers with while another process still has a handle on the file. */
+const HELD_CODES: readonly string[] = ['EPERM', 'EBUSY']
 
 /**
  * Whether a process is alive.
@@ -98,6 +103,25 @@ function removeHeldBy(path: string, holder: string | null): void {
 }
 
 /**
+ * Clears the lock out of the way when it no longer protects anything.
+ *
+ * @param path - The lock file
+ * @param staleMs - The bound on its age, in milliseconds
+ * @returns True when taking the lock is worth trying at once; false while a live process holds it, or still has a handle on a lock it has let go of
+ */
+function clearStale(path: string, staleMs: number): boolean {
+  try {
+    const stale = staleHolder(path, staleMs)
+    if (stale === undefined) return false
+    removeHeldBy(path, stale)
+    return true
+  } catch (error) {
+    if (!HELD_CODES.includes((error as NodeJS.ErrnoException).code as string)) throw error
+    return false
+  }
+}
+
+/**
  * Pauses the thread.
  *
  * @param ms - How long, in milliseconds
@@ -151,10 +175,9 @@ export function withLock<Result>(directory: string, work: () => Result, options:
   const deadline = dateNow() + timeoutMs
   const own = `${process.pid}\n`
   while (!tryLock(path, own)) {
-    const stale = staleHolder(path, staleMs)
-    if (stale !== undefined) removeHeldBy(path, stale)
-    else if (dateNow() >= deadline) throw createError(`the graph state at ${directory} is locked by another process`)
-    else pause(pollMs)
+    if (clearStale(path, staleMs)) continue
+    if (dateNow() >= deadline) throw createError(`the graph state at ${directory} is locked by another process`)
+    pause(pollMs)
   }
   try {
     return work()
