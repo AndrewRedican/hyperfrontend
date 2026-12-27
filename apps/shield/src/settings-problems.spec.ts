@@ -64,13 +64,14 @@ describe('settingsProblems', () => {
     expect(
       settingsProblems({
         ...SETTINGS,
-        edge: { ...EDGE, api: 'https://', environmentId: '', targets: [{ name: 'x', serviceId: '' }], ruleAllowance: 0 },
+        edge: { ...EDGE, api: 'https://', environmentId: '', targets: [{ name: 'x', serviceId: '' }], ruleAllowance: 0, callsPerHour: 1 },
       })
     ).toEqual([
       'edge.api must be an https URL.',
       'edge.environmentId must not be empty.',
       'edge.targets[0].serviceId must not be empty.',
       'edge.ruleAllowance must be an integer from 1 to 100.',
+      'edge.callsPerHour must be an integer from 2 to 100000.',
     ])
   })
 })

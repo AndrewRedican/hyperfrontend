@@ -34,6 +34,7 @@ const SETTINGS: EdgeSettings = {
   environmentId: 'env',
   targets: [{ name: 'stats', serviceId: 'svc' }],
   ruleAllowance: 3,
+  callsPerHour: 1000,
 }
 
 /** What a stand-in of the platform answers each call with. */

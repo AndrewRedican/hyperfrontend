@@ -42,6 +42,7 @@ export const SETTINGS: ShieldSettings = {
     environmentId: 'env',
     targets: [{ name: 'statistics', serviceId: 'svc' }],
     ruleAllowance: 3,
+    callsPerHour: 1000,
   },
 }
 

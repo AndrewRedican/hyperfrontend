@@ -16,7 +16,7 @@ import { credentialKey, requireIdentity, serviceKey } from '@hyperfrontend/serve
 import { openLines } from '@hyperfrontend/server/lines'
 import { defineReasons } from '@hyperfrontend/server/shield'
 import { rateLimit } from '@hyperfrontend/server/store'
-import { pushEdge } from './edge'
+import { createEdgeSync } from './edge-sync'
 import { environmentShape } from './environment'
 import { githubMetaRanges } from './host/github/meta'
 import { openKin } from './kin'
@@ -180,7 +180,9 @@ export function defineShield(deps: ShieldDeps): ServiceDefinition<ShieldEnvironm
       })
       const boundaries = { signal: context.signal, report: quietTurns(context.report) }
       const token = values.edge.SHIELD_RAILWAY_PROJECT_TOKEN?.reveal() ?? null
-      const edge = settings.edge
+      // why: the sync remembers what each service's edge says, so one is made for the life of the process and not one a turn
+      const sync =
+        settings.edge === null || token === null ? null : createEdgeSync({ settings: settings.edge, token, fetch: deps.fetchEdge, now })
       const schedules = [
         startSchedule(
           { name: 'expire', everyMs: MINUTE_MS, maxTurnMs: MINUTE_MS, turn: async () => void (await policy.expire()) },
@@ -190,7 +192,7 @@ export function defineShield(deps: ShieldDeps): ServiceDefinition<ShieldEnvironm
           { name: 'kin', everyMs: DAY_MS, maxTurnMs: MINUTE_MS, turn: async (turn) => void (await kin.refresh(turn.signal)) },
           boundaries
         ),
-        ...(edge === null || token === null
+        ...(sync === null
           ? []
           : [
               startSchedule(
@@ -201,7 +203,7 @@ export function defineShield(deps: ShieldDeps): ServiceDefinition<ShieldEnvironm
                   turn: async (turn) => {
                     const at = now()
                     const inForce = ledger.exclusions().filter((exclusion) => exclusion.until === null || exclusion.until > at)
-                    await pushEdge({ settings: edge, token, fetch: deps.fetchEdge }, inForce, turn.signal, turn.annotate)
+                    await sync(inForce, turn.signal, turn.annotate)
                   },
                 },
                 boundaries
