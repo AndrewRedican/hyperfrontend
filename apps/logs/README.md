@@ -16,7 +16,7 @@ Every caller has a key of its own, sent as `X-Api-Key`, and the callers are the 
 
 A writer may call 120 times a minute. A line is cut at 8,192 characters, and one from a clock ahead of the service's is taken as written now. The two operator routes answer a caller on the machine itself and nobody else, whatever key it holds. `GET /healthz` and `GET /readyz` answer the platform.
 
-A line is removed after 7 days. Past 400,000 lines in all, each writer keeps its newest 80,000, so a service that floods the store loses its own history and no other's. The service's own lines go to its standard output alone.
+A line is removed after 7 days. The store also has a limit of lines in all, and each writer an equal share of it: past the limit, a writer keeps its newest lines up to its share, so a service that floods the store loses its own history and no other's. Both bounds are the `retention` of [`service.config.ts`](service.config.ts), and the writers that share the limit are its callers. The service's own lines go to its standard output alone.
 
 ## Reading the lines
 
