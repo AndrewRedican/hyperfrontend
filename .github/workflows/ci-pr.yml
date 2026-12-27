@@ -250,7 +250,16 @@ jobs:
           path: .hf/pipeline
           merge-multiple: true
 
+      - name: Compare portable outputs
+        id: portable
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # why: a task that kept an earlier run's outcome recorded its output in that run, whose results are read through the API
+        # why: an output that must be the same bytes on every platform is built by each leg, and only here are the legs' results together; each leg's bytes are compared with the others' and with nothing written down, so a deliberate change passes and a platform that builds other bytes fails
+        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts portable
+
       - name: Close run state
+        # why: the comparison above is a phase of the run, so the attempt is ended with it when it failed too
+        if: success() || steps.portable.outcome == 'failure'
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts close
@@ -261,13 +270,6 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         # why: on main a publish is decided from how each leg's job ended and the results it uploaded, read through the API; nothing publishes here, so this reads them the same way once the legs have ended, and a change to the gate or to what the host answers fails this run and never first at a release
         run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts gate --summary
-
-      - name: Compare portable outputs
-        if: always()
-        env:
-          GITHUB_TOKEN: ${{ github.token }} # why: a task that kept an earlier run's outcome recorded its output in that run, whose results are read through the API
-        # why: an output that must be the same bytes on every platform is built by each leg, and only here are the legs' results together; each leg's bytes are compared with the others' and with nothing written down, so a deliberate change passes and a platform that builds other bytes fails
-        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts portable
 
       - name: Status
         if: always()
