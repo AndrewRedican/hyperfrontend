@@ -67,8 +67,14 @@ export function replaceDependencyVersion(filePath: string, packageName: string, 
  * @param value - The dependency version string to check
  * @param tgzPrefix - The expected tgz filename prefix (e.g., "hyperfrontend-my-package-")
  * @returns true if the value is a file: reference containing a matching tgz
+ *
+ * @example Only a tarball of the package matches
+ * ```typescript
+ * isTgzReference('file:../../packs/acme-core-1.0.0.tgz', 'acme-core-') // true
+ * isTgzReference('1.0.0', 'acme-core-') // false
+ * ```
  */
-function isTgzReference(value: string, tgzPrefix: string): boolean {
+export function isTgzReference(value: string, tgzPrefix: string): boolean {
   return value.startsWith('file:') && value.includes(tgzPrefix) && value.endsWith('.tgz')
 }
 
@@ -79,8 +85,14 @@ function isTgzReference(value: string, tgzPrefix: string): boolean {
  * @param tgzPrefix - The tgz filename prefix to look for
  * @param newTgzName - The new tgz filename to use
  * @returns The updated value with the new tgz filename
+ *
+ * @example The directory stays, the filename changes
+ * ```typescript
+ * replaceTgzInValue('file:../../packs/acme-core-1.0.0.tgz', 'acme-core-', 'acme-core-1.1.0.tgz')
+ * // => 'file:../../packs/acme-core-1.1.0.tgz'
+ * ```
  */
-function replaceTgzInValue(value: string, tgzPrefix: string, newTgzName: string): string {
+export function replaceTgzInValue(value: string, tgzPrefix: string, newTgzName: string): string {
   const lastSlashIndex = value.lastIndexOf('/')
   const tgzStartIndex = lastSlashIndex >= 0 ? lastSlashIndex + 1 : value.indexOf(':') + 1
 

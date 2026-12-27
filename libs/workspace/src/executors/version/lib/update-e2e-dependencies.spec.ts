@@ -18,8 +18,46 @@ const workspace = useTempDir({
     }),
     'e2e/tar/package.json': JSON.stringify({ name: 'e2e-tar', dependencies: { '@scope/core': 'file:../../packs/scope-core-1.0.0.tar' } }),
     'e2e/none/package.json': JSON.stringify({ name: 'e2e-none', dependencies: { other: '1.0.0' } }),
+    'e2e/locked/package.json': JSON.stringify({
+      name: 'e2e-locked',
+      dependencies: { '@scope/core': 'file:../../packs/scope-core-1.0.0.tgz' },
+    }),
+    'e2e/locked/package-lock.json': lockOf('1.0.0'),
+    'e2e/trailing/package.json': JSON.stringify({
+      name: 'e2e-trailing',
+      dependencies: { '@scope/core': 'file:../../packs/scope-core-1.1.0.tgz' },
+    }),
+    'e2e/trailing/package-lock.json': lockOf('0.9.0'),
   },
 })
+
+/**
+ * The lock of an e2e project that installed the core package's tarball at a version.
+ *
+ * @param version - The version the tarball carried
+ * @returns The lock's text
+ */
+function lockOf(version: string): string {
+  return JSON.stringify({
+    packages: {
+      '': { dependencies: { '@scope/core': `file:../../packs/scope-core-${version}.tgz` } },
+      'node_modules/@scope/core': { version, resolved: `file:../../packs/scope-core-${version}.tgz`, integrity: 'sha512-core' },
+    },
+  })
+}
+
+/**
+ * Reads what an e2e lock holds of the core package.
+ *
+ * @param relativePath - The lock, workspace-relative
+ * @returns The root's pin and the installed entry
+ */
+function lockedOf(relativePath: string): unknown {
+  const { packages } = JSON.parse(readFileSync(workspace.resolve(relativePath), 'utf8')) as {
+    packages: Record<string, { dependencies?: Record<string, string> }>
+  }
+  return { pin: packages[''].dependencies?.['@scope/core'], installed: packages['node_modules/@scope/core'] }
+}
 
 /**
  * Reads the pin an e2e manifest holds on the core package.
@@ -74,6 +112,35 @@ describe('updateE2eDependencies', () => {
         false
       )
     ).toEqual([])
+  })
+
+  it('brings the lock of a dependent along with its manifest, without the hash of the old tarball', () => {
+    const files = updateE2eDependencies('@scope/core', '1.1.0', workspace.path, [{ root: 'e2e/locked' }], false)
+    expect({ files, locked: lockedOf('e2e/locked/package-lock.json') }).toEqual({
+      files: ['e2e/locked/package.json', 'e2e/locked/package-lock.json'],
+      locked: {
+        pin: 'file:../../packs/scope-core-1.1.0.tgz',
+        installed: { version: '1.1.0', resolved: 'file:../../packs/scope-core-1.1.0.tgz' },
+      },
+    })
+  })
+
+  it('brings a lock that trails its manifest to the version the manifest already pins', () => {
+    const files = updateE2eDependencies('@scope/core', '1.1.0', workspace.path, [{ root: 'e2e/trailing' }], false)
+    expect({ files, locked: lockedOf('e2e/trailing/package-lock.json') }).toEqual({
+      files: ['e2e/trailing/package-lock.json'],
+      locked: {
+        pin: 'file:../../packs/scope-core-1.1.0.tgz',
+        installed: { version: '1.1.0', resolved: 'file:../../packs/scope-core-1.1.0.tgz' },
+      },
+    })
+  })
+
+  it('leaves the lock on a dry run and still names it', () => {
+    expect({
+      files: updateE2eDependencies('@scope/core', '1.1.0', workspace.path, [{ root: 'e2e/locked' }], true),
+      lock: readFileSync(workspace.resolve('e2e/locked/package-lock.json'), 'utf8'),
+    }).toEqual({ files: ['e2e/locked/package.json', 'e2e/locked/package-lock.json'], lock: lockOf('1.0.0') })
   })
 
   it('answers nothing when no project depends on the package', () => {
