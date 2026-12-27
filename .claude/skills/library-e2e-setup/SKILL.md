@@ -43,7 +43,7 @@ Every spec runs on `usePackedConsumer` from `@hyperfrontend/testing/consumer`: t
 { "@hyperfrontend/<name>": "file:../../../tmp/e2e-packs/hyperfrontend-<name>-x.x.x.tgz" }
 ```
 
-The e2e executor rewrites that dependency on install (`npm install <tarball> --save-exact`) and the version flow repins it on every bump; a new e2e project gets no `scripts` and no `devDependencies`.
+The e2e executor installs the packed tarball over that dependency without saving (`npm install <tarball> --no-save`), so a run writes neither `package.json` nor `package-lock.json`. The version flow repins the dependency on every bump, and the lock with it. A new e2e project gets no `scripts` and no `devDependencies`.
 
 ---
 
