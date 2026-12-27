@@ -162,12 +162,17 @@ describe('portableRecords', () => {
 
 describe('comparePortable', () => {
   it('passes with one line when no task recorded anything', () => {
-    expect(comparePortable([])).toEqual({ passed: true, lines: ['No task recorded an output that must be the same on every platform'] })
+    expect(comparePortable([])).toEqual({
+      passed: true,
+      compared: 0,
+      lines: ['No task recorded an output that must be the same on every platform'],
+    })
   })
 
   it('passes an output every leg built to the same bytes', () => {
     expect(comparePortable([widget('linux', WIDGET), widget('windows', WIDGET), widget('macos', WIDGET)])).toEqual({
       passed: true,
+      compared: 1,
       lines: ['e2e-lib-features:e2e widget: 2 files, the same bytes on linux, windows, macos'],
     })
   })
@@ -175,6 +180,7 @@ describe('comparePortable', () => {
   it('passes an output one leg alone built, saying there is nothing to compare it with', () => {
     expect(comparePortable([widget('linux', WIDGET)])).toEqual({
       passed: true,
+      compared: 0,
       lines: ['e2e-lib-features:e2e widget: only linux built it, so there is nothing to compare'],
     })
   })
@@ -182,6 +188,7 @@ describe('comparePortable', () => {
   it('fails an output a leg built to other bytes, naming each file that differs and what each leg built', () => {
     expect(comparePortable([widget('linux', WIDGET), widget('windows', { 'index.cjs': 'aa', 'index.mjs': 'ff' })])).toEqual({
       passed: false,
+      compared: 1,
       lines: ['e2e-lib-features:e2e widget: not the same bytes on linux, windows', '  index.mjs: linux bb, windows ff'],
     })
   })
@@ -197,6 +204,7 @@ describe('comparePortable', () => {
     const other: PortableRecord = { environment: 'linux', task: 'e2e-lib-builder:e2e', name: 'bundle', digests: { 'a.js': 'aa' } }
     expect(comparePortable([widget('linux', WIDGET), widget('macos', WIDGET), other])).toEqual({
       passed: true,
+      compared: 1,
       lines: [
         'e2e-lib-builder:e2e bundle: only linux built it, so there is nothing to compare',
         'e2e-lib-features:e2e widget: 2 files, the same bytes on linux, macos',

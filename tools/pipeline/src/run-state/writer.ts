@@ -109,6 +109,8 @@ export interface CloseOptions {
   readonly layout: ClosingJobs
   /** The phase the commit's other checks come to, or null where there is none to state. It says nothing of how the run's own jobs ended. */
   readonly otherChecks: EndedPhaseReport | null
+  /** The phase the comparison of what the legs built for every platform comes to, or null where nothing was compared. A failure fails the attempt's end. */
+  readonly portable: EndedPhaseReport | null
   /** The Node.js release, where a file names none. */
   readonly node: string
   /** When the jobs were listed. */
@@ -117,18 +119,20 @@ export interface CloseOptions {
 
 /**
  * Ends the attempt: opens it and writes the plan again (both create-or-same), sends each of this attempt's legs again from its file,
- * then the phases of the jobs that ran and the phase of the commit's other checks, then the end. Every phase goes before the end:
- * the service reads a write that arrives after it as a contradiction.
+ * then the phases of the jobs that ran, the phase of what the legs built for every platform and the phase of the commit's other
+ * checks, then the end. Every phase goes before the end: the service reads a write that arrives after it as a contradiction.
  *
  * @param target - The writer and the attempt
- * @param options - The header, the plan, the results files, the jobs, the layout and the phase of the other checks
- * @returns The end sent, which the run's own jobs alone decide
+ * @param options - The header, the plan, the results files, the jobs, the layout and the two phases that are no job's
+ * @returns The end sent, which the run's own jobs decide, and a failure where two legs built an output to other bytes
  */
 export function closeAttempt(target: AttemptWriter, options: CloseOptions): ReturnType<typeof closingOf>['end'] {
   openAttempt(target, options.header, options.plan)
   for (const results of options.results) if (isOwnResults(results, target.ref)) sendLeg(target, results, options.node)
-  const { phases, end } = closingOf(options.jobs, options.layout, options.plan?.legs ?? [], options.readAt)
-  for (const phase of options.otherChecks === null ? phases : [...phases, options.otherChecks]) void target.writer.phase(target.ref, phase)
+  const closing = closingOf(options.jobs, options.layout, options.plan?.legs ?? [], options.readAt)
+  const others = [options.portable, options.otherChecks].flatMap((phase) => (phase === null ? [] : [phase]))
+  for (const phase of [...closing.phases, ...others]) void target.writer.phase(target.ref, phase)
+  const end: typeof closing.end = options.portable?.outcome === 'failure' ? { ...closing.end, outcome: 'failure' } : closing.end
   void target.writer.close(target.ref, end)
   return end
 }

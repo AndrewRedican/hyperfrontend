@@ -22,6 +22,9 @@ import { Outcome } from './model'
 /** The variable that names, to a task of a leg, the directory its records go to: absolute, and not yet created. */
 export const PORTABLE_VARIABLE = 'HF_PIPELINE_PORTABLE'
 
+/** Where the job that always runs leaves what the comparison came to, workspace-relative, for the step that ends the attempt. */
+export const PORTABLE_VERDICT = '.hf/pipeline/portable.json'
+
 /** The extension of a record: the output's name before it, the digest of each file by path inside. */
 const RECORD_EXTENSION = '.json'
 
@@ -41,6 +44,8 @@ export interface PortableRecord {
 export interface PortableAgreement {
   /** Whether no output was built to other bytes on another leg. */
   readonly passed: boolean
+  /** How many outputs more than one leg built, which alone can be compared. */
+  readonly compared: number
   /** What it says, a line or more for each output. */
   readonly lines: readonly string[]
 }
@@ -51,6 +56,18 @@ export interface RunRecords {
   readonly records: readonly PortableRecord[]
   /** A line for each earlier run that could not be read. */
   readonly lines: readonly string[]
+}
+
+/** What the comparison of a run came to, as the job that always runs leaves it for the run's state. */
+export interface PortableVerdict {
+  /** Whether no output was built to other bytes on another leg. */
+  readonly passed: boolean
+  /** How many outputs more than one leg built. */
+  readonly compared: number
+  /** When the comparison started, epoch milliseconds. */
+  readonly startedAt: number
+  /** When it ended, epoch milliseconds. */
+  readonly endedAt: number
 }
 
 /** Reads the results an earlier run's leg left, or rejects with why they cannot be read. */
@@ -143,12 +160,13 @@ export async function portableRecords(legs: readonly RunResults[], readEarlier: 
  */
 function compareOutput(title: string, built: readonly PortableRecord[]): PortableAgreement {
   const legs = built.map((record) => record.environment).join(', ')
-  if (built.length === 1) return { passed: true, lines: [`${title}: only ${legs} built it, so there is nothing to compare`] }
+  if (built.length === 1) return { passed: true, compared: 0, lines: [`${title}: only ${legs} built it, so there is nothing to compare`] }
   const paths = [...createSet(built.flatMap((record) => keys(record.digests)))].sort(compareText)
   const differing = paths.filter((path) => createSet(built.map((record) => record.digests[path])).size > 1)
-  if (differing.length === 0) return { passed: true, lines: [`${title}: ${paths.length} files, the same bytes on ${legs}`] }
+  if (differing.length === 0) return { passed: true, compared: 1, lines: [`${title}: ${paths.length} files, the same bytes on ${legs}`] }
   return {
     passed: false,
+    compared: 1,
     lines: [
       `${title}: not the same bytes on ${legs}`,
       ...differing.map(
@@ -163,10 +181,12 @@ function compareOutput(title: string, built: readonly PortableRecord[]): Portabl
  * bytes, and an output one leg alone built has nothing to be compared with.
  *
  * @param records - The records of every leg
- * @returns Whether every output agrees, with a line for each output and one for each file that differs
+ * @returns Whether every output agrees and how many could be compared, with a line for each output and one for each file that differs
  */
 export function comparePortable(records: readonly PortableRecord[]): PortableAgreement {
-  if (records.length === 0) return { passed: true, lines: ['No task recorded an output that must be the same on every platform'] }
+  if (records.length === 0) {
+    return { passed: true, compared: 0, lines: ['No task recorded an output that must be the same on every platform'] }
+  }
   const titleOf = (record: PortableRecord): string => `${record.task} ${record.name}`
   const compared = [...createSet(records.map(titleOf))].sort(compareText).map((title) =>
     compareOutput(
@@ -174,5 +194,9 @@ export function comparePortable(records: readonly PortableRecord[]): PortableAgr
       records.filter((record) => titleOf(record) === title)
     )
   )
-  return { passed: compared.every((output) => output.passed), lines: compared.flatMap((output) => output.lines) }
+  return {
+    passed: compared.every((output) => output.passed),
+    compared: compared.reduce((total, output) => total + output.compared, 0),
+    lines: compared.flatMap((output) => output.lines),
+  }
 }

@@ -1,4 +1,4 @@
-import type { AttemptRef, RunHeader, RunPlan } from '@hyperfrontend/forge/runs'
+import type { AttemptRef, EndedPhaseReport, RunHeader, RunPlan } from '@hyperfrontend/forge/runs'
 import type { RunStateWriter, UndeliveredWrite } from '@hyperfrontend/forge/runs/client'
 import type { RunResults, TaskResult } from '../pipeline/model'
 import type { AttemptWriter } from './writer'
@@ -166,6 +166,7 @@ describe('closeAttempt', () => {
       ],
       layout: { phases: { plan: 'plan', 'dispatch-native-builds': 'native-builds' }, watched: [] },
       otherChecks: null,
+      portable: null,
       node: 'v24.18.0',
       readAt: 9000,
     })
@@ -184,6 +185,7 @@ describe('closeAttempt', () => {
       jobs: [{ name: 'plan', leg: null, state: 'ended', outcome: 'failure' }],
       layout: { phases: { plan: 'plan' }, watched: [] },
       otherChecks: null,
+      portable: null,
       node: 'v24.18.0',
       readAt: 9000,
     })
@@ -212,6 +214,7 @@ describe('closeAttempt', () => {
       jobs: [{ name: 'plan', leg: null, state: 'ended', outcome: 'success' }],
       layout: { phases: { plan: 'plan' }, watched: [] },
       otherChecks,
+      portable: null,
       node: 'v24.18.0',
       readAt: 9000,
     })
@@ -219,6 +222,54 @@ describe('closeAttempt', () => {
       `phase ${stringify([{ schema: 1, phase: 'plan', state: 'ended', outcome: 'success', startedAt: null, endedAt: 9000, url: null }])}`,
       `phase ${stringify([otherChecks])}`,
       `close ${stringify([{ schema: 1, outcome: 'success', legs: {} }])}`,
+    ])
+  })
+})
+
+describe('closeAttempt with what the legs built compared', () => {
+  /**
+   * The phase of the comparison.
+   *
+   * @param outcome - What the comparison came to
+   * @returns The ended phase
+   */
+  function compared(outcome: 'success' | 'failure'): EndedPhaseReport {
+    return { schema: 1, phase: 'portable', state: 'ended', outcome, startedAt: 9100, endedAt: 9200, url: null }
+  }
+
+  /**
+   * Ends an attempt whose one job succeeded.
+   *
+   * @param portable - The phase of the comparison
+   * @returns What was sent after the open
+   */
+  function closed(portable: EndedPhaseReport): string[] {
+    const { target, sent } = recording()
+    closeAttempt(target, {
+      header: HEADER,
+      plan: null,
+      results: [],
+      jobs: [{ name: 'plan', leg: null, state: 'ended', outcome: 'success' }],
+      layout: { phases: { plan: 'plan' }, watched: [] },
+      otherChecks: null,
+      portable,
+      node: 'v24.18.0',
+      readAt: 9000,
+    })
+    return sent.slice(2)
+  }
+
+  it('sends its phase after the phases of the jobs and leaves the end to the jobs where every leg agreed', () => {
+    expect(closed(compared('success'))).toEqual([
+      `phase ${stringify([compared('success')])}`,
+      `close ${stringify([{ schema: 1, outcome: 'success', legs: {} }])}`,
+    ])
+  })
+
+  it('ends the attempt as a failure where two legs built other bytes, whatever the jobs ended as', () => {
+    expect(closed(compared('failure'))).toEqual([
+      `phase ${stringify([compared('failure')])}`,
+      `close ${stringify([{ schema: 1, outcome: 'failure', legs: {} }])}`,
     ])
   })
 })

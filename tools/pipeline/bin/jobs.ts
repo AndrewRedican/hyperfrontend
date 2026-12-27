@@ -18,13 +18,15 @@
 import type { Capability, ChangeRequests, ChangeRun, CiHost } from '@hyperfrontend/forge'
 import type { Envelope, GraphBody } from '@hyperfrontend/workspace/graph'
 import type { Environment, RunResults } from '../src/pipeline/model'
+import type { PortableVerdict } from '../src/pipeline/portable'
 import type { VersionNote } from '../src/release/version-check'
 import { execFileSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import { posix, resolve } from 'node:path'
 import { addressesOf } from '@hyperfrontend/forge/hosts'
+import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
-import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
+import { parse, stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { values } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { buildState, stateStatus } from '@hyperfrontend/workspace/graph'
@@ -36,7 +38,7 @@ import { githubReleases } from '../src/host/github/releases'
 import { HOST_LAYOUT } from '../src/host/layout'
 import { runCommand } from '../src/pipeline/execute'
 import { Environment as Environments } from '../src/pipeline/model'
-import { comparePortable, portableRecords } from '../src/pipeline/portable'
+import { comparePortable, PORTABLE_VERDICT, portableRecords } from '../src/pipeline/portable'
 import { verdictOf } from '../src/pipeline/verdict'
 import { fileAsset } from '../src/release/asset'
 import { claCheck } from '../src/release/cla'
@@ -259,6 +261,7 @@ export function jobCommands(context: JobContext): JobCommands {
       return digest === expect
     },
     portable: async () => {
+      const startedAt = dateNow()
       const legs = values(Environments).flatMap((environment: Environment) => {
         const text = readText(`${PIPELINE_DIRECTORY}/results-${environment}.json`)
         return text === null ? [] : [parse(text) as RunResults]
@@ -271,7 +274,10 @@ export function jobCommands(context: JobContext): JobCommands {
         return parse(await read(artifact, file)) as RunResults
       })
       for (const line of unread) warn(line)
-      const { passed, lines } = comparePortable(records)
+      const { passed, compared, lines } = comparePortable(records)
+      // why: the step that ends the attempt runs after this one and reports the comparison as a phase of the run from this file
+      const verdict: PortableVerdict = { passed, compared, startedAt, endedAt: dateNow() }
+      writeFileSync(resolve(root, PORTABLE_VERDICT), `${stringify(verdict, null, 2)}\n`)
       for (const line of lines) say(line)
       host?.summary?.(`${[...unread, ...lines].join('\n')}\n\n`)
       return passed

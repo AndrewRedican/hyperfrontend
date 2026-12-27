@@ -119,6 +119,16 @@ describe('pipeline portable', () => {
     expect({ status, stdout }).toEqual({ status: 0, stdout: 'lib-a:build widget: 1 files, the same bytes on linux, windows\n' })
   })
 
+  it('leaves what the comparison came to for the step that ends the attempt', () => {
+    runPipeline(differing.path, ['portable'])
+    expect(parse(readFileSync(join(differing.path, '.hf', 'pipeline', 'portable.json'), 'utf8'))).toEqual({
+      passed: false,
+      compared: 1,
+      startedAt: expect.any(Number),
+      endedAt: expect.any(Number),
+    })
+  })
+
   it('fails legs that built other bytes, naming the file', () => {
     const { status, stdout } = runPipeline(differing.path, ['portable'])
     expect({ status, stdout }).toEqual({
