@@ -71,6 +71,14 @@
         "cwd": "apps/docs-site"
       }
     },
+    "refresh-first-party": {
+      "executor": "@hyperfrontend/workspace:run-commands",
+      "dependsOn": ["install"],
+      "options": {
+        "command": "npm run refresh-first-party --",
+        "cwd": "apps/docs-site"
+      }
+    },
     "shells-through-host": {
       "executor": "@hyperfrontend/workspace:run-commands",
       "dependsOn": ["install", "service-artifact-host:build-ci"],
