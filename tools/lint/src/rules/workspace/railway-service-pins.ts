@@ -1,7 +1,7 @@
 /**
  * Every service `.railway/railway.ts` declares serves through the exact `@hyperfrontend/features`
- * release its demo installs from the registry, or starts the main its service build wrote, and
- * every project deploying to Railway is declared.
+ * release its demo installs from the registry, or starts the main its service build wrote, or, as
+ * a Website, states nothing to build or start, and every project deploying to Railway is declared.
  *
  * @module rules/workspace/railway-service-pins
  */
@@ -25,6 +25,16 @@ const WRAPPERS: readonly string[] = ['TSAsExpression', 'TSSatisfiesExpression', 
 const INIT = 'tini --'
 /** A path a shell passes on as one word, unchanged, without quotes. */
 const PLAIN = /^[\w@%+=:,./-]+$/
+/** The options a Website never states: each asks Railway to build a commit or to run a process. */
+const PROCESS_OPTIONS: readonly unknown[] = ['start', 'source', 'build']
+/** Why a Website states none of them. */
+const WEBSITE = 'a Website runs no process and is pushed what the pipeline built'
+
+/**
+ * How a project is deployed: `static` serves a demo's files through a pinned release, `service`
+ * starts the main a service build wrote, and `website` is pushed files that Railway's edge serves.
+ */
+type DeployKind = 'static' | 'service' | 'website'
 
 /** A project that deploys to a Railway service. */
 interface DeployingProject {
@@ -34,8 +44,8 @@ interface DeployingProject {
   readonly directory: string
   /** Its directory as a POSIX path relative to the workspace root. */
   readonly root: string
-  /** Whether it is deployed as a built service. */
-  readonly built: boolean
+  /** How it is deployed. */
+  readonly kind: DeployKind
 }
 
 /** How a service's options state its `start` command. */
@@ -74,7 +84,7 @@ function railwayProjects(root: string): Map<string, DeployingProject> {
         name: typeof project?.name === 'string' ? project.name : undefined,
         directory,
         root: posix.dirname(entry.path),
-        built: deploy.kind === 'service',
+        kind: deploy.kind === 'service' || deploy.kind === 'website' ? deploy.kind : 'static',
       })
     return true
   })
@@ -129,16 +139,26 @@ function startCommand(output: string): string {
 }
 
 /**
+ * The key of an element of the options, when it is written as an identifier or as a literal.
+ *
+ * @param element - A property or a spread of the options object literal
+ * @returns The key as JavaScript reads it, or undefined for a spread and for a key only running the file would tell
+ */
+function keyOf(element: Node): unknown {
+  const key = element.key
+  // why: a computed identifier is a variable whose value is the key, not the key itself.
+  if (key?.kind === 'Identifier') return element.computed === true ? undefined : key.name
+  return key?.kind === 'Literal' ? key.value : undefined
+}
+
+/**
  * Whether an element of the options is a property keyed `start`, as an identifier or as a string literal.
  *
  * @param element - A property or a spread of the options object literal
  * @returns True when JavaScript reads its key as `start`
  */
 function isStart(element: Node): boolean {
-  const key = element.key
-  // why: a computed identifier is a variable whose value is the key, not the key itself.
-  if (key?.kind === 'Identifier') return key.name === 'start' && element.computed !== true
-  return key?.kind === 'Literal' && key.value === 'start'
+  return keyOf(element) === 'start'
 }
 
 /**
@@ -245,6 +265,29 @@ export default defineRule<undefined, Node>({
       context.report({ start: start.start, end: start.end, message, fix: { start: start.start + 1, end: start.end - 1, text } })
     }
 
+    /**
+     * Checks that a Website states nothing that builds a commit or runs a process.
+     *
+     * @param service - The service name
+     * @param options - The options object literal
+     */
+    const checkWebsite = (service: string, options: Node): void => {
+      for (const element of options.properties as readonly Node[]) {
+        const key = keyOf(element)
+        if (key === undefined) {
+          // why: a spread or a key computed from a variable may state any of them, so the options written are not known to be the options applied.
+          const message = `Service '${service}' must state its options one by one, since a spread or a computed key may add a start, a source or a build: ${WEBSITE}.`
+          context.report({ start: element.start, end: element.end, message })
+        } else if (PROCESS_OPTIONS.includes(key)) {
+          context.report({
+            start: element.start,
+            end: element.end,
+            message: `Service '${service}' must state no ${key as string}: ${WEBSITE}.`,
+          })
+        }
+      }
+    }
+
     return {
       CallExpression(node) {
         const [name, options] = node.arguments as readonly Node[]
@@ -252,7 +295,8 @@ export default defineRule<undefined, Node>({
         if (name?.kind !== 'Literal' || typeof name.value !== 'string' || options?.kind !== 'ObjectExpression') return
         declared.add(name.value)
         const project = projects.get(name.value)
-        if (project?.built) checkBuilt(name, options, project)
+        if (project?.kind === 'service') checkBuilt(name, options, project)
+        else if (project?.kind === 'website') checkWebsite(name.value, options)
         else check(name.value, options)
       },
       'Program:exit'() {

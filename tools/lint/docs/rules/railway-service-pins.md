@@ -1,14 +1,14 @@
 # railway-service-pins
 
-Require every Railway service to serve through the exact `@hyperfrontend/features` release its demo installs from the registry, or, when its project is deployed as a built service, to start the main its build wrote.
+Require every Railway service to serve through the exact `@hyperfrontend/features` release its demo installs from the registry, or, when its project is deployed as a built service, to start the main its build wrote, or, when its project is deployed as a Website, to state nothing that builds or starts.
 
 ## Rule Details
 
-`.railway/railway.ts` declares the workspace's Railway services. A service either serves its demo
-through `npx -y @hyperfrontend/features@<version> serve` or, when its project is deployed as a built
-service, starts the main its build wrote. The pin of the first kind is fetched at deploy time, apart
-from the demo's own install, so nothing else keeps it in step with the release the demo was built and
-tested against.
+`.railway/railway.ts` declares the workspace's Railway services. A service serves its demo through
+`npx -y @hyperfrontend/features@<version> serve`, or, when its project is deployed as a built
+service, starts the main its build wrote, or, when its project is deployed as a Website, runs
+nothing at all. The pin of the first kind is fetched at deploy time, apart from the demo's own
+install, so nothing else keeps it in step with the release the demo was built and tested against.
 
 This rule reads each `service('<name>', { start: '...' })` call and finds the project whose
 `project.json` declares `metadata.deploy` with `provider: "railway"` and that `service`. For a service
@@ -23,7 +23,8 @@ file does not declare.
 The pin mismatch is fixable: `--fix` writes the version the lock installs.
 
 A project whose `metadata.deploy.kind` is `service` is judged by its start command instead of a pin:
-see [Built services](#built-services).
+see [Built services](#built-services). One whose kind is `website` is judged by what its service
+leaves unstated: see [Websites](#websites).
 
 ### Why?
 
@@ -146,9 +147,61 @@ Under the init, which the service's runtime image must hold:
 const hello = service('hello', { start: 'tini -- node dist/apps/hello/main.cjs' })
 ```
 
+## Websites
+
+A project whose `metadata.deploy` states `kind: "website"` is deployed as a Website: files the
+pipeline built and pushes, which Railway's edge serves. Railway builds no commit for it and starts no
+process, so its service has neither a pin nor a main to check. The rule requires the opposite: the
+service's options state no `start`, no `source` and no `build`, whether the key is written bare,
+quoted or as a string literal in brackets.
+
+A spread, or a key computed from a variable such as `[key]`, could state any of the three, so the
+rule reports it wherever it is written. Every other option is allowed.
+
+Nothing here is fixable: which options a service keeps is a decision about the service.
+
+The examples read this `apps/site/project.json`:
+
+```json
+{
+  "name": "site",
+  "metadata": {
+    "deploy": {
+      "provider": "railway",
+      "service": "site",
+      "kind": "website"
+    }
+  }
+}
+```
+
+### ❌ Incorrect (Website)
+
+A start command, which would run a process to serve the files:
+
+```typescript
+const site = service('site', { start: 'npx serve out', replicas: { 'europe-west4-drams3a': 1 } })
+```
+
+**Error**: `Service 'site' must state no start: a Website runs no process and is pushed what the pipeline built.`
+
+A spread, which may bring a source or a build with it:
+
+```typescript
+const site = service('site', { ...demoDefaults, replicas: { 'europe-west4-drams3a': 1 } })
+```
+
+**Error**: `Service 'site' must state its options one by one, since a spread or a computed key may add a start, a source or a build: a Website runs no process and is pushed what the pipeline built.`
+
+### ✅ Correct (Website)
+
+```typescript
+const site = service('site', { replicas: { 'europe-west4-drams3a': 1 } })
+```
+
 ## When Not To Use It
 
-- Services that neither serve through `@hyperfrontend/features` nor run a built service
+- Services that neither serve through `@hyperfrontend/features`, nor run a built service, nor are a Website
 
 ## Related Rules
 
