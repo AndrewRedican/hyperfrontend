@@ -71,19 +71,19 @@ Everything it collects is kept in one SQLite file, `statistics.db` in the data d
 
 ## Environment
 
-| Variable                             | Default  | What it sets                                                                                                                                                                                  |
-| ------------------------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `STATISTICS_ALLOWED_ORIGINS`         | required | The origins a browser may read the service from, separated by commas; an entry such as `https://docs-site-*-hyperfrontend.vercel.app` grants every origin whose first label the `*` completes |
-| `STATISTICS_DATA_DIR`                | required | The directory its store lives in, an absolute path: a volume the deployment mounts                                                                                                            |
-| `PORT`                               | `8080`   | The port it listens on                                                                                                                                                                        |
-| `HOST`                               | `::`     | The interface it listens on; `::` takes IPv6 and IPv4                                                                                                                                         |
-| `STATISTICS_GATEWAY_KEY`             | required | The key the [gateway](../gateway/README.md) in front of it sends under `X-Gateway-Key`, 32 to 512 visible characters                                                                          |
-| `STATISTICS_READS_PER_MINUTE`        | `600`    | How many reads of the history, the package list and the size lists one address may make at once; the allowance refills at that many a minute                                                  |
-| `STATISTICS_REPORT_READS_PER_MINUTE` | `60`     | How many size reports one address may read at once, refilled the same way                                                                                                                     |
-| `STATISTICS_REPOSITORY_TOKEN`        | none     | A token that reads public repositories, asked with by the repository's adapter                                                                                                                |
-| `STATISTICS_COLLECT_EVERY`           | `1h`     | The time between two turns of each schedule, such as `30m`                                                                                                                                    |
-| `STATISTICS_REQUEST_GAP`             | `1s`     | The pause between two requests to npm or to the host, a courtesy to a public API, `1h` at most; keep it in production                                                                         |
-| `STATISTICS_LOG_LEVEL`               | `log`    | How much it writes of its own: `log` writes a collection that brought something new and one that failed; `info` adds the turns that found nothing new                                         |
+| Variable                             | Default  | What it sets                                                                                                                                                                   |
+| ------------------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `STATISTICS_ALLOWED_ORIGINS`         | required | The origins a browser may read the service from, separated by commas; an entry such as `https://preview-*.example.com` grants every origin whose first label the `*` completes |
+| `STATISTICS_DATA_DIR`                | required | The directory its store lives in, an absolute path: a volume the deployment mounts                                                                                             |
+| `PORT`                               | `8080`   | The port it listens on                                                                                                                                                         |
+| `HOST`                               | `::`     | The interface it listens on; `::` takes IPv6 and IPv4                                                                                                                          |
+| `STATISTICS_GATEWAY_KEY`             | required | The key the [gateway](../gateway/README.md) in front of it sends under `X-Gateway-Key`, 32 to 512 visible characters                                                           |
+| `STATISTICS_READS_PER_MINUTE`        | `600`    | How many reads of the history, the package list and the size lists one address may make at once; the allowance refills at that many a minute                                   |
+| `STATISTICS_REPORT_READS_PER_MINUTE` | `60`     | How many size reports one address may read at once, refilled the same way                                                                                                      |
+| `STATISTICS_REPOSITORY_TOKEN`        | none     | A token that reads public repositories, asked with by the repository's adapter                                                                                                 |
+| `STATISTICS_COLLECT_EVERY`           | `1h`     | The time between two turns of each schedule, such as `30m`                                                                                                                     |
+| `STATISTICS_REQUEST_GAP`             | `1s`     | The pause between two requests to npm or to the host, a courtesy to a public API, `1h` at most; keep it in production                                                          |
+| `STATISTICS_LOG_LEVEL`               | `log`    | How much it writes of its own: `log` writes a collection that brought something new and one that failed; `info` adds the turns that found nothing new                          |
 
 Started without a variable it requires, or with a malformed one, the service names the variable, starts nothing and exits with code 78.
 
