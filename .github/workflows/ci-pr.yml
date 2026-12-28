@@ -178,6 +178,11 @@ jobs:
           npx hf show projects --json > /dev/null
           (cd libs && npx hf show projects --json > /dev/null)
 
+      - name: Install ffmpeg
+        if: matrix.os == 'linux'
+        # why: a main run's build of the docs site encodes the launch film with it, and no build of a pull request does; the step runs here all the same, so that it first runs before a merge and not after one
+        run: command -v ffmpeg > /dev/null || (sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg)
+
       - name: Run
         env:
           GITHUB_TOKEN: ${{ github.token }} # why: the chain check runs are created through the API; GitHub sets no token in the environment by itself
