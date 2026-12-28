@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { isSerialisedOrigin, parseOriginPattern } from './origins'
 
-// note: The shape of the docs site's per-deployment and per-branch preview origins.
-const PREVIEWS = 'https://docs-site-*-hyperfrontend.vercel.app'
+// note: The shape of a host's per-deployment and per-branch preview origins: a fixed prefix, a generated label, a fixed suffix.
+const PREVIEWS = 'https://docs-site-*-hyperfrontend.previews.example'
 
 describe('isSerialisedOrigin', () => {
   it.each([
@@ -50,21 +50,21 @@ describe('parseOriginPattern', () => {
   })
 
   it.each([
-    ['https://docs-site-4f2a9c1de-hyperfrontend.vercel.app'],
-    ['https://docs-site-git-feature-cors-patterns-hyperfrontend.vercel.app'],
-    ['https://docs-site-a-hyperfrontend.vercel.app'],
+    ['https://docs-site-4f2a9c1de-hyperfrontend.previews.example'],
+    ['https://docs-site-git-feature-cors-patterns-hyperfrontend.previews.example'],
+    ['https://docs-site-a-hyperfrontend.previews.example'],
   ])('matches %s', (origin) => {
     expect(parseOriginPattern(PREVIEWS)?.(origin)).toBe(true)
   })
 
   it.each([
-    ['nothing in place of the "*"', 'https://docs-site--hyperfrontend.vercel.app'],
-    ['a dot in place of the "*"', 'https://docs-site-a.b-hyperfrontend.vercel.app'],
-    ['more after the suffix', 'https://docs-site-abc-hyperfrontend.vercel.app.attacker.example'],
-    ['a port the pattern lacks', 'https://docs-site-abc-hyperfrontend.vercel.app:8443'],
-    ['another scheme', 'http://docs-site-abc-hyperfrontend.vercel.app'],
-    ['an upper-case letter in place of the "*"', 'https://docs-site-ABC-hyperfrontend.vercel.app'],
-    ['another prefix', 'https://www-site-abc-hyperfrontend.vercel.app'],
+    ['nothing in place of the "*"', 'https://docs-site--hyperfrontend.previews.example'],
+    ['a dot in place of the "*"', 'https://docs-site-a.b-hyperfrontend.previews.example'],
+    ['more after the suffix', 'https://docs-site-abc-hyperfrontend.previews.example.attacker.example'],
+    ['a port the pattern lacks', 'https://docs-site-abc-hyperfrontend.previews.example:8443'],
+    ['another scheme', 'http://docs-site-abc-hyperfrontend.previews.example'],
+    ['an upper-case letter in place of the "*"', 'https://docs-site-ABC-hyperfrontend.previews.example'],
+    ['another prefix', 'https://www-site-abc-hyperfrontend.previews.example'],
     ['the prefix alone', 'https://docs-site-'],
   ])('does not match an origin with %s', (_label, origin) => {
     expect(parseOriginPattern(PREVIEWS)?.(origin)).toBe(false)
