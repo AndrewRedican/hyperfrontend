@@ -16,6 +16,7 @@ import { GATEWAY_HOPS, gatewayOnly } from './gateway-only'
 import { tokenIssuers } from './identity/claims'
 import { readLimits } from './limits'
 import { answerPackages } from './packages'
+import { answerReleases } from './releases'
 import { repositoryFactsFor } from './repository/turn'
 import { startTurns } from './schedules'
 import { sizeRoutes } from './sizes/routes'
@@ -150,6 +151,7 @@ export function defineStatistics(deps: StatisticsDeps): ServiceDefinition<typeof
             router({
               downloads: route('GET', '/v1/downloads', (request) => answerDownloads(held.history, request.query.get('since'))),
               packages: route('GET', '/v1/packages', () => answerPackages(settings.packages, held)),
+              releases: route('GET', '/v1/releases', () => answerReleases(settings.packages, held.facts)),
               ...badgeRoutes({ packages: settings.packages, held }),
               ...sizeRoutes({
                 packages: settings.packages,

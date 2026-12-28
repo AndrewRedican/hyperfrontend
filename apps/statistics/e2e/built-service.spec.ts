@@ -214,6 +214,13 @@ describe('the built statistics service, sealed with a stand-in issuer and fakes 
       })
     })
 
+    it('lists the version npm published with its time', async () => {
+      const answer = parse((await read(first.origin, '/v1/releases')).text) as { packages: { package: string; versions: unknown }[] }
+      expect(answer.packages.find((entry) => entry.package === '@hyperfrontend/nexus')?.versions).toEqual([
+        { version: '1.0.0', publishedAt: '2026-09-11T09:00:00.000Z' },
+      ])
+    })
+
     it('refuses a write whose token a key outside the served set signed', async () => {
       const response = await throughGateway(`${first.origin}${SIZES}/1.0.0`, {
         method: 'PUT',
