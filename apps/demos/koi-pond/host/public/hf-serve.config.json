@@ -2,7 +2,7 @@
   "headers": [
     {
       "headers": {
-        "Content-Security-Policy": "frame-ancestors 'self' https://www.hyperfrontend.dev https://hyperfrontend.dev https://*.vercel.app",
+        "Content-Security-Policy": "frame-ancestors 'self' https://www.hyperfrontend.dev https://hyperfrontend.dev",
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "strict-origin-when-cross-origin",
         "Cross-Origin-Opener-Policy": "same-origin",
@@ -13,7 +13,7 @@
     {
       "prefix": "/fish-",
       "headers": {
-        "Content-Security-Policy": "frame-ancestors 'self' https://demo-koi-pond-production.up.railway.app https://www.hyperfrontend.dev https://hyperfrontend.dev https://*.vercel.app"
+        "Content-Security-Policy": "frame-ancestors 'self' https://demo-koi-pond-production.up.railway.app https://www.hyperfrontend.dev https://hyperfrontend.dev"
       }
     },
     {

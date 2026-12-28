@@ -67,16 +67,16 @@ A run stays on the list until its attempt opens, the host says it ended, or six 
 
 ## Environment
 
-| Variable                     | Default  | What it sets                                                                                                                                                                                  |
-| ---------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `RUN_STATE_DATA_DIR`         | required | The absolute path of the directory that holds `run-state.db`: a volume, in a deployment                                                                                                       |
-| `RUN_STATE_ALLOWED_ORIGINS`  | required | The origins a browser may read the service from, separated by commas; an entry such as `https://docs-site-*-hyperfrontend.vercel.app` grants every origin whose first label the `*` completes |
-| `PORT`                       | `8080`   | The port it listens on                                                                                                                                                                        |
-| `HOST`                       | `::`     | The interface it listens on; `::` takes IPv6 and IPv4                                                                                                                                         |
-| `RUN_STATE_GATEWAY_KEY`      | required | The key the [gateway](../gateway/README.md) in front of it sends under `X-Gateway-Key`, 32 to 512 visible characters                                                                          |
-| `RUN_STATE_RETAIN_RUNS`      | `500`    | How many runs of each kind a repository keeps                                                                                                                                                 |
-| `RUN_STATE_ABANDONED_AFTER`  | `3h`     | How long an attempt without an end may be silent before it reads as abandoned                                                                                                                 |
-| `RUN_STATE_READS_PER_MINUTE` | `600`    | How many reads one address may make at once; the allowance refills at that many a minute                                                                                                      |
+| Variable                     | Default  | What it sets                                                                                                                                                                   |
+| ---------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `RUN_STATE_DATA_DIR`         | required | The absolute path of the directory that holds `run-state.db`: a volume, in a deployment                                                                                        |
+| `RUN_STATE_ALLOWED_ORIGINS`  | required | The origins a browser may read the service from, separated by commas; an entry such as `https://preview-*.example.com` grants every origin whose first label the `*` completes |
+| `PORT`                       | `8080`   | The port it listens on                                                                                                                                                         |
+| `HOST`                       | `::`     | The interface it listens on; `::` takes IPv6 and IPv4                                                                                                                          |
+| `RUN_STATE_GATEWAY_KEY`      | required | The key the [gateway](../gateway/README.md) in front of it sends under `X-Gateway-Key`, 32 to 512 visible characters                                                           |
+| `RUN_STATE_RETAIN_RUNS`      | `500`    | How many runs of each kind a repository keeps                                                                                                                                  |
+| `RUN_STATE_ABANDONED_AFTER`  | `3h`     | How long an attempt without an end may be silent before it reads as abandoned                                                                                                  |
+| `RUN_STATE_READS_PER_MINUTE` | `600`    | How many reads one address may make at once; the allowance refills at that many a minute                                                                                       |
 
 A service key of the settings adds one required variable, the one the key names, for its secret of at least 32 characters; none is configured. A repository's webhook adds one optional variable, the one it names, for its secret of at least 32 characters: unset, the service starts and answers every delivery for the tenant `404`. This repository's is `RUN_STATE_GITHUB_WEBHOOK_SECRET`. Started without a variable it requires, or with a malformed one, the service names the variable, starts nothing and exits with code 78.
 

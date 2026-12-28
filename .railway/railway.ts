@@ -201,7 +201,7 @@ export default defineRailway(() => {
     healthcheck: '/readyz',
     env: {
       STATISTICS_DATA_DIR: '/data',
-      STATISTICS_ALLOWED_ORIGINS: 'https://www.hyperfrontend.dev,https://docs-site-*-hyperfrontend.vercel.app',
+      STATISTICS_ALLOWED_ORIGINS: 'https://www.hyperfrontend.dev',
       // why: the token is set in the dashboard and never written here, and a variable this file does not name would be planned for removal, which the provision step refuses
       STATISTICS_REPOSITORY_TOKEN: preserve(),
       // why: the service refuses a request without the gateway's key, which is the gateway's own variable, referenced so the secret lives in one place
@@ -232,7 +232,7 @@ export default defineRailway(() => {
     healthcheck: '/readyz',
     env: {
       RUN_STATE_DATA_DIR: '/data',
-      RUN_STATE_ALLOWED_ORIGINS: 'https://www.hyperfrontend.dev,https://docs-site-*-hyperfrontend.vercel.app',
+      RUN_STATE_ALLOWED_ORIGINS: 'https://www.hyperfrontend.dev',
       // why: the webhook's secret is set on Railway once the webhook is made on the host, and never written here; a variable this file does not name would be planned for removal, which the provision step refuses
       RUN_STATE_GITHUB_WEBHOOK_SECRET: preserve(),
       // why: the service refuses a request without the gateway's key, which is the gateway's own variable, referenced so the secret lives in one place
