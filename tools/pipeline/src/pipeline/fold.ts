@@ -3,8 +3,8 @@
  * gains the tasks it needs first as tasks of its own (what its `dependsOn` names, the build of
  * the library an e2e task tests, the build a publish publishes), each planned once however many
  * tasks need it, a built publishable library gains its floor probe and, when its e2e project
- * ships a consumer smoke, its smokes, a built demo or service that declares a Railway service gains
- * its deploy on `main`, the workspace gains the provision those deploys wait on, the Windows and
+ * ships a consumer smoke, its smokes, a built demo, service or Website that declares a Railway service
+ * gains its deploy on `main`, the workspace gains the provision those deploys wait on, the Windows and
  * macOS environments each take the typecheck, lint, test, build and e2e of the libraries and tools,
  * and every task learns what it needs.
  *
@@ -110,6 +110,10 @@ interface DeployMetadata {
   readonly service?: unknown
   /** Where the deployed service answers. */
   readonly origin?: unknown
+  /** How the project is deployed. */
+  readonly kind?: unknown
+  /** The directory its build writes the files of a Website to, from the workspace root. */
+  readonly publishDir?: unknown
 }
 
 /**
@@ -121,6 +125,18 @@ interface DeployMetadata {
 export function railwayService(project: ProjectRecord): string | null {
   const deploy = project.configuration?.metadata?.['deploy'] as DeployMetadata | undefined
   return deploy?.provider === 'railway' && typeof deploy.service === 'string' ? deploy.service : null
+}
+
+/**
+ * The directory a project deployed as a Website pushes: Railway's edge serves files and builds no
+ * commit for them, so the deploy sends what the run's own build wrote.
+ *
+ * @param project - Any project of the graph
+ * @returns The directory `metadata.deploy.publishDir` names when its kind is `website`, else null
+ */
+export function publishedDirectory(project: ProjectRecord): string | null {
+  const deploy = project.configuration?.metadata?.['deploy'] as DeployMetadata | undefined
+  return deploy?.kind === 'website' && typeof deploy.publishDir === 'string' ? deploy.publishDir : null
 }
 
 /**
@@ -252,11 +268,13 @@ function sizeTask(project: ProjectRecord, environment: Environment, main: boolea
 }
 
 /**
- * The deploy after the build of a demo or a service: the commit the run is of goes to the Railway
- * service the project declares, once the chain's other tasks have passed. Railway builds that commit
- * with the build command its configuration states, so a demo served as files and a service started
- * from its built main deploy through the same task. A deploy is the project's release, so it follows
- * a build the change can alter and never a build selected only to check the engine that runs it.
+ * The deploy after the build of a demo, a service or a Website: the commit the run is of goes to the
+ * Railway service the project declares, once the chain's other tasks have passed. Railway builds that
+ * commit with the build command its configuration states, so a demo served as files and a service
+ * started from its built main deploy through the same task. A Website is pushed the directory the
+ * run's build of it wrote instead, since Railway builds nothing for one. A deploy is the project's
+ * release, so it follows a build the change can alter and never a build selected only to check the
+ * engine that runs it.
  *
  * @param project - The built project
  * @param environment - Where the task runs
@@ -265,15 +283,22 @@ function sizeTask(project: ProjectRecord, environment: Environment, main: boolea
 function deployTask(project: ProjectRecord, environment: Environment): PlanTask | null {
   const service = railwayService(project)
   if (service === null) return null
+  const published = publishedDirectory(project)
   return task({
     id: `${project.name}:${PipelineTarget.Deploy}`,
     project: project.name,
     target: PipelineTarget.Deploy,
     environment,
     weight: Weight.Light,
-    reasons: [planReason(PipelineRule.PipelineTask, `deploys the commit to the Railway service ${service}`, [`${project.name}:build`])],
+    reasons: [
+      planReason(
+        PipelineRule.PipelineTask,
+        `${published === null ? 'deploys the commit' : 'pushes the build'} to the Railway service ${service}`,
+        [`${project.name}:build`]
+      ),
+    ],
     command: ['node', DEPLOY_SCRIPT],
-    env: { HF_DEPLOY_SERVICE: service },
+    env: published === null ? { HF_DEPLOY_SERVICE: service } : { HF_DEPLOY_SERVICE: service, HF_DEPLOY_PUBLISH_DIR: published },
   })
 }
 
