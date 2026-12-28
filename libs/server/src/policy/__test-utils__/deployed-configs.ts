@@ -20,7 +20,7 @@ const SITE_WIDE: ServeConfig = {
   headers: [
     {
       headers: {
-        'Content-Security-Policy': "frame-ancestors 'self' https://www.hyperfrontend.dev https://hyperfrontend.dev https://*.vercel.app",
+        'Content-Security-Policy': "frame-ancestors 'self' https://www.hyperfrontend.dev https://hyperfrontend.dev",
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': 'strict-origin-when-cross-origin',
         'Cross-Origin-Opener-Policy': 'same-origin',
@@ -34,7 +34,7 @@ const SITE_WIDE: ServeConfig = {
 }
 
 const SITE_WIDE_REWRITTEN: ServeConfig = {
-  embedders: ["'self'", 'https://www.hyperfrontend.dev', 'https://hyperfrontend.dev', 'https://*.vercel.app'],
+  embedders: ["'self'", 'https://www.hyperfrontend.dev', 'https://hyperfrontend.dev'],
   headers: [
     {
       headers: {
@@ -51,7 +51,7 @@ const SITE_WIDE_REWRITTEN: ServeConfig = {
 }
 
 const SITE_WIDE_ISOLATED: ServeConfig = {
-  embedders: ["'self'", 'https://www.hyperfrontend.dev', 'https://hyperfrontend.dev', 'https://*.vercel.app'],
+  embedders: ["'self'", 'https://www.hyperfrontend.dev', 'https://hyperfrontend.dev'],
   isolation: 'require-corp',
   headers: [
     { headers: { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' } },
@@ -64,7 +64,7 @@ const DENYING_PREFIX: ServeConfig = {
   headers: [
     {
       headers: {
-        'Content-Security-Policy': "frame-ancestors 'self' https://www.hyperfrontend.dev https://hyperfrontend.dev https://*.vercel.app",
+        'Content-Security-Policy': "frame-ancestors 'self' https://www.hyperfrontend.dev https://hyperfrontend.dev",
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': 'strict-origin-when-cross-origin',
         'Cross-Origin-Opener-Policy': 'same-origin',
@@ -79,7 +79,7 @@ const DENYING_PREFIX: ServeConfig = {
 }
 
 const DENYING_PREFIX_REWRITTEN: ServeConfig = {
-  embedders: ["'self'", 'https://www.hyperfrontend.dev', 'https://hyperfrontend.dev', 'https://*.vercel.app'],
+  embedders: ["'self'", 'https://www.hyperfrontend.dev', 'https://hyperfrontend.dev'],
   headers: [
     {
       headers: {
@@ -97,7 +97,7 @@ const DENYING_PREFIX_REWRITTEN: ServeConfig = {
 }
 
 const DENYING_PREFIX_ISOLATED: ServeConfig = {
-  embedders: ["'self'", 'https://www.hyperfrontend.dev', 'https://hyperfrontend.dev', 'https://*.vercel.app'],
+  embedders: ["'self'", 'https://www.hyperfrontend.dev', 'https://hyperfrontend.dev'],
   isolation: 'require-corp',
   headers: [
     { headers: { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' } },
@@ -111,7 +111,7 @@ const WIDENING_PREFIX: ServeConfig = {
   headers: [
     {
       headers: {
-        'Content-Security-Policy': "frame-ancestors 'self' https://www.hyperfrontend.dev https://hyperfrontend.dev https://*.vercel.app",
+        'Content-Security-Policy': "frame-ancestors 'self' https://www.hyperfrontend.dev https://hyperfrontend.dev",
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': 'strict-origin-when-cross-origin',
         'Cross-Origin-Opener-Policy': 'same-origin',
@@ -123,7 +123,7 @@ const WIDENING_PREFIX: ServeConfig = {
       prefix: '/fish-',
       headers: {
         'Content-Security-Policy':
-          "frame-ancestors 'self' https://demo-koi-pond-production.up.railway.app https://www.hyperfrontend.dev https://hyperfrontend.dev https://*.vercel.app",
+          "frame-ancestors 'self' https://demo-koi-pond-production.up.railway.app https://www.hyperfrontend.dev https://hyperfrontend.dev",
       },
     },
     { suffix: '.html', headers: { 'Cache-Control': 'public, max-age=60, s-maxage=3600' } },
@@ -140,7 +140,7 @@ const WIDENING_PREFIX: ServeConfig = {
 }
 
 const WIDENING_PREFIX_REWRITTEN: ServeConfig = {
-  embedders: ["'self'", 'https://www.hyperfrontend.dev', 'https://hyperfrontend.dev', 'https://*.vercel.app'],
+  embedders: ["'self'", 'https://www.hyperfrontend.dev', 'https://hyperfrontend.dev'],
   headers: [
     {
       headers: {
@@ -155,7 +155,7 @@ const WIDENING_PREFIX_REWRITTEN: ServeConfig = {
       prefix: '/fish-',
       headers: {
         'Content-Security-Policy':
-          "frame-ancestors 'self' https://demo-koi-pond-production.up.railway.app https://www.hyperfrontend.dev https://hyperfrontend.dev https://*.vercel.app",
+          "frame-ancestors 'self' https://demo-koi-pond-production.up.railway.app https://www.hyperfrontend.dev https://hyperfrontend.dev",
       },
     },
     { suffix: '.html', headers: { 'Cache-Control': 'public, max-age=60, s-maxage=3600' } },
@@ -172,7 +172,7 @@ const WIDENING_PREFIX_REWRITTEN: ServeConfig = {
 }
 
 const WIDENING_PREFIX_ISOLATED: ServeConfig = {
-  embedders: ["'self'", 'https://www.hyperfrontend.dev', 'https://hyperfrontend.dev', 'https://*.vercel.app'],
+  embedders: ["'self'", 'https://www.hyperfrontend.dev', 'https://hyperfrontend.dev'],
   isolation: 'require-corp',
   headers: [
     { headers: { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' } },
@@ -180,7 +180,7 @@ const WIDENING_PREFIX_ISOLATED: ServeConfig = {
       prefix: '/fish-',
       headers: {
         'Content-Security-Policy':
-          "frame-ancestors 'self' https://demo-koi-pond-production.up.railway.app https://www.hyperfrontend.dev https://hyperfrontend.dev https://*.vercel.app",
+          "frame-ancestors 'self' https://demo-koi-pond-production.up.railway.app https://www.hyperfrontend.dev https://hyperfrontend.dev",
       },
     },
     { suffix: '.html', headers: { 'Cache-Control': 'public, max-age=60, s-maxage=3600' } },
@@ -201,7 +201,7 @@ const LEAF: ServeConfig = {
     {
       headers: {
         'Content-Security-Policy':
-          "frame-ancestors 'self' https://demo-koi-pond-production.up.railway.app https://www.hyperfrontend.dev https://hyperfrontend.dev https://*.vercel.app",
+          "frame-ancestors 'self' https://demo-koi-pond-production.up.railway.app https://www.hyperfrontend.dev https://hyperfrontend.dev",
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': 'strict-origin-when-cross-origin',
         'Cross-Origin-Opener-Policy': 'same-origin',
@@ -215,13 +215,7 @@ const LEAF: ServeConfig = {
 }
 
 const LEAF_REWRITTEN: ServeConfig = {
-  embedders: [
-    "'self'",
-    'https://demo-koi-pond-production.up.railway.app',
-    'https://www.hyperfrontend.dev',
-    'https://hyperfrontend.dev',
-    'https://*.vercel.app',
-  ],
+  embedders: ["'self'", 'https://demo-koi-pond-production.up.railway.app', 'https://www.hyperfrontend.dev', 'https://hyperfrontend.dev'],
   headers: [
     {
       headers: {
@@ -238,13 +232,7 @@ const LEAF_REWRITTEN: ServeConfig = {
 }
 
 const LEAF_ISOLATED: ServeConfig = {
-  embedders: [
-    "'self'",
-    'https://demo-koi-pond-production.up.railway.app',
-    'https://www.hyperfrontend.dev',
-    'https://hyperfrontend.dev',
-    'https://*.vercel.app',
-  ],
+  embedders: ["'self'", 'https://demo-koi-pond-production.up.railway.app', 'https://www.hyperfrontend.dev', 'https://hyperfrontend.dev'],
   isolation: 'require-corp',
   headers: [
     { headers: { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' } },
@@ -253,11 +241,10 @@ const LEAF_ISOLATED: ServeConfig = {
   ],
 }
 
-const SITE_POLICY =
-  "Content-Security-Policy: frame-ancestors 'self' https://www.hyperfrontend.dev https://hyperfrontend.dev https://*.vercel.app"
+const SITE_POLICY = "Content-Security-Policy: frame-ancestors 'self' https://www.hyperfrontend.dev https://hyperfrontend.dev"
 
 const FISH_POLICY =
-  "Content-Security-Policy: frame-ancestors 'self' https://demo-koi-pond-production.up.railway.app https://www.hyperfrontend.dev https://hyperfrontend.dev https://*.vercel.app"
+  "Content-Security-Policy: frame-ancestors 'self' https://demo-koi-pond-production.up.railway.app https://www.hyperfrontend.dev https://hyperfrontend.dev"
 
 const NO_EMBEDDER = "Content-Security-Policy: frame-ancestors 'none'"
 
