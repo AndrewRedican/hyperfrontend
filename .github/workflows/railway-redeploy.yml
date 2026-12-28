@@ -35,6 +35,7 @@ jobs:
           SERVICES: ${{ inputs.services }}
         run: |
           # why: a choice input picks one option, so the set is typed; every name is checked against the services .railway/railway.ts declares before anything deploys
+          # why: docs-site is declared there and absent here: it is a Website, pushed the files a main run built, so Railway has no commit of it to build again
           DECLARED="clock heartbeat koi-pond koi-angular koi-lit koi-preact koi-react koi-solid koi-svelte koi-vanilla koi-vue statistics run-state artifact-host shield logs forge gateway"
           CHOSEN=$(echo "$SERVICES" | tr ',' ' ')
           if [ "$CHOSEN" = "all" ]; then CHOSEN="$DECLARED"; fi

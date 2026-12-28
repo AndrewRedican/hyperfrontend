@@ -20,6 +20,7 @@ const SECOND = workspaces.file('second', '.railway/railway.ts')
 const SPACED = workspaces.file('spaced', '.railway/railway.ts')
 const NAMELESS = workspaces.file('nameless', '.railway/railway.ts')
 const ANONYMOUS = workspaces.file('anonymous', '.railway/railway.ts')
+const WEBSITE = workspaces.file('website', '.railway/railway.ts')
 
 /**
  * A service declaration serving through a start command.
@@ -72,6 +73,26 @@ const mustStart = (name: string, command: string): string =>
  * @returns The message
  */
 const mustPin = (name: string): string => `Service '${name}' must serve through an exact @hyperfrontend/features@<version> pin.`
+
+/**
+ * What the rule reports for a Website that states an option asking for a build or a process.
+ *
+ * @param option - The option stated
+ * @returns The message
+ */
+const mustNotState = (option: string): string =>
+  `Service 'site' must state no ${option}: a Website runs no process and is pushed what the pipeline built.`
+
+const MUST_STATE_EACH =
+  "Service 'site' must state its options one by one, since a spread or a computed key may add a start, a source or a build: a Website runs no process and is pushed what the pipeline built."
+
+/**
+ * A declaration of the Website `site`.
+ *
+ * @param options - The source of the options object literal
+ * @returns The file's source
+ */
+const site = (options: string): string => `service('site', ${options})`
 
 /**
  * A declaration of the built service `hello` beside the pinned service of its workspace.
@@ -142,6 +163,14 @@ const PIN_SPREAD_LAST = `service('alpha', { start: '${serve('1.2.3')}', ...base 
 const PIN_KEY_FIRST = `service('alpha', { [key]: 'npx serve', start: '${serve('1.2.3')}' })`
 const PIN_KEY_LAST = `service('alpha', { start: '${serve('1.2.3')}', [key]: 'npx serve' })`
 const PIN_KEY_ALONE = `service('alpha', { [key]: '${serve('1.2.3')}' })`
+const SITE_BARE = site('{ replicas: { region: 1 } }')
+const SITE_BRACKETED = site("{ ['replicas']: { region: 1 } }")
+const SITE_STARTED = site("{ replicas: {}, start: 'npx serve out' }")
+const SITE_SOURCED = site('{ source: repository, replicas: {} }')
+const SITE_BUILT = site("{ 'build': { builder: 'RAILPACK' } }")
+const SITE_ALL = site("{ source: repository, build: {}, ['start']: 'npx serve out' }")
+const SITE_SPREAD = site('{ replicas: {}, ...base }')
+const SITE_COMPUTED = site('{ [key]: repository }')
 const LOCKLESS = [service('beta', serve('1.2.3')), service('gamma', serve('1.2.4')), service('delta', serve('1.2.5'))].join('; ')
 
 testRule(rule, {
@@ -169,6 +198,8 @@ testRule(rule, {
     { name: 'a built service whose start command is asserted in angle brackets', path: BUILT, text: ANGLED },
     { name: 'a built service whose start key is a string literal in brackets', path: BUILT, text: KEY_BRACKETED },
     { name: 'a pin read from the last start command, quoted and asserted const', path: CLEAN, text: PIN_LAST },
+    { name: 'a Website that states nothing to build or start', path: WEBSITE, text: SITE_BARE },
+    { name: 'a Website whose other option is keyed by a string literal in brackets', path: WEBSITE, text: SITE_BRACKETED },
   ],
   invalid: [
     {
@@ -531,6 +562,60 @@ testRule(rule, {
       text: `service('obrien', { start: "node main.cjs" })`,
       errors: [at(`service('obrien', { start: "node main.cjs" })`, '"node main.cjs"', mustStart('obrien', QUOTED_MAIN))],
       output: `service('obrien', { start: "node \\"dist/apps/o'brien/main.cjs\\"" })`,
+    },
+    {
+      name: 'a Website with a start command',
+      path: WEBSITE,
+      text: SITE_STARTED,
+      errors: [at(SITE_STARTED, "start: 'npx serve out'", mustNotState('start'))],
+    },
+    {
+      name: 'a Website with a source',
+      path: WEBSITE,
+      text: SITE_SOURCED,
+      errors: [at(SITE_SOURCED, 'source: repository', mustNotState('source'))],
+    },
+    {
+      name: 'a Website with a build under a quoted key',
+      path: WEBSITE,
+      text: SITE_BUILT,
+      errors: [at(SITE_BUILT, "'build': { builder: 'RAILPACK' }", mustNotState('build'))],
+    },
+    {
+      name: 'a Website with a source, a build and a start command',
+      path: WEBSITE,
+      text: SITE_ALL,
+      errors: [
+        at(SITE_ALL, 'source: repository', mustNotState('source')),
+        at(SITE_ALL, 'build: {}', mustNotState('build')),
+        at(SITE_ALL, "['start']: 'npx serve out'", mustNotState('start')),
+      ],
+    },
+    {
+      name: 'a Website with a spread, which may add one',
+      path: WEBSITE,
+      text: SITE_SPREAD,
+      errors: [at(SITE_SPREAD, '...base', MUST_STATE_EACH)],
+    },
+    {
+      name: 'a Website with a key computed from a variable, which may be one',
+      path: WEBSITE,
+      text: SITE_COMPUTED,
+      errors: [at(SITE_COMPUTED, '[key]: repository', MUST_STATE_EACH)],
+    },
+    {
+      name: 'a project deployed as a Website whose service the file does not declare',
+      path: WEBSITE,
+      text: '',
+      errors: [
+        {
+          message: "Project 'docs-site' deploys to Railway service 'site', which .railway/railway.ts does not declare.",
+          line: 1,
+          column: 1,
+          endLine: 1,
+          endColumn: 1,
+        },
+      ],
     },
   ],
 })

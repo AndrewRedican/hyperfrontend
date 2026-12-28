@@ -1,7 +1,7 @@
 import type { TypeDocOutput } from '@/components/api-reference'
-import { ApiLinkProvider, CopyButton, ScopedApiReference } from '@/components/api-reference'
+import { ApiLinkProvider, CopyButton } from '@/components/api-reference'
 // why: the barrel is a client module, and a predicate re-exported through it cannot be called while rendering on the server
-import { hasScopedApiReference } from '@/components/api-reference/scoped-api-reference'
+import { hasScopedApiReference, ScopedApiReference } from '@/components/api-reference/scoped-api-reference'
 import { Breadcrumb } from '@/components/breadcrumb'
 import { DocumentShell } from '@/components/document/document-shell'
 import { packageAccentHue } from '@/components/package/package-accents'

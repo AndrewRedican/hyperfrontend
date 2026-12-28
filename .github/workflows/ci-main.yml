@@ -128,10 +128,16 @@ jobs:
           npx hf show projects --json > /dev/null
           (cd libs && npx hf show projects --json > /dev/null)
 
+      - name: Install ffmpeg
+        if: matrix.os == 'linux'
+        # why: a deployment's build of the docs site encodes the launch film to fit one file of a release (apps/docs-site/scripts/finish-export.ts), and nothing else of the run needs the program, so it is installed only where the image holds none
+        run: command -v ffmpeg > /dev/null || (sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg)
+
       - name: Run
         env:
           GITHUB_TOKEN: ${{ github.token }} # why: the wait for the Windows and macOS jobs, the read of the results they uploaded and the chain check runs go through the API; GitHub sets no token in the environment by itself
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }} # why: the deploy tasks inside the Linux run send the commit to the demo's Railway service with a project token of the production environment
+          HF_DOCS_DEPLOYMENT: production # why: a main run's build of the docs site is the static export its deploy task pushes, with the download history refreshed; a pull request's build has no such variable and stays a server
           HF_JOB_CHECK_RUN_ID: ${{ job.check_run_id }} # why: the leg writes the address of this job's page into its results, and every report of the leg carries it
         # why: each publish inside the Linux run is held to its own project's chain on Windows and macOS and to nothing else of those environments: once their jobs end, a job that did not succeed is judged chain by chain from the results it uploaded, so one chain failing there holds back its own package and the packages that depend on it, and no other; the publish executor still skips versions already on npm
         # why: exec makes node the step's own process, so a cancel or the time limit signals the run itself, which stops its tasks and settles its check runs before the settle step reads them

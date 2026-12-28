@@ -3,7 +3,8 @@
  * installs `@hyperfrontend/features` from the registry beside projects deployed elsewhere, one
  * whose Railway projects install it from no registry, lack it, or have no lock at all, and one per
  * way a project deployed as a built service states its build, two of them with an `hf.json` whose
- * defaults the build target takes, and two whose projects state no name.
+ * defaults the build target takes, two whose projects state no name, and one whose project is
+ * deployed as a Website.
  *
  * @module rules/workspace/__test-utils__/railway-workspace
  */
@@ -88,6 +89,7 @@ const FILES: Readonly<Record<string, string>> = {
   'nameless/apps/nameless/project.json': project(undefined, built('nameless'), { build: { executor: EXECUTOR } }),
   'anonymous/apps/anonymous/project.json': project(undefined, { provider: 'railway', service: 'anonymous' }),
   'anonymous/apps/anonymous/package-lock.json': lock('1.2.3', 'https://registry.npmjs.org/@hyperfrontend/features/-/features-1.2.3.tgz'),
+  'website/apps/site/project.json': project('docs-site', { provider: 'railway', service: 'site', kind: 'website' }),
 }
 
 /** The workspaces, by the directory that holds each. */
@@ -107,6 +109,7 @@ export type RailwayWorkspace =
   | 'spaced'
   | 'nameless'
   | 'anonymous'
+  | 'website'
 
 /** The paths the specs lint as. */
 export interface RailwayWorkspaces {

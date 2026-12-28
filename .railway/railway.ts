@@ -418,6 +418,13 @@ export default defineRailway(() => {
     // why: the count of each address's requests is kept in the process's memory, so a second replica would double what one address may send
     replicas: { 'europe-west4-drams3a': 1 },
   })
+  // why: the docs site is a Website: files Railway's edge serves, which the pipeline's main run builds and pushes itself (tools/pipeline/scripts/railway-deploy.mjs), so the service states no `source` and no `build`, and no commit is ever built for it
+  // why: no `start` and no `healthcheck`, since no process runs, and no `deploy`, since there is no container to limit or to drain
+  // why: no `cdn`: a service declared with one and no domain fails the apply that creates it, and the edge serves a Website whatever this file says; the first provision after the service became a Website plans `cdn.enabled: true → null` once, which changes nothing it serves
+  // why: the `railway` package has no word for a Website, so this file cannot say it is one: a service made again from the file alone is an ordinary one, serving the pushed files from a container, until `serviceKindUpdate` makes it a Website by hand
+  const docsSite = service('docs-site', {
+    replicas: { 'europe-west4-drams3a': 1 },
+  })
   return project('hyperfrontend', {
     resources: [
       koiVue,
@@ -444,6 +451,7 @@ export default defineRailway(() => {
       forgeData,
       forge,
       gateway,
+      docsSite,
     ],
   })
 })

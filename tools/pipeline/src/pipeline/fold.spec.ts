@@ -14,6 +14,7 @@ import {
   exercisedEnvironments,
   isPublishable,
   linuxTasks,
+  publishedDirectory,
   railwayService,
   siblingTasks,
   upstreamPackages,
@@ -110,6 +111,23 @@ describe('railwayService', () => {
     ['no service name', withDeploy({ provider: 'railway', service: 1 })],
   ])('answers null for a project with %s', (_, record) => {
     expect(railwayService(record)).toBeNull()
+  })
+})
+
+describe('publishedDirectory', () => {
+  it('names the directory a project deployed as a Website pushes', () => {
+    expect(publishedDirectory(withDeploy({ provider: 'railway', service: 'site', kind: 'website', publishDir: 'apps/site/out' }))).toBe(
+      'apps/site/out'
+    )
+  })
+
+  it.each([
+    ['no metadata', project('demo-two')],
+    ['no configuration', { ...project('demo-two'), configuration: null }],
+    ['another kind', withDeploy({ provider: 'railway', service: 'one', kind: 'service', publishDir: 'dist/apps/one' })],
+    ['no directory', withDeploy({ provider: 'railway', service: 'site', kind: 'website' })],
+  ])('answers null for a project with %s', (_, record) => {
+    expect(publishedDirectory(record)).toBeNull()
   })
 })
 
@@ -388,6 +406,19 @@ describe('linuxTasks', () => {
       env: { HF_DEPLOY_SERVICE: 'one' },
       weight: 'light',
       reasons: [planReason('pipeline-task', 'deploys the commit to the Railway service one', ['demo-one:build'])],
+    })
+  })
+
+  it('pushes the build of a Website through the deploy script, with its directory in the environment', () => {
+    const website = withDeploy({ provider: 'railway', service: 'site', kind: 'website', publishDir: 'apps/site/out' })
+    const published = { ...graph, projects: createMap([...graph.projects, ['demo-one', website] as const]) }
+    const deploy = linuxTasks(published, selection('demo-one:build'), true, false, SHIPPED).find(
+      (task) => task.target === 'deploy'
+    ) as PlanTask
+    expect({ command: deploy.command, env: deploy.env, reasons: deploy.reasons }).toEqual({
+      command: ['node', 'tools/pipeline/scripts/railway-deploy.mjs'],
+      env: { HF_DEPLOY_SERVICE: 'site', HF_DEPLOY_PUBLISH_DIR: 'apps/site/out' },
+      reasons: [planReason('pipeline-task', 'pushes the build to the Railway service site', ['demo-one:build'])],
     })
   })
 

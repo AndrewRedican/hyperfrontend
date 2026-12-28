@@ -2,12 +2,19 @@
 /**
  * Deploy one commit to one Railway service and wait for the deployment to end.
  *
- * The pipeline runs this as the `deploy` task of a demo or a service on `main`, after the project's
- * own tasks have passed, so Railway builds the exact commit the run checked rather than whatever the
- * branch head is by the time it asks. The deploy goes through the Railway CLI's
- * `redeploy --commit`, which builds the commit from the service's connected repository once
- * without pinning it, so the service's configured branch stays what the IaC says. A deployment
- * that ends `FAILED` is started once more, a minute later, within the same time limit.
+ * The pipeline runs this as the `deploy` task of a demo, a service or a Website on `main`, after the
+ * project's own tasks have passed. It deploys one of two ways, by what the project is:
+ *
+ * - A demo or a service is built by Railway: the deploy goes through the Railway CLI's
+ *   `redeploy --commit`, which builds the exact commit the run checked from the service's connected
+ *   repository once without pinning it, rather than whatever the branch head is by the time it asks,
+ *   so the service's configured branch stays what the IaC says.
+ * - A Website (`metadata.deploy.kind: "website"`) is built by the run: `HF_DEPLOY_PUBLISH_DIR` names
+ *   the directory the project's build wrote, and the deploy sends that directory through `up`, so
+ *   the files that go live are the files the run checked and Railway builds nothing.
+ *
+ * Either way a deployment that ends `FAILED` is started once more, a minute later, within the same
+ * time limit.
  *
  * Written as plain JavaScript with no dependencies, like the floor probe beside it. The CLI is
  * fetched by npx at a pinned version, so the runner needs nothing installed.
@@ -18,12 +25,16 @@
  *   RAILWAY_TOKEN      a project token of the production environment (required)
  *   HF_DEPLOY_COMMIT   the commit to deploy, which the pipeline sets from its run; `git rev-parse HEAD` by default
  *   HF_DEPLOY_TIMEOUT  how long to wait for the deployments, both attempts together, in minutes (default 30)
+ *   HF_DEPLOY_PUBLISH_DIR  the directory to push in place of a build of the commit, as `metadata.deploy.publishDir` names it
  *
  * Usage, from the workspace root:
  *
  *   HF_DEPLOY_SERVICE=clock node tools/pipeline/scripts/railway-deploy.mjs
+ *   HF_DEPLOY_SERVICE=docs-site HF_DEPLOY_PUBLISH_DIR=apps/docs-site/out node tools/pipeline/scripts/railway-deploy.mjs
  */
 import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 
 /** The CLI release every deploy runs; `redeploy --commit` arrived in 5.71. */
 const CLI = '@railway/cli@5.71.0'
@@ -54,12 +65,13 @@ const RETRY_MS = 60 * 1000
  *
  * @param file - The program.
  * @param args - Its arguments.
+ * @param cwd - The directory to run it in; the script's own by default.
  * @returns The exit code and the output, standard output and error apart.
  */
-const run = (file, args) =>
+const run = (file, args, cwd) =>
   new Promise((resolve) => {
     // why: npx is a .cmd shim on Windows, which only a shell can start; the arguments hold no spaces or quotes
-    const child = spawn(file, args, { stdio: ['ignore', 'pipe', 'pipe'], shell: process.platform === 'win32' })
+    const child = spawn(file, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], shell: process.platform === 'win32' })
     let stdout = ''
     let stderr = ''
     child.stdout.on('data', (chunk) => {
@@ -76,11 +88,12 @@ const run = (file, args) =>
  * Run the Railway CLI with JSON output.
  *
  * @param args - The CLI arguments.
+ * @param cwd - The directory to run the CLI in; the script's own by default.
  * @returns The parsed output.
  * @throws {Error} When the CLI fails or prints no JSON.
  */
-const railway = async (args) => {
-  const result = await run('npx', ['-y', CLI, ...args, '--json'])
+const railway = async (args, cwd) => {
+  const result = await run('npx', ['-y', CLI, ...args, '--json'], cwd)
   if (result.code !== 0) throw new Error(`railway ${args.join(' ')} exited ${result.code}\n${result.stderr.trim()}`)
   try {
     return JSON.parse(result.stdout)
@@ -101,6 +114,36 @@ const commitOf = async () => {
   if (head.code !== 0) throw new Error(`git rev-parse HEAD exited ${head.code}\n${head.stderr.trim()}`)
   return head.stdout.trim()
 }
+
+/**
+ * The directory to push in place of a build of the commit.
+ *
+ * @returns `HF_DEPLOY_PUBLISH_DIR`, or undefined for a service Railway builds.
+ * @throws {Error} When the directory holds no page to serve.
+ */
+const publishDirOf = () => {
+  const given = process.env.HF_DEPLOY_PUBLISH_DIR
+  if (given === undefined || given === '') return undefined
+  // why: a build that wrote no export leaves nothing here, and pushing an empty or absent directory would take the site down
+  if (!existsSync(join(given, 'index.html')))
+    throw new Error(`HF_DEPLOY_PUBLISH_DIR names ${given}, which holds no index.html; the project's build wrote no site to push`)
+  return given
+}
+
+/**
+ * Start one deployment of the service.
+ *
+ * @param service - The service.
+ * @param commit - The commit, which Railway builds when no directory is pushed.
+ * @param publishDir - The directory to push, or undefined.
+ * @returns What the CLI answers, which names the deployment.
+ */
+const start = (service, commit, publishDir) =>
+  publishDir === undefined
+    ? railway(['redeploy', '--service', service, '--commit', commit, '--yes'])
+    : // why: the CLI runs inside the directory and is never handed its path: once a directory is linked, `up <path>` answers `prefix not found`
+      // why: --no-gitignore, since git ignores the build's output and it is the very thing to send; --detach, since it answers the deployment's id as soon as the upload ends, and the wait below reads the rest
+      railway(['up', '--detach', '--no-gitignore', '--service', service], publishDir)
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -186,13 +229,16 @@ const main = async () => {
   if (process.env.RAILWAY_TOKEN === undefined || process.env.RAILWAY_TOKEN === '')
     throw new Error('RAILWAY_TOKEN is not set; the deploy needs a project token of the production environment')
   const commit = await commitOf()
+  const publishDir = publishDirOf()
   const minutes = Number(process.env.HF_DEPLOY_TIMEOUT ?? '30')
-  process.stdout.write(`deploying ${commit} to ${service}\n`)
+  process.stdout.write(
+    publishDir === undefined ? `deploying ${commit} to ${service}\n` : `pushing ${publishDir}, built from ${commit}, to ${service}\n`
+  )
   const deadline = Date.now() + minutes * 60 * 1000
   for (let attempt = 1; ; attempt += 1) {
-    const started = await railway(['redeploy', '--service', service, '--commit', commit, '--yes'])
+    const started = await start(service, commit, publishDir)
     const id = started?.id ?? started?.deploymentId
-    if (typeof id !== 'string') throw new Error(`the redeploy answered no deployment id:\n${JSON.stringify(started)}`)
+    if (typeof id !== 'string') throw new Error(`the deploy answered no deployment id:\n${JSON.stringify(started)}`)
     process.stdout.write(`deployment ${id}\n`)
     const status = await waitFor(service, id, deadline)
     if (status === 'FAILED') await printBuildLog(service, id)

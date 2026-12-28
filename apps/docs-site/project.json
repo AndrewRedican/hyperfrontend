@@ -5,6 +5,15 @@
   "projectType": "application",
   "tags": ["type:app", "scope:standalone"],
   "implicitDependencies": ["demo-clock", "demo-heartbeat", "demo-koi-pond"],
+  "metadata": {
+    "deploy": {
+      "provider": "railway",
+      "service": "docs-site",
+      "origin": "https://www.hyperfrontend.dev",
+      "kind": "website",
+      "publishDir": "apps/docs-site/out"
+    }
+  },
   "namedInputs": {
     "documented": [
       "{workspaceRoot}/ACKNOWLEDGMENTS.md",

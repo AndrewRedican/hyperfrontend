@@ -45,8 +45,8 @@ function publishedPackages(): string[] {
 /**
  * Whether the command line asks for the production build's mode.
  *
- * `--deployment` does nothing outside a Vercel production build, and inside
- * one turns a failure into a warning rather than an exit code, so the site is
+ * `--deployment` does nothing outside a production build, and inside one
+ * turns a failure into a warning rather than an exit code, so the site is
  * built from the committed records whenever the statistics service cannot be
  * reached.
  *
@@ -58,17 +58,17 @@ function isDeploymentRun(argv: readonly string[]): boolean {
 }
 
 /**
- * Whether this process is a Vercel production build.
+ * Whether this process builds the site that is served.
  *
- * Vercel sets `VERCEL_ENV` on every build it runs: `production` for the
- * branch the site is served from and `preview` for everything else. A local
- * build and a CI build carry no such variable, so they never ask the
- * statistics service.
+ * The run that deploys the site sets `HF_DOCS_DEPLOYMENT` to `production`.
+ * Any other value builds a static export nobody is served, and a local build
+ * or a pull request's build carries no such variable, so none of them asks
+ * the statistics service.
  *
  * @returns True inside a production build
  */
 function isProductionBuild(): boolean {
-  return process.env['VERCEL_ENV'] === 'production'
+  return process.env['HF_DOCS_DEPLOYMENT'] === 'production'
 }
 
 /**
