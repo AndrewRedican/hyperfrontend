@@ -272,11 +272,11 @@ a release has been published that this build does not describe yet.
 `/docs/downloads`, the download pills on package pages, and the ecosystem badge on the landing
 page read a committed dataset under `data/npm-downloads/`: one newline-delimited JSON file per
 published package, one line per UTC day, plus a `manifest.json` recording the newest day npm
-had counted and when the dataset was last refreshed. A local or CI build never reaches the
-network; it is a function of the committed files. A Vercel production build is the one
-exception, described under [Deployment](#deployment): it first extends the committed history
-with the days counted since, so the published pages start from a current history without a
-commit for every day.
+had counted and when the dataset was last refreshed. A local build or a pull request's build
+never reaches the network; it is a function of the committed files. The build that is deployed
+is the one exception, described under [Deployment](#deployment): it first extends the committed
+history with the days counted since, so the published pages start from a current history
+without a commit for every day.
 
 The site never asks npm for download counts itself. The statistics service
 (`apps/statistics`) collects npm's counts on a schedule, holds the whole history and answers
@@ -311,9 +311,10 @@ nothing in it that the per-document files do not already serve.
 
 Each page advertises its counterpart through `alternates.types` in its metadata, as
 `<link rel="alternate" type="text/markdown">`. The files are served as
-`text/plain; charset=utf-8` (see `next.config.js` and the repository root's `vercel.json`):
-browsers download `text/markdown` instead of showing it, and plain text reads correctly in
-every consumer.
+`text/plain; charset=utf-8`: browsers download `text/markdown` instead of showing it, and plain
+text reads correctly in every consumer. `next.config.js` states the type for the local server
+and [src/lib/edge-headers.ts](src/lib/edge-headers.ts) for the deployed site, and a spec holds
+the two equal.
 
 ### Document companion
 
@@ -486,6 +487,7 @@ This runs:
 1. `npm run generate` — Generate TypeDoc and extract markdown
 2. `npm run validate-links` — Check for broken internal links
 3. `next build` — Build the Next.js application
+4. `npm run finish-export` — In a deployment's build, make the export what a release takes (see [Build Output](#build-output))
 
 ### Link Validation
 
@@ -523,33 +525,71 @@ asset links resolve against `public/` as well as `src/app` routes.
 
 ## Deployment
 
-Deployed to **Vercel** with automatic deployments on push to `main`.
+Served as a **Railway Website**, the `docs-site` service of `.railway/railway.ts`: static files
+answered from Railway's edge, with no process behind them. Railway builds nothing. The
+pipeline's run on `main` builds the site and its deploy task pushes the `out/` directory to the
+service (`tools/pipeline/scripts/railway-deploy.mjs`), so the site that goes live is the one
+the run checked. The deploy is planned whenever a merge changes what the site is built from.
 
 ### Environment
 
-- Next.js 15
-- React 19
-- Tailwind CSS 3.4
-- TypeDoc 0.28
+Next.js, React, Tailwind CSS and TypeDoc, at the versions `package.json` pins.
 
 ### Build Output
 
-Static export to `out/` directory for Vercel deployment.
+`HF_DOCS_DEPLOYMENT` makes a build a deployment's. The main workflow sets it to `production`;
+without it, as in a pull request or locally, `npm run build` is a server build that
+`npm run start` serves.
+
+A deployment's build is a static export to `out/`, which
+[scripts/finish-export.ts](scripts/finish-export.ts) then finishes:
+
+- **The launch film is encoded to fit one file of a release.** The committed
+  `public/video/hyperfrontend.mp4` is the master and is larger than Railway takes in one file,
+  so the export ships an ffmpeg encode of it. The build fails without ffmpeg on the machine.
+- **The edge's header rules are written to `out/_headers`** from
+  [src/lib/edge-headers.ts](src/lib/edge-headers.ts): the policy headers of every answer, a
+  year of immutable caching for the hashed files under `/_next/static/`, and one rule for each
+  Markdown file, since the edge sets a content type only for an exact path.
+- **The export is held to what one release takes**, the limits
+  [src/lib/release-limits.ts](src/lib/release-limits.ts) declares. A file or an export over
+  one fails the build with its path, before anything is pushed, and the release before it
+  keeps serving.
+
+To build the export locally:
+
+```bash
+HF_DOCS_DEPLOYMENT=preview npx hf run docs-site:build
+```
+
+### Checking a deployment
+
+```bash
+npm run check-deployment -- https://www.hyperfrontend.dev --shots=/tmp/site
+```
+
+[scripts/check-deployment.ts](scripts/check-deployment.ts) asks a deployment for a page of each
+kind and for what crawlers and feed readers fetch, and reports every answer that is not what
+the site must give: the status, the content type, the edge's headers, a page's canonical
+address, the redirect from plain HTTP and, for a `www` name, the one from the bare domain.
+`--film` also asks for the launch film. `--shots=<directory>` takes a picture of five pages at
+a desktop and a phone size through `tool-media:shot`, each with the page's console output
+beside it. The paths and the targets are two lists at the top of the script.
 
 ### Download statistics on production
 
 The `build` script starts with `refresh-downloads --deployment`, which does nothing unless
-`VERCEL_ENV` is `production`. In a production build it asks the statistics service for the whole
-history, and the build then reads the committed files brought up to it.
+`HF_DOCS_DEPLOYMENT` is `production`. In a production build it asks the statistics service for
+the whole history, and the build then reads the committed files brought up to it.
 A refresh that fails leaves the committed files as they are and lets the build continue with a
 warning, so the service being unreachable costs freshness, never the deploy, and the page still
-states exactly the day it is counted through. Preview builds, CI builds and local builds skip
-the step and render the committed history.
+states exactly the day it is counted through. Every other build skips the step and renders the
+committed history.
 
-A merge to `main` therefore deploys current statistics on its own. Between merges nothing
-rebuilds the site: the downloads page asks the statistics service when it opens and shows the
-days counted since the build, while the download pills and the landing page's ecosystem total
-stay as built until the next production build.
+A merge to `main` that deploys the site therefore deploys current statistics on its own.
+Between deploys nothing rebuilds the site: the downloads page asks the statistics service when
+it opens and shows the days counted since the build, while the download pills and the landing
+page's ecosystem total stay as built until the next production build.
 
 The committed dataset is the durable record and the base every build starts from; extend it
 with `npm run refresh-downloads` and commit the result whenever the tail of days a production
@@ -561,7 +601,7 @@ build fetches is worth folding back into the repository.
 
 ### Google Analytics (GA4, Google Ads-ready)
 
-Analytics lives in [src/lib/analytics.ts](src/lib/analytics.ts) and the `<Analytics />` component mounted from the root layout. It renders **nothing** unless `NEXT_PUBLIC_GA_MEASUREMENT_ID` is set at build time — that env var is the production gate: it is configured only in the production Vercel environment, so development and preview builds ship zero analytics code.
+Analytics lives in [src/lib/analytics.ts](src/lib/analytics.ts) and the `<Analytics />` component mounted from the root layout. It renders **nothing** unless `NEXT_PUBLIC_GA_MEASUREMENT_ID` is set at build time — that env var is the production gate: only the build that is deployed would be given it, in the environment of the `Run` step of `.github/workflows/ci-main.yml`, so development and pull request builds ship zero analytics code.
 
 | Env var                                | Purpose                                                               |
 | -------------------------------------- | --------------------------------------------------------------------- |
