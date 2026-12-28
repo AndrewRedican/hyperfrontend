@@ -7,6 +7,7 @@ import { logger } from '@hyperfrontend/logging'
 import { LIBRARIES } from '../src/lib/content'
 import { extendDataset } from '../src/lib/npm-downloads/extend'
 import { NpmStatsError } from '../src/lib/npm-downloads/model'
+import { commitReleases, mergeReleases, readReleases, validateReleasesAnswer } from '../src/lib/npm-releases/dataset'
 import { STATISTICS_ORIGIN } from '../src/lib/site'
 
 logger.setLogLevel('log')
@@ -15,6 +16,12 @@ const WORKSPACE_ROOT = resolve(__dirname, '../../..')
 
 /** Where the collected history lives, committed beside the site that renders it. */
 const DATASET_DIR = resolve(__dirname, '../data/npm-downloads')
+
+/** Where the publication history lives, committed beside the download history it is read against. */
+const RELEASES_DIR = resolve(__dirname, '../data/npm-releases')
+
+/** How long the publication history may take to arrive before it counts as unreachable, in milliseconds. */
+const RELEASES_TIMEOUT_MS = 20_000
 
 /** The one field of a package manifest this script reads. */
 interface PackageManifest {
@@ -103,6 +110,40 @@ async function refresh(): Promise<void> {
 }
 
 /**
+ * Extend the committed publication history from the statistics service.
+ *
+ * The service reads every version's publication time from the registry as it
+ * collects. Its answer is laid over the committed file, which keeps every
+ * version it already holds, so a version the registry no longer lists stays
+ * in the history.
+ *
+ * This never fails the run. The download history is what the page cannot be
+ * built without; a publication history that is a few versions behind only
+ * leaves the newest release marks off the chart until the next refresh.
+ *
+ * @param packages - The packages the site tracks, by full name
+ */
+async function refreshReleases(packages: readonly string[]): Promise<void> {
+  try {
+    const response = await fetch(`${STATISTICS_ORIGIN}/v1/releases`, { signal: AbortSignal.timeout(RELEASES_TIMEOUT_MS) })
+    if (response.status !== 200)
+      throw new NpmStatsError('unavailable', `the statistics service answered ${response.status} for the publication history`)
+    const answered = validateReleasesAnswer(await response.json()).filter((record) => packages.includes(record.package))
+    const stored = readReleases(RELEASES_DIR)
+    const merged = mergeReleases(stored, answered)
+    logger.log(
+      commitReleases(RELEASES_DIR, merged)
+        ? `✅ Publication history extended: ${merged.length - stored.length} versions added, ${merged.length} held.`
+        : `✅ Publication history up to date: ${merged.length} versions held.`
+    )
+  } catch (error: unknown) {
+    logger.warn(
+      `⚠️  The publication history was not extended and stays as committed: ${error instanceof Error ? error.message : String(error)}`
+    )
+  }
+}
+
+/**
  * Say what went wrong, for the person reading the build log.
  *
  * @param error - Whatever the refresh threw
@@ -133,6 +174,7 @@ async function main(): Promise<void> {
   }
   try {
     await refresh()
+    await refreshReleases(publishedPackages())
   } catch (error: unknown) {
     report(error)
     if (deployment) {
