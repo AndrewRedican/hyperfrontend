@@ -379,7 +379,7 @@ with the artifact instead of living in a dashboard (`hf serve` picks it up from 
 
 | Served root                   | `frame-ancestors`                             |
 | ----------------------------- | --------------------------------------------- |
-| the pond (`site/`)            | the docs site (and Vercel previews of it)     |
+| the pond (`site/`)            | the docs site                                 |
 | every koi (`site/fish-<fw>/`) | the pond **and** the docs site, plus `'self'` |
 
 `frame-ancestors` is checked against **every** ancestor, not just the immediate parent, and the
