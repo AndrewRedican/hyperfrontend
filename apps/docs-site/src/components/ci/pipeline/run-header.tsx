@@ -1,8 +1,9 @@
 'use client'
 
-import type { Execution, ExecutionLane } from '@/lib/ci/execution'
+import type { AwaitedLane, Execution, ExecutionLane } from '@/lib/ci/execution'
 import type { AttemptSummary, RunSummary } from '@/lib/ci/run-browser'
 import type { TaskRef } from './task-detail'
+import { awaitedLanes } from '@/lib/ci/execution'
 import { formatAgo, formatDuration, formatRough, formatWhen, shortSha } from '@/lib/ci/pipeline-view'
 import { durationOf, runRef } from '@/lib/ci/run-browser'
 import { ENDED_STATES, ENVIRONMENT_LABEL } from '@/lib/ci/vocabulary'
@@ -33,6 +34,13 @@ export interface RunHeaderProps {
 
 /** The shortest wait before the first job worth a word, in milliseconds. */
 const NOTABLE_WAIT_MS = 60_000
+
+/** How long a job may go unreported before the header says so in words, in milliseconds: checking out and installing take a minute or two. */
+const LATE_JOB_MS = 180_000
+
+/** Why a job that has not reported shows nothing of itself, as its chip says it on hover. */
+const AWAITED_TITLE =
+  'Not reported yet. A job reports once it starts its tasks: before that it waits for a runner or is in its setup steps, which the run state does not hold.'
 
 /** How long a run under way may go without reporting before the header says when it last did, in milliseconds. */
 const QUIET_RUN_MS = 300_000
@@ -103,6 +111,16 @@ function stoppedShort(lane: ExecutionLane, execution: Execution): string {
   }${never === 0 ? '' : `, ${never} never started`}.`
 }
 
+/**
+ * The names of several runners as a sentence lists them.
+ * @param lanes - The runners' jobs
+ * @returns `Linux`, `Linux and macOS`, or `Linux, Windows and macOS`
+ */
+function namesOf(lanes: readonly AwaitedLane[]): string {
+  const names = lanes.map((lane) => ENVIRONMENT_LABEL[lane.environment])
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+
 /** Props for {@link StageLink}. */
 interface StageLinkProps {
   /** The job's page, or null where the run wrote none */
@@ -163,6 +181,8 @@ export function RunHeader({ summary, attempt, execution, now, onAttempt, success
   const carried = execution === null ? [] : execution.lanes.filter((lane) => lane.carried)
   const short = execution === null ? [] : execution.lanes.filter((lane) => !lane.carried && lane.status === 'completed' && !lane.complete)
   const quiet = execution !== null && execution.status !== 'completed' && now - execution.updatedAt > QUIET_RUN_MS
+  const awaited = execution === null ? [] : awaitedLanes(execution)
+  const late = awaited.filter((lane) => now - lane.since >= LATE_JOB_MS)
   const nearLimit = execution === null ? null : nearLimitOfRun(execution)
   const firstNear = nearLimit?.first ?? null
   const base =
@@ -302,6 +322,15 @@ export function RunHeader({ summary, attempt, execution, now, onAttempt, success
       {short.length === 0 || execution === null ? null : (
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{short.map((lane) => stoppedShort(lane, execution)).join(' ')}</p>
       )}
+      {late.length === 0 ? null : (
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          {namesOf(late)} {late.length === 1 ? 'has' : 'have'} not reported for {formatRough(now - min(...late.map((lane) => lane.since)))}:{' '}
+          {late.length === 1 ? 'it is' : 'they are'} waiting for a runner or in {late.length === 1 ? 'its' : 'their'} setup steps, which
+          only{' '}
+          {summary.url === '' ? 'the run on GitHub Actions' : <ExternalLink href={summary.url}>the run on GitHub Actions</ExternalLink>}{' '}
+          shows.
+        </p>
+      )}
       {carried.length === 0 ? null : (
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
           Attempt {attempt.attempt} ran{' '}
@@ -345,34 +374,52 @@ export function RunHeader({ summary, attempt, execution, now, onAttempt, success
                 <StageLink url={stage.url} />
               </li>
             ))}
-          {execution.lanes.map((lane) => (
-            <li
-              key={lane.environment}
-              title={
-                lane.carried
-                  ? `Not run again in this attempt: carried over${lane.ranIn === null ? '' : ` from attempt ${lane.ranIn}`}`
-                  : undefined
-              }
-              className={`inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-2 py-0.5 text-slate-700 dark:border-slate-700 dark:text-slate-300 ${lane.carried ? 'border-dashed' : ''}`}
-            >
-              <StateMark
-                state={stateOfRun(lane.status, lane.complete ? lane.conclusion : lane.status === 'completed' ? 'incomplete' : null)}
-                of={`${ENVIRONMENT_LABEL[lane.environment]} job`}
-                size={12}
-              />
-              <OsIcon environment={lane.environment} className="h-3 w-3" named />
-              {lane.carried ? (
-                <span className="text-slate-500">carried over</span>
-              ) : lane.startedAt !== null && lane.endedAt !== null ? (
-                <span className="text-slate-500">{formatDuration(lane.endedAt - lane.startedAt)}</span>
-              ) : null}
-              {lane.url === null ? null : (
-                <ExternalLink href={lane.url} className="text-slate-500" title="The job's own page">
-                  ↗
-                </ExternalLink>
-              )}
-            </li>
-          ))}
+          {execution.lanes.map((lane) => {
+            const waiting = awaited.find((other) => other.environment === lane.environment)
+            return (
+              <li
+                key={lane.environment}
+                title={
+                  lane.carried
+                    ? `Not run again in this attempt: carried over${lane.ranIn === null ? '' : ` from attempt ${lane.ranIn}`}`
+                    : waiting === undefined
+                      ? undefined
+                      : AWAITED_TITLE
+                }
+                className={`inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-2 py-0.5 text-slate-700 dark:border-slate-700 dark:text-slate-300 ${lane.carried ? 'border-dashed' : ''}`}
+              >
+                <StateMark
+                  state={stateOfRun(lane.status, lane.complete ? lane.conclusion : lane.status === 'completed' ? 'incomplete' : null)}
+                  of={`${ENVIRONMENT_LABEL[lane.environment]} job`}
+                  size={12}
+                  awaited={waiting !== undefined}
+                  // why: a job the run waits to hear from is no idle one, so its ring breathes as a running mark does while it stays hollow
+                  className={waiting === undefined ? '' : 'ci-pulse'}
+                />
+                <OsIcon environment={lane.environment} className="h-3 w-3" named />
+                {lane.carried ? (
+                  <span className="text-slate-500">carried over</span>
+                ) : lane.startedAt !== null && lane.endedAt !== null ? (
+                  <span className="text-slate-500">{formatDuration(lane.endedAt - lane.startedAt)}</span>
+                ) : waiting !== undefined && now - waiting.since >= LATE_JOB_MS ? (
+                  <span className="text-slate-500">no report for {formatRough(now - waiting.since)}</span>
+                ) : null}
+                {lane.url !== null ? (
+                  <ExternalLink href={lane.url} className="text-slate-500" title="The job's own page">
+                    ↗
+                  </ExternalLink>
+                ) : waiting !== undefined && summary.url !== '' ? (
+                  <ExternalLink
+                    href={summary.url}
+                    className="text-slate-500"
+                    title="The run on GitHub Actions, where the job's own steps are"
+                  >
+                    ↗
+                  </ExternalLink>
+                ) : null}
+              </li>
+            )
+          })}
           {execution.stages
             .filter((stage) => stage.name !== 'plan' && !stage.carried)
             .map((stage) => (

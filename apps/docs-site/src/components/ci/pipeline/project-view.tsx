@@ -7,7 +7,7 @@ import type { TaskRef } from './task-detail'
 import { formatDuration } from '@/lib/ci/pipeline-view'
 import { filterProjects } from '@/lib/ci/project-filter'
 import { groupProjects } from '@/lib/ci/projects'
-import { CHAIN_STATUS_LABEL, ENVIRONMENT_LABEL, STATE_COLOUR, STATE_LABEL } from '@/lib/ci/vocabulary'
+import { AWAITED_LABEL, CHAIN_STATUS_LABEL, ENVIRONMENT_LABEL, STATE_COLOUR, STATE_LABEL } from '@/lib/ci/vocabulary'
 import { memo, useMemo, useRef, useState } from 'react'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { InlineIcon } from '../node-icon'
@@ -153,10 +153,15 @@ function ProjectRow({ group, named, open, onToggle, selected, onSelect, estimate
             <span
               key={lane.environment}
               className="inline-flex items-center gap-0.5"
-              title={`${ENVIRONMENT_LABEL[lane.environment]}: ${CHAIN_STATUS_LABEL[lane.chain.status]}`}
+              title={`${ENVIRONMENT_LABEL[lane.environment]}: ${lane.awaited ? AWAITED_LABEL : CHAIN_STATUS_LABEL[lane.chain.status]}`}
             >
               <OsIcon environment={lane.environment} className="h-3 w-3" />
-              <ChainMark status={lane.chain.status} of={`${group.project} on ${ENVIRONMENT_LABEL[lane.environment]}`} size={10} />
+              <ChainMark
+                status={lane.chain.status}
+                of={`${group.project} on ${ENVIRONMENT_LABEL[lane.environment]}`}
+                size={10}
+                awaited={lane.awaited}
+              />
             </span>
           ))}
         </span>
@@ -179,7 +184,12 @@ function ProjectRow({ group, named, open, onToggle, selected, onSelect, estimate
             <li key={lane.environment} className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <span className="inline-flex w-24 items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
                 <OsIcon environment={lane.environment} className="h-3.5 w-3.5" named />
-                <ChainMark status={lane.chain.status} of={`${group.project} on ${ENVIRONMENT_LABEL[lane.environment]}`} size={12} />
+                <ChainMark
+                  status={lane.chain.status}
+                  of={`${group.project} on ${ENVIRONMENT_LABEL[lane.environment]}`}
+                  size={12}
+                  awaited={lane.awaited}
+                />
               </span>
               <div className="overflow-x-auto">
                 <ChainGraph graph={lane.graph} selected={selected} onSelect={onSelect} estimate={estimate} now={now} named={named} />
@@ -187,7 +197,9 @@ function ProjectRow({ group, named, open, onToggle, selected, onSelect, estimate
               <span className="text-xs text-slate-500 dark:text-slate-400">
                 {lane.chain.startedAt !== null && lane.chain.endedAt !== null
                   ? formatDuration(lane.chain.endedAt - lane.chain.startedAt)
-                  : CHAIN_STATUS_LABEL[lane.chain.status]}
+                  : lane.awaited
+                    ? AWAITED_LABEL
+                    : CHAIN_STATUS_LABEL[lane.chain.status]}
                 {lane.chain.url === null ? null : (
                   <>
                     {' · '}

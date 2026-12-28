@@ -2,7 +2,15 @@ import type { ChainStatus, ExecutionStatus, JobStatus, TaskState } from '@/lib/c
 import type { Environment, RunOutcome } from '@/lib/ci/model'
 import type { RunKind, RunSummary } from '@/lib/ci/run-browser'
 import type { Category } from '@/lib/ci/vocabulary'
-import { CATEGORY_LABEL, CHAIN_STATUS_LABEL, ENVIRONMENT_LABEL, STATE_COLOUR, STATE_LABEL } from '@/lib/ci/vocabulary'
+import {
+  AWAITED_JOB_LABEL,
+  AWAITED_LABEL,
+  CATEGORY_LABEL,
+  CHAIN_STATUS_LABEL,
+  ENVIRONMENT_LABEL,
+  STATE_COLOUR,
+  STATE_LABEL,
+} from '@/lib/ci/vocabulary'
 
 /** Props for {@link StateMark}. */
 export interface StateMarkProps {
@@ -12,6 +20,8 @@ export interface StateMarkProps {
   of?: string
   /** The side of the mark, in pixels */
   size?: number
+  /** Whether the mark is of a job the run waits to hear from, or of something that waits on one: it keeps its shape and takes the hue of what is under way */
+  awaited?: boolean
   /** Extra classes */
   className?: string
 }
@@ -39,12 +49,14 @@ const FILLED: readonly TaskState[] = ['success', 'failure', 'ready']
  * @param props.state
  * @param props.of
  * @param props.size
+ * @param props.awaited
  * @param props.className
  * @returns The mark
  */
-export function StateMark({ state, of = '', size = 14, className = '' }: StateMarkProps) {
+export function StateMark({ state, of = '', size = 14, awaited = false, className = '' }: StateMarkProps) {
   const filled = FILLED.includes(state)
-  const label = of === '' ? STATE_LABEL[state] : `${of}: ${STATE_LABEL[state]}`
+  const word = awaited ? AWAITED_JOB_LABEL : STATE_LABEL[state]
+  const label = of === '' ? word : `${of}: ${word}`
   return (
     <svg
       viewBox="0 0 16 16"
@@ -53,7 +65,7 @@ export function StateMark({ state, of = '', size = 14, className = '' }: StateMa
       role="img"
       aria-label={label}
       className={`inline-block shrink-0 align-[-2px] ${state === 'ready' ? 'ci-pulse' : ''} ${className}`}
-      style={{ color: STATE_COLOUR[state] }}
+      style={{ color: STATE_COLOUR[awaited ? 'ready' : state] }}
     >
       <title>{label}</title>
       <circle
@@ -132,6 +144,8 @@ export interface ChainMarkProps {
   of: string
   /** The side, in pixels */
   size?: number
+  /** Whether the chain waits for its environment's job, which has not reported */
+  awaited?: boolean
   /** Extra classes */
   className?: string
 }
@@ -142,11 +156,20 @@ export interface ChainMarkProps {
  * @param props.status
  * @param props.of
  * @param props.size
+ * @param props.awaited
  * @param props.className
  * @returns The mark
  */
-export function ChainMark({ status, of, size = 14, className }: ChainMarkProps) {
-  return <StateMark state={stateOfChain(status)} of={`${of}: ${CHAIN_STATUS_LABEL[status]}`} size={size} className={className} />
+export function ChainMark({ status, of, size = 14, awaited = false, className }: ChainMarkProps) {
+  return (
+    <StateMark
+      state={stateOfChain(status)}
+      of={`${of}: ${awaited ? AWAITED_LABEL : CHAIN_STATUS_LABEL[status]}`}
+      size={size}
+      awaited={awaited}
+      className={className}
+    />
+  )
 }
 
 /** The strokes of each platform icon, on a 24-unit square. */

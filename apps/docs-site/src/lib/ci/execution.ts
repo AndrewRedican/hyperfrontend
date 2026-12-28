@@ -202,6 +202,39 @@ export interface Execution {
   updatedAt: number
 }
 
+/** A job the run waits to hear from: planned, and silent while the run goes on. */
+export interface AwaitedLane {
+  /** The environment */
+  environment: Environment
+  /** Since when its report could have come: when the first job of the attempt reported, or when the run last reported where none has */
+  since: number
+}
+
+/**
+ * The jobs a run under way has not heard from.
+ *
+ * A job reports from the step that runs its tasks. Before that it waits for a runner, checks out
+ * and installs, and the run state holds none of it, so all that can be said of such a job is that
+ * it is awaited, and since when.
+ *
+ * @param execution - One attempt of a run, as the page holds it
+ * @returns Each job that was planned and has not reported, with the moment it has been awaited since; none once the run is over
+ *
+ * @example
+ * ```ts
+ * awaitedLanes(execution) // => [{ environment: 'linux', since: 1798483321316 }]
+ * ```
+ */
+export function awaitedLanes(execution: Execution): AwaitedLane[] {
+  if (execution.status !== 'in_progress' || execution.abandoned) return []
+  const starts = execution.lanes.flatMap((lane) => (lane.carried || lane.startedAt === null ? [] : [lane.startedAt]))
+  // why: the jobs are released together, so the first to report dates the others; before any has, the run's last report is its plan
+  const since = starts.length === 0 ? execution.updatedAt : min(...starts)
+  return execution.lanes
+    .filter((lane) => lane.status === 'queued' && !lane.carried)
+    .map((lane) => ({ environment: lane.environment, since }))
+}
+
 /**
  * The branch of a ref.
  *
