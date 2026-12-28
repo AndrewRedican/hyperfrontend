@@ -6,7 +6,7 @@ import type { Environment } from '@/lib/ci/model'
 import type { Category } from '@/lib/ci/vocabulary'
 import type { HiveGeometry } from './hive'
 import { formatDuration } from '@/lib/ci/pipeline-view'
-import { CATEGORY_LABEL, CHAIN_STATUS_LABEL, ENVIRONMENT_LABEL, STATE_COLOUR, STATE_LABEL } from '@/lib/ci/vocabulary'
+import { AWAITED_JOB_LABEL, CATEGORY_LABEL, CHAIN_STATUS_LABEL, ENVIRONMENT_LABEL, STATE_COLOUR, STATE_LABEL } from '@/lib/ci/vocabulary'
 import { max } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { OsIcon, StateMark, TargetIcon, stateOfChain, stateOfRun } from './marks'
 
@@ -16,12 +16,13 @@ const BAR_STATES: readonly TaskState[] = ['success', 'failure', 'unended', 'skip
 /**
  * How long a runner took, or where it stands, in the fewest words.
  * @param lane - The runner's job
- * @returns `1h 53m`, `running`, `not started`, or that an earlier attempt ran it
+ * @returns `1h 53m`, `running`, `not reported yet`, or that an earlier attempt ran it
  */
 function laneWords(lane: ExecutionLane): string {
   const duration = lane.startedAt !== null && lane.endedAt !== null ? formatDuration(lane.endedAt - lane.startedAt) : null
   if (lane.carried) return lane.ranIn === null ? 'carried over' : `from attempt ${lane.ranIn}`
-  return duration ?? (lane.status === 'queued' ? 'not started' : lane.status === 'running' ? 'running' : 'no end reported')
+  // why: a job is queued only while its run goes on and it has not reported, and whether it has started is more than the run state holds
+  return duration ?? (lane.status === 'queued' ? AWAITED_JOB_LABEL : lane.status === 'running' ? 'running' : 'no end reported')
 }
 
 /** Props for {@link RunnersPane}. */

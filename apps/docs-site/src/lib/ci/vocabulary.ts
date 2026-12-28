@@ -120,6 +120,12 @@ export const CHAIN_STATUS_LABEL: Record<ChainStatus, string> = {
   incomplete: 'incomplete',
 }
 
+/** What a chain stands as while its environment's job has not reported: nothing of it can start before the job does. */
+export const AWAITED_LABEL = 'waiting for its job'
+
+/** What a job stands as while the run waits to hear from it. */
+export const AWAITED_JOB_LABEL = 'not reported yet'
+
 /** The colour variable of each chain status. */
 export const CHAIN_STATUS_COLOUR: Record<ChainStatus, string> = {
   queued: 'var(--ci-ink-2)',

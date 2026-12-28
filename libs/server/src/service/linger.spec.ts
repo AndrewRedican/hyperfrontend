@@ -222,6 +222,8 @@ describe('the lingering close', () => {
     const closing = gateway.handle.close()
     gateway.clock.advance(2000)
     await closing
+    // why: the close settles on the server's socket, and the client's own close event is a later turn of the loop; a hold the grace did not cut would leave `closing` pending
+    await waitUntil(() => client.closed())
     expect(client.closed()).toBe(true)
   })
 

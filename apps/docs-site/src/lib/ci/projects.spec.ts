@@ -56,6 +56,22 @@ describe('groupProjects', () => {
   it('names the tasks that need attention', () => {
     expect(groupProjects(execution)[1]?.attention.map((task) => task.id)).toEqual(['lib-b:lint'])
   })
+
+  it('marks the chains of a job that has not reported as awaited', () => {
+    const underWay: typeof execution = {
+      ...execution,
+      status: 'in_progress',
+      lanes: execution.lanes.map((lane) => (lane.environment === 'linux' ? { ...lane, status: 'queued', startedAt: null } : lane)),
+    }
+    expect(groupProjects(underWay)[0]?.lanes.map((lane) => [lane.environment, lane.awaited])).toEqual([
+      ['linux', true],
+      ['windows', false],
+    ])
+  })
+
+  it('marks no chain as awaited once the run is over', () => {
+    expect(groupProjects(execution).flatMap((group) => group.lanes.map((lane) => lane.awaited))).toEqual([false, false, false])
+  })
 })
 
 describe('worstStatus', () => {

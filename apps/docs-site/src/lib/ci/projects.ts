@@ -4,7 +4,7 @@ import type { Environment } from './model'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { max, min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
-import { countStates, spanOf } from './execution'
+import { awaitedLanes, countStates, spanOf } from './execution'
 import { presentProject } from './labels'
 
 /** One task placed in a chain's graph. */
@@ -47,6 +47,8 @@ export interface ProjectLane {
   chain: ExecutionChain
   /** Its tasks laid out */
   graph: TaskGraph
+  /** Whether the environment's job has not reported while the run goes on, so the chain waits for the job and not for its turn */
+  awaited: boolean
 }
 
 /** One project across every environment it runs on. */
@@ -158,12 +160,13 @@ export function layoutChain(chain: ExecutionChain): TaskGraph {
 export function groupProjects(execution: Execution): ProjectGroup[] {
   const groups = createMap<string, ExecutionChain[]>()
   for (const chain of execution.chains) groups.set(chain.project, [...(groups.get(chain.project) ?? []), chain])
+  const awaited = createSet(awaitedLanes(execution).map((lane) => lane.environment))
   return [...groups]
     .map(([project, chains]) => {
       const lanes: ProjectLane[] = execution.lanes
         .map((lane) => chains.find((chain) => chain.environment === lane.environment))
         .filter((chain): chain is ExecutionChain => chain !== undefined)
-        .map((chain) => ({ environment: chain.environment, chain, graph: layoutChain(chain) }))
+        .map((chain) => ({ environment: chain.environment, chain, graph: layoutChain(chain), awaited: awaited.has(chain.environment) }))
       const tasks = chains.flatMap((chain) => [...chain.tasks])
       const span = spanOf(
         chains.map((chain) => chain.startedAt),
