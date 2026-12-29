@@ -33,6 +33,8 @@ export type LimitVariables = {
   readonly ARTIFACT_HOST_REQUESTS_PER_MINUTE: Variable<number>
   /** How many bytes of answers the service may send in any sixty minutes. */
   readonly ARTIFACT_HOST_BYTES_PER_HOUR: Variable<number>
+  /** How many bytes of answers one address may be sent in a UTC day. */
+  readonly ARTIFACT_HOST_ADDRESS_BYTES_PER_DAY: Variable<number>
 }
 
 /** The variables the service reads, by group. */
@@ -98,7 +100,7 @@ export function asDirectory(): Reader<string> {
 
 /**
  * Declares the variables the service reads, by group: where it listens and how many proxies stand in front of it, where it keeps its data,
- * how many requests an address may make and how many bytes its answers may carry, and the secret of each service key the settings name.
+ * how many requests an address may make and how many bytes its answers may carry, in all and to one address, and the secret of each service key the settings name.
  *
  * @param settings - The structural settings, whose keys each name the variable their secret is read from.
  * @returns The declaration, for the kernel's environment.
@@ -109,7 +111,7 @@ export function asDirectory(): Reader<string> {
  * import config from '../service.config'
  *
  * defineEnvironment(environmentShape(config.immutable)).variables.map(({ name }) => name)
- * // => ['PORT', 'HOST', 'ARTIFACT_HOST_TRUSTED_PROXY_HOPS', 'ARTIFACT_HOST_DATA_DIR', 'ARTIFACT_HOST_REQUESTS_PER_MINUTE', 'ARTIFACT_HOST_BYTES_PER_HOUR', ...]
+ * // => ['PORT', 'HOST', 'ARTIFACT_HOST_TRUSTED_PROXY_HOPS', 'ARTIFACT_HOST_DATA_DIR', 'ARTIFACT_HOST_REQUESTS_PER_MINUTE', 'ARTIFACT_HOST_BYTES_PER_HOUR', 'ARTIFACT_HOST_ADDRESS_BYTES_PER_DAY', ...]
  * ```
  */
 export function environmentShape(settings: ArtifactHostSettings): ArtifactHostEnvironment {
@@ -129,6 +131,8 @@ export function environmentShape(settings: ArtifactHostSettings): ArtifactHostEn
       ARTIFACT_HOST_REQUESTS_PER_MINUTE: optional(asCount(1, 1000000), 600),
       // why: response bytes are the one cost a flood of reads can raise past the compute ceiling; an install of the docs site reads three tarballs of about 140 KB, so 128 MiB is some three hundred installs an hour, and the largest file the service holds, 64 MiB, still passes whole while the window holds less than the budget
       ARTIFACT_HOST_BYTES_PER_HOUR: optional(asCount(1, 999999999), 134217728),
+      // why: one address inside its requests a minute would otherwise spend the service's hour for everyone; 32 MiB is some seventy-five installs of the docs site a day from one address, and four addresses must each give up a day to spend one hour of the service
+      ARTIFACT_HOST_ADDRESS_BYTES_PER_DAY: optional(asCount(1, 999999999), 33554432),
     },
     // why: without both variables the service keeps its exclusions in the process, as it does in development and under its specs
     shield: shieldVariables(),
