@@ -1,6 +1,6 @@
 import type { TreeStore } from './store'
 import type { Tree, FileChange, WriteOptions, CreateTreeOptions, ModeType } from './types'
-import { posix } from 'node:path'
+import { posix, resolve } from 'node:path'
 import { from as arrayFrom } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
@@ -33,7 +33,7 @@ interface ChangeRecord {
  * Supports transactional modifications - all changes are buffered
  * in memory and can be committed atomically or rolled back.
  *
- * @param root - Absolute path to the workspace root directory
+ * @param root - Path to the workspace root directory, resolved against the working directory when relative
  * @param options - Configuration for verbose logging
  * @returns A Tree instance
  *
@@ -48,7 +48,8 @@ interface ChangeRecord {
  * ```
  */
 export function createFsTree(root: string, options?: CreateTreeOptions): Tree {
-  return createStoreTree(root, diskStore, options)
+  // why: every path the tree checks is absolute, so a relative root is resolved against the working directory first; compared as given, it would make every path read as escaping it.
+  return createStoreTree(resolve(root), diskStore, options)
 }
 
 /**
