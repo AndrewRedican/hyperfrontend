@@ -1,6 +1,6 @@
 # Nexus Architecture
 
-**Complete Overview of [`@hyperfrontend/nexus`](https://www.hyperfrontend.dev/docs/libraries/nexus/)**
+How [`@hyperfrontend/nexus`](https://www.hyperfrontend.dev/docs/libraries/nexus/) is put together: a broker that checks origins and contracts, and channels that each run a TCP-like connection over `postMessage`.
 
 ---
 

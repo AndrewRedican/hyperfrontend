@@ -1,7 +1,7 @@
 {
   "name": "@hyperfrontend/nexus",
   "version": "4.0.4",
-  "description": "Secure cross-window communication library for micro-frontends with contract-validated messaging, origin-based security policies, and connection lifecycle management.",
+  "description": "Contract-validated messaging for micro-frontends: each channel agrees the message types both sides accept in a handshake and drops the rest.",
   "types": "./src/index.ts",
   "dependencies": {
     "@hyperfrontend/data-utils": "1.0.8",

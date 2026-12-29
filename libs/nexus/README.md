@@ -41,7 +41,7 @@
   </a>
 </p>
 
-Secure cross-window communication library for micro-frontends with contract-validated messaging, origin-based security policies, and connection lifecycle management.
+Contract-validated messaging for micro-frontends: each channel agrees the message types both sides accept in a handshake and drops the rest.
 
 • 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/nexus/)
 
