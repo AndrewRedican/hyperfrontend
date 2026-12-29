@@ -12,7 +12,7 @@ This app is a **self-contained hyperfrontend feature**: it consumes the publishe
 | Host: docs-site    | Railway Website (landing hero + demos-page carousel)                               | **cross-site**  |
 | Host: dev host     | `hf dev` debug UI, local                                                           | cross-origin    |
 
-The docs-site consumes this feature through the **vendored shell tarball** (`@hyperfrontend/demo-clock-shell`, committed under `apps/docs-site/vendor/`), a real install step simulating "the feature team shipped us a shell". The shell is self-contained (`hf build` bundles the SDK; zero install-time dependencies) and carries the feature's declared display modes, its contract version, and the **v3 security envelope**: [feature.config.ts](feature.config.ts) declares `protocol: 'v3'`, so product traffic crosses the boundary on session keys agreed over the wire, with no key-provisioning story (v4's pre-shared key is the security demo's territory).
+The docs-site consumes this feature through the **released shell tarball** (`@hyperfrontend/demo-clock-shell`, installed by URL from the [artifact host](../../artifact-host/README.md#publishing-the-shells)), a real install step: the feature team shipped a shell, and the consumer's lock pins it. The main run releases the shell when the `version` in [feature.config.ts](feature.config.ts) is raised. The shell is self-contained (`hf build` bundles the SDK; zero install-time dependencies) and carries the feature's declared display modes, its contract version, and the **v3 security envelope**: [feature.config.ts](feature.config.ts) declares `protocol: 'v3'`, so product traffic crosses the boundary on session keys agreed over the wire, with no key-provisioning story (v4's pre-shared key is the security demo's territory).
 
 ## Contract
 
@@ -57,8 +57,6 @@ npm run hf -- run-many -t typecheck -p demo-clock
 npm run hf -- run-many -t build -p demo-clock
 # hf build → self-contained shell tarball in dist/apps/demos/clock/shell/
 npm run hf -- run-many -t pack-shell -p demo-clock
-# re-pack, re-vendor, and reinstall the tarball in the docs-site
-npm run hf -- run-many -t refresh-shell -p docs-site
 ```
 
 To see the full host↔hostee wiring locally before any deploy: run `npm run hf -- run-many -t dev -p demo-clock`
