@@ -16,4 +16,8 @@ describe('fromBase64 (browser)', () => {
   it('correctly decodes an encoded empty string', () => {
     expect(fromBase64(EMPTY.ENCODED)).toBe(EMPTY.DECODED)
   })
+
+  it('throws an InvalidCharacterError on a character outside the alphabet', () => {
+    expect(() => fromBase64('SGV$bG8=')).toThrow(expect.objectContaining({ name: 'InvalidCharacterError' }))
+  })
 })
