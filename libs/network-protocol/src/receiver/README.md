@@ -1,0 +1,7 @@
+# receiver
+
+The inbound pipeline opens each sealed frame under the session's receiving key, one at a time, and delivers the packets in order.
+
+`createReceiver(label, receivePacket, logger, open, onDrop?)` takes your delivery callback and the session's opener, a protocol instance's [`open`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-Protocol-prop-open). `receive(frame)` queues the bytes your transport delivered and returns without waiting for them to open; a single open stage opens one frame at a time, which keeps the session's replay counter exact, and passes each packet to your callback. A frame that is replayed, forged, malformed or from another session is logged and reported to [`onDrop`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-ChannelOptions-prop-onDrop) with direction `'inbound'` and stage `'open'`, and is never delivered; bytes that are not a non-empty `Uint8Array` are dropped before the opener runs.
+
+Hello frames are not for the receiver: they go to the protocol's [`acceptHello`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-HelloExchange). `stop()`, `resume()` and [`queue.size`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-InboundQueue-prop-size) work as on the [`/sender`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/sender/). A channel from [`/channel`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/channel/) creates both halves for you.
