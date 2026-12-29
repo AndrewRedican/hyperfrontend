@@ -44,8 +44,11 @@ const readyStates: Pick<WebSocket, 'CONNECTING' | 'OPEN' | 'CLOSING' | 'CLOSED'>
  * WebSocket ready state constants (safe copies).
  */
 export const CONNECTING = readyStates.CONNECTING
+/** Ready state of a WebSocket whose connection is open and able to send */
 export const OPEN = readyStates.OPEN
+/** Ready state of a WebSocket whose closing handshake has started */
 export const CLOSING = readyStates.CLOSING
+/** Ready state of a WebSocket whose connection is closed or could not be opened */
 export const CLOSED = readyStates.CLOSED
 
 /**
