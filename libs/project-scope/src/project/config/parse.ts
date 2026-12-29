@@ -79,6 +79,25 @@ function detectFormat(filePath: string): string {
 }
 
 /**
+ * Choose the format a config file is parsed as.
+ *
+ * The file's extension decides, so `babel.config.js` is code and `.eslintrc.yml` is YAML
+ * whatever their type usually holds. The type's own format applies to a name whose extension
+ * says nothing, such as `.babelrc` or `.env.local`, and refines `.json` to JSON with comments
+ * for a type that allows them, such as `tsconfig.json`.
+ *
+ * @param filePath - Path to the config file
+ * @param typeFormat - Format of the file's config type, when it has one
+ * @returns The format to parse the file as
+ */
+function resolveFormat(filePath: string, typeFormat: string | undefined): string {
+  const fromExtension = detectFormat(filePath)
+  if (fromExtension === 'text') return typeFormat ?? 'text'
+  if (fromExtension === 'json' && typeFormat === 'jsonc') return 'jsonc'
+  return fromExtension
+}
+
+/**
  * Strip JSON comments (// and /* *\/).
  *
  * @param content - JSONC content
@@ -353,8 +372,7 @@ export function parseYamlConfig(filePath: string, content: string, type?: Config
 export function parseConfig(filePath: string, type?: ConfigType): ParsedConfig {
   const content = readFileContent(filePath)
   const detectedType = type ?? detectConfigType(filePath)
-  const info = detectedType ? CONFIG_PATTERNS[detectedType] : null
-  const format = info?.format ?? detectFormat(filePath)
+  const format = resolveFormat(filePath, detectedType ? CONFIG_PATTERNS[detectedType]?.format : undefined)
 
   switch (format) {
     case 'json':
