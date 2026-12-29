@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { parse as parseJson } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
-import { values } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { hasOwn, keys, values } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createConfigError } from '../../core/errors/structured-errors'
 import { readFileContent, readFileIfExists, locateByMarkers } from '../../core/fs'
 import { createScopedLogger } from '../../core/logger'
@@ -91,7 +91,26 @@ function parseWorkspaces(value: unknown): string[] | WorkspacesObject | undefine
 }
 
 /**
+ * Normalize the `exports` field to its object form.
+ *
+ * A string or an array of fallbacks is the target of the package's main entry, the same as
+ * `{ ".": value }`, so it is returned in that form.
+ *
+ * @param value - Raw `exports` value
+ * @returns The exports map, or undefined when the field is not a valid exports value
+ */
+function normalizeExports(value: unknown): Record<string, unknown> | undefined {
+  if (typeof value === 'string' || isArray(value)) return { '.': value }
+  if (typeof value === 'object' && value !== null) return value as Record<string, unknown>
+  return undefined
+}
+
+/**
  * Validate and normalize package.json data.
+ *
+ * A known field keeps its validated value. A known field that is missing or of the wrong type
+ * is left out, so `'bin' in pkg` holds only when the manifest declares a valid `bin`. Every
+ * other field passes through unchanged.
  *
  * @param data - Raw parsed data
  * @returns Validated package.json
@@ -103,7 +122,7 @@ function validatePackageJson(data: unknown): PackageJson {
 
   const pkg = data as Record<string, unknown>
 
-  return {
+  const validated: Record<string, unknown> = {
     name: typeof pkg['name'] === 'string' ? pkg['name'] : undefined,
     version: typeof pkg['version'] === 'string' ? pkg['version'] : undefined,
     description: typeof pkg['description'] === 'string' ? pkg['description'] : undefined,
@@ -111,17 +130,23 @@ function validatePackageJson(data: unknown): PackageJson {
     module: typeof pkg['module'] === 'string' ? pkg['module'] : undefined,
     browser: typeof pkg['browser'] === 'string' ? pkg['browser'] : undefined,
     types: typeof pkg['types'] === 'string' ? pkg['types'] : undefined,
-    bin: typeof pkg['bin'] === 'string' || isStringRecord(pkg['bin']) ? (pkg['bin'] as string | Record<string, string>) : undefined,
+    bin: typeof pkg['bin'] === 'string' || isStringRecord(pkg['bin']) ? pkg['bin'] : undefined,
     scripts: isStringRecord(pkg['scripts']) ? pkg['scripts'] : undefined,
     dependencies: isStringRecord(pkg['dependencies']) ? pkg['dependencies'] : undefined,
     devDependencies: isStringRecord(pkg['devDependencies']) ? pkg['devDependencies'] : undefined,
     peerDependencies: isStringRecord(pkg['peerDependencies']) ? pkg['peerDependencies'] : undefined,
     optionalDependencies: isStringRecord(pkg['optionalDependencies']) ? pkg['optionalDependencies'] : undefined,
     workspaces: parseWorkspaces(pkg['workspaces']),
-    exports: typeof pkg['exports'] === 'object' ? (pkg['exports'] as Record<string, unknown>) : undefined,
+    exports: normalizeExports(pkg['exports']),
     engines: isStringRecord(pkg['engines']) ? pkg['engines'] : undefined,
-    ...pkg,
   }
+
+  const result: Record<string, unknown> = {}
+  for (const key of keys(pkg)) {
+    const value = hasOwn(validated, key) ? validated[key] : pkg[key]
+    if (value !== undefined) result[key] = value
+  }
+  return result as PackageJson
 }
 
 /**

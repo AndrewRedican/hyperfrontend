@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
 import { writeFixtures } from '../../__test-utils__/write-fixtures'
@@ -122,31 +123,31 @@ describe('readPackageJson - validation edge cases', () => {
     expect(() => readPackageJson(tempDir.path)).toThrow()
   })
 
-  it('handles package.json that is an array by preserving array properties', () => {
+  it('reads a package.json that is an array as an empty manifest', () => {
     writeFileSync(join(tempDir.path, 'package.json'), '[]')
     const pkg = readPackageJson(tempDir.path)
-    expect(pkg).toEqual(expect.objectContaining({ name: undefined, version: undefined }))
+    expect(pkg).toStrictEqual({})
   })
 
-  it('handles package.json with missing name field', () => {
+  it('adds no field the manifest does not declare', () => {
     writeFileSync(join(tempDir.path, 'package.json'), JSON.stringify({ version: '1.0.0' }))
     const pkg = readPackageJson(tempDir.path)
 
-    expect(pkg).toEqual(expect.objectContaining({ name: undefined, version: '1.0.0' }))
+    expect(pkg).toStrictEqual({ version: '1.0.0' })
   })
 
-  it('handles package.json with non-string name field', () => {
+  it('leaves out a name that is not a string', () => {
     writeFileSync(join(tempDir.path, 'package.json'), JSON.stringify({ name: 123, version: '1.0.0' }))
     const pkg = readPackageJson(tempDir.path)
 
-    expect(pkg['name']).toBe(123)
+    expect(pkg).toStrictEqual({ version: '1.0.0' })
   })
 
-  it('handles package.json with non-string version field', () => {
+  it('leaves out a version that is not a string', () => {
     writeFileSync(join(tempDir.path, 'package.json'), JSON.stringify({ name: 'test', version: 123 }))
     const pkg = readPackageJson(tempDir.path)
 
-    expect(pkg['version']).toBe(123)
+    expect(pkg).toStrictEqual({ name: 'test' })
   })
 
   it('handles scoped package names', () => {
@@ -177,32 +178,32 @@ describe('readPackageJson - validation edge cases', () => {
     expect(pkg.bin).toEqual({ cli: './cli.js' })
   })
 
-  it('handles invalid bin field type', () => {
+  it('leaves out a bin that is neither a string nor a map of strings', () => {
     writeFileSync(join(tempDir.path, 'package.json'), JSON.stringify({ name: 'test', bin: 123 }))
     const pkg = readPackageJson(tempDir.path)
 
-    expect(pkg['bin']).toBe(123)
+    expect('bin' in pkg).toBe(false)
   })
 
-  it('handles invalid bin field object with non-string values', () => {
+  it('leaves out a bin map holding a value that is not a string', () => {
     writeFileSync(join(tempDir.path, 'package.json'), JSON.stringify({ name: 'test', bin: { cli: 123 } }))
     const pkg = readPackageJson(tempDir.path)
 
-    expect(pkg['bin']).toEqual({ cli: 123 })
+    expect('bin' in pkg).toBe(false)
   })
 
-  it('handles scripts with non-string values', () => {
+  it('leaves out scripts holding a value that is not a string', () => {
     writeFileSync(join(tempDir.path, 'package.json'), JSON.stringify({ name: 'test', scripts: { test: 123 } }))
     const pkg = readPackageJson(tempDir.path)
 
-    expect(pkg['scripts']).toEqual({ test: 123 })
+    expect('scripts' in pkg).toBe(false)
   })
 
-  it('handles dependencies with non-string values', () => {
+  it('leaves out dependencies holding a value that is not a string', () => {
     writeFileSync(join(tempDir.path, 'package.json'), JSON.stringify({ name: 'test', dependencies: { lodash: 123 } }))
     const pkg = readPackageJson(tempDir.path)
 
-    expect(pkg['dependencies']).toEqual({ lodash: 123 })
+    expect('dependencies' in pkg).toBe(false)
   })
 
   it('handles workspaces as array', () => {
@@ -219,18 +220,18 @@ describe('readPackageJson - validation edge cases', () => {
     expect(pkg.workspaces).toEqual({ packages: ['packages/*'] })
   })
 
-  it('handles workspaces as object without packages array', () => {
+  it('leaves out a workspaces object without a packages array', () => {
     writeFileSync(join(tempDir.path, 'package.json'), JSON.stringify({ name: 'test', workspaces: { nopackages: true } }))
     const pkg = readPackageJson(tempDir.path)
 
-    expect(pkg['workspaces']).toEqual({ nopackages: true })
+    expect('workspaces' in pkg).toBe(false)
   })
 
-  it('handles workspaces as array with non-string values', () => {
+  it('leaves out a workspaces array holding a value that is not a string', () => {
     writeFileSync(join(tempDir.path, 'package.json'), JSON.stringify({ name: 'test', workspaces: [123, 'packages/*'] }))
     const pkg = readPackageJson(tempDir.path)
 
-    expect(pkg['workspaces']).toEqual([123, 'packages/*'])
+    expect('workspaces' in pkg).toBe(false)
   })
 
   it('handles engines field', () => {
@@ -245,6 +246,34 @@ describe('readPackageJson - validation edge cases', () => {
     const pkg = readPackageJson(tempDir.path)
 
     expect(pkg.exports).toEqual({ '.': './index.js' })
+  })
+
+  it('reads a string exports as the main entry of the exports map', () => {
+    writeFileSync(join(tempDir.path, 'package.json'), JSON.stringify({ name: 'test', exports: './index.js' }))
+    const pkg = readPackageJson(tempDir.path)
+
+    expect(pkg.exports).toEqual({ '.': './index.js' })
+  })
+
+  it('reads an array of exports fallbacks as the main entry of the exports map', () => {
+    writeFileSync(join(tempDir.path, 'package.json'), JSON.stringify({ name: 'test', exports: ['./index.mjs', './index.cjs'] }))
+    const pkg = readPackageJson(tempDir.path)
+
+    expect(pkg.exports).toEqual({ '.': ['./index.mjs', './index.cjs'] })
+  })
+
+  it('leaves out an exports that is null', () => {
+    writeFileSync(join(tempDir.path, 'package.json'), JSON.stringify({ name: 'test', exports: null }))
+    const pkg = readPackageJson(tempDir.path)
+
+    expect('exports' in pkg).toBe(false)
+  })
+
+  it('keeps the order of the manifest fields', () => {
+    writeFileSync(join(tempDir.path, 'package.json'), JSON.stringify({ private: true, version: '1.0.0', name: 'test' }))
+    const pkg = readPackageJson(tempDir.path)
+
+    expect(keys(pkg)).toEqual(['private', 'version', 'name'])
   })
 
   it('preserves extra custom fields', () => {
