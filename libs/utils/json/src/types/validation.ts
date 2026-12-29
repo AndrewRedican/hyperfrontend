@@ -50,7 +50,7 @@ export interface PatternSafetyResult {
  *   reason: 'Pattern may cause catastrophic backtracking'
  * })
  *
- * validate(data, schema, { patternSafetyChecker: checker })
+ * validate(data, schema, { safePatterns: checker })
  * ```
  */
 export type PatternSafetyChecker = (pattern: string) => PatternSafetyResult
