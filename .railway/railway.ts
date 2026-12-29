@@ -264,6 +264,9 @@ export default defineRailway(() => {
       ARTIFACT_HOST_DATA_DIR: '/data',
       // why: the service holds its public name itself, added by hand as a custom domain cannot be declared here, and the edge hands it an X-Forwarded-For of exactly the client and the edge's own address, so requests are counted by the client only two hops back
       ARTIFACT_HOST_TRUSTED_PROXY_HOPS: '2',
+      // why: egress is billed and nothing stands in front of the service to bound it; the three shells the docs site installs weigh 428 KB together, so 128 MiB lets the whole service answer some three hundred installs an hour and 32 MiB one address some seventy-eight a day, and four addresses must each give up their day to spend one hour of the service. Neither number is measured yet: no reader came before the docs site's lock named the host
+      ARTIFACT_HOST_BYTES_PER_HOUR: '134217728',
+      ARTIFACT_HOST_ADDRESS_BYTES_PER_DAY: '33554432',
       ...shieldOf('SHIELD_KEY_ARTIFACT_HOST'),
       ...logsOf('LOGS_KEY_ARTIFACT_HOST'),
     },
