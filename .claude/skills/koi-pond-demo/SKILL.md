@@ -111,11 +111,9 @@ Panel rows carry `data-connected`/`data-hovered`; `.koi-layer[data-instance]` z-
 ```bash
 # hf build → dist/apps/demos/koi-pond/shell/*.tgz
 npx hf run-many -t pack-shell -p demo-koi-pond
-# packs all demo shells + copies to docs-site/vendor + explicit-path install
-npx hf run-many -t refresh-shell -p docs-site
 ```
 
-Vendored shell + touched `package.json` + `package-lock.json` land **together** (a tarball without its locks fails `npm ci` EINTEGRITY on a cold cache). The koi shell name must stay in docs-site `lint.config.ts` `ignoredDependencies` or lint `--fix` deletes the dep.
+No shell tarball is committed for the gallery. The docs site installs the shell by URL from the artifact host, so a new shell lands in **two merges**: first the raised `feature.config.ts` `version` (the main run packs and publishes it), then the URL in docs-site `package.json` and `package-lock.json` (`npm install <tarball URL>` in `apps/docs-site`). A version the host holds keeps its first bytes: a rebuilt shell reaches the gallery only under a new version. Steps: `apps/artifact-host/README.md` → Publishing the shells. The koi shell name must stay in docs-site `lint.config.ts` `ignoredDependencies` or lint `--fix` deletes the dep.
 
 ### Contract bump pipeline (the order that works)
 
