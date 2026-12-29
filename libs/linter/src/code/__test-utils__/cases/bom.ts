@@ -4,6 +4,7 @@
  * @module code/__test-utils__/cases/bom
  */
 
+/** File name, source text and reference parser tree of this case */
 export const BOM = {
   name: 'bom.ts',
   source: `\ufeffconst bom = 1

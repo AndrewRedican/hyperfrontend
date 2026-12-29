@@ -4,6 +4,7 @@
  * @module scope/__test-utils__/cases/commonjs
  */
 
+/** File name, source text and the scopes the reference scope manager records for this case */
 export const COMMONJS = {
   name: 'commonjs.cjs',
   source: `var x = require('y')

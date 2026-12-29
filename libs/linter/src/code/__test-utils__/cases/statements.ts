@@ -4,6 +4,7 @@
  * @module code/__test-utils__/cases/statements
  */
 
+/** File name, source text and reference parser tree of this case */
 export const STATEMENTS = {
   name: 'statements.ts',
   source: `'use strict'

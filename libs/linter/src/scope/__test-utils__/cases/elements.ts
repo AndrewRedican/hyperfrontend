@@ -4,6 +4,7 @@
  * @module scope/__test-utils__/cases/elements
  */
 
+/** File name, source text and the scopes the reference scope manager records for this case */
 export const ELEMENTS = {
   name: 'elements.tsx',
   source: `import React, { Component } from 'react'

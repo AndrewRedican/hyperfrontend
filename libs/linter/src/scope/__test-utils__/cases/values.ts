@@ -4,6 +4,7 @@
  * @module scope/__test-utils__/cases/values
  */
 
+/** File name, source text and the scopes the reference scope manager records for this case */
 export const VALUES = {
   name: 'values.ts',
   source: `let a = 1

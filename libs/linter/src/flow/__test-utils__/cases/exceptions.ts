@@ -4,6 +4,7 @@
  * @module flow/__test-utils__/cases/exceptions
  */
 
+/** File name, source text and the code paths and segments recorded for this case */
 export const EXCEPTIONS = {
   name: 'exceptions.ts',
   source: `try {

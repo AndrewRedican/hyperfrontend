@@ -4,6 +4,7 @@
  * @module scope/__test-utils__/cases/undeclared-pragma
  */
 
+/** File name, source text and the scopes the reference scope manager records for this case */
 export const UNDECLARED_PRAGMA = {
   name: 'undeclared-pragma.tsx',
   source: `const x = (

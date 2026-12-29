@@ -4,6 +4,7 @@
  * @module scope/__test-utils__/cases/pragma
  */
 
+/** File name, source text and the scopes the reference scope manager records for this case */
 export const PRAGMA = {
   name: 'pragma.tsx',
   source: `import { h, Frag } from 'lib'

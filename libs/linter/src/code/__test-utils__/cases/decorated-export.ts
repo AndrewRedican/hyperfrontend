@@ -4,6 +4,7 @@
  * @module code/__test-utils__/cases/decorated-export
  */
 
+/** File name, source text and reference parser tree of this case */
 export const DECORATED_EXPORT = {
   name: 'decorated-export.ts',
   source: `@sealed

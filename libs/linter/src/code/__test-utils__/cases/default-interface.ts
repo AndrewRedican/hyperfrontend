@@ -4,6 +4,7 @@
  * @module code/__test-utils__/cases/default-interface
  */
 
+/** File name, source text and reference parser tree of this case */
 export const DEFAULT_INTERFACE = {
   name: 'default-interface.ts',
   source: `export default interface Shape {

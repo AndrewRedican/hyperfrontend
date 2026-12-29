@@ -4,6 +4,7 @@
  * @module code/__test-utils__/cases/comments
  */
 
+/** File name, source text and reference parser tree of this case */
 export const COMMENTS = {
   name: 'comments.ts',
   source: `// leading line comment

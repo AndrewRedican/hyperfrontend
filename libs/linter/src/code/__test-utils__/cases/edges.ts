@@ -4,6 +4,7 @@
  * @module code/__test-utils__/cases/edges
  */
 
+/** File name, source text and reference parser tree of this case */
 export const EDGES = {
   name: 'edges.ts',
   source: `class Foo {

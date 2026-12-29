@@ -4,6 +4,7 @@
  * @module code/__test-utils__/cases/default-abstract
  */
 
+/** File name, source text and reference parser tree of this case */
 export const DEFAULT_ABSTRACT = {
   name: 'default-abstract.ts',
   source: `export default abstract class Shape {}

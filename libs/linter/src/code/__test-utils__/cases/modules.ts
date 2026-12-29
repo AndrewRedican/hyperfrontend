@@ -4,6 +4,7 @@
  * @module code/__test-utils__/cases/modules
  */
 
+/** File name, source text and reference parser tree of this case */
 export const MODULES = {
   name: 'modules.ts',
   source: `import 'side-effect'

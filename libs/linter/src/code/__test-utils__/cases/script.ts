@@ -4,6 +4,7 @@
  * @module code/__test-utils__/cases/script
  */
 
+/** File name, source text and reference parser tree of this case */
 export const SCRIPT = {
   name: 'script.js',
   source: `#!/usr/bin/env node

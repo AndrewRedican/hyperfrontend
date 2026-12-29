@@ -4,6 +4,7 @@
  * @module code/__test-utils__/cases/empty
  */
 
+/** File name, source text and reference parser tree of this case */
 export const EMPTY = {
   name: 'empty.ts',
   source: ``,

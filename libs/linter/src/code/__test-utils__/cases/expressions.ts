@@ -4,6 +4,7 @@
  * @module code/__test-utils__/cases/expressions
  */
 
+/** File name, source text and reference parser tree of this case */
 export const EXPRESSIONS = {
   name: 'expressions.ts',
   source: `const numbers = [0, 1.5, .5, 5., 1e3, 1E-3, 0xFF, 0o17, 0b101, 1_000_000, 10n, 0xffn]

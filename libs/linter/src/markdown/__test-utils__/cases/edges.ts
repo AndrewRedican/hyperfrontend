@@ -4,6 +4,7 @@
  * @module markdown/__test-utils__/cases/edges
  */
 
+/** File name, document text and reference parser tree of this case */
 export const EDGES = {
   name: 'edges.md',
   source: `# A ##\x20\x20\x20

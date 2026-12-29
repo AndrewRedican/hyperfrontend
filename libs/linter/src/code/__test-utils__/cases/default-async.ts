@@ -4,6 +4,7 @@
  * @module code/__test-utils__/cases/default-async
  */
 
+/** File name, source text and reference parser tree of this case */
 export const DEFAULT_ASYNC = {
   name: 'default-async.ts',
   source: `export default async function handler() {}

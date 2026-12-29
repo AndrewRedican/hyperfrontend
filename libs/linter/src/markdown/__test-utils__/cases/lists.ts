@@ -4,6 +4,7 @@
  * @module markdown/__test-utils__/cases/lists
  */
 
+/** File name, document text and reference parser tree of this case */
 export const LISTS = {
   name: 'lists.md',
   source: `- a
