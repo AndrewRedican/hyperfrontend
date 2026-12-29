@@ -169,9 +169,10 @@ function libraryDirectories(directory: string, found: string[] = []): string[] {
  * @param directory - The library's directory
  * @param route - The library's landing route
  * @param exportsField - The manifest's `exports` value
+ * @param root - The workspace root, inside which a base type's members are read as the reference lists them
  * @returns The entries by subpath
  */
-function readEntries(directory: string, route: string, exportsField: unknown): Map<string, DocsEntry> {
+function readEntries(directory: string, route: string, exportsField: unknown, root: string): Map<string, DocsEntry> {
   const read = createMap<string, DocsEntry>()
   const manifest = join(directory, 'package.json')
   for (const [key, value] of entries(typeof exportsField === 'object' && exportsField !== null ? exportsField : {})) {
@@ -183,7 +184,7 @@ function readEntries(directory: string, route: string, exportsField: unknown): M
     const source = typeof target === 'string' ? resolveModule(manifest, target) : null
     if (source === null || !SOURCE.test(source)) continue
     const subpath = key === '.' ? '' : key.slice(2)
-    read.set(subpath, { subpath, route: subpath === '' ? route : `${route}${subpath}/`, source, symbols: readSymbols(source, directory) })
+    read.set(subpath, { subpath, route: subpath === '' ? route : `${route}${subpath}/`, source, symbols: readSymbols(source, root) })
   }
   return read
 }
@@ -256,7 +257,7 @@ export function docsIndex(root: string, site: string): DocsIndex {
     const name = typeof manifest?.name === 'string' && manifest.name !== '' ? manifest.name : basename(directory)
     const route = `/docs/libraries/${relative(libraries, directory).split(sep).join(posix.sep)}/`
     const build = readProjectFile(directory)?.targets?.['build'] as Record<string, unknown> | undefined
-    const exported = readEntries(directory, route, manifest?.exports)
+    const exported = readEntries(directory, route, manifest?.exports, root)
     const globals = readGlobals({ ...(build?.['options'] as object) }, exported)
     const pkg: DocsPackage = { name, directory, route, entries: exported, globals }
     packages.set(name, pkg)

@@ -29,7 +29,7 @@ export interface DocsSymbol {
   readonly properties: readonly string[]
   /** The members the reference anchors as methods. */
   readonly methods: readonly string[]
-  /** Whether it inherits from a type the package does not declare, whose members the reference anchors unseen. */
+  /** Whether it inherits from a type outside the boundary, such as `Window`, whose members the reference leaves out. */
   readonly open: boolean
 }
 
@@ -70,7 +70,7 @@ interface Shape {
 
 /** A class or interface's name lists, its inherited members included. */
 interface Members extends Shape {
-  /** Whether a base the package does not declare leaves them open. */
+  /** Whether a base outside the boundary leaves them open. */
   readonly open: boolean
 }
 
@@ -202,16 +202,18 @@ function baseOf(file: string, expression: Node): Base | null {
  *
  * @param bases - The names its heritage clauses give
  * @param file - The module declaring it
- * @param boundary - The package's directory, outside which a base's members are not read
+ * @param boundary - The directory, the workspace's for the catalogue, outside which a base's members are not read
  * @param shape - Its members so far, which gain the inherited ones
  * @param lineage - The declarations being read, which a cycle would revisit
- * @returns Whether a base is no class or interface the package declares, leaving the members open
+ * @returns Whether a base is no class or interface declared inside the boundary, leaving the members open
  */
 function inherit(bases: readonly Node[], file: string, boundary: string, shape: Shape, lineage: Set<Node>): boolean {
   let open = false
   for (const expression of bases) {
     const base = baseOf(file, expression)
-    if (base === null || (base.kind !== 'interface' && base.kind !== 'class') || !base.file.startsWith(`${boundary}${sep}`)) {
+    // why: the reference leaves out what a type inherits from a dependency, so a base under node_modules is as unknown as one never found
+    const outside = base === null || !base.file.startsWith(`${boundary}${sep}`) || base.file.includes(`${sep}node_modules${sep}`)
+    if (outside || (base.kind !== 'interface' && base.kind !== 'class')) {
       open = true
       continue
     }
@@ -236,9 +238,9 @@ function inherit(bases: readonly Node[], file: string, boundary: string, shape: 
  * @param kind - Whether it is a class or an interface
  * @param node - The declaration
  * @param file - The module declaring it
- * @param boundary - The package's directory
+ * @param boundary - The directory outside which a base's members are not read
  * @param lineage - The declarations being read, which a cycle would revisit
- * @returns Its name lists, and whether a base outside the package leaves them open
+ * @returns Its name lists, and whether a base outside the boundary leaves them open
  */
 function membersOf(kind: 'interface' | 'class', node: Node, file: string, boundary: string, lineage: Set<Node>): Members {
   const shape: Shape = { members: [], properties: [], methods: [] }
@@ -287,7 +289,7 @@ function readValue(init: Node | null | undefined, shape: Shape): void {
  * @param kind - What kind of thing it is
  * @param node - The declaring node: the declaration, or the declarator of a variable
  * @param file - The module declaring it
- * @param boundary - The package's directory, outside which inherited members are not read
+ * @param boundary - The directory outside which inherited members are not read
  * @returns The symbol
  */
 function describe(name: string, kind: DocsSymbolKind, node: Node | null, file: string, boundary: string): DocsSymbol {
@@ -350,7 +352,7 @@ function keep(symbols: Map<string, DocsSymbol>, symbol: DocsSymbol): void {
  *
  * @param file - The module
  * @param trail - The modules being followed, which a cycle would revisit
- * @param boundary - The package's directory, outside which inherited members are not read
+ * @param boundary - The directory outside which inherited members are not read
  * @returns The symbols by exported name
  */
 function follow(file: string, trail: Set<string>, boundary: string): Map<string, DocsSymbol> {
@@ -397,7 +399,7 @@ function follow(file: string, trail: Set<string>, boundary: string): Map<string,
  * Reads the symbols an entry module exports.
  *
  * @param file - The entry's source file
- * @param boundary - The package's directory: a base declared outside it leaves a type's members open
+ * @param boundary - The directory, the workspace's for the catalogue: a base declared outside it, or under node_modules, leaves a type's members open
  * @returns The symbols by name, empty for a file that is missing or does not parse
  */
 export function readSymbols(file: string, boundary: string): Map<string, DocsSymbol> {

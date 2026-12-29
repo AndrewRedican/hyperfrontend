@@ -92,6 +92,11 @@ describe('linkProblem', () => {
       api('/docs/libraries/alpha/dir/', 'subOnly'),
       api('/docs/libraries/alpha/', 'Nope'),
       api('/architecture', 'x'),
+      api('/docs/libraries/alpha/', 'default'),
+      api('/docs/libraries/alpha/deep/', 'Holder'),
+      api('/docs/libraries/alpha/deep/', 'Holder-prop-held'),
+      api('/docs/libraries/alpha/deep/', 'Owned-prop-mine'),
+      api('/docs/libraries/alpha/', 'Borrowed-prop-betaKey'),
     ]).toEqual([
       'ok',
       'ok',
@@ -112,13 +117,18 @@ describe('linkProblem', () => {
       'ok',
       "Child has no property 'shared' with an anchor of its own",
       'ok',
-      'ok',
-      'ok',
+      "Framed has no method 'addEventListener' with an anchor of its own; members Framed inherits from a type outside the workspace are not listed, so link #api-Framed",
+      "Framed has no property 'location' with an anchor of its own; members Framed inherits from a type outside the workspace are not listed, so link #api-Framed",
       "Framed has no method 'framed' with an anchor of its own",
       'ok',
       "@ws/alpha does not export 'subOnly' from /docs/libraries/alpha/dir/; it is exported by /docs/libraries/alpha/sub/",
       "@ws/alpha does not export 'Nope' from /docs/libraries/alpha/",
       '/architecture is not a package page, so it has no api-* anchors',
+      'the reference lists a default export under the name it is declared with, so /docs/libraries/alpha/ has no api-default anchor',
+      'ok',
+      '/docs/libraries/alpha/deep/ lists Holder by name and leaves its members to the entry documenting it: link /docs/libraries/alpha/deep/inner/ instead',
+      'ok',
+      'ok',
     ])
   })
 
