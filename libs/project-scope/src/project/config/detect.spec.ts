@@ -240,3 +240,37 @@ describe('findConfigFile - edge cases', () => {
     expect(result).toBeNull()
   })
 })
+
+describe('detectConfigs with a wildcard pattern', () => {
+  const tempDir = useTempDir({ prefix: 'detect-wildcard-test-' })
+
+  it('finds a TypeScript config named by a wildcard pattern', () => {
+    writeFileSync(join(tempDir.path, 'tsconfig.lib.json'), '{}')
+
+    expect(detectConfigs(tempDir.path, ['tsconfig'], { skipCache: true }).map((config) => config.path)).toEqual(['tsconfig.lib.json'])
+  })
+
+  it('finds an environment file that git ignores', () => {
+    writeFileSync(join(tempDir.path, '.gitignore'), '.env.local\n')
+    writeFileSync(join(tempDir.path, '.env.local'), 'API_URL=http://localhost\n')
+
+    expect(detectConfigs(tempDir.path, ['env'], { skipCache: true }).map((config) => config.path)).toEqual(['.env.local'])
+  })
+
+  it('leaves hidden wildcard matches out when hidden files are excluded', () => {
+    writeFileSync(join(tempDir.path, '.env.local'), 'API_URL=http://localhost\n')
+
+    expect(detectConfigs(tempDir.path, ['env'], { skipCache: true, includeHidden: false })).toEqual([])
+  })
+})
+
+describe('findConfigFile with a wildcard pattern', () => {
+  const tempDir = useTempDir({ prefix: 'find-wildcard-test-' })
+
+  it('finds an environment file that git ignores', () => {
+    writeFileSync(join(tempDir.path, '.gitignore'), '.env.local\n')
+    writeFileSync(join(tempDir.path, '.env.local'), 'API_URL=http://localhost\n')
+
+    expect(findConfigFile(tempDir.path, 'env')).toBe(join(tempDir.path, '.env.local'))
+  })
+})
