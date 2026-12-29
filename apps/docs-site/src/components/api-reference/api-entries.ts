@@ -89,6 +89,23 @@ export function modulesBelow(modules: ApiModule[], packageName: string, subpath:
 }
 
 /**
+ * The entry points a page for a folder that is no entry point lists: those inside it, or, for
+ * a folder holding none, the entries its name ends, such as `browser/channel` and
+ * `node/channel` for `channel`. The second case is the shared page of an isomorphic package,
+ * documenting once what each platform's entry exports under its own path.
+ *
+ * @param modules - The package's modules
+ * @param packageName - The package's npm name
+ * @param subpath - The folder's subpath beneath the package
+ * @returns The modules, in name order
+ */
+export function folderEntries(modules: ApiModule[], packageName: string, subpath: string): ApiModule[] {
+  const below = modulesBelow(modules, packageName, subpath)
+  if (below.length > 0 || subpath === '') return below
+  return modules.filter((module) => moduleSubpath(packageName, module.name).endsWith(`/${subpath}`))
+}
+
+/**
  * The module of one entry point.
  *
  * @param modules - The package's modules

@@ -5,6 +5,7 @@ import {
   declarationAnchors,
   entryAnchors,
   entryModel,
+  folderEntries,
   landingAnchors,
   landingModel,
   missingEntryModules,
@@ -100,6 +101,23 @@ describe('entryModel', () => {
 describe('modulesBelow', () => {
   it('lists the entry points inside a folder that is no entry point', () => {
     expect(modulesBelow(modules, PACKAGE, 'browser').map((module) => module.name)).toEqual([`${PACKAGE}/browser/twin`])
+  })
+})
+
+describe('folderEntries', () => {
+  it('lists the entry points inside a folder that holds some', () => {
+    expect(folderEntries(modules, PACKAGE, 'browser').map((module) => module.name)).toEqual([`${PACKAGE}/browser/twin`])
+  })
+
+  it('lists the platform twins a shared folder is named after', () => {
+    expect(folderEntries(modules, PACKAGE, 'twin').map((module) => module.name)).toEqual([
+      `${PACKAGE}/browser/twin`,
+      `${PACKAGE}/node/twin`,
+    ])
+  })
+
+  it('lists nothing for a folder no entry is inside or named after', () => {
+    expect(folderEntries(modules, PACKAGE, 'missing')).toEqual([])
   })
 })
 

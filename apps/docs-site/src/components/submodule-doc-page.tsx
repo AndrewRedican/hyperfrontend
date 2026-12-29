@@ -1,6 +1,6 @@
 import type { TypeDocOutput } from '@/components/api-reference'
 import { ApiLinkProvider, CopyButton } from '@/components/api-reference'
-import { entryModel, modulesBelow } from '@/components/api-reference/api-entries'
+import { entryModel, folderEntries } from '@/components/api-reference/api-entries'
 import { collectModules } from '@/components/api-reference/api-exports'
 import { EntryPointList, entryPointLinks } from '@/components/api-reference/entry-points'
 import {
@@ -44,8 +44,9 @@ interface SubmoduleDocPageProps {
  *
  * A page can also be a README folder that is no entry point of the package. It has
  * nothing to import and no reference, so it shows its README and the entry points
- * inside the folder. Whether the subpath is an entry point is read from the API
- * bundle, which `generate-docs` fails to write when an exported entry has no module.
+ * inside the folder, or the platform entries it is the shared page of (`folderEntries`).
+ * Whether the subpath is an entry point is read from the API bundle, which
+ * `generate-docs` fails to write when an exported entry has no module.
  * @param props - Component props.
  * @param props.librarySlug - Library URL slug.
  * @param props.packageName - npm package name.
@@ -61,7 +62,7 @@ export async function SubmoduleDocPage({ librarySlug, packageName, submodulePath
   const readmeContent = getSubmoduleReadme(librarySlug, submodulePath)
   const model = apiData === null ? null : entryModel(apiData, packageName, submodulePath)
   const describeEntry = (subpath: string) => getSubmoduleLead(librarySlug, subpath)
-  const below = model ? model.children : apiData === null ? [] : modulesBelow(collectModules(apiData), packageName, submodulePath)
+  const below = model ? model.children : apiData === null ? [] : folderEntries(collectModules(apiData), packageName, submodulePath)
   const entries = entryPointLinks(below, packageName, libraryHref, describeEntry)
 
   let readmeHtml: string | null = null

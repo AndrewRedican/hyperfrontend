@@ -1,7 +1,7 @@
 import type { TypeDocOutput } from '@/components/api-reference/types'
 import type { DocumentDescriptor, DocumentKind } from './document-model'
 import type { NavItem } from './navigation'
-import { findModule, modulesBelow } from '@/components/api-reference/api-entries'
+import { findModule, folderEntries } from '@/components/api-reference/api-entries'
 import { collectModules } from '@/components/api-reference/api-exports'
 import { entryPointLinks } from '@/components/api-reference/entry-points'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
@@ -204,7 +204,7 @@ function submoduleBody(librarySlug: string, submodulePath: string, packageName: 
   const reference =
     api === null ? null : renderApiReferenceMarkdown(api, { packageName, subpath: submodulePath, libraryHref, describeEntry })
   const isEntry = api !== null && findModule(collectModules(api), packageName, submodulePath) !== undefined
-  const below = api === null || isEntry ? [] : modulesBelow(collectModules(api), packageName, submodulePath)
+  const below = api === null || isEntry ? [] : folderEntries(collectModules(api), packageName, submodulePath)
   const listing =
     below.length === 0
       ? null
