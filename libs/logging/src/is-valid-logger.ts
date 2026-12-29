@@ -3,8 +3,8 @@ import { getType } from '@hyperfrontend/data-utils'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 
 /**
- * Validates whether an object is a properly structured Logger instance.
- * Checks for the presence and type of all required logger methods.
+ * Validates whether an object has the methods of a Logger.
+ * Checks the five log methods, `setLogLevel` and `getLogLevel`; it does not check `channel`, `timed` or `timedAsync`.
  *
  * @param logger - The object to validate
  * @returns True if the object is a valid logger, false otherwise
