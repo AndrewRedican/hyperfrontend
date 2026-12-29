@@ -8,6 +8,7 @@
     "deploy": {
       "provider": "railway",
       "service": "artifact-host",
+      "origin": "https://artifacts.hyperfrontend.dev",
       "boundary": "cross-site",
       "kind": "service"
     }
