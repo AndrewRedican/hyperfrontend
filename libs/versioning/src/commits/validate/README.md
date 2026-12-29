@@ -1,100 +1,39 @@
-# validate/
+# validate
 
 Checks a parsed conventional commit against a configurable ruleset and returns its warnings and errors, with the semantics of commitlint's conventional config.
 
-## Overview
+The engine has no terminal or git dependency: it takes a [`ConventionalCommit`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/models/#api-ConventionalCommit) or a raw message and returns a [`ValidationResult`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/validate/#api-ValidationResult). The [author](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/author/) session's preview shows its warnings before you confirm, and the [`cl`](https://www.hyperfrontend.dev/docs/libraries/versioning/bin/) command fails a `commit-msg` hook on its errors ([CLIs](https://www.hyperfrontend.dev/docs/libraries/versioning/bin/)).
 
-Runs a configurable ruleset over a parsed [`ConventionalCommit`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/models/#api-ConventionalCommit) and returns a structured [`ValidationResult`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/validate/#api-ValidationResult) containing warn-level and error-level messages. Mirrors the semantics of `@commitlint/config-conventional`'s baseline but is bundled with [`@hyperfrontend/versioning`](https://www.hyperfrontend.dev/docs/libraries/versioning/) and TTY-free.
+## Rulesets
 
-The same engine powers three consumers:
+A [`Ruleset`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/validate/#api-Ruleset) maps a rule name to `[level]` or `[level, options]`, where the level is `'error'`, `'warn'` or `'off'`. A result is [`valid`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/validate/#api-ValidationResult-prop-valid) when no error-level rule reported anything; warnings never make it invalid. A rule set to `'off'` or absent from the ruleset does not run, and **a name the engine does not know is ignored without a word**, so a misspelt rule name silently disables that rule.
 
-1. Inline step validators during interactive authoring (`commits/author/`).
-2. Preview-step warnings that render before the user confirms a commit.
-3. The out-of-band [`cl`](https://github.com/AndrewRedican/hyperfrontend/blob/main/libs/versioning/src/bin/cl.ts) bin wired into `.git/hooks/commit-msg`.
+[`conventionalPreset`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/validate/#api-conventionalPreset) follows `@commitlint/config-conventional`, with `'security'` added to the types:
 
-```mermaid
-flowchart LR
-    subgraph Input
-        CC[ConventionalCommit]
-        RS[Ruleset]
-    end
-
-    subgraph Engine
-        EN[engine.ts]
-    end
-
-    subgraph Rules
-        TE[type-enum]
-        SE[scope-enum]
-        SC[subject-case]
-        SEM[subject-empty]
-        HML[header-max-length]
-        IM[imperative-mood]
-    end
-
-    subgraph Output
-        VR[ValidationResult]
-    end
-
-    CC --> EN
-    RS --> EN
-    EN --> TE --> VR
-    EN --> SE --> VR
-    EN --> SC --> VR
-    EN --> SEM --> VR
-    EN --> HML --> VR
-    EN --> IM --> VR
-```
-
-## Usage
-
-### Validate a parsed commit
+| Rule                | Level | Options                                                                                                                                    |
+| ------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `type-enum`         | error | [`CONVENTIONAL_TYPES`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/validate/#api-CONVENTIONAL_TYPES)                   |
+| `subject-empty`     | error |                                                                                                                                            |
+| `header-max-length` | warn  | 72 characters                                                                                                                              |
+| `imperative-mood`   | warn  | [`DEFAULT_IMPERATIVE_WORDLIST`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/validate/#api-DEFAULT_IMPERATIVE_WORDLIST) |
+| `scope-enum`        | off   |                                                                                                                                            |
+| `subject-case`      | off   |                                                                                                                                            |
 
 ```typescript
-import { parseConventionalCommit, validateCommit, conventionalPreset } from '@hyperfrontend/versioning'
+import { conventionalPreset, validateCommitMessage } from '@hyperfrontend/versioning/commits/validate'
+import type { Ruleset } from '@hyperfrontend/versioning/commits/validate'
 
-const commit = parseConventionalCommit('feat: add login')
-const result = validateCommit(commit, conventionalPreset)
-
-result.valid // true
-result.warnings // []
-result.errors // []
-```
-
-### Validate a raw message (for the `cl` bin)
-
-```typescript
-import { validateCommitMessage, conventionalPreset } from '@hyperfrontend/versioning'
-
-const result = validateCommitMessage('feat: added login', conventionalPreset)
-
-result.valid // true — `imperative-mood` is a warning, not an error
-result.warnings
-// [{ level: 'warn', ruleName: 'imperative-mood', message: '...' }]
-```
-
-### Extend the preset
-
-```typescript
-import type { Ruleset } from '@hyperfrontend/versioning'
-import { conventionalPreset } from '@hyperfrontend/versioning'
-
-const dogfoodRuleset: Ruleset = {
+const ruleset: Ruleset = {
   ...conventionalPreset,
-  'subject-case': ['off'],
-  'header-max-length': ['warn', { maxLength: 72 }],
+  'scope-enum': ['error', { scopes: ['api', 'web'] }],
 }
+
+const result = validateCommitMessage('feat(api): added login', ruleset)
+result.valid // true: imperative-mood is a warning, not an error
+result.warnings
+// => [{ level: 'warn', ruleName: 'imperative-mood', message: '...' }]
 ```
 
-## Authoring New Rules
+## Rules of your own
 
-1. Create `rules/<name>.ts` exporting a `Rule<YourOptions>` whose `check()` returns a list of violation strings.
-2. Register it in `rules/index.ts` and in [`BUILT_IN_RULES`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/validate/#api-BUILT_IN_RULES) inside [engine.ts](./engine.ts).
-3. Write a colocated `.spec.ts` covering: happy path, each failure branch, the [`off`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/validate/#api-RuleLevel)/empty-options pass-through paths.
-4. If it should ship in the default preset, add it to [presets/conventional.ts](./presets/conventional.ts).
-
-The engine is intentionally dumb about rule semantics: rules own both the check and the message wording. Keep messages specific enough to act on (`'type must be one of [feat, fix] but was "wip"'`, not `'invalid type'`).
-
-## See Also
-
-- [../README.md](../README.md): Parsing primitives this engine consumes
+[`validateCommitWithRules`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/validate/#api-validateCommitWithRules) takes the rule registry as a third argument. Spread [`BUILT_IN_RULES`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/validate/#api-BUILT_IN_RULES) and add a [`Rule`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/validate/#api-Rule) whose [`check`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/validate/#api-Rule-method-check) returns one message per violation, then name it in the ruleset. The [`cl`](https://www.hyperfrontend.dev/docs/libraries/versioning/bin/) command and the author session know only the built-in rules, so a rule of your own runs only where you call the engine yourself.

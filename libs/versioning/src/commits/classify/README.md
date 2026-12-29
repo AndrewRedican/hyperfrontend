@@ -1,201 +1,73 @@
-# classify/
+# classify
 
 Decides whether a commit belongs in a monorepo project's changelog and how its scope is shown, from the scope, touched files, dependencies and infrastructure.
 
-## Overview
+## How a commit is attributed
 
-```mermaid
-flowchart TB
-    subgraph Input
-        RC[Raw Commits]
-        PC[Project Context]
-    end
+[`classifyCommit`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/classify/#api-classifyCommit) tries each rule in turn and stops at the first that applies, recording which one as the commit's source:
 
-    subgraph Classification
-        PS[Project Scopes]
-        FH[File Hashes]
-        DM[Dependency Map]
-        IH[Infrastructure Hashes]
-    end
+| Order | Source                  | When                                                | Included | Scope in the changelog |
+| ----- | ----------------------- | --------------------------------------------------- | -------- | ---------------------- |
+| 1     | `'excluded'`            | Its scope is an excluded scope                      | No       |                        |
+| 2     | `'direct-scope'`        | Its scope names the project                         | Yes      | Dropped, as redundant  |
+| 3     | `'direct-file'`         | It touched the project's files, under another scope | Yes      | Kept                   |
+| 3     | `'unscoped-file'`       | It touched the project's files, with no scope       | Yes      | None to show           |
+| 4     | `'indirect-dependency'` | A dependency's set of commits holds its hash        | Yes      | Kept                   |
+| 5     | `'indirect-infra'`      | The infrastructure commits hold its hash            | Yes      | Kept                   |
+| 6     | `'unscoped-global'`     | None of the above, and it has no scope              | No       |                        |
+| 7     | `'excluded'`            | None of the above                                   | No       |                        |
 
-    subgraph Engine
-        CL[classifier.ts]
-        IS[infrastructure.ts]
-    end
+The scopes that name a project come from [`deriveProjectScopes`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/classify/#api-deriveProjectScopes): the project name, the name without a prefix such as `'lib-'` (`'lib-auth'` also matches `'auth'`), variations of the package name, and any extra scopes given. Unless told otherwise, the scopes in [`DEFAULT_EXCLUDE_SCOPES`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/classify/#api-DEFAULT_EXCLUDE_SCOPES), such as `'release'`, `'deps'` and `'ci'`, are excluded before any other rule runs.
 
-    subgraph Output
-        DS[direct-scope]
-        DF[direct-file]
-        UF[unscoped-file]
-        ID[indirect-dependency]
-        II[indirect-infra]
-        EX[excluded]
-    end
+For a dependency, the commit hash decides, not the scope: a commit is an indirect dependency change when a dependency's set holds its hash, because the files it changed are what reach the project. The scope only chooses which dependency is named when several sets hold the same hash.
 
-    RC --> CL
-    PC --> PS --> CL
-    PC --> FH --> CL
-    PC --> DM --> CL
-    PC --> IH --> IS --> CL
-    CL --> DS & DF & UF & ID & II & EX
-```
-
-## Commit Sources
-
-| Source                                                                                                           | Description                            | Included | Scope Display |
-| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------- | -------- | ------------- |
-| `direct-scope`                                                                                                   | Scope matches project                  | ✅       | Omitted       |
-| `direct-file`                                                                                                    | Files touched in project               | ✅       | Preserved     |
-| `unscoped-file`                                                                                                  | No scope, but touched project files    | ✅       | None          |
-| `indirect-dependency`                                                                                            | Commit to a dependency package         | ✅       | Preserved     |
-| `indirect-infra`                                                                                                 | Commit to build/tooling infrastructure | ✅       | Preserved     |
-| `unscoped-global`                                                                                                | No scope, no project files touched     | ❌       | N/A           |
-| [`excluded`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/classify/#api-ClassificationResult) | Does not relate to project             | ❌       | N/A           |
-
-## Usage Examples
-
-### Basic Classification
-
-```typescript
-import { classifyCommits, createClassificationContext, deriveProjectScopes } from '@hyperfrontend/versioning/commits/classify'
-
-// Create context with project info
-const context = createClassificationContext({
-  projectScopes: deriveProjectScopes('lib-cryptography'),
-  fileCommitHashes: new Set(['abc123', 'def456']), // From git log --path
-})
-
-// Classify commits
-const result = classifyCommits(commits, context)
-
-// Access results
-console.log(result.included.length) // Commits for changelog
-console.log(result.summary) // Statistics
-```
-
-### With Dependency Tracking
-
-```typescript
-import { classifyCommits, createClassificationContext, deriveProjectScopes } from '@hyperfrontend/versioning/commits/classify'
-
-const context = createClassificationContext({
-  projectScopes: deriveProjectScopes('lib-app'),
-  fileCommitHashes: new Set(['abc123']),
-  // Track dependency changes
-  dependencyCommitMap: new Map([
-    ['lib-utils', new Set(['xyz789'])],
-    ['lib-core', new Set(['uvw456'])],
-  ]),
-})
-
-const result = classifyCommits(commits, context)
-
-// Commits to lib-utils and lib-core appear as indirect-dependency
-result.included.filter((c) => c.source === 'indirect-dependency')
-```
-
-The commit hash decides. A commit is an indirect dependency change when a dependency's set holds its hash, whatever its scope names, because the files it changes are what reach the project. The scope only chooses which dependency is named when several sets hold the same hash, and an excluded scope still excludes the commit.
-
-### With Infrastructure Detection
+The classifier does no git work itself. The caller supplies the hashes of the commits that touched the project, reached it through each dependency, or touched infrastructure, and [`toChangelogCommit`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/classify/#api-toChangelogCommit) applies the scope rule from the table:
 
 ```typescript
 import {
   classifyCommits,
   createClassificationContext,
   deriveProjectScopes,
-  scopeMatcher,
-  scopePrefixMatcher,
-  anyOf,
+  toChangelogCommit,
 } from '@hyperfrontend/versioning/commits/classify'
+import type { CommitWithRaw } from '@hyperfrontend/versioning/commits/classify'
 
-const context = createClassificationContext({
-  projectScopes: deriveProjectScopes('lib-app'),
-  fileCommitHashes: new Set(['abc123']),
-  // Track infrastructure commits
-  infrastructureCommitHashes: new Set(['infra789']),
-})
-
-// Or use composable matchers for scope-based detection
-const infraMatcher = anyOf(scopeMatcher(['ci', 'build']), scopePrefixMatcher(['tool-']))
+function changelogCommits(commits: readonly CommitWithRaw[], touchingProject: ReadonlySet<string>, reachingViaUtils: ReadonlySet<string>) {
+  const scopes = deriveProjectScopes({ projectName: 'lib-app', packageName: '@acme/app' })
+  const context = createClassificationContext(scopes, touchingProject, {
+    dependencyCommitMap: new Map([['lib-utils', reachingViaUtils]]),
+  })
+  return classifyCommits(commits, context).included.map(toChangelogCommit)
+}
 ```
 
-### Converting to Changelog Format
+## Inside a release flow
+
+The [flow](https://www.hyperfrontend.dev/docs/libraries/versioning/flow/) gathers those hashes from git and classifies for you, configured by [`scopeFiltering`](https://www.hyperfrontend.dev/docs/libraries/versioning/flow/models/#api-FlowConfig-prop-scopeFiltering). Its strategy then narrows what the classifier included:
+
+| Strategy       | Keeps                                                                                                 |
+| -------------- | ----------------------------------------------------------------------------------------------------- |
+| `'hybrid'`     | Everything the classifier included (the default)                                                      |
+| `'scope-only'` | Only `'direct-scope'` commits                                                                         |
+| `'file-only'`  | Only `'direct-file'` and `'unscoped-file'` commits                                                    |
+| `'inferred'`   | `'scope-only'` when over 70% of the commits have a scope, `'file-only'` under 30%, `'hybrid'` between |
 
 ```typescript
-import { classifyCommits, toChangelogCommit, filterIncluded } from '@hyperfrontend/versioning/commits/classify'
-
-const result = classifyCommits(commits, context)
-
-// Get changelog-ready commits with scope rules applied
-const changelogCommits = filterIncluded(result).map(toChangelogCommit)
-
-// direct-scope commits have scope omitted (redundant)
-// indirect commits have scope preserved (provides context)
-```
-
-## Scope Display Rules
-
-The classification engine applies intelligent scope display rules:
-
-| Source                | Original Scope     | Displayed Scope | Rationale                        |
-| --------------------- | ------------------ | --------------- | -------------------------------- |
-| `direct-scope`        | `lib-cryptography` | (omitted)       | Redundant in project's CHANGELOG |
-| `direct-file`         | `lib-other`        | `lib-other`     | Informative context              |
-| `indirect-dependency` | `lib-utils`        | `lib-utils`     | Shows dependency chain           |
-| `indirect-infra`      | `tool-package`     | `tool-package`  | Shows infrastructure source      |
-
-## Filtering Strategies
-
-Three strategies are supported via the flow configuration:
-
-| Strategy                                                                                                                | Description                        | Use Case                |
-| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ----------------------- |
-| [`hybrid`](https://www.hyperfrontend.dev/docs/libraries/versioning/flow/models/#api-FlowConfig-prop-scopeFiltering)     | Scope matching + file validation   | Default, most accurate  |
-| [`scope-only`](https://www.hyperfrontend.dev/docs/libraries/versioning/flow/models/#api-FlowConfig-prop-scopeFiltering) | Trust scope completely             | Disciplined teams, fast |
-| [`file-only`](https://www.hyperfrontend.dev/docs/libraries/versioning/flow/models/#api-FlowConfig-prop-scopeFiltering)  | Ignore scopes, use file paths only | Non-scoped repositories |
-| [`inferred`](https://www.hyperfrontend.dev/docs/libraries/versioning/flow/models/#api-FlowConfig-prop-scopeFiltering)   | Auto-detect from commit history    | External codebases      |
-
-## Configuration
-
-Classification is configured via [`ScopeFilteringConfig`](https://github.com/AndrewRedican/hyperfrontend/blob/main/libs/versioning/src/flow/models/types.ts) in the flow:
-
-```typescript
-import { createVersionFlow } from '@hyperfrontend/versioning'
+import { createVersionFlow } from '@hyperfrontend/versioning/flow'
 
 const flow = createVersionFlow('conventional', {
   scopeFiltering: {
-    strategy: 'hybrid', // default
-    includeScopes: ['shared-utils'], // extra scopes to include
-    excludeScopes: ['release', 'deps'], // default exclusions
-    trackDependencyChanges: true, // enable Phase 4
+    strategy: 'hybrid',
+    includeScopes: ['shared-utils'],
+    trackDependencyChanges: true,
     infrastructure: {
       paths: ['tools/', '.github/'],
-      scopes: ['ci', 'build'],
+      scopes: ['tooling'],
     },
   },
 })
 ```
 
-### Supplying the Dependency Commits
+Setting the excluded scopes in [`scopeFiltering`](https://www.hyperfrontend.dev/docs/libraries/versioning/flow/models/#api-FlowConfig-prop-scopeFiltering) replaces the default list rather than adding to it. An excluded scope is excluded before the infrastructure rule is reached, so with the default list a `'ci'` or `'build'` commit never counts as infrastructure by its scope. The infrastructure paths, scopes and custom matcher are combined with OR; the matchers in this entry ([`scopeMatcher`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/classify/#api-scopeMatcher), [`anyOf`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/classify/#api-anyOf), [`not`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/classify/#api-not) and their siblings) build a custom one.
 
-The dependency tracking switch shown above uses a built-in lookup that sees only the implicit dependencies a project declares in its configuration. A caller that knows the real dependency graph passes a resolver instead, which takes precedence:
-
-```typescript
-import { createVersionFlow } from '@hyperfrontend/versioning'
-
-const flow = createVersionFlow('conventional', {
-  scopeFiltering: {
-    // The project being versioned and the commit its range starts after, or null when there is none
-    dependencyCommits: ({ projectName, baseCommit }) => commitsReaching(projectName, baseCommit),
-  },
-})
-```
-
-The resolver returns, for each dependency by name, the hashes of the commits that reach the project through it. A project whose only releasable commits are indirect is raised by a patch, whatever those commits are; its own commits keep their level.
-
-## Design Principles
-
-1. **Accuracy over speed**: Multi-source validation ensures correct attribution
-2. **Opt-in behavior**: Dependency and infrastructure tracking are explicit
-3. **Graceful degradation**: Missing context results in conservative classification
-4. **Transparency**: Classification source is preserved for auditing
+Tracking dependency changes uses a built-in lookup that sees only the implicit dependencies a project declares in its configuration. A caller that knows the real dependency graph passes its own [`DependencyCommitResolver`](https://www.hyperfrontend.dev/docs/libraries/versioning/flow/models/#api-DependencyCommitResolver) instead, which takes precedence and returns, for each dependency by name, the hashes of the commits that reach the project through it. A project whose only releasable commits are indirect gets a patch release, whatever those commits are; its own commits keep their level.

@@ -1,137 +1,45 @@
-# workspace/
+# workspace
 
-Workspace-level utilities for monorepo package discovery, dependency tracking, cascade versioning, and batch operations.
+Finds the packages of a monorepo and how they depend on each other, plans the bumps a release cascades to dependents, and writes the new versions.
 
-## Overview
+## From disk to new versions
 
-This module provides tools for working with multi-package workspaces (monorepos). It handles package discovery, builds dependency graphs, calculates cascade bumps when releasing, and performs batch updates across packages.
+[`createWorkspaceFromDisk`](https://www.hyperfrontend.dev/docs/libraries/versioning/workspace/#api-createWorkspaceFromDisk) finds every `package.json` that matches the discovery patterns (`libs/*`, `apps/*`, `packages/*`, `tools/*` and `plugins/*` by default), reads their changelogs, and builds the graphs of which internal packages each depends on and is depended on by. Without a [`workspaceRoot`](https://www.hyperfrontend.dev/docs/libraries/versioning/workspace/discovery/#api-DiscoveryOptions-prop-workspaceRoot), it looks upward for a directory with `hf.json`, `nx.json`, `turbo.json` or a package.json with a workspaces field, and throws when there is none.
 
-```mermaid
-flowchart TB
-    subgraph Input
-        DIR[Workspace Directory]
-        CFG[Configuration]
-    end
-
-    subgraph Discovery["discovery/"]
-        PKG[packages.ts]
-        DEP[dependencies.ts]
-        CHL[changelogs.ts]
-    end
-
-    subgraph Models["models/"]
-        PRJ[Project]
-        WS[Workspace]
-    end
-
-    subgraph Operations["operations/"]
-        CB[cascade-bump.ts]
-        BU[batch-update.ts]
-        VAL[validate.ts]
-    end
-
-    subgraph Output
-        BUMPS[Planned Bumps]
-        RESULT[Update Results]
-        REPORT[Validation Report]
-    end
-
-    DIR --> PKG
-    CFG --> PKG
-    PKG --> PRJ
-    PRJ --> WS
-    PKG --> DEP
-    DEP --> WS
-    PKG --> CHL
-    CHL --> PRJ
-
-    WS --> CB --> BUMPS
-    WS --> BU --> RESULT
-    WS --> VAL --> REPORT
-    BUMPS --> BU
-```
-
-## Configuration
-
-### Cascade Bumps
-
-**CascadeOptions:**
-
-| Option                                                                                                                                                         | Default   | Description                                |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------ |
-| [`cascadeBumpType`](https://www.hyperfrontend.dev/docs/libraries/versioning/workspace/operations/#api-CascadeBumpOptions-prop-cascadeBumpType)                 | `'patch'` | Bump type for cascaded dependents          |
-| [`includeDevDependencies`](https://www.hyperfrontend.dev/docs/libraries/versioning/workspace/operations/#api-CascadeBumpOptions-prop-includeDevDependencies)   | `false`   | Cascade through dev dependencies           |
-| [`includePeerDependencies`](https://www.hyperfrontend.dev/docs/libraries/versioning/workspace/operations/#api-CascadeBumpOptions-prop-includePeerDependencies) | `true`    | Cascade through peer dependencies          |
-| [`prereleaseId`](https://www.hyperfrontend.dev/docs/libraries/versioning/workspace/operations/#api-CascadeBumpOptions-prop-prereleaseId)                       | `'alpha'` | Prerelease identifier for prerelease bumps |
-
-### Batch Updates
-
-**[`BatchUpdateOptions`](https://www.hyperfrontend.dev/docs/libraries/versioning/workspace/operations/#api-BatchUpdateOptions):**
-
-| Option                                                                                                                                                               | Default | Description                                                       |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------- |
-| [`updateDependencyReferences`](https://www.hyperfrontend.dev/docs/libraries/versioning/workspace/operations/#api-BatchUpdateOptions-prop-updateDependencyReferences) | `true`  | Rewrite the version ranges other packages hold on the bumped ones |
-
-### Validation
-
-[`validateWorkspace`](https://www.hyperfrontend.dev/docs/libraries/versioning/workspace/operations/#api-validateWorkspace) takes no options: it runs every check below and returns a [`ValidationReport`](https://www.hyperfrontend.dev/docs/libraries/versioning/workspace/operations/#api-ValidationReport) whose [`ValidationCheckResult`](https://www.hyperfrontend.dev/docs/libraries/versioning/workspace/operations/#api-ValidationCheckResult) entries name the check and the package it ran against. [`validateProject`](https://www.hyperfrontend.dev/docs/libraries/versioning/workspace/operations/#api-validateProject) runs the per-package checks for one project.
-
-**Built-in Validation Checks:**
-
-| Check                      | Scope     | Description                                         |
-| -------------------------- | --------- | --------------------------------------------------- |
-| `workspace-has-projects`   | workspace | At least one project was discovered                 |
-| `no-circular-dependencies` | workspace | No circular dependencies between internal packages  |
-| `valid-version`            | package   | Version must be valid semver                        |
-| `valid-name`               | package   | Package name must follow npm conventions            |
-| `dependency-versions`      | package   | Internal dependencies must name versions that exist |
-
-## Usage Example
+[`calculateCascadeBumps`](https://www.hyperfrontend.dev/docs/libraries/versioning/workspace/operations/#api-calculateCascadeBumps) takes the packages you bump directly and adds every internal package that depends on them, at a patch bump by default. It only plans: each [`PlannedBump`](https://www.hyperfrontend.dev/docs/libraries/versioning/workspace/operations/#api-PlannedBump) says why the package is bumped and which packages triggered it. [`applyBumps`](https://www.hyperfrontend.dev/docs/libraries/versioning/workspace/operations/#api-applyBumps) then writes the versions, and by default rewrites the version ranges other packages hold on the bumped ones, into a virtual file tree from [`@hyperfrontend/project-scope`](https://www.hyperfrontend.dev/docs/libraries/project-scope/), so nothing reaches disk until you commit the tree.
 
 ```typescript
-import { createTree } from '@hyperfrontend/project-scope'
+import { commitChanges, createTree } from '@hyperfrontend/project-scope'
 import {
   applyBumps,
   calculateCascadeBumps,
   createWorkspaceFromDisk,
-  summarizeBatchUpdate,
   summarizeCascadeBumps,
   summarizeValidation,
   validateWorkspace,
-} from '@hyperfrontend/versioning'
+} from '@hyperfrontend/versioning/workspace'
 
-// 1. Discover workspace: its packages and both dependency graphs
 const workspaceRoot = '/path/to/monorepo'
 const workspace = createWorkspaceFromDisk({ workspaceRoot })
 
-// 2. Validate workspace
 const report = validateWorkspace(workspace)
-if (!report.valid) {
-  console.error(summarizeValidation(report))
-  process.exit(1)
-}
+if (!report.valid) throw new Error(summarizeValidation(report))
 
-// 3. Calculate cascade bumps
-const result = calculateCascadeBumps(workspace, [{ name: 'core', bumpType: 'minor' }])
-console.log(summarizeCascadeBumps(result))
-// Output: "3 package(s) affected (1 direct, 2 cascade)"
+const plan = calculateCascadeBumps(workspace, [{ name: '@acme/core', bumpType: 'minor' }])
+console.log(summarizeCascadeBumps(plan))
 
-// 4. Apply bumps to a buffered tree; nothing is written until the tree is committed
 const tree = createTree(workspaceRoot)
-const updateResult = applyBumps(tree, workspace, result.bumps)
-console.log(summarizeBatchUpdate(updateResult))
+if (applyBumps(tree, workspace, plan.bumps).success) commitChanges(tree)
 ```
 
-## Dependencies
+## Validation
 
-Uses [`@hyperfrontend/project-scope`](https://www.hyperfrontend.dev/docs/libraries/project-scope/) for file system operations and workspace detection. Uses [`@hyperfrontend/immutable-api-utils`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/) for immutable data structures.
+[`validateWorkspace`](https://www.hyperfrontend.dev/docs/libraries/versioning/workspace/operations/#api-validateWorkspace) runs every check and reports each result with the package it ran against. A failed check makes the report invalid; a warning does not.
 
-## See Also
-
-- [git/](../git/README.md): Git operations for version coordination
-- [changelog/](../changelog/README.md): Changelog discovery and manipulation
-- [flow/](../flow/README.md): Orchestrates workspace-wide versioning
-- [semver/](../semver/README.md): Version parsing for cascade calculations
-- [@hyperfrontend/project-scope](../../../project-scope/README.md): Virtual file system
-- [Main README](../../README.md): Package overview and quick start
-- [ARCHITECTURE.md](../../ARCHITECTURE.md): Design principles and data flow
+| Check                      | Applies to   | Reports                                                                                                      |
+| -------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------ |
+| `workspace-has-projects`   | Workspace    | An error when no package was found                                                                           |
+| `no-circular-dependencies` | Workspace    | An error when internal packages depend on each other in a cycle                                              |
+| `valid-version`            | Each package | An error when its version is not semver                                                                      |
+| `valid-name`               | Each package | An error when its name breaks npm's naming rules                                                             |
+| `dependency-versions`      | Each package | A warning when its range on an internal package rejects that package's version, ignoring `workspace:` ranges |
