@@ -1,5 +1,5 @@
 # event
 
-Synthetic mouse-event emission and gesture-listener helpers.
+Dispatches a synthetic mousedown at page coordinates, and calls back when the user presses Escape or spreads two fingers apart on a touch screen.
 
-[`clickAtPosition`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/event/#api-clickAtPosition) dispatches a synthetic click at given page coordinates, useful for programmatic interactions and tests. [`createGestureListener`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/event/#api-createGestureListener) builds a unified pointer-down / pointer-move / pointer-up handler chain that abstracts over mouse, touch, and pen events, calling a single [`Callback`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/event/#api-Callback) shape regardless of input type.
+[`clickAtPosition`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/event/#api-clickAtPosition) dispatches a synthetic mousedown event on the document carrying the given page coordinates, useful for testing click-outside handlers. [`createGestureListener`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/event/#api-createGestureListener) calls a [`Callback`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/event/#api-Callback) on an Escape keypress or a two-finger pinch-out, and returns a function that removes its document listeners.
