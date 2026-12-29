@@ -1,6 +1,6 @@
 # identity
 
-Tells a service who is calling. A caller is verified from a signed token, a session cookie, a service key, a registry token or a gateway's signature, and reaches the handler as one frozen value, the principal, which a route can be restricted by: its role, its scope, its origin. It is not an identity provider: it keeps no users and no passwords.
+Tell a service who is calling, verified from a signed token, a session cookie, a service key, a registry token or a gateway's signature. The caller reaches the handler as one frozen value, the principal, which a route can be restricted by: its role, its scope, its origin. It is not an identity provider: it keeps no users and no passwords.
 
 A principal is who is calling, checked and frozen: an issuer, a subject, a tenant, roles and the credential that was presented. A handler reads it as [`context.principal`](https://www.hyperfrontend.dev/docs/libraries/server/identity/#api-Identified). The tenant is the name of the customer or organisation a caller belongs to, and a service with no customers writes one constant.
 

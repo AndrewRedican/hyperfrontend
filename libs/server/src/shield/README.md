@@ -1,6 +1,6 @@
 # shield
 
-Keeps hostile clients out of a service: it refuses the addresses a shield excludes, catches the requests only a scanner sends, and reports clients that keep going past a rate limit. Every exclusion carries stable reason codes with what was seen, and one policy decides how long it holds.
+Keep hostile clients out of a service: refuse excluded addresses, catch requests only a scanner sends, and report clients that keep going past a rate limit. Every exclusion carries stable reason codes with what was seen, and one policy decides how long it holds.
 
 ```ts
 import { health, readiness, route, router, startService, jsonResponse } from '@hyperfrontend/server'
