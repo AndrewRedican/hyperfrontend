@@ -19,11 +19,12 @@ import {
 } from '@hyperfrontend/server/identity'
 import { openLines } from '@hyperfrontend/server/lines'
 import { excludedClients, openShield, reportRefusals, tripwire } from '@hyperfrontend/server/shield'
-import { egressBudget } from './egress'
+import { createEgress } from './egress'
 import { environmentShape } from './environment'
 import { createTrust } from './identity/trust'
 import { createLimits } from './limits'
 import { readRoutes } from './reads/routes'
+import { noteClient, withClient } from './request-event'
 import { settingsProblems } from './settings-problems'
 import { publishHandler } from './upload/publish'
 
@@ -82,8 +83,9 @@ function volumeFreeBytes(directory: string): number {
  * Every read answers one 404 for what is missing, what is hidden and a caller who may not see it. A publish is checked before a byte of its
  * body is read, verified as npm would install it, and stored in an order every step of which is safe to repeat.
  *
- * The service is its own gateway: it refuses the clients the shield excludes, counts each address, holds its answers to a budget of bytes
- * an hour, which a publish with a credential is never refused for, and trips the wire on a scanner's path.
+ * The service is its own gateway: it notes the client's address on every request's line, refuses the clients the shield excludes, counts
+ * each address's requests a minute and its bytes a day, holds its answers to a budget of bytes an hour, neither of which a publish with a
+ * credential is ever refused for, and trips the wire on a scanner's path. The counts of bytes are kept in its store, so a deploy forgives none.
  *
  * The service opens its stores before it listens and closes them after its listener, so no request in flight meets a closed store.
  *
@@ -143,6 +145,11 @@ export function defineArtifactHost(deps: ArtifactHostDeps): ServiceDefinition<Ar
         { service: 'artifact-host', origin: values.shield.SHIELD_ORIGIN, key: values.shield.SHIELD_KEY },
         { ...deps.shield, report: context.report }
       )
+      const egress = createEgress(
+        { bytesPerHour: values.limits.ARTIFACT_HOST_BYTES_PER_HOUR, addressBytesPerDay: values.limits.ARTIFACT_HOST_ADDRESS_BYTES_PER_DAY },
+        { store: stores.keyValue, now: deps.now, report: context.report }
+      )
+      await egress.load()
       const handle = await startService(
         {
           port: values.http.PORT,
@@ -152,12 +159,14 @@ export function defineArtifactHost(deps: ArtifactHostDeps): ServiceDefinition<Ar
           steps: [
             health(),
             readiness({ checks: { store: async () => (await stores.metadata.get(SERVICE_TENANT, 'releases', 'ready')) === null } }),
+            // why: the kernel puts no address on a request's event, and no gateway stands in front to note it
+            noteClient(),
             excludedClients(shield),
             reportRefusals(shield, limits.requests),
+            // why: an address past its bytes of the day is refused as one past its requests a minute is, and the shield is told of both
+            reportRefusals(shield, egress.perAddress),
             // why: the service stands at the platform's edge under its own name, so it bounds the bytes its answers carry itself, as a gateway would for it; a path no route claims still falls through to the tripwire
-            egressBudget(
-              { bytesPerHour: values.limits.ARTIFACT_HOST_BYTES_PER_HOUR },
-              { now: deps.now },
+            egress.budget(
               router({
                 ...readRoutes({ metadata: stores.metadata, blobs: stores.blobs, trust, readers }),
                 publish: route(
@@ -171,7 +180,7 @@ export function defineArtifactHost(deps: ArtifactHostDeps): ServiceDefinition<Ar
             tripwire(shield),
           ],
         },
-        { report: context.report }
+        { report: (event) => context.report(withClient(event)) }
       ).catch(async (error: unknown) => {
         await shield.close()
         await stores.close()
@@ -181,6 +190,8 @@ export function defineArtifactHost(deps: ArtifactHostDeps): ServiceDefinition<Ar
         port: handle.port,
         close: async (): Promise<void> => {
           await handle.close()
+          // why: the bytes of the last second are written once no answer is in flight, and before the store closes
+          await egress.flush()
           await shield.close()
           await stores.close()
         },

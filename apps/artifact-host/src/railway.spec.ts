@@ -48,6 +48,13 @@ describe('the Railway configuration of the artifact host', () => {
     expect(defineEnvironment(environmentShape(config.immutable)).check(await railwayEnvironment('artifact-host'))).toEqual([])
   })
 
+  it('declares both budgets of answer bytes, each with its reason, and leaves neither to a default', async () => {
+    expect(await railwayEnvironment('artifact-host')).toMatchObject({
+      ARTIFACT_HOST_BYTES_PER_HOUR: expect.stringMatching(/^[1-9][0-9]*$/),
+      ARTIFACT_HOST_ADDRESS_BYTES_PER_DAY: expect.stringMatching(/^[1-9][0-9]*$/),
+    })
+  })
+
   it('reads the client two hops back, as the platform edge in front of its own name hands it on', async () => {
     expect((await railwayEnvironment('artifact-host'))['ARTIFACT_HOST_TRUSTED_PROXY_HOPS']).toBe('2')
   })

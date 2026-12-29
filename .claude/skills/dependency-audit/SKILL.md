@@ -46,17 +46,17 @@ Inspect each low-count entry (`git grep -n -F "$pkg"`):
 
 ## Implicit consumers — grep finds none of these
 
-| Consumer                  | Evidence                                                                                                                   |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Script bins               | scripts + `hooks.config.ts`: `run-p`/`run-s` → npm-run-all2, `cl`/`cz` → @hyperfrontend/versioning, `hf format` → prettier |
-| TS-config loaders         | `jest.config.ts` → `ts-node`; `eslint.config.ts` → `jiti`                                                                  |
-| tsconfig `types`          | `"types": ["node", "jsdom"]` = `@types/node` + `@types/jsdom` by bare name — grep tsconfigs                                |
-| Walk-up resolution        | app eslint config requires plugins it doesn't declare → root devDep is the provider                                        |
-| tsconfig `extends`        | `@tsconfig/*`, `@vue/tsconfig`                                                                                             |
-| Framework-implicit        | `@types/react`/`@types/react-dom` under Next; `tslib` with `importHelpers`                                                 |
-| Documented workarounds    | README/findings name the dep (clock `rollup`/`tslib` exist only for `hf build`)                                            |
-| Vendored `file:` tarballs | `@hyperfrontend/demo-*-shell` — **never remove**; exact name stays in `ignoredDependencies`                                |
-| Editor/devcontainer       | `.devcontainer/devcontainer.json` extensions (prettier)                                                                    |
+| Consumer                    | Evidence                                                                                                                   |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Script bins                 | scripts + `hooks.config.ts`: `run-p`/`run-s` → npm-run-all2, `cl`/`cz` → @hyperfrontend/versioning, `hf format` → prettier |
+| TS-config loaders           | `jest.config.ts` → `ts-node`; `eslint.config.ts` → `jiti`                                                                  |
+| tsconfig `types`            | `"types": ["node", "jsdom"]` = `@types/node` + `@types/jsdom` by bare name — grep tsconfigs                                |
+| Walk-up resolution          | app eslint config requires plugins it doesn't declare → root devDep is the provider                                        |
+| tsconfig `extends`          | `@tsconfig/*`, `@vue/tsconfig`                                                                                             |
+| Framework-implicit          | `@types/react`/`@types/react-dom` under Next; `tslib` with `importHelpers`                                                 |
+| Documented workarounds      | README/findings name the dep (clock `rollup`/`tslib` exist only for `hf build`)                                            |
+| Tarball deps (`file:`, URL) | `@hyperfrontend/demo-*-shell`, `demo-koi-lib` — **never remove**; exact name stays in `ignoredDependencies`                |
+| Editor/devcontainer         | `.devcontainer/devcontainer.json` extensions (prettier)                                                                    |
 
 ## Undecidable? Hide-and-test
 

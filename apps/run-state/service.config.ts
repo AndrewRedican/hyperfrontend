@@ -32,6 +32,7 @@ const immutable: RunStateSettings = {
             'push-tags',
             'release',
             'native-builds',
+            'shells',
             'artifact-host',
             'other-checks',
             'portable',

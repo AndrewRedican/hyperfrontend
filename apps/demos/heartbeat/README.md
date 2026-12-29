@@ -16,7 +16,7 @@ This app is a **self-contained hyperfrontend feature**: it consumes the publishe
 | Host page (vanilla) | `host/index.html` on the **same origin**, using `createShell` directly   | **same-origin** |
 | Host: dev host      | `hf dev` debug UI, local (`:4281`)                                       | cross-origin    |
 
-Both pages ship from one Vite multi-page build, so the pair deploys as a single static site (the live Railway service and origin are recorded in [project.json](project.json) `metadata.deploy`). Unlike the clock demo's vendored-shell consumption, the host here calls `createShell` from `@hyperfrontend/features/host` directly against the feature page URL: the raw host-side SDK, no generated shell in between.
+Both pages ship from one Vite multi-page build, so the pair deploys as a single static site (the live Railway service and origin are recorded in [project.json](project.json) `metadata.deploy`). Unlike the clock demo, which the docs-site consumes through its released shell, the host here calls `createShell` from `@hyperfrontend/features/host` directly against the feature page URL: the raw host-side SDK, no generated shell in between.
 
 ## Two heartbeats, deliberately kept apart
 

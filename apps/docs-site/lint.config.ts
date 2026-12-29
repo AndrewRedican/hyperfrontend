@@ -131,13 +131,13 @@ export default [
             '@hyperfrontend/time-utils',
             '@hyperfrontend/ui-utils',
             '@hyperfrontend/web-worker',
-            // Vendored demo shell tarballs are file: deps outside the workspace project graph,
+            // The demo shells are installed from the artifact host by URL, outside the workspace project graph,
             // so dependency-checks would auto-remove them; exact names required — list
-            // each vendored demo shell here
+            // each demo shell here
             '@hyperfrontend/demo-clock-shell',
             '@hyperfrontend/demo-heartbeat-shell',
             '@hyperfrontend/demo-koi-pond-shell',
-            // The koi pond's shared model, vendored the same way so the landing page can sketch its fish without a renderer
+            // The koi pond's shared model, a vendored tarball (a file: dep), so the landing page can sketch its fish without a renderer
             '@hyperfrontend/demo-koi-lib',
             // Third-party dependencies used by docs-site
             'mermaid',

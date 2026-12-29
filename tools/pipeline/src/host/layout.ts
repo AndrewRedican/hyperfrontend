@@ -146,6 +146,7 @@ export const HOST_LAYOUT: RepositoryHostLayout = freeze({
     'push-tags': 'push-tags',
     'github-release': 'release',
     'dispatch-native-builds': 'native-builds',
+    shells: 'shells',
     'artifact-host': 'artifact-host',
   }),
   otherChecksPhase: 'other-checks',

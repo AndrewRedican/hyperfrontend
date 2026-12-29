@@ -37,35 +37,15 @@
         }
       ]
     },
-    "build-ci": {
-      "executor": "@hyperfrontend/workspace:service",
-      "inputs": [
-        "production",
-        "^production",
-        {
-          "projects": "lib-workspace",
-          "input": "serviceExecutor"
-        },
-        {
-          "projects": "lib-workspace",
-          "input": "engine"
-        },
-        {
-          "projects": "lib-builder",
-          "input": "toolchain"
-        },
-        {
-          "projects": "lib-builder",
-          "input": "toolchainManifest"
-        }
-      ],
-      "options": {
-        "config": "{projectRoot}/service.ci.config.ts",
-        "outputPath": "dist/apps/artifact-host-ci"
-      }
-    },
     "dev": {
       "command": "node --import ./libs/workspace/src/hooks/index.ts \"{projectRoot}/src/main.ts\""
+    },
+    "pack-shells": {
+      "executor": "@hyperfrontend/workspace:run-commands",
+      "dependsOn": ["demo-clock:pack-shell", "demo-heartbeat:pack-shell", "demo-koi-pond:pack-shell"],
+      "options": {
+        "command": "node apps/artifact-host/scripts/collect-shells.mjs dist/apps/artifact-host/shells dist/apps/demos/clock/shell dist/apps/demos/heartbeat/shell dist/apps/demos/koi-pond/shell"
+      }
     },
     "typecheck": {
       "inputs": [
@@ -99,9 +79,14 @@
     },
     "e2e": {
       "executor": "@hyperfrontend/workspace:test",
+      "dependsOn": ["pack-shells"],
       "inputs": [
         "default",
         "^production",
+        {
+          "projects": ["demo-clock", "demo-heartbeat", "demo-koi-pond"],
+          "input": "production"
+        },
         {
           "projects": "lib-workspace",
           "input": "serviceExecutor"
@@ -121,8 +106,7 @@
         {
           "projects": "lib-builder",
           "input": "toolchainManifest"
-        },
-        "{workspaceRoot}/apps/docs-site/vendor/*.tgz"
+        }
       ],
       "options": {
         "testConfig": "{projectRoot}/e2e/test.config.ts",
