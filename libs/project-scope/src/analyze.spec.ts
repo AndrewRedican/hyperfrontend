@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { writeNestedFixtures } from './__test-utils__/write-fixtures'
@@ -6,6 +7,7 @@ import { analyzeProject } from './analyze'
 const { fixtures: FIXTURES_DIR } = writeNestedFixtures()
 const MINIMAL_PROJECT = resolve(FIXTURES_DIR, 'minimal-project')
 const MONOREPO = resolve(FIXTURES_DIR, 'monorepo')
+const OWN_VERSION = (createRequire(import.meta.url)('../package.json') as { version: string }).version
 
 describe('analyzeProject', () => {
   describe('with minimal-project fixture', () => {
@@ -50,7 +52,7 @@ describe('analyzeProject', () => {
       expect(result.metadata).toEqual({
         timestamp: expect.any(Date),
         durationMs: expect.any(Number),
-        version: expect.any(String),
+        version: OWN_VERSION,
       })
     })
 

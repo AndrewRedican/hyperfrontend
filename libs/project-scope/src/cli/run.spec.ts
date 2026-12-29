@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { afterEach, beforeEach } from 'node:test'
 import { describe, expect, it, jest } from '@hyperfrontend/testing'
@@ -7,6 +8,7 @@ import { run } from './run'
 
 const FIXTURES_DIR = writeFixtures()
 const MINIMAL_PROJECT = resolve(FIXTURES_DIR, 'minimal-project')
+const OWN_VERSION = (createRequire(import.meta.url)('../../package.json') as { version: string }).version
 
 describe('run', () => {
   beforeEach(() => {
@@ -45,6 +47,12 @@ describe('run', () => {
     it('returns success with -v shorthand', () => {
       const result = run(['-v'])
       expect(result.exitCode).toBe(0)
+    })
+
+    it('prints the version the package manifest declares', () => {
+      const stdio = captureStdio()
+      run(['--version'])
+      expect(stdio.stdout()).toContain(`project-scope v${OWN_VERSION}`)
     })
   })
 
