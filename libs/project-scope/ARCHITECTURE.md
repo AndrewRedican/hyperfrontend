@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the architecture of [`@hyperfrontend/project-scope`](https://www.hyperfrontend.dev/docs/libraries/project-scope/), a comprehensive library for analyzing JavaScript/TypeScript project structure, technology stack, and dependencies.
+How [`@hyperfrontend/project-scope`](https://www.hyperfrontend.dev/docs/libraries/project-scope/) analyzes a JavaScript or TypeScript project's structure, technology stack and dependencies, module by module.
 
 ## Overview
 

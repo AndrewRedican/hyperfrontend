@@ -1,6 +1,6 @@
 # Project Module
 
-The project module provides utilities for analyzing project structure, finding configuration files, reading package.json, discovering project roots, and traversing file trees.
+Find a project's root and its configuration files, read its package.json, and walk its file tree to analyze how the project is laid out.
 
 ## Capabilities
 
