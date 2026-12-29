@@ -24,6 +24,8 @@ export interface Article {
   readingTime: string
   /** Site-relative path to the hero image */
   heroImage: string
+  /** What the hero image shows, for a reader who cannot see it; a link card carries it beside the image */
+  heroAlt: string
   /** URL of the syndicated copy on Medium, if any */
   mediumUrl?: string
   /** URL of the syndicated copy on Hackernoon, if any */
@@ -58,6 +60,8 @@ interface ArticleFrontmatter {
   readingTime?: string
   /** Site-relative path to the hero image */
   heroImage?: string
+  /** What the hero image shows */
+  heroAlt?: string
   /** URL of the syndicated copy on Medium */
   mediumUrl?: string
   /** URL of the syndicated copy on Hackernoon */
@@ -151,6 +155,7 @@ export function getArticle(slug: string): Article | null {
     author: frontmatter.author ?? '',
     readingTime: frontmatter.readingTime ?? '',
     heroImage: frontmatter.heroImage ?? '',
+    heroAlt: frontmatter.heroAlt ?? '',
     mediumUrl: frontmatter.mediumUrl,
     hackernoonUrl: frontmatter.hackernoonUrl,
     category: frontmatter.category ?? '',

@@ -9,6 +9,7 @@ tags: 'linting, eslint, dependencies, supply chain, parsers, ai-assisted enginee
 packages: '@hyperfrontend/linter'
 related: 'i-replaced-jest-with-1200-lines-of-code, complete-architectural-sovereignty'
 heroImage: '/articles/i-replaced-eslint-the-first-attempt-worked-i-threw-it-away/hero.webp'
+heroAlt: 'A house whose door key is eslint, branching into ever more keys that fade into the distance.'
 ---
 
 ![A house with its front door open hands a key along an arrow to a box labelled eslint, from which arrows fan out to three boxes each holding a copy of the key, then to more boxes, then to more, the tree of keys thinning into the distance](/articles/i-replaced-eslint-the-first-attempt-worked-i-threw-it-away/hero.webp)
