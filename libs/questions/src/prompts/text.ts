@@ -191,6 +191,19 @@ function processKey(key: string, state: TextState): TextState {
  *   format: (value) => '*'.repeat(value.length),
  * })
  * ```
+ *
+ * @example Label that counts down as the user types
+ * ```typescript
+ * import { style, text } from '@hyperfrontend/questions'
+ *
+ * await text({
+ *   message: 'Title:',
+ *   renderMessage: (value) => {
+ *     const left = 72 - value.length
+ *     return `Title (${left >= 0 ? style.green(`${left} left`) : style.red(`${-left} over`)}):`
+ *   },
+ * })
+ * ```
  */
 export async function text(config: TextConfig): Promise<PromptOutcome<string>> {
   const term = createTerminal({ input: config.input, output: config.output })
