@@ -1,6 +1,6 @@
 # library
 
-Creates a TypeScript library of the workspace: its `package.json` and `project.json` (with the typecheck, test and build targets), its TypeScript, lint and test configurations, an alias in `tsconfig.base.json`, a README, and an entry module with a spec that loads it. With `--publishable`, the generator named make-publishable runs on it next.
+Creates a TypeScript library in the workspace, importable through its path alias, with its configurations, a README and an entry module whose spec loads it. It writes its `package.json` and `project.json` (with the typecheck, test and build targets), its TypeScript, lint and test configurations, the alias in `tsconfig.base.json`, the README, and the entry module with its spec. With `--publishable`, the generator named make-publishable runs on it next.
 
 ```bash
 npx hf generate library my-utils \

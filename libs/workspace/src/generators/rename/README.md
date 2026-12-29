@@ -1,6 +1,6 @@
 # rename
 
-Renames a project and carries the new name into everything that refers to it: both manifests, the alias in `tsconfig.base.json`, the configurations of the other projects and of `hf.json`, its own README and module headers, and the projects that test the library (their names, descriptions and the tarball they pin).
+Renames a project of the workspace and carries the new name into everything that refers to it, from its manifests and alias to the projects that test it. That covers both manifests, the alias in `tsconfig.base.json`, the configurations of the other projects and of `hf.json`, its own README and module headers, and the projects that test the library (their names, descriptions and the tarball they pin).
 
 ```bash
 npx hf generate rename my-utils shared-utils

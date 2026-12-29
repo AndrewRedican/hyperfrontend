@@ -1,6 +1,6 @@
 # build
 
-Builds a library into a publishable package with [`@hyperfrontend/builder`](https://www.hyperfrontend.dev/docs/libraries/builder/), deciding what holds for every workspace: the packages the workspace's own projects carry are first-party (inlined where a format asks, left out of the published dependencies), the package's repository, bugs, homepage and author fields come from the root manifest wherever the root states them, whatever the package's own manifest states, with the package's directory added to the repository, third-party licences are collected, and the project's README and changelog travel with the package.
+Builds a workspace library into a publishable package with [`@hyperfrontend/builder`](https://www.hyperfrontend.dev/docs/libraries/builder/), by rules that hold for every workspace. The packages the workspace's own projects carry are first-party: inlined where a format asks, and left out of the published dependencies. The package's repository, bugs, homepage and author fields come from the root manifest wherever the root states them, whatever the package's own manifest states, with the package's directory added to the repository. Third-party licences are collected, and the project's README and changelog travel with the package.
 
 ```json
 {

@@ -1,6 +1,6 @@
 # hooks
 
-The resolution hook that loads a workspace's TypeScript from source: the path aliases of `tsconfig.base.json`, and extensionless relative imports completed the way the compiler does.
+Loads a workspace's TypeScript from source with a Node.js resolution hook for the path aliases of `tsconfig.base.json` and extensionless relative imports. It completes an extensionless import the way the compiler does.
 
 Importing the entry installs the hook for the workspace above the working directory, so one flag is all a script needs:
 

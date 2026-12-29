@@ -1,6 +1,6 @@
 # graph
 
-The owned workspace graph: what a workspace is made of and how its parts reach one another, qualified more finely than a project-level graph can be, so that a change can be traced to exactly the tasks it affects.
+The workspace graph records what a workspace is made of and how its parts reach one another, finely enough to trace a change to exactly the tasks it affects. The graph is the workspace's own, and its edges are qualified more finely than a project-level graph can be.
 
 [`workspaceGraph`](https://www.hyperfrontend.dev/docs/libraries/workspace/graph/#api-workspaceGraph) builds it once per process from the files git tracks or would track (less `.hfignore`), the `project.json` and `package.json` files among them, `tsconfig.base.json`, `hf.json` and `package-lock.json`, and for a project that installs for itself its own lock file and the TypeScript configurations at its root.
 

@@ -1,6 +1,6 @@
 # test
 
-Runs a project's suites on Node's built-in test runner through [`@hyperfrontend/testing`](https://www.hyperfrontend.dev/docs/libraries/testing/): it starts a Node process with the runtime's preload, loads the project's test configuration, prints the coverage table and the reasons a run failed.
+Runs a project's suites on Node's built-in test runner through [`@hyperfrontend/testing`](https://www.hyperfrontend.dev/docs/libraries/testing/), and prints the coverage table and the reasons a run failed. It starts a Node process with the runtime's preload and loads the project's test configuration.
 
 ```json
 {

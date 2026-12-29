@@ -1,6 +1,6 @@
 # cli
 
-The command line behind `npx hf`, as a function: [`runWorkspaceCli`](https://www.hyperfrontend.dev/docs/libraries/workspace/cli/#api-runWorkspaceCli) takes the arguments, the directory the command ran in and two streams, and resolves to the exit code.
+The command line behind `npx hf`, as a function: [`runWorkspaceCli`](https://www.hyperfrontend.dev/docs/libraries/workspace/cli/#api-runWorkspaceCli) takes the arguments, the working directory and two streams, and resolves to the exit code.
 
 ```ts
 import { runWorkspaceCli } from '@hyperfrontend/workspace/cli'

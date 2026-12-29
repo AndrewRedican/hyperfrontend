@@ -1,6 +1,6 @@
 # Architecture
 
-How [`@hyperfrontend/workspace`](https://www.hyperfrontend.dev/docs/libraries/workspace/) is put together: one graph of what reaches what, built once and persisted deterministically; an engine that runs a task exactly as configured; and executors, generators and lint rules loaded by name from manifests, a workspace's own before the packaged ones.
+How [`@hyperfrontend/workspace`](https://www.hyperfrontend.dev/docs/libraries/workspace/) is put together: a graph of what reaches what, an engine that runs tasks, and executors, generators and lint rules loaded by name. The graph is built once and persisted deterministically, the engine runs a task exactly as configured, and of the manifests that name executors, generators and rules, a workspace's own are read before the packaged ones.
 
 ## System Overview
 

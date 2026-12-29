@@ -1,6 +1,6 @@
 # make-publishable
 
-Gives a library what a published package needs: a build target in the chosen formats, the publish, version and version-check targets, the manifest fields a registry asks for, a README that says how to install the package, and an e2e project with one suite per format that installs the packed tarball into a consumer outside the workspace.
+Gives a workspace library what a published package needs: the build and release targets, the manifest fields a registry asks for, a README and an e2e project. The build target covers the chosen formats, the release targets are publish, version and version-check, the README says how to install the package, and the e2e project has one suite per format that installs the packed tarball into a consumer outside the workspace.
 
 ```bash
 npx hf generate make-publishable my-utils

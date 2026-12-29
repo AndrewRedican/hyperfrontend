@@ -1,6 +1,6 @@
 # version-check
 
-Compares a project's manifest and changelog with what its commits call for, without writing anything: the read-only half of the release flow, for CI to confirm that the bump the push carried is the one the commits earn.
+Compares a project's manifest and changelog with what its commits call for, so CI can confirm that a push carried the bump its commits earn. It writes nothing: it is the read-only half of the release flow.
 
 ```json
 {

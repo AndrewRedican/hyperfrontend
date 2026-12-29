@@ -1,6 +1,6 @@
 # progress
 
-The stages of a run and the view of it, as the command line shows them: which tasks run before which, where a failure stops the run, and what a terminal is shown while it goes.
+Stages a run's tasks and shows its progress as the command line does: which tasks run before which, where a failure stops the run, and what a terminal shows.
 
 What the command line shows of a run is built from parts that know nothing of how a task is executed, so a runner of your own can show the same thing.
 

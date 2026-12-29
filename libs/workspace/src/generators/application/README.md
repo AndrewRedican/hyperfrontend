@@ -1,6 +1,6 @@
 # application
 
-Creates an application of the workspace, a project that is run and never imported: its `project.json` (stating the application kind, with the typecheck and test targets), a private ES module `package.json`, its TypeScript, lint and test configurations, and an entry module, `src/main.ts`, with a spec that passes on it. With [`@hyperfrontend/testing`](https://www.hyperfrontend.dev/docs/libraries/testing/) installed, which its test configuration and spec import, the new project's type check, lint and tests succeed as written.
+Creates an application of the workspace, a project that is run and never imported, with its configurations, an entry module and a spec that passes on it. It writes its `project.json` (stating the application kind, with the typecheck and test targets), a private ES module `package.json`, its TypeScript, lint and test configurations, and the entry module, `src/main.ts`, with its spec. With [`@hyperfrontend/testing`](https://www.hyperfrontend.dev/docs/libraries/testing/) installed, which its test configuration and spec import, the new project's type check, lint and tests succeed as written.
 
 ```bash
 npx hf generate application web --description="The public site" --tags=type:app

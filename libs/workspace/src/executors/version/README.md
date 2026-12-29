@@ -1,6 +1,6 @@
 # version
 
-Versions a project from its conventional commits with [`@hyperfrontend/versioning`](https://www.hyperfrontend.dev/docs/libraries/versioning/), the npm registry being the source of truth for what is published: it bumps the manifest, writes the changelog entry, pins every workspace project that depends on the package to the new version, and commits.
+Versions a project from its conventional commits with [`@hyperfrontend/versioning`](https://www.hyperfrontend.dev/docs/libraries/versioning/), taking the npm registry as the source of truth for what is published. It bumps the manifest, writes the changelog entry, pins every workspace project that depends on the package to the new version, and commits.
 
 ```json
 {

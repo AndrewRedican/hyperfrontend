@@ -1,6 +1,6 @@
 # service
 
-Builds a service written on [`@hyperfrontend/server`](https://www.hyperfrontend.dev/docs/libraries/server/) into a directory that runs with `node` alone: one CommonJS main with every package inlined, the manifest of its immutable section, its assets, and a release manifest that lists every file by size and SHA-256. The main is sealed by the kernel the service installs, so the built service refuses to boot beside bytes the build did not write.
+Builds a service written on [`@hyperfrontend/server`](https://www.hyperfrontend.dev/docs/libraries/server/) into a directory that runs with `node` alone and refuses to boot beside bytes the build did not write. The directory holds one CommonJS main with every package inlined, the manifest of its immutable section, its assets, and a release manifest that lists every file by size and SHA-256. The kernel the service installs seals the main.
 
 ```json
 {

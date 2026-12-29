@@ -1,6 +1,6 @@
 # runner
 
-The engine: the contract an executor or generator is written against, the resolution of the package that provides one, and the running of one task, of many in order, and of the tasks a change affects.
+Runs a workspace's tasks (one, many in order, or those a change affects) through executors and generators resolved from the packages that provide them. It also holds the contract an executor or generator is written against.
 
 ## Writing an executor
 
