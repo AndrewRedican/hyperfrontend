@@ -7,10 +7,6 @@ import type { TestConfig } from '@hyperfrontend/testing/runner'
  * spec beside each importing the concrete file rather than relying on export conditions.
  * The two environments split those specs, and their coverage reports are merged, so a file
  * only one environment exercises is still measured.
- *
- * The former `jest.setup.ts` assigned `TextEncoder` and `TextDecoder` onto the global for
- * jsdom builds that lacked them. Node 24 supplies both, and the DOM preload does not
- * displace them, so it is gone.
  */
 const config: TestConfig = {
   environments: [
