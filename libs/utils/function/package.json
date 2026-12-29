@@ -1,7 +1,7 @@
 {
   "name": "@hyperfrontend/function-utils",
   "version": "1.0.8",
-  "description": "Higher-order function utilities for behavioral modification and composition.",
+  "description": "Wrap a function so it runs once, runs only while a condition holds, or swallows its errors, and keep the original's parameter types.",
   "license": "MIT",
   "sideEffects": false,
   "engines": {

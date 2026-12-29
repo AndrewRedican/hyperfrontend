@@ -41,55 +41,27 @@
   </a>
 </p>
 
-Higher-order function utilities for behavioral modification and composition.
+Wrap a function so it runs once, runs only while a condition holds, or swallows its errors, and keep the original's parameter types.
 
 • 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/function/)
 • 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Ffunction-utils)
 
 ## What is @hyperfrontend/function-utils?
 
-[`@hyperfrontend/function-utils`](https://www.hyperfrontend.dev/docs/libraries/utils/function/) provides lightweight functional wrappers that modify the execution behavior of functions without changing their signatures. The library focuses on common patterns like single-execution guarantees, conditional execution, error suppression, and no-op placeholders, all implemented as composable higher-order functions.
-
-Each utility maintains the original function's type signature through generic constraints, ensuring type safety while adding behavioral modifications. The implementations use closure-based state management to track execution context (like memoized results or call counts) without external dependencies or complex class hierarchies.
+[`@hyperfrontend/function-utils`](https://www.hyperfrontend.dev/docs/libraries/utils/function/) is three wrappers and a no-op. Each wrapper changes when, or whether, a call happens. Callers keep calling the function the way they did before.
 
 ### Key Features
 
-- **[Run-once enforcement](https://www.hyperfrontend.dev/docs/libraries/utils/function/#api-createRunOnceFunction)** - Memoize first result and prevent subsequent executions (lazy initialization, singleton setup)
-- **[Conditional execution](https://www.hyperfrontend.dev/docs/libraries/utils/function/#api-createConditionalExecutionFunction)** - Guard function calls behind runtime predicates without inline conditionals
-- **[Error suppression](https://www.hyperfrontend.dev/docs/libraries/utils/function/#api-createErrorIgnoringFunction)** - Silent exception handling for void functions where failures are acceptable
-- **[No-op placeholder](https://www.hyperfrontend.dev/docs/libraries/utils/function/#api-noop)** - Type-safe no-operation function for default parameters and optional callbacks
-- **Full type preservation** - Generic constraints maintain original function signatures through transformations
-- **Zero dependencies** - Self-contained higher-order functions with no external dependencies
-- **Minimal overhead** - Simple closure-based implementations with negligible performance impact
-- **TypeScript native** - Complete type inference with comprehensive JSDoc documentation
+- **[Run once](https://www.hyperfrontend.dev/docs/libraries/utils/function/#api-createRunOnceFunction)** - The first call runs, and every later caller gets its result
+- **[Run while a condition holds](https://www.hyperfrontend.dev/docs/libraries/utils/function/#api-createConditionalExecutionFunction)** - A predicate read on every call decides whether the call goes through
+- **[Swallow failures](https://www.hyperfrontend.dev/docs/libraries/utils/function/#api-createErrorIgnoringFunction)** - Neither a throw nor a rejected promise reaches the caller
+- **Wrapped methods keep `this`** - Wrap a method in place and it still finds its own object
+- **[Typed no-op](https://www.hyperfrontend.dev/docs/libraries/utils/function/#api-noop)** - A default for optional callbacks that accepts any arguments
+- **No dependencies** - Nothing is installed beside the package
 
 ## Why Use @hyperfrontend/function-utils?
 
-### 1. Declarative Run-Once Logic Without Manual Guards
-
-Initialization and setup functions often need single-execution guarantees (database connections, singleton initialization, one-time DOM setup). Manual implementation requires scattered boolean flags and conditional checks throughout the codebase. `createRunOnceFunction()` encapsulates this pattern in a reusable wrapper that memoizes the first result and prevents re-execution.
-
-**Example pain point solved:** Instead of writing `if (initialized) return cachedValue; initialized = true; cachedValue = expensiveSetup(); return cachedValue` repeatedly, wrap the function once and call it freely.
-
-### 2. Separation of Business Logic from Execution Conditions
-
-Mixing business logic with execution conditions (feature flags, permission checks, environment guards) creates coupling and reduces testability. `createConditionalExecutionFunction()` separates the condition from the action, enabling independent testing of the function logic and the condition predicate.
-
-**Example:** Logging functions that should only execute in development environments can be wrapped once with an `isDevelopment()` condition rather than checking the environment at every call site.
-
-### 3. Intentional Error Suppression for Non-Critical Operations
-
-Some operations (analytics tracking, debug logging, experimental features) should never crash the application if they fail. `createErrorIgnoringFunction()` explicitly documents error suppression intent through the wrapper, making it clear that failures are expected and acceptable, unlike bare try-catch blocks scattered through code.
-
-**Example:** Analytics tracking that fails due to network issues shouldn't crash the app. Wrapping the tracking function makes the error suppression explicit and centralized.
-
-### 4. Foundation for Logger Error Handling
-
-The [`@hyperfrontend/logging`](https://www.hyperfrontend.dev/docs/libraries/logging/) library uses `createErrorIgnoringFunction()` and `createConditionalExecutionFunction()` extensively to prevent logging failures from crashing applications and to implement log level filtering. These utilities enable the logger to be resilient and configurable without defensive try-catch blocks throughout the logging implementation.
-
-### 5. Type-Safe No-Op for Optional Callbacks
-
-Default parameters and optional callback patterns often require placeholder no-op functions. The [`noop`](https://www.hyperfrontend.dev/docs/libraries/utils/function/#api-noop) utility provides a type-safe placeholder that accepts any arguments and returns void, working correctly as a default for any callback pattern.
+Without it, each of these patterns is written inline: a run flag and a cached value beside every lazy setup, an environment check at every call site, a `try` with an empty `catch` around every analytics beacon. lodash's once and noop cover two of them, as part of a much larger library. Here each pattern is one wrapper, applied where the function is defined. Call sites stay plain calls, and the intent (this may be skipped, this may fail silently) is named once. It is not a functional-programming toolkit: there is no debounce, throttle, memoize-by-argument or compose.
 
 ## Installation
 
@@ -99,135 +71,37 @@ npm install @hyperfrontend/function-utils
 
 ## Quick Start
 
-**Run-once initialization:**
-
 ```typescript
-import { createRunOnceFunction } from '@hyperfrontend/function-utils'
+import { createConditionalExecutionFunction, createErrorIgnoringFunction, createRunOnceFunction } from '@hyperfrontend/function-utils'
 
-// Expensive setup function
-function initializeDatabase() {
-  console.log('Connecting to database...')
-  return { connection: 'db-handle' }
-}
+const loadConfig = createRunOnceFunction(() => fetch('/config.json'))
+loadConfig() === loadConfig() // true: one request, one shared promise
 
-// Wrap to ensure single execution
-const getDatabase = createRunOnceFunction(initializeDatabase)
+let verbose = false
+const trace = createConditionalExecutionFunction(console.debug, () => verbose)
+trace('cache miss') // skipped, returns undefined
+verbose = true
+trace('cache miss') // logged
 
-// First call executes and caches result
-const db1 = getDatabase() // Logs "Connecting..."
-// Subsequent calls return cached result
-const db2 = getDatabase() // No log, returns cached connection
-console.log(db1 === db2) // true
-```
-
-**Conditional execution:**
-
-```typescript
-import { createConditionalExecutionFunction } from '@hyperfrontend/function-utils'
-
-// Business logic function
-function trackAnalytics(event: string, data: object) {
-  console.log('Tracking:', event, data)
-  // ... send to analytics service
-}
-
-// Wrap with feature flag condition
-const isDevelopment = () => process.env.NODE_ENV === 'development'
-const trackInDev = createConditionalExecutionFunction(trackAnalytics, isDevelopment)
-
-// Only executes in development
-trackInDev('user_click', { button: 'submit' }) // Executes in dev, skipped in prod
-```
-
-**Error suppression:**
-
-```typescript
-import { createErrorIgnoringFunction } from '@hyperfrontend/function-utils'
-
-// Non-critical operation that might fail
-function updateLocalCache(key: string, value: any): void {
-  localStorage.setItem(key, JSON.stringify(value)) // May throw in incognito
-}
-
-// Wrap to prevent crashes
-const safeUpdateCache = createErrorIgnoringFunction(updateLocalCache)
-
-// App continues even if localStorage fails
-safeUpdateCache('user-prefs', { theme: 'dark' }) // Never throws
-```
-
-**No-op placeholder:**
-
-```typescript
-import { noop } from '@hyperfrontend/function-utils'
-
-// Function with optional callback
-function fetchData(url: string, onSuccess = noop, onError = noop) {
-  fetch(url)
-    .then((response) => response.json())
-    .then(onSuccess)
-    .catch(onError)
-}
-
-// Caller can omit callbacks safely
-fetchData('/api/data') // Uses noop for both callbacks
-```
-
-**Composing multiple wrappers:**
-
-```typescript
-import { createRunOnceFunction, createConditionalExecutionFunction } from '@hyperfrontend/function-utils'
-
-// Only execute expensive setup once, and only in production
-const isProduction = () => process.env.NODE_ENV === 'production'
-
-const setupAnalytics = createRunOnceFunction(
-  createConditionalExecutionFunction(() => {
-    console.log('Initializing analytics...')
-    return { initialized: true }
-  }, isProduction)
-)
-
-// First call in production initializes, subsequent calls return cached result
-// In development, all calls skip execution
+const save = createErrorIgnoringFunction((text: string) => localStorage.setItem('draft', text))
+save('Dear team') // full or blocked storage throws inside, and the caller carries on
 ```
 
 ## API Overview
 
-The surface is three higher-order wrappers and one placeholder, and nothing else: no configuration objects, no registry, no state shared between two wrappers. Each
-wrapper takes a function and gives back a function you call exactly the way you called the original, because its parameters are typed `Parameters<T>` and its result is
-derived from `ReturnType<T>`. What a wrapper changes is when, or whether, the underlying call happens.
+| Wrapper                                                                                                                                     | Calls the original                                   | Returns                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------- |
+| [`createRunOnceFunction`](https://www.hyperfrontend.dev/docs/libraries/utils/function/#api-createRunOnceFunction)                           | On the first call only, ignoring later arguments     | The first call's result, every time         |
+| [`createConditionalExecutionFunction`](https://www.hyperfrontend.dev/docs/libraries/utils/function/#api-createConditionalExecutionFunction) | Only while the predicate returns true                | The original's result, or `undefined`       |
+| [`createErrorIgnoringFunction`](https://www.hyperfrontend.dev/docs/libraries/utils/function/#api-createErrorIgnoringFunction)               | Every time, swallowing a throw or a rejected promise | Nothing: the original's result is discarded |
 
-Start with [`createRunOnceFunction`](https://www.hyperfrontend.dev/docs/libraries/utils/function/#api-createRunOnceFunction): it invokes the wrapped function on the
-first call, stores that result and returns the stored one for every call after, ignoring their arguments entirely. [`createConditionalExecutionFunction`](https://www.hyperfrontend.dev/docs/libraries/utils/function/#api-createConditionalExecutionFunction)
-takes a second argument, a no-argument predicate that is re-read on every call, and calls through only while it returns true; it is the piece behind log-level filtering
-and environment guards. [`createErrorIgnoringFunction`](https://www.hyperfrontend.dev/docs/libraries/utils/function/#api-createErrorIgnoringFunction) puts the call
-inside a `try` with an empty `catch`, for work you would rather lose than crash on: analytics beacons, cache writes, debug output.
+A first call that throws still counts as the one run. The error reaches that caller, and every later call returns `undefined` without trying again.
 
-One typing detail decides between them. Run-once returns `ReturnType<T>`, and error-ignoring is constrained to functions that already return void, so it returns `void`
-too and quietly discards anything a wrapped function hands back. The conditional wrapper is the only one that widens the return type, to `ReturnType<T> | void`: when
-its predicate is false it never calls through, and the caller receives `undefined`, so a skipped call is a value you can branch on rather than something to infer.
+Wrappers nest, and the order matters. `createConditionalExecutionFunction(createRunOnceFunction(setup), isReady)` runs the setup the first time the predicate holds. The other way round, run-once stores the `undefined` of a skipped first call and never calls through.
 
-[`noop`](https://www.hyperfrontend.dev/docs/libraries/utils/function/#api-noop) wraps nothing. It takes any arguments and returns nothing, as a typed default for an
-optional callback parameter.
+[`noop`](https://www.hyperfrontend.dev/docs/libraries/utils/function/#api-noop) takes any arguments and does nothing, as a typed default for an optional callback.
 
-Full signatures, generic constraints and per-function examples are in the [API reference](https://www.hyperfrontend.dev/docs/libraries/utils/function/#api-reference).
-
-## Type Safety
-
-All utilities preserve type information through generic constraints:
-
-```typescript
-// Original function type is preserved
-function add(a: number, b: number): number {
-  return a + b
-}
-
-const addOnce = createRunOnceFunction(add)
-// Type: (a: number, b: number) => number ✓
-
-const result: number = addOnce(2, 3) // Type safe ✓
-```
+Signatures and further examples are in the [API reference](https://www.hyperfrontend.dev/docs/libraries/utils/function/#api-reference).
 
 ## Compatibility
 
@@ -267,15 +141,10 @@ const result: number = addOnce(2, 3) // Type safe ✓
 
 <script>
   const { createRunOnceFunction, noop } = HyperfrontendFunctionUtils
-  const { createErrorIgnoringFunction } = HyperfrontendFunctionUtils
 </script>
 ```
 
 **Global variable:** [`HyperfrontendFunctionUtils`](https://www.hyperfrontend.dev/docs/libraries/utils/function/)
-
-### Dependencies
-
-None: zero external dependencies.
 
 ## Part of hyperfrontend
 
