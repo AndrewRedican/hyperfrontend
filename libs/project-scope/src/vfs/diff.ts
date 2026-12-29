@@ -17,7 +17,7 @@ type LcsOperation = {
   oldIdx: number
   /** Index in the new lines array */
   newIdx: number
-  /** Line content */
+  /** Line content, with its line ending */
   content: string
 }
 
@@ -118,14 +118,14 @@ function operationsToDiffLines(operations: LcsOperation[], contextLines: number)
 
     if (include[i]) {
       if (op.type === 'same') {
-        lines.push({ type: 'context', line: oldLineNum, content: op.content })
+        lines.push(toDiffLine('context', oldLineNum, op.content))
         oldLineNum++
         newLineNum++
       } else if (op.type === 'remove') {
-        lines.push({ type: 'remove', line: oldLineNum, content: op.content })
+        lines.push(toDiffLine('remove', oldLineNum, op.content))
         oldLineNum++
       } else {
-        lines.push({ type: 'add', line: newLineNum, content: op.content })
+        lines.push(toDiffLine('add', newLineNum, op.content))
         newLineNum++
       }
     } else {
@@ -146,15 +146,39 @@ function operationsToDiffLines(operations: LcsOperation[], contextLines: number)
 }
 
 /**
- * Split buffer content into lines.
+ * Split buffer content into lines, each keeping its line ending.
+ *
+ * Keeping the ending means a trailing newline ends the last line rather than starting an empty one,
+ * and a last line that gains or loses its newline compares as changed.
  *
  * @param content - File content as Buffer, or undefined for empty
- * @returns Array of string lines from the buffer
+ * @returns The lines, each with its line ending, the last one without when the file has none
  */
 function bufferToLines(content: Buffer | undefined): string[] {
   if (!content) return []
   const text = content.toString('utf-8')
-  return text.split(/\r?\n/)
+  const lines: string[] = []
+  let start = 0
+  for (let end = text.indexOf('\n'); end !== -1; end = text.indexOf('\n', start)) {
+    lines.push(text.slice(start, end + 1))
+    start = end + 1
+  }
+  if (start < text.length) lines.push(text.slice(start))
+  return lines
+}
+
+/**
+ * Build a diff line from a line that still carries its line ending.
+ *
+ * @param type - The kind of diff line
+ * @param line - Its line number
+ * @param raw - The line with its line ending
+ * @returns The diff line, its content without the newline
+ */
+function toDiffLine(type: DiffLine['type'], line: number, raw: string): DiffLine {
+  // why: only the newline goes; a carriage return before it is part of the line, as a unified diff of a CRLF file prints it, so the diff still applies.
+  if (raw.endsWith('\n')) return { type, line, content: raw.slice(0, -1) }
+  return { type, line, content: raw, missingNewline: true }
 }
 
 /**
@@ -184,39 +208,13 @@ export function generateDiff(change: FileChange, options: DiffOptions = {}): Fil
   const newLines = bufferToLines(change.content)
 
   if (change.type === 'CREATE') {
-    const lines: DiffLine[] = newLines
-      .filter((line) => line !== '' || newLines.indexOf(line) !== newLines.length - 1 || newLines.length === 1)
-      .map(
-        (content, idx): DiffLine => ({
-          type: 'add',
-          line: idx + 1,
-          content,
-        })
-      )
-    const filteredLines = lines.filter((l, i) => !(i === lines.length - 1 && l.content === '' && lines.length > 1))
-    return {
-      path: change.path,
-      lines: filteredLines,
-      additions: filteredLines.length,
-      deletions: 0,
-    }
+    const lines = newLines.map((raw, idx) => toDiffLine('add', idx + 1, raw))
+    return { path: change.path, lines, additions: lines.length, deletions: 0, type: 'CREATE' }
   }
 
   if (change.type === 'DELETE') {
-    const lines: DiffLine[] = oldLines.map(
-      (content, idx): DiffLine => ({
-        type: 'remove',
-        line: idx + 1,
-        content,
-      })
-    )
-    const filteredLines = lines.filter((l, i) => !(i === lines.length - 1 && l.content === '' && lines.length > 1))
-    return {
-      path: change.path,
-      lines: filteredLines,
-      additions: 0,
-      deletions: filteredLines.length,
-    }
+    const lines = oldLines.map((raw, idx) => toDiffLine('remove', idx + 1, raw))
+    return { path: change.path, lines, additions: 0, deletions: lines.length, type: 'DELETE' }
   }
 
   const table = computeLcsTable(oldLines, newLines)
@@ -231,7 +229,41 @@ export function generateDiff(change: FileChange, options: DiffOptions = {}): Fil
     lines,
     additions,
     deletions,
+    type: 'UPDATE',
   }
+}
+
+/**
+ * One run of contiguous diff lines, as a unified diff prints it under a single header.
+ */
+type Hunk = {
+  /** First line of the run in the original */
+  oldStart: number
+  /** First line of the run in the new file */
+  newStart: number
+  /** Lines of the original the run spans */
+  oldCount: number
+  /** Lines of the new file the run spans */
+  newCount: number
+  /** Line of the original that would continue the run */
+  nextOld: number
+  /** Line of the new file that would continue the run */
+  nextNew: number
+  /** The run's lines, prefixed */
+  body: string[]
+}
+
+/**
+ * Print a hunk under its header.
+ *
+ * @param hunk - The run of lines to print
+ * @returns The header followed by the run's lines
+ */
+function hunkLines(hunk: Hunk): string[] {
+  // why: a side the hunk spans no line of is numbered from the line before it, so a file created from nothing reads -0,0.
+  const oldStart = hunk.oldCount === 0 ? hunk.oldStart - 1 : hunk.oldStart
+  const newStart = hunk.newCount === 0 ? hunk.newStart - 1 : hunk.newStart
+  return [`@@ -${oldStart},${hunk.oldCount} +${newStart},${hunk.newCount} @@`, ...hunk.body]
 }
 
 /**
@@ -256,41 +288,44 @@ export function generateDiff(change: FileChange, options: DiffOptions = {}): Fil
 export function formatUnifiedDiff(diff: FileDiff): string {
   const lines: string[] = []
 
-  lines.push(`--- a/${diff.path}`)
-  lines.push(`+++ b/${diff.path}`)
+  lines.push(diff.type === 'CREATE' ? '--- /dev/null' : `--- a/${diff.path}`)
+  lines.push(diff.type === 'DELETE' ? '+++ /dev/null' : `+++ b/${diff.path}`)
 
   if (diff.lines.length === 0) {
     return lines.join('\n')
   }
 
-  const hunks: DiffLine[][] = []
-  const currentHunk: DiffLine[] = []
+  let hunk: Hunk | undefined
+  // why: a context line records only its line in the original; the lines added so far, less those removed, give its line in the new file, since every change is kept.
+  let delta = 0
 
   for (const line of diff.lines) {
-    currentHunk.push(line)
-  }
+    const oldLine = line.type === 'add' ? line.line - delta : line.line
+    const newLine = line.type === 'add' ? line.line : line.line + delta
 
-  if (currentHunk.length > 0) {
-    hunks.push(currentHunk)
-  }
-
-  for (const hunk of hunks) {
-    const contextAndRemove = hunk.filter((l) => l.type === 'context' || l.type === 'remove')
-    const contextAndAdd = hunk.filter((l) => l.type === 'context' || l.type === 'add')
-
-    const oldStart = hunk.find((l) => l.type === 'context' || l.type === 'remove')?.line ?? 1
-    const newStart = hunk.find((l) => l.type === 'context' || l.type === 'add')?.line ?? 1
-
-    const oldCount = contextAndRemove.length
-    const newCount = contextAndAdd.length
-
-    lines.push(`@@ -${oldStart},${oldCount} +${newStart},${newCount} @@`)
-
-    for (const line of hunk) {
-      const prefix = line.type === 'add' ? '+' : line.type === 'remove' ? '-' : ' '
-      lines.push(`${prefix}${line.content}`)
+    if (hunk === undefined || oldLine !== hunk.nextOld || newLine !== hunk.nextNew) {
+      if (hunk !== undefined) lines.push(...hunkLines(hunk))
+      hunk = { oldStart: oldLine, newStart: newLine, oldCount: 0, newCount: 0, nextOld: oldLine, nextNew: newLine, body: [] }
     }
+
+    const prefix = line.type === 'add' ? '+' : line.type === 'remove' ? '-' : ' '
+    hunk.body.push(`${prefix}${line.content}`)
+    if (line.missingNewline) hunk.body.push('\\ No newline at end of file')
+
+    if (line.type !== 'add') {
+      hunk.oldCount++
+      hunk.nextOld++
+    }
+    if (line.type !== 'remove') {
+      hunk.newCount++
+      hunk.nextNew++
+    }
+    if (line.type === 'add') delta++
+    if (line.type === 'remove') delta--
   }
+
+  /* istanbul ignore else -- a diff with lines always opens a hunk */
+  if (hunk !== undefined) lines.push(...hunkLines(hunk))
 
   return lines.join('\n')
 }

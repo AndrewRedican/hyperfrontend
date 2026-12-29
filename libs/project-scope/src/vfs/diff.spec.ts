@@ -24,16 +24,17 @@ describe('vfs/diff', () => {
           ],
           additions: 2,
           deletions: 0,
+          type: 'CREATE',
         })
       })
 
-      it('generates diff for empty new file', () => {
+      it('generates no lines for an empty new file', () => {
         const change: FileChange = {
           path: 'empty.txt',
           type: 'CREATE',
           content: Buffer.from(''),
         }
-        expect(generateDiff(change)).toEqual(expect.objectContaining({ additions: 1, deletions: 0 }))
+        expect(generateDiff(change)).toEqual(expect.objectContaining({ lines: [], additions: 0, deletions: 0 }))
       })
 
       it('generates diff for single line new file', () => {
@@ -44,9 +45,10 @@ describe('vfs/diff', () => {
         }
         expect(generateDiff(change)).toEqual({
           path: 'single.txt',
-          lines: [{ type: 'add', line: 1, content: 'single line' }],
+          lines: [{ type: 'add', line: 1, content: 'single line', missingNewline: true }],
           additions: 1,
           deletions: 0,
+          type: 'CREATE',
         })
       })
     })
@@ -63,6 +65,7 @@ describe('vfs/diff', () => {
           lines: [{ type: 'remove', line: 1, content: 'old content' }],
           additions: 0,
           deletions: 1,
+          type: 'DELETE',
         })
       })
 
@@ -249,8 +252,8 @@ describe('vfs/diff', () => {
 
       const headers = generateAllDiffs(tree).map((diff) => formatUnifiedDiff(diff).split(/\r?\n/).slice(0, 2))
       expect(headers).toEqual([
-        ['--- a/README.md', '+++ b/README.md'],
-        ['--- a/src/index.ts', '+++ b/src/index.ts'],
+        ['--- /dev/null', '+++ b/README.md'],
+        ['--- a/src/index.ts', '+++ /dev/null'],
       ])
     })
   })
@@ -305,8 +308,8 @@ describe('vfs/diff', () => {
       const change: FileChange = {
         path: 'skip-add.txt',
         type: 'UPDATE',
-        originalContent: Buffer.from(originalLines.join('\n')),
-        content: Buffer.from(newLines.join('\n')),
+        originalContent: Buffer.from(originalLines.join('\n') + '\n'),
+        content: Buffer.from(newLines.join('\n') + '\n'),
       }
 
       expect(generateDiff(change, { contextLines: 1 })).toEqual(expect.objectContaining({ additions: 2, deletions: 0 }))

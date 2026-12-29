@@ -184,8 +184,10 @@ export interface DiffLine {
   type: 'add' | 'remove' | 'context'
   /** Line number (in original for remove/context, in new for add) */
   line: number
-  /** Line content */
+  /** Line content, without its newline */
   content: string
+  /** True on the last line of a file that does not end with a newline */
+  missingNewline?: boolean
 }
 
 /**
@@ -200,4 +202,6 @@ export interface FileDiff {
   additions: number
   /** Number of deleted lines */
   deletions: number
+  /** The change the diff shows, which decides whether a unified diff names /dev/null for a created or deleted file */
+  type?: FileChange['type']
 }
