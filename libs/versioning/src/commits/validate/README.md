@@ -1,6 +1,6 @@
 # validate/
 
-Pure rule engine for commit-message validation.
+Checks a parsed conventional commit against a configurable ruleset and returns its warnings and errors, with the semantics of commitlint's conventional config.
 
 ## Overview
 

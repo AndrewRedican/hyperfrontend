@@ -1,6 +1,6 @@
 # author/
 
-Interactive commit authoring session.
+An interactive session that prompts for each part of a conventional commit, previews the message, and by default runs git commit when you accept it.
 
 ## Overview
 

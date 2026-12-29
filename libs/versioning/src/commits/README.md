@@ -1,10 +1,10 @@
 # commits/
 
-Conventional commit parsing and models.
+Parses commit messages that follow the [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) specification into typed objects carrying type, scope, breaking changes and footers.
 
 ## Overview
 
-Parsing and models for the [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) specification. Uses state-machine tokenization for predictable O(n) performance.
+Parsing uses state-machine tokenization for predictable O(n) performance.
 
 ```mermaid
 flowchart LR

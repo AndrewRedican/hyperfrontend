@@ -1,6 +1,6 @@
 # format/
 
-Pure formatter for commit drafts.
+Turns a conventional commit draft into the exact message text that git commit will record, and counts the header's length while the subject is typed.
 
 ## Overview
 

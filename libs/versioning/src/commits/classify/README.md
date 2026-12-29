@@ -1,10 +1,8 @@
 # classify/
 
-Commit classification engine for monorepo changelog attribution.
+Decides whether a commit belongs in a monorepo project's changelog and how its scope is shown, from the scope, touched files, dependencies and infrastructure.
 
 ## Overview
-
-This module provides intelligent commit classification for monorepo versioning. It determines whether a commit should appear in a project's changelog and how its scope should be displayed based on multiple attribution sources.
 
 ```mermaid
 flowchart TB

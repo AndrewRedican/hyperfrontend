@@ -1,6 +1,6 @@
 # parse
 
-Version and range parsing, with both strict and permissive variants.
+Parses semver versions and npm-style ranges into objects, with variants that report failure as a result or throw, and a coercer for loose input like 1.2.
 
 `parseVersion(input)` reads a full major.minor.patch version with optional prerelease and build identifiers, tolerating surrounding whitespace and a leading `v` or `=`, and returns a [`ParseVersionResult`](https://www.hyperfrontend.dev/docs/libraries/versioning/semver/parse/#api-ParseVersionResult) that reports a failure instead of throwing; [`parseVersionStrict`](https://www.hyperfrontend.dev/docs/libraries/versioning/semver/parse/#api-parseVersionStrict) applies the same rules and returns the [`SemVer`](https://www.hyperfrontend.dev/docs/libraries/versioning/semver/models/#api-SemVer) itself, throwing on input it cannot read. [`coerceVersion`](https://www.hyperfrontend.dev/docs/libraries/versioning/semver/parse/#api-coerceVersion) is the permissive option: it pulls a usable version out of inputs like `"v1"`, `"1.2"`, or `"1.2.3.4"` for use cases where semver-ish input must be normalized, and returns `null` when there is nothing to read.
 
