@@ -1,6 +1,5 @@
 import { defineEnvironment } from '@hyperfrontend/server/environment'
 import { describe, expect, it } from '@hyperfrontend/testing'
-import ciConfig from '../service.ci.config'
 import config from '../service.config'
 import { asCount, asDirectory, environmentShape } from './environment'
 
@@ -54,8 +53,11 @@ describe('environmentShape', () => {
       ],
     ],
     [
-      'the settings of the docs site round trip',
-      ciConfig.immutable,
+      'settings that hold a service key',
+      {
+        ...config.immutable,
+        keys: [{ name: 'local', variable: 'ARTIFACT_HOST_KEY_LOCAL', tenant: 'hyperfrontend', role: 'releases:publish' }],
+      },
       [
         'PORT',
         'HOST',

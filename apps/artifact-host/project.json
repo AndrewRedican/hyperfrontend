@@ -37,33 +37,6 @@
         }
       ]
     },
-    "build-ci": {
-      "executor": "@hyperfrontend/workspace:service",
-      "inputs": [
-        "production",
-        "^production",
-        {
-          "projects": "lib-workspace",
-          "input": "serviceExecutor"
-        },
-        {
-          "projects": "lib-workspace",
-          "input": "engine"
-        },
-        {
-          "projects": "lib-builder",
-          "input": "toolchain"
-        },
-        {
-          "projects": "lib-builder",
-          "input": "toolchainManifest"
-        }
-      ],
-      "options": {
-        "config": "{projectRoot}/service.ci.config.ts",
-        "outputPath": "dist/apps/artifact-host-ci"
-      }
-    },
     "dev": {
       "command": "node --import ./libs/workspace/src/hooks/index.ts \"{projectRoot}/src/main.ts\""
     },

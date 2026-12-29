@@ -10,7 +10,6 @@ import type {
 import { from } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { describe, expect, it } from '@hyperfrontend/testing'
-import ciConfig from '../service.ci.config'
 import config from '../service.config'
 import { SETTINGS, TENANT } from './__test-utils__/run'
 import { settingsProblems } from './settings-problems'
@@ -130,7 +129,6 @@ const CLAIMS_LINE = `"${GRANT_AT}.claims" must pin 1 to 16 claims named in visib
 describe('settingsProblems', () => {
   it.each([
     ['the deployed settings', config.immutable],
-    ['the settings of the docs site round trip', ciConfig.immutable],
     ['the specs settings', SETTINGS],
     ['an issuer on a loopback host', withIssuer({ issuer: 'http://localhost:8080', jwksUri: 'http://127.0.0.1/keys' })],
   ])('finds nothing wrong with %s', (_name, settings) => {
