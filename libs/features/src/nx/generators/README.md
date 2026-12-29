@@ -1,6 +1,6 @@
 # generators
 
-Nx generators for hyperfrontend features: [`init`](https://www.hyperfrontend.dev/docs/libraries/features/nx/generators/init/) declares the SDK dependency in the consumer workspace, [`feature`](https://www.hyperfrontend.dev/docs/libraries/features/nx/generators/feature/) scaffolds a feature by delegating to the SDK's headless `hf init`.
+Set up hyperfrontend in an Nx workspace with generators: [`init`](https://www.hyperfrontend.dev/docs/libraries/features/nx/generators/init/) declares the SDK dependency, and [`feature`](https://www.hyperfrontend.dev/docs/libraries/features/nx/generators/feature/) scaffolds a feature through the SDK's headless `hf init`.
 
 ```ts
 import { featureGenerator, initGenerator } from '@hyperfrontend/features/nx/generators'

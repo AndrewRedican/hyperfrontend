@@ -1,8 +1,9 @@
 # serve
 
-Nx [`serve`](https://www.hyperfrontend.dev/docs/libraries/features/cli/#api-runServe) executor. A long-running async-iterator executor that starts the
-hyperfrontend dev server by delegating to the SDK's headless `hf dev`, stays
-alive until a shutdown signal, then closes the servers gracefully. Registered via
+Run the hyperfrontend dev servers from an Nx target with the
+[`serve`](https://www.hyperfrontend.dev/docs/libraries/features/cli/#api-runServe) executor, which wraps the SDK's headless `hf dev` and stays alive
+until a shutdown signal. It is an async-iterator executor that then closes the
+servers gracefully. Registered via
 the package's `executors.json`. Despite the shared name, this executor is the
 development-time surface (it wraps `hf dev`), distinct from the `hf serve` CLI
 command, which is the production static server.

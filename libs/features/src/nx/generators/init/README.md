@@ -1,9 +1,9 @@
 # init
 
-Nx [`init`](https://www.hyperfrontend.dev/docs/libraries/features/nx/generators/init/#api-initGenerator) generator. Ensures [`@hyperfrontend/features`](https://www.hyperfrontend.dev/docs/libraries/features/) is declared in the
-consumer workspace's root `package.json`. `nx add @hyperfrontend/features`
-installs the package and then runs this generator automatically; it can also be
-run directly. Registered via the package's `generators.json`.
+Declare [`@hyperfrontend/features`](https://www.hyperfrontend.dev/docs/libraries/features/) in an Nx workspace's root `package.json`
+with the [`init`](https://www.hyperfrontend.dev/docs/libraries/features/nx/generators/init/#api-initGenerator) generator, which `nx add` runs after
+installing the package. It can also be run directly. Registered via the
+package's `generators.json`.
 
 A declaration in any dependency section (including [`devDependencies`](https://docs.npmjs.com/cli/v11/configuring-npm/package-json#devdependencies), where
 `nx add`'s install step places it) satisfies the check and is never moved

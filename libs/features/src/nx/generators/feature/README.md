@@ -1,9 +1,10 @@
 # feature
 
-Nx [`feature`](https://www.hyperfrontend.dev/docs/libraries/features/nx/generators/feature/#api-featureGenerator) generator. Scaffolds a hyperfrontend feature by delegating to the
-SDK's headless `hf init` (config resolution, contract loading, entry wiring),
-staging every write into the Nx tree so `--dry-run` previews without touching
-the disk. It first ensures [`@hyperfrontend/features`](https://www.hyperfrontend.dev/docs/libraries/features/) is declared in the root
+Turn an existing application into a hyperfrontend feature from Nx with the
+[`feature`](https://www.hyperfrontend.dev/docs/libraries/features/nx/generators/feature/#api-featureGenerator) generator, which runs the SDK's headless `hf init` through the Nx
+tree. That covers config resolution, contract loading and entry wiring, and
+staging every write in the tree lets `--dry-run` preview the change without
+touching the disk. It first ensures [`@hyperfrontend/features`](https://www.hyperfrontend.dev/docs/libraries/features/) is declared in the root
 `package.json` and returns a callback that installs (via the workspace's
 `@nx/devkit` when present, a built-in installer otherwise) only when that
 declaration was added. Registered via the package's `generators.json`.

@@ -1,6 +1,6 @@
 # Server
 
-Dev server and debug UI for testing host/hostee interactions (per-app static hosting plus display-mode, resize, message-log, and security controls), and the production static server behind `hf serve`.
+Test host and hostee feature apps in a dev server that gives each app its own origin and a debug UI, and serve a built site in production through `hf serve`. The debug UI controls display mode, resizing, the message log and security settings.
 
 ## Quick start
 

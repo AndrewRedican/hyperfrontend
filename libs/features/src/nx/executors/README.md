@@ -1,6 +1,6 @@
 # executors
 
-Nx executors for hyperfrontend features: [`build`](https://www.hyperfrontend.dev/docs/libraries/features/nx/executors/build/) packages a feature's shell by delegating to the SDK's headless `hf build`, [`serve`](https://www.hyperfrontend.dev/docs/libraries/features/nx/executors/serve/) runs the SDK dev server as a long-lived target.
+Build a hyperfrontend feature's shell package and run its dev server from Nx targets with the [`build`](https://www.hyperfrontend.dev/docs/libraries/features/nx/executors/build/) and [`serve`](https://www.hyperfrontend.dev/docs/libraries/features/nx/executors/serve/) executors. Both delegate to the SDK's headless CLI, `hf build` and `hf dev`, and the dev server runs as a long-lived target.
 
 ```ts
 import { runBuildExecutor, serveExecutor } from '@hyperfrontend/features/nx/executors'
