@@ -68,11 +68,11 @@ export async function serveTokens(mint: (audience: string) => string): Promise<T
  *
  * @param root - The workspace root.
  * @param env - The script's variables.
- * @param directory - The directory of tarballs it publishes; the docs site's vendored ones when omitted.
+ * @param directory - The directory of tarballs it publishes.
  * @returns How it ended and what it wrote.
  */
-export function runPublishScript(root: string, env: Readonly<Record<string, string>>, directory?: string): Promise<JobExit> {
-  const child = spawn(process.execPath, [join(root, SCRIPT), ...(directory === undefined ? [] : [directory])], {
+export function runPublishScript(root: string, env: Readonly<Record<string, string>>, directory: string): Promise<JobExit> {
+  const child = spawn(process.execPath, [join(root, SCRIPT), directory], {
     cwd: root,
     env: { PATH: process.env['PATH'] ?? '', HF_ARTIFACT_HOST_RETRY_MS: '10', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],

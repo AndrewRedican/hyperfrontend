@@ -1,6 +1,7 @@
 /**
  * The script of the main run's `artifact-host` job, run as the job runs it against a stand-in for the host that answers what the suite
- * tells it to: an upload sent again under a new token, a refusal, a tarball read back with other bytes, and a job that may ask no token.
+ * tells it to: a release it lacks and one it holds, with the bytes the run packed or with others, a request sent again, a refusal, a
+ * read the host will not answer, and a job that may ask no token.
  *
  * @module service-artifact-host/e2e/publish-shells
  */
@@ -38,11 +39,24 @@ interface Upload {
 
 /** What the stand-in answers. */
 interface Script {
+  /** The status of each read of the tarball in turn; the last one stands for every read after it. */
+  readonly reads: readonly number[]
   /** The status of each upload in turn; the last one stands for every upload after it. */
   readonly uploads: readonly number[]
-  /** The bytes a read of the tarball answers. */
+  /** The bytes a read answered 200 carries. */
   readonly served: Buffer
+  /** The code a refused upload carries. */
+  readonly code: string
 }
+
+/** A host that lacks the release, takes it, and serves it back as it was sent. */
+const LACKING: Script = { reads: [404, 200], uploads: [201], served: BYTES, code: 'busy' }
+
+/** A host that holds the release with the bytes the run packed. */
+const HOLDING: Script = { ...LACKING, reads: [200] }
+
+/** The bytes of a release whose first tarball was another. */
+const OTHER = Buffer.from('the first tarball the release was uploaded with')
 
 /**
  * Collects everything a request carries after its head.
@@ -61,8 +75,9 @@ describe('the publish script of the artifact-host job', () => {
   let tokens: TokenEndpoint
   let host: Server
   let origin = ''
-  let script: Script = { uploads: [201], served: BYTES }
+  let script: Script = LACKING
   const uploads: Upload[] = []
+  let reads = 0
   let minted = 0
   const env = (): Record<string, string> => ({
     ACTIONS_ID_TOKEN_REQUEST_URL: tokens.url,
@@ -74,13 +89,17 @@ describe('the publish script of the artifact-host job', () => {
     temp.write(FILE, BYTES)
     return temp.path
   }
+  const turn = (statuses: readonly number[], taken: number): number => statuses[taken - 1] ?? (statuses[statuses.length - 1] as number)
 
   before(async () => {
     tokens = await serveTokens(() => `token-${(minted += 1)}`)
     host = createServer((request, response) => {
       void bodyOf(request).then((body) => {
         if (request.method !== 'PUT') {
-          response.writeHead(200, { 'Content-Type': 'application/gzip' }).end(script.served)
+          const status = turn(script.reads, (reads += 1))
+          response
+            .writeHead(status, { 'Content-Type': status === 200 ? 'application/gzip' : 'application/json' })
+            .end(status === 200 ? script.served : stringify({ schema: 1, code: 'not-found' }))
           return
         }
         uploads.push({
@@ -89,8 +108,8 @@ describe('the publish script of the artifact-host job', () => {
           type: request.headers['content-type'] ?? '',
           whole: body.equals(BYTES),
         })
-        const status = script.uploads[uploads.length - 1] ?? (script.uploads[script.uploads.length - 1] as number)
-        const answer = status < 300 ? { schema: 1, applied: status === 201, release: 'a'.repeat(64) } : { schema: 1, code: 'busy' }
+        const status = turn(script.uploads, uploads.length)
+        const answer = status < 300 ? { schema: 1, applied: status === 201, release: 'a'.repeat(64) } : { schema: 1, code: script.code }
         response.writeHead(status, { 'Content-Type': 'application/json' }).end(stringify(answer))
       })
     })
@@ -100,7 +119,8 @@ describe('the publish script of the artifact-host job', () => {
 
   afterEach(() => {
     uploads.length = 0
-    script = { uploads: [201], served: BYTES }
+    reads = 0
+    script = LACKING
   })
 
   after(async () => {
@@ -109,82 +129,166 @@ describe('the publish script of the artifact-host job', () => {
     await createPromise<void>((resolve) => host.close(() => resolve()))
   })
 
-  it('sends a tarball to the release its file name spells, as gzip under the token it asked for', async () => {
-    await runPublishScript(ROOT, env(), directory())
-    expect(uploads).toEqual([
-      { path: '/v1/hyperfrontend/releases/demo-clock-shell/1.2.3', token: `token-${minted}`, type: 'application/gzip', whole: true },
-    ])
-  })
+  describe('for a release the host lacks', () => {
+    it('sends the tarball to the release its file name spells, as gzip under the token it asked for', async () => {
+      await runPublishScript(ROOT, env(), directory())
+      expect(uploads).toEqual([
+        { path: '/v1/hyperfrontend/releases/demo-clock-shell/1.2.3', token: `token-${minted}`, type: 'application/gzip', whole: true },
+      ])
+    })
 
-  it('asks its tokens for the audience it is given', async () => {
-    await runPublishScript(ROOT, env(), directory())
-    expect(tokens.asked().at(-1)).toBe('artifact-host')
-  })
+    it('asks its tokens for the audience it is given', async () => {
+      await runPublishScript(ROOT, env(), directory())
+      expect(tokens.asked().at(-1)).toBe('artifact-host')
+    })
 
-  it('exits 0 and says the release was published', async () => {
-    const exit = await runPublishScript(ROOT, env(), directory())
-    expect({ code: exit.code, said: exit.stdout }).toEqual({
-      code: 0,
-      said: expect.stringContaining(`shell demo-clock-shell@1.2.3: published, release ${'a'.repeat(64)}`),
+    it('exits 0 and says the release was published', async () => {
+      const exit = await runPublishScript(ROOT, env(), directory())
+      expect({ code: exit.code, said: exit.stdout }).toEqual({
+        code: 0,
+        said: expect.stringContaining(`shell demo-clock-shell@1.2.3: published, release ${'a'.repeat(64)}`),
+      })
+    })
+
+    it.each([502, 503, 504])('sends an upload answered %i again under a new token', async (status) => {
+      script = { ...LACKING, uploads: [status, 201] }
+      const exit = await runPublishScript(ROOT, env(), directory())
+      expect({ code: exit.code, tokens: uploads.map((upload) => upload.token) }).toEqual({
+        code: 0,
+        tokens: [`token-${minted - 1}`, `token-${minted}`],
+      })
+    })
+
+    it('gives up after five uploads the host was busy for, and exits 1', async () => {
+      script = { ...LACKING, uploads: [503] }
+      const exit = await runPublishScript(ROOT, env(), directory())
+      expect({ code: exit.code, sent: uploads.length, said: exit.stderr }).toEqual({
+        code: 1,
+        sent: 5,
+        said: expect.stringContaining('demo-clock-shell@1.2.3: refused with 503 busy'),
+      })
+    })
+
+    it('never sends a refused upload again, and exits 1 with the refusal', async () => {
+      script = { ...LACKING, uploads: [403], code: 'forbidden' }
+      const exit = await runPublishScript(ROOT, env(), directory())
+      expect({ code: exit.code, sent: uploads.length, said: exit.stderr }).toEqual({
+        code: 1,
+        sent: 1,
+        said: expect.stringContaining('refused with 403 forbidden'),
+      })
+    })
+
+    it('exits 1 when the host serves other bytes than were sent', async () => {
+      script = { ...LACKING, served: OTHER }
+      const exit = await runPublishScript(ROOT, env(), directory())
+      expect({ code: exit.code, said: exit.stderr }).toEqual({
+        code: 1,
+        said: expect.stringContaining('the host serves a tarball of sha256'),
+      })
+    })
+
+    it('exits 1 when the tarball it published is not read back', async () => {
+      script = { ...LACKING, reads: [404, 500] }
+      const exit = await runPublishScript(ROOT, env(), directory())
+      expect({ code: exit.code, said: exit.stderr }).toEqual({
+        code: 1,
+        said: expect.stringContaining('demo-clock-shell@1.2.3: its tarball was not read back (status 500)'),
+      })
+    })
+
+    it('exits 1 where the job may ask no token, and sends nothing', async () => {
+      const exit = await runPublishScript(ROOT, { HF_ARTIFACT_HOST: origin }, directory())
+      expect({ code: exit.code, sent: uploads.length, said: exit.stderr }).toEqual({
+        code: 1,
+        sent: 0,
+        said: expect.stringContaining('ACTIONS_ID_TOKEN_REQUEST_URL is not set'),
+      })
     })
   })
 
-  it('exits 0 and says the release is held when the host holds it already', async () => {
-    script = { uploads: [200], served: BYTES }
-    const exit = await runPublishScript(ROOT, env(), directory())
-    expect({ code: exit.code, said: exit.stdout }).toEqual({ code: 0, said: expect.stringContaining('demo-clock-shell@1.2.3: held') })
-  })
+  describe('for a release the host holds', () => {
+    it('uploads nothing, asks no token, and exits 0 saying it is held', async () => {
+      script = HOLDING
+      const before = minted
+      const exit = await runPublishScript(ROOT, env(), directory())
+      expect({ code: exit.code, sent: uploads.length, asked: minted - before, said: exit.stdout }).toEqual({
+        code: 0,
+        sent: 0,
+        asked: 0,
+        said: expect.stringContaining('shell demo-clock-shell@1.2.3: held, tarball sha256 '),
+      })
+    })
 
-  it.each([502, 503, 504])('sends an upload answered %i again under a new token', async (status) => {
-    script = { uploads: [status, 201], served: BYTES }
-    const exit = await runPublishScript(ROOT, env(), directory())
-    expect({ code: exit.code, tokens: uploads.map((upload) => upload.token) }).toEqual({
-      code: 0,
-      tokens: [`token-${minted - 1}`, `token-${minted}`],
+    it('passes in a job that may ask no token', async () => {
+      script = HOLDING
+      expect((await runPublishScript(ROOT, { HF_ARTIFACT_HOST: origin }, directory())).code).toBe(0)
+    })
+
+    it('uploads nothing and exits 0 when the run packed other bytes, saying a raised version releases them', async () => {
+      script = { ...HOLDING, served: OTHER }
+      const exit = await runPublishScript(ROOT, env(), directory())
+      expect({ code: exit.code, sent: uploads.length, said: exit.stdout }).toEqual({
+        code: 0,
+        sent: 0,
+        said: expect.stringContaining('shell demo-clock-shell@1.2.3: held, and this run packed another tarball (sha256 '),
+      })
     })
   })
 
-  it('gives up after five uploads the host was busy for, and exits 1', async () => {
-    script = { uploads: [503], served: BYTES }
-    const exit = await runPublishScript(ROOT, env(), directory())
-    expect({ code: exit.code, sent: uploads.length, said: exit.stderr }).toEqual({
-      code: 1,
-      sent: 5,
-      said: expect.stringContaining('demo-clock-shell@1.2.3: refused with 503 busy'),
+  describe('for a read the host answers neither 200 nor 404', () => {
+    it.each([502, 503, 504])('sends a read answered %i again, and goes by its next answer', async (status) => {
+      script = { ...HOLDING, reads: [status, 200] }
+      const exit = await runPublishScript(ROOT, env(), directory())
+      expect({ code: exit.code, read: reads, sent: uploads.length }).toEqual({ code: 0, read: 2, sent: 0 })
     })
-  })
 
-  it('never sends a refused upload again, and exits 1 with the refusal', async () => {
-    script = { uploads: [409], served: BYTES }
-    const exit = await runPublishScript(ROOT, env(), directory())
-    expect({ code: exit.code, sent: uploads.length, said: exit.stderr }).toEqual({
-      code: 1,
-      sent: 1,
-      said: expect.stringContaining('refused with 409'),
+    it('uploads all the same once the read was refused five times, so a spent budget holds no release back', async () => {
+      script = { ...LACKING, reads: [503, 503, 503, 503, 503, 200] }
+      const exit = await runPublishScript(ROOT, env(), directory())
+      expect({ code: exit.code, sent: uploads.length, said: exit.stdout }).toEqual({
+        code: 0,
+        sent: 1,
+        said: expect.stringContaining('shell demo-clock-shell@1.2.3: published'),
+      })
     })
-  })
 
-  it('exits 1 when the host serves other bytes than were sent', async () => {
-    script = { uploads: [200], served: Buffer.from('the first tarball the release was uploaded with') }
-    const exit = await runPublishScript(ROOT, env(), directory())
-    expect({ code: exit.code, said: exit.stderr }).toEqual({
-      code: 1,
-      said: expect.stringContaining('the host serves a tarball of sha256'),
+    it('says the release is held when the upload is answered 200', async () => {
+      script = { ...LACKING, reads: [429], uploads: [200] }
+      const exit = await runPublishScript(ROOT, env(), directory())
+      expect({ code: exit.code, said: exit.stdout }).toEqual({
+        code: 0,
+        said: expect.stringContaining('shell demo-clock-shell@1.2.3: held, tarball sha256 '),
+      })
     })
-  })
 
-  it('exits 1 where the job may ask no token, and sends nothing', async () => {
-    const exit = await runPublishScript(ROOT, { HF_ARTIFACT_HOST: origin }, directory())
-    expect({ code: exit.code, sent: uploads.length, said: exit.stderr }).toEqual({
-      code: 1,
-      sent: 0,
-      said: expect.stringContaining('ACTIONS_ID_TOKEN_REQUEST_URL is not set'),
+    it('says the release is held with other bytes when the upload is answered 409 release-differs', async () => {
+      script = { ...LACKING, reads: [429], uploads: [409], code: 'release-differs' }
+      const exit = await runPublishScript(ROOT, env(), directory())
+      expect({ code: exit.code, said: exit.stdout }).toEqual({
+        code: 0,
+        said: expect.stringContaining('shell demo-clock-shell@1.2.3: held, and this run packed another tarball'),
+      })
+    })
+
+    it('exits 1 for any other 409', async () => {
+      script = { ...LACKING, reads: [429], uploads: [409], code: 'version-withdrawn' }
+      const exit = await runPublishScript(ROOT, env(), directory())
+      expect({ code: exit.code, said: exit.stderr }).toEqual({
+        code: 1,
+        said: expect.stringContaining('refused with 409 version-withdrawn'),
+      })
     })
   })
 
   it('exits 1 for a directory that holds no shell', async () => {
     temp.write('hyperfrontend-demo-koi-lib-0.1.0.tgz', BYTES)
     const exit = await runPublishScript(ROOT, env(), temp.path)
+    expect({ code: exit.code, said: exit.stderr }).toEqual({ code: 1, said: expect.stringContaining('no shell tarball in') })
+  })
+
+  it('exits 1 for a directory that does not exist', async () => {
+    const exit = await runPublishScript(ROOT, env(), `${temp.path}/never-packed`)
     expect({ code: exit.code, said: exit.stderr }).toEqual({ code: 1, said: expect.stringContaining('no shell tarball in') })
   })
 })
