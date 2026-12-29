@@ -2,7 +2,7 @@
  * Plans and runs the pipeline. Usage, from the workspace root:
  * `node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts <command>`, or
  * `npx hf run tool-pipeline:pipeline <command>`, where the command is
- * `plan [--base <ref> | --planned-base] [--head <ref>] [--all] [--fallback-all] [--main] [--catch-up] [--inherit | --inherit-from <dir>] [--no-inherit] [--out <file>] [--summary] [--hand-off] [--checks] [--force]`,
+ * `plan [--base <ref> | --planned-base] [--head <ref>] [--all] [--fallback-all] [--main] [--catch-up] [--new-names] [--inherit | --inherit-from <dir>] [--no-inherit] [--out <file>] [--summary] [--hand-off] [--checks] [--force]`,
  * `run [--plan <file>] [--environment linux|windows|macos] [--parallel <n>] [--heavy <n>] [--local] [--no-inherit] [--results <file>] [--summary] [--checks] [--wait-for <job>[,<job>]]`,
  * `finalize [--environment linux|windows|macos] [--summary]`, `open [--main]`, `close [--main]`, `verdict --require <job>[,<job>]`,
  * `graph-state [--expect <digest>]`, `portable`, `tag`, `release [--lookback <n>]`, `dispatch-native --tags <tag>[,<tag>]`, `budget`, `cla`,
@@ -10,7 +10,8 @@
  * `affected --target <target> [--base <ref>] [--head <ref>] [--json|--explain|--projects]`,
  * `summary --results <file> [--plan <file>] [--summary]`,
  * `rehearse [--plan <file> | --from <dir> | --main --all] [--fail <leg>:<task>]... [--stop <leg>:<task>]... [--lose <leg>]...`,
- * `compare --left <dir> --right <dir>`, `gate [--plan <file>] [--summary]` or `size-backfill [--parallel <n>] [--dry-run] [--summary]`.
+ * `compare --left <dir> --right <dir>`, `gate [--plan <file>] [--summary]`, `size-backfill [--parallel <n>] [--dry-run] [--summary]` or
+ * `trust [<project> ...] [--dry-run]`.
  *
  * @module bin/pipeline
  */
@@ -70,6 +71,7 @@ import {
 import { hostLegResults, replayCommands } from './replay'
 import { runStateCommands } from './run-state'
 import { BACKFILL_PARALLEL, backfillSizes, measuredOf, sizeTasks } from './size-tasks'
+import { trustCommands } from './trust'
 import { workspaceFiles } from './workspace-files'
 
 /** Where the pipeline keeps its files, workspace-relative. */
@@ -121,6 +123,7 @@ const { resolvePath, readText, writeJson, readJsonFile, readJsonIfPresent } = wo
 const runState = runStateCommands({ root, host, say, notice, readText, changes: changeRequests })
 const jobs = jobCommands({ root, host, say, readText, changes: changeRequests })
 const replay = replayCommands({ root, host, say, summarise, planNow: () => plan(true) })
+const trust = trustCommands({ root, host, say, summarise, graphOf })
 const affected = (target: string): Affected =>
   affectedOf({ root, graph: graphOf(), base: values.base ?? 'main', head: values.head ?? null, target })
 
@@ -515,6 +518,8 @@ if (command === 'plan') {
       emitPlan(planned, values.out ?? `${PIPELINE_DIRECTORY}/plan.json`)
       await publishPlan(planned)
       await runState.writePlan(planned)
+      // why: the main run publishes as a trusted publisher, which cannot create a name, so a library about to release under one npm has never seen waits for a person, who is told here, before the merge
+      if (values['new-names']) await trust.notify()
     })
     .catch(fail)
 } else if (command === 'open') {
@@ -568,6 +573,8 @@ if (command === 'plan') {
   const parallel = Number(values.parallel ?? BACKFILL_PARALLEL)
   if (!isInteger(parallel) || parallel < 1) throw createError('size-backfill needs --parallel <n> of one or more')
   exitWith(backfillSizes(graphOf(), root, { host, say, readText, summarise }, { dryRun: values['dry-run'], parallel }))
+} else if (command === 'trust') {
+  exitWith(trust.establish(positionals.slice(1), values['dry-run']))
 } else {
   throw createError(`unknown command ${command ?? ''}: ${USAGE}`)
 }
