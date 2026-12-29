@@ -1,6 +1,6 @@
 # licenses
 
-Third-party license collection.
+Collect the licenses of the third-party packages a library ships or bundles, and write them to a `THIRD_PARTY_LICENSES.md` file at the dist root.
 
 `collectThirdPartyLicenses(workspaceRoot, externals)` scans the workspace node_modules for each named dependency, parses its `package.json`, locates a LICENSE file with case-insensitive matching, and infers the SPDX identifier, falling back to the [`license`](https://www.hyperfrontend.dev/docs/libraries/builder/models/#api-PackageJson-prop-license) field when content-based detection is inconclusive. Every entry carries the verbatim license, licence, copying and notice files of its package.
 

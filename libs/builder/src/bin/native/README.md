@@ -1,6 +1,6 @@
 # native
 
-Node SEA (single-executable application) primitives: turn an already-built CJS bin bundle into a self-contained native binary via the `node --experimental-sea-config` + [postject](https://www.npmjs.com/package/postject) pipeline.
+Turn an already-built CJS bin bundle into a self-contained native binary with Node's single-executable application (SEA) support and [postject](https://www.npmjs.com/package/postject).
 
 `buildNativeBin({ bin, ctx, cjsOutputPath })` orchestrates the full pipeline, in order:
 

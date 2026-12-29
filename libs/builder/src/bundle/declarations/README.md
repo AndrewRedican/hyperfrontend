@@ -1,6 +1,6 @@
 # declarations
 
-`tsc`-driven `.d.ts` emission and post-emit path flattening.
+Emit a library's `.d.ts` files with `tsc`, flatten them into the per-library layout consumers expect, and fail the build on broken cross-entry type references.
 
 `generateDeclarations(context)` runs the `tsc` entry script of the TypeScript resolved from the workspace root on the current Node binary (no shell, no `node_modules/.bin` shim, so it launches the same way on Windows) with `--emitDeclarationOnly --declaration --declarationMap`, captures stdout / stderr, and throws when the compiler exits with a non-zero status.
 
