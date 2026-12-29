@@ -1,3 +1,4 @@
+import type { ChangeRecord } from './change-record'
 import type { TreeStore } from './store'
 import type { Tree, FileChange, WriteOptions, CreateTreeOptions, ModeType } from './types'
 import { posix, resolve } from 'node:path'
@@ -8,24 +9,11 @@ import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { isSafePath } from '../core/fs/guard'
 import { createScopedLogger } from '../core/logger'
 import { normalizePath, joinPath, relativePath, isAbsolute, removeTrailingSlash, resolvePath, getDirname } from '../core/path'
+import { holdsBufferedWrite, insideDeletedDirectory } from './change-record'
 import { diskStore } from './store'
 import { Mode } from './types'
 
 const fsTreeLogger = /*#__PURE__*/ createScopedLogger('project-scope:vfs:tree')
-
-/**
- * Internal record of a file change.
- */
-interface ChangeRecord {
-  /** Change type */
-  type: 'CREATE' | 'UPDATE' | 'DELETE'
-  /** New content (null for DELETE) */
-  content: Buffer | null
-  /** Original content for diffs */
-  originalContent: Buffer | null
-  /** Target permissions */
-  permissions?: number
-}
 
 /**
  * Create a file system-backed tree implementation.
@@ -214,6 +202,16 @@ export function createStoreTree(root: string, store: TreeStore, options?: Create
     return store.read(absolutePath(normalPath))
   }
 
+  /**
+   * Check whether a path is gone from the tree's view of the store: deleted itself, or inside a deleted directory.
+   *
+   * @param normalPath - Normalized path to check
+   * @returns True if the store's copy of the path no longer counts
+   */
+  function isRemoved(normalPath: string): boolean {
+    return _changes.get(normalPath)?.type === 'DELETE' || insideDeletedDirectory(_changes, normalPath)
+  }
+
   const tree: Tree = {
     get root(): string {
       return _root
@@ -233,6 +231,10 @@ export function createStoreTree(root: string, store: TreeStore, options?: Create
         if (change.content !== null) {
           return encoding ? change.content.toString(encoding) : change.content
         }
+      }
+
+      if (insideDeletedDirectory(_changes, normalPath)) {
+        return null
       }
 
       const content = readFromStore(normalPath)
@@ -260,7 +262,8 @@ export function createStoreTree(root: string, store: TreeStore, options?: Create
       }
 
       const existingChange = _changes.get(normalPath)
-      const diskExists = existsInStore(normalPath)
+      // why: a file inside a deleted directory is gone once the commit removes the directory, so writing it again creates it.
+      const diskExists = existsInStore(normalPath) && !insideDeletedDirectory(_changes, normalPath)
 
       let changeType: 'CREATE' | 'UPDATE'
       let originalContent: Buffer | null = null
@@ -287,22 +290,27 @@ export function createStoreTree(root: string, store: TreeStore, options?: Create
 
       const change = _changes.get(normalPath)
 
-      if (change) {
-        return change.type !== 'DELETE'
+      if (change && change.type !== 'DELETE') {
+        return true
       }
 
-      for (const [changedPath, record] of _changes) {
-        if (record.type !== 'DELETE' && changedPath.startsWith(normalPath + posix.sep)) {
-          return true
-        }
+      if (holdsBufferedWrite(_changes, normalPath)) {
+        return true
       }
 
-      return existsInStore(normalPath)
+      return !isRemoved(normalPath) && existsInStore(normalPath)
     },
 
     delete(filePath: string): void {
       const normalPath = normalizeFilePath(filePath)
       fsTreeLogger.debug('delete', { path: normalPath })
+
+      // why: the commit removes a directory with everything in it, so a write buffered beneath it would only bring a file back afterwards; a delete beneath it stays, carrying the content a diff shows as removed.
+      for (const [changedPath, change] of arrayFrom(_changes)) {
+        if (change.type !== 'DELETE' && changedPath.startsWith(normalPath + posix.sep)) {
+          _changes.delete(changedPath)
+        }
+      }
 
       const existingChange = _changes.get(normalPath)
       if (existingChange?.type === 'CREATE') {
@@ -310,7 +318,7 @@ export function createStoreTree(root: string, store: TreeStore, options?: Create
         return
       }
 
-      if (!existsInStore(normalPath)) {
+      if (!existsInStore(normalPath) || insideDeletedDirectory(_changes, normalPath)) {
         return
       }
 
@@ -343,20 +351,18 @@ export function createStoreTree(root: string, store: TreeStore, options?: Create
         return change.type !== 'DELETE'
       }
 
-      return store.isFile(absolutePath(normalPath))
+      return !insideDeletedDirectory(_changes, normalPath) && store.isFile(absolutePath(normalPath))
     },
 
     isDirectory(filePath: string): boolean {
       const normalPath = normalizeFilePath(filePath)
       validateSymlink(normalPath)
 
-      for (const [changedPath, change] of _changes) {
-        if (change.type !== 'DELETE' && changedPath.startsWith(normalPath + posix.sep)) {
-          return true
-        }
+      if (holdsBufferedWrite(_changes, normalPath)) {
+        return true
       }
 
-      return store.isDirectory(absolutePath(normalPath))
+      return !isRemoved(normalPath) && store.isDirectory(absolutePath(normalPath))
     },
 
     isSymlink(filePath: string): boolean {
@@ -371,7 +377,7 @@ export function createStoreTree(root: string, store: TreeStore, options?: Create
       const childSet = createSet<string>()
 
       const absPath = absolutePath(normalPath)
-      if (store.isDirectory(absPath)) {
+      if (!isRemoved(normalPath) && store.isDirectory(absPath)) {
         for (const name of store.list(absPath)) {
           childSet.add(name)
         }
@@ -379,30 +385,18 @@ export function createStoreTree(root: string, store: TreeStore, options?: Create
 
       const prefix = normalPath === '.' || normalPath === '' ? '' : normalPath + posix.sep
 
-      for (const [changedPath, change] of _changes) {
-        if (prefix === '') {
-          const childName = changedPath.split(posix.sep)[0]
-          if (change.type === 'DELETE' && !changedPath.includes(posix.sep)) {
-            childSet.delete(childName)
-          } else if (change.type !== 'DELETE') {
-            childSet.add(childName)
-          }
-          continue
-        }
-
+      // why: a child some change touches is listed by whether it exists now, which weighs every change around it in one place instead of in the order the changes were made.
+      for (const changedPath of _changes.keys()) {
         if (!changedPath.startsWith(prefix)) {
           continue
         }
 
-        const relativePath = changedPath.slice(prefix.length)
-        const childName = relativePath.split(posix.sep)[0]
+        const childName = changedPath.slice(prefix.length).split(posix.sep)[0]
 
-        if (change.type === 'DELETE') {
-          if (!relativePath.includes(posix.sep)) {
-            childSet.delete(childName)
-          }
-        } else {
+        if (tree.exists(prefix + childName)) {
           childSet.add(childName)
+        } else {
+          childSet.delete(childName)
         }
       }
 
