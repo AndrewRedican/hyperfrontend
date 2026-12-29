@@ -2,6 +2,7 @@ import type { GitCommit } from '../models/commit'
 import { execFileSync } from 'node:child_process'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { createGitCommit } from '../models/commit'
+import { LITERAL_PATHSPECS, checkPath } from './argument-checks'
 
 /**
  * Options for git log operations.
@@ -94,6 +95,7 @@ export function getCommitLog(options: GitLogOptions = {}): readonly GitCommit[] 
 
   if (opts.path) {
     const safePath = escapeGitPath(opts.path)
+    args.unshift(LITERAL_PATHSPECS)
     args.push('--', safePath)
   }
 
@@ -450,55 +452,21 @@ export function escapeGitRef(ref: string): string {
 }
 
 /**
- * Maximum allowed git path length.
- */
-const MAX_PATH_LENGTH = 4096
-
-/**
- * Escapes a file path for safe use in git commands.
+ * Checks a path before it is passed to git. No shell reads it, so any character a file name holds
+ * is accepted, and the log passes it after `--` as a literal pathspec.
  *
- * @param path - Path to escape
- * @returns Safe path string
- * @throws {Error} If path contains invalid characters
+ * @param path - Path to check
+ * @returns The path, unchanged
+ * @throws {Error} If the path is empty, too long or holds a control character
  *
- * @example Escape a file path for git commands
+ * @example Check a path for git commands
  * ```typescript
  * escapeGitPath('src/utils/helper.ts') // => 'src/utils/helper.ts'
- * escapeGitPath('path with spaces/file.ts') // => 'path with spaces/file.ts'
+ * escapeGitPath('packages/@acme/app') // => 'packages/@acme/app'
  * ```
  */
 export function escapeGitPath(path: string): string {
-  if (!path || typeof path !== 'string') {
-    throw createError('Path is required')
-  }
-
-  if (path.length > MAX_PATH_LENGTH) {
-    throw createError(`Path exceeds maximum length of ${MAX_PATH_LENGTH}`)
-  }
-
-  const safe: string[] = []
-
-  for (let i = 0; i < path.length; i++) {
-    const code = path.charCodeAt(i)
-
-    if (
-      (code >= 97 && code <= 122) ||
-      (code >= 65 && code <= 90) ||
-      (code >= 48 && code <= 57) ||
-      code === 47 ||
-      code === 92 ||
-      code === 45 ||
-      code === 95 ||
-      code === 46 ||
-      code === 32
-    ) {
-      safe.push(path[i])
-    } else {
-      throw createError(`Invalid character in path at position ${i}: "${path[i]}"`)
-    }
-  }
-
-  return safe.join('')
+  return checkPath(path, 'Path is required')
 }
 
 /**

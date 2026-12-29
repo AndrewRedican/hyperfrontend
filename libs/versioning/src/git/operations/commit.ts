@@ -1,6 +1,7 @@
 import type { GitCommit } from '../models/commit'
 import { execFileSync } from 'node:child_process'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
+import { LITERAL_PATHSPECS, checkPath } from './argument-checks'
 import { getCommit } from './log'
 import { escapeGitMessage } from './manage-tags'
 
@@ -109,6 +110,7 @@ export function commit(message: string, options: CreateCommitOptions = {}): GitC
   }
 
   if (opts.files && opts.files.length > 0) {
+    args.unshift(LITERAL_PATHSPECS)
     args.push('--')
     for (const file of opts.files) {
       args.push(escapeFilePath(file))
@@ -181,56 +183,21 @@ export function createEmptyCommit(message: string, options: Omit<CreateCommitOpt
 }
 
 /**
- * Maximum file path length.
- */
-const MAX_PATH_LENGTH = 4096
-
-/**
- * Escapes a file path for safe use in git commands.
+ * Checks a file path before it is passed to git. No shell reads it, so any character a file name
+ * holds is accepted, and the operations pass it after `--` as a literal pathspec.
  *
- * @param path - Path to escape
- * @returns Safe path string
+ * @param path - Path to check
+ * @returns The path, unchanged
+ * @throws {Error} If the path is empty, too long or holds a control character
  *
- * @example Escape a file path for git commands
+ * @example Check a file path for git commands
  * ```typescript
- * const safePath = escapeFilePath('src/utils/helper.ts')
- * // => 'src/utils/helper.ts'
- * escapeFilePath('file$name.ts') // throws - '$' is invalid
+ * escapeFilePath('app/[slug]/page.tsx') // => 'app/[slug]/page.tsx'
+ * escapeFilePath('packages/@acme/app/package.json') // => 'packages/@acme/app/package.json'
  * ```
  */
 export function escapeFilePath(path: string): string {
-  if (!path || typeof path !== 'string') {
-    throw createError('File path is required')
-  }
-
-  if (path.length > MAX_PATH_LENGTH) {
-    throw createError(`Path exceeds maximum length of ${MAX_PATH_LENGTH}`)
-  }
-
-  const safe: string[] = []
-
-  for (let i = 0; i < path.length; i++) {
-    const code = path.charCodeAt(i)
-
-    if (
-      (code >= 97 && code <= 122) ||
-      (code >= 65 && code <= 90) ||
-      (code >= 48 && code <= 57) ||
-      code === 47 ||
-      code === 92 ||
-      code === 45 ||
-      code === 95 ||
-      code === 46 ||
-      code === 32
-    ) {
-      const char = path[i]
-      if (char !== undefined) safe.push(char)
-    } else {
-      throw createError(`Invalid character in path at position ${i}: "${path[i]}"`)
-    }
-  }
-
-  return safe.join('')
+  return checkPath(path, 'File path is required')
 }
 
 /**
