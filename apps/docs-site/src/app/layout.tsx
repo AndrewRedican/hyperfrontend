@@ -7,7 +7,15 @@ import { ExpandableImages } from '@/components/media/expandable-images'
 import { ThemeProvider } from '@/components/theme-provider'
 import { ThemeScript } from '@/components/theme-script'
 import '@/lib/dev-logger'
-import { DEFAULT_OG_IMAGE, DEFAULT_TWITTER_IMAGE } from '@/lib/metadata'
+import {
+  ARTICLES_FEED_ALTERNATE,
+  DEFAULT_OG_IMAGE,
+  DEFAULT_TITLE,
+  DEFAULT_TWITTER_IMAGE,
+  SITE_LOCALE,
+  SITE_NAME,
+  TWITTER_CREATOR,
+} from '@/lib/metadata'
 import { SITE_URL } from '@/lib/site'
 import '@/styles/globals.css'
 import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
@@ -15,7 +23,7 @@ import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
 export const metadata: Metadata = {
   metadataBase: createURL(SITE_URL),
   title: {
-    default: 'HyperFrontend - Micro-Frontend Architecture',
+    default: DEFAULT_TITLE,
     template: '%s | HyperFrontend',
   },
   description:
@@ -23,26 +31,24 @@ export const metadata: Metadata = {
   keywords: ['micro-frontend', 'microfrontend', 'web components', 'iframe', 'react', 'angular', 'vue', 'svelte'],
   authors: [{ name: 'Andrew Redican' }],
   openGraph: {
-    title: 'HyperFrontend',
+    title: SITE_NAME,
     description: 'Compose your existing apps together securely, like Lego bricks.',
     url: SITE_URL,
-    siteName: 'HyperFrontend',
+    siteName: SITE_NAME,
     type: 'website',
-    locale: 'en_US',
+    locale: SITE_LOCALE,
     images: [DEFAULT_OG_IMAGE],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'HyperFrontend',
+    title: SITE_NAME,
     description: 'Compose your existing apps together securely, like Lego bricks.',
-    creator: '@andrew_redican',
+    creator: TWITTER_CREATOR,
     images: [DEFAULT_TWITTER_IMAGE],
   },
   alternates: {
     canonical: './',
-    types: {
-      'application/atom+xml': [{ url: '/feed.xml', title: 'HyperFrontend Articles' }],
-    },
+    types: ARTICLES_FEED_ALTERNATE,
   },
   verification: {
     google: process.env['NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION'],

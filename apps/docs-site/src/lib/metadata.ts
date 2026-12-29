@@ -1,18 +1,32 @@
 import type { Metadata } from 'next'
+import type { Article } from './articles'
 import { getLibraryArchitecture, getLibraryRules, getManifest, getSubmoduleReadme } from './docs-loader'
 import { markdownPathFor } from './document-model'
 import { getGuideIndex } from './guides'
+import { leadDescription } from './page-description'
 import { SIZES_ROUTE, sizeSlugs } from './size/slugs'
 
-/** Longest description surfaced to search and social snippets before truncation. */
-const DESCRIPTION_MAX_LENGTH = 160
+/** The title a page that sets none of its own is given, the home page's. */
+export const DEFAULT_TITLE = 'HyperFrontend - Micro-Frontend Architecture'
+
+/** The site's name, as a card names where a page comes from. */
+export const SITE_NAME = 'HyperFrontend'
+
+/** The language every page is written in, as Open Graph spells it. */
+export const SITE_LOCALE = 'en_US'
+
+/** The account a shared card credits. */
+export const TWITTER_CREATOR = '@andrew_redican'
+
+/** What the site's own card image shows, for a reader who cannot see it. */
+const DEFAULT_IMAGE_ALT = 'HyperFrontend: compose your existing apps together securely, like Lego bricks.'
 
 /** Default Open Graph card image shared by every page that does not supply its own. */
 export const DEFAULT_OG_IMAGE = {
   url: '/opengraph-image.png',
   width: 1200,
   height: 630,
-  alt: 'HyperFrontend: compose your existing apps together securely, like Lego bricks.',
+  alt: DEFAULT_IMAGE_ALT,
 }
 
 /** Atom feed advertisement, repeated on every page a reader might subscribe from. */
@@ -25,65 +39,7 @@ export const DEFAULT_TWITTER_IMAGE = {
   url: '/twitter-image.png',
   width: 1200,
   height: 600,
-  alt: 'HyperFrontend: compose your existing apps together securely, like Lego bricks.',
-}
-
-/**
- * Remove fenced code blocks from markdown so derived descriptions never quote
- * code samples.
- *
- * @param markdown - Raw markdown content
- * @returns The markdown with fenced blocks removed
- */
-function stripCodeFences(markdown: string): string {
-  const kept: string[] = []
-  let inFence = false
-  for (const line of markdown.split('\n')) {
-    if (line.trimStart().startsWith('```')) {
-      inFence = !inFence
-      continue
-    }
-    if (!inFence) kept.push(line)
-  }
-  return kept.join('\n')
-}
-
-/**
- * Shorten a description to the snippet budget, cutting on a word boundary.
- *
- * @param text - Plain-text description candidate
- * @returns The text, truncated with an ellipsis when over budget
- */
-function truncateDescription(text: string): string {
-  if (text.length <= DESCRIPTION_MAX_LENGTH) return text
-  const cut = text.slice(0, DESCRIPTION_MAX_LENGTH - 1)
-  const lastSpace = cut.lastIndexOf(' ')
-  return `${cut.slice(0, lastSpace > 0 ? lastSpace : cut.length).trimEnd()}…`
-}
-
-/**
- * Derive a plain-text description from the first meaningful paragraph of a
- * markdown document: headings, badges, tables, block quotes, lists, and code
- * are skipped, inline markdown is stripped, and the result is truncated to
- * the snippet budget.
- *
- * @param markdown - Raw markdown content
- * @returns The derived description, or null when no suitable paragraph exists
- */
-function extractDescription(markdown: string): string | null {
-  for (const block of stripCodeFences(markdown).split(/\n[ \t]*\n/)) {
-    const paragraph = block.replace(/\s+/g, ' ').trim()
-    if (paragraph.length < 30) continue
-    if ('#!|><-*'.includes(paragraph.charAt(0)) || paragraph.startsWith('[')) continue
-    const text = paragraph
-      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-      .replace(/\[([^[\]]*)\]\([^)]*\)/g, '$1')
-      .replace(/[`*]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim()
-    if (text.length >= 30) return truncateDescription(text)
-  }
-  return null
+  alt: DEFAULT_IMAGE_ALT,
 }
 
 /** One `rel="alternate"` entry: where the representation lives, and what to call it. */
@@ -117,57 +73,89 @@ export function markdownAlternate(route: string, title: string): Record<string, 
   return { 'text/markdown': [{ url: markdownPathFor(route), title: `${title} as Markdown` }] }
 }
 
+/** An image a page is shared with in place of the site's own card. */
+interface CardImage {
+  /** Site-relative URL of the image */
+  url: string
+  /** What the image shows, for a reader who cannot see it */
+  alt: string
+}
+
 /**
  * What a page needs to be shared as a piece of writing rather than as a
  * destination.
  */
 interface SocialArticleOptions {
+  /** ISO date the writing was first published, when the page records one */
+  publishedTime?: string
   /** ISO date the page's claims were last re-established, when the page records one */
   modifiedTime?: string
+  /** Who wrote it */
+  authors?: string[]
+  /** What it is about, as the page tags it */
+  tags?: string[]
+}
+
+/** Everything a page's card is composed from. */
+interface SocialOptions {
+  /** Page title without the site suffix */
+  title: string
+  /** Page description */
+  description: string | undefined
+  /** Site-relative page path with a trailing slash */
+  path: string
+  /** Present when the page is a piece of writing, so it is shared as an article rather than as a website */
+  article?: SocialArticleOptions
+  /** Whether the page is rendered from a markdown source, and so has a counterpart to advertise */
+  hasMarkdown?: boolean
+  /** The image the page is shared with, when it has one of its own */
+  image?: CardImage
 }
 
 /**
- * Build the canonical, Open Graph, and Twitter fields shared by docs pages.
+ * Build the canonical, Open Graph, and Twitter fields every page carries.
  *
- * @param title - Page title without the site suffix
- * @param description - Page description
- * @param path - Site-relative page path with a trailing slash
- * @param article - Present when the page is a piece of writing, so it is shared as an article rather than as a website
- * @param hasMarkdown - Whether the page is rendered from a markdown source, and so has a counterpart to advertise
+ * Next merges a page's `openGraph` and `twitter` over the root layout's by
+ * replacing each object whole, so a field the layout sets and this leaves out
+ * is dropped from the page: the site name, the locale and the credited
+ * account are set here for that reason, not inherited.
+ *
+ * @param options - What the card is composed from
+ * @param options.title - Page title without the site suffix
+ * @param options.description - Page description
+ * @param options.path - Site-relative page path with a trailing slash
+ * @param options.article - Present when the page is shared as an article rather than as a website
+ * @param options.hasMarkdown - Whether the page has a Markdown counterpart to advertise
+ * @param options.image - The image the page is shared with, when it has one of its own
  * @returns Metadata slice with alternates, openGraph, and twitter populated
  */
-function buildSocialMetadata(
-  title: string,
-  description: string | undefined,
-  path: string,
-  article?: SocialArticleOptions,
-  hasMarkdown = false
-): Metadata {
+function buildSocialMetadata({ title, description, path, article, hasMarkdown = false, image }: SocialOptions): Metadata {
+  const common = {
+    title,
+    description,
+    url: path,
+    siteName: SITE_NAME,
+    locale: SITE_LOCALE,
+    images: [image ?? DEFAULT_OG_IMAGE],
+  }
   return {
     alternates: { canonical: path, types: hasMarkdown ? markdownAlternate(path, title) : undefined },
     openGraph: article
       ? {
-          title,
-          description,
-          url: path,
-          siteName: 'HyperFrontend',
+          ...common,
           type: 'article',
+          publishedTime: article.publishedTime,
           modifiedTime: article.modifiedTime,
-          images: [DEFAULT_OG_IMAGE],
+          authors: article.authors,
+          tags: article.tags && article.tags.length > 0 ? article.tags : undefined,
         }
-      : {
-          title,
-          description,
-          url: path,
-          siteName: 'HyperFrontend',
-          type: 'website',
-          images: [DEFAULT_OG_IMAGE],
-        },
+      : { ...common, type: 'website' },
     twitter: {
       card: 'summary_large_image',
       title,
       description,
-      images: [DEFAULT_TWITTER_IMAGE],
+      creator: TWITTER_CREATOR,
+      images: [image ?? DEFAULT_TWITTER_IMAGE],
     },
   }
 }
@@ -188,6 +176,8 @@ export interface PageMetadataOptions {
   feed?: boolean
   /** Present when the page is a piece of writing, so it is shared as an article rather than as a website */
   article?: SocialArticleOptions
+  /** Whether search engines should leave the page out of their index, for a page whose content lives only in the reader's browser */
+  noindex?: boolean
 }
 
 /**
@@ -208,6 +198,7 @@ export interface PageMetadataOptions {
  * @param options.markdown - Whether the page has a Markdown counterpart to advertise
  * @param options.feed - Whether to advertise the articles feed from this page too
  * @param options.article - Present when the page is shared as an article rather than as a website
+ * @param options.noindex - Whether search engines should leave the page out of their index
  * @returns Metadata with title, description, keywords, canonical, alternates, and social cards
  *
  * @example A hand-authored documentation page
@@ -227,12 +218,14 @@ export function getPageMetadata({
   markdown = false,
   feed = false,
   article,
+  noindex = false,
 }: PageMetadataOptions): Metadata {
-  const social = buildSocialMetadata(title, description, path, article, markdown)
+  const social = buildSocialMetadata({ title, description, path, article, hasMarkdown: markdown })
   return {
     title,
     description,
     ...(keywords ? { keywords } : {}),
+    ...(noindex ? { robots: { index: false, follow: true } } : {}),
     ...social,
     ...(feed ? { alternates: { ...social.alternates, types: { ...social.alternates?.types, ...ARTICLES_FEED_ALTERNATE } } } : {}),
   }
@@ -260,7 +253,7 @@ export function getLibraryMetadata(slug: string): Metadata {
     title: library.name,
     description: library.description,
     keywords: library.keywords,
-    ...buildSocialMetadata(library.name, library.description, path, undefined, true),
+    ...buildSocialMetadata({ title: library.name, description: library.description, path, hasMarkdown: true }),
   }
 }
 
@@ -280,8 +273,9 @@ export interface SubmoduleMetadataOptions {
 
 /**
  * Generate metadata for a library submodule documentation page. The
- * description comes from the submodule README's first meaningful paragraph,
- * falling back to the library's manifest description, then a generic sentence.
+ * description is the opening of the submodule README, the sentence the README
+ * gives itself (see `leadDescription`), falling back to the library's manifest
+ * description, then a generic sentence.
  *
  * @param options - Submodule page coordinates
  * @returns Metadata object with title, description, canonical, and social cards
@@ -292,14 +286,14 @@ export function getSubmoduleMetadata(options: SubmoduleMetadataOptions): Metadat
   const readme = getSubmoduleReadme(librarySlug, submodulePath)
   const library = getManifest()?.libraries.find((lib) => lib.packageName === packageName)
   const description =
-    (readme ? extractDescription(readme) : null) ??
+    (readme ? leadDescription(readme) : null) ??
     library?.description ??
     `Documentation for the ${submodulePath} entrypoint of ${packageName}.`
 
   return {
     title,
     description,
-    ...buildSocialMetadata(title, description, path, undefined, readme !== null),
+    ...buildSocialMetadata({ title, description, path, hasMarkdown: readme !== null }),
   }
 }
 
@@ -315,13 +309,14 @@ export function getGuidesIndexMetadata(): Metadata {
   return {
     title: 'Guides & Tutorials',
     description,
-    ...buildSocialMetadata('Guides & Tutorials', description, '/docs/guides/'),
+    ...buildSocialMetadata({ title: 'Guides & Tutorials', description, path: '/docs/guides/' }),
   }
 }
 
 /**
- * Generate metadata for a guide page. The description is the guide's problem
- * statement, the text a reader searching for this material would recognize.
+ * Generate metadata for a guide page. The description is the one its
+ * `meta.json` writes for search results and link cards, which the guide
+ * compiler holds to the snippet budget.
  *
  * A guide is shared as an article rather than as a website, dated by the day
  * its examples were last run: that is the claim the page actually makes about
@@ -339,15 +334,15 @@ export function getGuideMetadata(slug: string): Metadata {
 
   return {
     title: guide.title,
-    description: truncateDescription(guide.problem),
+    description: guide.description,
     keywords: [...guide.packages, ...guide.keywords],
-    ...buildSocialMetadata(
-      guide.title,
-      truncateDescription(guide.problem),
-      `/docs/guides/${slug}/`,
-      { modifiedTime: guide.verification.verifiedOn },
-      true
-    ),
+    ...buildSocialMetadata({
+      title: guide.title,
+      description: guide.description,
+      path: `/docs/guides/${slug}/`,
+      article: { modifiedTime: guide.verification.verifiedOn },
+      hasMarkdown: true,
+    }),
   }
 }
 
@@ -366,17 +361,17 @@ export function getSizeMetadata(slug: string): Metadata {
   }
 
   const title = `Size of ${entry.packageName}`
-  const description = `The bundle size of every entry point and export of ${entry.packageName}, and its publish size by format and by file, minified and compressed, version by version.`
+  const description = `Bundle and publish size of every entry point and export of ${entry.packageName}, minified and compressed, version by version.`
   return {
     title,
     description,
-    ...buildSocialMetadata(title, description, `${SIZES_ROUTE}/${slug}/`),
+    ...buildSocialMetadata({ title, description, path: `${SIZES_ROUTE}/${slug}/` }),
   }
 }
 
 /**
  * Generate metadata for a library architecture documentation page. The
- * description comes from the architecture doc's first meaningful paragraph,
+ * description is the opening of the architecture document,
  * falling back to the library's manifest description, then a generic sentence.
  *
  * @param librarySlug - The library URL slug
@@ -387,12 +382,12 @@ export function getArchitectureMetadata(librarySlug: string): Metadata {
   const packageName = library?.packageName ?? `@hyperfrontend/${librarySlug}`
   const title = `Architecture — ${packageName}`
   const doc = getLibraryArchitecture(librarySlug)
-  const description = (doc ? extractDescription(doc) : null) ?? library?.description ?? `Architecture documentation for ${packageName}.`
+  const description = (doc ? leadDescription(doc) : null) ?? library?.description ?? `Architecture documentation for ${packageName}.`
 
   return {
     title,
     description,
-    ...buildSocialMetadata(title, description, `/docs/libraries/${librarySlug}/architecture/`, undefined, doc !== null),
+    ...buildSocialMetadata({ title, description, path: `/docs/libraries/${librarySlug}/architecture/`, hasMarkdown: doc !== null }),
   }
 }
 
@@ -406,11 +401,16 @@ export function getRulesMetadata(librarySlug: string): Metadata {
   const library = getManifest()?.libraries.find((lib) => lib.slug === librarySlug)
   const packageName = library?.packageName ?? `@hyperfrontend/${librarySlug}`
   const title = `Rule catalogue — ${packageName}`
-  const description = `Every rule ${packageName} ships: what it checks, its options, the files it reads, whether it fixes, the preset that turns it on, and examples of code it reports and accepts.`
+  const description = `Every rule ${packageName} ships: what it checks, its options, whether it fixes, the preset that turns it on, and code it reports and accepts.`
   return {
     title,
     description,
-    ...buildSocialMetadata(title, description, `/docs/libraries/${librarySlug}/rules/`, undefined, getLibraryRules(librarySlug) !== null),
+    ...buildSocialMetadata({
+      title,
+      description,
+      path: `/docs/libraries/${librarySlug}/rules/`,
+      hasMarkdown: getLibraryRules(librarySlug) !== null,
+    }),
   }
 }
 
@@ -433,7 +433,7 @@ export function getChangelogMetadata(librarySlug: string): Metadata {
   return {
     title,
     description,
-    ...buildSocialMetadata(title, description, path),
+    ...buildSocialMetadata({ title, description, path }),
   }
 }
 
@@ -466,6 +466,41 @@ export function getFitAssessmentMetadata(lastReviewed: string): Metadata {
       'do I need microfrontends',
       'hyperfrontend',
     ],
-    ...buildSocialMetadata(title, description, '/docs/is-hyperfrontend-right-for-you/', { modifiedTime: lastReviewed }),
+    ...buildSocialMetadata({ title, description, path: '/docs/is-hyperfrontend-right-for-you/', article: { modifiedTime: lastReviewed } }),
+  }
+}
+
+/**
+ * Generate metadata for an article. An article is shared as a piece of
+ * writing: dated, credited, tagged, and shown with its own hero image when it
+ * has one.
+ *
+ * @param article - The article, as its frontmatter declares it
+ * @returns Metadata with title, description, authors, keywords, canonical, both alternates, and social cards
+ */
+export function getArticleMetadata(article: Article): Metadata {
+  const path = `/articles/${article.slug}/`
+  const social = buildSocialMetadata({
+    title: article.title,
+    description: article.description,
+    path,
+    article: {
+      publishedTime: article.date,
+      modifiedTime: article.updated || undefined,
+      authors: [article.author],
+      tags: article.tags,
+    },
+    image: article.heroImage ? { url: article.heroImage, alt: article.heroAlt } : undefined,
+  })
+  return {
+    title: article.title,
+    description: article.description,
+    authors: [{ name: article.author }],
+    keywords: [...article.tags, ...article.packages],
+    ...social,
+    alternates: {
+      canonical: path,
+      types: { ...ARTICLES_FEED_ALTERNATE, ...markdownAlternate(`/articles/${article.slug}`, article.title) },
+    },
   }
 }
