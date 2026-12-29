@@ -8,6 +8,6 @@ export interface Vault {
   readonly read: (label: string, password: string) => Promise<string | null>
   /** Returns the vault's password on the first call and null on every call after it */
   readonly getPassword: () => string | null
-  /** Closes the vault for good and clears its values and password from memory; every other member then throws */
+  /** Closes the vault for good and clears its values and password from memory; every other member then throws, and closing again does nothing */
   readonly close: () => void
 }
