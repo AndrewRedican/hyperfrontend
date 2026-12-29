@@ -2,7 +2,7 @@
 
 You will turn a directory holding one TypeScript file into a package that imports, requires, and type-checks correctly wherever it is installed, without hand-writing an exports map or wiring two bundlers together.
 
-Everything comes from [`@hyperfrontend/builder`](/docs/libraries/builder). It drives declaration emit through your own TypeScript, so both arrive as dev dependencies.
+Everything comes from [`@hyperfrontend/builder`](/docs/libraries/builder), including the TypeScript compiler that writes the declarations.
 
 ## Set up the project
 
@@ -53,10 +53,10 @@ And `tsconfig.json`, where [`rootDir`](https://www.typescriptlang.org/tsconfig/#
 }
 ```
 
-Then install the toolchain:
+Then install the builder:
 
 ```bash
-npm install --save-dev @hyperfrontend/builder typescript
+npm install --save-dev @hyperfrontend/builder
 ```
 
 ## Describe the build
