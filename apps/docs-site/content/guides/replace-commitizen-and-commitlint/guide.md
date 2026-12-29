@@ -2,7 +2,7 @@
 
 You will drop four packages and both of their configs, and keep the same workflow: a guided prompt for writing conventional commits, and a hook that refuses the ones that do not conform.
 
-`commitizen`, `cz-conventional-changelog`, `@commitlint/cli`, and `@commitlint/config-conventional` split one concern across two toolchains that have to be kept agreeing with each other. [`@hyperfrontend/versioning`](/docs/libraries/versioning) ships both halves as the [`cz` and `cl` bins](/docs/libraries/versioning/bin), reading one config file, with no runtime dependencies of its own.
+`commitizen`, `cz-conventional-changelog`, `@commitlint/cli`, and `@commitlint/config-conventional` split one concern across two toolchains that have to be kept agreeing with each other. [`@hyperfrontend/versioning`](/docs/libraries/versioning) ships both halves as the [`cz` and `cl` bins](/docs/libraries/versioning/bin), reading one config file, with no third-party runtime dependencies.
 
 ## 1. Swap the packages
 
@@ -53,6 +53,8 @@ npx cz
 The session walks type, scope, subject, body, breaking change, issue references, then a preview you confirm before it runs `git commit`. The subject step counts down the characters left in the header budget as you type, and the same ruleset warns inline, so a message that would fail the hook is visible before you reach it.
 
 Scope choices come from what you staged: each staged path resolves to its nearest project, and those project names become the list. Stage inside one package and that package is the only offer; stage nothing and the session stops and tells you to stage first. Cancelling with `Ctrl+C` exits `130` and writes nothing.
+
+The commit keeps printable ASCII only: accented letters and emoji are dropped, and a `"` or `\` is recorded with a backslash before it. A team whose commit messages need more than ASCII should keep commitizen.
 
 ## 4. Enforce it in the `commit-msg` hook
 
