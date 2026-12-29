@@ -1,6 +1,6 @@
 # Architecture
 
-How [`@hyperfrontend/linter`](https://www.hyperfrontend.dev/docs/libraries/linter/) is put together: one configuration per run, one parse per file, every rule's listeners run in a single traversal, and services computed once and shared.
+How [`@hyperfrontend/linter`](https://www.hyperfrontend.dev/docs/libraries/linter/) is put together: one configuration per run, one parse per file, one traversal for all rules, and services computed once and shared.
 
 ## System Overview
 

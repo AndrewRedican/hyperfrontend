@@ -1,6 +1,6 @@
 # helpers
 
-What a rule asks of a file beyond the tree it is handed: the tokens and comments around a node, scopes and variables, the properties of a JSON document, line and column positions, globs, a fix merged from several edits, and the parse of another file. The packaged rules use the same functions.
+Read what a lint rule needs from a file beyond the syntax tree it is handed, with the same functions the packaged rules use. They give the tokens and comments around a node, scopes and variables, the properties of a JSON document, line and column positions, globs, a fix merged from several edits, and the parse of another file.
 
 ## Usage
 

@@ -1,6 +1,6 @@
 # testing
 
-Specifies a rule with cases: valid texts that must report nothing, and invalid texts with the messages, positions and fixed text they must produce. [`testRule`](https://www.hyperfrontend.dev/docs/libraries/linter/testing/#api-testRule) declares one `node:test` test per case, so the specs run under `node --test` or any runner built on it.
+Specify a lint rule with test cases: valid texts that must report nothing, and invalid texts with the messages, positions and fixed text they must produce. The [`testRule`](https://www.hyperfrontend.dev/docs/libraries/linter/testing/#api-testRule) function declares one `node:test` test per case, so the specs run under `node --test` or any runner built on it.
 
 ## Usage
 
