@@ -199,8 +199,8 @@ jobs:
         uses: ./.github/actions/setup-monorepo
 
       - name: Pack the demo shells
-        # why: each demo whose shell the artifact host holds a name for is packed from this commit, and the one tarball of each is gathered in one directory
-        run: npx hf run service-artifact-host:pack-shells
+        # why: each demo whose shell the artifact host holds a name for is packed from this commit, and the one tarball of each is gathered in one directory; run-many runs the demos' own pack-shell tasks first, which a run of the one task would leave out
+        run: npx hf run-many -t pack-shells -p service-artifact-host
 
       - name: Upload the shells
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

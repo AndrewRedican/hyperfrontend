@@ -58,7 +58,7 @@ npx hf run service-artifact-host:test
 A built service starts with `node dist/apps/artifact-host/main.cjs`. The end-to-end suite packs the demo shells first, builds the same sources sealed with a stand-in issuer whose key set it serves on the loopback interface, publishes the shells, reads them back by digest, by name and version and by range, stops the service with `SIGTERM` and starts it again on the same data:
 
 ```bash
-npx hf run service-artifact-host:e2e
+npx hf run-many -t e2e -p service-artifact-host
 ```
 
 It also runs the two scripts described under [Publishing the shells](#publishing-the-shells): the one that publishes against the built service and against a stand-in for the host, and the one that gathers the packed tarballs on temporary directories.
@@ -72,10 +72,10 @@ The service is declared in [`.railway/railway.ts`](../../.railway/railway.ts), w
 The docs site installs the shell of each demo it embeds by its URL on the host, and its lock pins each one's integrity. The [main workflow](../../.github/workflows/README.md) releases them in two jobs. `shells` packs each demo's shell from the pushed commit and gathers the tarballs, with no permission to ask a token:
 
 ```bash
-npx hf run service-artifact-host:pack-shells
+npx hf run-many -t pack-shells -p service-artifact-host
 ```
 
-`artifact-host` then runs [`scripts/publish-shells.mjs`](scripts/publish-shells.mjs) on those tarballs once every leg has passed, and runs nothing else. It declares the GitHub environment `artifact-host`, which the one grant of the settings pins, so no other job's token publishes. The script reads each release as anyone does. A version the host holds is left as it is, and the line says whether the run packed the same bytes; a version it lacks is uploaded under a workload token of its own, sent again after a reset or a 502, 503 or 504, and read back through the public name to compare it byte for byte with the one sent. A run that releases nothing asks no token.
+`artifact-host` then runs [`scripts/publish-shells.mjs`](scripts/publish-shells.mjs) on those tarballs once every leg has passed, and runs nothing else. It declares the GitHub environment `artifact-host`, which the one grant of the settings pins, so no other job's token publishes. The script reads each release as anyone does. A version the host holds is left as it is, and the line says whether the run packed the same bytes; a version it lacks is uploaded under a workload token of its own, sent again after a reset or a 502, 503 or 504, and read back through the public name to compare it byte for byte with the one sent. A run that releases nothing asks no token. What the script reads from the disk leaves the machine only checked: it sends to the host's own origin or a loopback address and to no other, and only a tarball whose `package.json` names the package and the version its file name spells and which carries the release's manifest.
 
 A release keeps the first tarball it was uploaded with, so a shell reaches the docs site in two merges:
 

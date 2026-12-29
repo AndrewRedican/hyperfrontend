@@ -1,7 +1,8 @@
 /**
  * The script of the main run's `artifact-host` job, run as the job runs it against a stand-in for the host that answers what the suite
  * tells it to: a release it lacks and one it holds, with the bytes the run packed or with others, a request sent again, a refusal, a
- * read the host will not answer, and a job that may ask no token.
+ * read the host will not answer, and a job that may ask no token; and on what it must send nowhere: a file that is not the shell its name
+ * spells, and any destination but the host and this machine.
  *
  * @module service-artifact-host/e2e/publish-shells
  */
@@ -13,17 +14,44 @@ import { createServer } from 'node:http'
 import { after, afterEach, before } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
+import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
+import { gzipOf, npmFile, tarOf } from '../src/upload/__test-utils__/tar-writer'
 import { runPublishScript, serveTokens } from './__test-utils__/job'
+import { packShell } from './__test-utils__/shells'
 
 /** The workspace root, which the script is run from. */
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 
-/** The one tarball the suite publishes: the script reads its name and sends its bytes as they are. */
+/**
+ * Packs a shell as the suite publishes one: a `package.json` that names it, one module, and the manifest that lists them.
+ *
+ * @param pkg - The package the tarball holds.
+ * @param version - Its version.
+ * @returns The tarball.
+ */
+function shellOf(pkg: string, version: string): Buffer {
+  return packShell(
+    pkg,
+    version,
+    createMap([
+      ['package.json', Buffer.from(stringify({ name: pkg, version }))],
+      ['index.mjs', Buffer.from('export {}\n')],
+    ])
+  ).bytes
+}
+
+/** The one tarball the suite publishes: the script reads its name, checks the package inside against it and sends its bytes as they are. */
 const FILE = 'hyperfrontend-demo-clock-shell-1.2.3.tgz'
-const BYTES = Buffer.from('the bytes of a tarball, which the stand-in never unpacks')
+const BYTES = shellOf('@hyperfrontend/demo-clock-shell', '1.2.3')
+
+/** A package document alone, with no manifest beside it, and a module alone, with no package document. */
+const UNLISTED = Buffer.from(
+  gzipOf(tarOf([npmFile('package/package.json', Buffer.from(stringify({ name: '@hyperfrontend/demo-clock-shell', version: '1.2.3' })))]))
+)
+const UNNAMED = Buffer.from(gzipOf(tarOf([npmFile('package/index.mjs', Buffer.from('export {}\n'))])))
 
 /** One upload as the stand-in received it. */
 interface Upload {
@@ -279,6 +307,46 @@ describe('the publish script of the artifact-host job', () => {
         said: expect.stringContaining('refused with 409 version-withdrawn'),
       })
     })
+  })
+
+  describe('for a file that is not the shell its name spells', () => {
+    it.each([
+      ['plain bytes', Buffer.from('the bytes of a file that is no archive'), 'it is not a gzip archive'],
+      ['another package', shellOf('@hyperfrontend/demo-heartbeat-shell', '1.2.3'), 'it holds @hyperfrontend/demo-heartbeat-shell@1.2.3'],
+      [
+        'another version',
+        shellOf('@hyperfrontend/demo-clock-shell', '1.2.4'),
+        'it holds @hyperfrontend/demo-clock-shell@1.2.4, which packs as hyperfrontend-demo-clock-shell-1.2.4.tgz',
+      ],
+      ['an archive with no package document', UNNAMED, 'it holds no package.json with a name and a version'],
+      ['a package with no manifest', UNLISTED, 'it carries no hf-release.json'],
+      ['more than the host takes', Buffer.alloc(16 * 1024 * 1024 + 1), 'it is over 16 MiB'],
+    ])('asks the host nothing for %s, and exits 1 saying why it was not sent', async (_what, bytes, why) => {
+      temp.write(FILE, bytes)
+      const exit = await runPublishScript(ROOT, env(), temp.path)
+      expect({ code: exit.code, read: reads, sent: uploads.length, said: exit.stderr }).toEqual({
+        code: 1,
+        read: 0,
+        sent: 0,
+        said: expect.stringContaining(`shell demo-clock-shell@1.2.3: not sent: ${why}`),
+      })
+    })
+  })
+
+  describe('for a destination that is neither the host nor this machine', () => {
+    it.each(['https://example.com', 'http://artifacts.hyperfrontend.dev', 'ftp://127.0.0.1', 'nowhere'])(
+      'asks no token and sends nothing to %s, and exits 1',
+      async (named) => {
+        const before = minted
+        const exit = await runPublishScript(ROOT, { ...env(), HF_ARTIFACT_HOST: named }, directory())
+        expect({ code: exit.code, asked: minted - before, said: exit.stderr, written: exit.stdout }).toEqual({
+          code: 1,
+          asked: 0,
+          said: 'HF_ARTIFACT_HOST must be https://artifacts.hyperfrontend.dev or a loopback address: a tarball and a token are sent nowhere else\n',
+          written: '',
+        })
+      }
+    )
   })
 
   it('exits 1 for a directory that holds no shell', async () => {
