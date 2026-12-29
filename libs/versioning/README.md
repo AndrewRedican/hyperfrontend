@@ -44,124 +44,105 @@
   </a>
 </p>
 
-Versioning library with changelog parsing, conventional commits, and semver flow orchestration.
+Turns conventional commits into the next version and changelog entry, and ships the cz and cl commands that write and check those commits.
 
 • 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/versioning/)
 • 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fversioning)
 
 ## What is @hyperfrontend/versioning?
 
-@hyperfrontend/versioning provides a comprehensive toolkit for managing software versioning in JavaScript/TypeScript projects. The library is built on a **purely functional architecture** with factory functions, immutable data structures, and composable operations.
+[`@hyperfrontend/versioning`](https://www.hyperfrontend.dev/docs/libraries/versioning/) releases a package from its commit history: it reads the conventional commits since the last release, works out the next version, writes it to package.json with a new changelog entry, and commits the result. Two commands, [`cz`](https://www.hyperfrontend.dev/docs/libraries/versioning/bin/) and [`cl`](https://www.hyperfrontend.dev/docs/libraries/versioning/bin/), write and check those commits in the first place. It prepares a release; publishing it is left to you.
 
 ### Key Features
 
-- **Interactive Commit Author ([`cz`](https://www.hyperfrontend.dev/docs/libraries/versioning/bin/))** - `npx cz` launches a keystroke-live conventional-commit session, from type to preview, with clipboard paste and a redraw on terminal resize
-- **Commit Validator ([`cl`](https://www.hyperfrontend.dev/docs/libraries/versioning/bin/))** - `npx cl <path>` plugs into any `commit-msg` git hook to enforce your ruleset
-- **[Changelog Parsing](https://www.hyperfrontend.dev/docs/libraries/versioning/changelog/parse/)** - Parse CHANGELOG.md files into structured objects with lossless round-tripping
-- **[Conventional Commits](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/)** - Parse, validate, format, and classify messages following the [Conventional Commits](https://www.conventionalcommits.org/) specification
-- **[Semver Utilities](https://www.hyperfrontend.dev/docs/libraries/versioning/semver/)** - Parse, compare, increment, and validate [semantic versions](https://semver.org/)
-- **[Registry Client](https://www.hyperfrontend.dev/docs/libraries/versioning/registry/)** - Query [npm](https://www.npmjs.com/) registry for published versions and package metadata
-- **[Repository links](https://www.hyperfrontend.dev/docs/libraries/versioning/repository/)** - Generate platform-specific compare, commit, issue and file links for changelog entries ([GitHub](https://github.com/), [GitLab](https://about.gitlab.com/), [Forgejo](https://forgejo.org/) and [Codeberg](https://codeberg.org/), [Bitbucket](https://bitbucket.org/), [Azure DevOps](https://azure.microsoft.com/en-us/products/devops))
-- **[Monorepo Scope Filtering](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/classify/)** - Intelligent commit classification ensures changelogs only include relevant commits
-- **[Composable Operations](https://www.hyperfrontend.dev/docs/libraries/versioning/flow/)** - Build complex versioning workflows from simple, pure functions
-- **Zero External Dependencies** - Self-contained implementation with no third-party runtime dependencies
+- **[Commits written and checked by one rule set](https://www.hyperfrontend.dev/docs/libraries/versioning/bin/)** - `npx cz` builds a message from prompts, with scope choices taken from the staged files, and `npx cl` enforces the same rules in a `commit-msg` hook
+- **[A release in one call](https://www.hyperfrontend.dev/docs/libraries/versioning/flow/)** - read the published version, collect the commits since, bump, write the changelog and commit, with a dry run that writes nothing
+- **[No tags needed](https://www.hyperfrontend.dev/docs/libraries/versioning/flow/#the-default-release)** - the commits since a release start at the commit npm recorded when it was published
+- **[Monorepo attribution](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/classify/)** - each project's changelog lists the commits that concern it, by scope, touched files or a dependency's changes
+- **[Changelogs as data](https://www.hyperfrontend.dev/docs/libraries/versioning/changelog/)** - parse CHANGELOG.md into entries, sections and items, edit them, and write them back in a stable layout
+- **[Links for any Git host](https://www.hyperfrontend.dev/docs/libraries/versioning/repository/)** - compare, commit, issue and file links for GitHub, GitLab, Bitbucket, Azure DevOps, Forgejo and self-hosted instances
+- **[Semver the way npm reads it](https://www.hyperfrontend.dev/docs/libraries/versioning/semver/)** - parse, compare and bump versions, and test them against npm ranges
+- **No third-party dependencies** - every runtime dependency is another hyperfrontend package
 
 ### Architecture Highlights
 
-Parsing is bounded and predictable: every parser is a character-by-character state machine rather than a regular expression, so no input pattern can trigger catastrophic backtracking. Each entry point also rejects oversized input before processing it (10,240 characters for a commit message, 1 MB for a changelog file, 256 for a version string, 214 for a package name).
+The parsers read their input one character at a time instead of through regular expressions, so no input can make them backtrack, and each rejects oversized input before it starts. Git and npm only ever receive arguments that passed an allowlist. A release that cannot reach the registry stops rather than treat the package as unpublished.
 
-👉 See the [architecture guide](https://www.hyperfrontend.dev/docs/libraries/versioning/architecture/) for detailed design principles, data flow diagrams, and module composition.
+👉 See the [architecture guide](https://www.hyperfrontend.dev/docs/libraries/versioning/architecture/) for the design principles, the release sequence and the input limits.
 
 ## Why Use @hyperfrontend/versioning?
 
-### Type-Safe Changelog Manipulation
+A JavaScript project usually assembles this from several tools: [commitizen](https://github.com/commitizen/cz-cli) and [cz-conventional-changelog](https://github.com/commitizen/cz-conventional-changelog) to write commits, [commitlint](https://github.com/conventional-changelog/commitlint) to check them, and a release tool to turn them into versions and changelogs. Each brings its own configuration, and the writer and the checker have to be kept agreeing. Here one `commit.config.{js,mjs,cjs}` file configures both commands, and the [migration guide](https://www.hyperfrontend.dev/docs/guides/replace-commitizen-and-commitlint/) replaces the commit tools with this one.
 
-Working with CHANGELOG.md files programmatically typically involves fragile string manipulation. This library parses changelogs into fully typed data structures with factory functions for creating entries, sections, and items. Modify changelog content with confidence using immutable operations and round-trip safely back to markdown.
+The release is not a pipeline you accept whole, either. The commit parser, the bump rule, the changelog model and the registry client work on their own, and a flow's steps can be reordered, replaced or added to.
 
-### Unified Versioning Primitives
-
-Version management requires coordinating [semver](https://semver.org/) parsing, commit analysis, changelog generation, and registry queries. This library provides all these primitives in one cohesive package with consistent APIs. Query [npm](https://www.npmjs.com/) for published versions, parse commit history, calculate version bumps, and generate changelog entries, all composable into custom release workflows.
-
-### Zero-Dependency CI Integration
-
-Designed for automated pipelines where minimal attack surface matters. Zero external runtime dependencies and state-machine parsing ensure predictable performance on any input.
-
-### One-Stop Commit Toolchain
-
-The interactive [`cz`](https://www.hyperfrontend.dev/docs/libraries/versioning/bin/) and validator [`cl`](https://www.hyperfrontend.dev/docs/libraries/versioning/bin/) bins cover the same ground as [commitizen](https://github.com/commitizen/cz-cli) + [cz-conventional-changelog](https://github.com/commitizen/cz-conventional-changelog) + [@commitlint/cli](https://github.com/conventional-changelog/commitlint), in one package, with a config-driven session (`commit.config.{js,mjs,cjs}`), a live 72-char header countdown, and scope choices derived from staged files. Acknowledgment to those projects: they shaped the conventions this library now implements natively.
+It does not publish to npm or create a release on your Git host. For a monorepo that wants versioning and publishing as commands, [`@hyperfrontend/workspace`](https://www.hyperfrontend.dev/docs/libraries/workspace/) runs this package's flow as its version target.
 
 ## Installation
 
 ```bash
-npm install @hyperfrontend/versioning
+npm install --save-dev @hyperfrontend/versioning
 ```
 
 ## Quick Start
 
-### Parsing a Changelog
+### Write and check commits
 
-```typescript
-import { parseChangelog } from '@hyperfrontend/versioning'
-import fs from 'fs'
-
-// Parse existing changelog content
-const content = fs.readFileSync('CHANGELOG.md', 'utf-8')
-const changelog = parseChangelog(content)
-
-// Access entries
-for (const entry of changelog.entries) {
-  console.log(`Version ${entry.version} - ${entry.date}`)
-  for (const section of entry.sections) {
-    console.log(`  ${section.heading}: ${section.items.length} changes`)
-  }
-}
-
-// Access metadata
-// Formats: 'keep-a-changelog' (https://keepachangelog.com), 'conventional', etc.
-console.log(changelog.metadata.format)
+```bash
+git add src/
+npx cz
 ```
 
-### Parsing Conventional Commits
+`npx cz` prompts for each part of the message, previews it and commits it. A `commit-msg` hook that runs `npx cl "$1"` refuses messages that break the rules. The [CLIs page](https://www.hyperfrontend.dev/docs/libraries/versioning/bin/) has both commands' flags and exit codes.
+
+### Work out a release
 
 ```typescript
-import { parseConventionalCommit } from '@hyperfrontend/versioning'
+import { createConventionalFlow, executeFlow } from '@hyperfrontend/versioning'
 
-const commit = parseConventionalCommit('feat(api): add user authentication')
+const flow = createConventionalFlow({ dryRun: true })
+const result = await executeFlow(flow, 'lib-utils', process.cwd(), {
+  projectRoot: 'libs/utils',
+})
 
-console.log(commit.type) // 'feat'
-console.log(commit.scope) // ['api'], an array because `feat(a,b): x` names two
-console.log(commit.subject) // 'add user authentication'
-console.log(commit.breaking) // false
+console.log(result.state.nextVersion ?? 'no release needed')
 ```
 
-### Checking for Breaking Changes
+Without [`dryRun`](https://www.hyperfrontend.dev/docs/libraries/versioning/flow/models/#api-FlowConfig-prop-dryRun), the same call writes package.json and CHANGELOG.md and commits them. The [flow page](https://www.hyperfrontend.dev/docs/libraries/versioning/flow/) lists the steps and how a run fails.
+
+### Use the parts
 
 ```typescript
-import { parseConventionalCommit } from '@hyperfrontend/versioning'
+import { getSemverBump, parseConventionalCommit } from '@hyperfrontend/versioning/commits'
+import { format, increment, parseVersionStrict } from '@hyperfrontend/versioning/semver'
 
-// Breaking change via !
-const commit1 = parseConventionalCommit('feat(api)!: remove deprecated endpoint')
-console.log(commit1.breaking) // true
+const commit = parseConventionalCommit('feat(api)!: drop v1')
+const bump = getSemverBump(commit.type, commit.breaking) // 'major'
 
-// Breaking change via footer
-const commit2 = parseConventionalCommit(`fix: update API response format
-
-BREAKING CHANGE: Response structure has changed`)
-console.log(commit2.breaking) // true
-console.log(commit2.breakingDescription) // 'Response structure has changed'
+format(increment(parseVersionStrict('2.4.1'), bump)) // '3.0.0'
 ```
 
 ## API Overview
 
-The package publishes one subpath per concern, and the name of the import is the job it does. [`commits`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/) parses, validates, classifies and authors conventional commit messages. [`changelog`](https://www.hyperfrontend.dev/docs/libraries/versioning/changelog/) reads and writes CHANGELOG.md. [`semver`](https://www.hyperfrontend.dev/docs/libraries/versioning/semver/) parses, compares and increments versions and ranges. [`git`](https://www.hyperfrontend.dev/docs/libraries/versioning/git/), [`registry`](https://www.hyperfrontend.dev/docs/libraries/versioning/registry/) and [`workspace`](https://www.hyperfrontend.dev/docs/libraries/versioning/workspace/) cover the three things a release has to ask the world outside the process: the repository, the npm registry, and the packages on disk. [`repository`](https://www.hyperfrontend.dev/docs/libraries/versioning/repository/) turns a remote URL into the compare links a changelog entry carries. [`flow`](https://www.hyperfrontend.dev/docs/libraries/versioning/flow/) composes the rest into a release. The root entry re-exports all of them.
+Each concern is its own import path, such as [`@hyperfrontend/versioning/semver`](https://www.hyperfrontend.dev/docs/libraries/versioning/semver/), and the root entry re-exports them all.
 
-[`parseConventionalCommit`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/#api-parseConventionalCommit) is where most work starts: hand it the raw message and it returns a [`ConventionalCommit`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/models/#api-ConventionalCommit) carrying [`type`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/models/#api-ConventionalCommit-prop-type), [`subject`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/models/#api-ConventionalCommit-prop-subject), [`breaking`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/models/#api-ConventionalCommit-prop-breaking), the parsed [`footers`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/models/#api-ConventionalCommit-prop-footers) and a [`scope`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/models/#api-ConventionalCommit-prop-scope) that is a `readonly string[]` rather than a string, because `feat(a,b): x` names two. Its [`type`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/models/#api-ConventionalCommit-prop-type) and [`breaking`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/models/#api-ConventionalCommit-prop-breaking) go to [`getSemverBump`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/#api-getSemverBump), which answers [`major`](https://www.hyperfrontend.dev/docs/libraries/versioning/semver/models/#api-BumpType), [`minor`](https://www.hyperfrontend.dev/docs/libraries/versioning/semver/models/#api-BumpType), [`patch`](https://www.hyperfrontend.dev/docs/libraries/versioning/semver/models/#api-BumpType) or [`none`](https://www.hyperfrontend.dev/docs/libraries/versioning/semver/models/#api-BumpType), and that answer plus a parsed version goes to [`increment`](https://www.hyperfrontend.dev/docs/libraries/versioning/semver/#api-increment). All three are pure functions over plain data.
+| Entry                                                                               | For                                                                                         |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| [`commits`](https://www.hyperfrontend.dev/docs/libraries/versioning/commits/)       | Parsing, validating, formatting and attributing commits, and the interactive commit session |
+| [`changelog`](https://www.hyperfrontend.dev/docs/libraries/versioning/changelog/)   | Reading, editing and writing CHANGELOG.md                                                   |
+| [`semver`](https://www.hyperfrontend.dev/docs/libraries/versioning/semver/)         | Parsing, comparing and bumping versions, and npm ranges                                     |
+| [`flow`](https://www.hyperfrontend.dev/docs/libraries/versioning/flow/)             | Releases: the presets, the steps and the executor that runs them                            |
+| [`git`](https://www.hyperfrontend.dev/docs/libraries/versioning/git/)               | History, tags and status; staging, committing and tagging                                   |
+| [`registry`](https://www.hyperfrontend.dev/docs/libraries/versioning/registry/)     | What npm has published                                                                      |
+| [`workspace`](https://www.hyperfrontend.dev/docs/libraries/versioning/workspace/)   | A monorepo's packages, their dependency graph and cascading bumps                           |
+| [`repository`](https://www.hyperfrontend.dev/docs/libraries/versioning/repository/) | Compare, commit, issue and file links from a remote URL                                     |
 
-[`parseChangelog`](https://www.hyperfrontend.dev/docs/libraries/versioning/changelog/#api-parseChangelog) turns a CHANGELOG.md into an addressable tree of entries, sections and items, and [`serializeChangelog`](https://www.hyperfrontend.dev/docs/libraries/versioning/changelog/#api-serializeChangelog) writes that tree back to markdown, so a file read and rewritten unedited comes back as itself. Those parsers, and the commit parsers beside them, are hand-written character state machines rather than regular expressions.
+Every model, option, step and result type is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/versioning/#api-reference).
 
-Two bins ship alongside the API, and neither asks you to import anything: `npx cz` runs the interactive session that authors a conventional commit, and `npx cl <path>` validates one message from a `commit-msg` hook. For unattended releases, [`createConventionalFlow`](https://www.hyperfrontend.dev/docs/libraries/versioning/flow/#api-createConventionalFlow) assembles the ordered steps (fetch the published version, analyse commits, calculate the bump, generate the changelog entry, update package.json, write, commit, tag) and [`executeFlow`](https://www.hyperfrontend.dev/docs/libraries/versioning/flow/#api-executeFlow) runs them against a virtual file system, so a dry run reports the whole diff without touching disk.
+## Limitations
 
-Every model, option, step and outcome type is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/versioning/#api-reference).
+- **Commit and tag messages are ASCII.** Accented letters, emoji and any other character outside printable ASCII are dropped before git sees the message, and a `"` or `\` is recorded with a backslash before it. This applies to `npx cz` and to the release commit.
+- **Paths are restricted.** A path holding anything but letters, digits, `/ \ - _ .` and spaces makes the git operations throw, so a project kept in a folder such as `packages/@acme/app` cannot be released.
 
 ## Compatibility
 
@@ -189,10 +170,6 @@ The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend
 | ------ | ----------- | :------------: |
 | ESM    | `index.mjs` |       ✅       |
 | CJS    | `index.cjs` |       ❌       |
-
-## Security
-
-All parsers use state-machine tokenization with O(n) complexity and enforce input length limits (commit messages: 10KB, changelog files: 1MB) to prevent resource exhaustion. Character-by-character parsing eliminates regex-based vulnerabilities.
 
 ## Part of hyperfrontend
 

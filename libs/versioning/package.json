@@ -1,7 +1,7 @@
 {
   "name": "@hyperfrontend/versioning",
   "version": "0.14.3",
-  "description": "Versioning library with changelog parsing, conventional commits, and semver flow orchestration.",
+  "description": "Turns conventional commits into the next version and changelog entry, and ships the cz and cl commands that write and check those commits.",
   "dependencies": {
     "@hyperfrontend/forge": "0.13.2",
     "@hyperfrontend/immutable-api-utils": "1.0.10",

@@ -1,6 +1,6 @@
 {
   "name": "lib-versioning",
-  "description": "Versioning library with changelog parsing, conventional commits, and semver flow orchestration.",
+  "description": "Turns conventional commits into the next version and changelog entry, and ships the cz and cl commands that write and check those commits.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "library",
   "tags": ["type:util", "scope:public"],
