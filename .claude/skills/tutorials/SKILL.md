@@ -19,16 +19,17 @@ A tutorial ships as a guide unit: `apps/docs-site/content/guides/<slug>/` holdin
 
 What the body must corroborate:
 
-| Field           | Must agree with                                                                        |
-| --------------- | -------------------------------------------------------------------------------------- |
-| `type`          | the quadrant the body is written in                                                    |
-| `title`         | the `guide.md` H1 (not enforced by the compiler; keep them identical)                  |
-| `problem`       | the situation the opening puts the reader in                                           |
-| `outcome`       | the working result the last step produces                                              |
-| `prerequisites` | rendered above the body as "Before you start"; state them there, never in the body     |
-| `related`       | rendered below the body as onward links; put every outbound link here, not in the body |
-| `apis`          | the symbols the lesson teaches; validated against the generated API data               |
-| `verification`  | `demo` requires `source`; `authored` requires `verifiedAgainst` + `verifiedOn`         |
+| Field           | Must agree with                                                                                 |
+| --------------- | ----------------------------------------------------------------------------------------------- |
+| `type`          | the quadrant the body is written in                                                             |
+| `title`         | the `guide.md` H1 (not enforced by the compiler; keep them identical)                           |
+| `problem`       | the situation the opening puts the reader in                                                    |
+| `outcome`       | the working result the last step produces                                                       |
+| `prerequisites` | rendered above the body as "Before you start"; state them there, never in the body              |
+| `related`       | rendered below the body as onward links; put every outbound link here, not in the body          |
+| `apis`          | the symbols the lesson teaches; validated against the generated API data                        |
+| `sourceLinks`   | code of this repository that runs what the guide sets up; rendered as "Running in this project" |
+| `verification`  | `demo` requires `source`; `authored` requires `verifiedAgainst` + `verifiedOn`                  |
 
 `packages` is the only statement of which packages a guide concerns, since the filesystem no longer says. `packages[0]` is the package the tutorial is primarily about and decides which library page surfaces it; list every other package it genuinely involves after it, so a cross-cutting tutorial is reachable from all of them. Every entry must be a documented package. Slugs are global, flat, and must be unique: the directory name is the URL, and grouping folders are deliberately absent because `meta.json` already carries the taxonomy.
 
