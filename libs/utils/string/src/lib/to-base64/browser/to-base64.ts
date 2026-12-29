@@ -8,7 +8,7 @@ import { bytesToBinaryString } from '../../utils/bytes-to-binary-string'
  *
  * @param text - The UTF-8 string to encode
  * @param urlSafe - Whether to use URL-safe base64 encoding (replaces + and / with - and _)
- * @param keepPadding - Whether to keep padding characters (=) in the output
+ * @param keepPadding - Whether URL-safe output keeps its trailing `=` padding; standard output always keeps it
  * @returns The base64 encoded string
  *
  * @example Standard base64
