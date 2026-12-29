@@ -30,8 +30,20 @@ export const frameworkDetectors: FrameworkDetector[] = [
   { id: 'astro', name: 'Astro', category: 'meta-framework', detect: astroDetector },
 ]
 
+/** The framework each meta-framework builds on, by id. */
+const BASE_FRAMEWORK: Readonly<Record<string, string>> = {
+  nextjs: 'react',
+  remix: 'react',
+  gatsby: 'react',
+  nuxt: 'vue',
+  sveltekit: 'svelte',
+}
+
 /**
  * Detect all frontend frameworks in project.
+ *
+ * A detected meta-framework is returned as an entry of its own and is also named in the
+ * `metaFrameworks` of the framework it builds on, when that framework is detected too.
  *
  * @param projectPath - Project directory path
  * @param packageJson - Optional pre-loaded package.json
@@ -59,5 +71,9 @@ export function detectFrontendFrameworks(projectPath: string, packageJson?: Pack
     }
   }
 
-  return results.sort((a, b) => b.confidence - a.confidence)
+  const sorted = results.sort((a, b) => b.confidence - a.confidence)
+  return sorted.map((detection) => {
+    const metaFrameworks = sorted.filter((meta) => BASE_FRAMEWORK[meta.id] === detection.id)
+    return metaFrameworks.length > 0 ? { ...detection, metaFrameworks } : detection
+  })
 }

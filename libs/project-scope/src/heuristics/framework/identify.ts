@@ -145,7 +145,11 @@ export function identifyFrameworks(projectPath: string, options?: IdentifyFramew
 
   const metaFrameworks: FrameworkInfo[] = []
   for (const detection of detections.frontendFrameworks) {
-    if (detection.category === 'meta-framework' && detection.confidence >= minConfidence) {
+    if (
+      detection.category === 'meta-framework' &&
+      detection.confidence >= minConfidence &&
+      !metaFrameworks.some((m) => m.id === detection.id)
+    ) {
       metaFrameworks.push({
         id: detection.id,
         name: detection.name,

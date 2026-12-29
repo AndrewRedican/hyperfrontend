@@ -1,6 +1,8 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { describe, expect, it } from '@hyperfrontend/testing'
+import { useTempDir } from '@hyperfrontend/testing/fs'
 import { writeNestedFixtures } from './__test-utils__/write-fixtures'
 import { analyzeProject } from './analyze'
 
@@ -258,5 +260,20 @@ describe('analyzeProject', () => {
       const result = analyzeProject(emptyDir)
       expect(result).toEqual(expect.objectContaining({ projectType: expect.any(String) }))
     })
+  })
+})
+
+describe('analyzeProject meta-frameworks', () => {
+  const tempDir = useTempDir({ prefix: 'analyze-meta-test-' })
+
+  it('names the meta-framework on the framework it builds on', () => {
+    writeFileSync(
+      join(tempDir.path, 'package.json'),
+      JSON.stringify({ dependencies: { react: '^18.2.0', 'react-dom': '^18.2.0', next: '^14.0.0' } })
+    )
+    mkdirSync(join(tempDir.path, 'src'))
+    writeFileSync(join(tempDir.path, 'src', 'App.tsx'), 'export const App = () => null\n')
+
+    expect(analyzeProject(tempDir.path).frameworks.find((f) => f.id === 'react')?.metaFrameworks).toEqual(['nextjs'])
   })
 })

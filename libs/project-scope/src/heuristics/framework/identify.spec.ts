@@ -1,6 +1,8 @@
-import { resolve } from 'node:path'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { beforeEach } from 'node:test'
 import { describe, expect, it } from '@hyperfrontend/testing'
+import { useTempDir } from '@hyperfrontend/testing/fs'
 import { writeFixtures } from '../../__test-utils__/write-fixtures'
 import { identifyFrameworks, usesFramework, clearFrameworkIdentificationCache } from './identify'
 
@@ -142,6 +144,12 @@ describe('identifyFrameworks', () => {
   })
 
   describe('meta-framework detection', () => {
+    it('lists a meta-framework once, though its base framework also names it', () => {
+      const result = identifyFrameworks(NEXTJS_APP, { skipCache: true })
+
+      expect(result.metaFrameworks.filter((f) => f.id === 'nextjs')).toHaveLength(1)
+    })
+
     it('detects meta-frameworks like Next.js', () => {
       const result = identifyFrameworks(NEXTJS_APP)
 
@@ -393,5 +401,20 @@ describe('identifyFrameworks nested meta-frameworks extraction', () => {
     for (const meta of highThreshold.metaFrameworks) {
       expect(meta.confidence).toBeGreaterThanOrEqual(95)
     }
+  })
+})
+
+describe('identifyFrameworks with a base framework scored above its meta-framework', () => {
+  const tempDir = useTempDir({ prefix: 'identify-meta-test-' })
+
+  it('lists the meta-framework the base framework names', () => {
+    writeFileSync(
+      join(tempDir.path, 'package.json'),
+      JSON.stringify({ dependencies: { react: '^18.2.0', 'react-dom': '^18.2.0', next: '^14.0.0' } })
+    )
+    mkdirSync(join(tempDir.path, 'src'))
+    writeFileSync(join(tempDir.path, 'src', 'App.tsx'), 'export const App = () => null\n')
+
+    expect(identifyFrameworks(tempDir.path, { skipCache: true }).metaFrameworks.map((f) => f.id)).toEqual(['nextjs'])
   })
 })

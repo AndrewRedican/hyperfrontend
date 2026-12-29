@@ -67,3 +67,17 @@ describe('frameworkDetectors', () => {
     }
   })
 })
+
+describe('detectFrontendFrameworks meta-frameworks', () => {
+  it('names a detected meta-framework on the framework it builds on', () => {
+    const result = detectFrontendFrameworks('/some/path', { dependencies: { react: '^18.0.0', next: '^14.0.0' } })
+
+    expect(result.find((framework) => framework.id === 'react')?.metaFrameworks?.map((meta) => meta.id)).toEqual(['nextjs'])
+  })
+
+  it('names no meta-framework on a framework none builds on', () => {
+    const result = detectFrontendFrameworks('/some/path', { dependencies: { react: '^18.0.0' } })
+
+    expect(result.find((framework) => framework.id === 'react')?.metaFrameworks).toBeUndefined()
+  })
+})
