@@ -6,9 +6,11 @@ You will run a piece of background work on an interval inside a service's own pr
 
 The examples come from a small service that refreshes a table of currency rates from an upstream API every fifteen minutes and serves the latest table at `/rates`. Put your own work in the turn.
 
+The links marked "example" lead to the statistics service of this project, which collects from npm on schedules beside its listener.
+
 ## 1. Write the turn so that a signal can stop it
 
-A turn receives a [`TurnContext`](/docs/libraries/server#api-TurnContext). Hand its [`signal`](/docs/libraries/server#api-TurnContext-prop-signal) to everything the turn waits on: the schedule aborts it when the service stops, when the turn runs past its deadline, and when a lease is lost. A turn is never stopped by force, so one that ignores the signal keeps the service from stopping until its deadline.
+A turn receives a [`TurnContext`](/docs/libraries/server#api-TurnContext). Hand its [`signal`](/docs/libraries/server#api-TurnContext-prop-signal) to everything the turn waits on: the schedule aborts it when the service stops, when the turn runs past its deadline, and when a lease is lost. A turn is never stopped by force, so one that ignores the signal keeps the service from stopping until its deadline. [(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/statistics/src/schedules.ts#L102-L114)
 
 ```ts
 // rates.ts
@@ -57,6 +59,8 @@ const environment = defineEnvironment({
   },
 })
 ```
+
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/statistics/src/environment.ts#L127-L133)
 
 `RATES_EVERY` is then written as `15m` or `1h`, and `RATES_CURRENCIES` as `USD, GBP, JPY`. A value outside the bounds stops the service before it starts, with every problem listed:
 
@@ -117,6 +121,8 @@ refreshing = startSchedule(
 )
 ```
 
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/statistics/src/schedules.ts#L213-L229)
+
 The first turn starts at once and the next one interval after the last one ends, so a slow turn never piles up behind itself. [`maxTurnMs`](/docs/libraries/server#api-ScheduleOptions-prop-maxTurnMs) is the turn's deadline: past it the signal aborts and the turn is logged as `timed-out`. [`annotate`](/docs/libraries/server#api-TurnContext) adds a field to the turn's log line; use it for counts and outcomes, never for data you would not want in a log.
 
 ## 5. Close the schedule before the listener
@@ -133,6 +139,8 @@ return {
   },
 }
 ```
+
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/statistics/src/statistics.ts#L186-L194)
 
 [`close`](/docs/libraries/server#api-Schedule) cuts the wait between turns, aborts the turn in flight and resolves once that turn has unwound. The whole stop has to fit under the service's [`stopTimeoutMs`](/docs/libraries/server#api-ServiceDefinition-prop-stopTimeoutMs), 15 seconds by default, together with the listener's grace of 10 seconds, so a turn has about 5 seconds to unwind after its signal aborts. Raise `stopTimeoutMs` if yours needs longer; [closing a schedule](/docs/libraries/server/architecture#closing-a-schedule) has the full budget.
 

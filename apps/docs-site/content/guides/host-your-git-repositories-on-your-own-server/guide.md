@@ -4,6 +4,8 @@ You will run your own Git host at an address like `https://git.acme.example`: pe
 
 [`@hyperfrontend/forge`](/docs/libraries/forge) is one Node.js process and one directory. These steps set it up on a Linux server with [systemd](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html) to keep it running and [Caddy](https://caddyserver.com/docs/) for HTTPS, with Google for sign-in. Any other OpenID Connect provider works the same way.
 
+The links marked "example" lead to the Forge instance that holds this project's own repository, and the platform file that deploys it.
+
 ## 1. Install it
 
 Create a user for it, a directory for its settings, and the install. The linter renders the READMEs on its pages:
@@ -52,6 +54,8 @@ Save this as `/etc/forge/forge.json`. [`namespaces`](/docs/libraries/forge/servi
 }
 ```
 
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/forge/service.config.ts#L14-L44)
+
 No secret goes in this file. It names the variable that holds one.
 
 ## 4. Write the environment
@@ -74,6 +78,8 @@ FORGE_SESSION_KEYS=k1:the-key-you-made
 FORGE_GOOGLE_CLIENT_SECRET=your-client-secret
 FORGE_BACKUP_DIR=/mnt/backups/forge
 ```
+
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/.railway/railway.ts#L359-L386)
 
 Keep `HOST` and `FORGE_TRUSTED_PROXY_HOPS` together: the first lets only the proxy on this machine reach the port, and the second believes what that proxy says about who is calling.
 
@@ -134,6 +140,8 @@ Open `https://git.acme.example`, sign in, and read the subject on your profile a
 ```json
 "owners": [{ "issuer": "https://accounts.google.com", "subject": "the-subject-you-read" }],
 ```
+
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/forge/service.config.ts#L26-L28)
 
 Then run `sudo systemctl restart forge`. An owner creates repositories and decides who may use them. Everyone else who signs in sees the public ones and those you add them to.
 

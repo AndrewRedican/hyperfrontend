@@ -6,6 +6,8 @@ A webhook receiver is a public address that anyone can post to, and the host may
 
 The examples come from a receiver for the event each host sends when a CI run finishes, posting to a chat's incoming webhook that takes `{ "text": "..." }`, as Slack's and Mattermost's do. Swap the event and the action for your own as you go.
 
+The links marked "example" lead to the run-state service of this project, which takes GitHub's deliveries of its pipeline's runs.
+
 ## 1. Start a service that listens
 
 Install the packages: [`@hyperfrontend/forge`](/docs/libraries/forge/any-host) verifies and reads the deliveries, [`@hyperfrontend/server`](/docs/libraries/server) runs the service and [`@hyperfrontend/logging`](/docs/libraries/logging) reports a failed post:
@@ -134,6 +136,8 @@ const count = perRepository.get(repository.path)
 if (count === undefined) throw httpError(403, 'repository-unwatched')
 ```
 
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/run-state/src/host/github/events.ts#L85-L94)
+
 `perRepository` is the next step's.
 
 ## 5. Count it, and drop a redelivery
@@ -156,6 +160,8 @@ const perRepository = new Map(
   ])
 )
 ```
+
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/run-state/src/host/github/events.ts#L195-L199)
 
 The host sends a delivery again when someone presses its redeliver, replay or resend button. A redelivery passes every check above, so act on a key only the first time you see it. The event's [`delivery`](/docs/libraries/forge#api-WebhookEventBase-prop-delivery) is that key, the same on every redelivery: on GitLab the delivery's `webhook-id`, and on GitHub and Forgejo the SHA-256 of the body, since GitHub's delivery id is outside its signature and Forgejo's changes on a replay.
 

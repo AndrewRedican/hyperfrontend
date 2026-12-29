@@ -6,6 +6,8 @@ You will run a service that keeps its state in one SQLite file knowing what each
 
 The examples come from a small service that hands out invitation codes: a code is an entry of the key-value store that is taken when it is redeemed, and each redemption is a record in the audit log.
 
+The links marked "example" lead to the statistics service of this project, which runs on these stores.
+
 ## 1. Open the stores first and close them last
 
 Call [`openSqliteStores`](/docs/libraries/server/store/sqlite#api-openSqliteStores) at the top of the start function of [`defineService`](/docs/libraries/server#api-defineService). Close the stores when the listener fails to start, and otherwise after it, so that no request in flight meets a closed store:
@@ -69,6 +71,8 @@ export const service = defineService({
 })
 ```
 
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/statistics/src/statistics.ts#L169-L194)
+
 The [`path`](/docs/libraries/server/store/sqlite#api-SqliteOptions-prop-path) is absolute and its directory exists, on a volume of the machine itself. The open is synchronous, so a file that cannot be opened stops the service ahead of its `started` line. With `STORE_PATH=/var/lib/invites/store.db` and no such directory, the output begins:
 
 ```text
@@ -112,7 +116,7 @@ A call of the stores holds the lock for one statement or one short transaction. 
 
 ## 4. Keep every process on the file on one machine
 
-Two processes may open one file: the old and the new process of a deploy, or two replicas on one volume. They can open a new file on the same instant. Each sees what the other committed at once, so a code created by one process is redeemed by the other, and a `take` gives an entry to one of them: of two processes that redeem one code at the same moment, one answers 200 and the other 404.
+Two processes may open one file: the old and the new process of a deploy, or two replicas on one volume. They can open a new file on the same instant. Each sees what the other committed at once, so a code created by one process is redeemed by the other, and a `take` gives an entry to one of them: of two processes that redeem one code at the same moment, one answers 200 and the other 404. [(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/.railway/railway.ts#L338-L343)
 
 A file on a network share is refused when it is opened, with `ERR_STORE_SQLITE_WAL_UNAVAILABLE`. Replicas on more than one machine take an implementation of the same store interfaces over a database they share. What a newer release may change in the file while an older one still runs on it is under [one SQLite file](/docs/libraries/server/architecture#one-sqlite-file).
 

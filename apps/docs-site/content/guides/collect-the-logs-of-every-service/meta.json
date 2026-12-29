@@ -11,6 +11,10 @@
     "verifiedAgainst": "@hyperfrontend/server@0.7.0",
     "verifiedOn": "2026-12-16"
   },
+  "sourceLinks": [
+    { "label": "Log service", "path": "apps/logs" },
+    { "label": "A service that sends its lines", "path": "apps/forge/src/lines.ts" }
+  ],
   "complexity": "intermediate",
   "estMinutes": 20,
   "apis": [

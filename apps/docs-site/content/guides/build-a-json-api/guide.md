@@ -4,6 +4,8 @@ You will build an HTTP API that reads and checks JSON, tells a caller exactly wh
 
 The steps grow one file, the definition of a service on [`@hyperfrontend/server`](/docs/libraries/server), until it holds a small notes API. Replace the notes with your own data as you go.
 
+The links marked "example" lead to the JSON services this project runs for its own documentation site.
+
 ## 1. Start from a service with one route
 
 Install the package, then write the definition. Each [`route`](/docs/libraries/server#api-route) has a method, a path and a function that returns a response, and the [`router`](/docs/libraries/server#api-router) holds them by name:
@@ -36,6 +38,8 @@ export const service = defineService({
 })
 ```
 
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/statistics/src/statistics.ts#L151-L154)
+
 ```ts
 // main.ts
 import { runService } from '@hyperfrontend/server'
@@ -57,6 +61,8 @@ const readNote = route('GET', '/notes/:id', (request) => {
   return jsonResponse(200, note)
 })
 ```
+
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/statistics/src/sizes/routes.ts#L89-L97)
 
 Query values come from `request.query.get('name')`, which answers `null` for a name that was not sent.
 
@@ -93,6 +99,8 @@ const fromTheApp = cors({
 })
 ```
 
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/run-state/src/run-state.ts#L230-L237)
+
 ```ts
 steps: [health(), fromTheApp, router({ listNotes, readNote, addNote })],
 ```
@@ -116,6 +124,8 @@ const perAddress = rateLimit({
   subject: (_request, { client }) => ({ tenant: 'notes', key: addressKey(client.address) }),
 })
 ```
+
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/gateway/src/gateway.ts#L34-L45)
 
 ```ts
 steps: [
@@ -211,6 +221,8 @@ export const service = defineService({
   },
 })
 ```
+
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/statistics/src/service.ts#L9-L23)
 
 The last argument of `put` is the version you expect to replace: `null` creates, and a number replaces that version only, so two callers never overwrite each other without noticing. Before this holds data you care about, [set the file up for production](/docs/guides/run-the-sqlite-stores-in-production).
 

@@ -11,6 +11,7 @@
     "verifiedAgainst": "@hyperfrontend/workspace@0.12.0",
     "verifiedOn": "2026-12-20"
   },
+  "sourceLinks": [{ "label": "This repository's hooks", "path": "hooks.config.ts" }],
   "complexity": "beginner",
   "estMinutes": 10,
   "apis": [

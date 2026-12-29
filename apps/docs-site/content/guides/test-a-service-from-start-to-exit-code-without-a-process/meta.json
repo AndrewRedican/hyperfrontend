@@ -11,6 +11,7 @@
     "verifiedAgainst": "@hyperfrontend/server@0.2.0",
     "verifiedOn": "2026-11-22"
   },
+  "sourceLinks": [{ "label": "Log service's harness", "path": "apps/logs/src/__test-utils__/run.ts" }],
   "complexity": "intermediate",
   "estMinutes": 15,
   "apis": [

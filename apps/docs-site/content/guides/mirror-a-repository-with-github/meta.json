@@ -11,6 +11,7 @@
     "verifiedAgainst": "@hyperfrontend/forge@0.6.0",
     "verifiedOn": "2026-12-19"
   },
+  "sourceLinks": [{ "label": "Forge instance", "path": "apps/forge" }],
   "complexity": "intermediate",
   "estMinutes": 15,
   "apis": [

@@ -11,6 +11,7 @@
     "verifiedAgainst": "@hyperfrontend/server@0.3.0",
     "verifiedOn": "2026-12-05"
   },
+  "sourceLinks": [{ "label": "Statistics collectors", "path": "apps/statistics/src/schedules.ts" }],
   "complexity": "intermediate",
   "estMinutes": 20,
   "apis": [

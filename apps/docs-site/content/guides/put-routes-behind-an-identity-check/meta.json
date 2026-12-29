@@ -11,6 +11,10 @@
     "verifiedAgainst": "@hyperfrontend/server@0.3.0",
     "verifiedOn": "2026-12-05"
   },
+  "sourceLinks": [
+    { "label": "Service keys on every route", "path": "apps/logs/src/logs.ts" },
+    { "label": "Bearer tokens and keys", "path": "apps/run-state/src/run-state.ts" }
+  ],
   "complexity": "intermediate",
   "estMinutes": 15,
   "apis": [

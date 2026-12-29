@@ -11,6 +11,10 @@
     "verifiedAgainst": "@hyperfrontend/server@0.3.0",
     "verifiedOn": "2026-12-05"
   },
+  "sourceLinks": [
+    { "label": "Forge's sign-in", "path": "libs/forge/src/service/sign-in.ts" },
+    { "label": "Its settings", "path": "apps/forge/service.config.ts" }
+  ],
   "complexity": "intermediate",
   "estMinutes": 25,
   "apis": [

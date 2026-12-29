@@ -11,6 +11,10 @@
     "verifiedAgainst": "@hyperfrontend/server@0.9.1",
     "verifiedOn": "2026-12-26"
   },
+  "sourceLinks": [
+    { "label": "Shield", "path": "apps/shield" },
+    { "label": "A service connected to it", "path": "apps/gateway/src/gateway.ts" }
+  ],
   "complexity": "intermediate",
   "estMinutes": 25,
   "apis": [

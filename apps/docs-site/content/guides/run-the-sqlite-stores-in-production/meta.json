@@ -11,6 +11,10 @@
     "verifiedAgainst": "@hyperfrontend/server@0.4.0",
     "verifiedOn": "2026-12-06"
   },
+  "sourceLinks": [
+    { "label": "Statistics service", "path": "apps/statistics/src/service.ts" },
+    { "label": "Log service", "path": "apps/logs" }
+  ],
   "complexity": "intermediate",
   "estMinutes": 20,
   "apis": [

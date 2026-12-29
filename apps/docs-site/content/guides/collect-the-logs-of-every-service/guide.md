@@ -4,6 +4,8 @@ You will run one small service that keeps the log lines of all your others for a
 
 Both halves come with [`@hyperfrontend/server`](/docs/libraries/server): your services send their lines with the [`/lines`](/docs/libraries/server/lines) entry, and the collector keeps them in a [line store](/docs/libraries/server/store/sqlite#api-openSqliteLineStore), a SQLite file that needs Node.js 24. Every service still writes to standard output as before. If the collector is down, your services carry on, and only lines they could not deliver are missing from it.
 
+The links marked "example" lead to the log service this project runs for its own services.
+
 ## 1. Make a key for each service
 
 Each service gets its own key, and the collector files lines under the name of the key they came with. A service can therefore never write under another's name. Make one more for yourself, to read with:
@@ -11,6 +13,8 @@ Each service gets its own key, and the collector files lines under the name of t
 ```bash
 openssl rand -base64 48
 ```
+
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/logs/service.config.ts#L10-L22)
 
 Run it once per key and keep the results where you keep your other secrets.
 
@@ -139,6 +143,8 @@ export const service = defineService({
 })
 ```
 
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/logs/src/logs.ts#L128-L157)
+
 ```ts
 // main.ts
 import { runService } from '@hyperfrontend/server'
@@ -173,6 +179,8 @@ export const service = defineService({
 })
 ```
 
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/forge/src/lines.ts#L33-L49)
+
 Then set both variables where the service runs, with that service's own key:
 
 ```ini
@@ -184,7 +192,7 @@ Without them the service only writes to standard output, so nothing changes on y
 
 ## 4. Keep the collector private
 
-Log lines say a lot about a system. Run the collector on a private network, where your services can reach it and the internet cannot, and put `https` in front of it if the traffic crosses a network you do not control. Keep its file on a volume that survives a deploy.
+Log lines say a lot about a system. Run the collector on a private network, where your services can reach it and the internet cannot, and put `https` in front of it if the traffic crosses a network you do not control. Keep its file on a volume that survives a deploy. [(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/.railway/railway.ts#L338-L343)
 
 ## Check it worked
 

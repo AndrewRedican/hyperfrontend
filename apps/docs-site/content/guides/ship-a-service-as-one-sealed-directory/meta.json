@@ -11,6 +11,10 @@
     "verifiedAgainst": "@hyperfrontend/workspace@0.13.6",
     "verifiedOn": "2026-12-26"
   },
+  "sourceLinks": [
+    { "label": "Log service", "path": "apps/logs" },
+    { "label": "Its build target", "path": "apps/logs/project.json" }
+  ],
   "complexity": "intermediate",
   "estMinutes": 15,
   "apis": [

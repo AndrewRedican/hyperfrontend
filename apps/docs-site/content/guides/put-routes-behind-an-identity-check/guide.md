@@ -6,6 +6,8 @@ The identity entry of [`@hyperfrontend/server`](/docs/libraries/server/identity)
 
 The examples come from a small service with a public status route, one report route that needs a caller and an admin table that needs a caller with the role `admin`. Its callers are other programs that present a service key. If your callers present something else, use the authenticator for that credential in step 1; every later step stays the same.
 
+The links marked "example" lead to services this project runs that check their callers this way.
+
 ## 1. Choose the authenticator for the credential your callers present
 
 An identity step is built from a list of authenticators, each of which reads one kind of credential:
@@ -17,6 +19,8 @@ An identity step is built from a list of authenticators, each of which reads one
 | A token your own service issued and keeps by digest               | [`registryToken`](/docs/libraries/server/identity#api-registryToken)           |
 | A session cookie from a sign-in at an OpenID Connect provider     | [`sessionCookie`](/docs/libraries/server/identity#api-sessionCookie)           |
 | A caller a gateway in front of this service has already verified  | [`forwardedPrincipal`](/docs/libraries/server/identity#api-forwardedPrincipal) |
+
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/run-state/src/run-state.ts#L195-L203)
 
 List more than one when a route accepts more than one kind of credential. A credential that is presented and wrong ends the request with 401: it never falls through to the next authenticator.
 
@@ -131,6 +135,8 @@ const open = router({
 })
 ```
 
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/statistics/src/sizes/routes.ts#L89-L106)
+
 ## 6. Restrict routes to a role
 
 Add [`requireRole`](/docs/libraries/server/identity#api-requireRole) behind the identity step. It lets through a caller with at least one of the roles it names, and answers every other caller 403. In front of the admin table, it goes in the same chain:
@@ -144,6 +150,8 @@ const admin = chain(
   })
 )
 ```
+
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/logs/src/routes/writers.ts#L85-L95)
 
 To restrict one route, pass the same pair to `guard` as `chain(callers.step, requireRole('admin'))`. [`requireScope`](/docs/libraries/server/identity#api-requireScope) works the same way for a credential that was issued narrowed to a scope. It narrows only a credential that carries scopes: one whose scopes are `null`, as a session's always are, passes every scope, so a route that must keep sessions out also needs a role or a check of [`principal.credential.kind`](/docs/libraries/server/identity#api-Credential-prop-kind).
 
@@ -162,6 +170,8 @@ return startService(
   { report: context.report }
 )
 ```
+
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/run-state/src/run-state.ts#L230-L239)
 
 - **[`health`](/docs/libraries/server#api-health) and [`readiness`](/docs/libraries/server#api-readiness) come first.** A probe carries no credentials, and an identity step ahead of them answers it 401.
 - **[`cors`](/docs/libraries/server#api-cors) comes ahead of the identity step.** A browser's [preflight](https://developer.mozilla.org/en-US/docs/Glossary/Preflight_request) carries no credentials, so an identity step ahead of `cors` refuses every one. List the header your credential travels in under [`headers`](/docs/libraries/server#api-CorsOptions-prop-headers). `cors` tells a browser what it may read; the identity step is what decides who may call.
