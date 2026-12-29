@@ -2,8 +2,14 @@ import type { UnknownClass, RegisteredIterableClassEntry, Config } from '../mode
 import { keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { isMarker } from '../is-marker'
 
+/**
+ * Classes registered with `registerClassTypes`, which `getType` reports by their own name as distinct data types
+ */
 export const registeredClasses: UnknownClass[] = []
 
+/**
+ * How each class the traversal helpers walk into is created, listed, read, written and emptied: arrays and plain objects, plus any added with `registerIterableClass`
+ */
 export const registeredIterableClasses: RegisteredIterableClassEntry[] = [
   {
     classRef: Array,
