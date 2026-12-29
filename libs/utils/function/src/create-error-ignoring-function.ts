@@ -11,19 +11,19 @@ const isThenable = (value: unknown): value is PromiseLike<unknown> =>
   typeof (value as PromiseLike<unknown> | undefined)?.then === 'function'
 
 /**
- * Creates a wrapper function that silently ignores any errors thrown by the wrapped void function.
- * This function is specifically for wrapping functions that do not return a value (void functions).
- * Exceptions are swallowed without any logging or handling, as is the rejection of a promise the function
- * returns. The wrapped function is called with the receiver the wrapper was invoked on, so a method wrapped
+ * Creates a wrapper function that silently ignores any errors thrown by the wrapped function, and discards
+ * whatever it returns. Exceptions are swallowed without any logging or handling, as is the rejection of a
+ * promise the function returns. The wrapped function is called with the receiver the wrapper was invoked on, so a method wrapped
  * in place keeps its `this`.
  *
  * @param func - The void function to be wrapped.
  * @returns A wrapped version of the input function that ignores errors.
  *
- * @example Safely parsing invalid JSON
+ * @example Notifying every listener even when one throws
  * ```typescript
- * const safeParse = createErrorIgnoringFunction(() => JSON.parse('invalid'))
- * safeParse() // silently fails without throwing
+ * const listeners: Array<() => void> = []
+ * const notify = createErrorIgnoringFunction((listener: () => void) => listener())
+ * listeners.forEach((listener) => notify(listener)) // a listener that throws does not stop the rest
  * ```
  *
  * @example Sending a beacon that may fail

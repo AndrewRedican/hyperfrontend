@@ -1,12 +1,10 @@
 /* lint-disable typescript/no-explicit-any */
 
 /**
- * Creates a wrapper function around a given function to ensure that it can be executed only once.
- * The result of the first execution is stored and returned for all subsequent calls. This makes the function
- * ideal for use cases where a particular operation, such as an initialization or setup, must be performed
- * only once, and its result reused thereafter. This is useful in scenarios like setting up configurations,
- * initializing singletons, or similar one-time operations. The wrapped function is called with the
- * receiver the wrapper was invoked on, so a method wrapped in place keeps its `this`.
+ * Creates a wrapper that calls the given function on its first call only, and returns that result to every
+ * later call, whatever arguments the later call passes. A first call that throws still counts: the error
+ * reaches that caller, and every later call returns `undefined` without trying again. The wrapped function
+ * is called with the receiver the wrapper was invoked on, so a method wrapped in place keeps its `this`.
  *
  * @param func - The function to be wrapped for single execution.
  * @returns A wrapped version of the input function that executes once and returns the same result for all subsequent calls.
