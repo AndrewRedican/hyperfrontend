@@ -50,8 +50,8 @@ jobs:
         id: plan
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        # why: a task the change since an earlier run of this pull request leaves out keeps that run's outcome; however the search for earlier results ends, the plan can still run everything
-        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts plan --inherit --summary --hand-off --checks
+        # why: a task the change since an earlier run of this pull request leaves out keeps that run's outcome; however the search for earlier results ends, the plan can still run everything; a library about to release under a name npm has never seen is warned of here, since only a person can create the name and the merge would otherwise be the first to say so
+        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts plan --inherit --new-names --summary --hand-off --checks
 
       - name: Upload plan
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
