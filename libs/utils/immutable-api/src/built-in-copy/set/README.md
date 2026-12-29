@@ -1,5 +1,5 @@
 # set
 
-Locked, prototype-pollution-resistant copy of the global `Set` constructor.
+A factory for the `Set` constructor, captured when the module is first evaluated, so a script that replaces the global later cannot change the sets you build.
 
-The `Set` constructor is wrapped in a [`createSet`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/set/#api-createSet) factory at module-load time and frozen into a tamper-proof namespace, so unique-value collection construction keeps working even if the global `Set` is later patched. Effective only when imported before any untrusted code has had a chance to mutate the prototype chain.
+The set it returns still calls `Set.prototype.add` and `Set.prototype.has` as they stand when called. Like every `built-in-copy` entry, it holds the originals only if you [import it before untrusted code](https://www.hyperfrontend.dev/docs/guides/harden-code-against-prototype-pollution/).

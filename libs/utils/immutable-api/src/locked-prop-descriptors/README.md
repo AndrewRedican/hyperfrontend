@@ -1,26 +1,19 @@
 # locked-prop-descriptors
 
-Property descriptor builder for non-writable, non-configurable property definitions.
+Builds the property descriptor for one locked value, to pass to `Object.defineProperty` when you define the property yourself.
 
-## Overview
-
-`lockedPropertyDescriptors()` returns a descriptor map suitable for `Object.defineProperties` that locks every property as both non-writable and non-configurable, while leaving enumeration controllable per-property. Use it when you need `Object.defineProperties`-style bulk application but want the safety profile of `locked-props`, for example when freezing a class prototype, an exported namespace object, or the public surface of a factory result.
-
-## Usage
+[`lockedPropertyDescriptors`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/locked-prop-descriptors/#api-lockedPropertyDescriptors) takes a value and an optional enumerable flag, `false` by default, and returns `{ value, writable: false, configurable: false, enumerable }`. It is the primitive [`lockedProps`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/locked-props/#api-lockedProps) applies to each pair; reach for it when a locked property should be enumerable, or when it sits in a descriptor map beside properties that stay writable.
 
 ```typescript
 import { lockedPropertyDescriptors } from '@hyperfrontend/immutable-api-utils/locked-prop-descriptors'
 
-const descriptors = lockedPropertyDescriptors({
-  name: 'service',
-  version: '1.0.0',
-  build: () => ({}),
-})
+const plugin = Object.defineProperties(
+  {},
+  {
+    name: lockedPropertyDescriptors('analytics', true),
+    enabled: { value: true, writable: true, enumerable: true },
+  }
+)
 
-const surface = Object.defineProperties({}, descriptors)
-surface.name = 'spoofed' // TypeError in strict mode
+Object.keys(plugin) // ['name', 'enabled']
 ```
-
-## When to use
-
-Pick `locked-prop-descriptors/` when you want full control over how the descriptors are applied (custom target object, mixing with non-locked descriptors, mass-defining on a prototype). For the more common case of locking properties on an object you already have, `locked-props/` is the higher-level shortcut.

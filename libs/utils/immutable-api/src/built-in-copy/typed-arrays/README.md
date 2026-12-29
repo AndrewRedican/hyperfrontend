@@ -1,5 +1,5 @@
 # typed-arrays
 
-Locked, prototype-pollution-resistant copies of the global `ArrayBuffer`, `SharedArrayBuffer`, `DataView`, and [`TypedArray`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/TypedArray) constructors.
+Factories for `ArrayBuffer`, `SharedArrayBuffer`, `DataView` and every typed array, with its `.from()` and `.of()`, captured when the module is first evaluated.
 
-Factory wrappers for `Uint8Array`, `Uint8ClampedArray`, `Uint16Array`, `Uint32Array`, `Int8Array`, `Int16Array`, `Int32Array`, `Float32Array`, `Float64Array`, `BigInt64Array`, `BigUint64Array`, plus `ArrayBuffer`, `SharedArrayBuffer`, and `DataView`, are captured at module-load time and frozen into a tamper-proof namespace, so binary buffer construction stays trustworthy even if the globals are later patched. Effective only when imported before any untrusted code has had a chance to mutate the prototype chain.
+[`createSharedArrayBuffer`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/typed-arrays/#api-createSharedArrayBuffer) throws a `TypeError` where `SharedArrayBuffer` is hidden, as on a page without cross-origin isolation; the module itself still imports there. The arrays the factories return still use their live prototype methods. Like every `built-in-copy` entry, it holds the originals only if you [import it before untrusted code](https://www.hyperfrontend.dev/docs/guides/harden-code-against-prototype-pollution/).
