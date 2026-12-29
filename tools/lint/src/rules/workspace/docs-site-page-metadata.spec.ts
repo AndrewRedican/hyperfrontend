@@ -5,19 +5,19 @@ import rule from './docs-site-page-metadata.ts'
 testRule(rule, {
   valid: [
     {
-      name: "#3 import type { Metadata } from 'next'",
+      name: '#3 an article composed by its helper',
       path: '/root/repo/apps/docs-site/src/app/articles/[slug]/page.tsx',
-      text: "import type { Metadata } from 'next'\n\nexport async function generateMetadata(): Promise<Metadata> {\n  return { title: 'Article' }\n}\n\nexport default function Page() { return null }",
+      text: "import type { Metadata } from 'next'\nimport { getArticleMetadata } from '@/lib/metadata'\n\nexport async function generateMetadata(): Promise<Metadata> {\n  return getArticleMetadata(article)\n}\n\nexport default function Page() { return null }",
     },
     {
-      name: "#4 import type { Metadata } from 'next'",
+      name: '#4 an arrow generateMetadata',
       path: '/root/repo/apps/docs-site/src/app/demos/page.tsx',
-      text: "import type { Metadata } from 'next'\n\nexport const generateMetadata = (): Metadata => ({ title: 'Demos' })\n\nexport default function Page() { return null }",
+      text: "import type { Metadata } from 'next'\nimport { getPageMetadata } from '@/lib/metadata'\n\nexport const generateMetadata = (): Metadata => getPageMetadata({ title: 'Demos', description: 'The demos.', path: '/demos/' })\n\nexport default function Page() { return null }",
     },
     {
-      name: "#5 import type { Metadata } from 'next'",
+      name: '#5 metadata exported by a specifier, with its path in a constant',
       path: '/root/repo/apps/docs-site/src/app/docs/contributing/page.tsx',
-      text: "import type { Metadata } from 'next'\n\nconst metadata: Metadata = { title: 'Contributing', description: 'How to contribute.' }\n\nexport { metadata }\n\nexport default function Page() { return null }",
+      text: "import type { Metadata } from 'next'\nimport { getPageMetadata } from '@/lib/metadata'\n\nconst metadata: Metadata = getPageMetadata({ title: 'Contributing', description: 'How to contribute.', path: CONTRIBUTING_ROUTE })\n\nexport { metadata }\n\nexport default function Page() { return null }",
     },
     {
       name: "#6 export { metadata } from './shared-metadata'",
@@ -50,14 +50,19 @@ testRule(rule, {
       text: "import type { Metadata } from 'next'\nimport { getSubmoduleMetadata } from '@/lib/metadata'\n\nexport function generateMetadata(): Metadata {\n  return getSubmoduleMetadata({\n    librarySlug: 'versioning',\n    packageName: '@hyperfrontend/versioning',\n    submodulePath: 'commits/parse',\n    path: 42,\n  })\n}\n\nexport default function Page() { return null }",
     },
     {
-      name: "#19 import type { Metadata } from 'next'",
+      name: '#19 an undefined title outside the metadata export',
       path: '/root/repo/apps/docs-site/src/app/docs/page.tsx',
-      text: "import type { Metadata } from 'next'\n\nexport const metadata: Metadata = { title: 'Docs', description: 'The docs.' }\n\nexport default function Page() {\n  const options = { title: undefined }\n  return options === null ? null : null\n}",
+      text: "import type { Metadata } from 'next'\nimport { getPageMetadata } from '@/lib/metadata'\n\nexport const metadata: Metadata = getPageMetadata({ title: 'Docs', description: 'The docs.', path: '/docs/' })\n\nexport default function Page() {\n  const options = { title: undefined }\n  return options === null ? null : null\n}",
     },
     {
-      name: "#21 import type { Metadata } from 'next'",
+      name: '#21 a computed key and a spread beside the path',
       path: '/root/repo/apps/docs-site/src/app/docs/page.tsx',
-      text: "import type { Metadata } from 'next'\n\nconst key = 'title'\n\nexport const metadata: Metadata = { [key]: undefined, title: 'Docs', description: 'The docs.' }\n\nexport default function Page() { return null }",
+      text: "import type { Metadata } from 'next'\nimport { getPageMetadata } from '@/lib/metadata'\n\nconst key = 'title'\n\nexport const metadata: Metadata = getPageMetadata({ [key]: undefined, ...base, title: 'Docs', description: 'The docs.', path: '/docs/' })\n\nexport default function Page() { return null }",
+    },
+    {
+      name: 'a page helper given its options in a variable',
+      path: '/root/repo/apps/docs-site/src/app/docs/manifesto/page.tsx',
+      text: "import type { Metadata } from 'next'\nimport { getPageMetadata } from '@/lib/metadata'\n\nexport const metadata: Metadata = getPageMetadata(options)\n\nexport default function Page() { return null }",
     },
   ],
   invalid: [
@@ -92,10 +97,10 @@ testRule(rule, {
         },
       ],
       output:
-        "import type { Metadata } from 'next'\nimport { Breadcrumb } from '@/components/breadcrumb'\nimport Link from 'next/link'\n\nexport const metadata: Metadata = {\n  title: undefined,\n  description: undefined,\n}\n\nexport default function Page() { return null }",
+        "import type { Metadata } from 'next'\nimport { Breadcrumb } from '@/components/breadcrumb'\nimport { getPageMetadata } from '@/lib/metadata'\nimport Link from 'next/link'\n\nexport const metadata: Metadata = getPageMetadata({\n  title: undefined,\n  description: undefined,\n  path: '/docs/new-guide/',\n})\n\nexport default function Page() { return null }",
     },
     {
-      name: '#26 ',
+      name: '#26 an empty page',
       path: '/root/repo/apps/docs-site/src/app/docs/empty/page.tsx',
       text: '',
       errors: [
@@ -109,7 +114,7 @@ testRule(rule, {
         },
       ],
       output:
-        "import type { Metadata } from 'next'\n\nexport const metadata: Metadata = {\n  title: undefined,\n  description: undefined,\n}\n",
+        "import type { Metadata } from 'next'\nimport { getPageMetadata } from '@/lib/metadata'\n\nexport const metadata: Metadata = getPageMetadata({\n  title: undefined,\n  description: undefined,\n  path: '/docs/empty/',\n})\n",
     },
     {
       name: "#27 import { LibraryDocPage } from '@/components/library-doc-pag…",
@@ -163,7 +168,7 @@ testRule(rule, {
         "import type { Metadata } from 'next'\nimport { getSubmoduleMetadata } from '@/lib/metadata'\n\nexport function generateMetadata(): Metadata {\n  return getSubmoduleMetadata({\n    librarySlug: 'utils/ui',\n    packageName: '@hyperfrontend/ui-utils',\n    submodulePath: 'dom',\n    path: '/docs/libraries/utils/ui/dom/',\n  })\n}\n\nexport default function Page() { return null }",
     },
     {
-      name: '#32 export default function Page() { return null }',
+      name: '#32 a dynamic page with no imports',
       path: '/root/repo/apps/docs-site/src/app/articles/[slug]/page.tsx',
       text: 'export default function Page() { return null }',
       errors: [
@@ -177,10 +182,10 @@ testRule(rule, {
         },
       ],
       output:
-        "import type { Metadata } from 'next'\n\nexport function generateMetadata(): Metadata {\n  return {\n    title: undefined,\n    description: undefined,\n  }\n}\n\nexport default function Page() { return null }",
+        "import type { Metadata } from 'next'\nimport { getPageMetadata } from '@/lib/metadata'\n\nexport function generateMetadata(): Metadata {\n  return getPageMetadata({\n    title: undefined,\n    description: undefined,\n    path: undefined,\n  })\n}\n\nexport default function Page() { return null }",
     },
     {
-      name: '#34 export default function Page() { return null }',
+      name: '#34 the utilities index',
       path: '/root/repo/apps/docs-site/src/app/docs/libraries/utils/page.tsx',
       text: 'export default function Page() { return null }',
       errors: [
@@ -194,10 +199,10 @@ testRule(rule, {
         },
       ],
       output:
-        "import type { Metadata } from 'next'\n\nexport const metadata: Metadata = {\n  title: undefined,\n  description: undefined,\n}\n\nexport default function Page() { return null }",
+        "import type { Metadata } from 'next'\nimport { getPageMetadata } from '@/lib/metadata'\n\nexport const metadata: Metadata = getPageMetadata({\n  title: undefined,\n  description: undefined,\n  path: '/docs/libraries/utils/',\n})\n\nexport default function Page() { return null }",
     },
     {
-      name: '#35 export default function Page() { return null }',
+      name: '#35 the root page',
       path: '/root/repo/apps/docs-site/src/app/page.tsx',
       text: 'export default function Page() { return null }',
       errors: [
@@ -211,7 +216,7 @@ testRule(rule, {
         },
       ],
       output:
-        "import type { Metadata } from 'next'\n\nexport const metadata: Metadata = {\n  title: undefined,\n  description: undefined,\n}\n\nexport default function Page() { return null }",
+        "import type { Metadata } from 'next'\nimport { getPageMetadata } from '@/lib/metadata'\n\nexport const metadata: Metadata = getPageMetadata({\n  title: undefined,\n  description: undefined,\n  path: '/',\n})\n\nexport default function Page() { return null }",
     },
     {
       name: "#36 'use client'",
@@ -230,32 +235,47 @@ testRule(rule, {
       output: null,
     },
     {
-      name: "#39 import type { Metadata } from 'next'",
+      name: '#39 placeholders left in a dynamic page',
       path: '/root/repo/apps/docs-site/src/app/articles/[slug]/page.tsx',
-      text: "import type { Metadata } from 'next'\n\nexport function generateMetadata(): Metadata {\n  return {\n    title: undefined,\n    description: undefined,\n  }\n}\n\nexport default function Page() { return null }",
+      text: "import type { Metadata } from 'next'\nimport { getPageMetadata } from '@/lib/metadata'\n\nexport function generateMetadata(): Metadata {\n  return getPageMetadata({\n    title: undefined,\n    description: undefined,\n    path: undefined,\n  })\n}\n\nexport default function Page() { return null }",
       errors: [
         {
           message: 'Complete the metadata placeholder: replace undefined with the page title.',
-          line: 5,
+          line: 6,
           column: 12,
-          endLine: 5,
+          endLine: 6,
           endColumn: 21,
         },
         {
           message: 'Complete the metadata placeholder: replace undefined with the page description.',
-          line: 6,
+          line: 7,
           column: 18,
-          endLine: 6,
+          endLine: 7,
           endColumn: 27,
+        },
+        {
+          message: 'Complete the metadata placeholder: replace undefined with the page path.',
+          line: 8,
+          column: 11,
+          endLine: 8,
+          endColumn: 20,
         },
       ],
       output: null,
     },
     {
-      name: '#40 export const metadata = {',
+      name: '#40 a metadata object written out by hand',
       path: '/root/repo/apps/docs-site/src/app/docs/new-guide/page.tsx',
       text: "export const metadata = {\n  'title': undefined,\n  description: 'Real description.',\n}\n\nexport default function Page() { return null }",
       errors: [
+        {
+          message:
+            "Compose the page's metadata with a helper of @/lib/metadata (getPageMetadata for a hand-written page). A metadata object written out by hand inherits the root layout's card, so a shared link presents the page as the home page.",
+          line: 1,
+          column: 1,
+          endLine: 4,
+          endColumn: 2,
+        },
         {
           message: 'Complete the metadata placeholder: replace undefined with the page title.',
           line: 2,
@@ -306,6 +326,38 @@ testRule(rule, {
       output:
         "import type { Metadata } from 'next'\nimport { DEFAULT_OG_IMAGE, getLibraryMetadata } from '@/lib/metadata'\n\nexport function generateMetadata(): Metadata {\n  return getLibraryMetadata('logging')\n}\n\nexport default function Page() { return null }",
     },
+    {
+      name: 'a hand-written page whose path is not its route',
+      path: '/root/repo/apps/docs-site/src/app/docs/quick-start/page.tsx',
+      text: "import type { Metadata } from 'next'\nimport { getPageMetadata } from '@/lib/metadata'\n\nexport const metadata: Metadata = getPageMetadata({ title: 'Quick Start', description: 'Start.', path: '/docs/quickstart/' })\n",
+      errors: [
+        {
+          message: "The path argument does not match this page route; expected '/docs/quick-start/'.",
+          line: 4,
+          column: 104,
+          endLine: 4,
+          endColumn: 123,
+        },
+      ],
+      output:
+        "import type { Metadata } from 'next'\nimport { getPageMetadata } from '@/lib/metadata'\n\nexport const metadata: Metadata = getPageMetadata({ title: 'Quick Start', description: 'Start.', path: '/docs/quick-start/' })\n",
+    },
+    {
+      name: 'a metadata object beside an imported helper it never calls',
+      path: '/root/repo/apps/docs-site/src/app/docs/result/page.tsx',
+      text: "import type { Metadata } from 'next'\nimport { DEFAULT_OG_IMAGE } from '@/lib/metadata'\n\nexport const metadata: Metadata = { title: 'Result', openGraph: { images: [DEFAULT_OG_IMAGE] } }\n",
+      errors: [
+        {
+          message:
+            "Compose the page's metadata with a helper of @/lib/metadata (getPageMetadata for a hand-written page). A metadata object written out by hand inherits the root layout's card, so a shared link presents the page as the home page.",
+          line: 4,
+          column: 1,
+          endLine: 4,
+          endColumn: 97,
+        },
+      ],
+      output: null,
+    },
   ],
 })
 
@@ -315,7 +367,7 @@ testRule(rule, {
     {
       name: 'a member callee and a spread argument',
       path: '/repo/apps/docs-site/src/app/docs/libraries/versioning/commits/parse/page.tsx',
-      text: "export const metadata = {}\nlib.getSubmoduleMetadata({})\ngetSubmoduleMetadata({ ...base, [key]: 'x' })",
+      text: "import { getSubmoduleMetadata } from '@/lib/metadata'\nexport const metadata = {}\nlib.getSubmoduleMetadata({})\ngetSubmoduleMetadata({ ...base, [key]: 'x' })",
     },
   ],
   invalid: [],

@@ -1,8 +1,9 @@
 /**
  * Every app-router page of the documentation site exports its metadata the way its route calls
  * for: a library, architecture, changelog or submodule page through the matching helper with
- * arguments that match the route, any other page through `metadata` or `generateMetadata`, and
- * no client page at all. A missing export is inserted with placeholders to complete.
+ * arguments that match the route, any other page through a helper of `@/lib/metadata` (a
+ * hand-written page through `getPageMetadata`, with the route's own path), and no client page at
+ * all. A missing export is inserted with placeholders to complete.
  *
  * @module rules/workspace/docs-site-page-metadata
  */
@@ -32,6 +33,15 @@ interface Insertion {
 /** The names a metadata export goes by. */
 const EXPORT_NAMES = ['metadata', 'generateMetadata']
 
+/** The module whose helpers compose a page's canonical address and link card. */
+const METADATA_MODULE = '@/lib/metadata'
+
+/** The helper a hand-written or dynamic page composes its metadata with. */
+const PAGE_HELPER = 'getPageMetadata'
+
+/** The properties a metadata placeholder leaves for a human to complete. */
+const PLACEHOLDERS = ['title', 'description', 'path']
+
 /** The arguments of the submodule helper, in order. */
 const SUBMODULE_ARGUMENTS = ['librarySlug', 'packageName', 'submodulePath', 'path']
 
@@ -49,6 +59,8 @@ const MESSAGES = {
     'Docs-site pages must export metadata or generateMetadata. The autofix inserts the conventional structure for this route; complete any undefined placeholders it leaves.',
   client:
     'Client component pages cannot export metadata. Keep page.tsx a server component and move the client logic into a child component.',
+  composed:
+    "Compose the page's metadata with a helper of @/lib/metadata (getPageMetadata for a hand-written page). A metadata object written out by hand inherits the root layout's card, so a shared link presents the page as the home page.",
 }
 
 /**
@@ -97,12 +109,23 @@ function planOf(route: string): RoutePlan {
 }
 
 /**
+ * The helper a plan's export calls.
+ *
+ * @param plan - The page's plan
+ * @returns The helper's name
+ */
+function helperOf(plan: RoutePlan): string {
+  return HELPERS[plan.kind] ?? PAGE_HELPER
+}
+
+/**
  * The export a plan inserts.
  *
  * @param plan - The page's plan
+ * @param path - The page's route with a trailing slash
  * @returns The export's text
  */
-function blockOf(plan: RoutePlan): string {
+function blockOf(plan: RoutePlan, path: string): string {
   if (plan.kind === 'submodule') {
     const lines = SUBMODULE_ARGUMENTS.map((name) => `    ${name}: '${(plan.submodule as Readonly<Record<string, string>>)[name]}',`).join(
       '\n'
@@ -111,8 +134,8 @@ function blockOf(plan: RoutePlan): string {
   }
   if (plan.kind in HELPERS) return `export function generateMetadata(): Metadata {\n  return ${HELPERS[plan.kind]}('${plan.slug}')\n}`
   if (plan.kind === 'dynamic')
-    return 'export function generateMetadata(): Metadata {\n  return {\n    title: undefined,\n    description: undefined,\n  }\n}'
-  return 'export const metadata: Metadata = {\n  title: undefined,\n  description: undefined,\n}'
+    return `export function generateMetadata(): Metadata {\n  return ${PAGE_HELPER}({\n    title: undefined,\n    description: undefined,\n    path: undefined,\n  })\n}`
+  return `export const metadata: Metadata = ${PAGE_HELPER}({\n  title: undefined,\n  description: undefined,\n  path: '${path}',\n})`
 }
 
 /**
@@ -154,7 +177,9 @@ export default defineRule<undefined, Node>({
     const route = routeOf(context.file.path)
     if (route === null) return {}
     const plan = planOf(route)
+    const pagePath = route === '' ? '/' : `/${route}/`
     const text = context.file.text
+    const callees: string[] = []
     const mismatch = (value: Node, property: string, expected: string): void =>
       context.report({
         start: value.start,
@@ -165,8 +190,8 @@ export default defineRule<undefined, Node>({
     const insertMetadata = (program: Node): Fix => {
       const statements = program.body as readonly Node[]
       const imports = statements.filter((statement) => statement.kind === 'ImportDeclaration')
-      const helper = HELPERS[plan.kind]
-      const block = blockOf(plan)
+      const helper = helperOf(plan)
+      const block = blockOf(plan, pagePath)
       const insertions: Insertion[] = []
       const add = (index: number, inserted: string): void => {
         const existing = insertions.find((insertion) => insertion.index === index)
@@ -175,10 +200,9 @@ export default defineRule<undefined, Node>({
       }
       const first = imports[0]
       if (first === undefined) {
-        const helperImport = helper === undefined ? '' : `import { ${helper} } from '@/lib/metadata'\n`
         add(
           statements[0]?.start ?? 0,
-          `import type { Metadata } from 'next'\n${helperImport}\n${block}${statements[0] === undefined ? '\n' : '\n\n'}`
+          `import type { Metadata } from 'next'\nimport { ${helper} } from '${METADATA_MODULE}'\n\n${block}${statements[0] === undefined ? '\n' : '\n\n'}`
         )
       } else {
         const typed = imports.some(
@@ -190,27 +214,22 @@ export default defineRule<undefined, Node>({
         )
         if (!typed) add(first.start, "import type { Metadata } from 'next'\n")
         let tail = `\n\n${block}`
-        if (helper !== undefined) {
-          const metadataImports = imports.filter(
+        const holder = imports.find(
+          (declaration) => (declaration.source as Node).value === METADATA_MODULE && (declaration.specifiers as readonly Node[]).length > 0
+        )
+        if (holder === undefined) {
+          const target = imports.find(
             (declaration) =>
-              (declaration.source as Node).value === '@/lib/metadata' && (declaration.specifiers as readonly Node[]).length > 0
+              declaration.importKind !== 'type' &&
+              (!((declaration.source as Node).value as string).startsWith('@/') ||
+                ((declaration.source as Node).value as string) > METADATA_MODULE)
           )
-          const holder = metadataImports[0]
-          const specifiers = holder === undefined ? [] : (holder.specifiers as readonly Node[])
-          if (holder === undefined) {
-            const target = imports.find(
-              (declaration) =>
-                declaration.importKind !== 'type' &&
-                (!((declaration.source as Node).value as string).startsWith('@/') ||
-                  ((declaration.source as Node).value as string) > '@/lib/metadata')
-            )
-            if (target === undefined) tail = `\nimport { ${helper} } from '@/lib/metadata'\n\n${block}`
-            else add(target.start, `import { ${helper} } from '@/lib/metadata'\n`)
-          } else if (
-            !specifiers.some((specifier) => specifier.kind === 'ImportSpecifier' && (specifier.imported as Node).name === helper)
-          ) {
+          if (target === undefined) tail = `\nimport { ${helper} } from '${METADATA_MODULE}'\n\n${block}`
+          else add(target.start, `import { ${helper} } from '${METADATA_MODULE}'\n`)
+        } else {
+          const specifiers = holder.specifiers as readonly Node[]
+          if (!specifiers.some((specifier) => specifier.kind === 'ImportSpecifier' && (specifier.imported as Node).name === helper))
             add((specifiers[specifiers.length - 1] as Node).end, `, ${helper}`)
-          }
         }
         add((imports[imports.length - 1] as Node).end, tail)
       }
@@ -233,7 +252,17 @@ export default defineRule<undefined, Node>({
           if (expression.value === 'use client')
             return context.report({ start: statement.start, end: statement.end, message: MESSAGES.client })
         }
-        if ((program.body as readonly Node[]).some(exportsMetadata)) return
+        const exporting = (program.body as readonly Node[]).find(exportsMetadata)
+        if (exporting !== undefined) {
+          // why: a re-export composes its metadata in the module it names, which this file cannot see
+          if (exporting.source !== null && exporting.source !== undefined) return
+          const helpers = (program.body as readonly Node[])
+            .filter((statement) => statement.kind === 'ImportDeclaration' && (statement.source as Node).value === METADATA_MODULE)
+            .flatMap((declaration) => (declaration.specifiers as readonly Node[]).map((specifier) => (specifier.local as Node).name))
+          if (!callees.some((callee) => helpers.includes(callee)))
+            context.report({ start: exporting.start, end: exporting.end, message: MESSAGES.composed })
+          return
+        }
         context.report({
           start: 0,
           at: { line: 1, column: 1, endLine: 1, endColumn: 1 },
@@ -244,7 +273,7 @@ export default defineRule<undefined, Node>({
       Property(node) {
         const value = node.value as Node
         const name = keyName(node)
-        if (value.kind !== 'Identifier' || value.name !== 'undefined' || (name !== 'title' && name !== 'description')) return
+        if (value.kind !== 'Identifier' || value.name !== 'undefined' || !PLACEHOLDERS.includes(name as string)) return
         let statement = node
         while ((statement.parent as Node).kind !== 'Program') statement = statement.parent as Node
         if (exportsMetadata(statement))
@@ -257,7 +286,21 @@ export default defineRule<undefined, Node>({
       CallExpression(node) {
         const callee = node.callee as Node
         if (callee.kind !== 'Identifier') return
+        callees.push(callee.name as string)
         const argument = (node.arguments as readonly Node[])[0]
+        if (callee.name === PAGE_HELPER && plan.kind === 'generic' && argument?.kind === 'ObjectExpression') {
+          for (const property of argument.properties as readonly Node[]) {
+            const value = property.value as Node | undefined
+            if (
+              property.kind === 'Property' &&
+              keyName(property) === 'path' &&
+              value?.kind === 'Literal' &&
+              typeof value.value === 'string'
+            )
+              if (value.value !== pagePath) mismatch(value, 'path', pagePath)
+          }
+          return
+        }
         if (plan.kind !== 'submodule' && HELPERS[plan.kind] === callee.name) {
           if (argument?.kind === 'Literal' && typeof argument.value === 'string' && argument.value !== plan.slug)
             mismatch(argument, 'slug', plan.slug as string)
