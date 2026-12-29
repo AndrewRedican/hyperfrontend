@@ -7,9 +7,8 @@ import type { TestConfig } from '@hyperfrontend/testing/runner'
  * each importing the concrete file. The two environments split those specs, and their
  * coverage reports are merged, so a file only one environment exercises is still measured.
  *
- * The former `jest.setup.browser.ts` put Node's `webcrypto` back on the global, because
- * jsdom's `crypto` has no `subtle` and the browser implementations are written against it.
- * The DOM preload never takes Node's away, so it has no work left.
+ * The browser implementations are written against `crypto.subtle`, which jsdom's `crypto`
+ * lacks; the DOM preload leaves Node's `crypto` on the global, so they run against it.
  */
 const config: TestConfig = {
   environments: [
