@@ -262,4 +262,4 @@ The line it writes says why: the session was revoked on the server, not only cle
 request method=GET route=me status=401 outcome=sent ms=2 session=revoked failure=session-revoked
 ```
 
-No line holds a code, a token, a cookie or anything of the person. A sign-in that fails at the callback is logged with a `failure` code; the [identity annotations](/docs/libraries/server/architecture#identity-annotations-and-reports) say what each one means.
+No line holds a code, a token, a cookie or anything of the person. A sign-in that fails at the callback is logged with a `failure` code; the [identity annotations](/docs/libraries/server/identity#annotations) say what each one means.

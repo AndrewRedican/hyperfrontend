@@ -118,7 +118,7 @@ A call of the stores holds the lock for one statement or one short transaction. 
 
 Two processes may open one file: the old and the new process of a deploy, or two replicas on one volume. They can open a new file on the same instant. Each sees what the other committed at once, so a code created by one process is redeemed by the other, and a `take` gives an entry to one of them: of two processes that redeem one code at the same moment, one answers 200 and the other 404. [(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/.railway/railway.ts#L338-L343)
 
-A file on a network share is refused when it is opened, with `ERR_STORE_SQLITE_WAL_UNAVAILABLE`. Replicas on more than one machine take an implementation of the same store interfaces over a database they share. What a newer release may change in the file while an older one still runs on it is under [one SQLite file](/docs/libraries/server/architecture#one-sqlite-file).
+A file on a network share is refused when it is opened, with `ERR_STORE_SQLITE_WAL_UNAVAILABLE`. Replicas on more than one machine take an implementation of the same store interfaces over a database they share. What a newer release may change in the file while an older one still runs on it is under [upgrades and rollbacks](/docs/libraries/server/store/sqlite#upgrades-and-rollbacks).
 
 ## 5. Take backups from a schedule
 
@@ -233,4 +233,4 @@ In production, two lines are worth an alert. A request line with `failure=store-
 turn schedule=store-sweep outcome=failed ms=503 failures=1 since=1001 failure=store-busy
 ```
 
-Either one means something held the write lock for longer than the busy timeout. The codes a store rejects with are under [store failures and bounds](/docs/libraries/server/architecture#store-failures-and-bounds).
+Either one means something held the write lock for longer than the busy timeout. The codes a store rejects with are under [store failures](/docs/libraries/server/store#failures).

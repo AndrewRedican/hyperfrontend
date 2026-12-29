@@ -229,7 +229,7 @@ The option decides what a step reads as the caller's [`address`](/docs/libraries
 
 ## 10. On Windows, stop it through its console or an IPC channel
 
-Windows delivers no terminate signal, and a process ended by another one stops at once. [Two things begin a graceful stop there](/docs/libraries/server/architecture#signals-by-platform): Ctrl+C or Ctrl+Break in the console the service runs in, and the close of the process's IPC channel. Under a supervisor that offers no console, start the service from a launcher that opens the channel with [`'ipc'`](https://nodejs.org/api/child_process.html#optionsstdio) and closes it with [`disconnect()`](https://nodejs.org/api/child_process.html#subprocessdisconnect) when it is asked to stop:
+Windows delivers no terminate signal, and a process ended by another one stops at once. [Two things begin a graceful stop there](/docs/libraries/server/architecture#causes-to-stop): Ctrl+C or Ctrl+Break in the console the service runs in, and the close of the process's IPC channel. Under a supervisor that offers no console, start the service from a launcher that opens the channel with [`'ipc'`](https://nodejs.org/api/child_process.html#optionsstdio) and closes it with [`disconnect()`](https://nodejs.org/api/child_process.html#subprocessdisconnect) when it is asked to stop:
 
 ```js
 // launch.mjs
