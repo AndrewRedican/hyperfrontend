@@ -15,7 +15,7 @@ npx cz [--config <path>] [--cwd <path>]
 | `--config <path>` | Explicit `commit.config.{js,mjs,cjs}` override                 |
 | `--cwd <path>`    | Working directory for config discovery, git ops, scope resolve |
 
-Asks for the type, scope, subject, body, breaking change and issues, previews the message, and runs `git commit` with it. The scope choices come from the staged files, so run `git add` first. The message loses any character outside printable ASCII, and a `"` or `\` is recorded with a backslash before it, as the [git](https://www.hyperfrontend.dev/docs/libraries/versioning/git/#injection-safety-and-its-limits) page explains.
+Asks for the type, scope, subject, body, breaking change and issues, previews the message, and runs `git commit` with it. The scope choices come from the staged files, so run `git add` first.
 
 Exit codes:
 

@@ -66,7 +66,7 @@ Turns conventional commits into the next version and changelog entry, and ships 
 
 ### Architecture Highlights
 
-The parsers read their input one character at a time instead of through regular expressions, so no input can make them backtrack, and each rejects oversized input before it starts. Git and npm only ever receive arguments that passed an allowlist. A release that cannot reach the registry stops rather than treat the package as unpublished.
+The parsers read their input one character at a time instead of through regular expressions, so no input can make them backtrack, and each rejects oversized input before it starts. No input reaches git or npm in a form either could read as an option or a command. A release that cannot reach the registry stops rather than treat the package as unpublished.
 
 👉 See the [architecture guide](https://www.hyperfrontend.dev/docs/libraries/versioning/architecture/) for the design principles, the release sequence and the input limits.
 
@@ -138,11 +138,6 @@ Each concern is its own import path, such as [`@hyperfrontend/versioning/semver`
 | [`repository`](https://www.hyperfrontend.dev/docs/libraries/versioning/repository/) | Compare, commit, issue and file links from a remote URL                                     |
 
 Every model, option, step and result type is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/versioning/#api-reference).
-
-## Limitations
-
-- **Commit and tag messages are ASCII.** Accented letters, emoji and any other character outside printable ASCII are dropped before git sees the message, and a `"` or `\` is recorded with a backslash before it. This applies to `npx cz` and to the release commit.
-- **Paths are restricted.** A path holding anything but letters, digits, `/ \ - _ .` and spaces makes the git operations throw, so a project kept in a folder such as `packages/@acme/app` cannot be released.
 
 ## Compatibility
 

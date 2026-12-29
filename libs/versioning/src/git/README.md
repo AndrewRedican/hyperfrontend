@@ -2,19 +2,19 @@
 
 Reads history, tags and status from a git repository and stages, commits and tags for a release, without a shell and with every argument checked.
 
-## Injection safety and its limits
+## Injection safety
 
-Every operation runs `git` through Node's `child_process.execFileSync` with an argument array, so no shell ever parses an input. Inputs are also checked character by character against an allowlist before git sees them, and a function throws on the first character outside it or on input past its length limit:
+Every operation runs `git` through Node's `child_process.execFileSync` with an argument array, so no shell ever parses an input. What remains is git itself reading an argument as something else, and each kind of input is guarded against that:
 
-| Input                   | Checked by                                                                                                                                                                                             | Allowed                                | Max length |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------- | ---------- |
-| Ref (branch, tag, hash) | [`escapeGitRef`](https://www.hyperfrontend.dev/docs/libraries/versioning/git/#api-escapeGitRef)                                                                                                        | `a-z A-Z 0-9 / - _ . ~ ^ @ { }`        | 256        |
-| Path                    | [`escapeGitPath`](https://www.hyperfrontend.dev/docs/libraries/versioning/git/#api-escapeGitPath), [`escapeFilePath`](https://www.hyperfrontend.dev/docs/libraries/versioning/git/#api-escapeFilePath) | `a-z A-Z 0-9 / \ - _ .` and space      | 4096       |
-| Author                  | [`escapeAuthor`](https://www.hyperfrontend.dev/docs/libraries/versioning/git/#api-escapeAuthor)                                                                                                        | `a-z A-Z 0-9 @ . - _ < >` and space    | 500        |
-| Tag pattern             | [`escapeGitTagPattern`](https://www.hyperfrontend.dev/docs/libraries/versioning/git/#api-escapeGitTagPattern)                                                                                          | `a-z A-Z 0-9 / - _ . @` (no wildcards) | 256        |
-| Commit or tag message   | [`escapeGitMessage`](https://www.hyperfrontend.dev/docs/libraries/versioning/git/#api-escapeGitMessage)                                                                                                | Printable ASCII, tab and line breaks   | 10,000     |
+| Input                   | Checked by                                                                                                                                                                                             | Guard                                                                   | Max length |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- | ---------- |
+| Ref (branch, tag, hash) | [`escapeGitRef`](https://www.hyperfrontend.dev/docs/libraries/versioning/git/#api-escapeGitRef)                                                                                                        | Only `a-z A-Z 0-9 / - _ . ~ ^ @ { }`                                    | 256        |
+| Author                  | [`escapeAuthor`](https://www.hyperfrontend.dev/docs/libraries/versioning/git/#api-escapeAuthor)                                                                                                        | Only `a-z A-Z 0-9 @ . - _ < >` and space                                | 500        |
+| Tag pattern             | [`escapeGitTagPattern`](https://www.hyperfrontend.dev/docs/libraries/versioning/git/#api-escapeGitTagPattern)                                                                                          | Only `a-z A-Z 0-9 / - _ . @`, so no wildcards                           | 256        |
+| Path                    | [`escapeGitPath`](https://www.hyperfrontend.dev/docs/libraries/versioning/git/#api-escapeGitPath), [`escapeFilePath`](https://www.hyperfrontend.dev/docs/libraries/versioning/git/#api-escapeFilePath) | Passed after `--` as a literal pathspec; a control character throws     | 4096       |
+| Commit or tag message   | [`escapeGitMessage`](https://www.hyperfrontend.dev/docs/libraries/versioning/git/#api-escapeGitMessage)                                                                                                | Passed as written, as the value of `-m`; control characters are dropped | 10,000     |
 
-Messages are the exception to throwing: any character outside printable ASCII, tab and line breaks is dropped, so accented letters and emoji do not reach the commit, and a double quote or backslash reaches git with a backslash in front of it. Paths with characters outside the allowlist, such as non-ASCII file names, cannot be passed to these operations at all.
+A path is read literally, so staging `app/[id].ts` stages that file and not `app/i.ts`, and a file named `--force` is a file. A message keeps its Unicode, quotes and backslashes; only control characters other than tab and line breaks are dropped. Any other input throws on the first character outside its set, and every input throws past its length limit.
 
 ## Client or functions
 
