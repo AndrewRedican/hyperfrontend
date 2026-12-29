@@ -79,7 +79,9 @@ export function demoShells(directory: string): DemoShell[] {
     return [{ name, package: `@hyperfrontend/${name}`, version, bytes, release, files }]
   })
   if (shells.length === 0) {
-    throw createError(`no packed shell in ${directory}: run service-artifact-host:pack-shells, as the suite's task does first`)
+    throw createError(
+      `no packed shell in ${directory}: run-many -t e2e -p service-artifact-host packs the demos first, which a run of the suite's task alone does not`
+    )
   }
   return shells
 }
