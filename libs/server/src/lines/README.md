@@ -1,6 +1,8 @@
 # lines
 
-Ships what a process writes to a private store of lines, beside standard output and never instead of it. A platform usually keeps a service's output per deployment, so one question across every service and the last week has no place to be asked: this entry puts every line in one place of your own, batched and bounded, and a store that is slow or dead costs the service nothing but its shipped lines.
+Ships what a process writes to a private store of lines, beside standard output and never instead of it.
+
+A platform usually keeps a service's output per deployment, so one question across every service and the last week has no place to be asked: this entry puts every line in one place of your own, batched and bounded, and a store that is slow or dead costs the service nothing but its shipped lines.
 
 ```ts
 import { defineService, health, startService } from '@hyperfrontend/server'

@@ -1,6 +1,8 @@
 # sqlite
 
-Keep the key-value store, the audit log, the JSON document store and the job queue in one SQLite file, so a service's state survives a restart. The four share a backup and one close. Blobs stay in the directory store of the [`/store`](https://www.hyperfrontend.dev/docs/libraries/server/store/) entry. It is for one machine: every call blocks the event loop while it runs.
+Keep the key-value store, the audit log, the JSON document store and the job queue in one SQLite file, so a service's state survives a restart.
+
+The four share a backup and one close. Blobs stay in the directory store of the [`/store`](https://www.hyperfrontend.dev/docs/libraries/server/store/) entry. It is for one machine: every call blocks the event loop while it runs.
 
 The store of lines has a file and an opener of its own, [below](#lines).
 

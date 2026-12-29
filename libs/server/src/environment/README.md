@@ -1,6 +1,8 @@
 # environment
 
-Declare the environment variables a service reads as data, with a typed reader for each, and check them all in one pass. Variables are named and kept in groups, and the check reports every one that is missing or malformed without repeating its value.
+Declare the environment variables a service reads as data, with a typed reader for each, and check them all in one pass.
+
+Variables are named and kept in groups, and the check reports every one that is missing or malformed without repeating its value.
 
 This entry imports no Node.js built-in and never reads the process environment itself. The environment is always passed in, so a service hands over `process.env` at boot and a test hands over an object.
 

@@ -1,6 +1,8 @@
 # manifest
 
-Write, read and check `hf-release.json`, the release manifest that indexes every file of one built artifact by path, size and SHA-256. It carries the artifact's name and version.
+Write, read and check `hf-release.json`, the release manifest that indexes every file of one built artifact by path, size and SHA-256.
+
+It carries the artifact's name and version.
 
 A name and a version can be built twice into different bytes, so the SHA-256 of the manifest file is what identifies the content of a release. This entry reads the disk and hashes with `node:crypto`, so it runs on Node.js only.
 

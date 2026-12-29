@@ -1,6 +1,8 @@
 # store
 
-Storage a service keeps its state in, as six small interfaces: key-value entries, an audit log, blobs, JSON documents, a job queue and lines of text. Each is implemented in memory, the audit log and blobs also on plain files, and all but blobs in SQLite through [`/store/sqlite`](https://www.hyperfrontend.dev/docs/libraries/server/store/sqlite/). A service is written against an interface, so the same code runs on memory in a spec and on a file in production, or on an implementation of its own.
+Storage a service keeps its state in, as six small interfaces: key-value entries, an audit log, blobs, JSON documents, a job queue and lines of text.
+
+Each is implemented in memory, the audit log and blobs also on plain files, and all but blobs in SQLite through [`/store/sqlite`](https://www.hyperfrontend.dev/docs/libraries/server/store/sqlite/). A service is written against an interface, so the same code runs on memory in a spec and on a file in production, or on an implementation of its own.
 
 This entry runs on Node.js only. Every operation returns a promise. Except in the line store, and where a worker leases jobs and hands them back, it takes a tenant first, the name that keeps one customer's data apart from another's. A service with no customers passes one constant, and so does state that is the service's own, such as what the helpers below keep.
 
