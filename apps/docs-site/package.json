@@ -19,10 +19,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@hyperfrontend/demo-clock-shell": "file:vendor/hyperfrontend-demo-clock-shell-0.3.0.tgz",
-    "@hyperfrontend/demo-heartbeat-shell": "file:vendor/hyperfrontend-demo-heartbeat-shell-0.2.0.tgz",
+    "@hyperfrontend/demo-clock-shell": "https://artifacts.hyperfrontend.dev/v1/hyperfrontend/releases/demo-clock-shell/0.3.0/tarball",
+    "@hyperfrontend/demo-heartbeat-shell": "https://artifacts.hyperfrontend.dev/v1/hyperfrontend/releases/demo-heartbeat-shell/0.2.0/tarball",
     "@hyperfrontend/demo-koi-lib": "file:vendor/hyperfrontend-demo-koi-lib-0.1.0.tgz",
-    "@hyperfrontend/demo-koi-pond-shell": "file:vendor/hyperfrontend-demo-koi-pond-shell-0.2.0.tgz",
+    "@hyperfrontend/demo-koi-pond-shell": "https://artifacts.hyperfrontend.dev/v1/hyperfrontend/releases/demo-koi-pond-shell/0.2.0/tarball",
     "@hyperfrontend/forge": "0.12.0",
     "@hyperfrontend/function-utils": "1.0.6",
     "@hyperfrontend/immutable-api-utils": "1.0.8",
