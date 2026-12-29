@@ -37,7 +37,7 @@
 
 <p align="center">
   <a href="https://www.hyperfrontend.dev/docs/libraries/server/">
-    <img width="640" height="360" src="https://www.hyperfrontend.dev/media/server-hairpin/hero.gif" alt="A process drawn as a shell with a way in and a way out, its three steps standing inside as panes under the chips health, cors and router, with two lanes crossing all three; a request enters as a hollow ring, comes round a turn inside the router pane and returns along the lower lane as a solid value, gaining a band as it passes back through cors, while another is turned round by health and never reaches the others; then SIGTERM climbs a wire to the runService chip, the way in swings shut, a request that arrives after it stops outside and fades, the two still inside come round and leave, and only then the panes go dark and a 0 drops down the wire into the slot beneath">
+    <img width="640" height="360" src="https://www.hyperfrontend.dev/media/server-hairpin/hero.gif" alt="Animation: requests pass through the health, cors and router steps of a service and return as values; on SIGTERM it stops accepting, lets the requests in flight finish, then exits with code 0">
   </a>
 </p>
 
@@ -51,29 +51,29 @@ Build Node.js HTTP services that start, stop and fail cleanly, with sign-in, sto
 
 [`@hyperfrontend/server`](https://www.hyperfrontend.dev/docs/libraries/server/) is a library for writing a Node.js HTTP service that behaves in production. You write the routes. It takes care of the process around them: it checks the environment before anything starts, finishes the requests in flight when the service is asked to stop, and exits with a code your supervisor can act on.
 
-What most services need next is included, and loads only when you import it: verifying callers and signing people in, storage, scheduled jobs, rate limits, keeping hostile clients out and sending logs to a store of your own. It also serves a built site from a directory, with compression, caching and header rules.
+Sign-in, storage, scheduled jobs and the other parts most services need come as separate entries, loaded only when you import them. It can also serve a built site from a directory.
 
 It is not a web framework. There are no templates or body schemas, and Express middleware does not run in it.
 
 ### Key Features
 
-- **A stop that loses no request** - On a terminate signal or an unhandled error, requests in flight finish within a limit you set before the process exits
-- **Configuration checked up front** - Declare the variables a service reads, and a bad deployment fails at once with every problem listed and no value printed
-- **Sign-in and access control** - Any OpenID Connect provider, cookie sessions, signed tokens, service keys, and checks by role, scope or origin
-- **Storage without a database server** - Key-value entries, documents, blobs, an audit log and a job queue, in memory, on disk or in SQLite
+- **[A stop that loses no request](https://www.hyperfrontend.dev/docs/libraries/server/architecture/#connections-and-the-drain)** - On a terminate signal or an unhandled error, requests in flight finish within a limit you set before the process exits
+- **[Configuration checked up front](https://www.hyperfrontend.dev/docs/libraries/server/environment/)** - Declare the variables a service reads, and a bad deployment fails at once with every problem listed and no value printed
+- **[Sign-in and access control](https://www.hyperfrontend.dev/docs/libraries/server/identity/)** - Any OpenID Connect provider, cookie sessions, signed tokens, service keys, and checks by role, scope or origin
+- **[Storage without a database server](https://www.hyperfrontend.dev/docs/libraries/server/store/)** - Key-value entries, documents, blobs, an audit log and a job queue, in memory, on disk or in SQLite
 - **[Scheduled jobs](https://www.hyperfrontend.dev/docs/libraries/server/#api-startSchedule)** - Run work on an interval beside the service, one turn at a time, on one replica or all
-- **Limits from the start** - Body sizes, slow clients, stalled streams and idle connections are all bounded by default
-- **Abuse kept out** - Exclude clients that probe for secrets and admin pages, in one service or across several
-- **Static sites** - Brotli or gzip, 304 answers, and caching, framing and isolation headers declared as plain data
-- **Tests without a port** - Call the routes as functions, or drive a service from start to exit code inside a test
+- **[Limits from the start](https://www.hyperfrontend.dev/docs/libraries/server/architecture/#bounds)** - Body sizes, slow clients, stalled streams and idle connections are all bounded by default
+- **[Abuse kept out](https://www.hyperfrontend.dev/docs/libraries/server/shield/)** - Exclude clients that probe for secrets and admin pages, in one service or across several
+- **[Static sites](https://www.hyperfrontend.dev/docs/guides/serve-a-built-site-with-security-headers/)** - Brotli or gzip, 304 answers, and caching, framing and isolation headers declared as plain data, and none sent that you did not declare
+- **[Tests without a port](https://www.hyperfrontend.dev/docs/guides/test-a-service-from-start-to-exit-code-without-a-process/)** - Call the routes as functions, or drive a service from start to exit code inside a test
 
 ### Architecture Highlights
 
-- **Routes return responses**: a handler is a function from a request to a value, so nothing is half written when it fails.
-- **Failures stay contained and quiet**: a handler that throws affects its own request only, and neither the client nor the log receives the error's message.
-- **Guards and routes see the same path**: an address that could be read two ways is refused before any of your code runs.
+- **[Routes return responses](https://www.hyperfrontend.dev/docs/libraries/server/#api-Handler)**: a handler is a function from a request to a value, so nothing is half written when it fails.
+- **[Failures stay contained and quiet](https://www.hyperfrontend.dev/docs/libraries/server/architecture/#the-boundary)**: a handler that throws affects its own request only, and neither the client nor the log receives the error's message.
+- **[Guards and routes see the same path](https://www.hyperfrontend.dev/docs/libraries/server/architecture/#the-request-target)**: an address that could be read two ways is refused before any of your code runs.
 
-The [architecture guide](https://www.hyperfrontend.dev/docs/libraries/server/architecture/) covers the flow of a request, every limit and every line the runner prints.
+The [architecture guide](https://www.hyperfrontend.dev/docs/libraries/server/architecture/) covers the flow of a request, the limit on each wait, and the lines and exit codes the runner prints.
 
 ## Why Use @hyperfrontend/server?
 
@@ -85,7 +85,7 @@ Exit code 78 means this deployment cannot work as configured, 1 means something 
 
 ### Logs that are safe to keep
 
-A routed request is logged by the name of its route, never its address, and a missing secret by the name of its variable. [Limitations](#limitations) names the two exceptions.
+A routed request is logged by the name of its route, never its address, and a missing secret by the name of its variable. Two things still reach the log: the path of a request no route claimed, and the message of an error thrown while starting. Keep secrets out of both.
 
 ## Installation
 
@@ -93,7 +93,7 @@ A routed request is logged by the name of its route, never its address, and a mi
 npm install @hyperfrontend/server
 ```
 
-Requires Node.js 22.24 or later, and Node.js 24 for the SQLite stores. The package installs no other package.
+The package installs no other package.
 
 ## Quick Start
 
@@ -193,24 +193,22 @@ Only the site itself and `https://host.example` may frame these pages, and files
 
 Each page lists every export with its types and examples.
 
-## Limitations
+## Looking for something else?
 
-- **Plain HTTP/1.1, behind a proxy.** There is no HTTP/2 and no WebSocket upgrade, and HTTPS ends in the proxy. The proxy must speak HTTP/1.1 to the service, which nginx does only when told to; the [guide](https://www.hyperfrontend.dev/docs/guides/run-a-node-service-under-a-supervisor-and-a-proxy/) has the settings that matter.
-- **It signs people in, it does not keep them.** There are no passwords or sign-up: people come from an OpenID Connect provider you already use.
-- **A stolen session cookie works until it expires or is revoked**, and revoking needs a key-value store.
-- **The stores are for one machine.** None of them is a networked database, though a service can implement the same interface over one. The SQLite ones hold up every request while they write or back up.
-- **A handler has no deadline unless its route sets one** with [`timeoutMs`](https://www.hyperfrontend.dev/docs/libraries/server/#api-RouteOptions-prop-timeoutMs). A scheduled job on several replicas can overlap itself after a long pause, so work that must never run twice belongs on a queue.
-- **No security header is sent unless you declare it.** A site that names no embedders can be framed by anyone.
-- **[`cors`](https://www.hyperfrontend.dev/docs/libraries/server/#api-cors) is not access control.** It tells browsers who may read a response; the request still runs. Use the [`/identity`](https://www.hyperfrontend.dev/docs/libraries/server/identity/) checks for that.
-- **Two things can still reach the log**: the path of a request no route claimed, and the message of an error thrown while starting. Keep secrets out of both.
-- **Large files are not its job.** A static file is read whole into memory, with no range requests.
-- **Windows sends no terminate signal.** There, a console event or a closed IPC channel starts the graceful stop.
+Each of these is left to another tool on purpose, and a guide shows how they fit together:
 
-The [architecture guide](https://www.hyperfrontend.dev/docs/libraries/server/architecture/) has the detail behind each.
+- **HTTP/2, WebSocket or HTTPS.** A service speaks plain HTTP/1.1, and the proxy in front of it handles these, along with limits on connections: [run a service under a supervisor and a proxy](https://www.hyperfrontend.dev/docs/guides/run-a-node-service-under-a-supervisor-and-a-proxy/).
+- **Passwords and sign-up.** People come from an OpenID Connect provider you already use: [sign people in with an OpenID Connect provider](https://www.hyperfrontend.dev/docs/guides/sign-people-in-with-an-openid-connect-provider/).
+- **Access control.** [`cors`](https://www.hyperfrontend.dev/docs/libraries/server/#api-cors) only tells browsers who may read a response, and the request still runs: [put routes behind an identity check](https://www.hyperfrontend.dev/docs/guides/put-routes-behind-an-identity-check/).
+- **A database several machines share.** The built-in stores are for one machine. Implement the [`/store`](https://www.hyperfrontend.dev/docs/libraries/server/store/) interfaces over your database, and the rest of the package works with it.
+- **Work that must get done, even across a crash.** A schedule keeps no record of a turn that failed past its retries. A queue keeps each job until it is done: [run background jobs from a queue](https://www.hyperfrontend.dev/docs/guides/run-background-jobs-from-a-queue/).
+- **Large files.** The static server reads each file whole into memory, and has no range requests. Stream them from a route instead: [take and serve large files](https://www.hyperfrontend.dev/docs/guides/take-and-serve-large-files/).
+
+Every [guide for this package](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fserver) starts from a task.
 
 ## Compatibility
 
-Support is per entry point. The root entry, which holds both contracts and the runner, and the [`/forward`](https://www.hyperfrontend.dev/docs/libraries/server/forward/), [`/identity`](https://www.hyperfrontend.dev/docs/libraries/server/identity/), [`/lines`](https://www.hyperfrontend.dev/docs/libraries/server/lines/), [`/manifest`](https://www.hyperfrontend.dev/docs/libraries/server/manifest/), [`/shield`](https://www.hyperfrontend.dev/docs/libraries/server/shield/) and [`/store`](https://www.hyperfrontend.dev/docs/libraries/server/store/) entries run on Node.js only. The [`/store/sqlite`](https://www.hyperfrontend.dev/docs/libraries/server/store/sqlite/) entry needs Node.js 24 or later, where the SQLite engine ships with the runtime: on an earlier version it loads and refuses to open. The [`/policy`](https://www.hyperfrontend.dev/docs/libraries/server/policy/) and [`/environment`](https://www.hyperfrontend.dev/docs/libraries/server/environment/) entries import no Node.js module, so they also run in a browser or a web worker once a bundler includes them; the package publishes no browser bundle of its own.
+Every entry runs on Node.js. [`/store/sqlite`](https://www.hyperfrontend.dev/docs/libraries/server/store/sqlite/) needs Node.js 24 or later, the first version that ships the SQLite engine. On an earlier version it still loads, but opening a store fails with a clear error. [`/policy`](https://www.hyperfrontend.dev/docs/libraries/server/policy/) and [`/environment`](https://www.hyperfrontend.dev/docs/libraries/server/environment/) import no Node.js module, so a bundler can also include them in a browser or web worker build. The package does not publish a browser bundle of its own. Windows has no terminate signal, so there a console event or a closed IPC channel starts the graceful stop.
 
 <!-- hf:media start id="runtimes" scene="runtimes-server" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 22 or later, with partial support in evergreen browsers and web workers" -->
 
