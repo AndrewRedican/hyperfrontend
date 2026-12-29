@@ -1,7 +1,7 @@
 {
   "name": "@hyperfrontend/string-utils",
   "version": "1.0.9",
-  "description": "Isomorphic string encoding utilities with unified APIs for browser and Node.js environments.",
+  "description": "Base64 that encodes text as UTF-8 first, plus text-to-bytes conversions, with the same functions in the browser and Node.js.",
   "license": "MIT",
   "sideEffects": false,
   "engines": {

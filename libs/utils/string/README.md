@@ -41,50 +41,27 @@
   </a>
 </p>
 
-Isomorphic string encoding utilities with unified APIs for browser and Node.js environments.
+Base64 that encodes text as UTF-8 first, plus text-to-bytes conversions, with the same functions in the browser and Node.js.
 
 • 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/string/)
 • 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fstring-utils)
 
 ## What is @hyperfrontend/string-utils?
 
-[`@hyperfrontend/string-utils`](https://www.hyperfrontend.dev/docs/libraries/utils/string/) provides a consistent, cross-platform API for encoding operations that typically differ between browser and Node.js environments. The library specializes in UTF-8 and base64 conversions, offering identical function signatures across platforms while optimizing each implementation for its native environment.
-
-Rather than wrapping platform differences behind abstraction layers, the library exposes **platform-specific entry points** ([`/browser`](https://www.hyperfrontend.dev/docs/libraries/utils/string/browser/) and [`/node`](https://www.hyperfrontend.dev/docs/libraries/utils/string/node/)) that deliver optimal performance by leveraging `TextEncoder`/`atob`/`btoa` in browsers and `Buffer` in Node.js. This design eliminates runtime environment detection overhead while ensuring tree-shaking efficiency.
+[`@hyperfrontend/string-utils`](https://www.hyperfrontend.dev/docs/libraries/utils/string/) converts between UTF-8 text, bytes and base64 with the same seven functions in the browser and in Node.js. Despite the name, it is about encoding only: it has no helpers for case, padding or formatting.
 
 ### Key Features
 
-- **Unified cross-platform API** - Identical function signatures for browser and Node.js with platform-optimized implementations
-- **Zero dependencies** - Self-contained encoding operations with no external dependencies
-- **[URL-safe base64 support](https://www.hyperfrontend.dev/docs/guides/base64-for-unicode-and-urls/)** - Built-in handling of URL-safe encoding with configurable padding removal
-- **[Binary data conversions](https://www.hyperfrontend.dev/docs/libraries/utils/string/#api-utf8StringToUint8Array)** - Seamless transforms between UTF-8 strings, Uint8Arrays, ArrayBuffers, and base64
-- **Security-hardened** - ReDoS-resistant implementations without regex-based string operations
-- **TypeScript native** - Full type safety with comprehensive JSDoc documentation
-- **[Modular entry points](https://www.hyperfrontend.dev/docs/libraries/utils/string/browser/)** - Import only browser or Node.js implementations for optimal bundle sizes
+- **UTF-8 before base64** - `toBase64('café')` round-trips, and characters past U+00FF encode instead of throwing
+- **One API for both runtimes** - The same names and signatures from either entry point, and the same output for valid input
+- **[URL-safe base64](https://www.hyperfrontend.dev/docs/guides/base64-for-unicode-and-urls/)** - One flag swaps `+` and `/` for `-` and `_` and drops the padding; decoders accept either alphabet
+- **[Bytes as well as text](#api-overview)** - Conversions between strings, `Uint8Array`, `ArrayBuffer` and base64
 
 ## Why Use @hyperfrontend/string-utils?
 
-### 1. Eliminates Cross-Platform Encoding Complexity
+Without it, this is `btoa` and `TextEncoder` in the browser and `Buffer` in Node.js. `btoa` reads its input as Latin-1: `btoa('café')` returns `Y2Fm6Q==`, which decodes as `caf�`, and `btoa('こんにちは')` throws. The workarounds differ per runtime, and URL-safe base64 adds character replacement on both sides. This package does the UTF-8 step, the base64 step and the URL-safe mapping in one call that reads the same everywhere.
 
-String encoding operations differ significantly between browsers and Node.js. Browser APIs like `btoa()` don't handle UTF-8 correctly, and Node.js does the same work through `Buffer`, with a different API. This library provides one API for both platforms and handles multi-byte UTF-8 characters and binary string conversions.
-
-**Example pain point solved:** `btoa('こんにちは')` throws in browsers because it expects Latin-1 encoding, but `toBase64('こんにちは')` correctly handles UTF-8 encoding in both environments.
-
-### 2. Required Foundation for @hyperfrontend/cryptography
-
-All cryptographic operations in [`@hyperfrontend/cryptography`](https://www.hyperfrontend.dev/docs/libraries/cryptography/) depend on these encoding utilities for converting between text strings and binary data. The library provides the UTF-8 ↔ Uint8Array conversions essential for encryption/decryption workflows, ensuring consistent encoding behavior across Web Crypto API (browser) and Node.js crypto implementations.
-
-### 3. URL-Safe Base64 Without Manual Character Replacement
-
-Many APIs (JWTs, URL query parameters, cloud storage identifiers) require URL-safe base64 encoding where `+` becomes `-` and `/` becomes `_`, with padding characters optionally removed. This library handles these transformations automatically with simple boolean flags, eliminating error-prone manual string replacements.
-
-### 4. Security-Conscious Implementation
-
-String manipulation with regular expressions can expose applications to ReDoS (Regular Expression Denial of Service) attacks. This library explicitly avoids regex operations for padding removal and character replacements, using loop-based approaches that guarantee linear time complexity regardless of input patterns.
-
-### 5. Optimal Tree-Shaking Through Modular Exports
-
-By exposing separate [`/browser`](https://www.hyperfrontend.dev/docs/libraries/utils/string/browser/) and [`/node`](https://www.hyperfrontend.dev/docs/libraries/utils/string/node/) entry points rather than auto-detecting environments at runtime, the library enables bundlers to eliminate unused code automatically. Frontend builds only include browser implementations, and backend builds only include Node.js implementations: no dead code, no runtime checks.
+Newer engines ship [`Uint8Array.prototype.toBase64`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array/toBase64) for the bytes-to-base64 step. If every runtime you target has it, you may need only `TextEncoder` beside it.
 
 ## Installation
 
@@ -94,61 +71,34 @@ npm install @hyperfrontend/string-utils
 
 ## Quick Start
 
-**Browser usage:**
-
 ```typescript
 import { toBase64, fromBase64, utf8StringToUint8Array } from '@hyperfrontend/string-utils/browser'
+// in Node.js, import the same names from '@hyperfrontend/string-utils/node'
 
-// Standard base64 encoding
-const encoded = toBase64('Hello, World!')
-console.log(encoded) // 'SGVsbG8sIFdvcmxkIQ=='
+toBase64('Hello, World!') // 'SGVsbG8sIFdvcmxkIQ=='
 
-// URL-safe base64 without padding
-const urlSafe = toBase64('Hello, World!', true, false)
-console.log(urlSafe) // 'SGVsbG8sIFdvcmxkIQ' (no padding)
+// URL-safe, without padding
+const token = toBase64('Hello, World!', true) // 'SGVsbG8sIFdvcmxkIQ'
 
-// Decoding (handles both standard and URL-safe)
-const decoded = fromBase64(urlSafe)
-console.log(decoded) // 'Hello, World!'
+// decoding accepts standard and URL-safe base64 alike
+fromBase64(token) // 'Hello, World!'
 
-// UTF-8 to binary for crypto operations
-const bytes = utf8StringToUint8Array('こんにちは')
-console.log(bytes) // Uint8Array[227, 129, 147, ...]
-```
-
-**Node.js usage:**
-
-```typescript
-import { toBase64, fromBase64, utf8StringToUint8Array } from '@hyperfrontend/string-utils/node'
-
-// Identical API, optimized Node.js implementation
-const encoded = toBase64('Hello, World!')
-const bytes = utf8StringToUint8Array('こんにちは')
+// text to bytes, for example for a crypto API
+utf8StringToUint8Array('こんにちは') // Uint8Array [227, 129, 147, ...]
 ```
 
 ## API Overview
 
-One API surface, two ways in. [`@hyperfrontend/string-utils/browser`](https://www.hyperfrontend.dev/docs/libraries/utils/string/browser/) and [`@hyperfrontend/string-utils/node`](https://www.hyperfrontend.dev/docs/libraries/utils/string/node/) export the same seven functions under the same names, with
-the same signatures, producing byte-identical output; which one you import is a question about where your code runs, not about what you need. The split is there so that
-`TextEncoder`/`btoa` stays on one side and `Buffer` on the other: a bundler ships exactly one implementation and nothing has to sniff the environment at runtime. The
-identifiers below link to the browser entry point, and the node page documents the same seven.
+Import from [`/browser`](https://www.hyperfrontend.dev/docs/libraries/utils/string/browser/) in a page or a worker, and from [`/node`](https://www.hyperfrontend.dev/docs/libraries/utils/string/node/) in Node.js. Separate entries let a bundler ship one implementation, with no runtime detection. Every function is a plain synchronous call; pick it by what you have and what you need:
 
-Two of them cover most uses. [`toBase64`](https://www.hyperfrontend.dev/docs/libraries/utils/string/browser/#api-toBase64) takes a UTF-8 string and returns base64;
-[`fromBase64`](https://www.hyperfrontend.dev/docs/libraries/utils/string/browser/#api-fromBase64) takes base64 back to a string, accepting standard and URL-safe spellings
-without being told which. The options live on the encoding side, as `toBase64(text, urlSafe = false, keepPadding = false)`: [`urlSafe`](https://www.hyperfrontend.dev/docs/libraries/utils/string/#api-toBase64) maps `+` to `-` and `/` to `_`, and
-[`keepPadding`](https://www.hyperfrontend.dev/docs/libraries/utils/string/#api-toBase64) is read only inside that branch, so standard base64 always keeps its `=`. This pair is why the package exists at all: `btoa` is a Latin-1 API and [`toBase64`](https://www.hyperfrontend.dev/docs/libraries/utils/string/#api-toBase64)
-encodes UTF-8 first, so `'café'` round-trips instead of returning `Y2Fm6Q==`.
+| From          | To text                                                                                                             | To `Uint8Array`                                                                                                   | To base64                                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Text          |                                                                                                                     | [`utf8StringToUint8Array`](https://www.hyperfrontend.dev/docs/libraries/utils/string/#api-utf8StringToUint8Array) | [`toBase64`](https://www.hyperfrontend.dev/docs/libraries/utils/string/#api-toBase64)                     |
+| `Uint8Array`  | [`uint8ArrayToUtf8String`](https://www.hyperfrontend.dev/docs/libraries/utils/string/#api-uint8ArrayToUtf8String)   |                                                                                                                   | [`uint8ArrayToBase64`](https://www.hyperfrontend.dev/docs/libraries/utils/string/#api-uint8ArrayToBase64) |
+| `ArrayBuffer` | [`arrayBufferToUtf8String`](https://www.hyperfrontend.dev/docs/libraries/utils/string/#api-arrayBufferToUtf8String) |                                                                                                                   |                                                                                                           |
+| Base64        | [`fromBase64`](https://www.hyperfrontend.dev/docs/libraries/utils/string/#api-fromBase64)                           | [`base64ToUint8Array`](https://www.hyperfrontend.dev/docs/libraries/utils/string/#api-base64ToUint8Array)         |                                                                                                           |
 
-The other five are for when the payload is bytes rather than text. [`utf8StringToUint8Array`](https://www.hyperfrontend.dev/docs/libraries/utils/string/browser/#api-utf8StringToUint8Array)
-and [`uint8ArrayToUtf8String`](https://www.hyperfrontend.dev/docs/libraries/utils/string/#api-uint8ArrayToUtf8String) are the text-to-bytes pair that [`@hyperfrontend/cryptography`](https://www.hyperfrontend.dev/docs/libraries/cryptography/) is built on;
-[`uint8ArrayToBase64`](https://www.hyperfrontend.dev/docs/libraries/utils/string/browser/#api-uint8ArrayToBase64) and
-[`base64ToUint8Array`](https://www.hyperfrontend.dev/docs/libraries/utils/string/browser/#api-base64ToUint8Array) are the same base64 hop with a `Uint8Array` on the near
-side, the encoder taking the same two flags; and [`arrayBufferToUtf8String`](https://www.hyperfrontend.dev/docs/libraries/utils/string/browser/#api-arrayBufferToUtf8String) decodes
-what a `fetch` response or a `FileReader` hands you. All of them are plain synchronous calls: a value in, a value out, no options object and no state.
-
-Every signature, parameter and default is in the API reference for
-[browser](https://www.hyperfrontend.dev/docs/libraries/utils/string/browser/#api-reference) and for
-[node](https://www.hyperfrontend.dev/docs/libraries/utils/string/node/#api-reference).
+Every signature, parameter and default is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/utils/string/#api-reference).
 
 ## Compatibility
 
@@ -170,12 +120,12 @@ Every signature, parameter and default is in the API reference for
 
 ### Output Formats
 
-| Format | File                       | Tree-Shakeable |
-| ------ | -------------------------- | :------------: |
-| ESM    | `index.mjs`                |       ✅       |
-| CJS    | `index.cjs`                |       ❌       |
-| IIFE   | `bundle/index.iife.min.js` |       ❌       |
-| UMD    | `bundle/index.umd.min.js`  |       ❌       |
+| Format | File                                             | Tree-Shakeable |
+| ------ | ------------------------------------------------ | :------------: |
+| ESM    | `browser/index.mjs`, `node/index.mjs`            |       ✅       |
+| CJS    | `browser/index.cjs`, `node/index.cjs`            |       ❌       |
+| IIFE   | `bundle/index.iife.min.js` (the browser binding) |       ❌       |
+| UMD    | `bundle/index.umd.min.js` (the browser binding)  |       ❌       |
 
 ### CDN Usage
 
@@ -192,10 +142,6 @@ Every signature, parameter and default is in the API reference for
 ```
 
 **Global variable:** [`HyperfrontendStringUtils`](https://www.hyperfrontend.dev/docs/libraries/utils/string/browser/)
-
-### Dependencies
-
-None: zero external dependencies.
 
 ## Part of hyperfrontend
 
