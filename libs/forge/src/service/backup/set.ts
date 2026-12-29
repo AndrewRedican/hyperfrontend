@@ -65,7 +65,7 @@ export interface Measured {
 /** A set id: 17 digits, `YYYYMMDDHHMMSSmmm`, in UTC. */
 export const SET_ID = /^[0-9]{17}$/
 
-// note: The most bytes a manifest may be: 100,000 repositories take about 40 MiB.
+/** The most bytes a manifest may be: 100,000 repositories take about 40 MiB. */
 export const MANIFEST_BYTES = 268435456
 
 // note: The last millisecond a set id of 17 digits names, 9999-12-31T23:59:59.999Z: a later time is written with a year of six digits.

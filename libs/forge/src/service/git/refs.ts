@@ -38,7 +38,7 @@ export interface RefUpdate {
 const MOST_READ = 100000
 const READ_BYTES = 16777216
 
-// note: The most refs a record keeps one by one.
+/** The most refs a record keeps one by one. */
 export const MOST_RECORDED = 10000
 
 /**
