@@ -1,6 +1,12 @@
+import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
+
+/** Answers worked out during one match, keyed by the state of the match they answer for. */
+type Memo = Map<string, boolean>
+
 /**
  * Match path against glob pattern using safe character iteration.
- * Avoids regex to prevent ReDoS attacks.
+ * Avoids regex, and remembers each partial match it works out, so the time a match takes grows
+ * polynomially with the lengths of the path and the pattern, never exponentially.
  *
  * Supported patterns:
  * - * matches any characters except /
@@ -24,7 +30,23 @@
  */
 export function matchGlobPattern(path: string, pattern: string): boolean {
   // why: the path may be native on Windows, so it splits on either separator; a pattern splits on `/` alone, because a backslash in glob syntax is an escape.
-  return matchSegments(path.split(/[/\\]/), pattern.split('/'), 0, 0)
+  return matchSegments(path.split(/[/\\]/), pattern.split('/'), 0, 0, createMap())
+}
+
+/**
+ * Return the remembered answer for a state of the match, working it out the first time.
+ *
+ * @param memo - Answers already worked out during this match
+ * @param key - The state being answered
+ * @param compute - Works out the answer for the state
+ * @returns The answer for the state
+ */
+function remember(memo: Memo, key: string, compute: () => boolean): boolean {
+  const known = memo.get(key)
+  if (known !== undefined) return known
+  const answer = compute()
+  memo.set(key, answer)
+  return answer
 }
 
 /**
@@ -34,9 +56,24 @@ export function matchGlobPattern(path: string, pattern: string): boolean {
  * @param patternParts - Array of pattern segments split by '/'
  * @param pathIdx - Current index in pathParts being examined
  * @param patternIdx - Current index in patternParts being examined
+ * @param memo - Answers already worked out during this match
  * @returns True if remaining segments match
  */
-function matchSegments(pathParts: string[], patternParts: string[], pathIdx: number, patternIdx: number): boolean {
+function matchSegments(pathParts: string[], patternParts: string[], pathIdx: number, patternIdx: number, memo: Memo): boolean {
+  return remember(memo, `s${pathIdx}:${patternIdx}`, () => compareSegments(pathParts, patternParts, pathIdx, patternIdx, memo))
+}
+
+/**
+ * Match path segments against pattern segments from the given positions, without the memo lookup.
+ *
+ * @param pathParts - Array of path segments split by '/'
+ * @param patternParts - Array of pattern segments split by '/'
+ * @param pathIdx - Current index in pathParts being examined
+ * @param patternIdx - Current index in patternParts being examined
+ * @param memo - Answers already worked out during this match
+ * @returns True if remaining segments match
+ */
+function compareSegments(pathParts: string[], patternParts: string[], pathIdx: number, patternIdx: number, memo: Memo): boolean {
   if (pathIdx === pathParts.length && patternIdx === patternParts.length) {
     return true
   }
@@ -49,7 +86,7 @@ function matchSegments(pathParts: string[], patternParts: string[], pathIdx: num
 
   if (patternPart === '**') {
     for (let i = pathIdx; i <= pathParts.length; i++) {
-      if (matchSegments(pathParts, patternParts, i, patternIdx + 1)) {
+      if (matchSegments(pathParts, patternParts, i, patternIdx + 1, memo)) {
         return true
       }
     }
@@ -62,8 +99,8 @@ function matchSegments(pathParts: string[], patternParts: string[], pathIdx: num
 
   const pathPart = pathParts[pathIdx]
 
-  if (matchSegment(pathPart, patternPart)) {
-    return matchSegments(pathParts, patternParts, pathIdx + 1, patternIdx + 1)
+  if (matchSegment(pathPart, patternPart, memo)) {
+    return matchSegments(pathParts, patternParts, pathIdx + 1, patternIdx + 1, memo)
   }
 
   return false
@@ -75,9 +112,22 @@ function matchSegments(pathParts: string[], patternParts: string[], pathIdx: num
  *
  * @param text - The path segment text to match
  * @param pattern - The pattern segment to match against
+ * @param memo - Answers already worked out during this match
  * @returns True if the text matches the pattern
  */
-function matchSegment(text: string, pattern: string): boolean {
+function matchSegment(text: string, pattern: string, memo: Memo): boolean {
+  return remember(memo, `t${pattern}\u0000${text}`, () => compareSegment(text, pattern, memo))
+}
+
+/**
+ * Match one path segment against one pattern segment, without the memo lookup.
+ *
+ * @param text - The path segment text to match
+ * @param pattern - The pattern segment to match against
+ * @param memo - Answers already worked out during this match
+ * @returns True if the text matches the pattern
+ */
+function compareSegment(text: string, pattern: string, memo: Memo): boolean {
   let textIdx = 0
   let patternIdx = 0
 
@@ -91,7 +141,7 @@ function matchSegment(text: string, pattern: string): boolean {
       }
 
       for (let i = textIdx; i <= text.length; i++) {
-        if (matchSegmentFrom(text, i, pattern, patternIdx)) {
+        if (matchSegmentFrom(text, i, pattern, patternIdx, memo)) {
           return true
         }
       }
@@ -113,7 +163,7 @@ function matchSegment(text: string, pattern: string): boolean {
       } else {
         const alternatives = extractAlternatives(pattern.slice(patternIdx + 1, closeIdx))
         for (const alt of alternatives) {
-          if (matchSegmentFrom(text, textIdx, text.slice(0, textIdx) + alt + pattern.slice(closeIdx + 1), textIdx)) {
+          if (matchSegmentFrom(text, textIdx, text.slice(0, textIdx) + alt + pattern.slice(closeIdx + 1), textIdx, memo)) {
             return true
           }
         }
@@ -138,12 +188,11 @@ function matchSegment(text: string, pattern: string): boolean {
  * @param textIdx - The starting index in text to match from
  * @param pattern - The full pattern being matched
  * @param patternIdx - The starting index in pattern to match from
+ * @param memo - Answers already worked out during this match
  * @returns True if the text matches the pattern from the given positions
  */
-function matchSegmentFrom(text: string, textIdx: number, pattern: string, patternIdx: number): boolean {
-  const remainingText = text.slice(textIdx)
-  const remainingPattern = pattern.slice(patternIdx)
-  return matchSegment(remainingText, remainingPattern)
+function matchSegmentFrom(text: string, textIdx: number, pattern: string, patternIdx: number, memo: Memo): boolean {
+  return matchSegment(text.slice(textIdx), pattern.slice(patternIdx), memo)
 }
 
 /**
