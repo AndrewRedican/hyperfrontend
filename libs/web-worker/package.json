@@ -1,7 +1,7 @@
 {
   "name": "@hyperfrontend/web-worker",
   "version": "0.0.0",
-  "description": "Web Worker utilities and abstractions.",
+  "description": "Reserves the @hyperfrontend/web-worker name for Web Worker utilities; the package currently exports a single no-op function.",
   "license": "MIT",
   "private": true,
   "sideEffects": false,
