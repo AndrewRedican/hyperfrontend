@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The Routing module provides topic-based message routing across channels: routed-packet envelopes that pair a packet with a topic, and the subscription types a router uses to decide which channels receive a topic's messages.
+The routing types pair a packet with a topic and map each channel to the topics it subscribes to, which a router uses to decide where a message goes.
 
 ---
 

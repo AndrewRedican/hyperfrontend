@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The Channel module provides a named, bidirectional pipe that binds one protocol instance to one session and wraps it in a Sender and a Receiver with coordinated lifecycle controls. A channel seals what it sends, opens what it receives, and exposes the protocol's hello exchange unchanged so the owner can run it over the same transport.
+A channel is a named, bidirectional pipe that seals what it sends and opens what it receives, for one protocol instance bound to one session. It wraps the protocol in a Sender and a Receiver with coordinated lifecycle controls, and exposes the protocol's hello exchange unchanged so the owner can run it over the same transport.
 
 ---
 

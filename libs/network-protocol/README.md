@@ -41,7 +41,7 @@
   </a>
 </p>
 
-Production-grade network protocol for secure, real-time cross-window and cross-process communication with a session-keyed authenticated envelope, routing, and message queueing.
+A session-keyed, replay-proof envelope that seals cross-window and cross-process messages on a transport you already have.
 
 • 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/network-protocol/)
 • 👉 See [**API reference**](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-reference)

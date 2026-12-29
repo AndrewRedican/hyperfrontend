@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The Sender module provides the outbound half of a channel: packets are assembled from an origin, a target, and a data envelope, sealed one at a time on the session's sending key, and handed to the transport as wire frames.
+The sender is the outbound half of a channel: it seals packets one at a time on the session's sending key and hands them to the transport as wire frames. Each packet is assembled from an origin, a target, and a data envelope.
 
 ---
 

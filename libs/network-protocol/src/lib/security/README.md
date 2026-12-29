@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The Security module defines what a security protocol implements: the per-session seal and open operations, the session a protocol is bound to, the outcome of accepting a hello frame, and the machine-readable error a protocol raises when it rejects a frame or a session.
+A security protocol seals and opens packets for the one session it is bound to, and decides whether to accept a hello frame. This module defines what it implements: the seal and open operations, that session, the outcome of accepting a hello, and the machine-readable error it raises when it rejects a frame or a session.
 
 ---
 

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The Packet module defines the two shapes a message takes on either side of the security pipeline: a plaintext packet (routing fields plus the data envelope) and the sealed wire frame that carries it. It also defines the seal and open operation types and the drop report a pipeline emits when it discards a packet.
+A message is a plaintext packet (routing fields plus the data envelope) on one side of the security pipeline and a sealed wire frame on the other. This module types both, and also defines the seal and open operation types and the drop report a pipeline emits when it discards a packet.
 
 ---
 

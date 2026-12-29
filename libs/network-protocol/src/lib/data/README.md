@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The Data module defines the message envelope a packet carries: a process identifier, a unique message identifier, a sequence number, the message itself, and a JSON Schema of the message with its SHA-256 hash. Data objects are the content inside every [`UnencryptedPacket`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-UnencryptedPacket).
+Data is the envelope a packet carries: the message, with the process and message identifiers, sequence number, and hashed JSON Schema that travel with it. Data objects are the content inside every [`UnencryptedPacket`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-UnencryptedPacket).
 
 ---
 

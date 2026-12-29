@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The Queue module provides the FIFO processing queue behind each pipeline stage, and the two specialised queues built on it: the seal queue (plaintext packets in, sealed frames out) and the open queue (frames in, plaintext packets out). Strict one-at-a-time processing is what lets a protocol assign a monotonically increasing counter to every frame.
+The FIFO queue behind each pipeline stage processes one item at a time, which is what lets a protocol assign a monotonically increasing counter to every frame. Two specialised queues are built on it: the seal queue (plaintext packets in, sealed frames out) and the open queue (frames in, plaintext packets out).
 
 ---
 

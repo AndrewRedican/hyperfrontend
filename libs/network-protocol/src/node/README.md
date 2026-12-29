@@ -4,11 +4,9 @@
 
 ## Overview
 
-The `node/` directory provides Node.js-specific implementations that:
+The Node.js entry points give Node.js processes and worker threads ready-to-use protocol, channel, and pipeline factories, built on the shared logic in `lib/`.
 
-1. Import shared logic from `lib/`
-2. Inject Node.js-native primitives: the Node.js crypto module through [`@hyperfrontend/cryptography/node`](https://www.hyperfrontend.dev/docs/libraries/cryptography/node/) and the UTF-8 codec from [`@hyperfrontend/string-utils/node`](https://www.hyperfrontend.dev/docs/libraries/utils/string/node/)
-3. Export ready-to-use factories for Node.js environments
+Each one injects Node.js-native primitives into that logic: the Node.js crypto module through [`@hyperfrontend/cryptography/node`](https://www.hyperfrontend.dev/docs/libraries/cryptography/node/) and the UTF-8 codec from [`@hyperfrontend/string-utils/node`](https://www.hyperfrontend.dev/docs/libraries/utils/string/node/).
 
 ## Entry Points
 

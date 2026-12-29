@@ -1,6 +1,6 @@
 # receiver
 
-Node.js-side inbound pipeline: frames in, opened packets out.
+The Node.js inbound pipeline opens each sealed frame from your transport and delivers the packets in order, dropping any frame that fails to open.
 
 `createReceiver(label, receivePacket, logger, open, onDrop?)` builds a [`Receiver`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/node/receiver/#api-Receiver) from a [`ReceivePacketFn`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/node/receiver/#api-ReceivePacketFn) callback that takes each opened [`UnencryptedPacket`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-UnencryptedPacket) and the session's [`PacketOpener`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-PacketOpener) ([`protocol.open`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-Protocol-prop-open)). `receiver.receive(frame)` takes the raw bytes from a TCP socket data event, a `process.on('message', ...)` IPC handler, or a WebSocket message handler; a single open queue opens one frame at a time, which keeps the session's replay counter exact, and delivers each packet in order. A frame that is forged, replayed, malformed, or from another session is reported through [`onDrop`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-ChannelOptions-prop-onDrop) and never delivered.
 

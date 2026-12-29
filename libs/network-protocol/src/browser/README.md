@@ -4,11 +4,9 @@
 
 ## Overview
 
-The `browser/` directory provides browser-specific implementations that:
+The browser entry points give pages and web workers ready-to-use protocol, channel, and pipeline factories, built on the shared logic in `lib/`.
 
-1. Import shared logic from `lib/`
-2. Inject browser-native primitives: the Web Crypto API through [`@hyperfrontend/cryptography/browser`](https://www.hyperfrontend.dev/docs/libraries/cryptography/browser/) and the UTF-8 codec from [`@hyperfrontend/string-utils/browser`](https://www.hyperfrontend.dev/docs/libraries/utils/string/browser/)
-3. Export ready-to-use factories for browser environments
+Each one injects browser-native primitives into that logic: the Web Crypto API through [`@hyperfrontend/cryptography/browser`](https://www.hyperfrontend.dev/docs/libraries/cryptography/browser/) and the UTF-8 codec from [`@hyperfrontend/string-utils/browser`](https://www.hyperfrontend.dev/docs/libraries/utils/string/browser/).
 
 ## Entry Points
 
