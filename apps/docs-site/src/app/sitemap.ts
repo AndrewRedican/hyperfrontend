@@ -11,6 +11,9 @@ import { createDate } from '@hyperfrontend/immutable-api-utils/built-in-copy/dat
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 
+/**
+ * Prerenders this route at build time, which the static export of the deployed site requires of every route handler
+ */
 export const dynamic = 'force-static'
 
 /**

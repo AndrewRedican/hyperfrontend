@@ -1,6 +1,9 @@
 import type { MetadataRoute } from 'next'
 import { SITE_URL } from '@/lib/site'
 
+/**
+ * Prerenders this route at build time, which the static export of the deployed site requires of every route handler
+ */
 export const dynamic = 'force-static'
 
 /**

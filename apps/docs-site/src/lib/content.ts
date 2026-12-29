@@ -23,6 +23,9 @@ export interface LibraryInfo {
   category: 'core' | 'supporting' | 'utils' | 'plugin'
 }
 
+/**
+ * Every published library the site documents: its package, slug, README and entry points, and the category it is listed under
+ */
 export const LIBRARIES: LibraryInfo[] = [
   {
     name: 'Nexus',
