@@ -70,6 +70,8 @@ Besides the project's own files and the E2E project, the generator registers the
 
 **Left to do by hand**: record the package banner and runtime strip (`npx hf run tool-media:media --scene=banner-{slug} --scene=runtimes-{slug}`), replace the README template's placeholder sections, and add `fallbackFeatures` to the docs page if the README cannot supply key features. Leave `package.json` at version `0.0.0` and never seed a `CHANGELOG.md`: the versioning flow computes the first version from the commits and writes the changelog with it, and until then the `releases` page answers not found and the sitemap check skips it.
 
+**A new package needs the owner once**: npm has never seen its name, and the main run cannot create one. The pull request that gives it its first version is warned of it by the `plan` job, with the command the owner runs on the day of the merge (`tools/pipeline/README.md`, `trust`). Say so when handing the work over.
+
 The transforms live in `tools/package/src/generators/make-publishable/lib/` as pure functions with specs beside them; the docs-site entries are the ones `docs-site-libraries`, `docs-site-routes`, `docs-site-secondary-entries`, `docs-site-navigation-tree` and `docs-site-library-docs` check.
 
 ---
