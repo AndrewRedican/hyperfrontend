@@ -99,7 +99,7 @@ const traversal: Traversal = (target, condition, callback, options, state) => {
  * A higher-order function that takes a single predicate function to generate an algorithm that traverses data points
  * on a data structure. See traverse.
  *
- * @param condition - Predicate function to determine whether to traverse a data point
+ * @param condition - Predicate that decides whether the callback runs at a data point; the walk descends either way
  * @returns A traversal function configured with the condition
  *
  * @example Creating custom traversal
