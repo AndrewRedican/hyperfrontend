@@ -1,7 +1,8 @@
 /**
  * Registry drift: which publishable libraries carry a version the registry positively lacks, so
- * `main` can publish them whether or not the push touched them. A registry that cannot be
- * reached counts as having every version, so an outage never schedules work.
+ * `main` can publish them whether or not the push touched them, and which of them release under
+ * a name the registry has never seen. A registry that cannot be reached counts as having every
+ * version and every name, so an outage never schedules work.
  *
  * @module pipeline/registry
  */
@@ -28,6 +29,17 @@ export type Presence = (typeof Presence)[keyof typeof Presence]
 
 /** Asks the registry about one version. */
 export type RegistryProbe = (name: string, version: string) => Promise<Presence>
+
+/** Asks the registry whether it holds anything under a name. */
+export type NameProbe = (name: string) => Promise<Presence>
+
+/** A library that releases, and the name it releases under. */
+export interface ReleasingPackage {
+  /** The project. */
+  readonly project: string
+  /** The package name. */
+  readonly name: string
+}
 
 /** How the npm probe runs. */
 export interface NpmProbeOptions {
@@ -76,6 +88,21 @@ export function npmProbe(options: NpmProbeOptions): RegistryProbe {
 }
 
 /**
+ * A probe asking npm about a name alone. A name whose first version is staged and not yet approved is present: npm holds its
+ * placeholder under it.
+ *
+ * @param options - The working directory, the time limit and the runner
+ * @returns A probe running `npm view`
+ */
+export function npmNameProbe(options: NpmProbeOptions): NameProbe {
+  return async (name) =>
+    classifyView(
+      await options.run(['npm', 'view', name, 'name', '--json'], { cwd: options.cwd, timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS }),
+      name
+    )
+}
+
+/**
  * Whether a publishable project carries a version the registry can be asked about.
  *
  * @param project - A publishable project
@@ -84,6 +111,33 @@ export function npmProbe(options: NpmProbeOptions): RegistryProbe {
 function hasRelease(project: ProjectRecord): boolean {
   const manifest = project.manifest as PackageManifest
   return typeof manifest.name === 'string' && typeof manifest.version === 'string' && manifest.version !== UNRELEASED
+}
+
+/**
+ * The libraries that release: publishable, named, and at a version other than the stub `0.0.0`.
+ *
+ * @param projects - The projects of the workspace
+ * @returns Each with the name it releases under, sorted by project
+ */
+export function releasingPackages(projects: Iterable<ProjectRecord>): ReleasingPackage[] {
+  return [...projects]
+    .filter((project) => isPublishable(project) && hasRelease(project))
+    .map((project) => ({ project: project.name, name: (project.manifest as PackageManifest).name as string }))
+    .sort((left, right) => compareText(left.project, right.project))
+}
+
+/**
+ * The releasing libraries whose name the registry has never seen. A publish that authenticates as a trusted publisher cannot
+ * create a name, so each waits for a person.
+ *
+ * @param projects - The projects of the workspace
+ * @param probe - How the registry is asked about a name
+ * @returns The libraries, sorted by project; an answer other than a 404 counts as seen
+ */
+export async function unseenPackages(projects: Iterable<ProjectRecord>, probe: NameProbe): Promise<ReleasingPackage[]> {
+  const releasing = releasingPackages(projects)
+  const answers = await promiseAll(releasing.map((library) => probe(library.name)))
+  return releasing.filter((library, index) => answers[index] === Presence.Absent)
 }
 
 /**

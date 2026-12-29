@@ -92,6 +92,12 @@ export function createNpmRegistry(config: RegistryConfig = {}): Registry {
 const DEFAULT_MAX_BUFFER = 1024 * 1024
 
 /**
+ * The version npm publishes on its own under a name whose first version was staged: a stub that holds the name and carries no
+ * release, and what `latest` names until a real version is out.
+ */
+const STAGE_PLACEHOLDER = '0.0.0-stage'
+
+/**
  * Runs `npm view` with the registry's timeout and returns what it prints.
  *
  * The log level is pinned on the command line, which outranks the environment
@@ -116,7 +122,8 @@ function npmView(state: NpmRegistryState, args: readonly string[], maxBuffer: nu
 }
 
 /**
- * Gets the latest published version of a package.
+ * Gets the latest published version of a package. A name that holds only npm's staging placeholder has published nothing, so its
+ * next release is its first.
  *
  * @param state - Internal registry client state
  * @param packageName - Name of the package to query
@@ -131,7 +138,7 @@ async function getLatestVersion(state: NpmRegistryState, packageName: string): P
     const safeName = escapePackageName(packageName)
     const result = npmView(state, [safeName, 'version'], DEFAULT_MAX_BUFFER).trim()
 
-    const version = result || null
+    const version = result === STAGE_PLACEHOLDER ? null : result || null
     state.cache.set(cacheKey, version)
     return version
   } catch (error) {

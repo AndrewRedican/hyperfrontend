@@ -7,7 +7,7 @@
     "@hyperfrontend/logging": "1.0.8",
     "@hyperfrontend/immutable-api-utils": "1.0.10",
     "@hyperfrontend/project-scope": "0.7.3",
-    "@hyperfrontend/versioning": "0.14.2",
+    "@hyperfrontend/versioning": "0.14.3",
     "@rollup/plugin-commonjs": "29.0.3",
     "@rollup/plugin-json": "6.1.0",
     "@rollup/plugin-node-resolve": "16.0.3",

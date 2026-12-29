@@ -113,6 +113,61 @@ export function buildPublishArgs(options: PublishExecutorOptions): string[] {
 }
 
 /**
+ * Whether a failed `npm view` says the registry holds nothing under the name asked about.
+ *
+ * @param error - What the failed query threw
+ * @returns True when npm answered 404
+ *
+ * @example A name the registry has never seen
+ * ```typescript
+ * isUnknownToRegistry({ stderr: 'npm error code E404\nnpm error 404 Not Found - GET https://registry.npmjs.org/never-seen' })
+ * // => true
+ * ```
+ */
+export function isUnknownToRegistry(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'stderr' in error && String(error.stderr).includes('E404')
+}
+
+/**
+ * What a failed first publish is told when the registry has never seen the package's name: a publish that authenticates as a
+ * trusted publisher cannot create a name, and none can be attached to a name that does not exist.
+ *
+ * @param packageName - The name the registry lacks
+ * @returns The lines
+ *
+ * @example The lines for a new package
+ * ```typescript
+ * newNameHint('@acme/widgets')[0]
+ * // => 'npm has never seen @acme/widgets.'
+ * ```
+ */
+export function newNameHint(packageName: string): string[] {
+  return [
+    `npm has never seen ${packageName}.`,
+    'A trusted publisher cannot create a package, and one is attached only to a name that exists.',
+    'Create the name from an npm login with `npm stage publish`, attach its publisher with `npm trust`, then publish again.',
+  ]
+}
+
+/**
+ * Whether the registry holds nothing at all under a name.
+ *
+ * @param packageName - The name asked about
+ * @param cwd - Where npm runs
+ * @returns True when npm answered 404 for the name itself
+ */
+function neverSeen(packageName: string, cwd: string): boolean {
+  try {
+    // why: under `loglevel=silent`, as `npm run -s` hands to every child, npm fails a missing package and prints no E404
+    const view = shimCommand('npm', ['view', packageName, 'name', '--loglevel=error'])
+    execFileSync(view.file, view.args, { encoding: 'utf-8', cwd, stdio: ['pipe', 'pipe', 'pipe'], shell: view.shell })
+    return false
+  } catch (error) {
+    return isUnknownToRegistry(error)
+  }
+}
+
+/**
  * Publish executor for the libraries of a workspace.
  *
  * Publishes a library's build output, wherever its `build` target writes it, to the npm registry with support for:
@@ -236,6 +291,8 @@ export async function publishExecutor(options: PublishExecutorOptions, context: 
         logger.error(String((error as ErrorWithStderr).stderr))
       }
     }
+    // why: npm answers a trusted publish of a name it has never seen with a bare 404, which names neither the cause nor what creates the name
+    if (!options.dryRun && neverSeen(packageName, distPath)) for (const line of newNameHint(packageName)) logger.error(line)
     return { success: false }
   }
 }

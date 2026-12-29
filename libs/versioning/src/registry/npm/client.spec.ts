@@ -57,6 +57,18 @@ describe('escapeVersion', () => {
   })
 })
 
+// note: A registry on loopback that answers as the public registry does for a name whose first version was staged and never approved: one version, npm's own placeholder, which `latest` names.
+const PLACEHOLDER_REGISTRY = `
+const { createServer } = require('node:http')
+const stub = { name: 'hyperfrontend-staged-only', version: '0.0.0-stage', stub: true, dist: { tarball: 'http://127.0.0.1/stub.tgz' } }
+const packument = { name: stub.name, 'dist-tags': { latest: stub.version }, versions: { [stub.version]: stub } }
+const server = createServer((request, response) => {
+  response.writeHead(200, { 'content-type': 'application/json' })
+  response.end(JSON.stringify(packument))
+})
+server.listen(0, '127.0.0.1', () => process.stdout.write(server.address().port + '\\n'))
+`
+
 describe('createNpmRegistry under a silenced npm', () => {
   let registry: ChildProcess
 
@@ -74,5 +86,28 @@ describe('createNpmRegistry under a silenced npm', () => {
 
   it('reads an unpublished package as absent', async () => {
     await expect(createNpmRegistry().getLatestVersion('hyperfrontend-never-published')).resolves.toBeNull()
+  })
+})
+
+describe('createNpmRegistry against a name that holds only the staging placeholder', () => {
+  let registry: ChildProcess
+
+  before(async () => {
+    registry = spawn(process.execPath, ['-e', PLACEHOLDER_REGISTRY], { stdio: ['ignore', 'pipe', 'inherit'] })
+    const [port] = await once(registry.stdout as NonNullable<ChildProcess['stdout']>, 'data')
+    jest.stubEnv('npm_config_registry', `http://127.0.0.1:${String(port).trim()}/`)
+  })
+
+  after(async () => {
+    jest.restoreAllMocks()
+    await sendSignal(registry, 'SIGTERM')
+  })
+
+  it('reads the name as one that has published nothing', async () => {
+    await expect(createNpmRegistry().getLatestVersion('hyperfrontend-staged-only')).resolves.toBeNull()
+  })
+
+  it('still lists the placeholder among the versions the registry holds', async () => {
+    await expect(createNpmRegistry().listVersions('hyperfrontend-staged-only')).resolves.toEqual(['0.0.0-stage'])
   })
 })

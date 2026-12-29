@@ -14,6 +14,7 @@ export const PIPELINE_OPTIONS = {
   'fallback-all': { type: 'boolean', default: false },
   main: { type: 'boolean', default: false },
   'catch-up': { type: 'boolean', default: false },
+  'new-names': { type: 'boolean', default: false },
   inherit: { type: 'boolean', default: false },
   'inherit-from': { type: 'string' },
   'no-inherit': { type: 'boolean', default: false },
@@ -49,7 +50,7 @@ export const PIPELINE_OPTIONS = {
 
 /** The usage line. */
 export const USAGE =
-  'expected plan, run, finalize, open, close, verdict, graph-state, portable, tag, release, dispatch-native, budget, cla, version-check, attach, affected, summary, rehearse, compare, gate or size-backfill, with the flags the header of bin/pipeline.ts lists'
+  'expected plan, run, finalize, open, close, verdict, graph-state, portable, tag, release, dispatch-native, budget, cla, version-check, attach, affected, summary, rehearse, compare, gate, size-backfill or trust, with the flags the header of bin/pipeline.ts lists'
 
 /** How long the Linux environment waits for each sibling environment before publishing: the sibling jobs' own time limit in `ci-main.yml`. */
 export const SIBLING_TIMEOUT_MS = 150 * 60 * 1000

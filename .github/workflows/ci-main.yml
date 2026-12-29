@@ -68,8 +68,8 @@ jobs:
         id: plan
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        # why: the newest first parent a run planned is the base, so a push whose run was cancelled while pending is planned by the next; with none in reach everything is planned, as with the full input
-        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts plan --planned-base --fallback-all --main --catch-up ${{ inputs.full == true && '--all' || '' }} --summary --hand-off --checks
+        # why: the newest first parent a run planned is the base, so a push whose run was cancelled while pending is planned by the next; with none in reach everything is planned, as with the full input; a library whose name npm has never seen is warned of, with the command that creates the name, beside the publish that fails for the lack of it
+        run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts plan --planned-base --fallback-all --main --catch-up --new-names ${{ inputs.full == true && '--all' || '' }} --summary --hand-off --checks
 
       - name: Upload plan
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -330,7 +330,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           CREATED_TAGS: ${{ needs.push-tags.outputs.tags }}
-        # why: the build attaches the binaries to the tag's release page and publishes them as per-platform npm packages
+        # why: the build attaches the binaries to the tag's release page
         run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts dispatch-native --tags "$CREATED_TAGS"
 
   size-backfill:

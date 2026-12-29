@@ -272,6 +272,12 @@ act pull_request -j plan -W .github/workflows/ci-pr.yml
 - Read the `plan` job summary: every task lists the reason it runs, every skipped task the rule that made the skip safe
 - `npx hf graph affected --target <t> --explain` and `npx hf graph explain <project:target>` answer locally why a task is in or out
 
+### A Publish npm Refuses
+
+- The `plan` job warns of a library about to release under a name npm has never seen, on the pull request and on the main run. Only a person can create a name and attach its trusted publisher: run `node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts trust` from a terminal logged in to npm, on the day of the merge
+- A publish refused though the name exists has a publisher that expired or names another repository or workflow: the same command with the project's name makes it again
+- The next main run publishes what was held; [the pipeline's README](../../tools/pipeline/README.md#pipeline) describes the command
+
 ### Failed Jobs
 
 - Review job logs in GitHub Actions UI
