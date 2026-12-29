@@ -181,11 +181,37 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
+  artifact-host:
+    name: artifact-host
+    runs-on: ubuntu-latest
+    needs: [plan, environment]
+    # why: the shells are published once every leg has passed, after the deploys inside the Linux one, so an upload never meets the host while this run restarts it
+    if: ${{ !cancelled() && needs.environment.result == 'success' }}
+    timeout-minutes: 15
+    # why: the host takes a publish only from a job of this workflow on main that declares this environment, which the host reads as a claim of the job's workload token
+    environment: artifact-host
+    permissions:
+      contents: read
+      id-token: write # why: each shell is published to the artifact host under a workload token of its own
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version-file: '.nvmrc'
+
+      # why: the script has no dependencies, so the monorepo is not installed, and nothing but the script runs in a job that may ask for a token
+      - name: Publish the shells
+        # why: each shell the docs site vendors is sent to the host and read back through its public name; a release the host holds already answers 200, so a run that publishes nothing new passes
+        run: node apps/artifact-host/scripts/publish-shells.mjs
+
   ci-status:
     name: status
     runs-on: ubuntu-latest
     # why: the job that ends the attempt in the run-state service runs after every other job, so it reads how each ended
-    needs: [plan, environment, push-tags, create-github-release, dispatch-native-builds]
+    needs: [plan, environment, artifact-host, push-tags, create-github-release, dispatch-native-builds]
     # why: a backfill opens no attempt in the run-state service, so it has none to end
     if: always() && inputs.size-backfill != true
     permissions:

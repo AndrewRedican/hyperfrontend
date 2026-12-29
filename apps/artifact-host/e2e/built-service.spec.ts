@@ -2,7 +2,8 @@
  * The built service, end to end: built from its own sources by the service executor, sealed with settings whose one issuer is a stand-in
  * that serves its key set on the loopback interface, started as the platform starts it under plain Node.js on a SQLite store and a blob
  * directory of its own, sent the three shells the docs site vendors with workload tokens of that issuer, read back by digest, by name and
- * version and by range, stopped with SIGTERM, and started again on the same directory.
+ * version and by range, stopped with SIGTERM, and started again on the same directory. A second process of the same build, on a directory
+ * that holds nothing, is published to by the script of the main run's `artifact-host` job, twice.
  *
  * @module service-artifact-host/e2e
  */
@@ -12,6 +13,7 @@ import type { StandInIssuer } from '../src/__test-utils__/issuer'
 import type { ArtifactHostSettings } from '../src/settings'
 import type { BuiltService } from './__test-utils__/build'
 import type { ServedIssuer } from './__test-utils__/issuer'
+import type { JobExit, TokenEndpoint } from './__test-utils__/job'
 import type { ServiceProcess, Started } from './__test-utils__/process'
 import type { VendoredShell } from './__test-utils__/shells'
 import { createHash } from 'node:crypto'
@@ -29,6 +31,7 @@ import { createTempDir } from '@hyperfrontend/testing/fs'
 import { cleanSignalExit, sendSignal } from '@hyperfrontend/testing/process'
 import { buildWithSettings } from './__test-utils__/build'
 import { serveIssuer } from './__test-utils__/issuer'
+import { runPublishScript, serveTokens } from './__test-utils__/job'
 import { discard, ended, started, startService } from './__test-utils__/process'
 import { packShell, vendoredShells } from './__test-utils__/shells'
 
@@ -348,6 +351,75 @@ describe('the built artifact host, sealed with a stand-in issuer', () => {
 
     it.each(['..%2Fx', 'a/../b', '%2e%2e/x'])('answers 400 to the target %s, sent as written', async (rest) => {
       expect(await rawStatus(first.origin, `/v1/${TENANT}/artifacts/${clock.release}/${rest}`)).toBe(400)
+    })
+  })
+
+  describe("published to by the script of the main run's job, on a data directory that holds nothing", () => {
+    let fresh: ServiceProcess | undefined
+    let origin = ''
+    let endpoint: TokenEndpoint | undefined
+    let first: JobExit
+    let second: JobExit
+    let refused: JobExit
+    const env = (tokens: TokenEndpoint): Record<string, string> => ({
+      ACTIONS_ID_TOKEN_REQUEST_URL: tokens.url,
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN: tokens.bearer,
+      HF_ARTIFACT_HOST: origin,
+      HF_ARTIFACT_HOST_AUDIENCE: 'artifact-host',
+    })
+
+    before(async () => {
+      fresh = startService(built.directory, { ARTIFACT_HOST_DATA_DIR: (work as ReturnType<typeof createTempDir>).mkdir('job-data') })
+      origin = (await started(fresh)).origin
+      endpoint = await serveTokens((aud) => token({ aud, ref: 'refs/heads/main', environment: 'artifact-host' }))
+      first = await runPublishScript(ROOT, env(endpoint))
+      second = await runPublishScript(ROOT, env(endpoint))
+      // why: a job that declares no environment gets a token without the claim, which the publishing grant does not match
+      const elsewhere = await serveTokens((aud) => token({ aud, ref: 'refs/heads/main' }))
+      refused = await runPublishScript(ROOT, env(elsewhere)).finally(() => elsewhere.close())
+    })
+
+    after(async () => {
+      await endpoint?.close()
+      await discard(fresh)
+    })
+
+    it('publishes each vendored shell at its recorded digest and exits 0', () => {
+      expect({ code: first.code, said: first.stdout.trimEnd().split('\n') }).toEqual({
+        code: 0,
+        said: shells.map((shell) =>
+          expect.stringContaining(`shell ${shell.name}@${shell.version}: published, release ${shell.release}, tarball sha256 `)
+        ),
+      })
+    })
+
+    it('asks one token for each shell', () => {
+      expect((endpoint as TokenEndpoint).asked().slice(0, shells.length)).toEqual(shells.map(() => 'artifact-host'))
+    })
+
+    it('finds each shell held when it runs again, and exits 0', () => {
+      expect({ code: second.code, said: second.stdout.trimEnd().split('\n') }).toEqual({
+        code: 0,
+        said: shells.map((shell) => expect.stringContaining(`shell ${shell.name}@${shell.version}: held, release ${shell.release}`)),
+      })
+    })
+
+    it('exits 1 and names the refusal of each shell when the job is not the one the grant names', () => {
+      expect({ code: refused.code, said: refused.stderr.trimEnd().split('\n') }).toEqual({
+        code: 1,
+        said: shells.map((shell) => expect.stringContaining(`shell ${shell.name}@${shell.version}: refused with 40`)),
+      })
+    })
+
+    it('serves each tarball as the docs site vendors it', async () => {
+      const served = await Promise.all(
+        shells.map(async (shell) =>
+          Buffer.from(await (await fetch(`${origin}/v1/${TENANT}/releases/${shell.name}/${shell.version}/tarball`)).arrayBuffer()).equals(
+            shell.bytes
+          )
+        )
+      )
+      expect(served).toEqual(shells.map(() => true))
     })
   })
 
