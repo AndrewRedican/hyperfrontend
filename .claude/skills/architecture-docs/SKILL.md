@@ -9,6 +9,8 @@ Create ARCHITECTURE.md at `libs/<name>/ARCHITECTURE.md`.
 
 Explains **how** a system is designed—not usage (that's README.md).
 
+Open with one paragraph before the first section (most documents start "How @hyperfrontend/<name> …"). The docs site takes its leading whole sentences that fit in 160 characters as the architecture page's search result and link-card description, so the opening sentence names what the document explains in 70 to 160 characters and reads alone. The build fails past either bound.
+
 ---
 
 ## Required Sections
@@ -24,6 +26,7 @@ Explains **how** a system is designed—not usage (that's README.md).
 
 ## Checklist
 
+- [ ] Opening paragraph's first sentence is 70 to 160 characters and reads alone
 - [ ] All six sections present
 - [ ] Mermaid diagrams use `theme: base`
 - [ ] No installation/usage content/project directory tree

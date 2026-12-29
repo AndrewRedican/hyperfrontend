@@ -26,6 +26,7 @@ What the body must corroborate:
 | `type`          | the quadrant the body is written in                                                             |
 | `title`         | the `guide.md` H1 (not enforced by the compiler; keep them identical)                           |
 | `problem`       | the goal the opening states                                                                     |
+| `description`   | the guide as a whole, in 70 to 160 characters read alone in a search result or a link card      |
 | `outcome`       | what the reader has after the last step                                                         |
 | `prerequisites` | rendered above the body as "Before you start"; state them there, never in the body              |
 | `related`       | rendered below the body as onward links; put every outbound link here, not in the body          |
@@ -130,7 +131,7 @@ Prefer deletion to rewriting. Prefer a link to a tangent.
 
 ## Checklist
 
-- [ ] `meta.json` `type` matches, and `title`/`problem`/`outcome` match the body
+- [ ] `meta.json` `type` matches, and `title`/`problem`/`description`/`outcome` match the body
 - [ ] One concrete goal
 - [ ] Opening states what the reader will be able to do, and why
 - [ ] Steps numbered, one action each

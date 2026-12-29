@@ -24,6 +24,7 @@ What the body must corroborate:
 | `type`          | the quadrant the body is written in                                                             |
 | `title`         | the `guide.md` H1 (not enforced by the compiler; keep them identical)                           |
 | `problem`       | the situation the opening puts the reader in                                                    |
+| `description`   | the guide as a whole, in 70 to 160 characters read alone in a search result or a link card      |
 | `outcome`       | the working result the last step produces                                                       |
 | `prerequisites` | rendered above the body as "Before you start"; state them there, never in the body              |
 | `related`       | rendered below the body as onward links; put every outbound link here, not in the body          |
@@ -117,7 +118,7 @@ Move practical variations to `how-to-guides`. Link deeper reasoning to `explanat
 
 ## Checklist
 
-- [ ] `meta.json` `type` is `tutorial`, and `title`/`problem`/`outcome` match the body
+- [ ] `meta.json` `type` is `tutorial`, and `title`/`problem`/`description`/`outcome` match the body
 - [ ] Every example compiles and runs, stamped in `verification`
 - [ ] One learning journey
 - [ ] Reproducible starting point

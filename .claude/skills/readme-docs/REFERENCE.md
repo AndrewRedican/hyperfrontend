@@ -88,7 +88,7 @@ A utility package's page sits one level down: `https://www.hyperfrontend.dev/doc
 
 ### Description line
 
-The first paragraph after the badges block that does not start with `<`. `lib-pkg-description` mirrors it into `package.json` `description`; write it in the README and let `--fix` copy it. Offer 3 to 4 candidates with different angles before settling one.
+The first paragraph after the badges block that does not start with `<`. `lib-pkg-description` mirrors it into `package.json` `description`; write it in the README and let `--fix` copy it. The same text is the package page's search result and link-card description, so it is 70 to 160 characters and reads alone; the docs site's build fails past either bound. Offer 3 to 4 candidates with different angles before settling one.
 
 The banner does not read it: every package has a `TAGLINES` entry and the description is only the fallback. Update the entry when the description's idea changes, and keep it to two banner lines (preview it; a third line means rewrite, never shrink the type).
 
@@ -171,6 +171,8 @@ One-sentence statement of what this module does and why it exists.
 ```
 
 The H1 matches the module folder name. The docs page renders this README plus an auto-generated scoped API reference, so a manual API table only duplicates it.
+
+The first paragraph under the H1 is also the entry page's search result and link-card description: the docs site takes its leading whole sentences that fit in 160 characters. Write it to be read alone, beside pages the reader does not know: what the entry does, in 70 to 160 rendered characters (link text counts, URLs and backticks do not), ending with a full stop. A label ("Nx build executor.") is too short, a sentence that runs on past 160 is never cut and fails the build, and a paragraph ending in a colon before a list says nothing. Put further detail in the sentences after it.
 
 | Optional section   | When to add                                     |
 | ------------------ | ----------------------------------------------- |
