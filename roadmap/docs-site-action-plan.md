@@ -192,7 +192,7 @@ npx lighthouse https://hyperfrontend.dev --only-categories=accessibility
 | ----------------- | ---------------------------------------------------------------- |
 | Algolia Search    | Declined permanently; deterministic local search shipped instead |
 | Monaco Editor     | Requires `@monaco-editor/react`                                  |
-| Usefulness Voting | Requires `@vercel/kv`                                            |
+| Usefulness Voting | Requires a service to hold the votes; the site is static files   |
 | Version Selector  | Lower priority                                                   |
 | Versioned URLs    | Lower priority                                                   |
 

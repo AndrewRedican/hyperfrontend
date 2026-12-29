@@ -20,6 +20,8 @@ import {
   getSubmoduleReadme,
 } from './docs-loader'
 import { documentSubject } from './document-model'
+import { DOWNLOADS_DOCUMENT, DOWNLOADS_SUMMARY } from './download-analytics/document'
+import { getDownloadsMarkdown } from './downloads-page'
 import { getGuide, getGuideIndex } from './guides'
 import { libraryRoute } from './library-routes'
 import { docsNavigation } from './navigation'
@@ -366,6 +368,21 @@ function collectRootDocuments(): DocumentSource[] {
 }
 
 /**
+ * Collect the downloads page, whose counterpart is written from its data.
+ *
+ * The page is drawn from the download history and has no Markdown source to
+ * republish, so its counterpart is written from that same history: the
+ * figures the page leads with as tables, and the method, limits, sources and
+ * thanks the page leaves to it.
+ *
+ * @returns The page's source, or nothing when no history has been collected
+ */
+function collectDownloadsDocument(): DocumentSource[] {
+  const markdown = getDownloadsMarkdown()
+  return markdown === null ? [] : [{ ...DOWNLOADS_DOCUMENT, summary: DOWNLOADS_SUMMARY, markdown }]
+}
+
+/**
  * Every document the site publishes in both HTML and markdown.
  *
  * The list is derived entirely from content that already exists: the docs
@@ -376,7 +393,9 @@ function collectRootDocuments(): DocumentSource[] {
  *
  * Pages authored directly in TSX are deliberately absent. They have no
  * markdown source, and reconstructing one from the rendered output would
- * invent a second version of the same page that nobody edits.
+ * invent a second version of the same page that nobody edits. The downloads
+ * page is the one drawn from data, and its counterpart is written from that
+ * data by the functions the page itself uses.
  *
  * @returns Every markdown-backed document, route-sorted
  */
@@ -387,6 +406,7 @@ export function collectDocuments(): DocumentSource[] {
     ...collectGuideDocuments(),
     ...collectArticleDocuments(),
     ...collectRootDocuments(),
+    ...collectDownloadsDocument(),
   ]
 
   collectSubmoduleDocuments(docsNavigation, undefined, documents)

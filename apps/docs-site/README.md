@@ -56,10 +56,13 @@ apps/docs-site/
 │   ├── docs/                # Extracted README.md and ARCHITECTURE.md
 │   └── manifest.json        # Library metadata and generation status
 ├── data/
-│   └── npm-downloads/       # Committed daily npm download history (NDJSON per package)
+│   ├── first-party/         # Committed ledger of the registry fetches the project's own infrastructure made
+│   ├── npm-downloads/       # Committed daily npm download history (NDJSON per package)
+│   └── npm-releases/        # Committed publication time of every published version
 ├── scripts/
 │   ├── generate-docs.ts     # Content generation pipeline
-│   ├── refresh-npm-downloads.ts  # Extends data/npm-downloads from the statistics service, on demand or in a production build
+│   ├── refresh-first-party.ts    # Extends data/first-party from the run records, the hosting provider and the statistics service, on demand
+│   ├── refresh-npm-downloads.ts  # Extends data/npm-downloads and data/npm-releases from the statistics service, on demand or in a production build
 │   └── validate-links.ts    # Build-time link validation
 ├── src/
 │   ├── app/                 # Next.js App Router pages
@@ -281,9 +284,9 @@ without a commit for every day.
 The site never asks npm for download counts itself. The statistics service
 (`apps/statistics`) collects npm's counts on a schedule, holds the whole history and answers
 `GET /v1/downloads`. The site reads it in two places. In the browser, the downloads page asks
-for the days counted since the page was built, and for the most recent seven days because npm
-may still revise them, and lays them over the built figures
-(`src/components/downloads/live-downloads.tsx`). The answer states each package's total; when a
+for the days counted since the page was built, and for the trailing days npm may still revise
+(`REVALIDATION_DAYS` in `src/lib/npm-downloads/model.ts`), and lays them over the built figures
+(`src/components/downloads/downloads-explorer.tsx`). The answer states each package's total; when a
 package on the page still adds up to something else, an older day has been corrected, and the
 page asks once for the whole history. When the service cannot be reached the page keeps the
 figures it was built with. On the command line, the refresh extends the committed
@@ -301,6 +304,28 @@ days over its stored ones, refusing a result that would leave a hole; and commit
 transactionally or not at all. Commit the changed files under `data/npm-downloads/` with the refresh. The service's
 origin is `STATISTICS_ORIGIN` in `src/lib/site.ts`; set `NEXT_PUBLIC_STATISTICS_ORIGIN` to
 point a local site, or a local refresh, at a service running somewhere else.
+
+The same refresh extends `data/npm-releases/releases.ndjson`, the publication time of every
+version, from the service's `GET /v1/releases`. The page marks releases on its charts from that
+file and reads what each version changed from the package's changelog. A refresh that cannot
+read the publication history says so and leaves the file as committed.
+
+`data/first-party/` is a ledger of the fetches the project's own infrastructure made: pipeline
+installs, hosted demo containers starting, each version's size being measured. The page sets it
+against npm's counts as an optional layer and never subtracts it from them. Extend it by hand
+and commit the result:
+
+```bash
+npm run refresh-first-party -- --dry-run   # read every source and say what would be added
+npm run refresh-first-party                # or, from the root: npx hf run docs-site:refresh-first-party
+```
+
+The collector (`scripts/refresh-first-party.ts`) reads the run-state service, the statistics
+service and, through the `railway` command line when it is logged in, the hosting provider's
+deployment list. A source that cannot be read is skipped and keeps the coverage it had. The
+ledger is append-only, so a second run adds nothing twice. What each source's record implies is
+in `src/lib/first-party/rules.ts`, and the page's Markdown counterpart states the method to
+readers.
 
 `public/llms.txt` follows the [llms.txt convention](https://llmstxt.org): an H1, a summary,
 and link sections pointing at the `.md` files. Secondary entry points are left out of it on

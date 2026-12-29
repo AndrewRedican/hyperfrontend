@@ -37,7 +37,7 @@ describe('asCorsOrigin', () => {
   })
 
   it.each([
-    ['https://docs-site-*-hyperfrontend.vercel.app'],
+    ['https://docs-site-*-hyperfrontend.previews.example'],
     ['https://*.site.example'],
     ['https://*.site.example:8443'],
     ['https://site-*'],
@@ -82,9 +82,9 @@ describe('asCorsOrigin', () => {
   })
 
   it('reads the site and its previews from one list', () => {
-    expect(asList(asCorsOrigin()).read('https://www.hyperfrontend.dev, https://docs-site-*-hyperfrontend.vercel.app')).toEqual([
+    expect(asList(asCorsOrigin()).read('https://www.hyperfrontend.dev, https://docs-site-*-hyperfrontend.previews.example')).toEqual([
       'https://www.hyperfrontend.dev',
-      'https://docs-site-*-hyperfrontend.vercel.app',
+      'https://docs-site-*-hyperfrontend.previews.example',
     ])
   })
 })

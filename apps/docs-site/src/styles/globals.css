@@ -937,349 +937,6 @@
 }
 
 @layer components {
-  /* The downloads page: the ranking, the focused package, and the trend
-     grid.
-
-     One series everywhere, in the site's own blue, because every chart on
-     the page shows the same measure for a different package and a second
-     hue would claim a second meaning. A focused package is emphasized, not
-     recoloured: its bar keeps its blue while the others step back, its card
-     takes a rim, and its line is drawn a shade deeper. Every mark is thin
-     and every axis is recessive, so the data is the only loud thing on the
-     page. */
-  .downloads__controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem;
-    margin-top: 2rem;
-  }
-
-  .downloads__focus-select {
-    width: 19rem;
-  }
-
-  .downloads__heading {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: var(--text-2xl);
-    font-weight: 700;
-    line-height: 1.3;
-    color: var(--color-slate-900);
-  }
-
-  .dark .downloads__heading {
-    color: var(--color-white);
-  }
-
-  .downloads__lede {
-    margin: 0.5rem 0 1.25rem;
-    color: var(--color-slate-600);
-  }
-
-  .dark .downloads__lede {
-    color: var(--color-slate-400);
-  }
-
-  /* The focused package's detail: the figures as a row of labelled values,
-     and a wide chart under them. */
-  .downloads__focus {
-    scroll-margin-top: 5rem;
-  }
-
-  .downloads__facts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1rem 2rem;
-    margin: 1rem 0 1.25rem;
-  }
-
-  .downloads__facts > div {
-    min-width: 0;
-  }
-
-  .downloads__facts dt {
-    font-size: 0.75rem;
-    font-weight: 500;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
-    color: var(--color-slate-500);
-  }
-
-  .dark .downloads__facts dt {
-    color: var(--color-slate-400);
-  }
-
-  .downloads__facts dd {
-    margin: 0.125rem 0 0;
-    font-size: var(--text-xl);
-    font-weight: 600;
-    line-height: 1.3;
-    color: var(--color-slate-900);
-  }
-
-  .dark .downloads__facts dd {
-    color: var(--color-white);
-  }
-
-  /* The ranking: one row per package, the bar in a track between the name
-     and the value. Bars are capped at a comfortable thickness and rounded
-     only at the data end, and a surface gap keeps neighbours apart. */
-  .ranking {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .ranking__row + .ranking__row {
-    margin-top: 0.125rem;
-  }
-
-  .ranking__bar-button {
-    display: grid;
-    grid-template-columns: minmax(7.5rem, 11rem) minmax(0, 1fr) 3.5rem;
-    align-items: center;
-    column-gap: 0.75rem;
-    width: 100%;
-    padding: 0.25rem 0.5rem;
-    border-radius: 0.5rem;
-    text-align: left;
-    transition: background-color 150ms ease-out;
-  }
-
-  @media (max-width: 479px) {
-    .ranking__bar-button {
-      grid-template-columns: minmax(6rem, 8rem) minmax(0, 1fr) 3rem;
-      column-gap: 0.5rem;
-    }
-  }
-
-  .ranking__bar-button:hover {
-    background-color: rgb(241 245 249 / 0.7);
-  }
-
-  .dark .ranking__bar-button:hover {
-    background-color: rgb(30 41 59 / 0.5);
-  }
-
-  .ranking__bar-button:focus-visible {
-    outline: 2px solid var(--color-primary-500);
-    outline-offset: 2px;
-  }
-
-  .ranking__name {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-width: 0;
-    font-family: var(--font-mono);
-    font-size: 0.8125rem;
-    color: var(--color-slate-700);
-  }
-
-  .dark .ranking__name {
-    color: var(--color-slate-300);
-  }
-
-  .ranking__mark {
-    width: 1rem;
-    height: 1rem;
-    flex-shrink: 0;
-    color: var(--color-slate-400);
-  }
-
-  .ranking__short {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .ranking__track {
-    display: block;
-    height: 0.875rem;
-    min-width: 0;
-  }
-
-  .ranking__bar {
-    display: block;
-    height: 100%;
-    min-width: 2px;
-    border-radius: 0 3px 3px 0;
-    background-color: var(--color-primary-500);
-    transition:
-      opacity 200ms ease-out,
-      width 400ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .dark .ranking__bar {
-    background-color: var(--color-primary-400);
-  }
-
-  .ranking__value {
-    font-family: var(--font-mono);
-    font-size: 0.8125rem;
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-    color: var(--color-slate-700);
-  }
-
-  .dark .ranking__value {
-    color: var(--color-slate-300);
-  }
-
-  .ranking--focused .ranking__row:not(.ranking__row--active) .ranking__bar {
-    opacity: 0.3;
-  }
-
-  .ranking__row--active .ranking__bar-button {
-    background-color: rgb(59 130 246 / 0.08);
-  }
-
-  .dark .ranking__row--active .ranking__bar-button {
-    background-color: rgb(96 165 250 / 0.12);
-  }
-
-  .ranking__row--active .ranking__name,
-  .ranking__row--active .ranking__value {
-    font-weight: 600;
-    color: var(--color-slate-900);
-  }
-
-  .dark .ranking__row--active .ranking__name,
-  .dark .ranking__row--active .ranking__value {
-    color: var(--color-white);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .ranking__bar {
-      transition: none;
-    }
-  }
-
-  /* The trend grid: as many cards per row as the column has room for,
-     three on a wide document, two on a laptop, one on a phone. */
-  .trend-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr));
-    gap: 0.875rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .trend-grid > li {
-    min-width: 0;
-  }
-
-  .trend-card {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    width: 100%;
-    padding: 0.75rem 0.875rem 0.625rem;
-    border: 1px solid rgb(148 163 184 / 0.32);
-    border-radius: 0.75rem;
-    background-color: rgb(255 255 255 / 0.7);
-    cursor: zoom-in;
-    text-align: left;
-    transition:
-      border-color 200ms ease-out,
-      box-shadow 200ms ease-out;
-  }
-
-  .dark .trend-card {
-    border-color: rgb(148 163 184 / 0.18);
-    background-color: rgb(24 33 52 / 0.6);
-  }
-
-  .trend-card:hover,
-  .trend-card:focus-visible {
-    outline: none;
-    border-color: rgb(59 130 246 / 0.5);
-    box-shadow: 0 12px 32px -18px rgb(15 23 42 / 0.3);
-  }
-
-  .dark .trend-card:hover,
-  .dark .trend-card:focus-visible {
-    border-color: rgb(96 165 250 / 0.45);
-    box-shadow: 0 14px 36px -18px rgb(2 6 23 / 0.7);
-  }
-
-  .trend-card--active {
-    border-color: rgb(59 130 246 / 0.6);
-    box-shadow: 0 0 0 3px rgb(59 130 246 / 0.15);
-  }
-
-  .dark .trend-card--active {
-    border-color: rgb(96 165 250 / 0.6);
-    box-shadow: 0 0 0 3px rgb(96 165 250 / 0.18);
-  }
-
-  .trend-card--wide {
-    padding: 1rem 1rem 0.75rem;
-  }
-
-  .trend-card__head {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-width: 0;
-  }
-
-  .trend-card__mark {
-    width: 1rem;
-    height: 1rem;
-    flex-shrink: 0;
-    color: var(--color-slate-400);
-  }
-
-  .trend-card__name {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-family: var(--font-mono);
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--color-slate-800);
-  }
-
-  .dark .trend-card__name {
-    color: var(--color-slate-200);
-  }
-
-  .trend-card__total {
-    font-family: var(--font-mono);
-    font-size: 0.8125rem;
-    font-variant-numeric: tabular-nums;
-    color: var(--color-slate-500);
-  }
-
-  .dark .trend-card__total {
-    color: var(--color-slate-400);
-  }
-
-  .trend-card__foot {
-    display: flex;
-    justify-content: space-between;
-    gap: 0.5rem;
-    font-size: 0.6875rem;
-    color: var(--color-slate-400);
-  }
-
-  .dark .trend-card__foot {
-    color: var(--color-slate-500);
-  }
-
-  /* The chart itself, drawn once and used at every size. The line is two
-     pixels whatever the box is scaled to, the wash is the hue at a tenth,
-     the end marker carries a ring of the surface so it stays legible over
-     the line, and the hairline that follows the pointer is the only thing
-     that moves. */
   /* The explorers of the contributing pages: three categorical hues and the four status hues of
      the data-visualisation palette, each mode stepped for its own surface, plus the ink and line
      tokens the SVGs read. Nothing in the drawings names a hex. */
@@ -1337,244 +994,6 @@
       animation: none;
       opacity: 0.7;
     }
-  }
-
-  .trend-chart {
-    position: relative;
-    width: 100%;
-    --trend-hue: var(--color-primary-500);
-    --trend-surface: var(--color-white);
-  }
-
-  .dark .trend-chart {
-    --trend-hue: var(--color-primary-400);
-    --trend-surface: var(--color-slate-900);
-  }
-
-  .trend-chart--emphasized {
-    --trend-hue: var(--color-primary-600);
-  }
-
-  .dark .trend-chart--emphasized {
-    --trend-hue: var(--color-primary-300);
-  }
-
-  .trend-chart__svg {
-    display: block;
-    width: 100%;
-    height: auto;
-    overflow: visible;
-    touch-action: pan-y;
-  }
-
-  .trend-chart__area {
-    fill: var(--trend-hue);
-    fill-opacity: 0.1;
-  }
-
-  .trend-chart__line {
-    fill: none;
-    stroke: var(--trend-hue);
-    stroke-width: 2;
-    stroke-linejoin: round;
-    stroke-linecap: round;
-    vector-effect: non-scaling-stroke;
-  }
-
-  .trend-chart__end {
-    fill: var(--trend-hue);
-    stroke: var(--trend-surface);
-    stroke-width: 2;
-    vector-effect: non-scaling-stroke;
-  }
-
-  .trend-chart__grid {
-    stroke: rgb(148 163 184 / 0.35);
-    stroke-width: 1;
-    vector-effect: non-scaling-stroke;
-  }
-
-  .trend-chart__tick {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    fill: var(--color-slate-500);
-  }
-
-  .dark .trend-chart__tick {
-    fill: var(--color-slate-400);
-  }
-
-  .trend-chart__hairline {
-    stroke: rgb(100 116 139 / 0.6);
-    stroke-width: 1;
-    vector-effect: non-scaling-stroke;
-    pointer-events: none;
-  }
-
-  .trend-chart__cursor {
-    pointer-events: none;
-  }
-
-  /* The readout: the value first and strong, the bucket second and quiet,
-     both in the text colours. It sits above the plot at the hairline's x
-     and turns to face inward near either edge so it never leaves the card. */
-  .trend-chart__readout {
-    position: absolute;
-    top: -0.25rem;
-    display: flex;
-    flex-direction: column;
-    padding: 0.25rem 0.5rem;
-    border-radius: 0.375rem;
-    background-color: rgb(255 255 255 / 0.96);
-    border: 1px solid rgb(148 163 184 / 0.35);
-    box-shadow: 0 6px 16px -8px rgb(15 23 42 / 0.3);
-    font-size: 0.6875rem;
-    line-height: 1.3;
-    color: var(--color-slate-500);
-    white-space: nowrap;
-    transform: translate(-50%, -100%);
-    pointer-events: none;
-  }
-
-  .dark .trend-chart__readout {
-    background-color: rgb(15 23 42 / 0.96);
-    border-color: rgb(148 163 184 / 0.25);
-    color: var(--color-slate-400);
-  }
-
-  .trend-chart__readout > strong {
-    font-family: var(--font-mono);
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--color-slate-900);
-  }
-
-  .dark .trend-chart__readout > strong {
-    color: var(--color-white);
-  }
-
-  .trend-chart--detailed .trend-chart__readout {
-    font-size: 0.8125rem;
-    padding: 0.375rem 0.625rem;
-  }
-
-  .trend-chart--detailed .trend-chart__readout > strong {
-    font-size: 1rem;
-  }
-
-  /* The expanded chart in the lightbox: a header naming the package and its
-     span, then the chart with axes, on the lightbox's own surface. */
-  .trend-expanded {
-    padding: 1.5rem 1.5rem 1rem;
-    background-color: var(--color-white);
-  }
-
-  .dark .trend-expanded {
-    background-color: var(--color-slate-900);
-  }
-
-  .trend-expanded__header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 1rem;
-  }
-
-  /* The methodology, folded under its heading until asked for. */
-  .methodology {
-    border-top: 1px solid var(--color-slate-200);
-    padding-top: 1.5rem;
-  }
-
-  .dark .methodology {
-    border-top-color: var(--color-slate-800);
-  }
-
-  .methodology__summary {
-    cursor: pointer;
-    list-style: none;
-    display: flex;
-    align-items: center;
-    gap: 0.625rem;
-    font-family: var(--font-display);
-    font-size: var(--text-xl);
-    font-weight: 600;
-    color: var(--color-slate-900);
-  }
-
-  .dark .methodology__summary {
-    color: var(--color-white);
-  }
-
-  .methodology__summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .methodology__summary::before {
-    content: '';
-    width: 0.5rem;
-    height: 0.5rem;
-    border-right: 2px solid var(--color-slate-400);
-    border-bottom: 2px solid var(--color-slate-400);
-    transform: rotate(-45deg);
-    transition: transform 200ms ease-out;
-  }
-
-  .methodology[open] .methodology__summary::before {
-    transform: rotate(45deg);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .methodology__summary::before {
-      transition: none;
-    }
-  }
-
-  .methodology__summary:focus-visible {
-    outline: 2px solid var(--color-primary-500);
-    outline-offset: 4px;
-    border-radius: 0.25rem;
-  }
-
-  /* The body runs the width of the page's own prose: unbounded until the
-     shell stops growing, then held to the document measure the column sets. */
-  .methodology__body {
-    max-width: var(--doc-measure, none);
-    margin-top: 1rem;
-    font-size: var(--text-sm);
-    line-height: 1.75;
-    color: var(--color-slate-600);
-  }
-
-  .dark .methodology__body {
-    color: var(--color-slate-400);
-  }
-
-  .methodology__body > * + * {
-    margin-top: 0.875rem;
-  }
-
-  .methodology__body a {
-    color: var(--color-primary-600);
-    text-decoration: none;
-  }
-
-  .methodology__body a:hover {
-    text-decoration: underline;
-  }
-
-  .dark .methodology__body a {
-    color: var(--color-primary-400);
-  }
-
-  .methodology__thanks {
-    padding-top: 0.875rem;
-    border-top: 1px solid var(--color-slate-200);
-  }
-
-  .dark .methodology__thanks {
-    border-top-color: var(--color-slate-800);
   }
 }
 
@@ -5232,8 +4651,10 @@
   /* The size explorer. Four kinds of bytes take one colour each everywhere on the page: the package's own code, vendored copies of
      other packages, declarations, and every other file. The three hues are the leading slots of the data-visualisation palette,
      stepped for each surface and validated with every pair allowed to touch (a treemap puts any two side by side); the fourth is a
-     neutral near the surface, since it stands for what is left. Each fill names the ink its labels take. */
-  .size-explorer {
+     neutral near the surface, since it stands for what is left. Each fill names the ink its labels take. The downloads explorer
+     takes the same surfaces, inks and lines, so the two pages are one design. */
+  .size-explorer,
+  .dl-explorer {
     --size-own: #2370cd;
     --size-own-ink: #ffffff;
     --size-vendored: #f47230;
@@ -5256,7 +4677,8 @@
     container: size-explorer / inline-size;
   }
 
-  .dark .size-explorer {
+  .dark .size-explorer,
+  .dark .dl-explorer {
     --size-vendored: #e76624;
     --size-types: #00a888;
     --size-other: var(--color-slate-600);
@@ -7239,6 +6661,1673 @@
 
     .size-chevron,
     .size-map__tile {
+      transition: none;
+    }
+  }
+}
+
+@layer components {
+  /* The downloads explorer. A package keeps one colour for as long as it stays chosen: eight slots of the data-visualisation
+     palette in a fixed order, stepped for each surface and validated against it, and a neutral ink for every package summed and
+     for a package chosen past the eighth. Nothing in the drawings names a hex; every mark reads its series' colour from the
+     class that names its slot. */
+  .dl-explorer {
+    --dl-series-0: #257de0;
+    --dl-series-1: #f47230;
+    --dl-series-2: #00b894;
+    --dl-series-3: #f2a600;
+    --dl-series-4: #ee7fac;
+    --dl-series-5: #008a17;
+    --dl-series-6: #6a4ce2;
+    --dl-series-7: #ec4647;
+    --dl-neutral: var(--color-slate-600);
+    --dl-quiet: var(--color-slate-300);
+    --dl-up: #257de0;
+    --dl-down: #f47230;
+    --dl-shadow: 0 10px 30px rgb(15 23 42 / 0.12), 0 0 0 1px rgb(15 23 42 / 0.06);
+    margin-top: 1rem;
+  }
+
+  .dark .dl-explorer {
+    --dl-series-0: #338ced;
+    --dl-series-1: #e76624;
+    --dl-series-2: #00a888;
+    --dl-series-3: #d28e05;
+    --dl-series-4: #e24d8b;
+    --dl-series-5: #0aac23;
+    --dl-series-6: #9887ef;
+    --dl-series-7: #eb6263;
+    --dl-neutral: var(--color-slate-300);
+    --dl-quiet: var(--color-slate-600);
+    --dl-up: #338ced;
+    --dl-down: #e76624;
+    --dl-shadow: 0 10px 30px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(148 163 184 / 0.16);
+  }
+
+  .dl-series--0 {
+    --dl-color: var(--dl-series-0);
+  }
+
+  .dl-series--1 {
+    --dl-color: var(--dl-series-1);
+  }
+
+  .dl-series--2 {
+    --dl-color: var(--dl-series-2);
+  }
+
+  .dl-series--3 {
+    --dl-color: var(--dl-series-3);
+  }
+
+  .dl-series--4 {
+    --dl-color: var(--dl-series-4);
+  }
+
+  .dl-series--5 {
+    --dl-color: var(--dl-series-5);
+  }
+
+  .dl-series--6 {
+    --dl-color: var(--dl-series-6);
+  }
+
+  .dl-series--7 {
+    --dl-color: var(--dl-series-7);
+  }
+
+  .dl-series--neutral {
+    --dl-color: var(--dl-neutral);
+  }
+
+  .dl-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .dl-none {
+    color: var(--size-ink-3);
+  }
+
+  .dl-lead {
+    max-width: 44rem;
+    font-size: var(--text-lg);
+    color: var(--size-ink-2);
+  }
+
+  /* A line of qualification: what a figure counts, said once, where the figure is. */
+  .dl-note,
+  .dl-hint {
+    max-width: 46rem;
+    font-size: var(--text-sm);
+    line-height: 1.55;
+    color: var(--size-ink-3);
+  }
+
+  .dl-note a {
+    color: var(--size-accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .dl-hint {
+    margin-top: 0.75rem;
+    font-size: var(--text-xs);
+  }
+
+  /* A series' colour as a square beside its name, and as the short line a chart's key and tooltip use. */
+  .dl-swatch {
+    flex: none;
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 2px;
+    background-color: var(--dl-color);
+  }
+
+  .dl-swatch--off {
+    background-color: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--dl-quiet);
+  }
+
+  .dl-key {
+    flex: none;
+    width: 0.875rem;
+    height: 0.1875rem;
+    border-radius: 2px;
+    background-color: var(--dl-color);
+  }
+
+  /* The package control: a button that says what is chosen, and a panel to choose in. */
+  .dl-picker {
+    position: relative;
+  }
+
+  .dl-picker__trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.25rem;
+    padding: 0 0.625rem 0 0.75rem;
+    border: 1px solid var(--size-line);
+    border-radius: 0.5rem;
+    background-color: var(--size-surface);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--size-ink);
+    cursor: pointer;
+    transition: border-color 0.12s ease;
+  }
+
+  .dl-picker__trigger:hover,
+  .dl-picker__trigger[aria-expanded='true'] {
+    border-color: var(--size-ink-3);
+  }
+
+  .dl-picker__value {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+  }
+
+  .dl-picker__caret {
+    width: 1rem;
+    height: 1rem;
+    color: var(--size-ink-3);
+    transition: transform 0.15s ease;
+  }
+
+  .dl-picker__trigger[aria-expanded='true'] > .dl-picker__caret {
+    transform: rotate(180deg);
+  }
+
+  .dl-picker__panel {
+    position: absolute;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    width: min(21rem, calc(100vw - 1rem));
+    max-height: min(26rem, 70vh);
+    padding: 0.625rem;
+    border-radius: 0.75rem;
+    background-color: var(--size-surface);
+    box-shadow: var(--dl-shadow);
+  }
+
+  .dl-picker__panel[hidden] {
+    display: none;
+  }
+
+  .dark .dl-picker__panel {
+    background-color: var(--color-slate-800);
+  }
+
+  .dl-picker__filter {
+    flex: none;
+    width: 100%;
+  }
+
+  .dl-picker__bulk {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+    margin-top: 0.5rem;
+    font-size: var(--text-xs);
+    color: var(--size-ink-3);
+  }
+
+  .dl-picker__bulk > button {
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.375rem;
+    font-weight: 600;
+    color: var(--size-accent);
+    cursor: pointer;
+  }
+
+  .dl-picker__bulk > button:hover:not(:disabled) {
+    background-color: var(--size-track);
+  }
+
+  .dl-picker__bulk > button:disabled {
+    color: var(--size-ink-3);
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  .dl-picker__bulk > span {
+    margin-left: auto;
+    padding-right: 0.25rem;
+  }
+
+  .dl-picker__list {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0.375rem -0.25rem 0;
+    padding: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    list-style: none;
+  }
+
+  .dl-picker__option {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.3125rem 0.5rem;
+    border-radius: 0.375rem;
+    font-size: var(--text-sm);
+    color: var(--size-ink);
+    cursor: pointer;
+  }
+
+  .dl-picker__option:hover,
+  .dl-picker__option:focus-within {
+    background-color: var(--size-track);
+  }
+
+  .dl-picker__option > input {
+    width: 0.9375rem;
+    height: 0.9375rem;
+    accent-color: var(--size-accent);
+  }
+
+  .dl-picker__name {
+    overflow: hidden;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dl-picker__figure {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    color: var(--size-ink-3);
+  }
+
+  .dl-picker__none,
+  .dl-picker__foot {
+    padding: 0.5rem 0.5rem 0;
+    font-size: var(--text-xs);
+    color: var(--size-ink-3);
+  }
+
+  .dl-picker__foot {
+    flex: none;
+    padding: 0.5rem 0.25rem 0;
+    border-top: 1px solid var(--size-line);
+    margin-top: 0.375rem;
+  }
+
+  /* The three figures a reader comes for. */
+  .dl-glance {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    margin-top: 1.25rem;
+  }
+
+  .dl-stat .size-stat__figure {
+    font-size: clamp(1.5rem, 4.2cqi, 2rem);
+  }
+
+  .dl-stat__versus {
+    margin-top: 0.25rem;
+    font-size: var(--text-xs);
+    line-height: 1.5;
+    color: var(--size-ink-3);
+  }
+
+  .dl-stat__sketch {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+    margin-top: auto;
+    padding-top: 0.75rem;
+    font-size: var(--text-xs);
+    color: var(--size-ink-3);
+  }
+
+  .dl-stat__sketch > svg {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 2.25rem;
+  }
+
+  .dl-spark__line {
+    fill: none;
+    stroke: var(--dl-neutral);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .dl-spark__wash {
+    fill: var(--dl-neutral);
+    opacity: 0.1;
+  }
+
+  /* A change: the glyph and the sign carry the direction, and the figure stays in ink. */
+  .dl-change {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.25rem;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--size-ink-2);
+  }
+
+  .dl-change > svg {
+    align-self: center;
+    width: 0.5rem;
+    height: 0.5rem;
+    fill: currentColor;
+  }
+
+  .dl-change[data-direction='up'] > svg {
+    fill: var(--dl-up);
+  }
+
+  .dl-change[data-direction='down'] > svg {
+    fill: var(--dl-down);
+  }
+
+  .dl-change[data-direction='none'] {
+    font-weight: 500;
+    color: var(--size-ink-3);
+  }
+
+  .dl-change__count {
+    font-weight: 400;
+    color: var(--size-ink-3);
+  }
+
+  /* The chart's controls: one row above the chart they scope. */
+  .dl-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.625rem 0.75rem;
+  }
+
+  .dl-layers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin-left: auto;
+  }
+
+  .dl-layer {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4375rem;
+    font-size: var(--text-sm);
+    color: var(--size-ink-2);
+    cursor: pointer;
+  }
+
+  .dl-layer > input {
+    width: 0.9375rem;
+    height: 0.9375rem;
+    accent-color: var(--size-accent);
+  }
+
+  .dl-chart-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 2rem;
+    margin-top: 1.25rem;
+  }
+
+  .dl-chart-head__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.125rem 0.625rem;
+    font-size: var(--text-sm);
+    color: var(--size-ink-3);
+  }
+
+  .dl-chart-head__title > strong {
+    font-weight: 600;
+    color: var(--size-ink);
+  }
+
+  .dl-reset {
+    flex: none;
+    margin: 0;
+    padding-left: 0.625rem;
+    color: var(--size-accent);
+  }
+
+  /* The key: a name is a control that lifts its series out of the rest. */
+  .dl-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.375rem;
+    margin: 0.5rem 0 0 -0.5rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .dl-legend__item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4375rem;
+    padding: 0.1875rem 0.5rem;
+    border-radius: 999px;
+    font-size: var(--text-xs);
+    color: var(--size-ink-2);
+    cursor: pointer;
+    transition: background-color 0.12s ease;
+  }
+
+  .dl-legend__item:hover,
+  .dl-legend__item[aria-pressed='true'] {
+    background-color: var(--size-track);
+    color: var(--size-ink);
+  }
+
+  .dl-legend__item[aria-pressed='true'] {
+    box-shadow: inset 0 0 0 1px var(--size-ink-3);
+  }
+
+  .dl-legend__name {
+    font-family: var(--font-mono);
+  }
+
+  .dl-legend__rest {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4375rem;
+    padding: 0.1875rem 0.5rem;
+    font-size: var(--text-xs);
+    color: var(--size-ink-3);
+  }
+
+  .dl-key--rest {
+    background-color: var(--dl-quiet);
+  }
+
+  .dl-legend__figure {
+    font-variant-numeric: tabular-nums;
+    color: var(--size-ink-3);
+  }
+
+  /* The chart. The plot is the SVG; the tooltip, the release marks and the strip are HTML laid over and under it. */
+  .dl-chart {
+    position: relative;
+    margin-top: 0.5rem;
+  }
+
+  .dl-chart__frame {
+    position: relative;
+    border-radius: 0.5rem;
+    outline-offset: 4px;
+  }
+
+  .dl-chart__svg {
+    display: block;
+    overflow: visible;
+  }
+
+  .dl-chart__surface {
+    fill: transparent;
+    cursor: crosshair;
+    /* why: a finger moving up or down scrolls the page; only sideways movement and a pinch are the chart's */
+    touch-action: pan-y;
+  }
+
+  .dl-grid {
+    stroke: var(--size-line);
+    stroke-width: 1;
+    shape-rendering: crispEdges;
+  }
+
+  .dl-axis {
+    stroke: var(--dl-quiet);
+    stroke-width: 1;
+    shape-rendering: crispEdges;
+  }
+
+  .dl-tick {
+    fill: var(--size-ink-3);
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dl-band--provisional {
+    fill: var(--size-ink-3);
+    opacity: 0.07;
+  }
+
+  .dl-band--uncounted {
+    fill: var(--size-track);
+    opacity: 0.6;
+  }
+
+  .dl-bar {
+    fill: var(--dl-color);
+    transition: opacity 0.1s ease;
+  }
+
+  .dl-chart__frame:has(.dl-bar.is-active) .dl-bar:not(.is-active) {
+    opacity: 0.55;
+  }
+
+  .dl-hatch__ground {
+    fill: var(--dl-color);
+    opacity: 0.22;
+  }
+
+  .dl-hatch__line {
+    fill: var(--dl-color);
+  }
+
+  .dl-line {
+    fill: none;
+    stroke: var(--dl-color);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .dl-line--partial {
+    stroke-dasharray: 3 4;
+  }
+
+  .dl-wash {
+    fill: var(--dl-color);
+    opacity: 0.1;
+  }
+
+  .dl-mean {
+    fill: none;
+    stroke: var(--size-ink);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+
+  .dl-series:not(.dl-series--neutral) > .dl-mean {
+    stroke: var(--dl-color);
+    stroke-dasharray: 1 3;
+    stroke-linecap: round;
+  }
+
+  .dl-dot {
+    fill: var(--dl-color);
+    stroke: var(--size-surface);
+    stroke-width: 2;
+  }
+
+  .dl-dot--partial {
+    fill: var(--size-surface);
+    stroke: var(--dl-color);
+  }
+
+  .dl-marks--dimmed {
+    opacity: 0.16;
+  }
+
+  /* why: the palette is eight colours and is never stretched, so a package chosen past the eighth is drawn quiet and thin, without points: present, and out of the way of the ones that can be told apart */
+  .dl-chart[data-several='true'] .dl-series--neutral {
+    --dl-color: var(--dl-quiet);
+  }
+
+  .dl-chart[data-several='true'] .dl-series--neutral > .dl-line {
+    stroke-width: 1.25;
+  }
+
+  .dl-chart[data-several='true'] .dl-series--neutral > .dl-dot:not(.is-active) {
+    display: none;
+  }
+
+  .dl-marks--faded > .dl-bar {
+    opacity: 0.4;
+  }
+
+  .dl-series {
+    transition: opacity 0.12s ease;
+  }
+
+  .dl-hairline,
+  .dl-guide {
+    stroke: var(--size-ink-3);
+    stroke-width: 1;
+    shape-rendering: crispEdges;
+  }
+
+  .dl-guide {
+    stroke-dasharray: 2 3;
+  }
+
+  .dl-brush {
+    fill: var(--size-accent);
+    opacity: 0.14;
+  }
+
+  /* The readout: the period, then each value leading its row. */
+  .dl-tip {
+    position: absolute;
+    top: 0.5rem;
+    z-index: 10;
+    width: max-content;
+    max-width: min(17rem, 80%);
+    padding: 0.625rem 0.75rem;
+    border-radius: 0.5rem;
+    background-color: var(--size-surface);
+    box-shadow: var(--dl-shadow);
+    font-size: var(--text-xs);
+    color: var(--size-ink-2);
+    pointer-events: none;
+  }
+
+  .dark .dl-tip,
+  .dark .dl-rail__card {
+    background-color: var(--color-slate-800);
+  }
+
+  .dl-tip__when {
+    font-weight: 600;
+    color: var(--size-ink);
+  }
+
+  .dl-tip__note,
+  .dl-tip__more {
+    color: var(--size-ink-3);
+  }
+
+  .dl-tip__rows {
+    display: grid;
+    gap: 0.125rem;
+    margin: 0.375rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .dl-tip__rows > li {
+    display: flex;
+    align-items: center;
+    gap: 0.4375rem;
+  }
+
+  .dl-tip__rows strong {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--size-ink);
+  }
+
+  .dl-tip__change,
+  .dl-tip__more,
+  .dl-tip__releases {
+    margin-top: 0.3125rem;
+  }
+
+  .dl-tip__releases {
+    display: flex;
+    align-items: center;
+    gap: 0.4375rem;
+    padding-top: 0.375rem;
+    border-top: 1px solid var(--size-line);
+  }
+
+  .dl-release-glyph {
+    flex: none;
+    width: 0.4375rem;
+    height: 0.4375rem;
+    border: 1.5px solid var(--size-ink-2);
+    transform: rotate(45deg);
+  }
+
+  /* The release marks: a row of diamonds under the plot, one a release, a numbered one several too close to tell apart. */
+  .dl-rail {
+    position: relative;
+    height: 1.375rem;
+    margin-top: -0.125rem;
+  }
+
+  .dl-rail__mark {
+    position: absolute;
+    top: 0.1875rem;
+    display: grid;
+    place-items: center;
+    min-width: 1.375rem;
+    height: 1.375rem;
+    cursor: pointer;
+    transform: translateX(-50%);
+  }
+
+  .dl-rail__mark::before {
+    content: '';
+    width: 0.4375rem;
+    height: 0.4375rem;
+    border: 1.5px solid var(--size-ink-3);
+    background-color: var(--size-surface);
+    transform: rotate(45deg);
+    transition:
+      border-color 0.12s ease,
+      background-color 0.12s ease;
+  }
+
+  /* why: several releases too close to tell apart are one mark that says how many, a count in a pill and not a bigger diamond */
+  .dl-rail__mark[data-many='true']::before {
+    content: none;
+  }
+
+  .dl-rail__mark > span {
+    min-width: 1.125rem;
+    padding: 0.125rem 0.25rem;
+    border: 1.5px solid var(--size-ink-3);
+    border-radius: 999px;
+    background-color: var(--size-surface);
+    font-size: 0.625rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    color: var(--size-ink-2);
+    transition:
+      border-color 0.12s ease,
+      background-color 0.12s ease,
+      color 0.12s ease;
+  }
+
+  .dl-rail__mark:hover::before,
+  .dl-rail__mark:focus-visible::before,
+  .dl-rail__mark[aria-expanded='true']::before,
+  .dl-rail__mark:hover > span,
+  .dl-rail__mark:focus-visible > span,
+  .dl-rail__mark[aria-expanded='true'] > span {
+    border-color: var(--size-ink);
+    background-color: var(--size-ink);
+    color: var(--size-surface);
+  }
+
+  .dl-rail__card {
+    position: absolute;
+    top: 1.75rem;
+    z-index: 20;
+    width: max-content;
+    max-width: min(22rem, 100%);
+    padding: 0.75rem 0.875rem;
+    border-radius: 0.625rem;
+    background-color: var(--size-surface);
+    box-shadow: var(--dl-shadow);
+    font-size: var(--text-sm);
+  }
+
+  .dl-rail__when {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--size-ink-3);
+  }
+
+  .dl-release-list {
+    display: grid;
+    gap: 0.3125rem;
+    margin: 0.375rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+
+  .dl-release-list > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.625rem;
+  }
+
+  .dl-release-list__version {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    color: var(--size-ink);
+  }
+
+  a.dl-release-list__version {
+    color: var(--size-accent);
+  }
+
+  a.dl-release-list__version:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .dl-release-list__name {
+    font-weight: 600;
+  }
+
+  .dl-release-list__what,
+  .dl-release-list__more {
+    font-size: var(--text-xs);
+    color: var(--size-ink-3);
+  }
+
+  .dl-release-list__more a {
+    color: var(--size-accent);
+  }
+
+  /* The strip under the chart: the whole history, and a window on it that can be dragged. */
+  .dl-nav {
+    position: relative;
+    margin-top: 0.625rem;
+    border-radius: 0.375rem;
+    background-color: var(--size-raised);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .dl-nav:active {
+    cursor: grabbing;
+  }
+
+  .dl-nav__sketch {
+    display: block;
+  }
+
+  .dl-nav__sketch > path {
+    fill: var(--dl-quiet);
+  }
+
+  .dl-nav__shade {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background-color: var(--size-surface);
+    opacity: 0.6;
+  }
+
+  .dl-nav__window {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    justify-content: space-between;
+    border: 1px solid var(--size-ink-3);
+    border-radius: 0.3125rem;
+  }
+
+  .dl-nav__grip {
+    width: 0.375rem;
+    margin: 0.5rem -0.21875rem;
+    border-radius: 0.1875rem;
+    background-color: var(--size-ink-3);
+    cursor: ew-resize;
+  }
+
+  /* Tables: figures to the right in tabular digits, names to the left. */
+  .dl-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+  }
+
+  .dl-table thead th {
+    padding: 0.375rem 0 0.375rem 1rem;
+    border-bottom: 1px solid var(--size-line);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+    color: var(--size-ink-3);
+  }
+
+  .dl-table thead th:first-child,
+  .dl-table tbody > tr > :first-child {
+    padding-left: 0;
+  }
+
+  .dl-table tbody tr {
+    border-bottom: 1px solid var(--size-line);
+  }
+
+  .dl-table tbody th,
+  .dl-table tbody td {
+    padding: 0.4375rem 0 0.4375rem 1rem;
+    font-weight: 400;
+    text-align: left;
+    color: var(--size-ink);
+  }
+
+  .dl-table .dl-table__num {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .dl-table thead .dl-table__num {
+    font-family: inherit;
+    font-size: var(--text-xs);
+  }
+
+  /* Growth: a row a span, the latest whole period against the one before. */
+  .dl-growth {
+    border-bottom: 1px solid var(--size-line);
+  }
+
+  .dl-growth__row {
+    display: grid;
+    grid-template-columns: minmax(9rem, 1.1fr) minmax(7rem, 0.9fr) minmax(8rem, 0.9fr) 8.25rem minmax(0, 1.4fr);
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+    padding: 0.875rem 0;
+    border-top: 1px solid var(--size-line);
+  }
+
+  .dl-growth__name,
+  .dl-growth__figure,
+  .dl-growth__change,
+  .dl-growth__aside {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+
+  .dl-growth__name > span:first-child {
+    font-weight: 600;
+    color: var(--size-ink);
+  }
+
+  .dl-growth__period,
+  .dl-growth__versus,
+  .dl-growth__aside,
+  .dl-growth__none {
+    font-size: var(--text-xs);
+    color: var(--size-ink-3);
+  }
+
+  .dl-growth__none {
+    grid-column: 2 / -1;
+  }
+
+  .dl-growth__figure > span:first-child {
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    color: var(--size-ink);
+  }
+
+  .dl-growth__change > .dl-change {
+    font-size: var(--text-sm);
+  }
+
+  .dl-strip {
+    display: block;
+  }
+
+  .dl-strip__zero {
+    stroke: var(--dl-quiet);
+    stroke-width: 1;
+    shape-rendering: crispEdges;
+  }
+
+  .dl-strip__up {
+    fill: var(--dl-up);
+  }
+
+  .dl-strip__down {
+    fill: var(--dl-down);
+  }
+
+  .dl-strip__none {
+    fill: var(--size-ink-3);
+  }
+
+  /* The ranking: its order and what that means, how concentrated the downloads are, rank over time, then the figures. */
+  .dl-ranking__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.625rem 1.25rem;
+  }
+
+  .dl-ranking__criteria {
+    flex: 1 1 18rem;
+  }
+
+  /* What is on record as our own fetches: a part of npm's count, drawn in ink so it never reads as another series. */
+  .dl-own-bar {
+    fill: var(--size-ink);
+    opacity: 0.72;
+    pointer-events: none;
+  }
+
+  .dl-own-start > line {
+    stroke: var(--size-ink-3);
+    stroke-width: 1;
+    stroke-dasharray: 2 3;
+  }
+
+  .dl-own-start > text {
+    fill: var(--size-ink-3);
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+  }
+
+  .dl-tip__own {
+    display: flex;
+    align-items: center;
+    gap: 0.4375rem;
+    margin-top: 0.3125rem;
+    color: var(--size-ink-2);
+  }
+
+  .dl-own {
+    margin-top: 1.25rem;
+    padding: 1rem 1.125rem 1.125rem;
+    border: 1px solid var(--size-line);
+    border-radius: 0.625rem;
+  }
+
+  .dl-own__lead {
+    max-width: 46rem;
+    font-size: var(--text-sm);
+    line-height: 1.6;
+    color: var(--size-ink-2);
+  }
+
+  .dl-own__lead > strong {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--size-ink);
+  }
+
+  .dl-own__bar {
+    display: flex;
+    gap: 2px;
+    height: 0.625rem;
+    margin-top: 0.875rem;
+  }
+
+  .dl-own__bar > span {
+    flex-basis: 0;
+    min-width: 3px;
+  }
+
+  .dl-own__bar > span:first-child {
+    border-radius: 3px 0 0 3px;
+  }
+
+  .dl-own__bar > span:last-child {
+    border-radius: 0 3px 3px 0;
+  }
+
+  .dl-own__bar > span[data-kind='observed'],
+  .dl-own__swatch[data-kind='observed'] {
+    background-color: var(--size-ink);
+  }
+
+  .dl-own__bar > span[data-kind='inferred'],
+  .dl-own__swatch[data-kind='inferred'] {
+    background-color: color-mix(in srgb, var(--size-ink) 58%, transparent);
+  }
+
+  .dl-own__bar > span[data-kind='possible'],
+  .dl-own__swatch[data-kind='possible'] {
+    background-image: repeating-linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--size-ink) 50%, transparent) 0 2px,
+      color-mix(in srgb, var(--size-ink) 10%, transparent) 2px 5px
+    );
+  }
+
+  .dl-own__bar > span[data-kind='remainder'],
+  .dl-own__swatch[data-kind='remainder'] {
+    background-color: var(--dl-quiet);
+  }
+
+  .dl-own__key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem 1.25rem;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+    color: var(--size-ink-2);
+  }
+
+  .dl-own__key > li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4375rem;
+  }
+
+  .dl-own__key strong {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--size-ink);
+  }
+
+  .dl-own__swatch {
+    flex: none;
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 2px;
+  }
+
+  .dl-own__caution {
+    margin-top: 0.875rem;
+  }
+
+  .dl-own__sources {
+    margin-top: 0.5rem;
+  }
+
+  .dl-share {
+    margin-top: 1.5rem;
+  }
+
+  .dl-share__bar {
+    display: flex;
+    gap: 2px;
+    height: 0.625rem;
+  }
+
+  .dl-share__bar > span {
+    flex-basis: 0;
+    min-width: 2px;
+    background-color: var(--dl-quiet);
+    transition: background-color 0.12s ease;
+  }
+
+  .dl-share__bar > span[data-lead='true'] {
+    background-color: var(--dl-neutral);
+  }
+
+  .dl-share__bar > span[data-pointed='true'] {
+    background-color: var(--size-accent);
+  }
+
+  .dl-share__bar > span:first-child {
+    border-radius: 3px 0 0 3px;
+  }
+
+  .dl-share__bar > span:last-child {
+    border-radius: 0 3px 3px 0;
+  }
+
+  .dl-share__words {
+    margin-top: 0.625rem;
+    font-size: var(--text-sm);
+    color: var(--size-ink-2);
+  }
+
+  .dl-share__words > strong {
+    font-weight: 600;
+    color: var(--size-ink);
+  }
+
+  .dl-bump {
+    margin-top: 1.5rem;
+  }
+
+  .dl-bump svg {
+    display: block;
+    overflow: visible;
+  }
+
+  .dl-bump__hit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 12;
+  }
+
+  .dl-bump__line {
+    fill: none;
+    stroke: var(--dl-quiet);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: stroke 0.12s ease;
+  }
+
+  .dl-bump__dot {
+    fill: var(--dl-quiet);
+    stroke: var(--size-surface);
+    stroke-width: 2;
+  }
+
+  .dl-bump__name {
+    fill: var(--size-ink-3);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    cursor: default;
+  }
+
+  .dl-bump__series[data-state='leader'] > .dl-bump__line {
+    stroke: var(--dl-neutral);
+    stroke-width: 2;
+  }
+
+  .dl-bump__series[data-state='leader'] > .dl-bump__dot {
+    fill: var(--dl-neutral);
+  }
+
+  .dl-bump__series[data-state='leader'] > .dl-bump__name,
+  .dl-bump__series[data-state='chosen'] > .dl-bump__name,
+  .dl-bump__series[data-state='pointed'] > .dl-bump__name {
+    fill: var(--size-ink);
+    font-weight: 600;
+  }
+
+  /* why: once a package is chosen or pointed at, the leaders step back so that it is the one read */
+  .dl-bump[data-singled='true'] .dl-bump__series[data-state='leader'] > .dl-bump__line {
+    stroke: var(--dl-quiet);
+    stroke-width: 1.5;
+  }
+
+  .dl-bump[data-singled='true'] .dl-bump__series[data-state='leader'] > .dl-bump__dot {
+    fill: var(--dl-quiet);
+  }
+
+  .dl-bump[data-singled='true'] .dl-bump__series[data-state='leader'] > .dl-bump__name {
+    fill: var(--size-ink-3);
+    font-weight: 400;
+  }
+
+  .dl-bump__series[data-state='chosen'] > .dl-bump__line,
+  .dl-bump__series[data-state='pointed'] > .dl-bump__line {
+    stroke: var(--dl-color);
+    stroke-width: 2.5;
+  }
+
+  .dl-bump__series[data-state='chosen'] > .dl-bump__dot,
+  .dl-bump__series[data-state='pointed'] > .dl-bump__dot {
+    fill: var(--dl-color);
+  }
+
+  .dl-bump__series[data-state='pointed'].dl-series--neutral {
+    --dl-color: var(--size-accent);
+  }
+
+  .dl-ranking__passes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.125rem 1.25rem;
+    margin-top: 1rem;
+    font-size: var(--text-xs);
+    color: var(--size-ink-3);
+  }
+
+  .dl-ranking__passes > span:first-child {
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .dl-ranking__passes strong {
+    font-weight: 600;
+    color: var(--size-ink-2);
+  }
+
+  .dl-ranking__table {
+    margin-top: 1.25rem;
+  }
+
+  .dl-ranking__table tbody tr[data-pointed='true'] {
+    background-color: var(--size-raised);
+  }
+
+  .dl-ranking__table tbody th {
+    width: 42%;
+  }
+
+  .dl-ranking__place {
+    width: 4.25rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--size-ink-3);
+  }
+
+  .dl-ranking__place > span:first-child {
+    display: inline-block;
+    min-width: 1.5rem;
+  }
+
+  .dl-move {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.1875rem;
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    color: var(--size-ink-3);
+  }
+
+  .dl-move > svg {
+    width: 0.4375rem;
+    height: 0.4375rem;
+  }
+
+  .dl-move[data-direction='up'] > svg {
+    fill: var(--dl-up);
+  }
+
+  .dl-move[data-direction='down'] > svg {
+    fill: var(--dl-down);
+  }
+
+  .dl-ranking__name {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  .dl-ranking__name a:hover {
+    color: var(--size-accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .dl-ranking__bar {
+    display: block;
+    height: 0.25rem;
+    margin-top: 0.3125rem;
+  }
+
+  .dl-ranking__bar > span {
+    display: block;
+    min-width: 2px;
+    height: 100%;
+    border-radius: 0 2px 2px 0;
+    background-color: var(--dl-neutral);
+    opacity: 0.55;
+  }
+
+  .dl-ranking__why {
+    display: block;
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    white-space: normal;
+    color: var(--size-ink-3);
+  }
+
+  .dl-ranking__action {
+    width: 1%;
+  }
+
+  .dl-ranking__action > button {
+    margin: 0;
+    padding: 0.125rem 0.5rem;
+    font-size: var(--text-xs);
+    opacity: 0;
+  }
+
+  .dl-ranking__table tr:hover .dl-ranking__action > button,
+  .dl-ranking__action > button:focus-visible {
+    opacity: 1;
+  }
+
+  /* Releases: what was published when, beside mean downloads a day before, during and after. */
+  .dl-releases__lead {
+    max-width: 46rem;
+    color: var(--size-ink-2);
+  }
+
+  .dl-releases__lead > strong {
+    font-weight: 600;
+    color: var(--size-ink);
+  }
+
+  .dl-releases > .dl-note {
+    margin-top: 0.5rem;
+  }
+
+  .dl-releases__list {
+    margin: 1.25rem 0 0;
+    padding: 0;
+    border-bottom: 1px solid var(--size-line);
+    list-style: none;
+  }
+
+  .dl-release {
+    border-top: 1px solid var(--size-line);
+  }
+
+  .dl-release[data-open='true'] {
+    background-color: var(--size-raised);
+  }
+
+  .dl-release__summary {
+    display: grid;
+    grid-template-columns: 1rem 6.5rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.625rem 0.75rem;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.12s ease;
+  }
+
+  .dl-release__summary:hover {
+    background-color: var(--size-raised);
+  }
+
+  .dl-release__day {
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+    color: var(--size-ink-2);
+  }
+
+  .dl-release__what {
+    overflow: hidden;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--size-ink);
+  }
+
+  .dl-release__spans {
+    display: grid;
+    grid-template-columns: repeat(3, 5.25rem);
+    gap: 0.875rem;
+  }
+
+  .dl-release__span {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0.1875rem 0.375rem;
+  }
+
+  .dl-release__label {
+    font-size: 0.6875rem;
+    white-space: nowrap;
+    color: var(--size-ink-3);
+  }
+
+  .dl-release__figure {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    color: var(--size-ink);
+  }
+
+  .dl-release__bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    height: 0.25rem;
+    border-radius: 2px;
+    background-color: var(--size-track);
+  }
+
+  .dl-release__bar > span {
+    display: block;
+    width: calc(var(--dl-value) * 100%);
+    height: 100%;
+    border-radius: 0 2px 2px 0;
+    background-color: var(--dl-quiet);
+  }
+
+  .dl-release__span[data-span='around'] .dl-release__bar > span {
+    background-color: var(--dl-neutral);
+  }
+
+  .dl-release__panel {
+    padding: 0 0.75rem 0.875rem 2.5rem;
+  }
+
+  .dl-release__panel > .dl-note {
+    margin-top: 0.625rem;
+    font-size: var(--text-xs);
+  }
+
+  /* The figures as a table, and as a file. */
+  .dl-data__scroll {
+    overflow-x: auto;
+  }
+
+  .dl-data__table th[scope='row'] {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    color: var(--size-ink-2);
+  }
+
+  .dl-data__state {
+    width: 1%;
+    font-size: var(--text-xs);
+    white-space: nowrap;
+    color: var(--size-ink-3);
+  }
+
+  .dl-data__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+  }
+
+  .dl-data__save {
+    margin-left: auto;
+    padding-left: 0.5rem;
+  }
+
+  .dl-data__save > svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .dl-data__sources {
+    margin-top: 1.25rem;
+  }
+
+  @container size-explorer (max-width: 760px) {
+    .dl-glance {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dl-glance > :first-child {
+      grid-column: 1 / -1;
+    }
+
+    .dl-growth__row {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    }
+
+    .dl-growth__strip {
+      display: none;
+    }
+
+    .dl-growth__aside {
+      grid-column: 1 / -1;
+    }
+
+    .dl-release__summary {
+      grid-template-columns: 1rem minmax(0, 1fr);
+    }
+
+    .dl-release__what {
+      grid-column: 2;
+    }
+
+    .dl-release__spans {
+      grid-column: 2;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @container size-explorer (max-width: 520px) {
+    .dl-lead {
+      font-size: var(--text-base);
+    }
+
+    .dl-glance {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .dl-layers {
+      margin-left: 0;
+    }
+
+    .dl-growth__row {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .dl-growth__name {
+      grid-column: 1 / -1;
+    }
+
+    .dl-ranking__table thead th:nth-child(5),
+    .dl-ranking__table tbody td:nth-child(5),
+    .dl-ranking__action {
+      display: none;
+    }
+
+    .dl-ranking__table tbody th {
+      width: auto;
+    }
+
+    .dl-release__panel {
+      padding-left: 0.75rem;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .dl-picker__trigger {
+      height: 2.5rem;
+    }
+
+    .dl-picker__option {
+      padding-block: 0.5rem;
+    }
+
+    .dl-ranking__action > button {
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dl-series,
+    .dl-bar,
+    .dl-picker__caret,
+    .dl-bump__line {
       transition: none;
     }
   }

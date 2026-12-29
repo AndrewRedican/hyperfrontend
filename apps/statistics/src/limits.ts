@@ -16,8 +16,8 @@ export interface ReadLimitOptions {
   readonly now: () => number
 }
 
-// note: the JSON routes a read limit counts: the history, the package list and a package's size list; and a version's report, counted apart
-const COUNTED = /^\/v1\/(?:downloads|packages|sizes\/[^/]+\/[^/]+)$/
+// note: the JSON routes a read limit counts: the history, the package list, the release list and a package's size list; and a version's report, counted apart
+const COUNTED = /^\/v1\/(?:downloads|packages|releases|sizes\/[^/]+\/[^/]+)$/
 const REPORT = /^\/v1\/sizes\/[^/]+\/[^/]+\/[^/]+$/
 
 /**
@@ -46,9 +46,9 @@ function countReads(name: string, options: ReadLimitOptions, limit: number, patt
 }
 
 /**
- * Counts the reads of the JSON routes against the client's address: the history, the package list and a package's size list together,
- * and a version's report, a blob of up to 8 MiB, apart at its own rate. A badge, the health and readiness probes and every other request
- * pass uncounted: behind an image proxy every reader of a badge shares a few addresses, and a badge answers from memory.
+ * Counts the reads of the JSON routes against the client's address: the history, the package list, the release list and a package's size
+ * list together, and a version's report, a blob of up to 8 MiB, apart at its own rate. A badge, the health and readiness probes and every
+ * other request pass uncounted: behind an image proxy every reader of a badge shares a few addresses, and a badge answers from memory.
  *
  * @param options - The store, the two rates and the clock.
  * @returns The two steps, to stand before the router.

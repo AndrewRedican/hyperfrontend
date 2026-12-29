@@ -1,5 +1,6 @@
 import type { FakeGithub } from './__test-utils__/fake-github'
 import type { PackagesAnswer } from './packages'
+import type { ReleasesAnswer } from './releases'
 import { promiseResolve } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { describe, expect, it, waitUntil } from '@hyperfrontend/testing'
 import config from '../service.config'
@@ -82,6 +83,40 @@ describe('GET /v1/packages', () => {
   })
 })
 
+describe('GET /v1/releases', () => {
+  it('lists every tracked package with the versions npm published and the time of each', async () => {
+    const npm = createFakeNpm('2026-09-11')
+    const answer = await whileRunning(npm, {}, async (running) => {
+      await turnLine(() => running.turns, 'turn schedule=facts outcome=completed')
+      return (await (await running.ask('/v1/releases')).json()) as ReleasesAnswer
+    })
+    expect({
+      schema: answer.schema,
+      packages: answer.packages.map((entry) => entry.package),
+      nexus: answer.packages.find((entry) => entry.package === '@hyperfrontend/nexus'),
+    }).toEqual({
+      schema: 1,
+      packages: config.immutable.packages,
+      nexus: { package: '@hyperfrontend/nexus', versions: [{ version: '1.0.0', publishedAt: '2026-09-11T09:00:00.000Z' }] },
+    })
+  })
+
+  it('lists every package with no versions while nothing is known, reusable for five minutes', async () => {
+    const npm = createFakeNpm('2026-09-11')
+    npm.mode = 'silent'
+    const seen = await whileRunning(npm, {}, async (running) => {
+      const response = await running.ask('/v1/releases')
+      const answer = (await response.json()) as ReleasesAnswer
+      return { status: response.status, cache: response.headers.get('cache-control'), first: answer.packages[0] }
+    })
+    expect(seen).toEqual({
+      status: 200,
+      cache: 'public, max-age=300',
+      first: { package: config.immutable.packages[0], versions: [] },
+    })
+  })
+})
+
 describe('the read limits', () => {
   it('answers 429 with a time to ask again to an address past its reads of a minute', async () => {
     const npm = createFakeNpm('2026-09-11')
@@ -100,6 +135,15 @@ describe('the read limits', () => {
     const status = await whileRunning(npm, { env: { STATISTICS_READS_PER_MINUTE: '1' } }, async (running) => {
       await running.ask('/v1/downloads')
       return (await running.ask('/v1/packages')).status
+    })
+    expect(status).toBe(429)
+  })
+
+  it('counts the release list with them', async () => {
+    const npm = createFakeNpm('2026-09-11')
+    const status = await whileRunning(npm, { env: { STATISTICS_READS_PER_MINUTE: '1' } }, async (running) => {
+      await running.ask('/v1/packages')
+      return (await running.ask('/v1/releases')).status
     })
     expect(status).toBe(429)
   })
