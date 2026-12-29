@@ -3,9 +3,8 @@ import type { TestConfig } from '@hyperfrontend/testing/runner'
 /**
  * How the question prompts are tested.
  *
- * The thresholds are the ones the former Jest configuration declared, unchanged. This
- * library drives a terminal, and the paths a test cannot reach are the ones that depend on
- * a real TTY.
+ * This library drives a terminal, and the paths a test cannot reach are the ones that
+ * depend on a real TTY, so the thresholds sit below 100.
  */
 const config: TestConfig = {
   environments: [{ name: 'node', testMatch: ['src/**/*.spec.ts'] }],
