@@ -22,7 +22,7 @@ export const service = defineService({
 
 | Variable                                                                                      | Holds                                                                                                                                                                      |
 | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`LOGS_ORIGIN`](https://www.hyperfrontend.dev/docs/libraries/server/lines/#api-LineVariables) | The store's origin, such as `http://logs.railway.internal:8080`. Plain `http` is accepted, for a private network                                                           |
+| [`LOGS_ORIGIN`](https://www.hyperfrontend.dev/docs/libraries/server/lines/#api-LineVariables) | The store's origin, such as `http://logs.svc.internal:8080`. Plain `http` is accepted, for a private network                                                               |
 | [`LOGS_KEY`](https://www.hyperfrontend.dev/docs/libraries/server/lines/#api-LineVariables)    | The service's own key at the store, 32 to 256 characters of base64 or base64url, such as `openssl rand -base64 48` prints. The store names the lines by it, not by a claim |
 
 The runner hands the sink every line it writes once the environment has loaded: the started, stopping and stopped lines, each event, and a fatal block line by line. It flushes the sink as it exits, within the two seconds its streams have, so the line that explains an end is sent before the process ends. Neither the exit code nor that bound depends on the store.
@@ -32,7 +32,7 @@ Something that is no service ships lines with [`shipLines`](https://www.hyperfro
 ```ts
 import { shipLines } from '@hyperfrontend/server/lines'
 
-const lines = shipLines({ origin: 'http://logs.railway.internal:8080', key: process.env.LOGS_KEY ?? '' })
+const lines = shipLines({ origin: 'http://logs.svc.internal:8080', key: process.env.LOGS_KEY ?? '' })
 lines.write('import rows=4100 skipped=3')
 await lines.flush()
 ```
@@ -48,7 +48,7 @@ A shipper given a report function tells it what went wrong, each distinct cause 
 
 ## What leaves the host
 
-Every line does, so whoever reads the store reads what the services log. The kernel keeps query strings out of its lines, and error messages out of a running service's. Two things still get through: the message of an error that ends a start, and the path of a request no route claimed. Never put a secret in an error message or in a path.
+Every line does, so whoever reads the store reads what the services log. A service built on this package keeps query strings out of its lines, and error messages out of a running service's. Two things still get through: the message of an error that ends a start, and the path of a request no route claimed. Never put a secret in an error message or in a path.
 
 The shipper masks one thing, its own key, wherever a line holds it whole. A value that was cut at its limit inside the key keeps the part before the cut.
 

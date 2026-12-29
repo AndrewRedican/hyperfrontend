@@ -56,15 +56,6 @@ if (job !== undefined) {
 }
 ```
 
-Four helpers put a key-value store to work, each with a section below:
-
-| Helper                                                                                              | What it makes of a key-value store                                  |
-| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| [`rateLimit`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-rateLimit)             | A step that admits a number of requests per period from one subject |
-| [`storeMemory`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-storeMemory)         | A schedule's record, so that its interval survives a restart        |
-| [`storeLease`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-storeLease)           | A schedule's lease, so that a turn runs in one of several replicas  |
-| [`tenantTextStore`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-tenantTextStore) | The text store identity keeps revocations and single-use marks in   |
-
 ## Lines
 
 The line store keeps what services log, such as the lines the [`/lines`](https://www.hyperfrontend.dev/docs/libraries/server/lines/) entry ships, and answers one question across all of them. It is asked by time, by writer and by text, and it forgets:
