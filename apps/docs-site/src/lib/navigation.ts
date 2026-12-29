@@ -170,6 +170,17 @@ const coreLibraries: NavItem[] = [
     href: '/docs/libraries/network-protocol',
     children: [
       { slug: 'architecture', href: '/docs/libraries/network-protocol/architecture' },
+      { slug: 'channel', href: '/docs/libraries/network-protocol/channel' },
+      { slug: 'data', href: '/docs/libraries/network-protocol/data' },
+      { slug: 'packet', href: '/docs/libraries/network-protocol/packet' },
+      { slug: 'receiver', href: '/docs/libraries/network-protocol/receiver' },
+      { slug: 'sender', href: '/docs/libraries/network-protocol/sender' },
+      { slug: 'v3', href: '/docs/libraries/network-protocol/v3' },
+      { slug: 'v4', href: '/docs/libraries/network-protocol/v4' },
+      { slug: 'queue', href: '/docs/libraries/network-protocol/queue' },
+      { slug: 'routing', href: '/docs/libraries/network-protocol/routing' },
+      { slug: 'security', href: '/docs/libraries/network-protocol/security' },
+      { slug: 'topic', href: '/docs/libraries/network-protocol/topic' },
       {
         slug: 'browser',
         href: '/docs/libraries/network-protocol/browser',
@@ -196,10 +207,6 @@ const coreLibraries: NavItem[] = [
           { slug: 'v4', href: '/docs/libraries/network-protocol/node/v4' },
         ],
       },
-      { slug: 'queue', href: '/docs/libraries/network-protocol/queue' },
-      { slug: 'routing', href: '/docs/libraries/network-protocol/routing' },
-      { slug: 'security', href: '/docs/libraries/network-protocol/security' },
-      { slug: 'topic', href: '/docs/libraries/network-protocol/topic' },
     ],
   },
   {

@@ -57,12 +57,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...getChangelogRoutes(),
     // why: the size pages are reached from their package's metadata strip and its size badge, one per published package
     ...getSizeRoutes(),
-    '/docs/libraries/network-protocol/channel',
-    '/docs/libraries/network-protocol/data',
-    '/docs/libraries/network-protocol/packet',
-    '/docs/libraries/network-protocol/protocol',
-    '/docs/libraries/network-protocol/receiver',
-    '/docs/libraries/network-protocol/sender',
   ]
 
   const navUrls = extractUrls(docsNavigation)

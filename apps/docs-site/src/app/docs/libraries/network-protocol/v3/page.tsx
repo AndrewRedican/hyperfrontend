@@ -6,11 +6,11 @@ export function generateMetadata(): Metadata {
   return getSubmoduleMetadata({
     librarySlug: 'network-protocol',
     packageName: '@hyperfrontend/network-protocol',
-    submodulePath: 'protocol',
-    path: '/docs/libraries/network-protocol/protocol/',
+    submodulePath: 'v3',
+    path: '/docs/libraries/network-protocol/v3/',
   })
 }
 
-export default function ProtocolPage() {
-  return <SubmoduleDocPage librarySlug="network-protocol" packageName="@hyperfrontend/network-protocol" submodulePath="protocol" />
+export default function V3Page() {
+  return <SubmoduleDocPage librarySlug="network-protocol" packageName="@hyperfrontend/network-protocol" submodulePath="v3" />
 }
