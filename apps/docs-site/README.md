@@ -111,6 +111,8 @@ under `content/` affects this site and nothing else.
 | **Guides**            | `content/guides/{slug}/`                  | `.generated/guides/{slug}/guide.md`, `guides/index.json` |
 | **Search index**      | Everything above + articles + navigation  | `public/search-index.json`                               |
 
+Pages read a package's `README.md` and `ARCHITECTURE.md`, and the root documents, straight from source through the same link transform (`src/lib/document-links.ts`), so `next dev` shows an edit at once. The copies under `.generated/docs/` feed the search index. The API reference and guides render from their generated output: a JSDoc change needs `npm run generate`, and a guide change needs `npm run generate:guides`.
+
 ### Entry Point Discovery
 
 Entry points for TypeDoc are **automatically discovered** from each library's `package.json` exports field:

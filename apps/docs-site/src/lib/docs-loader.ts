@@ -1,9 +1,11 @@
 import type { ApiLinkIndex, PackageSymbolLinks } from '@/components/api-reference/api-link-context'
+import type { DocumentOrigin } from '@/lib/document-links'
 import type { EcosystemLibrary } from '@/lib/ecosystem'
 import type { PackageCompatibility, PackageOutput } from '../../scripts/package-facts.types'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
-import { resolve, join } from 'node:path'
+import { dirname, resolve, join } from 'node:path'
 import { LIBRARIES } from '@/lib/content'
+import { transformDocumentLinks } from '@/lib/document-links'
 import { npmVersionUrl } from '@/lib/npm-url'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
@@ -123,28 +125,51 @@ export function getManifest(): Manifest | null {
 }
 
 /**
- * Load README content for a library from generated or source files
+ * The folder a library's documents are written in.
+ *
+ * @param generatedSlug - The library's generated content slug
+ * @returns The workspace-relative folder, or null for a slug no library carries
+ */
+function librarySourceDirectory(generatedSlug: string): string | null {
+  const library = LIBRARIES.find((entry) => resolveGeneratedSlug(entry.slug) === generatedSlug)
+  return library === undefined ? null : dirname(library.readmePath)
+}
+
+/**
+ * Read a repository document as the site shows it, its links rewritten for the site.
+ *
+ * @param path - Workspace-relative path of the document
+ * @param origin - Whether the document belongs to the workspace root or to a library
+ * @param librarySlug - The library's generated content slug, when `origin` is 'library'
+ * @returns The document, or null when the repository holds no such file
+ */
+function readSourceDocument(path: string, origin: DocumentOrigin, librarySlug?: string): string | null {
+  const absolute = join(WORKSPACE_ROOT, path)
+  // why: read from source rather than from the copies docs generation writes, so the preview shows an edit at once and the build renders what the repository holds; the copies feed the search index alone
+  return existsSync(absolute) ? transformDocumentLinks(readFileSync(absolute, 'utf-8'), origin, librarySlug) : null
+}
+
+/**
+ * Read one of a library's own documents from its source.
+ *
+ * @param slug - The URL slug identifier for the library
+ * @param file - The document's file name in the library's folder
+ * @returns The document, or null when the library has no such file
+ */
+function readLibraryDocument(slug: string, file: 'README.md' | 'ARCHITECTURE.md'): string | null {
+  const generatedSlug = resolveGeneratedSlug(slug)
+  const directory = librarySourceDirectory(generatedSlug)
+  return directory === null ? null : readSourceDocument(join(directory, file), 'library', generatedSlug)
+}
+
+/**
+ * Load README content for a library from its source
  *
  * @param slug - The URL slug identifier for the library
  * @returns The README content as a string or null if not found
  */
 export function getLibraryReadme(slug: string): string | null {
-  const generatedSlug = resolveGeneratedSlug(slug)
-
-  const generatedPath = join(DOCS_DIR, generatedSlug, 'readme.md')
-  if (existsSync(generatedPath)) {
-    return readFileSync(generatedPath, 'utf-8')
-  }
-
-  const directPaths = [join(WORKSPACE_ROOT, 'libs', slug, 'README.md'), join(WORKSPACE_ROOT, 'libs/utils', slug, 'README.md')]
-
-  for (const p of directPaths) {
-    if (existsSync(p)) {
-      return readFileSync(p, 'utf-8')
-    }
-  }
-
-  return null
+  return readLibraryDocument(slug, 'README.md')
 }
 
 /**
@@ -175,28 +200,13 @@ export function getSubmoduleReadme(librarySlug: string, submodulePath: string): 
 }
 
 /**
- * Load architecture documentation for a library from generated or source files
+ * Load architecture documentation for a library from its source
  *
  * @param slug - The URL slug identifier for the library
  * @returns The architecture document content or null if not found
  */
 export function getLibraryArchitecture(slug: string): string | null {
-  const generatedSlug = resolveGeneratedSlug(slug)
-
-  const generatedPath = join(DOCS_DIR, generatedSlug, 'architecture.md')
-  if (existsSync(generatedPath)) {
-    return readFileSync(generatedPath, 'utf-8')
-  }
-
-  const directPaths = [join(WORKSPACE_ROOT, 'libs', slug, 'ARCHITECTURE.md'), join(WORKSPACE_ROOT, 'libs/utils', slug, 'ARCHITECTURE.md')]
-
-  for (const p of directPaths) {
-    if (existsSync(p)) {
-      return readFileSync(p, 'utf-8')
-    }
-  }
-
-  return null
+  return readLibraryDocument(slug, 'ARCHITECTURE.md')
 }
 
 /**
@@ -228,41 +238,21 @@ export function getLibraryApi(slug: string): unknown | null {
 }
 
 /**
- * Load the root ARCHITECTURE.md from generated or source files
+ * Load the root ARCHITECTURE.md from its source
  *
  * @returns The architecture document content or null if not found
  */
 export function getRootArchitecture(): string | null {
-  const generatedPath = join(DOCS_DIR, 'architecture.md')
-  if (existsSync(generatedPath)) {
-    return readFileSync(generatedPath, 'utf-8')
-  }
-
-  const directPath = join(WORKSPACE_ROOT, 'ARCHITECTURE.md')
-  if (existsSync(directPath)) {
-    return readFileSync(directPath, 'utf-8')
-  }
-
-  return null
+  return readSourceDocument('ARCHITECTURE.md', 'root')
 }
 
 /**
- * Load the CONTRIBUTING.md guide from generated or source files
+ * Load the CONTRIBUTING.md guide from its source
  *
  * @returns The contributing guide content or null if not found
  */
 export function getContributingGuide(): string | null {
-  const generatedPath = join(DOCS_DIR, 'contributing.md')
-  if (existsSync(generatedPath)) {
-    return readFileSync(generatedPath, 'utf-8')
-  }
-
-  const directPath = join(WORKSPACE_ROOT, 'CONTRIBUTING.md')
-  if (existsSync(directPath)) {
-    return readFileSync(directPath, 'utf-8')
-  }
-
-  return null
+  return readSourceDocument('CONTRIBUTING.md', 'root')
 }
 
 /**
