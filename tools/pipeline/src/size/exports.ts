@@ -19,7 +19,7 @@ export interface FlatEntry {
 // note: what joins a nested condition to the conditions above it
 const JOINER = '/'
 
-// note: the conditions under which a target is loaded code, and so counts toward what a consumer loads
+/** The conditions under which a target is loaded code, and so counts toward what a consumer loads. */
 export const LOADED_CONDITIONS: readonly string[] = ['import', 'require', 'browser', 'default']
 
 /**
