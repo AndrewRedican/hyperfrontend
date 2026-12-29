@@ -1,5 +1,5 @@
 /**
- * Root reducer for combining and processing state changes through action handlers.
+ * The reducer that applies lifecycle actions to the four-flag state.
  *
  * @module @hyperfrontend/state-machine/reducer
  */
