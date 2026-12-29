@@ -14,6 +14,7 @@ import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { max } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { jsonResponse } from '@hyperfrontend/server'
 import { actor, credentialKey } from '@hyperfrontend/server/identity'
+import { callerReference } from '../identity/claims'
 import { documentBytes, MAX_DOCUMENT_BYTES } from '../state/documents'
 import { releaseStore } from '../state/store'
 import { refusal } from '../wire/answers'
@@ -187,6 +188,10 @@ export function publishHandler(service: PublishService): Handler<Identified, Pub
     if (shape !== undefined) {
       return refuse(400, 'invalid', shape[0] as string)
     }
+    // why: a route's line carries its name and never the path, so what was published, and by whom, is noted for the line to say
+    context.annotate('name', name)
+    context.annotate('version', version)
+    context.annotate('publisher', callerReference(principal))
     const settings = trust.name(tenant, name)
     if (settings === null || !trust.mayPublish(principal, tenant, settings)) {
       return refuse(403, 'forbidden', null)

@@ -81,6 +81,7 @@ function parsed(version: string): SemVer {
  * highest version a range admits. Each checks in the order of the specification: the shapes of the path and the query before any store is
  * read, then the tenant and the name in the current settings, then the documents, then withdrawal and visibility, and only then an
  * `If-None-Match`, so a caller who may not read a release gets the one 404 whatever it holds. Missing, hidden and nobody are the same 404.
+ * Once the path's shapes hold, each notes on the request's event what it was asked for: the name, the version, or the release a file is of.
  *
  * @param service - What every read is made with.
  * @returns The routes, by name, for the kernel's router.
@@ -127,7 +128,8 @@ export function readRoutes(service: ReadService): Record<string, Route> {
       body: request.method === 'HEAD' ? null : stored.stream(),
     }
   }
-  const list: ReadHandler = async (request, { principal }) => {
+  const list: ReadHandler = async (request, context) => {
+    const { principal } = context
     const { tenant = '', name = '' } = request.params
     const after = request.query.getAll('after')
     const member = misshapen([
@@ -138,6 +140,7 @@ export function readRoutes(service: ReadService): Record<string, Route> {
     if (member !== null) {
       return refusal(400, 'invalid', member)
     }
+    context.annotate('name', name)
     const settings = trust.name(tenant, name) ?? hidden(principal)
     const releases = readable(await releaseStore(service.metadata, tenant).summaries(name), principal, tenant, settings)
     if (releases.length === 0) {
@@ -166,7 +169,8 @@ export function readRoutes(service: ReadService): Record<string, Route> {
     }
     return answerListing(request, document, principal !== null)
   }
-  const select: ReadHandler = async (request, { principal }) => {
+  const select: ReadHandler = async (request, context) => {
+    const { principal } = context
     const { tenant = '', name = '' } = request.params
     const range = readRange(request.query.getAll('range'))
     const member = misshapen([
@@ -177,6 +181,7 @@ export function readRoutes(service: ReadService): Record<string, Route> {
     if (member !== null || range === null) {
       return refusal(400, 'invalid', member)
     }
+    context.annotate('name', name)
     const settings = trust.name(tenant, name) ?? hidden(principal)
     const releases = readable(await releaseStore(service.metadata, tenant).summaries(name), principal, tenant, settings)
     const version = selectHighest(
@@ -207,6 +212,8 @@ export function readRoutes(service: ReadService): Record<string, Route> {
       if (member !== null) {
         return refusal(400, 'invalid', member)
       }
+      context.annotate('name', name)
+      context.annotate('version', version)
       const settings = trust.name(tenant, name) ?? hidden(principal)
       const summary = (await releaseStore(service.metadata, tenant).summary(name, version))?.value ?? hidden(principal)
       if (settings.withdrawn.includes(version) || !trust.mayRead(principal, tenant, settings, summary.visibility)) {
@@ -228,6 +235,8 @@ export function readRoutes(service: ReadService): Record<string, Route> {
     if (member !== null) {
       return refusal(400, 'invalid', member)
     }
+    // why: a release's digest is 64 characters a line has no use for whole; its first 16 name it, as the audit log's records do
+    context.annotate('release', digest.slice(0, 16))
     if (trust.tenant(tenant) === null) {
       return hidden(principal)
     }

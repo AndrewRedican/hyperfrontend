@@ -24,6 +24,7 @@ import { environmentShape } from './environment'
 import { createTrust } from './identity/trust'
 import { createLimits } from './limits'
 import { readRoutes } from './reads/routes'
+import { noteClient, withClient } from './request-event'
 import { settingsProblems } from './settings-problems'
 import { publishHandler } from './upload/publish'
 
@@ -82,7 +83,7 @@ function volumeFreeBytes(directory: string): number {
  * Every read answers one 404 for what is missing, what is hidden and a caller who may not see it. A publish is checked before a byte of its
  * body is read, verified as npm would install it, and stored in an order every step of which is safe to repeat.
  *
- * The service is its own gateway: it refuses the clients the shield excludes, counts
+ * The service is its own gateway: it notes the client's address on every request's line, refuses the clients the shield excludes, counts
  * each address's requests a minute and its bytes a day, holds its answers to a budget of bytes an hour, neither of which a publish with a
  * credential is ever refused for, and trips the wire on a scanner's path. The counts of bytes are kept in its store, so a deploy forgives none.
  *
@@ -158,6 +159,8 @@ export function defineArtifactHost(deps: ArtifactHostDeps): ServiceDefinition<Ar
           steps: [
             health(),
             readiness({ checks: { store: async () => (await stores.metadata.get(SERVICE_TENANT, 'releases', 'ready')) === null } }),
+            // why: the kernel puts no address on a request's event, and no gateway stands in front to note it
+            noteClient(),
             excludedClients(shield),
             reportRefusals(shield, limits.requests),
             // why: an address past its bytes of the day is refused as one past its requests a minute is, and the shield is told of both
@@ -177,7 +180,7 @@ export function defineArtifactHost(deps: ArtifactHostDeps): ServiceDefinition<Ar
             tripwire(shield),
           ],
         },
-        { report: context.report }
+        { report: (event) => context.report(withClient(event)) }
       ).catch(async (error: unknown) => {
         await shield.close()
         await stores.close()
