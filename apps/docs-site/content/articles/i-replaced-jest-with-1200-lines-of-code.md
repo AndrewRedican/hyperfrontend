@@ -1,6 +1,6 @@
 ---
 title: "I Replaced Jest With 1,200 Lines of Code. I'd Do It Again."
-description: 'Moving 11,900 tests from Jest onto node:test removed 457 packages from the lockfile, found product bugs the old runner had hidden, and changed how I think about what code reuse costs.'
+description: 'Moving 11,900 tests from Jest to node:test removed 457 packages, surfaced bugs the old runner hid, and changed how I think about the cost of code reuse.'
 date: '2026-09-05'
 updated: '2026-10-16'
 author: 'Andrew Redican'

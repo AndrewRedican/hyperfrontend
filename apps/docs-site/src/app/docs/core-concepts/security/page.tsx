@@ -9,7 +9,7 @@ import Link from 'next/link'
 export const metadata = getPageMetadata({
   title: 'Security Model',
   description:
-    'The hyperfrontend trust model: who the adversary is, what the browser enforces, what the protocol enforces, what remains the operator’s job, and the status of every control.',
+    'The hyperfrontend trust model: the adversary, what the browser and the protocol each enforce, what is left to the operator, and the status of every control.',
   path: '/docs/core-concepts/security/',
 })
 

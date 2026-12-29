@@ -8,7 +8,7 @@ import Link from 'next/link'
 export const metadata = getPageMetadata({
   title: 'Terms',
   description:
-    'The terms for using this site and Forge, the Git host at git.hyperfrontend.dev, in plain language: what is offered, what is expected of you, and what is not promised.',
+    'The terms for using this site and Forge, the Git host at git.hyperfrontend.dev, in plain language: what is offered, what you agree to, and what is not promised.',
   path: '/terms/',
 })
 
