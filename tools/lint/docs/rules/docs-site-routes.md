@@ -9,7 +9,6 @@ This rule validates that each library entry defined in the `LIBRARIES` array in 
 1. A corresponding Next.js page route file (`page.tsx`) in the appropriate location.
 2. A navigation href entry in `apps/docs-site/src/lib/navigation.ts`.
 3. A `packageName` entry in the `LIBRARIES` array in `apps/docs-site/scripts/generate-docs.ts`.
-4. A slug entry in `LIBRARY_SLUGS` in `generate-docs.ts` (required for `core` and `supporting` categories only).
 
 ### Route Mapping
 
@@ -35,17 +34,13 @@ Navigation hrefs are required in `navigation.ts`:
 
 ### generate-docs Requirements
 
-Every library must appear in `generate-docs.ts`:
-
-- **LIBRARIES array**: must contain an object with `packageName: '{packageName}'`.
-- **LIBRARY_SLUGS record**: `core` and `supporting` libraries must have a `{slug}: '{slug}'` entry.
+The `LIBRARIES` array in `generate-docs.ts` must contain an object with `packageName: '{packageName}'`.
 
 ### Why?
 
 - **Route completeness**: All documented libraries should have accessible pages.
 - **Navigation consistency**: Every library must be reachable from the sidebar; missing entries produce broken navigation links.
 - **Doc generation consistency**: All libraries must be present in `generate-docs.ts` for API docs and README extraction to work.
-- **Link transformation**: `core` and `supporting` libraries need a `LIBRARY_SLUGS` entry so cross-library ARCHITECTURE.md links resolve correctly.
 - **CI integration**: Catches missing entries before deploy.
 
 ## Examples
@@ -83,16 +78,9 @@ Missing generate-docs LIBRARIES entry:
 // Error: Library 'Nexus' (slug: 'nexus') is missing from LIBRARIES array in generate-docs.ts
 ```
 
-Missing LIBRARY_SLUGS entry (core/supporting only):
-
-```typescript
-// generate-docs.ts LIBRARY_SLUGS has no 'nexus: 'nexus'' entry
-// Error: Library 'Nexus' (slug: 'nexus') is missing from LIBRARY_SLUGS in generate-docs.ts
-```
-
 ### ✅ Correct
 
-All four requirements satisfied:
+All three requirements satisfied:
 
 ```typescript
 // content.ts
@@ -132,14 +120,11 @@ apps/docs-site/src/app/docs/libraries/nexus/page.tsx  ✓
   srcPath: 'libs/nexus',
   category: 'core',
 }
-
-// generate-docs.ts — in LIBRARY_SLUGS
-nexus: 'nexus',
 ```
 
 ### Plugin Example
 
-For plugins, the route uses `/docs/plugins/` and LIBRARY_SLUGS is not required:
+For plugins, the route uses `/docs/plugins/`:
 
 ```typescript
 // content.ts
@@ -158,7 +143,6 @@ Requires:
 - `apps/docs-site/src/app/docs/plugins/features/page.tsx`
 - `href: '/docs/plugins/features'` in navigation.ts
 - `packageName: '@hyperfrontend/features'` in generate-docs.ts LIBRARIES
-- No LIBRARY_SLUGS entry required
 
 ### Nested Slug Example
 
@@ -181,7 +165,6 @@ Requires:
 - `apps/docs-site/src/app/docs/libraries/utils/data/page.tsx`
 - `href: '/docs/libraries/utils/data'` in navigation.ts
 - `packageName: '@hyperfrontend/data-utils'` in generate-docs.ts LIBRARIES
-- No LIBRARY_SLUGS entry required
 
 ## Configuration
 

@@ -47,7 +47,7 @@ const FILES: Readonly<Record<string, string>> = {
   [`${PAGES}/libraries/alpha/sub/page.tsx`]: '',
   [`${PAGES}/plugins/plug/page.tsx`]: '',
   'apps/docs-site/src/lib/navigation.ts': "export const NAV = [{ href: '/docs/libraries/alpha' }, { href: '/docs/plugins/plug' }]\n",
-  'apps/docs-site/scripts/generate-docs.ts': "const LIBRARIES = [{ packageName: '@ws/alpha' }]\nconst LIBRARY_SLUGS = { alpha: 'alpha' }\n",
+  'apps/docs-site/scripts/generate-docs.ts': "const LIBRARIES = [{ packageName: '@ws/alpha' }]\n",
 }
 
 /** The workspaces the site rules are linted in. */

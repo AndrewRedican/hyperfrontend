@@ -62,7 +62,6 @@ testRule(rule, {
         ),
         onEntry(3, "Library 'Two' (slug: 'two-words') is missing navigation entry 'href: '/docs/libraries/two-words'' in navigation.ts"),
         onEntry(3, "Library 'Two' (slug: 'two-words') is missing from LIBRARIES array in generate-docs.ts"),
-        onEntry(3, "Library 'Two' (slug: 'two-words') is missing from LIBRARY_SLUGS in generate-docs.ts"),
         onEntry(4, "Library 'Beta' (slug: 'beta') is missing required page.tsx at apps/docs-site/src/app/docs/libraries/beta/page.tsx"),
         onEntry(4, "Library 'Beta' (slug: 'beta') is missing navigation entry 'href: '/docs/libraries/beta'' in navigation.ts"),
         onEntry(5, "Library 'Gone' (slug: 'gone') is missing required page.tsx at apps/docs-site/src/app/docs/libraries/gone/page.tsx"),
