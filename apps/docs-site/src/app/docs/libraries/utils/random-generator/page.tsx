@@ -13,13 +13,6 @@ export default function RandomGeneratorUtilsPage() {
       packageName="@hyperfrontend/random-generator-utils"
       slug="random-generator"
       category="utils"
-      fallbackDescription="Random value generation utilities for testing, simulations, and unique ID creation."
-      fallbackFeatures={[
-        'Secure random number generation',
-        'UUID and ULID generation',
-        'Random string generators',
-        'Seeded random number generators',
-      ]}
     />
   )
 }

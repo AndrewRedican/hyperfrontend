@@ -7,13 +7,5 @@ export function generateMetadata(): Metadata {
 }
 
 export default function TestingPage() {
-  return (
-    <LibraryDocPage
-      title="Testing"
-      packageName="@hyperfrontend/testing"
-      slug="testing"
-      category="core"
-      fallbackDescription="Jest-style describe, it, expect and jest on Node's built-in test runner, with module mocks, fake timers, an optional DOM and a coverage gate."
-    />
-  )
+  return <LibraryDocPage title="Testing" packageName="@hyperfrontend/testing" slug="testing" category="core" />
 }
