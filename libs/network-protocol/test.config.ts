@@ -7,13 +7,10 @@ import type { TestConfig } from '@hyperfrontend/testing/runner'
  * Node. The two environments' coverage reports are merged, so a file only the browser
  * suites reach is still measured.
  *
- * Node has no statements metric, so the former statements threshold is carried by lines.
- *
- * The thresholds are set from measurement under the stable-key coverage merge: 99.81
- * lines, 98.95 branches, 98.16 functions, identical on repeated runs. The branches this
- * suite still misses are genuine error paths, mostly the queue processors' invalid packet
- * and failed transform arms, and they were untested under Jest too; silencing them with a
- * pragma would hide real gaps.
+ * The thresholds are set from measurement under the stable-key coverage merge, which gives
+ * the same figures on repeated runs. The branches this suite misses are genuine error
+ * paths, mostly the queue processors' invalid packet and failed transform arms; silencing
+ * them with a pragma would hide real gaps.
  */
 const config: TestConfig = {
   environments: [
