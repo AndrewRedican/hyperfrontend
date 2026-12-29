@@ -28,8 +28,8 @@ const config: TestConfig = {
    * - lines: `it.failing` raising when the pinned body unexpectedly passes. Reaching it
    *   needs a nested runner, since the throw is what marks the outer test failed.
    * - branches: V8 counts the untaken side of default parameters (`precision = 2`),
-   *   optional chaining (`statSync(...)?.isFile()`), and internal ternaries. Istanbul
-   *   did not count these, which is why the figure reads lower than a Jest project's.
+   *   optional chaining (`statSync(...)?.isFile()`), and internal ternaries. A
+   *   coverage tool that instruments source rather than reading V8 does not count these.
    * - functions: V8 counts inline `sort` and `filter` callbacks as functions of their own.
    */
   coverageThresholds: { lines: 99, branches: 96, functions: 97 },
