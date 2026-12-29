@@ -1,6 +1,8 @@
-import { posix, resolve } from 'node:path'
+import { writeFileSync } from 'node:fs'
+import { join, posix, resolve } from 'node:path'
 import { beforeEach } from 'node:test'
 import { describe, expect, it } from '@hyperfrontend/testing'
+import { useTempDir } from '@hyperfrontend/testing/fs'
 import { writeFixtures } from '../../__test-utils__/write-fixtures'
 import { discoverEntryPoints, clearEntryPointCache, ENTRY_POINT_PATTERNS } from './discover'
 
@@ -246,5 +248,36 @@ describe('ENTRY_POINT_PATTERNS', () => {
 
   it('has cli patterns', () => {
     expect(ENTRY_POINT_PATTERNS.cli).toEqual(expect.arrayContaining(['src/cli.ts', 'bin/cli.ts', 'cli.ts']))
+  })
+})
+
+describe('discoverEntryPoints from an exports field', () => {
+  const tempDir = useTempDir({ prefix: 'discover-exports-test-' })
+
+  /**
+   * Write a manifest with the given exports field and list the entry points read from it.
+   *
+   * @param exports - The exports field
+   * @returns The paths of the entry points found
+   */
+  function exportEntries(exports: unknown): string[] {
+    writeFileSync(join(tempDir.path, 'package.json'), JSON.stringify({ name: 'lib', exports }))
+    return discoverEntryPoints(tempDir.path, { includeFrameworkEntries: false, skipCache: true }).map((entry) => entry.path)
+  }
+
+  it('reads an exports that is a single path', () => {
+    expect(exportEntries('./dist/index.js')).toEqual(['./dist/index.js'])
+  })
+
+  it('reads a target nested inside a condition', () => {
+    expect(exportEntries({ '.': { import: { types: './dist/index.d.mts', default: './dist/index.mjs' } } })).toEqual(['./dist/index.mjs'])
+  })
+
+  it('reads the first usable target of an array of fallbacks', () => {
+    expect(exportEntries({ '.': [{ worker: './dist/worker.js' }, './dist/index.js'] })).toEqual(['./dist/index.js'])
+  })
+
+  it('reads nothing from a subpath excluded with null', () => {
+    expect(exportEntries({ './internal': null })).toEqual([])
   })
 })
