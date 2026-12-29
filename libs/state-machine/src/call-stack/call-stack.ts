@@ -12,7 +12,7 @@ import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
  * ```typescript
  * const stack = callStack<(value: number) => void>()
  * const unsubscribe = stack.add((v) => console.log(v))
- * stack.call(false, [42]) // logs: 42
+ * stack.call(false, 42) // logs: 42
  * unsubscribe()
  * ```
  */

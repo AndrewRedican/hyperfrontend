@@ -10,7 +10,7 @@ import { START, CANCEL, PAUSE, SUCCESS, FAIL } from './actions.types'
  * @example Creating a start action
  * ```typescript
  * const action = start({ taskId: 'download-123' })
- * // => { type: 'START', payload: { taskId: 'download-123' } }
+ * // => { type: 'process started', payload: { taskId: 'download-123' } }
  * ```
  */
 export const start = <T = void>(payload?: T) => ({ type: START, payload })
@@ -24,7 +24,7 @@ export const start = <T = void>(payload?: T) => ({ type: START, payload })
  * @example Creating a cancel action
  * ```typescript
  * const action = cancel({ reason: 'user-requested' })
- * // => { type: 'CANCEL', payload: { reason: 'user-requested' } }
+ * // => { type: 'process cancelled', payload: { reason: 'user-requested' } }
  * ```
  */
 export const cancel = <T = void>(payload?: T) => ({ type: CANCEL, payload })
@@ -38,7 +38,7 @@ export const cancel = <T = void>(payload?: T) => ({ type: CANCEL, payload })
  * @example Creating a pause action
  * ```typescript
  * const action = pause({ resumeAt: Date.now() + 5000 })
- * // => { type: 'PAUSE', payload: { resumeAt: 1712345678 } }
+ * // => { type: 'process paused', payload: { resumeAt: 1712345678 } }
  * ```
  */
 export const pause = <T = void>(payload?: T) => ({ type: PAUSE, payload })
@@ -52,7 +52,7 @@ export const pause = <T = void>(payload?: T) => ({ type: PAUSE, payload })
  * @example Creating a success action
  * ```typescript
  * const action = success({ result: 'file-downloaded' })
- * // => { type: 'SUCCESS', payload: { result: 'file-downloaded' } }
+ * // => { type: 'process completed successfully', payload: { result: 'file-downloaded' } }
  * ```
  */
 export const success = <T = void>(payload?: T) => ({ type: SUCCESS, payload })
@@ -66,7 +66,7 @@ export const success = <T = void>(payload?: T) => ({ type: SUCCESS, payload })
  * @example Creating a fail action
  * ```typescript
  * const action = fail(new Error('Network timeout'))
- * // => { type: 'FAIL', error: Error('Network timeout') }
+ * // => { type: 'process failed', error: Error('Network timeout') }
  * ```
  */
 export const fail = (error?: Error | string | any) => ({ type: FAIL, error })
