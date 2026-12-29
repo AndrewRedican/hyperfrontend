@@ -29,9 +29,10 @@ function extractQuantifierUpperBound(pattern: string): number | null {
  * Detects common ReDoS-vulnerable patterns without external dependencies.
  *
  * This is a best-effort implementation that catches obvious cases:
- * - Nested quantifiers: (a+)+, (a*)*,  (a+)*, etc.
- * - Overlapping alternations with repetition: (a|a)+
- * - Quantified groups followed by overlapping content: (.+)*x
+ * - Nested quantifiers, bounded or not: `(a+)+`, `(a*)*`, `([a-z]+){2,}`
+ * - Repeated alternation of identical branches: `(a|a)+`
+ * - More than one unbounded wildcard: `.*.*`
+ * - Very large repetition bounds and very long patterns
  *
  * For stronger protection, use a dedicated library like safe-regex2.
  *
