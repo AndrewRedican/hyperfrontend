@@ -41,7 +41,7 @@
   </a>
 </p>
 
-Terminal prompting library with composable, functional API for text, select, confirm, and multiselect prompts
+Composable terminal prompts that resolve to a submitted or cancelled outcome, so Ctrl+C is a value you branch on instead of an exception to catch.
 
 • 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/questions/)
 • 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fquestions)
