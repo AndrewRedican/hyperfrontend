@@ -26,7 +26,7 @@ Every supported tool is a `ConfigType`, and [`CONFIG_PATTERNS`](/docs/libraries/
 
 ## 2. Read the values
 
-[`parseConfig`](/docs/libraries/project-scope/project/config#api-parseConfig) infers the format from the type it recognised and returns a [`ParsedConfig`](/docs/libraries/project-scope/project/config#api-ParsedConfig). For a JSON, JSON-with-comments, or dotenv file the values arrive on `data`:
+[`parseConfig`](/docs/libraries/project-scope/project/config#api-parseConfig) takes the format from the file's extension, or from the type it recognised for a name with none such as `.babelrc`, and returns a [`ParsedConfig`](/docs/libraries/project-scope/project/config#api-ParsedConfig). For a JSON, JSON-with-comments, or dotenv file the values arrive on `data`:
 
 ```js
 import { parseConfig } from '@hyperfrontend/project-scope/project/config'
