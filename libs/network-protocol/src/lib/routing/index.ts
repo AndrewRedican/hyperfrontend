@@ -1,5 +1,5 @@
 /**
- * Packet routing utilities with subscription management and routed packet creators.
+ * Routing types and the creators that pair a packet with a topic id; delivery by topic is left to the caller.
  *
  * @module @hyperfrontend/network-protocol/routing
  */

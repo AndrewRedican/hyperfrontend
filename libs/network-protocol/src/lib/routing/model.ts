@@ -33,31 +33,28 @@ export interface RoutedUnencryptedPacket<T = any> extends RoutedPacket {
 export type Subscriptions = WeakMap<Channel, Topic[]>
 
 /**
- * Configuration options for message routing.
+ * A subscription map and a hint, as a `Router` returns them. No function this package
+ * exports reads them: the delivery loop that consults them is yours to write.
  */
 export interface RoutingOptions {
   /**
-   * Controls subscription fetching behavior:
-   * - `true`: Fetches subscriptions anew for each message, useful for dynamic subscription setups.
-   * - `false`: Fetches subscriptions once and caches them, ideal for stable setups.
+   * A hint for your delivery code: `true` when the subscriptions may change between messages
+   * and the router should be called again for each one, `false` when its result can be reused.
    */
   isDynamic: boolean
 
   /**
-   * Maps channels to subscribed topics, determining message routing based on topic.
+   * Maps each channel to the topics it subscribes to.
    */
   subscriptions: Subscriptions
 }
 
 /**
- * Defines a function type that configures routing based on channels and topics.
+ * The shape of a function you write to map the available channels to the topics each one
+ * subscribes to. The package declares the type; it never calls a router or delivers by topic.
  *
- * This function is invoked to determine routing configurations, including whether
- * subscriptions are fetched dynamically for each message, and how messages are routed
- * based on topics to specific channels.
- *
- * @param channels An array of channels that may receive messages.
- * @param topics An array of topics messages can belong to.
- * @returns RoutingOptions The configuration for routing messages, including dynamic subscription behavior and topic-to-channel mapping.
+ * @param channels The channels that may receive messages.
+ * @param topics The topics messages can belong to.
+ * @returns RoutingOptions The subscription map and the `isDynamic` hint for your delivery code.
  */
 export type Router = (channels: Channel[], topics: Topic[]) => RoutingOptions
