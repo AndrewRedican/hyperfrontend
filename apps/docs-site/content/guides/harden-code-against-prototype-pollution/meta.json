@@ -9,8 +9,8 @@
   "packages": ["@hyperfrontend/immutable-api-utils"],
   "verification": {
     "kind": "authored",
-    "verifiedAgainst": "@hyperfrontend/immutable-api-utils@0.1.4",
-    "verifiedOn": "2026-08-19"
+    "verifiedAgainst": "@hyperfrontend/immutable-api-utils@1.0.10",
+    "verifiedOn": "2026-12-29"
   },
   "complexity": "intermediate",
   "estMinutes": 10,
