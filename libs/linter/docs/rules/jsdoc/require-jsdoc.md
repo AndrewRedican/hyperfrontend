@@ -18,7 +18,7 @@ Reimplements [eslint-plugin-jsdoc's `require-jsdoc`](https://github.com/gajus/es
 | [`checkGetters`](https://github.com/gajus/eslint-plugin-jsdoc/blob/main/docs/rules/require-jsdoc.md#options)            | boolean                  | true    | Check getters.                                                             |
 | [`checkSetters`](https://github.com/gajus/eslint-plugin-jsdoc/blob/main/docs/rules/require-jsdoc.md#options)            | boolean \| `'no-getter'` | true    | Check setters, or with `'no-getter'` only those without a matching getter. |
 
-The context names are `'exported-function'`, `'exported-default-function'`, `'exported-class'`, `'exported-default-class'`, `'exported-arrow-variable'` and `'exported-function-variable'` (a function assigned to an exported `const`), `'interface'`, `'type-alias'`, `'property-signature'`, `'method-signature'`, `'public-method'` (excluding an implementation that follows an overload signature), `'public-method-signature'`, `'public-property'`, `'public-abstract-method'` and `'public-abstract-property'`. A member is public unless it carries the private modifier or has a `#private` name.
+The context names are `'exported-function'`, `'exported-default-function'`, `'exported-class'`, `'exported-default-class'`, `'exported-arrow-variable'` and `'exported-function-variable'` (a function assigned to an exported `const`), `'exported-variable'` (an exported variable that holds anything but a function, such as a constant or the result of a call), `'interface'`, `'type-alias'`, `'property-signature'`, `'method-signature'`, `'public-method'` (excluding an implementation that follows an overload signature), `'public-method-signature'`, `'public-property'`, `'public-abstract-method'` and `'public-abstract-property'`. A member is public unless it carries the private modifier or has a `#private` name.
 
 The original's contexts are AST selectors and its `require` map chooses node types; this rule takes the named contexts above instead and always checks function declarations. The original's options for public-only checks, minimum line counts, empty functions and a custom fixer are not read, and its empty-constructor exemption defaults to on where this one defaults to off.
 
@@ -38,6 +38,12 @@ function parse(text: string): number {
 export interface Point {
   x: number
 }
+```
+
+<!-- options: {"contexts": ["exported-variable"]} -->
+
+```ts
+export const encrypt = createEncrypt(subtle)
 ```
 
 ### ✅ Correct
