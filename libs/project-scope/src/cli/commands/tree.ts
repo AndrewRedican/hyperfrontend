@@ -5,7 +5,7 @@ import { parseArgs } from 'node:util'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { parseInt as safeParseInt } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
-import { getFileStat } from '../../core/fs'
+import { getFileStat, isDirectory } from '../../core/fs'
 import { walkDirectory } from '../../project/traversal'
 
 /**
@@ -309,6 +309,9 @@ function parseTreeArgs(args: string[]): TreeCommandOptions {
  */
 export function treeCommand(options: TreeCommandOptions): CommandResult {
   const rootPath = options.path ? resolve(options.path) : process.cwd()
+  if (!isDirectory(rootPath)) {
+    return { exitCode: 1, error: `Tree failed: Directory not found: ${rootPath}` }
+  }
 
   try {
     const walkEntries: WalkEntry[] = []

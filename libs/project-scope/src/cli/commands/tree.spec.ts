@@ -164,11 +164,6 @@ describe('treeCommand with options', () => {
     expect(result.exitCode).toBe(0)
   })
 
-  it('handles non-existent path gracefully', () => {
-    const result = treeCommand({ path: '/non/existent/path/xyz' })
-    expect(result).toHaveProperty('exitCode')
-  })
-
   it('combines dirsOnly with depth', () => {
     const result = treeCommand({ path: MINIMAL_PROJECT, dirsOnly: true, depth: 2 })
     expect(result.exitCode).toBe(0)
@@ -302,6 +297,11 @@ describe('treeCommand error handling', () => {
     const expected =
       result.exitCode === 1 ? { exitCode: 1, error: expect.stringContaining('Tree failed') } : { exitCode: 0, output: expect.any(String) }
     expect(result).toEqual(expected)
+  })
+
+  it('fails on a directory that does not exist', () => {
+    const result = treeCommand({ path: '/nonexistent/path/xyz' })
+    expect(result).toEqual({ exitCode: 1, error: 'Tree failed: Directory not found: /nonexistent/path/xyz' })
   })
 
   it('returns error for permission denied paths', () => {

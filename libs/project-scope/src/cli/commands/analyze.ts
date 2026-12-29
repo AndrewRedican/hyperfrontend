@@ -7,6 +7,7 @@ import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { entries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { analyzeProject } from '../../analyze'
+import { isDirectory } from '../../core/fs'
 
 /**
  * Options for the analyze CLI command.
@@ -267,6 +268,9 @@ function parseAnalyzeArgs(args: string[]): AnalyzeCommandOptions {
  */
 export function analyzeCommand(options: AnalyzeCommandOptions): CommandResult {
   const projectPath = options.path ? resolve(options.path) : process.cwd()
+  if (!isDirectory(projectPath)) {
+    return { exitCode: 1, error: `Analysis failed: Directory not found: ${projectPath}` }
+  }
 
   try {
     const analyzeOpts: AnalyzeOptions = {

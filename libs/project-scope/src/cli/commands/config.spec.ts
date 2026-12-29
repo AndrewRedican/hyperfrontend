@@ -55,12 +55,9 @@ describe('configCommand', () => {
     expect([0, 1]).toContain(result.exitCode)
   })
 
-  it('handles missing path gracefully', () => {
+  it('fails on a directory that does not exist', () => {
     const result = configCommand({ path: '/nonexistent/path/xyz' })
-    expect(result).toEqual({
-      exitCode: 0,
-      output: 'Configuration Files\n===================\n\nNo configuration files found.',
-    })
+    expect(result).toEqual({ exitCode: 1, error: 'Config inspection failed: Directory not found: /nonexistent/path/xyz' })
   })
 })
 
