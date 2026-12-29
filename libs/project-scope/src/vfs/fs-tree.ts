@@ -90,7 +90,7 @@ export function createStoreTree(root: string, store: TreeStore, options?: Create
     const normalized = isAbsolute(filePath) ? relativePath(_root, filePath) : normalizePath(filePath)
 
     const absoluteResolved = resolvePath(_root, normalized)
-    if (!absoluteResolved.startsWith(_root + posix.sep) && absoluteResolved !== _root) {
+    if (!isInsideRoot(absoluteResolved)) {
       throw createError(`Path escapes tree root: ${filePath}`)
     }
 
@@ -130,47 +130,65 @@ export function createStoreTree(root: string, store: TreeStore, options?: Create
   }
 
   /**
-   * Validate that a symlink target stays within tree bounds.
+   * Check whether an absolute path lies inside the tree root.
    *
-   * @param normalPath - Already normalized path to symlink
-   * @throws {Error} If symlink target escapes tree root or followSymlinks is disabled
+   * @param absPath - Normalized absolute path
+   * @returns True if the path is the root or beneath it
+   */
+  function isInsideRoot(absPath: string): boolean {
+    return absPath === _root || absPath.startsWith(_root + posix.sep)
+  }
+
+  /**
+   * Validate that every symbolic link a path passes through resolves inside the tree root.
+   *
+   * The path is walked one segment at a time from the root, so a link anywhere along it counts:
+   * the path itself, a directory above it, or a link that another link leads to.
+   *
+   * @param normalPath - Already normalized path
+   * @throws {Error} If a link on the path resolves outside the tree root, if followSymlinks is disabled and the path passes through a link, or if the links loop
    */
   function validateSymlink(normalPath: string): void {
-    const absPath = absolutePath(normalPath)
+    const pending = normalPath.split(posix.sep).filter((segment) => segment !== '' && segment !== '.')
+    let resolved = _root
+    let hops = 0
 
-    if (!isSymlinkNormalizedPath(normalPath)) {
-      return
-    }
+    while (pending.length > 0) {
+      const candidate = joinPath(resolved, pending.shift() as string)
 
-    if (!_followSymlinks) {
-      throw createError(`Cannot access symlink when followSymlinks is disabled: ${normalPath}`)
-    }
-
-    try {
-      const target = store.readlink(absPath)
-
-      let targetAbsolute: string
-      if (isAbsolute(target)) {
-        targetAbsolute = target
-      } else {
-        const symlinkDir = getDirname(absPath)
-        targetAbsolute = resolvePath(symlinkDir, target)
+      if (!store.isSymlink(candidate)) {
+        resolved = candidate
+        continue
       }
 
-      const normalizedTarget = normalizePath(targetAbsolute)
+      const linkPath = relativePath(_root, candidate)
 
-      if (!normalizedTarget.startsWith(_root + posix.sep) && normalizedTarget !== _root) {
-        throw createError(`Symlink target escapes tree root: ${normalPath} -> ${target}`)
+      if (!_followSymlinks) {
+        throw createError(`Cannot access symlink when followSymlinks is disabled: ${linkPath}`)
       }
-    } catch (error) {
-      /* istanbul ignore else -- other errors are rare edge cases (e.g., permission denied) */
-      if (error instanceof Error && error.message.includes('Symlink target escapes')) {
-        throw error
+
+      // why: the same limit the operating system applies before it reports ELOOP; past it the links form a cycle.
+      if (++hops > 40) {
+        throw createError(`Too many symlinks on path: ${normalPath}`)
       }
-      if (error instanceof Error && error.message.includes('followSymlinks is disabled')) {
-        throw error
+
+      let target: string
+      try {
+        target = store.readlink(candidate)
+      } catch {
+        throw createError(`Failed to validate symlink: ${linkPath}`)
       }
-      throw createError(`Failed to validate symlink: ${normalPath}`)
+
+      const targetAbsolute = isAbsolute(target) ? normalizePath(target) : resolvePath(getDirname(candidate), target)
+
+      if (!isInsideRoot(targetAbsolute)) {
+        throw createError(`Symlink target escapes tree root: ${linkPath} -> ${target}`)
+      }
+
+      // why: the target may itself pass through links, so its segments are walked again from the root ahead of what remains.
+      const targetPath = relativePath(_root, targetAbsolute)
+      pending.unshift(...targetPath.split(posix.sep).filter((segment) => segment !== '' && segment !== '.'))
+      resolved = _root
     }
   }
 
@@ -225,6 +243,8 @@ export function createStoreTree(root: string, store: TreeStore, options?: Create
 
     write(filePath: string, content: Buffer | string, options?: WriteOptions): void {
       const normalPath = normalizeFilePath(filePath)
+      // why: a commit writes through every link on the path, so a link anywhere along it must resolve inside the root before the change is buffered.
+      validateSymlink(normalPath)
       const buffer = typeof content === 'string' ? Buffer.from(content, 'utf-8') : content
       fsTreeLogger.debug('write', { path: normalPath, size: buffer.length, mode: options?.mode ?? 'Overwrite' })
 

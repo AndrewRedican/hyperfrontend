@@ -1,9 +1,11 @@
-import { mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync, rmSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { before as beforeAll } from 'node:test'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
-import { createFsTree } from './fs-tree'
+import { commitChanges } from './commit'
+import { createFsTree, createStoreTree } from './fs-tree'
+import { diskStore } from './store'
 
 describe('vfs/FsTree - symlink security', () => {
   const tempDir = useTempDir({ prefix: 'fstree-symlinks-test-', scope: 'all' })
@@ -235,6 +237,123 @@ describe('vfs/FsTree - symlink security', () => {
       expect(content).toBeNull()
 
       rmSync(linkPath)
+    })
+  })
+  describe('links on the directories above a path', () => {
+    const outsideDir = useTempDir({ prefix: 'fstree-symlinks-outside-', scope: 'all' })
+
+    it('throws when writing beneath a linked directory that points outside root', () => {
+      const tree = createFsTree(tempDir.path)
+      const linkPath = join(tempDir.path, 'escape-dir')
+      symlinkSync(outsideDir.path, linkPath)
+
+      expect(() => tree.write('escape-dir/planted.txt', 'x')).toThrow('Symlink target escapes tree root: escape-dir')
+
+      rmSync(linkPath)
+    })
+
+    it('buffers nothing when a write beneath a linked directory is refused', () => {
+      const tree = createFsTree(tempDir.path)
+      const linkPath = join(tempDir.path, 'escape-buffer')
+      symlinkSync(outsideDir.path, linkPath)
+
+      try {
+        tree.write('escape-buffer/planted.txt', 'x')
+      } catch {
+        // the refusal itself is asserted above
+      }
+      expect(tree.listChanges()).toEqual([])
+
+      rmSync(linkPath)
+    })
+
+    it('throws when reading beneath a linked directory that points outside root', () => {
+      const tree = createFsTree(tempDir.path)
+      const linkPath = join(tempDir.path, 'escape-read')
+      writeFileSync(join(outsideDir.path, 'secret.txt'), 'secret')
+      symlinkSync(outsideDir.path, linkPath)
+
+      expect(() => tree.read('escape-read/secret.txt')).toThrow('Symlink target escapes tree root: escape-read')
+
+      rmSync(linkPath)
+    })
+
+    it('commits a write beneath a linked directory that points inside root to the link target', () => {
+      const tree = createFsTree(tempDir.path)
+      const targetDir = join(tempDir.path, 'real-dir')
+      const linkPath = join(tempDir.path, 'linked-dir')
+      mkdirSync(targetDir)
+      symlinkSync(targetDir, linkPath)
+
+      tree.write('linked-dir/inside.txt', 'kept')
+      commitChanges(tree)
+
+      expect(readFileSync(join(targetDir, 'inside.txt'), 'utf-8')).toBe('kept')
+
+      rmSync(linkPath)
+      rmSync(targetDir, { recursive: true })
+    })
+
+    it('throws when a link inside root leads to a link that points outside root', () => {
+      const tree = createFsTree(tempDir.path)
+      const outerLink = join(tempDir.path, 'hop-outer')
+      const innerLink = join(tempDir.path, 'hop-inner')
+      symlinkSync(outsideDir.path, innerLink)
+      symlinkSync('hop-inner', outerLink)
+
+      expect(() => tree.write('hop-outer/planted.txt', 'x')).toThrow('Symlink target escapes tree root: hop-inner')
+
+      rmSync(outerLink)
+      rmSync(innerLink)
+    })
+
+    it('throws when writing over a dangling link that points outside root', () => {
+      const tree = createFsTree(tempDir.path)
+      const linkPath = join(tempDir.path, 'dangling.txt')
+      const target = join(outsideDir.path, 'never-created.txt')
+      symlinkSync(target, linkPath)
+
+      expect(() => tree.write('dangling.txt', 'x')).toThrow('Symlink target escapes tree root: dangling.txt')
+
+      rmSync(linkPath)
+    })
+
+    it('throws when writing beneath a linked directory with followSymlinks disabled', () => {
+      const tree = createFsTree(tempDir.path, { followSymlinks: false })
+      const targetDir = join(tempDir.path, 'real-dir-2')
+      const linkPath = join(tempDir.path, 'linked-dir-2')
+      mkdirSync(targetDir)
+      symlinkSync(targetDir, linkPath)
+
+      expect(() => tree.write('linked-dir-2/file.txt', 'x')).toThrow('Cannot access symlink when followSymlinks is disabled: linked-dir-2')
+
+      rmSync(linkPath)
+      rmSync(targetDir, { recursive: true })
+    })
+
+    it('throws when the links on a path form a cycle', () => {
+      const tree = createFsTree(tempDir.path)
+      const first = join(tempDir.path, 'loop-a')
+      const second = join(tempDir.path, 'loop-b')
+      symlinkSync('loop-b', first)
+      symlinkSync('loop-a', second)
+
+      expect(() => tree.read('loop-a/file.txt')).toThrow('Too many symlinks on path: loop-a/file.txt')
+
+      rmSync(first)
+      rmSync(second)
+    })
+
+    it('throws when a link cannot be read', () => {
+      const tree = createStoreTree(tempDir.path, {
+        ...diskStore,
+        isSymlink: () => true,
+        readlink: () => {
+          throw new Error('EACCES')
+        },
+      })
+
+      expect(() => tree.read('unreadable/file.txt')).toThrow('Failed to validate symlink: unreadable')
     })
   })
 })
