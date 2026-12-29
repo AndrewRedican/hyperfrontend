@@ -15,14 +15,15 @@ export interface Case {
   readonly mask: string
 }
 
-// note: The seeds of the two generated halves of the table.
+/** Seed of the clean half of the generated table. */
 export const CLEAN_SEED = 1765065600
+/** Seed of the adversarial half of the generated table: the range forms where versioning and npm were found to differ. */
 export const ADVERSARIAL_SEED = 1765152000
 
-// note: Whether the recorded clean rows carry prereleases, which the host reads only once its prerelease rules are lifted.
+/** Whether the recorded clean rows carry prereleases, which the host reads only once its prerelease rules are lifted. */
 export const CLEAN_PRERELEASES_RECORDED = false
 
-// note: How many rows each generated half of the table holds.
+/** How many rows each generated half of the table holds. */
 export const ROWS = 1500
 
 // note: The numbers a pooled version's major and its minor and patch take.
@@ -66,7 +67,7 @@ const SUFFIXES = ['-alpha', '-0', '-01', '-rc.1', '-x.7', '+build']
 const HYPHENS = [' - ', ' -', '- ']
 const SEPARATORS = [' || ', '||', ' ||', '|| ', ' | ', '|||']
 
-// note: A range that writes a prerelease: a number followed by a hyphen with no space.
+/** A range that writes a prerelease: a number followed by a hyphen with no space. */
 export const PRERELEASE_WRITTEN = /[0-9]-[0-9A-Za-z]/
 
 // note: The versions a written row is asked of, unless it names its own.
