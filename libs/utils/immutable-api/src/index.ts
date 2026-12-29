@@ -1,6 +1,6 @@
 /**
- * Tamper-proof copies of the JavaScript built-ins, and the decorators and
- * helpers that lock an object's own properties and descriptors.
+ * Copies of the JavaScript built-ins captured when the package loads, and the
+ * decorator and helpers that lock an object's own properties.
  *
  * @module @hyperfrontend/immutable-api-utils
  */
