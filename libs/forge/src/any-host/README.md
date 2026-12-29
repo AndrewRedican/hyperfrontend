@@ -1,6 +1,6 @@
 # any-host
 
-Every host at once, for a consumer's composition root.
+Reach every host's adapters from a composition root: verify any host's webhook, find the CI host a job runs on, and reach its change requests and releases.
 
 Each host's own entry holds what is that host's alone. This entry holds what names every host the package has an adapter for, so it reaches all of their adapters: import it only at the composition root, the one place that chooses a host, and import a host's own entry everywhere the host is known.
 

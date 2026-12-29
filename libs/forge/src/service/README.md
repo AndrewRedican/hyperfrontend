@@ -1,6 +1,8 @@
 # service
 
-Forge as a service you run: bare Git repositories served over Git's smart HTTP transport for clone, fetch and push with personal access tokens, a registry of repositories with visibility and collaborators, sign-in through OpenID Connect providers, read-only pages for trees, files, commits and diffs, a signed webhook for each push, a mirror from or to another host, scheduled backups, and an owner's API for everything that changes. It is one process on one volume, built on [`@hyperfrontend/server`](https://www.hyperfrontend.dev/docs/libraries/server/), with its records in SQLite beside the repositories.
+Run Forge as your own Git host: bare repositories served over Git's smart HTTP transport, with tokens, sign-in, read-only pages, webhooks, mirrors and backups.
+
+Clone, fetch and push take personal access tokens. A registry holds each repository's visibility and collaborators, people sign in through OpenID Connect providers, read-only pages show trees, files, commits and diffs, each push sends a signed webhook, a repository mirrors from or to another host, backups run on a schedule, and the owner has an API for everything that changes. It is one process on one volume, built on [`@hyperfrontend/server`](https://www.hyperfrontend.dev/docs/libraries/server/), with its records in SQLite beside the repositories.
 
 It needs Git 2.32.0 or later. The entry loads on Node.js 22.24.0, the package's floor, and an instance that brings stores of its own runs there. The default stores, [`restoreForge`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-restoreForge) and [`issueOwnerToken`](https://www.hyperfrontend.dev/docs/libraries/forge/service/#api-issueOwnerToken) use `node:sqlite` and need Node.js 24: below it they fail when they are opened, which is at start and not at install.
 

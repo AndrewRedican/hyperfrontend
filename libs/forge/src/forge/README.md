@@ -1,6 +1,6 @@
 # forge
 
-What a program outside a Forge instance needs to work with it: the push event a webhook delivers, with a check of its shape and of its signature, and the capabilities of the forge contracts that Forge does not have, each absent with its reason.
+Check the push event a Forge instance's webhook delivers, by its shape and its signature, from a program outside the instance. The entry also holds the capabilities of the forge contracts that Forge does not have, each absent with its reason.
 
 The delivery contract below is complete, so a receiver in any language verifies a delivery with its own standard library. [`checkPushEvent`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-checkPushEvent) and [`verifyPushSignature`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-verifyPushSignature) are its reference in JavaScript. The entry runs on Node.js only, since the signature check uses `node:crypto`.
 
