@@ -272,5 +272,5 @@ flowchart TB
 | `@hyperfrontend/testing` | `0.8.2` |
 | `@hyperfrontend/time-utils` | `1.1.5` |
 | `@hyperfrontend/ui-utils` | `0.0.17` |
-| `@hyperfrontend/versioning` | `0.14.2` |
-| `@hyperfrontend/workspace` | `0.13.8` |
+| `@hyperfrontend/versioning` | `0.14.3` |
+| `@hyperfrontend/workspace` | `0.14.0` |

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.14.3](https://github.com/AndrewRedican/hyperfrontend/compare/a96ed18f21cce5d110ba03d41a1ff6a0821dc62d...3a39bfdb321f943a56c5d737af5f0e6ed9395d58) - 2026-12-29
+
+### Bug Fixes
+
+- read a name holding only npm's placeholder as new
+
 ## [0.14.2](https://github.com/AndrewRedican/hyperfrontend/compare/47ed6807d2c979c2aef0a873419b6d9a3ce12baf...43aba60ed62340048b50b1ad27e3e9344236c49a) - 2026-12-27
 
 ### Bug Fixes
