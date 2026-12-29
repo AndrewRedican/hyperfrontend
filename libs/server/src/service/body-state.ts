@@ -1,6 +1,9 @@
 import { symbolFor } from '@hyperfrontend/immutable-api-utils/built-in-copy/symbol'
 
-// note: A registered symbol, so a forward step and a listener of two copies of this package in one process meet on the same member, as the route bounds do.
+/**
+ * The symbol under which the listener puts each body's unread check. It is registered, so a forward step and a listener of
+ * two copies of this package in one process meet on the same member, as the route bounds do.
+ */
 export const BODY_UNREAD: symbol = /*#__PURE__*/ symbolFor('@hyperfrontend/server/body-unread')
 
 /**

@@ -8,7 +8,7 @@ import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
  */
 export type Method = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'QUERY' | 'OPTIONS'
 
-// note: Every method a route may name, in the order an Allow header lists them.
+/** Every method a route may name, in the order an Allow header lists them. */
 export const ROUTE_METHODS: readonly Method[] = /*#__PURE__*/ freeze(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'QUERY', 'OPTIONS'])
 
 /**
