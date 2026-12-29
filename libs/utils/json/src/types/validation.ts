@@ -69,7 +69,7 @@ export interface ValidateOptions {
    * When a function is provided, uses that function for safety checking.
    *
    * Built-in heuristics catch obvious cases like nested quantifiers.
-   * For comprehensive protection, provide a custom checker using safe-regex2.
+   * For stronger protection, provide a custom checker using safe-regex2.
    */
   safePatterns?: boolean | PatternSafetyChecker
 }

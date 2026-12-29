@@ -33,7 +33,7 @@ function extractQuantifierUpperBound(pattern: string): number | null {
  * - Overlapping alternations with repetition: (a|a)+
  * - Quantified groups followed by overlapping content: (.+)*x
  *
- * For comprehensive protection, use a dedicated library like safe-regex2.
+ * For stronger protection, use a dedicated library like safe-regex2.
  *
  * @param pattern - The regex pattern string to check
  * @returns Result indicating if the pattern is safe
