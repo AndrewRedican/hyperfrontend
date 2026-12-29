@@ -330,7 +330,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           CREATED_TAGS: ${{ needs.push-tags.outputs.tags }}
-        # why: the build attaches the binaries to the tag's release page and publishes them as per-platform npm packages
+        # why: the build attaches the binaries to the tag's release page
         run: node --import ./libs/workspace/src/hooks/index.ts tools/pipeline/bin/pipeline.ts dispatch-native --tags "$CREATED_TAGS"
 
   size-backfill:
