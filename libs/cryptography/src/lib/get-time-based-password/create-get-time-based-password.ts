@@ -6,8 +6,7 @@ import { randomPseudoTimeBased } from '@hyperfrontend/random-generator-utils'
 import { normalizeToBaseTimeWindow } from '@hyperfrontend/time-utils'
 
 /**
- * Creates a time-based one-time password (TOTP) generator function.
- * Generates passwords that change based on time windows, supporting previous/current/next window offsets.
+ * Creates a function that derives the value of a UTC time window, or of the window before or after it.
  *
  * @param createHash - Function to create cryptographic hashes
  * @returns A function that generates time-based passwords
