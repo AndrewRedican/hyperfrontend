@@ -1,5 +1,7 @@
-import { resolve } from 'node:path'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { describe, expect, it } from '@hyperfrontend/testing'
+import { useTempDir } from '@hyperfrontend/testing/fs'
 import { writeFixtures } from '../../__test-utils__/write-fixtures'
 import { treeCommand, treeCommandDef } from './tree'
 
@@ -76,7 +78,7 @@ describe('treeCommandDef', () => {
         '  --pattern, -p     Glob pattern to match',
         '  --ignore          Patterns to ignore (comma-separated)',
         '  --dirs-only       Show directories only',
-        '  --files-only      Show files only',
+        '  --files-only      Show every file, by its path, without directories',
         '  --size            Show file sizes',
         '  --modified        Show modification times',
         '  --format, -f      Output format: text, json (default: text)',
@@ -310,5 +312,17 @@ describe('treeCommand error handling', () => {
   it('handles symbolic link edge cases', () => {
     const result = treeCommand({ path: MINIMAL_PROJECT, depth: 10 })
     expect(result.exitCode).toBe(0)
+  })
+})
+
+describe('treeCommand files only', () => {
+  const tempDir = useTempDir({ prefix: 'tree-files-only-test-' })
+
+  it('lists a nested file by its path', () => {
+    mkdirSync(join(tempDir.path, 'src', 'deep'), { recursive: true })
+    writeFileSync(join(tempDir.path, 'src', 'deep', 'x.ts'), 'export {}')
+    const parsed = JSON.parse(treeCommand({ path: tempDir.path, filesOnly: true, format: 'json' }).output as string)
+
+    expect(parsed.children.map((child: { name: string }) => child.name)).toEqual(['src/deep/x.ts'])
   })
 })

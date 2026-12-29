@@ -103,7 +103,8 @@ function buildTree(rootPath: string, walkEntries: WalkEntry[], options: TreeComm
     if (options.filesOnly && entry.isDirectory) continue
 
     const node: TreeNode = {
-      name: entry.name,
+      // why: with directories left out there is no node to nest a file under, so each file hangs from the root under its path relative to it.
+      name: options.filesOnly ? entry.relativePath : entry.name,
       path: entry.path,
       isDirectory: entry.isDirectory,
       children: [],
@@ -119,7 +120,7 @@ function buildTree(rootPath: string, walkEntries: WalkEntry[], options: TreeComm
 
     const parts = entry.relativePath.split(posix.sep)
     parts.pop()
-    const parentPath = parts.join(posix.sep) || '.'
+    const parentPath = options.filesOnly ? '.' : parts.join(posix.sep) || '.'
     const parent = nodeMap.get(parentPath)
 
     if (parent) {
@@ -371,7 +372,7 @@ Options:
   --pattern, -p     Glob pattern to match
   --ignore          Patterns to ignore (comma-separated)
   --dirs-only       Show directories only
-  --files-only      Show files only
+  --files-only      Show every file, by its path, without directories
   --size            Show file sizes
   --modified        Show modification times
   --format, -f      Output format: text, json (default: text)
