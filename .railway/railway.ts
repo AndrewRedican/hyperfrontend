@@ -262,7 +262,7 @@ export default defineRailway(() => {
     healthcheck: '/readyz',
     env: {
       ARTIFACT_HOST_DATA_DIR: '/data',
-      // why: the edge hands the service an X-Forwarded-For of exactly the client and the edge's own address, so requests are counted by the client only two hops back
+      // why: the service holds its public name itself, added by hand as a custom domain cannot be declared here, and the edge hands it an X-Forwarded-For of exactly the client and the edge's own address, so requests are counted by the client only two hops back
       ARTIFACT_HOST_TRUSTED_PROXY_HOPS: '2',
       ...shieldOf('SHIELD_KEY_ARTIFACT_HOST'),
       ...logsOf('LOGS_KEY_ARTIFACT_HOST'),
@@ -270,6 +270,7 @@ export default defineRailway(() => {
     volumeMounts: { '/data': artifactHostData },
     // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
     deploy: { drainingSeconds: 20, limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
+    // why: no `cdn`: a release published a moment after it was first asked for must not be answered by an edge's kept 404, and a private release's answers are its caller's alone
     // why: one SQLite file, one blob directory and one publish slot belong to one process, so a second replica is never added
     replicas: { 'europe-west4-drams3a': 1 },
   })
