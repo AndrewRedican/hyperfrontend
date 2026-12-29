@@ -1,33 +1,4 @@
-/**
- * Result of a pattern safety check.
- */
-export interface PatternSafetyResult {
-  /** Whether the pattern is considered safe */
-  safe: boolean
-  /** Reason if unsafe (for error reporting) */
-  reason?: string
-}
-
-/**
- * Function type for custom pattern safety checkers.
- * Users can provide their own implementation (e.g., using safe-regex2).
- *
- * @param pattern - The regex pattern string to check
- * @returns Result indicating if the pattern is safe
- *
- * @example
- * ```typescript
- * import safeRegex from 'safe-regex2'
- *
- * const checker: PatternSafetyChecker = (pattern) => ({
- *   safe: safeRegex(pattern),
- *   reason: 'Pattern may cause catastrophic backtracking'
- * })
- *
- * validate(data, schema, { patternSafetyChecker: checker })
- * ```
- */
-export type PatternSafetyChecker = (pattern: string) => PatternSafetyResult
+import type { PatternSafetyResult } from '../../types/validation'
 
 /**
  * Extracts the upper bound from a quantifier like {n,m}.
