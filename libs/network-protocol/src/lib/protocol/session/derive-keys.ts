@@ -7,6 +7,7 @@ import { createUint8Array } from '@hyperfrontend/immutable-api-utils/built-in-co
 /** Namespace every key of every session is derived under */
 export const KEY_INFO_PREFIX = 'hyperfrontend/network-protocol/'
 
+/** PBKDF2 iterations applied once per v4 session to the shared key before it is mixed into the agreement */
 // magic: OWASP's 2023 minimum for PBKDF2-HMAC-SHA256; the stretch runs once per session, so the cost lands on the handshake, not on traffic.
 export const SESSION_STRETCH_ITERATIONS = 600_000
 

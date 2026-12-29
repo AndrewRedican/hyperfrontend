@@ -42,6 +42,7 @@ export const stop = () => void 0
  */
 export const resume = () => void 0
 
+/** Queue state the mock channel reports for both pipelines */
 export const queue = { size: 10 }
 
 /**
@@ -68,6 +69,7 @@ export const sendMessage: SendFn = () => void 0
  */
 export const receiveFrame: ReceiveFn = () => void 0
 
+/** A channel over the mock protocol whose pipelines do nothing, for code that only needs a valid channel */
 export const channel: Channel = {
   label,
   send: sendMessage,

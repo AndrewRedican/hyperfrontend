@@ -9,6 +9,10 @@ import { createKeyAgreement, expandKey, getRandomValues, open, seal, stretchPass
 import { uint8ArrayToUtf8String, utf8StringToUint8Array } from '@hyperfrontend/string-utils/browser'
 import { createV3ProtocolFactory } from '../../lib/protocol/session/create-v3-protocol-factory'
 
+/**
+ * Creates the v3 protocol provider (browser binding): sessions keyed by an ephemeral P-256 agreement and no shared secret.
+ * A listener cannot read the traffic, but the peer is not authenticated; use v4 when it must be.
+ */
 export const createProtocol = /*#__PURE__*/ createV3ProtocolFactory({
   getRandomValues,
   createKeyAgreement,
