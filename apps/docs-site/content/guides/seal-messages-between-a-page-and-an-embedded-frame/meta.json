@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "type": "how-to",
+  "title": "How to seal messages between a page and an embedded frame",
+  "problem": "My page and a frame it embeds from another origin talk over postMessage, and any script that can post to either window can read or forge what they exchange.",
+  "description": "Encrypt and authenticate postMessage traffic between a page and a cross-origin frame with a session keyed by a hello exchange and a pre-shared key.",
+  "outcome": "A host page and a cross-origin frame exchanging sealed, replay-proof messages over postMessage, where a frame sent under any other key is reported as authentication-failed and never delivered.",
+  "priority": "P1",
+  "packages": ["@hyperfrontend/network-protocol", "@hyperfrontend/logging"],
+  "verification": {
+    "kind": "authored",
+    "verifiedAgainst": "@hyperfrontend/network-protocol@3.0.2",
+    "verifiedOn": "2026-12-29"
+  },
+  "complexity": "intermediate",
+  "estMinutes": 15,
+  "apis": [
+    { "package": "@hyperfrontend/network-protocol", "symbol": "createChannel" },
+    { "package": "@hyperfrontend/network-protocol", "symbol": "createProtocol" },
+    { "package": "@hyperfrontend/network-protocol", "symbol": "isValidSharedKey" },
+    { "package": "@hyperfrontend/network-protocol", "symbol": "createData" },
+    { "package": "@hyperfrontend/network-protocol", "symbol": "deserializeData" },
+    { "package": "@hyperfrontend/network-protocol", "symbol": "getProtocolErrorCode" }
+  ],
+  "prerequisites": {
+    "knowledge": [
+      "A host page and a frame on another origin, both served over HTTPS or from localhost",
+      "A way to give both builds the same secret, such as an environment variable read at build time"
+    ]
+  },
+  "related": {
+    "guides": ["seal-messages-between-node-processes-and-worker-threads", "first-cross-window-connection"],
+    "reference": [
+      "/docs/libraries/network-protocol/channel",
+      "/docs/libraries/network-protocol/v4",
+      "/docs/libraries/network-protocol/browser",
+      "/docs/libraries/network-protocol/security"
+    ],
+    "explanation": ["/docs/libraries/network-protocol/architecture"]
+  },
+  "keywords": [
+    "postMessage",
+    "iframe",
+    "cross-origin",
+    "encrypt",
+    "pre-shared key",
+    "v4",
+    "hello",
+    "replay",
+    "authentication-failed",
+    "secure channel"
+  ]
+}
