@@ -1,7 +1,7 @@
 {
   "name": "@hyperfrontend/immutable-api-utils",
   "version": "1.0.10",
-  "description": "Decorators and utilities for creating immutable, tamper-proof object APIs with built-in prototype pollution defense.",
+  "description": "Capture built-ins at load so code that replaces them later cannot change what you call, and lock properties and class methods against reassignment.",
   "license": "MIT",
   "sideEffects": false,
   "engines": {
