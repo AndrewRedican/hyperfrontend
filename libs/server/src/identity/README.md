@@ -184,6 +184,61 @@ Every function checks its options when it is called and throws one `TypeError` t
 
 A refusal reaches the client as its status and reason phrase and reaches the log as a code. Nothing of a caller is logged: no subject, no tenant, no role, no token and no cookie.
 
-401 is a missing or wrong credential, 403 a caller without the role, the scope or the origin, 404 a thing kept hidden, and 500 a fault of the wiring. The [architecture guide](https://www.hyperfrontend.dev/docs/libraries/server/architecture/#identity-annotations-and-reports) lists every code by status.
+A failure to reach what a credential is checked against is a 503, never a refusal and never a pass. That includes a function of your own that throws, and a provider answer too large to read.
 
-A failure to reach what a credential is checked against is a 503, never a refusal and never a pass.
+### Codes by status
+
+| Status | Codes                                                                                                                                                                                                     |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `sign-in-flow-missing`, `sign-in-answer-malformed`, `sign-in-state-mismatch`, `sign-in-issuer-mismatch`, `sign-in-flow-spent`                                                                             |
+| 401    | unauthenticated, `credential-ambiguous`, `credential-unclaimed`, `key-unknown`, and the codes that start with `token-`, `registry-token-`, `session-` and `forwarded-`, one family per authenticator      |
+| 403    | forbidden, `role-missing`, `scope-missing`, `origin-not-allowed`, `browser-credential`, `sign-in-denied`, `sign-in-not-admitted`                                                                          |
+| 404    | hidden                                                                                                                                                                                                    |
+| 405    | `method-not-allowed`                                                                                                                                                                                      |
+| 500    | `identity-step-repeated`, `identity-step-missing`, `principal-invalid`, `authenticator-invalid`, `lookup-invalid`, `session-too-large`: a fault of the wiring, or of a value a function of yours returned |
+| 502    | `sign-in-exchange-failed`, `sign-in-token-invalid`                                                                                                                                                        |
+| 503    | `identity-unavailable`: a key set, the provider's metadata, its token endpoint, a store or a lookup of your own could not be reached                                                                      |
+
+### Annotations
+
+A request's log line can carry these:
+
+| Annotation              | Says                                                                                                                                                  |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth=<name>`           | Which authenticator identified the caller                                                                                                             |
+| `failure=<code>`        | The code of a refusal, from the table above                                                                                                           |
+| `session=<state>`       | What became of a session cookie: `session=expired`, `session=invalid`, `session=unknown-key`, `session=revoked`, `session=ended` or `session=rotated` |
+| `provider_error=<code>` | The registered error code a provider answered a sign-in with, or `provider_error=other`; the provider's text is never echoed                          |
+| `id_token=<code>`       | The check an id token failed                                                                                                                          |
+
+A fault is also reported once as a failure event, with a code and the error's name:
+
+- `principal-invalid`, `authenticator-invalid` and `lookup-invalid`: a function returned a value of the wrong shape.
+- `jwks-fetch-failed`, `discovery-failed` and `token-exchange-failed`: the provider could not be reached, or its answer was refused.
+- `identity-store-failed`: a call to the store rejected. The store's own code is the cause.
+- `session-too-large`: a due rotation no longer fit in a cookie, so the session was ended.
+- `claim-mapping-failed`, `registry-lookup-failed`, `session-refresh-failed` and `admission-failed`: that function of yours threw something other than an [`HttpError`](https://www.hyperfrontend.dev/docs/libraries/server/#api-HttpError).
+
+### A caller's limits
+
+A principal must fit these limits, and every string in it is visible ASCII with no spaces:
+
+- an issuer and a subject of 1 to 255 characters;
+- a tenant of 1 to 128;
+- at most 64 roles, of 1 to 64 characters each;
+- a credential id of 1 to 128;
+- at most 64 scopes, of 1 to 128 characters each.
+
+A caller outside them is a 500, not a refusal. So a group named "Domain Users", or a person in 80 groups, breaks sign-in. **The admit function, the claim mapping and the role refresh must filter and trim what a directory returns.**
+
+### The provider's documents
+
+The provider's metadata and key set are cached, and the provider's own cache headers are ignored.
+
+- A copy younger than the refresh age is used as it is.
+- An older copy is still used, while a fresh one is fetched in the background.
+- With no copy, or one past its longest allowed age, the request waits for the fetch.
+- Two fetches are at least one cooldown apart. A request that must wait for a fetch inside the cooldown gets 503.
+- A key id missing from the key set causes at most one fetch per cooldown, however many requests carry it.
+
+A revocation is kept for thirty days and one minute, by the store's clock: the longest a session can live, plus a margin. If replicas' clocks differ by more than that minute, a session of the full thirty days can outlive its revocation by the difference.

@@ -75,7 +75,17 @@ A problem throws a `TypeError` that lists every issue at start, and never repeat
 
 ## Failures
 
-An upstream that cannot be reached, closes before its answer or answers malformed is a 502; one that keeps the gateway waiting is a 504. A failed TLS handshake counts as unreachable. A forward step must be the first step to read the body: a request whose body an earlier step read gets 500 with the failure code `body-already-read` at once, and nothing is sent upstream. A request whose client left while an earlier step ran is not sent. Every request event names the upstream, its status and how long its answer took, and a failure carries the network error's code.
+A forward step must be the first step to read the body. A request whose client left while an earlier step ran is not sent.
+
+| Answer | Code                   | When                                                                                                                       |
+| ------ | ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 504    | `upstream-timeout`     | [`answerTimeoutMs`](https://www.hyperfrontend.dev/docs/libraries/server/forward/#api-Upstream-prop-answerTimeoutMs) passed |
+| 502    | `upstream-unreachable` | No connection, or a failed TLS handshake                                                                                   |
+| 502    | `upstream-closed`      | The upstream closed before its answer                                                                                      |
+| 502    | `upstream-invalid`     | A malformed head, an upgrade, a status out of range, or a header allowed once that came with differing values              |
+| 500    | `body-already-read`    | An earlier step read the body; nothing is sent upstream                                                                    |
+
+Every request event names the upstream. When the upstream answered, the event also has `upstream-status` and `upstream-ms`, how long the answer took. A 502 has the network error's code as `upstream-error`. A transfer the upstream cut off midway is annotated `upstream-end=cut`, and an answer that came while the body was still being sent is annotated `upstream-early`.
 
 An upstream that refuses an upload after it began to read the body reaches the client when it keeps its connection open while it answers, as a service built on this package does. Against any other upstream, the forwarder's write can meet the upstream's reset first, and the client then gets a 502 in a share of attempts that depends on timing.
 
