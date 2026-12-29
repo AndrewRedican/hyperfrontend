@@ -54,8 +54,6 @@ The session walks type, scope, subject, body, breaking change, issue references,
 
 Scope choices come from what you staged: each staged path resolves to its nearest project, and those project names become the list. Stage inside one package and that package is the only offer; stage nothing and the session stops and tells you to stage first. Cancelling with `Ctrl+C` exits `130` and writes nothing.
 
-The commit keeps printable ASCII only: accented letters and emoji are dropped, and a `"` or `\` is recorded with a backslash before it. A team whose commit messages need more than ASCII should keep commitizen.
-
 ## 4. Enforce it in the `commit-msg` hook
 
 `cl` takes the path git hands the hook and exits non-zero on any error-level violation, which is exactly the contract a `commit-msg` hook expects, whoever installs it.
