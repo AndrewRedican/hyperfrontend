@@ -95,12 +95,12 @@ describe('core/encoding/detect', () => {
   describe('detectEncodingInfo - UTF-16 BOM paths', () => {
     it('detects UTF-16 BE BOM with correct encoding', () => {
       const buffer = Buffer.from([...UTF16_BE_BOM_BYTES, 0x00, 0x48, 0x00, 0x69])
-      expect(detectEncodingInfo(buffer)).toEqual({ type: 'text', encoding: 'utf16le', hasBom: true })
+      expect(detectEncodingInfo(buffer)).toEqual({ type: 'text', encoding: 'utf16le', hasBom: true, byteOrder: 'big-endian' })
     })
 
     it('detects UTF-16 LE BOM with correct encoding', () => {
       const buffer = Buffer.from([...UTF16_LE_BOM_BYTES, 0x48, 0x00, 0x69, 0x00])
-      expect(detectEncodingInfo(buffer)).toEqual({ type: 'text', encoding: 'utf16le', hasBom: true })
+      expect(detectEncodingInfo(buffer)).toEqual({ type: 'text', encoding: 'utf16le', hasBom: true, byteOrder: 'little-endian' })
     })
   })
 

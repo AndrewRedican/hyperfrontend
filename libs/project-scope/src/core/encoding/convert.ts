@@ -55,7 +55,14 @@ export function bufferToString(content: Buffer, encoding?: BufferEncoding): stri
       offset = info.encoding === 'utf-8' ? 3 : 2
       convertLogger.debug('Stripping BOM from buffer', { encoding: info.encoding, bomOffset: offset })
     }
-    return content.subarray(offset).toString(info.encoding)
+    const body = content.subarray(offset)
+    if (info.byteOrder === 'big-endian') {
+      // why: Node has no big-endian UTF-16 decoder, so each code unit's two bytes are swapped into little-endian order first; a copy keeps the caller's buffer intact, and a trailing odd byte is no whole code unit.
+      return Buffer.from(body.subarray(0, body.length - (body.length % 2)))
+        .swap16()
+        .toString('utf16le')
+    }
+    return body.toString(info.encoding)
   }
 
   convertLogger.warn('Cannot convert binary content to string', { format: info.type === 'binary' ? info.format : undefined })

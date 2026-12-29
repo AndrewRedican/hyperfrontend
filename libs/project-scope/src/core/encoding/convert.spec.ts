@@ -51,3 +51,31 @@ describe('core/encoding/convert', () => {
     })
   })
 })
+
+describe('bufferToString with UTF-16', () => {
+  it('decodes a UTF-16 LE file', () => {
+    const buffer = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('héllo', 'utf16le')])
+
+    expect(bufferToString(buffer)).toBe('héllo')
+  })
+
+  it('decodes a UTF-16 BE file', () => {
+    const buffer = Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from('héllo', 'utf16le').swap16()])
+
+    expect(bufferToString(buffer)).toBe('héllo')
+  })
+
+  it('leaves the bytes of a UTF-16 BE buffer as they were', () => {
+    const buffer = Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from('hi', 'utf16le').swap16()])
+    const before = Buffer.from(buffer)
+    bufferToString(buffer)
+
+    expect(buffer.equals(before)).toBe(true)
+  })
+
+  it('ignores a trailing odd byte of a UTF-16 BE file', () => {
+    const buffer = Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from('hi', 'utf16le').swap16(), Buffer.from([0x00])])
+
+    expect(bufferToString(buffer)).toBe('hi')
+  })
+})

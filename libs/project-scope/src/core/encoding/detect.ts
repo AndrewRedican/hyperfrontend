@@ -40,6 +40,12 @@ export type TextEncodingInfo = {
   encoding: BufferEncoding
   /** Whether BOM was detected */
   hasBom: boolean
+  /**
+   * Byte order of a UTF-16 file. Node has no big-endian decoder, so a `'big-endian'` file
+   * reports `utf16le` and its bytes must be swapped in pairs before decoding; `bufferToString`
+   * does this.
+   */
+  byteOrder?: 'big-endian' | 'little-endian'
 }
 
 /**
@@ -85,11 +91,11 @@ export function detectEncodingInfo(buffer: Buffer): EncodingInfo {
   if (buffer.length >= 2) {
     if (buffer[0] === UTF16_BE_BOM_BYTES[0] && buffer[1] === UTF16_BE_BOM_BYTES[1]) {
       encodingLogger.debug('Detected UTF-16 BE BOM')
-      return { type: 'text', encoding: 'utf16le', hasBom: true }
+      return { type: 'text', encoding: 'utf16le', hasBom: true, byteOrder: 'big-endian' }
     }
     if (buffer[0] === UTF16_LE_BOM_BYTES[0] && buffer[1] === UTF16_LE_BOM_BYTES[1]) {
       encodingLogger.debug('Detected UTF-16 LE BOM')
-      return { type: 'text', encoding: 'utf16le', hasBom: true }
+      return { type: 'text', encoding: 'utf16le', hasBom: true, byteOrder: 'little-endian' }
     }
   }
 
