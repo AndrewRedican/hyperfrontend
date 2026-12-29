@@ -29,9 +29,10 @@ export const SYNCED_FLOW_CONFIG: FlowConfig = {
 }
 
 /**
- * Creates a step that updates all workspace packages to the same version.
+ * Creates a step that writes the next version into the workspace root's
+ * `package.json`. Package manifests below the root are left as they are.
  *
- * @returns A FlowStep that syncs all package versions
+ * @returns A FlowStep that sets the root package version
  *
  * @example Syncing all packages to the same version
  * ```typescript
@@ -40,7 +41,7 @@ export const SYNCED_FLOW_CONFIG: FlowConfig = {
  * const step = createSyncAllPackagesStep()
  * const result = await step.execute(context)
  *
- * // All packages updated to same version
+ * // The root package.json, when it was updated
  * console.log(result.stateUpdates?.modifiedFiles)
  * ```
  */
@@ -87,9 +88,11 @@ export function createSyncAllPackagesStep(): FlowStep {
 }
 
 /**
- * Creates a step that generates a combined changelog for all packages.
+ * Creates the combined-changelog step of the synced flows. It writes nothing:
+ * it succeeds when there is a version to release and skips otherwise, and the
+ * changelog itself comes from the generate-changelog and write-changelog steps.
  *
- * @returns A FlowStep that creates a combined changelog
+ * @returns A FlowStep marking where a combined changelog is prepared
  *
  * @example Generating a combined changelog for all packages
  * ```typescript
@@ -98,7 +101,6 @@ export function createSyncAllPackagesStep(): FlowStep {
  * const step = createCombinedChangelogStep()
  * const result = await step.execute(context)
  *
- * // Single changelog for all packages
  * console.log(result.message)
  * ```
  */

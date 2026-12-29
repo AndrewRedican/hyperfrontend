@@ -84,10 +84,11 @@ export function createUpdatePackageStep(): FlowStep {
 }
 
 /**
- * Creates a step that updates dependent packages in a monorepo.
+ * Creates the cascade-dependencies step of the independent flow.
  *
- * This step cascades version updates to packages that depend
- * on the updated package.
+ * The step skips unless `trackDeps` is set and there is a bump, and otherwise
+ * succeeds without changing any dependent package: use `calculateCascadeBumps`
+ * and `applyBumps` from the workspace entry to update dependents.
  *
  * @returns A FlowStep that cascades dependency updates
  *
@@ -98,7 +99,6 @@ export function createUpdatePackageStep(): FlowStep {
  * const step = createCascadeDependenciesStep()
  * const result = await step.execute(contextWithTrackDeps)
  *
- * // Dependent packages are updated
  * console.log(result.message)
  * ```
  */

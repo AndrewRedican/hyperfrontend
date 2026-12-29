@@ -5,7 +5,7 @@ import type { VersionInfo } from './version-info'
  * Abstract interface for package registries.
  */
 export interface Registry {
-  /** Registry name (e.g., "npm", "yarn") */
+  /** Registry name (e.g., "npm") */
   readonly name: string
 
   /** Registry URL */
@@ -58,7 +58,10 @@ export interface Registry {
  * Registry configuration options.
  */
 export interface RegistryConfig {
-  /** Registry URL */
+  /**
+   * Registry URL, reported as the client's `url`. The npm client does not pass it
+   * to `npm view`, which queries the registry npm's own configuration names.
+   */
   readonly url?: string
 
   /** Request timeout in milliseconds */
@@ -67,6 +70,9 @@ export interface RegistryConfig {
   /** Cache TTL in milliseconds */
   readonly cacheTtl?: number
 
-  /** Authentication token */
+  /**
+   * Authentication token. The npm client does not pass it to `npm view`, which
+   * authenticates with the credentials in npm's own configuration.
+   */
   readonly authToken?: string
 }

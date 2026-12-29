@@ -19,7 +19,7 @@ export const RESOLVE_REPOSITORY_STEP_ID = 'resolve-repository'
  * This step resolves repository configuration for compare URL generation.
  * It supports multiple resolution modes:
  *
- * - `undefined` or `'disabled'`: No-op, backward compatible default
+ * - `undefined` or `'disabled'`: No-op, the default
  * - `'inferred'`: Auto-detect from package.json or git remote
  * - `RepositoryConfig`: Direct repository configuration provided
  * - `RepositoryResolution`: Fine-grained control with mode and options

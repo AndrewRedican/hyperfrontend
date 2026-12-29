@@ -23,11 +23,11 @@ export const CONVENTIONAL_TYPES: readonly string[] = /*#__PURE__*/ freeze([
  * | Rule               | Level | Options                  |
  * | ------------------ | ----- | ------------------------ |
  * | type-enum          | error | `CONVENTIONAL_TYPES`     |
- * | subject-empty      | error | —                        |
- * | scope-enum         | off   | —                        |
- * | subject-case       | off   | —                        |
+ * | subject-empty      | error | none                     |
+ * | scope-enum         | off   | none                     |
+ * | subject-case       | off   | none                     |
  * | header-max-length  | warn  | `{ maxLength: 72 }`      |
- * | imperative-mood    | warn  | —                        |
+ * | imperative-mood    | warn  | none                     |
  */
 export const conventionalPreset: Ruleset = /*#__PURE__*/ freeze({
   'type-enum': ['error', { types: CONVENTIONAL_TYPES }],

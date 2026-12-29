@@ -3,10 +3,8 @@ import type { TestConfig } from '@hyperfrontend/testing/runner'
 /**
  * How the versioning library is tested.
  *
- * The thresholds are the ones the former Jest configuration declared, unchanged. The
- * exclusions are the same set its `coveragePathIgnorePatterns` named: the registry client
- * and its factory talk to npm, and `__test-utils__` is scaffolding the suites import
- * rather than code under test.
+ * The registry client and its factory are excluded because they talk to npm, and
+ * `__test-utils__` because it is scaffolding the suites import rather than code under test.
  */
 const config: TestConfig = {
   environments: [{ name: 'node', testMatch: ['src/**/*.spec.ts'] }],
