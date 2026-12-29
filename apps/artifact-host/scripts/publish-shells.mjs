@@ -37,7 +37,7 @@
  *   node apps/artifact-host/scripts/publish-shells.mjs [directory]
  */
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { closeSync, existsSync, openSync, readdirSync, readSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gunzipSync } from 'node:zlib'
@@ -165,6 +165,21 @@ function faultOf(file, bytes) {
 }
 
 /**
+ * Reads an open file up to the most the host takes, and no further however long the file is or grows.
+ *
+ * @param {number} descriptor - The open file.
+ * @returns {Buffer | null} The file's bytes, or null for a file over the bound.
+ */
+function boundedBytes(descriptor) {
+  const bytes = Buffer.allocUnsafe(MAX_TARBALL_BYTES + 1)
+  let length = 0
+  for (let read = -1; read !== 0 && length < bytes.length; length += read) {
+    read = readSync(descriptor, bytes, length, bytes.length - length, null)
+  }
+  return length > MAX_TARBALL_BYTES ? null : bytes.subarray(0, length)
+}
+
+/**
  * Reads a shell's tarball, which must be the shell its file name spells before any of it is sent.
  *
  * @param {string} directory - The directory the tarball is in.
@@ -173,9 +188,14 @@ function faultOf(file, bytes) {
  * @throws {PublishError} When the file is over the host's bound, or is not that shell.
  */
 function tarballOf(directory, shell) {
-  const path = join(directory, shell.file)
-  // why: the size is asked of the file system first, so a file over the bound is never read
-  const bytes = statSync(path).size > MAX_TARBALL_BYTES ? null : readFileSync(path)
+  // why: the file is opened once and bounded as it is read, so the bytes that are checked and sent are the bytes that were measured
+  const descriptor = openSync(join(directory, shell.file), 'r')
+  let bytes
+  try {
+    bytes = boundedBytes(descriptor)
+  } finally {
+    closeSync(descriptor)
+  }
   const fault = bytes === null ? 'it is over 16 MiB, the most the host takes' : faultOf(shell.file, bytes)
   if (bytes === null || fault !== null) {
     throw new PublishError(`shell ${shell.name}@${shell.version}: not sent: ${fault}`)
