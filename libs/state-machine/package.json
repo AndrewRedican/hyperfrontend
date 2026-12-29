@@ -1,7 +1,7 @@
 {
   "name": "@hyperfrontend/state-machine",
   "version": "0.2.8",
-  "description": "Lightweight, functional state management library with Redux-inspired actions/reducers, async operation orchestration, and lifecycle-aware component abstractions for predictable application state.",
+  "description": "A store for the lifecycle of an async operation that derives states like retrying and restarting, which a lone isLoading flag cannot tell apart.",
   "license": "MIT",
   "sideEffects": false,
   "engines": {
