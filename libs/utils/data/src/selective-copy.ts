@@ -77,7 +77,9 @@ export const selectiveCopyRecursive = <T extends Record<string, unknown>>(
  *
  * @example Copying with circular reference handling
  * ```typescript
- * selectiveCopyForCircularReferencesRecursive(obj, [], () => true, false, () => {}, referenceStack(), [], true)
+ * selectiveCopyForCircularReferencesRecursive(
+ *   obj, [], () => true, false, () => {}, referenceStack(), [], true
+ * )
  * ```
  */
 export const selectiveCopyForCircularReferencesRecursive = <T extends Record<string, unknown>>(

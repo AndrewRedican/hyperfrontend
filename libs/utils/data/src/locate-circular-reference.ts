@@ -62,7 +62,8 @@ export const locateCircularReferenceRecursive = (
  * ```typescript
  * const obj = { a: {} }
  * obj.a.self = obj
- * locateCircularReference(obj) // [CircularReference { location: ['a', 'self'], target: [] }]
+ * locateCircularReference(obj)
+ * // [CircularReference { location: { path: ['a', 'self'] }, target: { path: [] } }]
  * ```
  */
 export const locateCircularReference = (target: unknown, maxResults: '*' | number = 1): CircularReference[] => {
