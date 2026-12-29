@@ -1,6 +1,6 @@
 # hooks
 
-The preload that makes a Jest-style spec loadable by Node's test runner: path aliases, extensionless TypeScript specifiers, specifier redirects, and [`jest.mock`](https://www.hyperfrontend.dev/docs/libraries/testing/#api-JestApi) replacements applied before a spec's imports link.
+Preloading this entry lets Node's test runner load a Jest-style spec, applying its path aliases and [`jest.mock`](https://www.hyperfrontend.dev/docs/libraries/testing/#api-JestApi) replacements before the spec's imports link. It also resolves extensionless TypeScript specifiers and applies specifier redirects.
 
 ## Overview
 

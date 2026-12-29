@@ -1,6 +1,6 @@
 # consumer
 
-A packed package installed outside the workspace and driven through plain Node child processes, so a suite checks what a consumer installs rather than what the workspace resolves.
+Check what a consumer installs, not what the workspace resolves, by installing a packed package outside the workspace and loading it in plain Node processes.
 
 ## Usage
 

@@ -1,6 +1,6 @@
 # runner
 
-The runner behind a project's `test.config.ts`: one `node --test` run per environment, then the merged coverage report, the threshold gate and the completeness check.
+Run a project's tests from its `test.config.ts`, one `node --test` run per environment, then merge coverage and check it against thresholds and for completeness.
 
 ## Configuration
 
