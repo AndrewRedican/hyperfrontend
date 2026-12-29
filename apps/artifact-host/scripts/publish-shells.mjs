@@ -15,6 +15,12 @@
  * A token publishes one release, so one is asked of the CI host for every upload. A request cut by a reset, or answered 502, 503 or
  * 504, is sent again, an upload under a new token, since a publish is safe to repeat; any other answer is final.
  *
+ * What is read from the disk leaves the machine only checked, at both ends. A tarball is sent to the artifact host's own origin, or to
+ * a loopback address where a suite stands a host in, and to no other origin, whatever the environment names. And it is sent only when
+ * it is the shell its file name spells: a gzip archive within the host's bounds whose `package.json` names the package and the version
+ * that pack to that file name, and which carries the release's manifest. Anything else in the directory is refused before a request is
+ * made.
+ *
  * Written as plain JavaScript with no dependencies, so the job needs Node.js and the tarballs alone, and runs nothing else while it may
  * ask for a token.
  *
@@ -22,7 +28,7 @@
  *
  *   ACTIONS_ID_TOKEN_REQUEST_URL    where the job asks its workload token, set by the CI host for a job that may ask (required to upload)
  *   ACTIONS_ID_TOKEN_REQUEST_TOKEN  the bearer of that request (required to upload)
- *   HF_ARTIFACT_HOST                the host's origin (default https://artifacts.hyperfrontend.dev)
+ *   HF_ARTIFACT_HOST                a loopback origin that stands in for the host; any other origin but the host's own is refused
  *   HF_ARTIFACT_HOST_AUDIENCE       the audience the token is asked for (default hyperfrontend-artifact-host)
  *   HF_ARTIFACT_HOST_RETRY_MS       how long to wait before a request is sent again where the answer names no wait (default 5000)
  *
@@ -31,12 +37,23 @@
  *   node apps/artifact-host/scripts/publish-shells.mjs [directory]
  */
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { gunzipSync } from 'node:zlib'
 
 /** Where the `pack-shells` target leaves the shells it packed, which is published when no other directory is named. */
 const PACKED_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'dist', 'apps', 'artifact-host', 'shells')
+
+/** The one origin a tarball and a token are sent to. */
+const HOST_ORIGIN = 'https://artifacts.hyperfrontend.dev'
+
+/** The host names of this machine, where a suite stands a host in. */
+const LOOPBACK = ['127.0.0.1', '[::1]', 'localhost']
+
+/** The host's own bounds on an upload: 16 MiB as it is sent, 64 MiB unpacked. */
+const MAX_TARBALL_BYTES = 16 * 1024 * 1024
+const MAX_UNPACKED_BYTES = 64 * 1024 * 1024
 
 /** The tenant every shell is published under. */
 const TENANT = 'hyperfrontend'
@@ -69,6 +86,101 @@ class PublishError extends Error {}
  */
 function sha256(bytes) {
   return createHash('sha256').update(bytes).digest('hex')
+}
+
+/**
+ * Reads where the shells are sent: the artifact host, or a loopback address in its place, and nowhere else.
+ *
+ * @param {string | undefined} named - What `HF_ARTIFACT_HOST` holds.
+ * @returns {string} The origin.
+ * @throws {PublishError} When the variable names any other origin, so that neither a tarball nor a token is sent to it.
+ */
+function destination(named) {
+  if (named === undefined || named === '') {
+    return HOST_ORIGIN
+  }
+  const url = URL.canParse(named) ? new URL(named) : null
+  const local = url !== null && ['http:', 'https:'].includes(url.protocol) && LOOPBACK.includes(url.hostname)
+  if (url === null || (url.origin !== HOST_ORIGIN && !local)) {
+    throw new PublishError(`HF_ARTIFACT_HOST must be ${HOST_ORIGIN} or a loopback address: a tarball and a token are sent nowhere else`)
+  }
+  return url.origin
+}
+
+/**
+ * Reads one file of an uncompressed tar by its whole path: each header's name and size, its body after it, up to the first zero block.
+ * Enough for the ustar `npm pack` writes, whose two documents at the package's root have short paths.
+ *
+ * @param {Buffer} tar - The uncompressed tar.
+ * @param {string} path - The file's path, as its header names it.
+ * @returns {Buffer | null} The file's bytes, or null when the tar holds none of that path.
+ */
+function tarEntry(tar, path) {
+  for (let at = 0; at + 512 <= tar.length && tar[at] !== 0; ) {
+    const size = Number.parseInt(tar.subarray(at + 124, at + 136).toString('ascii'), 8)
+    if (!Number.isInteger(size)) {
+      return null
+    }
+    if (
+      tar
+        .subarray(at, at + 100)
+        .toString('utf8')
+        .split('\0')[0] === path
+    ) {
+      return tar.subarray(at + 512, at + 512 + size)
+    }
+    at += 512 + Math.ceil(size / 512) * 512
+  }
+  return null
+}
+
+/**
+ * Says what keeps a tarball from being the shell its file name spells.
+ *
+ * @param {string} file - The tarball's file name.
+ * @param {Buffer} bytes - Its bytes.
+ * @returns {string | null} The fault, or null for a shell packed under the name npm gives its package and version.
+ */
+function faultOf(file, bytes) {
+  let tar
+  try {
+    tar = gunzipSync(bytes, { maxOutputLength: MAX_UNPACKED_BYTES })
+  } catch {
+    return 'it is not a gzip archive of at most 64 MiB unpacked'
+  }
+  let manifest = null
+  try {
+    manifest = JSON.parse(tarEntry(tar, 'package/package.json')?.toString('utf8') ?? '')
+  } catch {
+    manifest = null
+  }
+  if (typeof manifest?.name !== 'string' || typeof manifest?.version !== 'string') {
+    return 'it holds no package.json with a name and a version'
+  }
+  const packed = `${manifest.name.replace(/^@/, '').replace('/', '-')}-${manifest.version}.tgz`
+  if (packed !== file) {
+    return `it holds ${manifest.name}@${manifest.version}, which packs as ${packed}`
+  }
+  return tarEntry(tar, 'package/hf-release.json') === null ? 'it carries no hf-release.json' : null
+}
+
+/**
+ * Reads a shell's tarball, which must be the shell its file name spells before any of it is sent.
+ *
+ * @param {string} directory - The directory the tarball is in.
+ * @param {{ file: string, name: string, version: string }} shell - The shell, as its file name spells it.
+ * @returns {Buffer} The tarball's bytes.
+ * @throws {PublishError} When the file is over the host's bound, or is not that shell.
+ */
+function tarballOf(directory, shell) {
+  const path = join(directory, shell.file)
+  // why: the size is asked of the file system first, so a file over the bound is never read
+  const bytes = statSync(path).size > MAX_TARBALL_BYTES ? null : readFileSync(path)
+  const fault = bytes === null ? 'it is over 16 MiB, the most the host takes' : faultOf(shell.file, bytes)
+  if (bytes === null || fault !== null) {
+    throw new PublishError(`shell ${shell.name}@${shell.version}: not sent: ${fault}`)
+  }
+  return bytes
 }
 
 /**
@@ -244,23 +356,29 @@ async function settle(host, shell) {
 }
 
 const directory = process.argv[2] === undefined ? PACKED_DIR : resolve(process.argv[2])
-const host = {
-  origin: process.env.HF_ARTIFACT_HOST || 'https://artifacts.hyperfrontend.dev',
-  audience: process.env.HF_ARTIFACT_HOST_AUDIENCE || 'hyperfrontend-artifact-host',
-  retryMs: Number(process.env.HF_ARTIFACT_HOST_RETRY_MS || '5000'),
-}
 const shells = (existsSync(directory) ? readdirSync(directory) : []).sort().flatMap((file) => {
   const match = SHELL.exec(file)
-  return match === null ? [] : [{ name: match[1], version: match[2], bytes: readFileSync(join(directory, file)) }]
+  return match === null ? [] : [{ file, name: match[1], version: match[2] }]
 })
 let failed = shells.length === 0
 if (failed) {
   process.stderr.write(`no shell tarball in ${directory}\n`)
 }
-// why: one at a time, since the host holds one publish at a time and answers a second 503 busy
-for (const shell of shells) {
+let host = null
+try {
+  host = {
+    origin: destination(process.env.HF_ARTIFACT_HOST),
+    audience: process.env.HF_ARTIFACT_HOST_AUDIENCE || 'hyperfrontend-artifact-host',
+    retryMs: Number(process.env.HF_ARTIFACT_HOST_RETRY_MS || '5000'),
+  }
+} catch (error) {
+  failed = true
+  process.stderr.write(`${error.message}\n`)
+}
+// why: one at a time, since the host holds one publish at a time and answers a second 503 busy; and none at all without a destination
+for (const shell of host === null ? [] : shells) {
   try {
-    process.stdout.write(`${await settle(host, shell)}\n`)
+    process.stdout.write(`${await settle(host, { ...shell, bytes: tarballOf(directory, shell) })}\n`)
   } catch (error) {
     failed = true
     process.stderr.write(`${error instanceof PublishError ? error.message : `shell ${shell.name}@${shell.version}: ${error}`}\n`)
