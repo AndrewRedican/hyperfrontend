@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "type": "how-to",
+  "title": "How to name a build by its content and check every copy of it",
+  "problem": "A name and a version can be built twice into different bytes, so I cannot tell whether the copy on a server, in a cache or in a download is the build I tested.",
+  "outcome": "Every build carries a manifest of its files and is named by the manifest's digest, and a script refuses any copy whose files differ from that build or whose digest is not the one recorded.",
+  "priority": "P2",
+  "packages": ["@hyperfrontend/server"],
+  "verification": {
+    "kind": "authored",
+    "verifiedAgainst": "@hyperfrontend/server@0.9.2",
+    "verifiedOn": "2026-12-29"
+  },
+  "sourceLinks": [
+    { "label": "Artifact host", "path": "apps/artifact-host" },
+    { "label": "Feature shell build", "path": "libs/features/src/cli/commands/build.ts" },
+    { "label": "Service boot check", "path": "libs/server/src/service/run-build.ts" }
+  ],
+  "complexity": "beginner",
+  "estMinutes": 15,
+  "apis": [
+    { "package": "@hyperfrontend/server", "symbol": "createReleaseManifest" },
+    { "package": "@hyperfrontend/server", "symbol": "serializeReleaseManifest" },
+    { "package": "@hyperfrontend/server", "symbol": "releaseManifestDigest" },
+    { "package": "@hyperfrontend/server", "symbol": "parseReleaseManifest" },
+    { "package": "@hyperfrontend/server", "symbol": "verifyRelease" },
+    { "package": "@hyperfrontend/server", "symbol": "RELEASE_MANIFEST_FILENAME" }
+  ],
+  "prerequisites": {
+    "knowledge": ["A build that writes its output to one directory", "Node.js 22.24 or later where the scripts run"]
+  },
+  "related": {
+    "guides": [
+      "ship-a-service-as-one-sealed-directory",
+      "let-ci-jobs-write-to-your-service-without-a-stored-secret",
+      "take-and-serve-large-files"
+    ],
+    "reference": ["/docs/libraries/server/manifest"]
+  },
+  "keywords": [
+    "content addressing",
+    "content hash",
+    "build digest",
+    "reproducible build",
+    "artifact integrity",
+    "release manifest",
+    "checksum",
+    "SHA-256",
+    "verify deployment",
+    "artifact registry",
+    "hf-release.json"
+  ]
+}
