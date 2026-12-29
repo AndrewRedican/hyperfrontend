@@ -1,368 +1,43 @@
 # Architecture
 
-How [`@hyperfrontend/project-scope`](https://www.hyperfrontend.dev/docs/libraries/project-scope/) analyzes a JavaScript or TypeScript project's structure, technology stack and dependencies, module by module.
+How [`@hyperfrontend/project-scope`](https://www.hyperfrontend.dev/docs/libraries/project-scope/) scores a project from the files it holds, what it caches, and how its tree stages edits.
 
-## Overview
+## System Overview
 
-```mermaid
-graph LR
-    subgraph "High Level"
-        CLI[cli/]
-        ANALYZE[analyze.ts]
-    end
+The package is a stack of readers with one writer beside them. The [`/tech`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/) detectors read manifests and config files through [`/project`](https://www.hyperfrontend.dev/docs/libraries/project-scope/project/). [`/heuristics`](https://www.hyperfrontend.dev/docs/libraries/project-scope/heuristics/) combines their results into verdicts, and [`/nx`](https://www.hyperfrontend.dev/docs/libraries/project-scope/nx/) reads Nx's files through the same readers. Analysis never writes to the project; [`/vfs`](https://www.hyperfrontend.dev/docs/libraries/project-scope/vfs/) is the part that does. Everything builds on [`/core`](https://www.hyperfrontend.dev/docs/libraries/project-scope/core/) and shares the types of [`/models`](https://www.hyperfrontend.dev/docs/libraries/project-scope/models/).
 
-    subgraph "Domain Logic"
-        TECH[tech/]
-        HEUR[heuristics/]
-        PROJ[project/]
-        NX[nx/]
-        VFS[vfs/]
-    end
+Every layer is its own entry point, so a tool imports the question it asks. [`analyzeProject`](https://www.hyperfrontend.dev/docs/libraries/project-scope/#api-analyzeProject) asks all of them at once and condenses the answers:
 
-    subgraph "Foundation"
-        CORE[core/]
-        MODELS[models/]
-    end
+| Field                                                                                                                                                                                                                                                                                                                                                                             | Filled by                                                                                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`projectType`](https://www.hyperfrontend.dev/docs/libraries/project-scope/models/#api-AnalysisResult-prop-projectType)                                                                                                                                                                                                                                                           | [`detectProjectType`](https://www.hyperfrontend.dev/docs/libraries/project-scope/heuristics/project-type/#api-detectProjectType)                              |
+| [`frameworks`](https://www.hyperfrontend.dev/docs/libraries/project-scope/models/#api-AnalysisResult-prop-frameworks), [`buildTools`](https://www.hyperfrontend.dev/docs/libraries/project-scope/models/#api-AnalysisResult-prop-buildTools), [`testingFrameworks`](https://www.hyperfrontend.dev/docs/libraries/project-scope/models/#api-AnalysisResult-prop-testingFrameworks) | [`detectAll`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/#api-detectAll)                                                                 |
+| [`entryPoints`](https://www.hyperfrontend.dev/docs/libraries/project-scope/models/#api-AnalysisResult-prop-entryPoints)                                                                                                                                                                                                                                                           | [`discoverEntryPoints`](https://www.hyperfrontend.dev/docs/libraries/project-scope/heuristics/entry-points/#api-discoverEntryPoints)                          |
+| [`configFiles`](https://www.hyperfrontend.dev/docs/libraries/project-scope/models/#api-AnalysisResult-prop-configFiles)                                                                                                                                                                                                                                                           | [`detectConfigs`](https://www.hyperfrontend.dev/docs/libraries/project-scope/project/config/#api-detectConfigs)                                               |
+| [`dependencies`](https://www.hyperfrontend.dev/docs/libraries/project-scope/models/#api-AnalysisResult-prop-dependencies)                                                                                                                                                                                                                                                         | [`getProjectDependencies`](https://www.hyperfrontend.dev/docs/libraries/project-scope/heuristics/dependencies/#api-getProjectDependencies), reduced to counts |
+| [`workspaceType`](https://www.hyperfrontend.dev/docs/libraries/project-scope/models/#api-AnalysisResult-prop-workspaceType)                                                                                                                                                                                                                                                       | An Nx root above the path, or a workspace marker in it                                                                                                        |
 
-    CLI --> ANALYZE
-    ANALYZE --> TECH
-    ANALYZE --> HEUR
-    ANALYZE --> PROJ
-    ANALYZE --> NX
+Project-type detection weighs the frameworks it finds, so it runs [`detectAll`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/#api-detectAll) first, and the second call is a cache hit. The result is a summary: the files behind each detection stay on the [`detectAll`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/#api-detectAll) result, and the evidence for the project type on [`detectProjectType`](https://www.hyperfrontend.dev/docs/libraries/project-scope/heuristics/project-type/#api-detectProjectType). Call those directly when a report must explain itself.
 
-    TECH --> CORE
-    TECH --> PROJ
-    HEUR --> CORE
-    HEUR --> PROJ
-    HEUR --> TECH
-    PROJ --> CORE
-    NX --> CORE
-    NX --> PROJ
-    VFS --> CORE
+## Design Principles
 
-    CLI --> MODELS
-    ANALYZE --> MODELS
-    TECH --> MODELS
-    HEUR --> MODELS
-```
+1. **Scored, not decided.** No single file says what a project is, so each detector adds weighted signals to a confidence capped at 100, and returns `null` when it finds none. A result therefore always rests on at least one signal and lists them. A project showing signs of two types scores lower than one showing signs of one, which is the cue for a tool to ask. [What a detection rests on](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/#what-a-detection-rests-on) gives the weights' shape.
+2. **Read, never run.** Analysis reads manifests, config files and directory layout. It installs nothing and never executes the project's code, so it can be pointed at any checkout. The price: a JavaScript or TypeScript config comes back as text, and a version is the range the manifest declares, not what is installed.
+3. **Synchronous throughout.** Every call uses Node's synchronous file system APIs and returns its answer directly. That keeps a generator or a CLI linear, and it blocks the event loop while it reads, so a server runs it off its request path.
+4. **Nothing reaches the disk before a commit.** The tree buffers every change, and its reads see the buffered state. A commit applies deletes, then creates, then updates, and stops at the first failure without undoing what it applied. Every path, and every symlink along it, must resolve inside the tree's root, checked when the change is buffered. [The tree's page](https://www.hyperfrontend.dev/docs/libraries/project-scope/vfs/) has the details.
+5. **Failures throw, with a code.** The file readers and writers throw a [`StructuredError`](https://www.hyperfrontend.dev/docs/libraries/project-scope/core/#api-StructuredError) whose code names the failure, so a caller branches on the code, not the message. Readers named `*IfExists` return `null` for a missing file instead.
 
-## Module Organization
+## Caching
 
-| Module         | Responsibility                                                                                                        |
-| -------------- | --------------------------------------------------------------------------------------------------------------------- |
-| **analyze**    | Main entry point ([`analyzeProject`](https://www.hyperfrontend.dev/docs/libraries/project-scope/#api-analyzeProject)) |
-| **cli**        | Command-line interface                                                                                                |
-| **core**       | Foundation utilities (file system, etc.)                                                                              |
-| **heuristics** | Intelligent detection algorithms                                                                                      |
-| **models**     | TypeScript types and interfaces                                                                                       |
-| **nx**         | NX workspace integration                                                                                              |
-| **project**    | Project structure analysis                                                                                            |
-| **tech**       | Technology stack detection                                                                                            |
-| **vfs**        | Virtual file system (transactional ops)                                                                               |
+Repeated analysis of the same directory is cheap because four functions memoise their results:
 
-## Data Flow
+| Function                                                                                                                             | Keyed by                    | Lifetime | Fresh read                                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`detectAll`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/#api-detectAll)                                        | Path                        | 60 s     | [`skipCache`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/#api-DetectAllOptions-prop-skipCache)                                                                                                                                                         |
+| [`identifyFrameworks`](https://www.hyperfrontend.dev/docs/libraries/project-scope/heuristics/framework/#api-identifyFrameworks)      | Path and minimum confidence | 60 s     | [`skipCache`](https://www.hyperfrontend.dev/docs/libraries/project-scope/heuristics/framework/#api-IdentifyFrameworksOptions-prop-skipCache), which leaves the [`detectAll`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/#api-detectAll) cache in place |
+| [`discoverEntryPoints`](https://www.hyperfrontend.dev/docs/libraries/project-scope/heuristics/entry-points/#api-discoverEntryPoints) | Path and options            | 60 s     | [`skipCache`](https://www.hyperfrontend.dev/docs/libraries/project-scope/heuristics/entry-points/#api-DiscoverEntryPointsOptions-prop-skipCache)                                                                                                                            |
+| [`detectConfigs`](https://www.hyperfrontend.dev/docs/libraries/project-scope/project/config/#api-detectConfigs)                      | Path, types and options     | 30 s     | [`skipCache`](https://www.hyperfrontend.dev/docs/libraries/project-scope/project/config/#api-DetectConfigOptions-prop-skipCache)                                                                                                                                            |
 
-### Analysis Pipeline
+Everything else reads the disk on every call, apart from the platform checks in [`/core/platform`](https://www.hyperfrontend.dev/docs/libraries/project-scope/core/platform/), which run once per process. The caches belong to the module, so every caller in a process shares them. Each holds a bounded number of paths and evicts the oldest first.
 
-```mermaid
-sequenceDiagram
-    participant User
-    participant analyzeProject
-    participant tech/detectAll
-    participant heuristics
-    participant project
-    participant core/fs
-
-    User->>analyzeProject: analyzeProject('./my-project')
-    analyzeProject->>core/fs: readPackageJson
-    core/fs-->>analyzeProject: PackageJson
-
-    analyzeProject->>tech/detectAll: detectAll(path, pkg)
-    tech/detectAll->>core/fs: exists(), readFile()
-    core/fs-->>tech/detectAll: file contents
-    tech/detectAll-->>analyzeProject: AllDetections
-
-    analyzeProject->>heuristics: detectProjectType()
-    heuristics->>tech/detectAll: detectAll (cached)
-    heuristics-->>analyzeProject: ProjectTypeDetection
-
-    analyzeProject->>heuristics: discoverEntryPoints()
-    heuristics-->>analyzeProject: EntryPointInfo[]
-
-    analyzeProject->>project: detectConfigs()
-    project->>core/fs: findFiles()
-    project-->>analyzeProject: DetectedConfig[]
-
-    analyzeProject-->>User: AnalysisResult
-```
-
-## Core Components
-
-### 1. Analysis Engine (`analyze.ts`)
-
-The main entry point that orchestrates all detection modules:
-
-```typescript
-function analyzeProject(projectPath: string, options?: AnalyzeOptions): AnalysisResult
-```
-
-**Responsibilities:**
-
-- Coordinate all detection modules
-- Aggregate results into unified structure
-- Handle options for selective analysis
-- Track analysis metadata (timing, version)
-
-### 2. Technology Detection (`tech/`)
-
-Detects frameworks, build tools, and testing frameworks:
-
-```mermaid
-graph TB
-    subgraph "tech/"
-        INDEX[index.ts/detectAll]
-        FE[frontend/]
-        BE[backend/]
-        BUILD[build/]
-        TEST[testing/]
-        MONO[monorepo/]
-        TYPES[types/]
-        LINT[linting/]
-        LEGACY[legacy/]
-    end
-
-    INDEX --> FE
-    INDEX --> BE
-    INDEX --> BUILD
-    INDEX --> TEST
-    INDEX --> MONO
-    INDEX --> TYPES
-    INDEX --> LINT
-    INDEX --> LEGACY
-
-    FE --> DETECT[Detection Results]
-    BE --> DETECT
-    BUILD --> DETECT
-    TEST --> DETECT
-    MONO --> DETECT
-    TYPES --> DETECT
-    LINT --> DETECT
-    LEGACY --> DETECT
-```
-
-**Design Patterns:**
-
-- Each detector implements a common interface
-- Results include confidence scores (0-100)
-- Detection sources are tracked for transparency
-- Caching with 60-second TTL
-
-### 3. Heuristics (`heuristics/`)
-
-Intelligent detection using multiple signals:
-
-```mermaid
-graph LR
-    subgraph "Evidence Collection"
-        PKG[package.json patterns]
-        DIR[Directory structure]
-        FILES[File patterns]
-        TECH[Tech detections]
-    end
-
-    subgraph "Scoring"
-        SCORE[Score Aggregation]
-        CONF[Confidence Calculation]
-    end
-
-    PKG --> SCORE
-    DIR --> SCORE
-    FILES --> SCORE
-    TECH --> SCORE
-    SCORE --> CONF
-    CONF --> |ProjectTypeDetection| RESULT[Result with Evidence]
-```
-
-**Key Characteristics:**
-
-- Multi-signal analysis for accuracy
-- Evidence tracking for explainability
-- Confidence scoring for reliability indication
-- Caching for performance
-
-### 4. Virtual File System (`vfs/`)
-
-Transactional file operations:
-
-```mermaid
-stateDiagram-v2
-    [*] --> Clean: createTree()
-    Clean --> Modified: write/delete/rename
-    Modified --> Modified: more changes
-    Modified --> Clean: commitChanges()
-    Modified --> Clean: rollbackChanges()
-```
-
-**Properties:**
-
-- All changes buffered in memory
-- Atomic commit or rollback
-- Path traversal protection
-- Symlink security validation
-
-### 5. Core Utilities (`core/`)
-
-Foundation layer providing:
-
-| Component   | Purpose                                 |
-| ----------- | --------------------------------------- |
-| `fs/`       | Safe file system operations             |
-| `path/`     | Cross-platform path manipulation        |
-| `logger.ts` | Scoped logging with secret sanitization |
-| `cache.ts`  | In-memory caching with TTL              |
-| `errors/`   | Structured error creation               |
-| `patterns/` | ReDoS-safe glob matching                |
-| `encoding/` | File encoding detection                 |
-| `platform/` | OS detection                            |
-
-## Caching Strategy
-
-```mermaid
-graph TB
-    subgraph "Cache Layers"
-        L1[detectAll Cache<br/>TTL: 60s]
-        L2[configDetection Cache<br/>TTL: 30s]
-        L3[entryPoint Cache<br/>TTL: 60s]
-        L4[framework Cache<br/>TTL: 60s]
-    end
-
-    subgraph "Cache Management"
-        REG[Cache Registry]
-        CLEAR[clearAllCaches]
-    end
-
-    L1 --> REG
-    L2 --> REG
-    L3 --> REG
-    L4 --> REG
-    REG --> CLEAR
-```
-
-**Cache Characteristics:**
-
-- Function-specific TTLs based on volatility
-- Size limits prevent memory issues
-- Skip-cache option for fresh results
-- Global clear for testing
-
-## Error Handling
-
-```mermaid
-graph LR
-    OP[Operation] --> CHECK{Error?}
-    CHECK -->|Yes| STRUCT[StructuredError]
-    CHECK -->|No| RESULT[Result]
-    STRUCT --> CODE[Error Code]
-    STRUCT --> CTX[Context Object]
-    STRUCT --> MSG[Human Message]
-```
-
-**Error Types:**
-
-- [`FS_NOT_FOUND`](https://www.hyperfrontend.dev/docs/libraries/project-scope/core/fs/#api-FileSystemErrorCode) - File/directory not found
-- [`FS_READ_ERROR`](https://www.hyperfrontend.dev/docs/libraries/project-scope/core/fs/#api-FileSystemErrorCode) - Read operation failed
-- [`FS_WRITE_ERROR`](https://www.hyperfrontend.dev/docs/libraries/project-scope/core/fs/#api-FileSystemErrorCode) - Write operation failed
-- [`FS_PARSE_ERROR`](https://www.hyperfrontend.dev/docs/libraries/project-scope/core/fs/#api-FileSystemErrorCode) - JSON/config parse failure
-- [`CONFIG_NOT_FOUND`](https://www.hyperfrontend.dev/docs/libraries/project-scope/core/#api-createConfigError) - Configuration not found
-- [`VALIDATION_ERROR`](https://www.hyperfrontend.dev/docs/libraries/project-scope/core/#api-createValidationError) - Invalid input
-
-## Security Considerations
-
-### Path Traversal Prevention
-
-```typescript
-// VFS normalizes and validates all paths
-tree.read('../../../etc/passwd') // Throws: Path escapes tree root
-```
-
-### Symlink Security
-
-```mermaid
-graph LR
-    SYMLINK[Symlink] --> CHECK{Target in root?}
-    CHECK -->|Yes| ALLOW[Allow operation]
-    CHECK -->|No| DENY[Throw error]
-```
-
-### Secret Sanitization
-
-```typescript
-// Logger automatically redacts sensitive keys
-logger.debug('Config loaded', { apiKey: 'secret123' })
-// Output: [scope] Config loaded {"apiKey":"[REDACTED]"}
-```
-
-Sensitive key patterns: `'token'`, `'key'`, `'password'`, `'secret'`, `'credential'`, `'auth'`, `'bearer'`, `'api_key'`, `'private'`, `'passphrase'`
-
-### ReDoS Protection
-
-Glob matching uses character-by-character iteration instead of regex to prevent Regular Expression Denial of Service attacks.
-
-## Extension Points
-
-### Adding a New Framework Detector
-
-```typescript
-// tech/frontend/my-framework.ts
-import type { FrameworkDetector } from './types'
-
-export const myFrameworkDetector: FrameworkDetector = {
-  id: 'my-framework',
-  name: 'MyFramework',
-  category: 'frontend',
-  detect(projectPath, packageJson) {
-    // Detection logic
-    return {
-      id: 'my-framework',
-      name: 'MyFramework',
-      confidence: 80,
-      detectedFrom: [{ type: 'package.json', field: 'dependencies.my-framework' }],
-    }
-  },
-}
-
-// Register in tech/frontend/index.ts
-export const frameworkDetectors = [..., myFrameworkDetector]
-```
-
-### Adding a New CLI Command
-
-```typescript
-// cli/commands/my-command.ts
-import type { Command } from '../types'
-
-export const myCommandDef: Command = {
-  name: 'my-command',
-  description: 'Does something useful',
-  execute(args, globalOptions) {
-    // Command logic
-    return { exitCode: 0 }
-  },
-  getHelp() {
-    return 'Usage: project-scope my-command [options]'
-  },
-}
-
-// Register in cli/run.ts
-const commands = { ..., 'my-command': myCommandDef }
-```
-
-## Performance Characteristics
-
-| Operation                                                                                                                              | Typical Time | Caching       |
-| -------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------- |
-| [`analyzeProject`](https://www.hyperfrontend.dev/docs/libraries/project-scope/#api-analyzeProject) (full)                              | 50-200ms     | Per-component |
-| [`detectAll`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/#api-detectAll)                                          | 20-50ms      | 60s TTL       |
-| [`detectConfigs`](https://www.hyperfrontend.dev/docs/libraries/project-scope/project/config/#api-detectConfigs)                        | 10-30ms      | 30s TTL       |
-| [`buildDependencyGraph`](https://www.hyperfrontend.dev/docs/libraries/project-scope/heuristics/dependencies/#api-buildDependencyGraph) | 100-500ms    | None          |
-| [`findFiles`](https://www.hyperfrontend.dev/docs/libraries/project-scope/project/traversal/#api-findFiles)                             | 10-100ms     | None          |
+Within a lifetime, a change on disk goes unseen. A tool that writes files and then analyses them again calls [`clearAllCaches`](https://www.hyperfrontend.dev/docs/libraries/project-scope/core/#api-clearAllCaches) between the two: every cache registers itself, so the one call empties them all, including caches made with [`createCache`](https://www.hyperfrontend.dev/docs/libraries/project-scope/core/#api-createCache).
