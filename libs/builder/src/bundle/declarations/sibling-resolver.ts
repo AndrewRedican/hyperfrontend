@@ -165,7 +165,7 @@ interface SiblingResolution {
  *
  * The plugin's `resolveId` hook returns `null` for everything that does not
  * resolve into a sibling: that lets the rest of the rollup-plugin-dts chain
- * inline third-party type imports as before.
+ * inline third-party type imports.
  *
  * Self-ownership is enforced by adding the current entry into the ownership
  * pool: when the deepest-matching entry directory is the entry being rewritten
