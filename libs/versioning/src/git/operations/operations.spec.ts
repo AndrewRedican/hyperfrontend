@@ -73,11 +73,12 @@ describe('escapeGitMessage', () => {
     expect(escapeGitMessage(message)).toBe(message)
   })
 
-  it.each([
-    ['Has "quotes"', 'Has \\"quotes\\"'],
-    ['Has \\backslash', 'Has \\\\backslash'],
-  ])('escapes the quotes and backslashes in %p', (message, escaped) => {
-    expect(escapeGitMessage(message)).toBe(escaped)
+  it.each(['Has "quotes"', 'Has \\backslash', 'Ünïcödé and emoji ✨'])('passes %p as written, since no shell reads it', (message) => {
+    expect(escapeGitMessage(message)).toBe(message)
+  })
+
+  it('drops control characters other than tab and line breaks', () => {
+    expect(escapeGitMessage('a\u0000b\u0007c\u007Fd\r\n\te')).toBe('abcd\r\n\te')
   })
 
   it('throws for empty message', () => {
