@@ -116,7 +116,7 @@ function parseGlobalOptions(args: string[]): GlobalOptions {
  * // Analyze specific project with JSON output
  * const result2 = run(['analyze', './my-project', '--format', 'json'])
  *
- * // Show dependency tree
+ * // List production dependencies
  * const result3 = run(['deps', '--type', 'production'])
  *
  * process.exit(result.exitCode)

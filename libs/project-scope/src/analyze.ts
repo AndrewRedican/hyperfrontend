@@ -129,7 +129,7 @@ function normalizeConfigFormat(format: string): 'json' | 'yaml' | 'js' | 'ts' | 
 /**
  * Analyze a project for frameworks, build tools, and structure.
  *
- * This is the main entry point for comprehensive project analysis.
+ * This is the main entry point for project analysis.
  * It orchestrates all detection modules and returns a unified result.
  *
  * @param projectPath - Path to project directory

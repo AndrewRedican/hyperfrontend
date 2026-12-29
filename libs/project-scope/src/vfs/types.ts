@@ -86,8 +86,8 @@ export interface CommitResult {
 }
 
 /**
- * Virtual file system tree interface.
- * Transactional in-memory tree of pending file operations.
+ * Virtual file system tree interface: file operations buffered in memory until committed or
+ * rolled back.
  */
 export interface Tree {
   /** Workspace root path */
@@ -120,7 +120,8 @@ export interface Tree {
   delete(filePath: string): void
 
   /**
-   * Rename/move a file or directory.
+   * Rename or move a file: its content is written to the new path and the old path deleted.
+   * A directory is refused.
    */
   rename(from: string, to: string): void
 

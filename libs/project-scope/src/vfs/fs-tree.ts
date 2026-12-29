@@ -18,8 +18,8 @@ const fsTreeLogger = /*#__PURE__*/ createScopedLogger('project-scope:vfs:tree')
 /**
  * Create a file system-backed tree implementation.
  *
- * Supports transactional modifications - all changes are buffered
- * in memory and can be committed atomically or rolled back.
+ * Every change is buffered in memory until `commitChanges` applies it or `rollbackChanges`
+ * discards it. A commit applies the changes one by one and stops at the first failure.
  *
  * @param root - Path to the workspace root directory, resolved against the working directory when relative
  * @param options - Configuration for verbose logging
@@ -32,7 +32,7 @@ const fsTreeLogger = /*#__PURE__*/ createScopedLogger('project-scope:vfs:tree')
  * const tree = createFsTree('/workspace')
  * tree.write('src/new-file.ts', 'export const value = 42')
  * tree.delete('old-file.ts')
- * commitChanges(tree) // Atomically apply all changes to disk
+ * commitChanges(tree) // apply both changes to disk
  * ```
  */
 export function createFsTree(root: string, options?: CreateTreeOptions): Tree {

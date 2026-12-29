@@ -17,7 +17,7 @@ export interface ConfigCommandOptions {
   type?: ConfigType
   /** Include file contents in output */
   showContents?: boolean
-  /** Output format (json, table, etc.) */
+  /** Output format: text (the default) or json */
   format?: OutputFormat
 }
 

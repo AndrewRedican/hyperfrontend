@@ -193,7 +193,7 @@ export function clearConfigDetectionCache(): void {
  * ```typescript
  * import { findConfigFile } from '@hyperfrontend/project-scope'
  *
- * const tsConfig = findConfigFile('/project', 'typescript')
+ * const tsConfig = findConfigFile('/project', 'tsconfig')
  * // => '/project/tsconfig.json'
  *
  * const eslint = findConfigFile('/project', 'eslint')

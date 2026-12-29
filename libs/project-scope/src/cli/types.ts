@@ -15,7 +15,7 @@ export interface GlobalOptions {
   verbose?: boolean
   /** Output as JSON (shorthand for --format json) */
   json?: boolean
-  /** Disable colored output */
+  /** Accepted and ignored: the output carries no colour */
   noColor?: boolean
 }
 

@@ -16,7 +16,7 @@ export interface TreeCommandOptions {
   path?: string
   /** Maximum directory depth to traverse */
   depth?: number
-  /** Glob pattern to filter entries */
+  /** Not applied: the listing is not filtered by it */
   pattern?: string
   /** Patterns to exclude from output */
   ignore?: string[]
@@ -28,7 +28,7 @@ export interface TreeCommandOptions {
   showSize?: boolean
   /** Display modification dates */
   showModified?: boolean
-  /** Output format (text, json, etc.) */
+  /** Output format: text (the default) or json */
   format?: OutputFormat
 }
 

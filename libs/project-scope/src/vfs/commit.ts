@@ -49,7 +49,10 @@ function applyToDisk(absPath: string, change: FileChange): void {
 }
 
 /**
- * Commit buffered changes to disk.
+ * Commit buffered changes to disk: deletes first, then creates, then updates, each in path order.
+ *
+ * The commit is not atomic. The first change that fails throws, the changes applied before it
+ * stay on disk, and the tree keeps every pending change, the applied ones included.
  *
  * A tree from `createMemoryTree` is committed into its own memory instead: its changes become
  * its new base layer, and nothing is written to disk.

@@ -88,8 +88,8 @@ export interface DiscoverEntryPointsOptions {
 }
 
 /**
- * Common entry point patterns by project type.
- * Used for convention-based entry point discovery.
+ * Common entry point paths by project type, for tools that match the same conventions.
+ * `discoverEntryPoints` does not read this table; it matches a list of its own.
  */
 export const ENTRY_POINT_PATTERNS = {
   /** Library entry patterns */
