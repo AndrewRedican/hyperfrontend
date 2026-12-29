@@ -99,6 +99,25 @@ export default async function GuidePage({ params }: GuidePageProps) {
               ))}
             </div>
 
+            {/* why: the code this project runs is the worked example a reader adapts from, linked as a demo links its own source */}
+            {guide.sourceLinks && guide.sourceLinks.length > 0 ? (
+              <p className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                <span className="text-slate-500 dark:text-slate-400">Running in this project:</span>
+                {guide.sourceLinks.map((link) => (
+                  <a
+                    key={link.href}
+                    href={link.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={link.path}
+                    className="font-medium text-primary-600 hover:text-primary-500 dark:text-primary-400"
+                  >
+                    {link.label} ↗
+                  </a>
+                ))}
+              </p>
+            ) : null}
+
             {prerequisiteGuides.length > 0 || prerequisiteKnowledge.length > 0 ? (
               <aside className="mb-8 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm dark:border-slate-700 dark:bg-slate-800/50">
                 <p className="font-semibold text-slate-900 dark:text-white">Before you start</p>

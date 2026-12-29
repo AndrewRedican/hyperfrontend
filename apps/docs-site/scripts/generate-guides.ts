@@ -1,6 +1,14 @@
-import type { GuideIndex, GuideIndexEntry, GuideMeta, GuideUnit, LibrarySource, SnippetRegion } from './generate-guides.types'
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import type {
+  GuideIndex,
+  GuideIndexEntry,
+  GuideMeta,
+  GuideUnit,
+  LibrarySource,
+  ResolvedGuideSourceLink,
+  SnippetRegion,
+} from './generate-guides.types'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { createDate } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
@@ -10,7 +18,7 @@ import { min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { logger } from '@hyperfrontend/logging'
 import { extractMarkdownSections } from '../src/lib/slug'
-import { repoFile } from './repo'
+import { repoDirectory, repoFile } from './repo'
 
 // why: cwd-anchored like the src/ loaders (all entry points run from apps/docs-site), which also keeps this module importable by the vitest harness where __dirname does not exist
 const WORKSPACE_ROOT = resolve(process.cwd(), '../..')
@@ -113,7 +121,57 @@ function validateMeta(meta: GuideMeta, unit: GuideUnit, libraries: LibrarySource
     }
   }
 
+  validateSourceLinks(meta, at, errors)
+
   return errors.length === before
+}
+
+/**
+ * Validates a guide's `sourceLinks`: each needs a label and a workspace-relative path that exists, named once.
+ *
+ * @param meta - Parsed metadata candidate
+ * @param at - Where the metadata lives, for the errors
+ * @param errors - Accumulator for validation errors
+ */
+function validateSourceLinks(meta: GuideMeta, at: string, errors: string[]): void {
+  if (meta.sourceLinks === undefined) return
+  if (!isArray(meta.sourceLinks) || meta.sourceLinks.length === 0) {
+    errors.push(`${at}: sourceLinks must be a non-empty array of { label, path } when present`)
+    return
+  }
+  const seen = createSet<string>()
+  for (const [index, link] of meta.sourceLinks.entries()) {
+    const label = link?.label
+    const path = link?.path
+    if (typeof label !== 'string' || label.trim() === '') errors.push(`${at}: sourceLinks[${index}].label is required`)
+    if (typeof path !== 'string' || path === '') {
+      errors.push(`${at}: sourceLinks[${index}].path is required`)
+      continue
+    }
+    // why: the path becomes an address on the repository's host, so it must name a place inside the repository as Git spells it: forward slashes, no dot segment, no trailing slash
+    const inside = relative(WORKSPACE_ROOT, resolve(WORKSPACE_ROOT, path)).split(sep)
+    if (isAbsolute(path) || posix.normalize(path) !== path || inside.includes('..') || inside.join(posix.sep) !== path) {
+      errors.push(`${at}: sourceLinks[${index}].path '${path}' must be workspace-relative with forward slashes and no trailing slash`)
+      continue
+    }
+    if (!existsSync(join(WORKSPACE_ROOT, path))) errors.push(`${at}: sourceLinks[${index}].path '${path}' does not exist`)
+    if (seen.has(path)) errors.push(`${at}: sourceLinks[${index}].path '${path}' is named twice`)
+    seen.add(path)
+  }
+}
+
+/**
+ * Gives each of a guide's validated `sourceLinks` the address of its file or directory page.
+ *
+ * @param meta - The guide's validated metadata
+ * @returns The links with their addresses, or undefined when the guide names none
+ */
+function resolveSourceLinks(meta: GuideMeta): ResolvedGuideSourceLink[] | undefined {
+  return meta.sourceLinks?.map(({ label, path }) => ({
+    label,
+    path,
+    href: statSync(join(WORKSPACE_ROOT, path)).isDirectory() ? repoDirectory(path) : repoFile(path),
+  }))
 }
 
 /**
@@ -331,6 +389,7 @@ function toIndexEntry(unit: GuideUnit, meta: GuideMeta, compiled: string): Guide
     packages: meta.packages,
     verification: meta.verification,
     demo: meta.demo,
+    sourceLinks: resolveSourceLinks(meta),
     complexity: meta.complexity,
     estMinutes: meta.estMinutes,
     prerequisites: meta.prerequisites,
