@@ -10,6 +10,7 @@ interface PackageJsonVersion {
   version: string
 }
 
+/** Id of the step that writes the new version into package.json; other steps name it in `dependsOn` */
 export const UPDATE_PACKAGES_STEP_ID = 'update-packages'
 
 /**

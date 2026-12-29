@@ -23,6 +23,7 @@ import { parseConventionalCommit } from '../../commits/parse/message'
 import { createStep } from '../models/step'
 import { DEFAULT_SCOPE_FILTERING_CONFIG } from '../models/types'
 
+/** Id of the step that collects the commits since the published release; other steps name it in `dependsOn` */
 export const ANALYZE_COMMITS_STEP_ID = 'analyze-commits'
 
 /**

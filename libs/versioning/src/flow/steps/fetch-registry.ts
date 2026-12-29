@@ -9,6 +9,7 @@ interface PackageJsonWithVersion {
   version?: string
 }
 
+/** Id of the step that reads the published and the local version; other steps name it in `dependsOn` */
 export const FETCH_REGISTRY_STEP_ID = 'fetch-registry'
 
 /**

@@ -3,6 +3,7 @@ import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/er
 import { createStep, createSkippedResult } from '../models/step'
 import { interpolate } from '../utils/interpolate'
 
+/** Id of the step that creates the annotated release tag; other steps name it in `dependsOn` */
 export const CREATE_TAG_STEP_ID = 'create-tag'
 
 /**

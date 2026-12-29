@@ -15,6 +15,7 @@ import { parseVersion } from '../../semver/parse/version'
 import { createStep, createSkippedResult } from '../models/step'
 import { DEFAULT_CHANGELOG_FILENAME } from '../models/types'
 
+/** Id of the step that assembles the changelog entry from the commits; other steps name it in `dependsOn` */
 export const GENERATE_CHANGELOG_STEP_ID = 'generate-changelog'
 
 /**

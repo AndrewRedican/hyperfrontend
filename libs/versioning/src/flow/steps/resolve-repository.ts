@@ -10,6 +10,7 @@ import { inferRepositoryFromPackageJson } from '../../repository/parse/package-j
 import { createRepositoryConfigFromUrl } from '../../repository/parse/url'
 import { createStep } from '../models/step'
 
+/** Id of the step that resolves the repository used for compare links; other steps name it in `dependsOn` */
 export const RESOLVE_REPOSITORY_STEP_ID = 'resolve-repository'
 
 /**

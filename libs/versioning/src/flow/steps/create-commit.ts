@@ -6,6 +6,7 @@ import { workspaceRelativePath } from '@hyperfrontend/project-scope/core/path'
 import { createStep, createSkippedResult } from '../models/step'
 import { interpolate } from '../utils/interpolate'
 
+/** Id of the step that commits the files the flow changed; other steps name it in `dependsOn` */
 export const CREATE_COMMIT_STEP_ID = 'create-commit'
 
 /**
