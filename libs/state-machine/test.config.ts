@@ -3,8 +3,8 @@ import type { TestConfig } from '@hyperfrontend/testing/runner'
 /**
  * How the state machine is tested.
  *
- * The excluded files are the declaration-only modules the former `coveragePathIgnorePatterns`
- * named: they hold types and constants, so there is nothing in them for a test to execute.
+ * The excluded files are declaration-only modules and barrels: they hold types, constants and
+ * re-exports, so there is nothing in them for a test to execute.
  */
 const config: TestConfig = {
   environments: [{ name: 'node', testMatch: ['src/**/*.spec.ts'] }],
