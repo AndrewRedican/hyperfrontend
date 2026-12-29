@@ -41,55 +41,60 @@
   </a>
 </p>
 
-Comprehensive project analysis, technology stack detection, and transactional virtual file system for Node.js tooling.
+Reads a JavaScript or TypeScript project from disk: its type, frameworks and tools with confidence scores, and a file tree that buffers edits.
 
 • 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/project-scope/)
 • 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fproject-scope)
 
 ## What is @hyperfrontend/project-scope?
 
-@hyperfrontend/project-scope provides intelligent codebase analysis for JavaScript/TypeScript projects. It uses multi-signal heuristics to classify project types, detect frameworks and build tools, discover entry points, and map dependency graphs - all with confidence scoring and explainable evidence. The library also includes a virtual file system (VFS) for safe, atomic file modifications.
+It gives a code generator, codemod or editor extension the awareness it needs before touching a repository it did not create. Point it at a directory and it reports what is there: the kind of project, its frameworks, bundlers, test runners and monorepo tools. Each answer carries a confidence from 0 to 100 and the files and fields it rests on. Nothing is installed, built or run to find out.
 
-Designed for tooling authors building code generators, IDE extensions, CI/CD pipelines, and monorepo tooling. Built-in NX workspace detection reads `nx.json`, `workspace.json`, and `project.json` so tooling can adapt to NX-shaped repos with zero runtime peer dependencies.
+```typescript
+import { detectAll } from '@hyperfrontend/project-scope'
+
+const { frontendFrameworks } = detectAll('./shop')
+const react = frontendFrameworks.find((framework) => framework.id === 'react')
+// { name: 'React', version: '18.2.0', confidence: 90, detectedFrom: [
+//     { type: 'package.json', field: 'dependencies.react' },
+//     { type: 'package.json', field: 'dependencies.react-dom' },
+//     { type: 'directory', path: 'src/*.tsx or src/*.jsx' } ], ... }
+
+const askTheUser = react === undefined || react.confidence < 70
+```
+
+Then it stages the tool's edits. A [`Tree`](https://www.hyperfrontend.dev/docs/libraries/project-scope/vfs/#api-Tree) holds writes, renames and deletes in memory and reads back as though they had landed, so the whole change set can be diffed and reviewed before any of it reaches the disk.
 
 ### Key Features
 
-- **[Project Classification](https://www.hyperfrontend.dev/docs/libraries/project-scope/heuristics/project-type/)** - Detect application, library, e2e, tool, or plugin with confidence scoring and evidence tracking
-- **[Technology Detection](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/)** - Identify 20+ frameworks (React, Vue, Angular, Svelte), build tools (Vite, Webpack, esbuild), and testing frameworks (Jest, Vitest, Cypress)
-- **[Virtual File System](https://www.hyperfrontend.dev/docs/libraries/project-scope/vfs/)** - Transaction-aware file operations with atomic commit/rollback
-- **[Monorepo Intelligence](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/monorepo/)** - Detect NX, Turborepo, Lerna, pnpm/npm/Yarn workspaces; read project configurations
-- **[Dependency Graph](https://www.hyperfrontend.dev/docs/libraries/project-scope/heuristics/dependencies/)** - Build internal import graphs from source code with root/leaf node identification
-- **[Entry Point Discovery](https://www.hyperfrontend.dev/docs/libraries/project-scope/heuristics/entry-points/)** - Find application entries from package.json exports, bin fields, and convention patterns
-- **[CLI Interface](https://www.hyperfrontend.dev/docs/libraries/project-scope/cli/)** - Analysis, config, dependency and tree commands with JSON/YAML output, called through `run(argv)` from your own binary
-- **Zero Runtime Dependencies** - All dependencies bundled for minimal footprint
+- **[Confidence and evidence](https://www.hyperfrontend.dev/docs/libraries/project-scope/heuristics/)** - Every verdict is scored from several signals and names the files behind it
+- **[Staged file edits](https://www.hyperfrontend.dev/docs/libraries/project-scope/vfs/)** - Buffer writes, renames and deletes, diff them, then commit or discard the batch
+- **[Technology detection](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/)** - Frontend, backend and legacy frameworks, bundlers, test runners, linters, type systems and monorepo tools
+- **[Project classification](https://www.hyperfrontend.dev/docs/libraries/project-scope/heuristics/project-type/)** - Application, library, e2e suite, CLI tool or plugin
+- **[Nx workspaces without Nx](https://www.hyperfrontend.dev/docs/libraries/project-scope/nx/)** - Reads `nx.json` and each `project.json` with no dependency on Nx
+- **[Entry points and import graph](https://www.hyperfrontend.dev/docs/libraries/project-scope/heuristics/entry-points/)** - Where a project starts and how its files import each other
+- **[Commands for your own CLI](https://www.hyperfrontend.dev/docs/libraries/project-scope/cli/)** - analyze, config, deps and tree behind one `run(argv)`
+- **Zero runtime dependencies** - What it needs is bundled into the package
 
 ### Architecture Highlights
 
-Detector results are cached per function for 30 to 60 seconds, so back-to-back analyses of the same project return the same answer: pass [`skipCache`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/#api-DetectAllOptions-prop-skipCache) for a fresh read, or call `clearAllCaches()` to drop every cache at once. The virtual file system buffers writes, deletes, and renames in memory until `commitChanges()`, rejects paths that escape the tree, and validates symlinks before following them, so nothing reaches disk until you say so.
+Analysis reads files and never runs them: a JavaScript or TypeScript config comes back as text. Detection results are cached per path, so a tool that changes the files and analyses them again calls [`clearAllCaches`](https://www.hyperfrontend.dev/docs/libraries/project-scope/core/#api-clearAllCaches) first. The tree confines every path to its root: one that climbs out, or passes through a symlink that resolves outside, throws before the change is buffered.
 
-The [architecture guide](https://www.hyperfrontend.dev/docs/libraries/project-scope/architecture/) covers the module layers, the analysis pipeline, and the caching and security models.
+The [architecture guide](https://www.hyperfrontend.dev/docs/libraries/project-scope/architecture/) shows how the layers compose and what each one caches.
 
 ## Why Use @hyperfrontend/project-scope?
 
-### Accurate Framework Detection for Code Generators
+### A package.json does not say what a project is
 
-Simple `package.json` parsing misses meta-frameworks, optional dependencies, and configuration-based setups. A project with [`next`](https://www.npmjs.com/package/next) installed might be Next.js, but could also be a library that exports Next.js components. This library's multi-signal heuristics analyze dependencies, directory structure (`pages/`, `app/`), and config files (`next.config.js`) together, returning confidence-scored results. Your generator reads the score to decide whether to scaffold Next.js pages or React components, and can ask when the score is low.
+A [`next`](https://www.npmjs.com/package/next) dependency might mean a Next.js application or a library of Next.js components. Checks written by hand start from the manifest and grow one special case at a time. Here dependencies, config files and directory layout are scored together, and the score tells your tool when to ask rather than assume: a plain Svelte project, whose `svelte.config.js` is SvelteKit's only sign, scores SvelteKit at 20.
 
-### Safe File Modifications with Rollback
+### Generated changes you can review before they land
 
-Code generators that write directly to disk risk leaving projects in broken states when errors occur mid-generation. The VFS buffers all changes in memory - write 50 files, validate the result, then `commitChanges()` atomically or `rollbackChanges()` to discard everything. Path traversal is blocked at the VFS layer, so a generated path cannot escape the project root.
+A generator that writes as it goes leaves half a scaffold behind when it fails. Through the tree, every change is staged, later reads see the staged state, and [`listChanges`](https://www.hyperfrontend.dev/docs/libraries/project-scope/vfs/#api-Tree-method-listChanges) and the diff helpers show the batch before [`commitChanges`](https://www.hyperfrontend.dev/docs/libraries/project-scope/vfs/#api-commitChanges) writes it. The interface follows the tree Nx generators receive, without depending on Nx.
 
-### Adaptive Tooling in Heterogeneous Monorepos
+### One answer for every kind of repository
 
-Monorepos contain React apps, Vue libraries, Node.js services, and Cypress suites - each requiring different lint rules, build configs, and CI pipelines. Use `detectAll()` per project to get technology detection with version info, then conditionally apply configurations.
-
-### IDE Extensions Without Manual Configuration
-
-IDE features that adapt to frameworks typically require users to configure their project type manually. This library provides runtime detection - determine React vs Vue for component snippets, identify Jest vs Vitest for test runners, detect Vite vs Webpack for build task integration. The CLI enables integration with shell-based tooling and editor extensions.
-
-### Migration Planning with Evidence
-
-Modernizing legacy codebases requires understanding current technology stack before planning migrations. `analyzeProject()` detects legacy frameworks (jQuery, AngularJS, Backbone), maps internal dependency graphs, and provides confidence-scored evidence for each detection. Generate reports that explain _why_ each technology was detected, enabling data-driven migration decisions.
+The same calls read a standalone package, an Nx workspace, a Turborepo or a pnpm workspace. A tool handed one nested file can walk up to the project and the workspace it belongs to, then adapt to what it finds instead of asking its user to configure it.
 
 ## Installation
 
@@ -97,106 +102,59 @@ Modernizing legacy codebases requires understanding current technology stack bef
 npm install @hyperfrontend/project-scope
 ```
 
-## Requirements
-
-- **Node.js:** 22.24.0 or higher
-- **npm:** 8.0.0 or higher
-
-> **Note:** This library is designed for Node.js environments only (no browser support). All file system operations use synchronous Node.js APIs.
-
 ## Quick Start
 
-### Project Analysis
+### Stage, review and commit
 
 ```typescript
-import { analyzeProject, detectAll } from '@hyperfrontend/project-scope'
-
-// Full project analysis
-const analysis = analyzeProject('./my-project')
-console.log(analysis.projectType) // 'library' | 'application' | 'e2e' | 'tool'
-console.log(analysis.frameworks.map((f) => `${f.name} (${f.confidence}%)`))
-
-// Technology stack detection
-const tech = detectAll('./my-project')
-console.log(
-  'Frontend:',
-  tech.frontendFrameworks.map((f) => f.name)
-)
-console.log(
-  'Build:',
-  tech.buildTools.map((t) => t.name)
-)
-console.log(
-  'Testing:',
-  tech.testingFrameworks.map((t) => t.name)
-)
-```
-
-### Virtual File System
-
-```typescript
-import { createTree, commitChanges, rollbackChanges } from '@hyperfrontend/project-scope'
+import { commitChanges, createTree, formatUnifiedDiff, generateAllDiffs, rollbackChanges } from '@hyperfrontend/project-scope'
 
 const tree = createTree('./my-project')
-
-tree.write('src/new-file.ts', 'export const hello = "world"')
+tree.write('src/version.ts', "export const version = '2.0.0'\n")
 tree.rename('src/old.ts', 'src/renamed.ts')
 tree.delete('src/deprecated.ts')
 
-commitChanges(tree) // Atomic commit, or rollbackChanges(tree) to discard
+for (const diff of generateAllDiffs(tree)) console.log(formatUnifiedDiff(diff))
+
+if (process.argv.includes('--dry-run')) rollbackChanges(tree)
+else commitChanges(tree)
 ```
 
-### CLI
+### Give your own binary the commands
 
-The package declares no [`bin`](https://www.hyperfrontend.dev/docs/libraries/project-scope/project/package/#api-PackageJson-prop-bin), so nothing is installed onto your [`PATH`](<https://en.wikipedia.org/wiki/PATH_(variable)>). The commands are reached by calling `run()` with the argument list yourself, from a script or from your own tool's binary:
+The package installs no executable. Call [`run`](https://www.hyperfrontend.dev/docs/libraries/project-scope/cli/#api-run) from a bin file of your own:
 
 ```typescript
-import { run } from '@hyperfrontend/project-scope'
+import { run } from '@hyperfrontend/project-scope/cli'
 
-run(['analyze', './my-project', '--format', 'json'])
-run(['config', './my-project', '--type', 'typescript,eslint'])
-
-const result = run(['tree', './my-project', '--depth', '3'])
-process.exit(result.exitCode)
+process.exitCode = run(process.argv.slice(2)).exitCode
+// my-tool analyze ./my-project --format json
 ```
 
 ## API Overview
 
-The surface answers three questions about a directory on disk, and which one you are asking decides what you reach for.
+Import from the root or from a subpath; both tree-shake. The root re-exports every subpath's names except three: [`isWithinRoot`](https://www.hyperfrontend.dev/docs/libraries/project-scope/core/path/#api-isWithinRoot) and [`workspaceRelativePath`](https://www.hyperfrontend.dev/docs/libraries/project-scope/core/path/#api-workspaceRelativePath) come from [`/core/path`](https://www.hyperfrontend.dev/docs/libraries/project-scope/core/path/), and [`clearTechDetectionCache`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/#api-clearTechDetectionCache) from [`/tech`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/).
 
-**What is this repository?** `analyzeProject(dir)` answers the whole question in one call and returns an
-[`AnalysisResult`](https://www.hyperfrontend.dev/docs/libraries/project-scope/models/#api-AnalysisResult): project type, workspace type, frameworks,
-build tools, testing frameworks, entry points, config files and a dependency summary, all in one object. Nothing is installed, built or executed to
-produce it.
-
-Each detection carries a [`confidence`](https://www.hyperfrontend.dev/docs/libraries/project-scope/heuristics/project-type/#api-ProjectTypeDetection-prop-confidence) from 0 to 100 and the evidence that earned it, and that number is the useful part: a repository with a Svelte
-dependency but no SvelteKit routing scores SvelteKit at 20, which is the signal a tool needs to ask rather than assume. When the whole report is more
-than you want, [`detectProjectType`](https://www.hyperfrontend.dev/docs/libraries/project-scope/heuristics/#api-detectProjectType) classifies the
-project alone and [`detectAll`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/#api-detectAll) runs only the technology detectors.
-Results are memoised for 30 to 60 seconds, so a loop over a monorepo does not re-read the same package twice.
-
-**Where are its pieces?** [`discoverEntryPoints`](https://www.hyperfrontend.dev/docs/libraries/project-scope/heuristics/#api-discoverEntryPoints) works
-out what the project actually starts from, reading [`exports`](https://www.hyperfrontend.dev/docs/libraries/project-scope/project/package/#api-PackageJson-prop-exports), [`main`](https://www.hyperfrontend.dev/docs/libraries/project-scope/project/package/#api-PackageJson-prop-main) and [`bin`](https://www.hyperfrontend.dev/docs/libraries/project-scope/project/package/#api-PackageJson-prop-bin) off the manifest and scoring convention and framework paths beside them, and
-[`buildDependencyGraph`](https://www.hyperfrontend.dev/docs/libraries/project-scope/heuristics/#api-buildDependencyGraph) follows first-party imports
-through the source to a graph with its roots and leaves marked. Root and workspace finders walk upwards from any nested path, so a tool handed one
-file can still locate the repository it belongs to.
-
-**How do I change it safely?** [`createTree(dir)`](https://www.hyperfrontend.dev/docs/libraries/project-scope/vfs/#api-createTree) returns a [`Tree`](https://www.hyperfrontend.dev/docs/libraries/project-scope/vfs/#api-Tree) that
-buffers every write, delete, rename and permission change in memory; `exists()` and `read()` see those pending changes, so the tree reads as though the
-edits had already landed. Committing is a free function rather than a method: `commitChanges(tree)` applies the batch to disk and reports what it did,
-`commitChanges(tree, { dryRun: true })` reports the same without touching anything, and `rollbackChanges(tree)` discards it. Paths that escape the root
-are rejected before any of that.
-
-Subpath imports narrow the surface rather than adding to it. [`/heuristics`](https://www.hyperfrontend.dev/docs/libraries/project-scope/heuristics/) is the inference layer above, [`/tech`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/) is the detector catalogue (with
-[`/tech/frontend`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/frontend/), [`/tech/build`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/build/), [`/tech/testing`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/testing/) and their siblings splitting it by category), [`/project`](https://www.hyperfrontend.dev/docs/libraries/project-scope/project/) reads package manifests, config files and
-repository roots, [`/nx`](https://www.hyperfrontend.dev/docs/libraries/project-scope/nx/) reads `nx.json` and `project.json` for Nx-shaped repos, [`/vfs`](https://www.hyperfrontend.dev/docs/libraries/project-scope/vfs/) is the transactional tree, [`/models`](https://www.hyperfrontend.dev/docs/libraries/project-scope/models/) is types only, and [`/core`](https://www.hyperfrontend.dev/docs/libraries/project-scope/core/)
-holds the filesystem, path, encoding and platform primitives everything else is built from. [`/cli`](https://www.hyperfrontend.dev/docs/libraries/project-scope/cli/) is the command layer: the package declares no [`bin`](https://www.hyperfrontend.dev/docs/libraries/project-scope/project/package/#api-PackageJson-prop-bin),
-so [`run(argv)`](https://www.hyperfrontend.dev/docs/libraries/project-scope/cli/#api-run) is how [`analyze`](https://www.hyperfrontend.dev/docs/libraries/project-scope/cli/#api-analyzeCommandDef), [`config`](https://www.hyperfrontend.dev/docs/libraries/project-scope/cli/#api-configCommandDef), [`deps`](https://www.hyperfrontend.dev/docs/libraries/project-scope/cli/#api-depsCommandDef) and [`tree`](https://www.hyperfrontend.dev/docs/libraries/project-scope/cli/#api-treeCommandDef) are invoked,
-from your own binary rather than from a shell.
+- [`analyzeProject`](https://www.hyperfrontend.dev/docs/libraries/project-scope/#api-analyzeProject): the whole report in one call, as an [`AnalysisResult`](https://www.hyperfrontend.dev/docs/libraries/project-scope/models/#api-AnalysisResult)
+- [`/heuristics`](https://www.hyperfrontend.dev/docs/libraries/project-scope/heuristics/): project type with its evidence, frameworks, entry points and the import graph
+- [`/tech`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/): every detector, with a sub-entry per category such as [`/tech/frontend`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/frontend/) or [`/tech/testing`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/testing/)
+- [`/project`](https://www.hyperfrontend.dev/docs/libraries/project-scope/project/) and [`/nx`](https://www.hyperfrontend.dev/docs/libraries/project-scope/nx/): manifests, config files, roots, directory walks and Nx workspace files
+- [`/vfs`](https://www.hyperfrontend.dev/docs/libraries/project-scope/vfs/): the staged tree, diffs, commit and rollback, and in-memory trees for tests
+- [`/cli`](https://www.hyperfrontend.dev/docs/libraries/project-scope/cli/): the commands behind [`run`](https://www.hyperfrontend.dev/docs/libraries/project-scope/cli/#api-run)
+- [`/core`](https://www.hyperfrontend.dev/docs/libraries/project-scope/core/) and [`/models`](https://www.hyperfrontend.dev/docs/libraries/project-scope/models/): the file system, path, platform and process primitives, and the shared result types
 
 Every export, option and return type is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/project-scope/#api-reference).
 
+## Limitations
+
+- **A commit is not atomic.** It stops at the first change that fails and leaves the ones before it on disk, so validate before committing. See [a commit can stop part-way](https://www.hyperfrontend.dev/docs/libraries/project-scope/vfs/#a-commit-can-stop-part-way).
+- **Versions are the declared ranges.** `^18.2.0` reads as `18.2.0`; the version installed in `node_modules/` is not consulted.
+- **Configs that are code are not evaluated.** A value a JavaScript or TypeScript config computes when it loads is not available; load the file yourself when you need it.
+- **The detectors are a fixed set.** A framework outside them is not reported, and a detector of your own cannot be registered.
+
 ## Compatibility
+
+Runs in Node.js 22.24.0 or later and not in a browser; every file system operation uses the synchronous Node.js APIs.
 
 <!-- hf:media start id="runtimes" scene="runtimes-project-scope" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 22 or later; not a target for evergreen browsers and web workers" -->
 
