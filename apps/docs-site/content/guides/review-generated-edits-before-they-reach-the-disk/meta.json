@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "type": "how-to",
+  "title": "How to review generated edits before they reach the disk",
+  "problem": "My generator writes files as it goes, so nobody can see what it will change before it does, and a failure part-way leaves a half-edited project behind.",
+  "description": "Stage a generator's or codemod's edits in memory, print them as a patch git apply accepts, then write or discard the whole batch once it is reviewed.",
+  "outcome": "A tool whose edits are staged in a tree, printed as a reviewable patch, written only when approved or previewed with a dry run, and tested against an in-memory tree.",
+  "priority": "P1",
+  "packages": ["@hyperfrontend/project-scope"],
+  "verification": {
+    "kind": "authored",
+    "verifiedAgainst": "@hyperfrontend/project-scope@0.7.3",
+    "verifiedOn": "2026-12-29"
+  },
+  "sourceLinks": [{ "label": "Versioning's file writes", "path": "libs/versioning/src/flow/executor/flush.ts" }],
+  "complexity": "intermediate",
+  "estMinutes": 12,
+  "apis": [
+    { "package": "@hyperfrontend/project-scope", "symbol": "createTree" },
+    { "package": "@hyperfrontend/project-scope", "symbol": "Tree" },
+    { "package": "@hyperfrontend/project-scope", "symbol": "Mode" },
+    { "package": "@hyperfrontend/project-scope", "symbol": "findFilesInTree" },
+    { "package": "@hyperfrontend/project-scope", "symbol": "generateAllDiffs" },
+    { "package": "@hyperfrontend/project-scope", "symbol": "formatUnifiedDiff" },
+    { "package": "@hyperfrontend/project-scope", "symbol": "FileDiff" },
+    { "package": "@hyperfrontend/project-scope", "symbol": "commitChanges" },
+    { "package": "@hyperfrontend/project-scope", "symbol": "CommitOptions" },
+    { "package": "@hyperfrontend/project-scope", "symbol": "rollbackChanges" },
+    { "package": "@hyperfrontend/project-scope", "symbol": "createMemoryTree" }
+  ],
+  "prerequisites": {
+    "knowledge": ["A Node.js tool that edits files in a project it is pointed at"]
+  },
+  "related": {
+    "guides": ["read-another-tools-config-file", "add-your-own-executor-and-generator"],
+    "reference": ["/docs/libraries/project-scope", "/docs/libraries/project-scope/vfs", "/docs/libraries/project-scope/project/traversal"],
+    "explanation": ["/docs/libraries/project-scope/architecture"]
+  },
+  "keywords": [
+    "generator",
+    "codemod",
+    "migration script",
+    "dry run",
+    "diff",
+    "unified diff",
+    "patch",
+    "git apply",
+    "virtual file system",
+    "staged changes",
+    "rollback",
+    "scaffolding"
+  ]
+}
