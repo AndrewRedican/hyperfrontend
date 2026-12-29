@@ -37,7 +37,7 @@ const HOUR_MS = 3600000
 // note: The most one service costs a turn: the read of its rules and the write that replaces them.
 const CALLS_PER_SERVICE = 2
 
-// note: How many services are asked about at once, so that a slow platform does not carry thirteen past the turn's deadline.
+// note: How many services are asked about at once, so that a slow platform does not carry every target past the turn's deadline.
 const AT_ONCE = 4
 
 /**

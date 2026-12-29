@@ -5,7 +5,7 @@ import type { ShieldSettings } from './src/settings'
  *
  * `callers` is everyone who may call the shield, each with its own key: a consumer is a service that reads the list and reports offences, under its own name, which is the name its offences are recorded under; the operator decides by hand.
  * `reasons` is the codes the kernel lacks that a consumer reports: the gateway's for a request naming a host it does not forward, which the gateway defines the same way for when it runs without the shield.
- * `kin` is the ranges an offence from which only ever gets a window: GitHub's published ranges, where the pipeline's runners and the image proxy of the READMEs live. `edge` is the public services whose edge rules carry the IPv4 exclusions, on the plan's allowance of three rules each: the gateway, Forge and the demos, each under its name in the Railway configuration.
+ * `kin` is the ranges an offence from which only ever gets a window: GitHub's published ranges, where the pipeline's runners and the image proxy of the READMEs live. `edge` is the public services whose edge rules carry the IPv4 exclusions, on the plan's allowance of three rules each: the gateway, Forge, the artifact host and the demos, each under its name in the Railway configuration.
  */
 const immutable: ShieldSettings = {
   tenant: 'hyperfrontend',
@@ -39,6 +39,7 @@ const immutable: ShieldSettings = {
     targets: [
       { name: 'gateway', serviceId: '0f253e01-6079-4587-a55b-62d5b94f91e9' },
       { name: 'forge', serviceId: 'deff1c4f-328a-4ada-8720-6712878234a7' },
+      { name: 'artifact-host', serviceId: 'f79a3396-43bb-481b-9be6-5a8ad768a6be' },
       { name: 'koi-pond', serviceId: '2fc82799-e5e5-42a7-b19c-221b7269b323' },
       { name: 'koi-vanilla', serviceId: 'f658587b-6246-4551-9252-f7b1e4946af5' },
       { name: 'koi-react', serviceId: 'ce5e3b7d-e928-4eb8-b665-e553af9c32da' },
