@@ -52,7 +52,7 @@ const TAGLINES: Record<string, string> = {
   [`${SCOPE}workspace`]: 'Runs, selects and versions the projects of a monorepo from a graph of what reaches what.',
   [`${SCOPE}data-utils`]: 'Walk, compare and repair data structures, circular references included.',
   [`${SCOPE}function-utils`]: 'Wrappers that change what a call does without changing what it looks like.',
-  [`${SCOPE}immutable-api-utils`]: 'Built-ins captured before untrusted code runs, and objects nothing can tamper with after.',
+  [`${SCOPE}immutable-api-utils`]: 'Built-ins captured before untrusted code runs, and properties no later code can reassign.',
   [`${SCOPE}json-utils`]: 'JSON Schema validation that reports every violation at once, with the pointer that found it.',
   [`${SCOPE}list-utils`]: 'FIFO and LIFO lists of objects held by reference, with the filtering and iteration to match.',
   [`${SCOPE}random-generator-utils`]: 'Seeded, reproducible random draws from real distributions, plus UUIDs.',
