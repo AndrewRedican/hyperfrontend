@@ -20,7 +20,7 @@ export type StoreErrorCode =
   | 'store-corrupt'
   | 'store-failed'
 
-/** What a store refuses or fails with. Also an `HttpError`, so the kernel's boundary renders it by its status. */
+/** What a store refuses or fails with. Also an `HttpError`, so the pipeline's boundary renders it by its status. */
 export interface StoreError extends HttpError {
   /** Which refusal or failure it is. It is also the error's message, and nothing of an argument or of an engine's own message is beside it. */
   readonly code: StoreErrorCode

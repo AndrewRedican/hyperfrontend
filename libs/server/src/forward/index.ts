@@ -1,5 +1,5 @@
 /**
- * Send a request on to another service, chosen by its host: a forward step that streams both ways under the kernel's bounds, and a host table.
+ * Send a request on to another service, chosen by its host: a forward step that streams both ways under the service's bounds, and a host table.
  *
  * @module @hyperfrontend/server/forward
  */

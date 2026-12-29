@@ -38,7 +38,7 @@ export function excludedClients(shield: Shield): Step {
 
 /** What a tripwire matches. */
 export interface TripwireOptions {
-  /** The signatures, tried in order; the kernel's when omitted. */
+  /** The signatures, tried in order; the built-in ones when omitted. */
   readonly signatures?: readonly ScannerSignature[]
 }
 

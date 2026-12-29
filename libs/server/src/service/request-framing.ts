@@ -12,7 +12,7 @@ export type FramingRefusal = 'unsupported-transfer-coding' | 'malformed-framing'
  * @returns `unsupported-transfer-coding` for a value that, trimmed and lower-cased, is not exactly `chunked`; `malformed-framing` for
  * `Transfer-Encoding` on HTTP/1.0; else `null`.
  *
- * @example Telling a coding the kernel cannot remove from plain chunking
+ * @example Telling a coding the listener cannot remove from plain chunking
  * ```typescript
  * framingRefusal({ httpVersion: '1.1', headers: { 'transfer-encoding': 'gzip, chunked' } }) // 'unsupported-transfer-coding'
  * framingRefusal({ httpVersion: '1.1', headers: { 'transfer-encoding': 'Chunked' } }) // null

@@ -7,7 +7,7 @@ import { createWeakSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/
 import { headersProblem } from './headers'
 import { isHttpError, renderFailure } from './http-error'
 
-// note: The streams that already carry the kernel's error listener, so a response passing several boundaries gathers one listener, not one per boundary.
+// note: The streams that already carry the package's own error listener, so a response passing several boundaries gathers one listener, not one per boundary.
 const guarded = /*#__PURE__*/ createWeakSet<Readable>()
 
 /**
@@ -105,10 +105,10 @@ export function isStale(body: Readable): boolean {
 }
 
 /**
- * Attaches the kernel's own no-op `error` listener to a stream, once per stream, so a failure while nothing else listens is not an uncaught exception.
+ * Attaches the package's own no-op `error` listener to a stream, once per stream, so a failure while nothing else listens is not an uncaught exception.
  * It changes nothing a consumer sees: `pipeline()`, `for await` and other listeners still receive the error.
  *
- * @param stream - A stream the kernel holds or hands out.
+ * @param stream - A stream the listener holds or hands out.
  *
  * @example Holding a stream body between a handler and the writer
  * ```typescript
@@ -125,7 +125,7 @@ export function guardStream(stream: Readable): void {
 }
 
 /**
- * Releases what a discarded value holds: a stream, or the stream body of a response, is given the kernel's error listener and destroyed.
+ * Releases what a discarded value holds: a stream, or the stream body of a response, is given the package's own error listener and destroyed.
  * Anything else, a value that is no response at all included, is left alone. It never throws.
  * Destroying releases the stream, not what feeds it.
  *

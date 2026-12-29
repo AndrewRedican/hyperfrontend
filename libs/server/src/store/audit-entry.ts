@@ -54,7 +54,7 @@ const SUBJECT = /^[!-~]{1,255}$/
 const KIND = /^[a-z][a-z0-9-]{0,31}$/
 const VIA = /^[!-~]{1,64}$/
 const TARGET = /^[ -~]{1,256}$/
-// note: The kernel's rule of an annotation's name.
+// note: The rule of an annotation's name that a step's context holds.
 const DETAIL_NAME = /^[a-z][a-z0-9_-]{0,31}$/
 
 // note: A page of a log with nothing to show: no record and neither cursor.

@@ -11,7 +11,7 @@ import { exclusionUntil } from './reasons'
 
 /** What a step saw of an offence, which the shield records against the client. */
 export interface OffenceReport {
-  /** The client's address as the kernel gives it. */
+  /** The client's address as the listener read it. */
   readonly address: string
   /** The reason code. */
   readonly code: string
@@ -82,7 +82,7 @@ export interface LocalExclusionOptions {
   readonly now: () => number
   /** The longest an exclusion is held here, in milliseconds, or `null` for as long as the policy says. */
   readonly holdMs: number | null
-  /** Tells whether a range of ours, or one our traffic may come from, holds an address. */
+  /** Tells whether an address may be the operator's own: a range the operator runs, or one its own traffic may come from, holds it. */
   readonly kin: (address: string) => boolean
 }
 
@@ -97,7 +97,7 @@ const MOST_HELD = 10000
  *
  * @example Holding a scanner's exclusion for ten minutes
  * ```typescript
- * const local = createLocalExclusions({ service: 'statistics', catalog: defineReasons(), now: Date.now, holdMs: 600000, kin: () => false })
+ * const local = createLocalExclusions({ service: 'hello', catalog: defineReasons(), now: Date.now, holdMs: 600000, kin: () => false })
  * local.add({ address: '203.0.113.7', code: 'scan.php', method: 'GET', path: '/index.php' })
  * local.find('203.0.113.7')?.until // => ten minutes from now
  * ```
@@ -168,9 +168,9 @@ export function createLocalExclusions(options: LocalExclusionOptions): LocalExcl
 export interface LocalShieldOptions {
   /** The name of the service, written into the evidence. */
   readonly service: string
-  /** The reasons, the kernel's and the service's own. */
+  /** The reasons, the built-in ones and the service's own. */
   readonly catalog: ReasonCatalog
-  /** Tells whether a range of ours holds an address; none is when omitted. */
+  /** Tells whether an address may be the operator's own, held by a range the operator runs; none is when omitted. */
   readonly kin?: (address: string) => boolean
 }
 
@@ -190,7 +190,7 @@ export interface LocalShieldDeps {
  *
  * @example A service on its own
  * ```typescript
- * const shield = localShield({ service: 'statistics', catalog: defineReasons() })
+ * const shield = localShield({ service: 'hello', catalog: defineReasons() })
  * shield.report({ address: '203.0.113.7', code: 'scan.wordpress', method: 'GET', path: '/wp-login.php' })
  * shield.find('203.0.113.7')?.until // => null: excluded until the process ends
  * ```

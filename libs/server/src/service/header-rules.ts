@@ -45,7 +45,7 @@ function withoutCaching(rule: ServeHeaderRule): ServeHeaderRule {
  * A response that refuses a shared cache is never loosened by a rule. It refuses one when its `Cache-Control`, in any spelling of the name, carries the directive `no-store` or `private`:
  * the value is read as directives separated by commas, without regard to letter case, to the whitespace around a directive or to an argument such as the one of `private="set-cookie"`.
  * Such a response keeps its `Cache-Control` as it was written and takes no `Cache-Control`, `Expires`, `Surrogate-Control`, `X-Accel-Expires` or header ending in `-Cache-Control` from a rule,
- * whatever its status and whether or not it sets a cookie. It takes every other header of a matching rule. Every failure the kernel renders says `no-store`, so each leaves this way.
+ * whatever its status and whether or not it sets a cookie. It takes every other header of a matching rule. Every failure the boundary renders says `no-store`, so each leaves this way.
  * A rule can still tighten such a response: where the rules that match the path write a `Cache-Control` that carries `no-store`, the response leaves with `Cache-Control: no-store`.
  * A response with no `Cache-Control`, or with one that carries neither directive, such as `no-cache` or `max-age=60`, takes a rule's cache headers like any other header,
  * so a handler that wants the lifetime of a rule says nothing about caching, and one whose answer belongs to one caller says `private` or `no-store`.

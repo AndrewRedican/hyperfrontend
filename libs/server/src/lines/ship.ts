@@ -61,7 +61,7 @@ export interface LineShippingDeps {
 
 /** Where the lines go, and how. */
 export interface ShipLinesOptions extends LineShippingDeps {
-  /** The store's origin, `http://logs.railway.internal:8080`: an `http` or `https` URL with no path. */
+  /** The store's origin, `http://logs.svc.internal:8080`: an `http` or `https` URL with no path. */
   readonly origin: string
   /** The writer's own key, sent as `X-Api-Key`: 32 to 256 characters of `A-Z a-z 0-9 + / = _ -`, as `openssl rand -base64 48` writes one. The store names the lines by it. */
   readonly key: string
@@ -167,7 +167,7 @@ function unheld(handle: unknown): unknown {
  * ```typescript
  * import { shipLines } from '@hyperfrontend/server/lines'
  *
- * const lines = shipLines({ origin: 'http://logs.railway.internal:8080', key: process.env.LOGS_KEY ?? '' })
+ * const lines = shipLines({ origin: 'http://logs.svc.internal:8080', key: process.env.LOGS_KEY ?? '' })
  * lines.write('import rows=4100 skipped=3')
  * await lines.flush()
  * ```

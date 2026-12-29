@@ -270,8 +270,8 @@ function decide(setup: StepSetup, request: ServiceRequest, context: BaseContext)
 }
 
 /**
- * Builds the answer to a refusal the step decided on: the kernel's own rendering of the failure, with the step's challenge on a 401, and the cookies of the readings.
- * The refusal is returned and not thrown, so a cookie can ride on it, and the step writes the `failure` annotation the kernel writes for a thrown one.
+ * Builds the answer to a refusal the step decided on: the boundary's own rendering of the failure, with the step's challenge on a 401, and the cookies of the readings.
+ * The refusal is returned and not thrown, so a cookie can ride on it, and the step writes the `failure` annotation the boundary writes for a thrown one.
  *
  * @param setup - What the step was built with.
  * @param context - The request's context.
@@ -318,7 +318,7 @@ function identityStep(name: string, authenticators: unknown, options: unknown, r
  * Builds the step that lets only an identified caller through, and the refusal that belongs to it. Everything inside the step reads the caller as `context.principal`, checked and frozen.
  * An explicit credential (a header) is read before an ambient one (a cookie), whatever the listing order. A credential that reads as refused ends the request: it never falls through to another authenticator.
  * Two explicit credentials on one request are a 401, and so is an `Authorization` header that no authenticator claimed, unless its scheme is listed in `ignoreSchemes`.
- * A request that repeats `Authorization` or `Proxy-Authorization` never reaches a step: the kernel answers it 400 `repeated-credential`.
+ * A request that repeats `Authorization` or `Proxy-Authorization` never reaches a step: the listener answers it 400 `repeated-credential`.
  * A request with no credential is answered 401 `unauthenticated` with the challenge. Refusals are returned, so the cookies of a reading ride on them;
  * a response the step adds a cookie to says exactly `Cache-Control: no-store` and loses every other header that would give it a lifetime in a cache.
  * Any other response to an identified caller that carries no `Cache-Control`, in any spelling, gets `Cache-Control: private`, so a header rule outside the step gives it no lifetime in a shared cache.

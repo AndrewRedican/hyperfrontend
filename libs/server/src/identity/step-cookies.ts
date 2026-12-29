@@ -22,7 +22,7 @@ function namesSet(response: ServiceResponse): string[] {
 /**
  * Makes response headers say that nothing may store the response: `Cache-Control` becomes exactly `no-store`, under one spelling,
  * and every other header that gives a response a lifetime in a cache is removed: `Expires`, `Surrogate-Control`, `X-Accel-Expires`
- * and any header whose name ends with `-Cache-Control`, in any case. The list is the one the kernel keeps for the answer to a failure.
+ * and any header whose name ends with `-Cache-Control`, in any case. The list is the one the boundary keeps for the answer to a failure.
  *
  * @param headers - The headers of a response that is about to carry a credential.
  * @returns A new record; the one passed in is left as it was.

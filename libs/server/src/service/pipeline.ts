@@ -89,7 +89,7 @@ function fault(context: BaseContext, code: string, error: unknown): ServiceRespo
 /**
  * Checks a value on its way out of a boundary. A value that is no valid response is released and answered by a 500;
  * so is a stream body that is no longer fresh, and a value whose body cannot be read again after the check. A stream that failed with an
- * `HttpError` is released and answered with that failure, rendered and annotated as a thrown one is. A fresh stream body gets the kernel's error listener.
+ * `HttpError` is released and answered with that failure, rendered and annotated as a thrown one is. A fresh stream body gets the package's own error listener.
  *
  * @param value - What a step returned, or what a failure rendered to.
  * @param context - The context of the boundary.
@@ -153,7 +153,7 @@ function refusal(error: HttpError, context: BaseContext): ServiceResponse {
  * A thrown or rejected `HttpError` is rendered and its code annotated; any other thrown value becomes a 500 and is reported as `step-failed`;
  * a returned value that is no valid response, or whose stream body is no longer fresh, is released, reported and replaced by a 500,
  * except a stream that failed with an `HttpError`, which is released and answered with that failure, annotated and not reported;
- * a fresh stream body gets the kernel's error listener. Nothing is reported once the context's signal has aborted.
+ * a fresh stream body gets the package's own error listener. Nothing is reported once the context's signal has aborted.
  *
  * @param run - Runs what lies behind the boundary; it may return, throw, resolve or reject.
  * @param context - The context whose `annotate`, `report` and `signal` the boundary uses.

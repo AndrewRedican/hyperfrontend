@@ -7,14 +7,14 @@ import { isShieldKey } from './key'
 
 /** The variables a service reads to reach its central shield. */
 export type ShieldVariables = {
-  /** The central shield's origin, `http://shield.railway.internal:8080`, or `null` to keep the exclusions in the process. */
+  /** The central shield's origin, `http://shield.svc.internal:8080`, or `null` to keep the exclusions in the process. */
   readonly SHIELD_ORIGIN: Variable<string | null>
   /** The service's key at the central shield, or `null`. */
   readonly SHIELD_KEY: Variable<Secret | null>
 }
 
 /**
- * Reads a service's key at its shield: 32 to 256 characters, as a connection takes it. The key is optional, with the origin, and the kernel refuses a secret with a
+ * Reads a service's key at its shield: 32 to 256 characters, as a connection takes it. The key is optional, with the origin, and the environment declaration refuses a secret with a
  * fallback, so this reader is declared no secret and keeps the text behind `reveal`, as a secret is.
  *
  * @returns A frozen reader that yields the key.
@@ -37,7 +37,7 @@ function asShieldKey(): Reader<Secret> {
  * ```typescript
  * const environment = defineEnvironment({ http: { PORT: optional(asPort(), 8080) }, shield: shieldVariables() })
  * const values = environment.load(process.env)
- * openShield({ service: 'statistics', origin: values.shield.SHIELD_ORIGIN, key: values.shield.SHIELD_KEY })
+ * openShield({ service: 'hello', origin: values.shield.SHIELD_ORIGIN, key: values.shield.SHIELD_KEY })
  * ```
  */
 export function shieldVariables(): ShieldVariables {

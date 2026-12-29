@@ -70,7 +70,7 @@ export function processOf(deps: RunDeps): ServiceProcess {
 
 /**
  * Runs a service as the whole of a process: checks a built release, loads the environment, starts, prints the started line, waits for a cause to stop, stops, and ends the process.
- * It resolves with the exit code after asking the process to exit with it, and never rejects. It is the only function of the kernel that installs fault and `disconnect` listeners on the process, and it holds the process until it ends it; `waitForShutdown` must not be used beside it, and a process runs one runner.
+ * It resolves with the exit code after asking the process to exit with it, and never rejects. It is the only function of the package that installs fault and `disconnect` listeners on the process, and it holds the process until it ends it; `waitForShutdown` must not be used beside it, and a process runs one runner.
  * While a service runs it keeps one timer pending on the clock, so a spec on the real clock stops the service it started, or its process stays alive.
  *
  * @param definition - The service: its environment, its start function, and optionally its immutable section and its two times. Any other member makes it a definition that cannot be run, as a faulty member does: a `fatal cause=definition` block that names it, and exit code 1.

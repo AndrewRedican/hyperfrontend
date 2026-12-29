@@ -19,13 +19,13 @@ export interface BodySource {
   /** Answers `100 Continue` when the client waits for it and no head was written, once the response has its socket. It is called by the one read a body has. */
   begin(): void
   /**
-   * Records whether the kernel is taking the body: a read in progress, a stream whose consumer asked for data and that the kernel has not paused since, or the discard.
+   * Records whether the listener is taking the body: a read in progress, a stream whose consumer asked for data and that the listener has not paused since, or the discard.
    *
-   * @param on - Whether the kernel is taking it from now on.
+   * @param on - Whether the listener is taking it from now on.
    */
   take(on: boolean): void
   /**
-   * Records one chunk the kernel took.
+   * Records one chunk the listener took.
    *
    * @param chunk - The chunk as it arrived.
    */
@@ -130,12 +130,12 @@ export function readWhole(source: BodySource, limit: number): Promise<Buffer> {
  * Hands a body out as a stream that has already failed, for a read asked for after its exchange ended or its body was discarded.
  *
  * @param error - What the stream failed with.
- * @returns A destroyed stream that carries the error and the kernel's error listener.
+ * @returns A destroyed stream that carries the error and the package's own error listener.
  *
  * @example Handing out a body whose exchange is over
  * ```typescript
  * const stream = cutStream(httpError(400, 'body-incomplete'))
- * stream.errored // the 400, and no uncaught exception, since the kernel listens
+ * stream.errored // the 400, and no uncaught exception, since the package listens
  * ```
  */
 export function cutStream(error: Error): Readable {
@@ -153,7 +153,7 @@ export function cutStream(error: Error): Readable {
  *
  * @param source - The body to read.
  * @param limit - The most bytes to let through; `Infinity` for no cap.
- * @returns The stream, which already carries the kernel's error listener.
+ * @returns The stream, which already carries the package's own error listener.
  *
  * @example Piping an uncapped body into a child's input
  * ```typescript
@@ -193,7 +193,7 @@ export function streamBody(source: BodySource, limit: number): Readable {
     },
     gone: () => void stream.destroy(httpError(400, 'body-incomplete')),
   })
-  // why: a data listener sets a request flowing, and nothing may flow before the stream is read, so the kernel is not taking the body until then
+  // why: a data listener sets a request flowing, and nothing may flow before the stream is read, so the listener is not taking the body until then
   req.pause()
   // why: a stream destroyed with an error while its consumer awaits something else would be an uncaught exception
   guardStream(stream)

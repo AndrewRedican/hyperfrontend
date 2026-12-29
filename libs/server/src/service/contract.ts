@@ -32,7 +32,7 @@ export interface RequestBody {
   json(limitBytes?: number): Promise<unknown>
   /**
    * The raw bytes as they arrive, with backpressure. Single use and exclusive with `bytes()`. The limit is required; `Infinity` is the only uncapped spelling.
-   * Past the limit, or when the client leaves, the stream is destroyed with an `HttpError`. The kernel listens for that error itself, so an unread stream never raises an uncaught exception; read it with `pipeline` or `for await`, which receive the failure.
+   * Past the limit, or when the client leaves, the stream is destroyed with an `HttpError`. The package listens for that error itself, so an unread stream never raises an uncaught exception; read it with `pipeline` or `for await`, which receive the failure.
    * Do not read it with `pipe()`, which neither ends nor destroys its destination when the stream is destroyed: a file or a child's input stays open.
    */
   stream(limitBytes: number): Readable
@@ -65,7 +65,7 @@ export interface ServiceRequest<Params extends object = RouteParams> extends Sta
  *   if (request.method === 'HEAD') return { status: 200, headers, body: null }
  *   const child = spawn('tar', ['-c', 'data'], { stdio: ['ignore', 'pipe', 'ignore'] })
  *   const body = new PassThrough()
- *   // until the kernel holds the stream, a failure of the child must not be an uncaught exception
+ *   // until the listener holds the stream, a failure of the child must not be an uncaught exception
  *   body.on('error', () => undefined)
  *   child.stdout.pipe(body, { end: false })
  *   child.once('error', (error) => body.destroy(error))
@@ -92,10 +92,10 @@ export interface ServiceResponse {
   readonly cookies?: readonly string[]
   /**
    * Whole bytes, a stream of bytes, or nothing. A stream must be unread when it is returned.
-   * The kernel calls `destroy()` on a stream whenever the exchange ends without the stream having been written to its end. That releases the stream, not what feeds it:
+   * The listener calls `destroy()` on a stream whenever the exchange ends without the stream having been written to its end. That releases the stream, not what feeds it:
    * a handler that returns a child process's output ends the child on the stream's `close` event, since a `HEAD` request, a 204 and a 304 destroy the stream without aborting `signal`.
-   * The source is bounded by `streamIdleTimeoutMs`, the route's or else the service's: a stream that gives no byte for that long, while the kernel waits neither on the client to take bytes nor on it to send its request body, is destroyed. The handler's duty is to end what feeds the stream on its `close`.
-   * A stream that something else can destroy with an error before the handler returns it, a child's failure to spawn for one, carries an error listener of its own from its creation: the kernel listens only once it holds the stream, and an error with no listener before then is an uncaught exception.
+   * The source is bounded by `streamIdleTimeoutMs`, the route's or else the service's: a stream that gives no byte for that long, while the listener waits neither on the client to take bytes nor on it to send its request body, is destroyed. The handler's duty is to end what feeds the stream on its `close`.
+   * A stream that something else can destroy with an error before the handler returns it, a child's failure to spawn for one, carries an error listener of its own from its creation: the package listens only once it holds the stream, and an error with no listener before then is an uncaught exception.
    */
   readonly body: Buffer | Readable | null
 }

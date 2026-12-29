@@ -23,13 +23,13 @@ export interface ServiceOptions {
   readonly headersTimeoutMs?: number
   /** Time allowed to receive one whole request once its head has arrived, body included, then 408; 60000 when omitted. A route replaces it for its own requests with its `requestTimeoutMs`. */
   readonly requestTimeoutMs?: number
-  /** How long the kernel may wait on the client for the next byte of a request body it is reading; 60000 when omitted. Past it the client gets 408 and the connection is closed. It counts only while the kernel asks for the body: not before a read, or the discard of a body nobody read once a stream answers, not while the reader holds the body back, not before a client that waits for `100 Continue` was answered. A route replaces it with its `readIdleTimeoutMs`. */
+  /** How long the listener may wait on the client for the next byte of a request body it is reading; 60000 when omitted. Past it the client gets 408 and the connection is closed. It counts only while the listener asks for the body: not before a read, or the discard of a body nobody read once a stream answers, not while the reader holds the body back, not before a client that waits for `100 Continue` was answered. A route replaces it with its `readIdleTimeoutMs`. */
   readonly readIdleTimeoutMs?: number
   /** How long an idle kept-alive connection stays open; 5000 when omitted. */
   readonly keepAliveTimeoutMs?: number
   /** How long a response write may wait for the client to take bytes before the connection is cut; 30000 when omitted. The source of a stream body is bounded by `streamIdleTimeoutMs`. */
   readonly writeIdleTimeoutMs?: number
-  /** How long a stream body may give no byte while the response waits for it, and the kernel waits neither for the client to take bytes nor for it to send its request body; 60000 when omitted. Before the first byte the client then gets 503, after it a transfer cut short. The stream is destroyed either way. A route replaces it with its `streamIdleTimeoutMs`. */
+  /** How long a stream body may give no byte while the response waits for it, and the listener waits neither for the client to take bytes nor for it to send its request body; 60000 when omitted. Before the first byte the client then gets 503, after it a transfer cut short. The stream is destroyed either way. A route replaces it with its `streamIdleTimeoutMs`. */
   readonly streamIdleTimeoutMs?: number
   /** How long `close()` waits for requests in flight before cutting them; 10000 when omitted. */
   readonly graceMs?: number
@@ -135,7 +135,7 @@ export async function startService(options: ServiceOptions, deps?: ServiceDeps):
   const server = (boundaries.createServer ?? createHttpServer)(
     {
       headersTimeout: resolved.headersTimeoutMs,
-      // why: the kernel bounds a request on its injected clock and per route; Node's timer runs on the real clock and is one value for the whole server
+      // why: the listener bounds a request on its injected clock and per route; Node's timer runs on the real clock and is one value for the whole server
       requestTimeout: 0,
       keepAliveTimeout: resolved.keepAliveTimeoutMs,
       // why: Node checks the head timeout on an interval, and a header time shorter than the interval would be noticed late

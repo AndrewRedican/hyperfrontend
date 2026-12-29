@@ -6,7 +6,7 @@ import { defineProperties, freeze, keys } from '@hyperfrontend/immutable-api-uti
 import { symbolFor } from '@hyperfrontend/immutable-api-utils/built-in-copy/symbol'
 import { headersProblem, isPlainObject, setHeader } from './headers'
 
-// note: A registered symbol, so two copies of the kernel inlined into one process recognise each other's failures.
+// note: A registered symbol, so two copies of this package inlined into one process recognise each other's failures.
 const BRAND = /*#__PURE__*/ symbolFor('@hyperfrontend/server/http-error')
 
 // note: One word of a failure code; a code is such words joined by single hyphens.
@@ -36,7 +36,7 @@ function isFailureStatus(value: unknown): value is number {
 
 /**
  * Reports whether a value is a failure code: lower-case words of letters and digits joined by single hyphens.
- * It is the one shape a code may have wherever the kernel accepts one, so that no free text reaches a log through it.
+ * It is the one shape a code may have wherever the listener accepts one, so that no free text reaches a log through it.
  *
  * @param value - The value offered as a code.
  * @returns `true` for a string matching `[a-z0-9]+(-[a-z0-9]+)*`.
@@ -88,7 +88,7 @@ export function httpError(status: number, code: string, headers?: Readonly<Recor
 }
 
 /**
- * Recognises a failure built by any copy of the kernel in the process: the kernel's mark, a status from 400 to 599, a well-formed code and a plain headers object.
+ * Recognises a failure built by any copy of this package in the process: the package's mark, a status from 400 to 599, a well-formed code and a plain headers object.
  *
  * @param value - Anything a step threw or rejected with.
  * @returns `true` only for a marked object whose fields are well formed; it never throws.

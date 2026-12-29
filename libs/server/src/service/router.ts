@@ -23,7 +23,7 @@ export interface RouteOptions {
   readonly timeoutMs?: number
   /** The time allowed to receive this route's whole request once its head has arrived, in milliseconds, in place of the service's `requestTimeoutMs`: higher or lower. Past it the client gets 408 and the connection is closed. It counts from the arrival of the request, so the time steps took before the route was chosen is part of it. */
   readonly requestTimeoutMs?: number
-  /** How long the kernel may wait on the client for the next byte of this route's request body, in milliseconds, in place of the service's `readIdleTimeoutMs`: higher or lower. */
+  /** How long the listener may wait on the client for the next byte of this route's request body, in milliseconds, in place of the service's `readIdleTimeoutMs`: higher or lower. */
   readonly readIdleTimeoutMs?: number
   /** How long a stream body that answers this route may give no byte, in milliseconds, in place of the service's `streamIdleTimeoutMs`: higher or lower. */
   readonly streamIdleTimeoutMs?: number

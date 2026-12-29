@@ -19,7 +19,7 @@ export interface RequestPlan {
   readonly method: string
   /** The `Host` of the upstream: the origin's host and port as the URL parser writes them. */
   readonly host: string
-  /** The client's address as the gateway's own kernel read it, written only when it is an IP address. */
+  /** The client's address as the gateway's own listener read it, written only when it is an IP address. */
   readonly client: string
   /** The header the key goes under and the key, or `null` for an upstream without one. */
   readonly key: ForwardKey | null
@@ -29,7 +29,7 @@ export interface RequestPlan {
   readonly length: number
 }
 
-/** An upstream's answer headers, translated for the kernel's response. */
+/** An upstream's answer headers, translated for the service's response. */
 export interface TranslatedHeaders {
   /** One string per header, names in lower case. */
   readonly headers: Readonly<Record<string, string>>
@@ -112,7 +112,7 @@ export function connectionTokens(value: string | readonly string[] | undefined):
  * forwarding, then what the forwarder writes itself; then `Host`, one `X-Forwarded-For` entry, the key and the framing are written, with
  * `Expect: 100-continue` for a request with a body. Every other header passes as received.
  *
- * @param headers - The client's headers, as the kernel handed them to the step.
+ * @param headers - The client's headers, as the listener handed them to the step.
  * @param plan - What the forwarder writes.
  * @returns The headers of the upstream request, names in lower case.
  *
@@ -120,9 +120,9 @@ export function connectionTokens(value: string | readonly string[] | undefined):
  * ```typescript
  * requestHeaders(
  *   { host: 'api.example', 'transfer-encoding': 'chunked', 'x-forwarded-for': '198.51.100.1, 203.0.113.5', 'x-api-key': 'client-key' },
- *   { method: 'POST', host: 'run-state.railway.internal:8080', client: '203.0.113.5', key: { header: 'x-gateway-key', value: secret }, framing: 'chunked', length: 0 }
+ *   { method: 'POST', host: 'runs.svc.internal:8080', client: '203.0.113.5', key: { header: 'x-gateway-key', value: secret }, framing: 'chunked', length: 0 }
  * )
- * // => { 'x-api-key': 'client-key', host: 'run-state.railway.internal:8080', 'x-forwarded-for': '203.0.113.5',
+ * // => { 'x-api-key': 'client-key', host: 'runs.svc.internal:8080', 'x-forwarded-for': '203.0.113.5',
  * //      'x-gateway-key': secret, 'transfer-encoding': 'chunked', expect: '100-continue' }
  * ```
  */
@@ -161,7 +161,7 @@ export function requestHeaders(headers: IncomingHttpHeaders, plan: RequestPlan):
 }
 
 /**
- * Translates an upstream's answer headers into the kernel's response: the hop-by-hop headers and every name the upstream's `Connection`
+ * Translates an upstream's answer headers into the service's response: the hop-by-hop headers and every name the upstream's `Connection`
  * lists are removed; each non-empty `Set-Cookie` line becomes one cookie, in order; a header HTTP allows once collapses to one value when its
  * repeats are equal and is refused when they differ; any other repeated header is joined with `, `.
  *

@@ -48,7 +48,7 @@ function requestHost(header: string | undefined): string | null {
 /**
  * Builds a step that runs the step the request's host names, and calls `next` for a host the table does not hold. The host is the `Host`
  * header, lower-cased, without a port; a bracketed literal, a malformed port, a trailing dot, an empty value or no `Host` at all matches
- * nothing. A repeated `Host` never reaches a step: the kernel refuses it with 400. A match annotates `host` with the table's key, never the
+ * nothing. A repeated `Host` never reaches a step: the listener refuses it with 400. A match annotates `host` with the table's key, never the
  * header as sent, and the chosen step receives the outer `next`, so a step that delegates reaches the step after this one.
  *
  * @param table - Lower-case host names, 1 to 64 of them, each to a step: a `forward`, a `router` or a refusal.
@@ -60,10 +60,10 @@ function requestHost(header: string | undefined): string | null {
  * import { startService } from '@hyperfrontend/server'
  * import { byHost, forward } from '@hyperfrontend/server/forward'
  *
- * const runs = forward({ origin: 'http://run-state.railway.internal:8080', name: 'runs', plainHttpHosts: ['.railway.internal'] })
- * const stats = forward({ origin: 'http://statistics.railway.internal:8080', name: 'stats', plainHttpHosts: ['.railway.internal'] })
+ * const runs = forward({ origin: 'http://runs.svc.internal:8080', name: 'runs', plainHttpHosts: ['.svc.internal'] })
+ * const stats = forward({ origin: 'http://stats.svc.internal:8080', name: 'stats', plainHttpHosts: ['.svc.internal'] })
  * await startService({ port: 8080, steps: [byHost({ 'runs.example': runs, 'stats.example': stats })] })
- * // a request for any other host reaches the step after byHost, here the kernel's 404
+ * // a request for any other host reaches the step after byHost, here the 404 a pipeline answers past its last step
  * ```
  */
 export function byHost<Needs extends object = NoContext>(table: HostTable<Needs>): Step<Needs> {

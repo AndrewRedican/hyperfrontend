@@ -192,7 +192,7 @@ export function parseRange(text: string): AddressRange | null {
  * Names the range an address is excluded and counted by: an IPv4 address alone, an IPv6 address by its first 64 bits, since the rest of
  * one is free to whoever holds the prefix.
  *
- * @param address - The client's address as the kernel gives it.
+ * @param address - The client's address as the listener read it.
  * @returns The range, or `null` when the text is no address.
  *
  * @example Two addresses of one IPv6 network share a range
@@ -211,7 +211,7 @@ export function subjectRange(address: string): AddressRange | null {
  * Names what a request is counted against by a rate limit: an IPv4 address as it is, an IPv6 address by its first 64 bits, and
  * `unknown` for text that is no address, so every malformed or missing address shares one count rather than escaping all of them.
  *
- * @param address - The client's address as the kernel gives it, empty where the socket reports none.
+ * @param address - The client's address as the listener read it, empty where the socket reports none.
  * @returns The key of the count.
  *
  * @example Two addresses of one IPv6 network share a count

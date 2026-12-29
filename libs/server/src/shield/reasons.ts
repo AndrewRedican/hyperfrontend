@@ -9,8 +9,8 @@ import { isIntegerBetween } from '../service/option-checks'
 export type ReasonKind = 'exclude' | 'allow' | 'lift' | 'ignore'
 
 /**
- * How sure an exclusion's reason is that the traffic is hostile: `definite` when no traffic of ours could ever send it, `dubious` when there
- * is reason to believe it might be ours.
+ * How sure an exclusion's reason is that the traffic is hostile: `definite` when no client of the operator's own could ever send it,
+ * `dubious` when the traffic might be the operator's own.
  */
 export type ReasonCertainty = 'definite' | 'dubious'
 
@@ -92,7 +92,7 @@ function other(code: string, kind: Exclude<ReasonKind, 'exclude'>, title: string
 }
 
 /**
- * The reasons the kernel knows. A scanner's request for something no service here could ever serve is `definite`; a request that our own
+ * The built-in reasons. A scanner's request for something the deployment never serves is `definite`; a request the operator's own
  * tools could make by mistake, and going past a rate limit, are `dubious`.
  */
 export const KNOWN_REASONS: readonly ExclusionReason[] = /*#__PURE__*/ freeze(
@@ -237,7 +237,7 @@ function reasonProblems(reason: ExclusionReason, index: number): string[] {
 }
 
 /**
- * Builds a catalog from the kernel's reasons and a service's own. A service may add codes, never redefine one: a stored entry must read the
+ * Builds a catalog from the built-in reasons and a service's own. A service may add codes, never redefine one: a stored entry must read the
  * same in every service.
  *
  * @param own - The service's own reasons; none when omitted.
@@ -284,12 +284,12 @@ export interface StandingExclusion {
 /**
  * Decides when an exclusion ends, by the policy every shield applies:
  *
- * 1. A definite reason against an address that is not kin (no range of ours holds it) excludes indefinitely.
+ * 1. A definite reason against an address that is not kin, one that no range of the operator's own holds, excludes indefinitely.
  * 2. Anything else gets the reason's window. A repeat while an earlier window is open doubles that window instead, up to thirty days.
  * 3. An exclusion never becomes shorter than it stands, and never indefinite unless rule 1 says so.
  *
  * @param reason - The reason of the new offence; an exclusion's.
- * @param kin - Whether a range of ours, or one our traffic may come from, holds the address.
+ * @param kin - Whether the address may be the operator's own: a range the operator runs, or one its own traffic may come from, holds it.
  * @param standing - The exclusion the address has now, or `null` for none.
  * @param now - The time of the offence, in milliseconds since the epoch.
  * @returns When the exclusion ends, or `null` for never.
@@ -298,7 +298,7 @@ export interface StandingExclusion {
  * ```typescript
  * const wordpress = catalog.find('scan.wordpress')
  * exclusionUntil(wordpress, false, null, now) // => null: indefinite
- * exclusionUntil(wordpress, true, null, now) // => now + one day: the address may be ours
+ * exclusionUntil(wordpress, true, null, now) // => now + one day: the address may be the operator's own
  * exclusionUntil(catalog.find('rate.exceeded'), false, { since: now - 600000, until: now + 3000000 }, now) // => now + two hours: a repeat doubles the window
  * ```
  */
