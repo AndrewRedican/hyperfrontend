@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to harden your code against prototype pollution",
   "problem": "Anything else running on the page can add to Object.prototype or reassign a built-in like Array.isArray, and my authorisation checks, serialisers, and dispatch tables inherit the lie without an error anywhere.",
+  "description": "Keep authorisation checks, serialisers and dispatch tables honest after another script pollutes Object.prototype or reassigns a built-in like Array.isArray.",
   "outcome": "Built-in references captured before untrusted code runs, own-property checks that a polluted prototype cannot answer for, and lookup objects with no prototype chain to inherit from.",
   "priority": "P0",
   "packages": ["@hyperfrontend/immutable-api-utils"],

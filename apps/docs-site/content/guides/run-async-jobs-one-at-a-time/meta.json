@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to run async jobs one at a time, in order",
   "problem": "My writes need to happen one at a time and in order, and the array-plus-busy-flag queue I wrote breaks the moment a second caller starts it, a rejected job leaves the flag stuck, or a retry queues the same work twice.",
+  "description": "Build an async FIFO queue that runs jobs one at a time in arrival order, accepts work while draining, survives a job that throws and supports cancelling.",
   "outcome": "A queue that runs jobs strictly in arrival order, accepts more work while it is draining without starting a second pump, keeps going when a job throws, and answers what is still waiting and what can still be cancelled.",
   "priority": "P1",
   "packages": ["@hyperfrontend/list-utils"],

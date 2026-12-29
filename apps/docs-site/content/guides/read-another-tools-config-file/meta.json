@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to read another tool's config file",
   "problem": "My tool needs to read a project's tsconfig, bundler, or environment configuration, and every attempt turns into a list of seven candidate filenames per tool plus a JSON.parse that throws on the comments TypeScript allows.",
+  "description": "Find and read a project's tsconfig, bundler or dotenv config by the tool that owns it, with comments in JSON parsed and extends chains followed.",
   "outcome": "A tool that locates a config by which tool owns it rather than by filename, reads JSON-with-comments and dotenv values, walks the extends chain, hands code configs to a loader, and can list every config a directory holds.",
   "priority": "P1",
   "packages": ["@hyperfrontend/project-scope"],

@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to make a service safe to use before it is ready",
   "problem": "A shared service with async setup only ever serves one of its two callers: whoever subscribed early waits for a signal, and whoever subscribed late missed the signal that already fired, so I end up guarding every call site with an isReady check that can go stale between the check and the subscribe.",
+  "description": "Fix the async startup race in a shared service: callers subscribe before or after setup finishes and all run once it is usable, with no isReady check.",
   "outcome": "A service whose callers subscribe whenever they load, before or after setup completes, each running as soon as it is usable, with concurrent starts sharing one setup, the same subscriptions covering shutdown, and repeat starts costing nothing.",
   "priority": "P1",
   "packages": ["@hyperfrontend/state-machine"],

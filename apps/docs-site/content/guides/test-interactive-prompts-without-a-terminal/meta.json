@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to test interactive prompts without a terminal",
   "problem": "My CLI's prompts are the only part of it with no tests, because a test runner has no TTY to give them and driving raw keystrokes from a spawned process is more machinery than the code being tested.",
+  "description": "Unit test CLI prompts without a TTY by driving them through two streams: submitted answers, highlighted choices, rejected input and Ctrl+C.",
   "outcome": "A fake terminal built from two streams that drives any prompt in the package, with tests covering a submitted answer, a highlighted choice, a validator that rejects and then accepts, and a Ctrl+C cancellation.",
   "priority": "P1",
   "packages": ["@hyperfrontend/questions"],

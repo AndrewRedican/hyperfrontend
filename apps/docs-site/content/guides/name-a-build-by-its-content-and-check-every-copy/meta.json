@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to name a build by its content and check every copy of it",
   "problem": "A name and a version can be built twice into different bytes, so I cannot tell whether the copy on a server, in a cache or in a download is the build I tested.",
+  "description": "Name each build by the SHA-256 digest of a manifest of its files, and refuse any copy on a server, in a cache or in a download whose files differ.",
   "outcome": "Every build carries a manifest of its files and is named by the manifest's digest, and a script refuses any copy whose files differ from that build or whose digest is not the one recorded.",
   "priority": "P2",
   "packages": ["@hyperfrontend/server"],

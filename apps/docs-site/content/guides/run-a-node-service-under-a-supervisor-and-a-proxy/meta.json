@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to run a Node.js service under a supervisor and a proxy",
   "problem": "My service runs fine from a terminal, but in production something else starts and stops it: a deploy cuts requests in flight, a missing variable turns into a restart loop, the load balancer answers a 502 now and then, and neither the exit code nor the log tells the platform or me which of those happened.",
+  "description": "Deploy a Node.js service so systemd, Docker or Kubernetes can probe it, stop it on SIGTERM without cutting requests, and act on its exit codes behind a proxy.",
   "outcome": "A service whose start command lets the terminate signal through, whose started line and two probes tell the platform when it is up and when to send traffic, whose three exit codes drive the restart policy, whose stop finishes requests in flight inside the supervisor's wait and exits with code 0, and whose idle timeout and forwarded address agree with the proxy in front.",
   "priority": "P1",
   "packages": ["@hyperfrontend/server"],

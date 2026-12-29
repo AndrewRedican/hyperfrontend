@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to close a feature without losing unsaved work",
   "problem": "The host owns the frame and can tear it out whenever it likes, but only the embedded feature knows whether a draft, an armed timer, or an unsent edit is still inside, and removing an iframe fires nothing the feature can act on.",
+  "description": "Close an embedded iframe feature without losing a draft: it declares unsaved work, the host checks before teardown, and the feature gets a last flush.",
   "outcome": "A feature that declares unsaved work as it changes, a host that takes that declaration into account before starting a teardown, a last flush window on a channel that still delivers, and a close control inside the feature that asks the host rather than acting alone.",
   "priority": "P1",
   "packages": ["@hyperfrontend/features"],

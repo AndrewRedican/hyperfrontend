@@ -17,6 +17,7 @@ function guide(slug: string, packageName: string, priority: GuideIndexEntry['pri
     type: 'how-to',
     title: slug,
     problem: `${slug} problem`,
+    description: `${slug} description`,
     outcome: `${slug} outcome`,
     priority,
     packages: [packageName],

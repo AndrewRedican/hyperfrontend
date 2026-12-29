@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to let CI jobs write to your service without a stored secret",
   "problem": "My CI jobs need to write to a service of mine, and a key stored in the CI host can be read by any workflow that sees it and works until someone rotates it.",
+  "description": "Let named GitHub Actions, GitLab CI or Forgejo Actions jobs write to your service with the short-lived OIDC token their host signs, and no stored secret.",
   "outcome": "A service that admits only the jobs it names, by repository id, branch and workflow file, through the short-lived token each job's host signs, and a job script that asks for that token on GitHub Actions, GitLab CI or Forgejo Actions.",
   "priority": "P1",
   "packages": ["@hyperfrontend/server", "@hyperfrontend/forge"],

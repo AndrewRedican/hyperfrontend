@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to run one shield for every service",
   "problem": "Each of my services keeps its own list of excluded clients, so a scanner one service refuses starts fresh at the next, and nothing decides an exclusion once for all of them.",
+  "description": "Share one client blocklist across all your services: each reports the scanners it catches to a central shield and refuses from the list it serves.",
   "outcome": "A central shield that takes the offences every service reports, decides each by the kernel's policy under the reporting service's key, and serves one list that every service refuses from, still refusing from its last list while the central shield is down.",
   "priority": "P1",
   "packages": ["@hyperfrontend/server"],

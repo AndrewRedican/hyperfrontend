@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to open a pull request when you push",
   "problem": "Every branch takes two steps to propose: a push, then a pull request opened by hand in the host's page or a second CLI, with a title and a description typed again.",
+  "description": "Push a branch and open its pull request or merge request on GitHub, GitLab or Forgejo with one hf push command, which finds the open one on later pushes.",
   "outcome": "One hf push that pushes the branch and opens its pull request or merge request on GitHub, GitLab or Forgejo, with your title and description, and finds the one already open on the next push.",
   "priority": "P1",
   "packages": ["@hyperfrontend/workspace", "@hyperfrontend/forge"],

@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to configure and run TypeScript tests on Node's test runner",
   "problem": "node:test runs TypeScript files through type stripping, but it resolves no extensionless imports or path aliases, has no environment concept for a DOM, and lets a file nobody tested through a full-coverage gate.",
+  "description": "Run TypeScript specs on Node's built-in test runner with path aliases resolved, a jsdom environment for DOM tests and a coverage gate per project.",
   "outcome": "A project whose TypeScript specs run with npm test in a Node environment and a jsdom environment, through one test.config.ts and a ten-line driver, with a merged coverage table and a run that fails on an unmeasured file.",
   "priority": "P0",
   "packages": ["@hyperfrontend/testing"],

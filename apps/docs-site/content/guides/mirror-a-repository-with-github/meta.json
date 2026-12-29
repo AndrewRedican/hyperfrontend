@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to mirror a repository with GitHub",
   "problem": "I want my repository on my own server and on GitHub at the same time, so that an outage or a locked account on one side does not stop my work, and I do not want everybody to push twice.",
+  "description": "Keep one repository on your own Forge server and on GitHub, mirrored in the direction you choose, so an outage on either side does not stop your work.",
   "outcome": "One repository held in two places and kept in step by Forge, in the direction you choose, with a way to see when the two disagree.",
   "priority": "P1",
   "packages": ["@hyperfrontend/forge", "@hyperfrontend/workspace"],

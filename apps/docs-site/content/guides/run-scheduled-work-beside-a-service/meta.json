@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to run scheduled work beside a service",
   "problem": "My service has to refresh, collect or clean something on an interval, and a timer I manage myself overlaps a slow run, keeps the process from stopping cleanly, logs nothing I can read, runs once in every replica and starts over at every restart.",
+  "description": "Run cron-style work on an interval inside a Node.js service, one run at a time, stopped cleanly on shutdown and kept to one replica across restarts.",
   "outcome": "A schedule started beside the listener that runs one turn at a time on an interval read from the environment, stops its turn through a signal when the service stops, writes one line per turn, keeps the service unready until the first turn completes, retries a failed turn sooner, and, with a shared store, runs in one replica and remembers its last run across restarts.",
   "priority": "P1",
   "packages": ["@hyperfrontend/server", "@hyperfrontend/time-utils"],

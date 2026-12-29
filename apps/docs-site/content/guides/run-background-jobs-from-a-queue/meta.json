@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to run background jobs from a queue",
   "problem": "A request starts work that is slow or that can fail, such as sending an email, and I want to answer at once, have the work done soon after, and not lose it when the provider is down or my service restarts.",
+  "description": "Answer a request with 202 and send the email later from a SQLite-backed job queue, with a worker beside the service, retries with backoff and no broker.",
   "outcome": "A route that adds a job and answers 202, a worker beside the service that does the jobs one by one, failed jobs tried again with growing waits, and a queue that survives a restart without a broker to run.",
   "priority": "P1",
   "packages": ["@hyperfrontend/server"],

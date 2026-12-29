@@ -17,6 +17,7 @@ import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { logger } from '@hyperfrontend/logging'
+import { descriptionProblems } from '../src/lib/page-description'
 import { extractMarkdownSections } from '../src/lib/slug'
 import { repoDirectory, repoFile } from './repo'
 
@@ -87,6 +88,9 @@ function validateMeta(meta: GuideMeta, unit: GuideUnit, libraries: LibrarySource
   if (!meta.title || typeof meta.title !== 'string') errors.push(`${at}: title is required`)
   if (!meta.problem || typeof meta.problem !== 'string') errors.push(`${at}: problem is required`)
   if (!meta.outcome || typeof meta.outcome !== 'string') errors.push(`${at}: outcome is required`)
+  // why: the description is what a search result and a link card show of the guide, so it is written for them and held to the snippet budget here, where it is authored, rather than cut to fit when a page is rendered
+  for (const problem of descriptionProblems(typeof meta.description === 'string' ? meta.description : undefined))
+    errors.push(`${at}: description: ${problem}`)
   if (!GUIDE_PRIORITIES.includes(meta.priority)) errors.push(`${at}: priority must be one of ${GUIDE_PRIORITIES.join(', ')}`)
 
   // why: A guide belongs to the docs site, not to a package tree, so `packages` is the only statement of which packages it concerns; the first entry is the one the guide is primarily about and drives its placement on library pages.
@@ -384,6 +388,7 @@ function toIndexEntry(unit: GuideUnit, meta: GuideMeta, compiled: string): Guide
     type: meta.type,
     title: meta.title,
     problem: meta.problem,
+    description: meta.description,
     outcome: meta.outcome,
     priority: meta.priority,
     packages: meta.packages,

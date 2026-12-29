@@ -3,6 +3,7 @@
   "type": "tutorial",
   "title": "Build a setup wizard for your CLI",
   "problem": "My CLI takes its setup from a wall of flags nobody remembers, and every attempt at an interactive version turns into raw-mode handling, signal handlers, and a validation branch after every question.",
+  "description": "Build an interactive setup wizard for a Node.js CLI with @hyperfrontend/questions: four prompts, validation as you type and a clean exit on Ctrl+C.",
   "outcome": "A working create-service command that asks four questions, rejects a name it cannot use while the reader is still typing, backs out cleanly on Ctrl+C from any step, and writes a project from the answers.",
   "priority": "P0",
   "packages": ["@hyperfrontend/questions"],

@@ -104,6 +104,8 @@ export interface GuideMeta {
   title: string
   /** The reader problem this guide solves; primary index and discovery text */
   problem: string
+  /** The sentence a search result and a link card show under the guide's title: what the reader gets from it, written to be read alone, within the snippet budget of src/lib/page-description.ts */
+  description: string
   /** What the reader has working at the end */
   outcome: string
   /** Editorial priority */
@@ -174,6 +176,8 @@ export interface GuideIndexEntry {
   title: string
   /** The reader problem this guide solves */
   problem: string
+  /** The guide's search and link-card description */
+  description: string
   /** What the reader has working at the end */
   outcome: string
   /** Editorial priority */

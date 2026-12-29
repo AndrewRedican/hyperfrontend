@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to ship a service as one sealed directory",
   "problem": "My service needs node_modules, its sources and the right settings on the server, and nothing stops it from starting on a half-finished copy, a file someone edited there, or settings that are not the ones I tested.",
+  "description": "Build a Node.js service into one directory that starts with node alone, carries its build-time settings, and refuses to start if any file has changed.",
   "outcome": "A build that writes the service, every package it imports, its settings fixed at build time and its files into one directory that starts with node alone, names its release digest in the started line, builds other deployments' settings from the same sources, and refuses to start with exit code 78 when any file in it differs from what the build wrote.",
   "priority": "P1",
   "packages": ["@hyperfrontend/workspace", "@hyperfrontend/server"],

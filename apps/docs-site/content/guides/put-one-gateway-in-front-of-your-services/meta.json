@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to put one gateway in front of your private services",
   "problem": "Each of my services has its own public address, so each needs its own limits and defences, and nothing stops a client from going round whatever I put in front of them.",
+  "description": "Run one public API gateway that routes requests by host to services on your private network, counts each client once, and refuses anyone going round it.",
   "outcome": "One public gateway that forwards each request to its service by host over the private network, counts every client once, and carries a key that each service checks, so a service refuses any request that did not come through the gateway.",
   "priority": "P1",
   "packages": ["@hyperfrontend/server"],

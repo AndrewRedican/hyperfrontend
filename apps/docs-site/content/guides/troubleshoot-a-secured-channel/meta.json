@@ -3,6 +3,7 @@
   "type": "troubleshooting",
   "title": "Troubleshooting a secured channel",
   "problem": "A channel that pins a security envelope is not behaving as I expect: messages go missing, a handshake is refused, the session closes on its own, a call throws about the shared key, or an error carries a code I do not recognise.",
+  "description": "Match dropped messages, refused handshakes, closed sessions and unfamiliar security error codes on a secured channel to their cause and the one fix.",
   "outcome": "Each symptom matched to what the envelope is doing and the one change that resolves it, with the migration guide as the fix for everything that traces back to v1 or v2.",
   "priority": "P0",
   "packages": ["@hyperfrontend/features", "@hyperfrontend/nexus", "@hyperfrontend/network-protocol"],

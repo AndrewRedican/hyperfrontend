@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to test a package the way a consumer installs it",
   "problem": "My library passes every test in the workspace, where path aliases, loader hooks and a hoisted node_modules resolve whatever the source asks for, and then a consumer runs npm install and the published entry fails to load or throws on the first call.",
+  "description": "Install your packed npm tarball outside the workspace and check that every exports entry loads with import and require under plain Node before you publish.",
   "outcome": "A suite that installs the packed tarball into a directory outside the workspace, loads every exports entry under plain Node with import and with require, calls the package from a child process the way a consumer does, and can repeat all of that on the oldest Node release the package declares.",
   "priority": "P1",
   "packages": ["@hyperfrontend/testing"],

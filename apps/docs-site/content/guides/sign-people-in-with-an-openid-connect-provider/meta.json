@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to sign people in with an OpenID Connect provider",
   "problem": "People must sign in to my service with the accounts they already have at my organisation's OpenID Connect provider, and I do not want to hand-roll the code flow, PKCE, id token checks and cookie sessions, or ship a sign-out that leaves a copied cookie working.",
+  "description": "Add OpenID Connect sign-in to a Node.js service: code flow with PKCE, an encrypted session cookie, roles from claims and a sign-out that revokes the session.",
   "outcome": "Sign-in, callback and sign-out routes at one provider, an encrypted session cookie read by an identity step, roles mapped from the provider's claims, state-changing routes held to the service's own origin, and a sign-out that revokes the session on the server.",
   "priority": "P1",
   "packages": ["@hyperfrontend/server"],

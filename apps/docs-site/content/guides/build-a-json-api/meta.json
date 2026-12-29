@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to build a JSON API",
   "problem": "I need an HTTP API that takes and returns JSON, refuses bad input with a useful answer, can be called from my web page on another origin, and does not fall over when one client sends too many requests.",
+  "description": "Build an HTTP JSON API in Node.js with typed routes, request validation, clear 400 and 422 errors, CORS for your web page and a per-client rate limit.",
   "outcome": "A service with typed routes, JSON bodies read under a size limit and checked, clear 400, 404 and 422 answers, access for the web page you name, a limit on how often one address may call it, and data that survives a restart.",
   "priority": "P1",
   "packages": ["@hyperfrontend/server"],

@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to put routes behind an identity check",
   "problem": "My service has a router and some of its routes must answer only a verified caller, some only a caller with a given role, but an identity check placed by guesswork also refuses the platform's probes and the browser's preflights, hands the caller to handlers untyped, and writes the path of every refused request into the log.",
+  "description": "Protect some or all routes of a Node.js service with authentication and role checks, a typed caller in the context, and probes and CORS preflights let through.",
   "outcome": "An identity step built from the identity entry that verifies the caller and adds it to the context as a typed principal, standing in front of a whole router or inside single routes by choice, with a role check behind it, probes and preflights answered ahead of it, and refusals logged by route name wherever the path must stay out of the log.",
   "priority": "P1",
   "packages": ["@hyperfrontend/server"],

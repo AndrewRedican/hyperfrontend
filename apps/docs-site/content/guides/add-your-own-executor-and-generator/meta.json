@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to add your own executor and generator to a workspace",
   "problem": "A workspace needs checks and scaffolding particular to its own repository, and wants them run with the same command as the packaged targets rather than as loose scripts.",
+  "description": "Write a workspace executor and generator in TypeScript, with no build step, and run them with hf run and hf generate like the packaged targets.",
   "outcome": "A local project whose executor runs as a target with typed, schema-defaulted options, and whose generator composes the packaged library generator, both written in TypeScript with no build step.",
   "priority": "P1",
   "packages": ["@hyperfrontend/workspace"],
