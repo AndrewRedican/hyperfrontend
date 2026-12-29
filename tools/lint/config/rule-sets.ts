@@ -14,6 +14,7 @@ export const REQUIRE_JSDOC = {
     'exported-default-class',
     'exported-arrow-variable',
     'exported-function-variable',
+    'exported-variable',
     'interface',
     'type-alias',
     'property-signature',
