@@ -5,13 +5,11 @@ import type { TypeDocOutput, TypeDocNode } from './types'
 import { useState, useMemo, useCallback, useEffect } from 'react'
 import { values } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { useHashNavigation } from '../../hooks/use-hash-navigation'
-import { AnchorLink } from '../anchor-link'
 import { flattenExports, groupByKind, hasModules } from './api-exports'
 import { ApiSearchFilter, defaultFilters } from './api-search-filter'
 import { FunctionSignature } from './function-signature'
 import { ModuleGroupedView } from './module-grouped-view'
 import { TypeDefinition } from './type-definition'
-import { TYPE_EXPRESSION_ATTRIBUTES, TypeLink } from './type-link'
 
 type ViewMode = 'flat' | 'grouped'
 
@@ -250,7 +248,7 @@ export function ApiReference({ data }: ApiReferenceProps) {
           </h3>
           <div className="divide-y divide-slate-200 dark:divide-slate-800">
             {filteredExports.variables.map((variable) => (
-              <VariableItem key={variable.id} node={variable} />
+              <TypeDefinition key={variable.id} node={variable} level={4} />
             ))}
           </div>
         </section>
@@ -269,38 +267,6 @@ export function ApiReference({ data }: ApiReferenceProps) {
             ))}
           </div>
         </section>
-      )}
-    </div>
-  )
-}
-
-/**
- * Props for the inline {@link VariableItem} renderer used in the API reference list.
- */
-type VariableItemProps = { node: TypeDocNode }
-
-function VariableItem({ node }: VariableItemProps) {
-  return (
-    <div className="pt-8 pb-4 first:pt-4" id={`api-${node.name}`}>
-      <div className="flex items-start gap-2 group">
-        <AnchorLink id={`api-${node.name}`} />
-        <span className="api-kind px-2 py-0.5 font-medium rounded-sm bg-green-100 text-green-700 dark:bg-green-900/50 dark:text-green-400">
-          const
-        </span>
-        <h4 className="api-symbol min-w-0 flex-auto text-slate-900 dark:text-white">{node.name}</h4>
-      </div>
-      {node.type && (
-        <div className="mt-2 ml-16 text-sm">
-          <span className="text-slate-500">Type:</span> <TypeLink type={node.type} />
-        </div>
-      )}
-      {node.defaultValue && (
-        <div className="mt-1 ml-16 text-sm">
-          <span className="text-slate-500">Value:</span>{' '}
-          <code className="api-type text-slate-700 dark:text-slate-300" {...TYPE_EXPRESSION_ATTRIBUTES}>
-            {node.defaultValue}
-          </code>
-        </div>
       )}
     </div>
   )

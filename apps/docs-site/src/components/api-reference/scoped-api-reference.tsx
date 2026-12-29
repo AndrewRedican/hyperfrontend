@@ -1,31 +1,44 @@
+import type { MarkdownSection } from '../../lib/slug'
+import type { EntryModel } from './api-entries'
 import type { KindGroups } from './api-exports'
-import type { TypeDocNode, TypeDocOutput } from './types'
+import type { EntryPointLink } from './entry-points'
+import type { TypeDocNode } from './types'
+import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { AnchorLink } from '../anchor-link'
-import { H2 } from '../heading-with-anchor'
-import { countGroups, groupByKind, scopedExports } from './api-exports'
+import { H2, H3 } from '../heading-with-anchor'
+import { moduleSubpath } from './api-entries'
+import { countGroups, groupByKind, moduleImportPath } from './api-exports'
+import { EntryPointList } from './entry-points'
 import { FunctionSignature } from './function-signature'
 import { TypeDefinition } from './type-definition'
 import { ReflectionKind } from './types'
 
+/** The kind sections in page order: group, heading, glyph colour, glyph, anchor slug. */
+export const SCOPED_KIND_SECTIONS: Array<[keyof KindGroups, string, string, string, string]> = [
+  ['functions', 'Functions', 'text-blue-500', 'ƒ', 'functions'],
+  ['classes', 'Classes', 'text-amber-500', '◇', 'classes'],
+  ['interfaces', 'Interfaces', 'text-purple-500', '◈', 'interfaces'],
+  ['types', 'Types', 'text-teal-500', '◆', 'types'],
+  ['variables', 'Variables', 'text-green-500', '●', 'variables'],
+  ['enums', 'Enums', 'text-orange-500', '⬡', 'enums'],
+  ['namespaces', 'Namespaces', 'text-orange-500', '⧫', 'namespaces'],
+]
+
+/** The anchor of the list of entry points below an entry or a folder. */
+export const ENTRY_POINTS_ANCHOR = 'entry-points'
+
+/** The anchor of the list of names an entry re-exports from the entries below it. */
+export const REEXPORTS_ANCHOR = 'scoped-api-reexports'
+
 interface ScopedApiReferenceProps {
-  /** Parsed TypeDoc output for the library */
-  data: TypeDocOutput
+  /** The entry's model, from `entryModel` */
+  model: EntryModel
   /** Full npm package name (e.g., '@hyperfrontend/versioning'). */
   packageName: string
-  /** Subpath identifying the secondary entrypoint (e.g., 'commits/parse'). */
-  subpath: string
-}
-
-/**
- * Locates the TypeDoc Module node for a given subpath and groups its exports by kind.
- * @param data - The TypeDoc output for the library.
- * @param packageName - The library's npm package name.
- * @param subpath - The secondary entrypoint subpath to resolve.
- * @returns The grouped exports, or null when the module is not present.
- */
-function getScopedExports(data: TypeDocOutput, packageName: string, subpath: string): KindGroups | null {
-  const exports = scopedExports(data, packageName, subpath)
-  return exports === null ? null : groupByKind(exports)
+  /** The package's landing page, trailing slash included */
+  libraryHref: string
+  /** The entry points below this one, linked */
+  entries: EntryPointLink[]
 }
 
 interface NamespaceListingProps {
@@ -95,55 +108,153 @@ function Section({ heading, iconClass, icon, anchor, children }: SectionProps) {
 }
 
 /**
- * Whether a secondary entrypoint has a scoped API reference to show.
+ * Whether an entry point's page has a reference section to show: exports of its own or
+ * re-exported, or entry points below it.
  *
  * The page that mounts {@link ScopedApiReference} has to know this before it
  * renders: its document index lists the reference as a section, and an entry
  * pointing at a heading that never renders is a dead link.
- * @param data - The TypeDoc output for the parent library
- * @param packageName - The library's npm package name
- * @param subpath - The secondary entrypoint subpath
- * @returns True when the module resolves and exports at least one symbol
+ * @param model - The entry's model, or null when the bundle has no module for it
+ * @returns True when the section renders
  * @example
  * ```typescript
- * hasScopedApiReference(apiData, '@hyperfrontend/features', 'host')  // true
+ * hasScopedApiReference(entryModel(apiData, '@hyperfrontend/features', 'host'))  // true
  * ```
  */
-export function hasScopedApiReference(data: TypeDocOutput, packageName: string, subpath: string): boolean {
-  const exports = getScopedExports(data, packageName, subpath)
-  return exports !== null && countGroups(exports) > 0
+export function hasScopedApiReference(model: EntryModel | null): model is EntryModel {
+  return model !== null && model.own.length + model.reexports.length + model.children.length > 0
 }
 
 /**
- * Renders the scoped API reference for a single secondary entrypoint.
+ * The sections a page's document index offers for its reference: the reference itself, the
+ * entry points below, each kind section and the re-exports, in page order.
  *
- * Filters the library's TypeDoc reflection tree to the Module node whose name matches
- * `subpath`, then renders its exports grouped by reflection kind. Returns null when
- * the module is missing from the TypeDoc data (e.g., the library hasn't been built yet
- * or the entrypoint was just added).
- * @param props - Component props.
- * @param props.data - The TypeDoc output for the parent library.
- * @param props.packageName - The library's npm package name (used to qualify module names).
- * @param props.subpath - The secondary entrypoint subpath to render.
- * @returns The scoped API reference, or null when the module isn't found.
- * @example
- * <ScopedApiReference data={apiData} packageName="@hyperfrontend/versioning" subpath="commits/parse" />
+ * @param model - The entry's model
+ * @returns Title, anchor and outline level of each section
  */
-export function ScopedApiReference({ data, packageName, subpath }: ScopedApiReferenceProps) {
-  const exports = getScopedExports(data, packageName, subpath)
+export function scopedReferenceSections(model: EntryModel): MarkdownSection[] {
+  const groups = groupByKind(model.own)
+  const sections: MarkdownSection[] = [{ title: 'API Reference', anchor: 'api-reference', level: 2 }]
+  if (model.children.length > 0) sections.push({ title: 'Entry points', anchor: ENTRY_POINTS_ANCHOR, level: 3 })
+  for (const [key, heading, , , anchor] of SCOPED_KIND_SECTIONS) {
+    if (groups[key].length > 0) sections.push({ title: heading, anchor: `scoped-api-${anchor}`, level: 3 })
+  }
+  if (model.reexports.length > 0) sections.push({ title: 'Re-exported', anchor: REEXPORTS_ANCHOR, level: 3 })
+  return sections
+}
 
-  if (!exports) {
-    return (
-      <div className="text-sm text-slate-500 dark:text-slate-400 py-4 italic">
-        API reference for <code className="font-mono">{subpath}</code> is not available yet; rebuild docs to regenerate.
+/** Props for {@link Reexports}. */
+interface ReexportsProps {
+  /** The entry's model */
+  model: EntryModel
+  /** The package's npm name */
+  packageName: string
+  /** The package's landing page, trailing slash included */
+  libraryHref: string
+}
+
+/**
+ * The names an entry re-exports from the entries below it, grouped by the entry that owns and
+ * documents each, every name anchored here and linked to its documentation there.
+ * @param props - See {@link ReexportsProps}.
+ * @param props.model - The entry's model
+ * @param props.packageName - The package's npm name
+ * @param props.libraryHref - The package's landing page
+ * @returns The section
+ */
+function Reexports({ model, packageName, libraryHref }: ReexportsProps) {
+  const owners = [...createSet(model.reexports.map((listing) => listing.owner))].sort((a, b) => a.name.localeCompare(b.name))
+  return (
+    <section id={REEXPORTS_ANCHOR} className="mb-6 last:mb-0">
+      <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2 flex items-center gap-2">
+        <span className="text-slate-400">↗</span> Re-exported from the entry points below
+      </h3>
+      <dl className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+        {owners.map((owner) => {
+          const page = `${libraryHref}${moduleSubpath(packageName, owner.name)}/`
+          return (
+            <div key={owner.name} className="py-2">
+              <dt>
+                <a href={page} className="font-mono text-primary-600 hover:underline dark:text-primary-400 break-all">
+                  {moduleImportPath(packageName, owner.name)}
+                </a>
+              </dt>
+              <dd className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                {model.reexports
+                  .filter((listing) => listing.owner === owner)
+                  .sort((a, b) => a.name.localeCompare(b.name))
+                  .map((listing) => (
+                    <a
+                      key={listing.name}
+                      id={`api-${listing.name}`}
+                      href={`${page}#api-${listing.ownerName}`}
+                      className="font-mono text-slate-700 hover:text-primary-600 hover:underline dark:text-slate-300 dark:hover:text-primary-400"
+                    >
+                      {listing.name}
+                    </a>
+                  ))}
+              </dd>
+            </div>
+          )
+        })}
+      </dl>
+    </section>
+  )
+}
+
+/** Props for {@link Contents}. */
+interface ContentsProps {
+  /** The entry's own declarations by kind */
+  groups: KindGroups
+  /** The entry's model */
+  model: EntryModel
+}
+
+/**
+ * The reference's contents line: how many declarations of each kind the entry holds, how many
+ * names it re-exports and how many entry points sit below it, each a jump to its section.
+ * @param props - See {@link ContentsProps}.
+ * @param props.groups - The entry's own declarations by kind
+ * @param props.model - The entry's model
+ * @returns The navigation line
+ */
+function Contents({ groups, model }: ContentsProps) {
+  const links: Array<[string, string]> = []
+  if (model.children.length > 0) links.push([`#${ENTRY_POINTS_ANCHOR}`, `Entry points (${model.children.length})`])
+  for (const [key, heading, , , anchor] of SCOPED_KIND_SECTIONS) {
+    if (groups[key].length > 0) links.push([`#scoped-api-${anchor}`, `${heading} (${groups[key].length})`])
+  }
+  if (model.reexports.length > 0) links.push([`#${REEXPORTS_ANCHOR}`, `Re-exported (${model.reexports.length})`])
+  return (
+    <nav className="mb-6 pb-4 border-b border-slate-200 dark:border-slate-700" aria-label="API reference contents">
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+        {links.map(([href, label]) => (
+          <a key={href} href={href} className="text-primary-600 hover:underline dark:text-primary-400">
+            {label}
+          </a>
+        ))}
       </div>
-    )
-  }
+    </nav>
+  )
+}
 
-  if (countGroups(exports) === 0) {
-    return <div className="text-sm text-slate-500 dark:text-slate-400 py-4 italic">No exported symbols in this module.</div>
-  }
-
+/**
+ * Renders the reference of a single secondary entrypoint.
+ *
+ * Leads with the entry's `@module` description and a contents line, lists the entry points
+ * below it, then documents each declaration the entry owns, grouped by kind, and lists the
+ * names it re-exports from the entries below with links to where each is documented.
+ * @param props - Component props.
+ * @param props.model - The entry's model.
+ * @param props.packageName - The library's npm package name.
+ * @param props.libraryHref - The package's landing page.
+ * @param props.entries - The entry points below this one, linked.
+ * @returns The reference section.
+ * @example
+ * <ScopedApiReference model={entryModel(apiData, pkg, 'commits')} packageName={pkg} libraryHref="/docs/libraries/versioning/" entries={entries} />
+ */
+export function ScopedApiReference({ model, packageName, libraryHref, entries }: ScopedApiReferenceProps) {
+  const groups = groupByKind(model.own)
   return (
     <div className="scoped-api-reference">
       {/* why: the same id and anchor the package page gives its reference, so one address form reaches it from anywhere it is published */}
@@ -154,61 +265,40 @@ export function ScopedApiReference({ data, packageName, subpath }: ScopedApiRefe
         API Reference
       </H2>
 
-      {exports.functions.length > 0 && (
-        <Section heading="Functions" iconClass="text-blue-500" icon="ƒ" anchor="functions">
-          {exports.functions.map((node) => (
-            <FunctionSignature key={node.id} node={node} level={4} />
-          ))}
-        </Section>
+      {model.module.description && <p className="mb-4 text-sm text-slate-600 dark:text-slate-400">{model.module.description}</p>}
+
+      <Contents groups={groups} model={model} />
+
+      {entries.length > 0 && (
+        <>
+          <H3 id={ENTRY_POINTS_ANCHOR} className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
+            Entry points
+          </H3>
+          <EntryPointList entries={entries} parent={moduleImportPath(packageName, model.module.name)} />
+        </>
       )}
 
-      {exports.classes.length > 0 && (
-        <Section heading="Classes" iconClass="text-amber-500" icon="◇" anchor="classes">
-          {exports.classes.map((node) => (
-            <TypeDefinition key={node.id} node={node} level={4} />
-          ))}
-        </Section>
+      {countGroups(groups) === 0 && model.reexports.length === 0 && (
+        <p className="text-sm text-slate-500 dark:text-slate-400 py-4 italic">This entry point exports no symbols of its own.</p>
       )}
 
-      {exports.interfaces.length > 0 && (
-        <Section heading="Interfaces" iconClass="text-purple-500" icon="◈" anchor="interfaces">
-          {exports.interfaces.map((node) => (
-            <TypeDefinition key={node.id} node={node} level={4} />
-          ))}
-        </Section>
+      {SCOPED_KIND_SECTIONS.map(([key, heading, iconClass, icon, anchor]) =>
+        groups[key].length === 0 ? null : (
+          <Section key={key} heading={heading} iconClass={iconClass} icon={icon} anchor={anchor}>
+            {groups[key].map((node) =>
+              key === 'functions' ? (
+                <FunctionSignature key={node.id} node={node} level={4} />
+              ) : key === 'namespaces' ? (
+                <NamespaceListing key={node.id} node={node} />
+              ) : (
+                <TypeDefinition key={node.id} node={node} level={4} />
+              )
+            )}
+          </Section>
+        )
       )}
 
-      {exports.types.length > 0 && (
-        <Section heading="Types" iconClass="text-teal-500" icon="◆" anchor="types">
-          {exports.types.map((node) => (
-            <TypeDefinition key={node.id} node={node} level={4} />
-          ))}
-        </Section>
-      )}
-
-      {exports.variables.length > 0 && (
-        <Section heading="Variables" iconClass="text-green-500" icon="●" anchor="variables">
-          {exports.variables.map((node) => (
-            <TypeDefinition key={node.id} node={node} level={4} />
-          ))}
-        </Section>
-      )}
-
-      {exports.enums.length > 0 && (
-        <Section heading="Enums" iconClass="text-orange-500" icon="⬡" anchor="enums">
-          {exports.enums.map((node) => (
-            <TypeDefinition key={node.id} node={node} level={4} />
-          ))}
-        </Section>
-      )}
-
-      {exports.namespaces.length > 0 && (
-        <Section heading="Namespaces" iconClass="text-orange-500" icon="⧫" anchor="namespaces">
-          {exports.namespaces.map((node) => (
-            <NamespaceListing key={node.id} node={node} />
-          ))}
-        </Section>
-      )}
+      {model.reexports.length > 0 && <Reexports model={model} packageName={packageName} libraryHref={libraryHref} />}
     </div>
   )
 }

@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import type { Article } from './articles'
 import { getLibraryArchitecture, getLibraryRules, getManifest, getSubmoduleReadme } from './docs-loader'
 import { markdownPathFor } from './document-model'
+import { hasSubmoduleCounterpart } from './document-sources'
 import { getGuideIndex } from './guides'
 import { leadDescription } from './page-description'
 import { SIZES_ROUTE, sizeSlugs } from './size/slugs'
@@ -293,7 +294,8 @@ export function getSubmoduleMetadata(options: SubmoduleMetadataOptions): Metadat
   return {
     title,
     description,
-    ...buildSocialMetadata({ title, description, path, hasMarkdown: readme !== null }),
+    // why: the alternate link must name a file that is written, and the counterpart's own predicate is the one rule for that
+    ...buildSocialMetadata({ title, description, path, hasMarkdown: hasSubmoduleCounterpart(librarySlug, submodulePath, packageName) }),
   }
 }
 

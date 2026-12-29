@@ -12,6 +12,7 @@ import { entries, values } from '@hyperfrontend/immutable-api-utils/built-in-cop
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { logger } from '@hyperfrontend/logging'
 import { transformDocumentLinks } from '../src/lib/document-links'
+import { assertEntryModules } from './entry-modules'
 import { generateGuides } from './generate-guides'
 import { generateMachineReadableDocs } from './generate-machine-readable'
 import { generateSearchIndex } from './generate-search-index'
@@ -378,6 +379,9 @@ function generateTypeDoc(lib: LibraryConfig): void {
     // why: a library whose API bundle failed must fail the whole generation; returning quietly left the previous bundle on disk and the site shipped stale API pages
     throw createError(`TypeDoc failed for ${lib.name}: ${errorMsg}`, { cause: error })
   }
+
+  // why: an exported entry the bundle has no module for would publish a page with no reference, so the build stops instead
+  assertEntryModules(outputPath, libPath, lib.name, lib.packageName)
 }
 
 /** Generated documentation for a library */

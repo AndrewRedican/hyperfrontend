@@ -34,7 +34,7 @@ export interface KindGroups {
  * @returns The declarations grouped by kind, each group sorted by name
  */
 export function groupByKind(nodes: TypeDocNode[]): KindGroups {
-  const ofKind = (kind: number) => nodes.filter((node) => node.kind === kind).sort((a, b) => a.name.localeCompare(b.name))
+  const ofKind = (kind: number) => nodes.filter((node) => listedKind(node) === kind).sort((a, b) => a.name.localeCompare(b.name))
   return {
     functions: ofKind(ReflectionKind.Function),
     classes: ofKind(ReflectionKind.Class),
@@ -44,6 +44,30 @@ export function groupByKind(nodes: TypeDocNode[]): KindGroups {
     enums: ofKind(ReflectionKind.Enum),
     namespaces: ofKind(ReflectionKind.Namespace),
   }
+}
+
+/**
+ * The signatures a declaration is called through: a function's own, or those of the function
+ * a constant holds, as a factory such as `createCipher(...)` returns one.
+ *
+ * @param node - Any declaration
+ * @returns The call signatures, empty for a declaration that cannot be called
+ */
+export function callSignatures(node: TypeDocNode): Signature[] {
+  if (node.signatures && node.signatures.length > 0) return node.signatures
+  if (node.kind === ReflectionKind.Variable && node.type?.type === 'reflection') return node.type.declaration?.signatures ?? []
+  return []
+}
+
+/**
+ * The kind a declaration is listed under: a constant holding a function is listed with the
+ * functions, since that is how a consumer calls it.
+ *
+ * @param node - Any declaration
+ * @returns Its reflection kind, or `Function` for a callable constant
+ */
+export function listedKind(node: TypeDocNode): number {
+  return node.kind === ReflectionKind.Variable && callSignatures(node).length > 0 ? ReflectionKind.Function : node.kind
 }
 
 /**
@@ -143,7 +167,7 @@ export function homeModules(modules: ApiModule[]): Map<number, string> {
  * @returns The declarations in discovery order
  */
 export function flattenExports(data: TypeDocOutput): TypeDocNode[] {
-  if (!hasModules(data)) return data.children ?? []
+  if (!hasModules(data)) return resolveUniqueExports(data.children ?? [], buildNodeLookup(data))
 
   const lookup = buildNodeLookup(data)
   const seen = createSet<number>()
@@ -202,13 +226,34 @@ export interface MemberGroups {
  * @returns The members by section
  */
 export function groupMembers(node: TypeDocNode): MemberGroups {
-  const ofKind = (kind: number) => (node.children ?? []).filter((child) => child.kind === kind)
+  const ofKind = (kind: number) => (node.children ?? []).filter((child) => child.kind === kind && !isExternalInherited(child))
   return {
     constructors: ofKind(ReflectionKind.Constructor),
     properties: ofKind(ReflectionKind.Property),
     accessors: ofKind(ReflectionKind.Accessor),
     methods: ofKind(ReflectionKind.Method),
   }
+}
+
+/**
+ * Whether a member comes from a base type the package does not declare, such as `Window`
+ * or a Node stream: the base's own documentation covers it, so the reference leaves it out.
+ *
+ * @param member - A member of a class or interface
+ * @returns True for an inherited member of an external type
+ */
+export function isExternalInherited(member: TypeDocNode): boolean {
+  return member.flags?.isInherited === true && member.flags.isExternal === true
+}
+
+/**
+ * How many members of a class or interface the reference leaves to an external base.
+ *
+ * @param node - A class or interface declaration
+ * @returns The number of inherited external members not listed
+ */
+export function externalInheritedCount(node: TypeDocNode): number {
+  return (node.children ?? []).filter(isExternalInherited).length
 }
 
 /**

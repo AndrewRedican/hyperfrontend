@@ -1,12 +1,15 @@
 import type { ApiLinkIndex, PackageSymbolLinks } from '@/components/api-reference/api-link-context'
+import type { TypeDocOutput } from '@/components/api-reference/types'
 import type { DocumentOrigin } from '@/lib/document-links'
 import type { EcosystemLibrary } from '@/lib/ecosystem'
 import type { PackageCompatibility, PackageOutput } from '../../scripts/package-facts.types'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, resolve, join } from 'node:path'
+import { symbolRoutes } from '@/components/api-reference/api-entries'
 import { LIBRARIES } from '@/lib/content'
 import { transformDocumentLinks } from '@/lib/document-links'
 import { npmVersionUrl } from '@/lib/npm-url'
+import { leadDescription } from '@/lib/page-description'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
@@ -197,6 +200,19 @@ export function getSubmoduleReadme(librarySlug: string, submodulePath: string): 
   }
 
   return null
+}
+
+/**
+ * The sentence an entry point's README opens with, the one its page's description and the
+ * list of entry points above it both show.
+ *
+ * @param librarySlug - The library URL slug
+ * @param submodulePath - The entry's subpath
+ * @returns The lead, or null when the entry has no README or it opens with no prose
+ */
+export function getSubmoduleLead(librarySlug: string, submodulePath: string): string | null {
+  const readme = getSubmoduleReadme(librarySlug, submodulePath)
+  return readme === null ? null : leadDescription(readme)
 }
 
 /**
@@ -455,24 +471,12 @@ export function getAllLibrarySlugs(): string[] {
   return libs
 }
 
-/** Reflection kind number TypeDoc gives module containers. */
-const MODULE_KIND = 2
-
-/** Minimal structural view of TypeDoc JSON used to index exported symbols. */
-interface RawApiNode {
-  /** Element name */
-  name?: string
-  /** Reflection kind number */
-  kind?: number
-  /** Child declarations */
-  children?: RawApiNode[]
-}
-
 let packageLinksCache: Map<string, PackageSymbolLinks> | null = null
 
 /**
- * Index every documented hyperfrontend package: its docs page href and the
- * exported symbol names that get an `api-<name>` anchor on that page.
+ * Index every documented hyperfrontend package: its docs page href and each
+ * exported symbol name with the page that documents it, the deepest entry
+ * exporting the name (see `symbolRoutes`).
  *
  * @returns Map from npm package name to its docs location and symbols
  */
@@ -484,22 +488,11 @@ function collectPackageSymbolLinks(): Map<string, PackageSymbolLinks> {
 
   for (const lib of manifest?.libraries ?? []) {
     if (!lib.hasApi) continue
-    const api = getLibraryApi(lib.slug) as RawApiNode | null
+    const api = getLibraryApi(lib.slug) as TypeDocOutput | null
     if (!api?.children) continue
 
-    const symbols: Record<string, true> = {}
-    for (const child of api.children) {
-      if (child.kind === MODULE_KIND) {
-        for (const moduleChild of child.children ?? []) {
-          if (moduleChild.name) symbols[moduleChild.name] = true
-        }
-      } else if (child.name) {
-        symbols[child.name] = true
-      }
-    }
-
     const href = lib.category === 'utils' ? `/docs/libraries/utils/${lib.slug.replace('-utils', '')}/` : `/docs/libraries/${lib.slug}/`
-    links.set(lib.packageName, { href, symbols })
+    links.set(lib.packageName, { href, symbols: symbolRoutes(api, lib.packageName, href) })
   }
 
   packageLinksCache = links
@@ -550,11 +543,12 @@ export function getApiLinkIndex(slug: string, packageName: string): ApiLinkIndex
   for (const [refPackage, names] of referenced) {
     const links = packages.get(refPackage)
     if (!links) continue
-    const symbols: Record<string, true> = {}
+    const symbols: Record<string, string> = {}
     let linkable = 0
     for (const name of names) {
-      if (links.symbols[name]) {
-        symbols[name] = true
+      const page = links.symbols[name]
+      if (page) {
+        symbols[name] = page
         linkable++
       }
     }

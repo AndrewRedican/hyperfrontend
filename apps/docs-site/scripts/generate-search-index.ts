@@ -1,10 +1,13 @@
+import type { TypeDocOutput } from '../src/components/api-reference/types'
 import type { SearchDocument, SearchIndex } from '../src/lib/search/search-contract'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { parse, stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
+import { entries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { logger } from '@hyperfrontend/logging'
+import { symbolRoutes } from '../src/components/api-reference/api-entries'
 import { getAllArticles } from '../src/lib/articles'
 import { libraryRoute } from '../src/lib/library-routes'
 import { docsNavigation, mainNavLinks } from '../src/lib/navigation'
@@ -14,12 +17,6 @@ import { SUPPORT_ROUTE } from '../src/lib/support'
 
 const OUTPUT_DIR = resolve(__dirname, '../.generated')
 const PUBLIC_INDEX = resolve(__dirname, '../public/search-index.json')
-
-/** TypeDoc reflection kinds that receive an `api-<name>` anchor on library pages. */
-const API_SYMBOL_KINDS = createSet([8, 32, 64, 128, 256, 2097152])
-
-/** TypeDoc reflection kind for a module (descended into, never indexed itself). */
-const MODULE_KIND = 2
 
 /** Minimal shape of a navigation item for traversal. */
 interface NavNode {
@@ -55,16 +52,6 @@ interface DocsManifest {
   libraries: ManifestLibrary[]
 }
 
-/** Minimal shape of a TypeDoc reflection node. */
-interface TypedocNode {
-  /** Symbol name */
-  name?: string
-  /** Reflection kind */
-  kind?: number
-  /** Nested reflections */
-  children?: TypedocNode[]
-}
-
 /**
  * Read markdown sections from a generated file, when it exists.
  *
@@ -94,28 +81,22 @@ function renderedPackageReadme(markdown: string): string {
 }
 
 /**
- * Collect the exported symbol names that render with an `api-<name>` anchor
- * on a library page, from that library's TypeDoc JSON.
+ * Each exported symbol name of a library, with the page that documents it: the deepest entry
+ * exporting it, or the landing page when several share that depth (`symbolRoutes`), which is
+ * where a link to the symbol lands everywhere else on the site.
  *
  * @param slug - Generated-content library slug
- * @returns Unique symbol names in stable (sorted) order
+ * @param packageName - The library's npm name
+ * @param route - The library's landing route, without a trailing slash
+ * @returns Name and page route, without a trailing slash, in name order
  */
-function collectApiSymbols(slug: string): string[] {
+function collectApiSymbols(slug: string, packageName: string, route: string): Array<[string, string]> {
   const apiPath = join(OUTPUT_DIR, 'api', slug, 'api.json')
   if (!existsSync(apiPath)) return []
-
-  const names = createSet<string>()
-  const visit = (node: TypedocNode, depth: number) => {
-    for (const child of node.children ?? []) {
-      if (child.kind === MODULE_KIND && depth < 2) {
-        visit(child, depth + 1)
-      } else if (typeof child.kind === 'number' && API_SYMBOL_KINDS.has(child.kind) && child.name) {
-        names.add(child.name)
-      }
-    }
-  }
-  visit(parse(readFileSync(apiPath, 'utf-8')), 0)
-  return [...names].sort()
+  const routes = symbolRoutes(parse(readFileSync(apiPath, 'utf-8')) as TypeDocOutput, packageName, `${route}/`)
+  return entries(routes)
+    .map(([name, page]): [string, string] => [name, page.replace(/\/$/, '')])
+    .sort(([a], [b]) => a.localeCompare(b))
 }
 
 /**
@@ -204,9 +185,9 @@ function generateSearchIndex(): void {
       })
     }
 
-    for (const symbol of collectApiSymbols(library.slug)) {
+    for (const [symbol, page] of collectApiSymbols(library.slug, library.packageName, route)) {
       documents.push({
-        url: route,
+        url: page,
         anchor: `api-${symbol}`,
         title: symbol,
         kind: 'api',

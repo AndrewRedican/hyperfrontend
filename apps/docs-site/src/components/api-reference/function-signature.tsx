@@ -3,12 +3,16 @@
 import type { ApiHeadingLevel } from './heading-level'
 import type { TypeDocNode } from './types'
 import { AnchorLink } from '../anchor-link'
+import { useApiAnchor } from './api-anchors'
+import { callSignatures } from './api-exports'
 import { useTypeLinkResolver } from './api-link-context'
 import { DescriptionMarkdown } from './description-markdown'
 import { ExampleBlock } from './example-block'
+import { DefaultExportBadge, ExportNames } from './export-notes'
 import { headingTag } from './heading-level'
 import { HighlightMatch } from './highlight-match'
 import { ParameterList } from './parameter-list'
+import { PartnerDeclaration } from './type-definition'
 import { TypeLink, TypeSegmentsText } from './type-link'
 import { getDescription, getReturnsDescription, getExamples, getParamDescriptions, signatureSegments } from './type-utils'
 
@@ -21,32 +25,38 @@ interface FunctionSignatureProps {
 
 export function FunctionSignature({ node, searchQuery = '', level = 3 }: FunctionSignatureProps) {
   const resolve = useTypeLinkResolver()
-  const signature = node.signatures?.[0]
+  const id = useApiAnchor(`api-${node.name}`)
+  const signature = callSignatures(node)[0]
   if (!signature) return null
   const Symbol = headingTag(level)
   const Sub = headingTag((level + 1) as ApiHeadingLevel | 6)
 
-  const description = getDescription(signature.comment)
-  const returnsDescription = getReturnsDescription(signature.comment)
-  const examples = getExamples(signature.comment)
-  const paramDescriptions = getParamDescriptions(signature.comment)
+  // why: a function a factory makes is a constant, and its documentation sits on the constant rather than on the signature
+  const comment = signature.comment ?? node.comment
+  const description = getDescription(comment)
+  const returnsDescription = getReturnsDescription(comment)
+  const examples = getExamples(comment)
+  const paramDescriptions = getParamDescriptions(comment)
 
   const segments = signatureSegments(signature, resolve)
 
   return (
-    <div className="pt-8 pb-4 first:pt-4 border-b border-slate-200 dark:border-slate-800 last:border-0" id={`api-${node.name}`}>
+    <div className="pt-8 pb-4 first:pt-4 border-b border-slate-200 dark:border-slate-800 last:border-0" id={id}>
       {/* why: the row folds rather than squeezes, so a signature wider than the room beside its badge drops under the badge with the whole column to fold in, and its name stays whole */}
       <div className="flex flex-wrap items-start gap-2 group">
-        <AnchorLink id={`api-${node.name}`} />
+        {id && <AnchorLink id={id} />}
         <span className="api-kind px-2 py-0.5 font-medium rounded-sm bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-400 shrink-0">
           function
         </span>
+        <DefaultExportBadge node={node} />
         {/* why: a signature folds at its own spaces; breaking it anywhere split identifiers across lines */}
         <Symbol className="api-symbol min-w-0 flex-auto text-slate-900 dark:text-white">
           <HighlightMatch text={node.name} query={searchQuery} />
           <TypeSegmentsText segments={segments} />
         </Symbol>
       </div>
+
+      <ExportNames node={node} />
 
       {description && <DescriptionMarkdown text={description} className="mt-2 text-sm text-slate-600 dark:text-slate-400" />}
 
@@ -74,6 +84,8 @@ export function FunctionSignature({ node, searchQuery = '', level = 3 }: Functio
           ))}
         </div>
       )}
+
+      {node.partner && <PartnerDeclaration node={node.partner} level={level} />}
 
       {/* Source link if available */}
       {node.sources?.[0]?.url && (

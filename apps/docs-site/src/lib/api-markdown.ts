@@ -1,20 +1,25 @@
 import type { ApiModule, KindGroups } from '@/components/api-reference/api-exports'
+import type { EntryPointLink } from '@/components/api-reference/entry-points'
 import type { Example } from '@/components/api-reference/type-utils'
-import type { Parameter, Signature, TypeDocNode, TypeDocOutput } from '@/components/api-reference/types'
+import type { Comment, Parameter, Signature, TypeDocNode, TypeDocOutput } from '@/components/api-reference/types'
+import { entryModel, moduleSubpath } from '@/components/api-reference/api-entries'
 import {
   accessorSignature,
+  callSignatures,
   collectModules,
   countGroups,
   flattenExports,
   groupByKind,
   groupMembers,
   hasModules,
+  externalInheritedCount,
   homeModules,
+  listedKind,
   memberComment,
   memberModifiers,
   moduleImportPath,
-  scopedExports,
 } from '@/components/api-reference/api-exports'
+import { entryPointLinks } from '@/components/api-reference/entry-points'
 import {
   getDescription,
   getExamples,
@@ -27,6 +32,7 @@ import {
 import { ReflectionKind } from '@/components/api-reference/types'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { min } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
+import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 
 /** Which reference a page renders, and so which one its markdown counterpart carries. */
 export interface ApiMarkdownOptions {
@@ -34,6 +40,10 @@ export interface ApiMarkdownOptions {
   packageName: string
   /** The secondary entry point to scope to; omitted for the package's own page */
   subpath?: string
+  /** The package's landing page, trailing slash included, which entry links are built on */
+  libraryHref?: string
+  /** The README lead of an entry, by subpath, for the list of entry points below */
+  describeEntry?: (subpath: string) => string | null
 }
 
 /** Heading text the page gives the reference section, kept identical so the two agree. */
@@ -143,16 +153,18 @@ function parameterTable(parameters: Parameter[] | undefined, descriptions: Recor
  *
  * @param signature - The signature whose comment is rendered
  * @param withReturns - Whether to print what it returns; a constructor returns its class
+ * @param fallback - The comment to read when the signature has none, a factory-made function's constant's
  * @returns The lines, blank-line separated
  */
-function signatureDetails(signature: Signature, withReturns: boolean): string[] {
+function signatureDetails(signature: Signature, withReturns: boolean, fallback?: Comment): string[] {
   const blocks: string[][] = []
-  const description = getDescription(signature.comment).trim()
+  const comment = signature.comment ?? fallback
+  const description = getDescription(comment).trim()
   if (description) blocks.push([description])
-  blocks.push(parameterTable(signature.parameters, getParamDescriptions(signature.comment)))
-  const returns = getReturnsDescription(signature.comment).trim()
+  blocks.push(parameterTable(signature.parameters, getParamDescriptions(comment)))
+  const returns = getReturnsDescription(comment).trim()
   if (withReturns && returns) blocks.push([`**Returns** ${typeSpan(renderType(signature.type))}: ${cell(returns)}`])
-  for (const example of getExamples(signature.comment)) blocks.push(exampleBlock(example))
+  for (const example of getExamples(comment)) blocks.push(exampleBlock(example))
   return joinBlocks(blocks)
 }
 
@@ -180,12 +192,43 @@ function joinBlocks(blocks: string[][]): string[] {
  * @returns The entry's lines
  */
 function functionEntry(node: TypeDocNode, depth: number): string[] {
-  const blocks: string[][] = [[heading(depth, node.name)]]
-  for (const signature of node.signatures ?? []) {
+  const blocks: string[][] = [[heading(depth, node.name)], exportNotes(node)]
+  for (const signature of callSignatures(node)) {
     blocks.push(fence(`function ${node.name}${signatureText(signature)}`))
-    blocks.push(signatureDetails(signature, true))
+    blocks.push(signatureDetails(signature, true, node.comment))
   }
   return joinBlocks(blocks)
+}
+
+/**
+ * The line saying how an entry exports a declaration, where that is more than its one name:
+ * as the default, under further names, or renamed from the name it is declared with.
+ *
+ * @param node - The declaration, under the name its entry exports it
+ * @returns The line, or nothing
+ */
+function exportNotes(node: TypeDocNode): string[] {
+  const notes: string[] = []
+  if (node.isDefaultExport) notes.push('Default export.')
+  if (node.exportAliases && node.exportAliases.length > 0)
+    notes.push(`Also exported as ${node.exportAliases.map((alias) => `\`${alias}\``).join(', ')}.`)
+  if (node.declaredName !== undefined) notes.push(`Declared as \`${node.declaredName}\`.`)
+  return notes.length === 0 ? [] : [`_${notes.join(' ')}_`]
+}
+
+/**
+ * The line naming what a class or interface extends, and how many members it inherits from
+ * outside the package that are left to that base's documentation.
+ *
+ * @param node - A class or interface
+ * @returns The line, or nothing
+ */
+function extendsNote(node: TypeDocNode): string[] {
+  const bases = node.extendedTypes ?? []
+  if (bases.length === 0) return []
+  const hidden = externalInheritedCount(node)
+  const tail = hidden > 0 ? `; the ${hidden} members it inherits from outside this package are documented there, not repeated here` : ''
+  return [`Extends ${bases.map((base) => typeSpan(renderType(base))).join(', ')}${tail}.`]
 }
 
 /**
@@ -256,9 +299,10 @@ function callableEntry(member: TypeDocNode, parentName: string, depth: number): 
 function typeEntry(node: TypeDocNode, depth: number): string[] {
   const members = groupMembers(node)
   const properties = [...members.properties, ...members.accessors].sort((a, b) => (a.sources?.[0]?.line ?? 0) - (b.sources?.[0]?.line ?? 0))
-  const blocks: string[][] = [[heading(depth, node.name)]]
+  const blocks: string[][] = [[heading(depth, node.name)], exportNotes(node)]
   const description = getDescription(node.comment).trim()
   if (description) blocks.push([description])
+  blocks.push(extendsNote(node))
   for (const constructor of members.constructors) blocks.push(callableEntry(constructor, node.name, depth + 1))
   blocks.push(propertyTable(properties))
   for (const method of members.methods) blocks.push(callableEntry(method, node.name, depth + 1))
@@ -274,7 +318,7 @@ function typeEntry(node: TypeDocNode, depth: number): string[] {
  * @returns The entry's lines
  */
 function aliasEntry(node: TypeDocNode, depth: number): string[] {
-  const blocks: string[][] = [[heading(depth, node.name)]]
+  const blocks: string[][] = [[heading(depth, node.name)], exportNotes(node)]
   const description = getDescription(node.comment).trim()
   if (description) blocks.push([description])
   blocks.push(fence(`type ${node.name} = ${renderType(node.type)}`))
@@ -289,7 +333,7 @@ function aliasEntry(node: TypeDocNode, depth: number): string[] {
  * @returns The entry's lines
  */
 function variableEntry(node: TypeDocNode, depth: number): string[] {
-  const blocks: string[][] = [[heading(depth, node.name)]]
+  const blocks: string[][] = [[heading(depth, node.name)], exportNotes(node)]
   const description = getDescription(node.comment).trim()
   if (description) blocks.push([description])
   blocks.push(fence(`const ${node.name}: ${renderType(node.type)}`))
@@ -305,7 +349,7 @@ function variableEntry(node: TypeDocNode, depth: number): string[] {
  * @returns The entry's lines
  */
 function enumEntry(node: TypeDocNode, depth: number): string[] {
-  const blocks: string[][] = [[heading(depth, node.name)]]
+  const blocks: string[][] = [[heading(depth, node.name)], exportNotes(node)]
   const description = getDescription(node.comment).trim()
   if (description) blocks.push([description])
   const rows = (node.children ?? []).map(
@@ -338,7 +382,20 @@ function namespaceEntry(node: TypeDocNode, depth: number): string[] {
  * @returns The entry's lines
  */
 function declarationEntry(node: TypeDocNode, depth: number): string[] {
-  switch (node.kind) {
+  const entry = declarationOfKind(node, depth)
+  // why: the type beside a value of one name is documented in the value's entry, under one heading the page anchors once
+  return node.partner ? joinBlocks([entry, declarationOfKind({ ...node.partner, name: `${node.name} (type)` }, depth + 1)]) : entry
+}
+
+/**
+ * One declaration, rendered by the kind it is listed under.
+ *
+ * @param node - What to render
+ * @param depth - Heading depth of the symbol
+ * @returns The entry's lines
+ */
+function declarationOfKind(node: TypeDocNode, depth: number): string[] {
+  switch (listedKind(node)) {
     case ReflectionKind.Function:
       return functionEntry(node, depth)
     case ReflectionKind.Class:
@@ -410,6 +467,44 @@ function moduleSection(module: ApiModule, homes: Map<number, string>, packageNam
   return joinBlocks(blocks)
 }
 
+/** The kind sections a contents line counts, singular and plural. */
+const CONTENTS_KINDS: Array<[keyof KindGroups, string, string]> = [
+  ['functions', 'function', 'functions'],
+  ['classes', 'class', 'classes'],
+  ['interfaces', 'interface', 'interfaces'],
+  ['types', 'type', 'types'],
+  ['variables', 'variable', 'variables'],
+  ['enums', 'enum', 'enums'],
+  ['namespaces', 'namespace', 'namespaces'],
+]
+
+/**
+ * The contents line of an entry's reference: what it declares by kind, what it re-exports and
+ * how many entry points sit below it, as the page's contents line counts them.
+ *
+ * @param groups - The entry's own declarations by kind
+ * @param reexports - How many names it re-exports from the entries below
+ * @param entries - How many entry points sit below it
+ * @returns The sentence, such as `Contents: 2 functions, 1 entry point.`
+ */
+function contentsLine(groups: KindGroups, reexports: number, entries: number): string {
+  const counted = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`
+  const parts = CONTENTS_KINDS.filter(([key]) => groups[key].length > 0).map(([key, one, many]) => counted(groups[key].length, one, many))
+  if (reexports > 0) parts.push(`${counted(reexports, 'name', 'names')} re-exported`)
+  if (entries > 0) parts.push(counted(entries, 'entry point', 'entry points'))
+  return parts.length === 0 ? 'Contents: no symbols of its own.' : `Contents: ${parts.join(', ')}.`
+}
+
+/**
+ * The list of entry points below a folder or an entry, each linked to its page with what it is for.
+ *
+ * @param entries - The entries, from `entryPointLinks`
+ * @returns The list's lines
+ */
+export function entryPointsMarkdown(entries: EntryPointLink[]): string[] {
+  return entries.map(({ module, href, description }) => `- [\`${module.name}\`](${href})${description ? `: ${cell(description)}` : ''}`)
+}
+
 /**
  * The API reference a documentation page renders, as markdown.
  *
@@ -433,11 +528,27 @@ export function renderApiReferenceMarkdown(data: TypeDocOutput, options: ApiMark
   const blocks: string[][] = [[heading(2, API_REFERENCE_HEADING)]]
 
   if (options.subpath !== undefined) {
-    const exports = scopedExports(data, options.packageName, options.subpath)
-    if (exports === null) return null
-    const groups = groupByKind(exports)
-    if (countGroups(groups) === 0) return null
+    const model = entryModel(data, options.packageName, options.subpath)
+    if (model === null || model.own.length + model.reexports.length + model.children.length === 0) return null
+    const libraryHref = options.libraryHref ?? '/'
+    const groups = groupByKind(model.own)
+    const entries = entryPointLinks(model.children, options.packageName, libraryHref, options.describeEntry ?? (() => null))
+    if (model.module.description) blocks.push([model.module.description])
+    blocks.push([contentsLine(groups, model.reexports.length, entries.length)])
+    if (entries.length > 0) blocks.push([heading(3, 'Entry points'), '', ...entryPointsMarkdown(entries)])
     blocks.push(kindSections(groups, 3))
+    if (model.reexports.length > 0) {
+      const lines = [heading(3, 'Re-exported from the entry points below'), '']
+      for (const owner of [...createSet(model.reexports.map((listing) => listing.owner))].sort((a, b) => a.name.localeCompare(b.name))) {
+        const page = `${libraryHref}${moduleSubpath(options.packageName, owner.name)}/`
+        const names = model.reexports
+          .filter((listing) => listing.owner === owner)
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map((listing) => `[\`${listing.name}\`](${page}#api-${listing.ownerName})`)
+        lines.push(`- [\`${moduleImportPath(options.packageName, owner.name)}\`](${page}): ${names.join(', ')}`)
+      }
+      blocks.push(lines)
+    }
     return joinBlocks(blocks).join('\n')
   }
 
