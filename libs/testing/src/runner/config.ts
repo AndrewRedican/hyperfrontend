@@ -63,7 +63,7 @@ export type TestConfig = {
   clearMocks?: boolean
   /** Clears calls and drops implementations on every mock before each test, like Jest's `resetMocks`. */
   resetMocks?: boolean
-  /** Restores every spy and replaced property before each test, like Jest's `restoreMocks`. */
+  /** Restores every spy, replaced property, stubbed environment variable and stubbed global before each test, like Jest's `restoreMocks`. */
   restoreMocks?: boolean
 }
 
