@@ -63,7 +63,7 @@ export default [
         jsdoc/require-param-description jsdoc/require-returns-description jsdoc/require-returns jsdoc/require-returns-check
         jsdoc/check-param-names jsdoc/empty-tags jsdoc/no-defaults jsdoc/require-description jsdoc/informative-docs
       `),
-      'jsdoc/check-tag-names': ['error', { typed: false, definedTags: ['locked', 'module'] }],
+      'jsdoc/check-tag-names': ['error', { typed: false, definedTags: ['locked', 'module', 'positional'] }],
       'jsdoc/check-types': 'off',
       'jsdoc/valid-types': 'off',
       'jsdoc/no-types': 'off',
