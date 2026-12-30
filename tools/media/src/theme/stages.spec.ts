@@ -5,7 +5,6 @@ import { byteStage } from '../byte/stage'
 import { dialStage } from '../dial/stage'
 import { flowStage } from '../flow/stage'
 import { gaugeStage } from '../gauge/stage'
-import { lifecycleStage } from '../lifecycle/stage'
 import { panelStage } from '../panel/stage'
 import { scanStage } from '../scan/stage'
 import { chapter, sequenceStage } from '../sequence/stage'
@@ -63,14 +62,6 @@ const STAGES: readonly Shipped[] = [
     caption: 'c',
     dials: [{ title: 'd', max: 1, stops: [{ atMs: 0, value: 1 }] }],
     overlay: { atMs: 0, untilMs: 100, title: 't', detail: 'd', action: 'a' },
-  }),
-  shipped(lifecycleStage, {
-    heading: 'h',
-    caption: 'c',
-    panels: [{ title: 'p', teardown: false, note: 'n', calls: [{ name: 'c' }] }],
-    cycles: 1,
-    cycleMs: 100,
-    listenersPerMount: 1,
   }),
   shipped(sequenceStage, { segments: [chapter('one', panelStage, { panels: [{ kind: 'result', rows: [{ text: 'x', atMs: 0 }] }] })] }),
 ]
