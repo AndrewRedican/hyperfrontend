@@ -1,9 +1,13 @@
 import type { HtmlTagName } from '../element'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 
+/** A CSS identifier that needs no escaping, per CSS Syntax Level 3. */
+const CSS_IDENTIFIER = /^(?:--|-?[_a-zA-Z\u00A0-\uFFFF])[\w\u00A0-\uFFFF-]*$/
+
 /**
- * Validates that a CSS name follows proper naming conventions.
- * CSS names must start with a letter and contain only alphanumeric characters, underscores, or hyphens.
+ * Validates that a name can be written in a selector as a CSS identifier without escaping.
+ * It starts with a letter, an underscore, a non-ASCII character, a hyphen followed by one of those,
+ * or two hyphens, and continues with letters, digits, underscores, hyphens or non-ASCII characters.
  *
  * @param arg - The CSS name to validate
  * @param argName - The name of the argument (used in error messages)
@@ -16,8 +20,7 @@ import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/er
  * ```
  */
 export function validateCssName(arg: string, argName: string): void {
-  const isValid = /^[a-zA-Z][\w-]*$/.test(arg)
-  if (!isValid) {
+  if (!CSS_IDENTIFIER.test(arg)) {
     throw createError(`Invalid ${argName} name format.`)
   }
 }
@@ -37,7 +40,7 @@ export function validateCssName(arg: string, argName: string): void {
  * ```
  */
 export function validateStringArgument(arg: string, argName: string): void {
-  if ([undefined, null, ''].includes(arg) || !arg.trim()) {
+  if (typeof arg !== 'string' || !arg.trim()) {
     throw createError(`${argName} cannot be undefined, null, or empty.`)
   }
 }
@@ -79,8 +82,8 @@ export function validateClassSelector(className: string): void {
 }
 
 /**
- * Validates that an attribute name is valid for CSS attribute selectors.
- * Attribute names cannot contain spaces, quotes, angle brackets, or equals signs.
+ * Validates that an attribute name can be written in a selector as a CSS identifier without escaping,
+ * so it cannot close the brackets around it or add a selector of its own.
  *
  * @param attribute - The attribute name to validate
  * @throws {Error} When the attribute name format is invalid or empty
@@ -89,13 +92,13 @@ export function validateClassSelector(className: string): void {
  * ```typescript
  * validateAttributeSelector('data-testid') // passes
  * validateAttributeSelector('attr=value') // throws Error
+ * validateAttributeSelector('x],a[y') // throws Error
  * ```
  */
 export function validateAttributeSelector(attribute: string): void {
   const label = 'Attribute'
   validateStringArgument(attribute, label)
-  const isValid = /^[^\s"'>/=]+$/.test(attribute)
-  if (!isValid) {
+  if (!CSS_IDENTIFIER.test(attribute)) {
     throw createError(`Invalid ${label} name format.`)
   }
 }
@@ -104,10 +107,11 @@ export function validateAttributeSelector(attribute: string): void {
  * Escapes a value for use inside a quoted CSS attribute selector.
  *
  * @param value - The raw attribute value
- * @returns The value with backslashes and double quotes escaped
+ * @returns The value with backslashes, double quotes and line breaks escaped
  */
 function escapeAttributeValue(value: string): string {
-  return value.replaceAll('\\', '\\\\').replaceAll('"', '\\"')
+  // how: a raw line break ends a CSS string, so line breaks are written as code point escapes.
+  return value.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\a ').replaceAll('\r', '\\d ').replaceAll('\f', '\\c ')
 }
 
 /**
