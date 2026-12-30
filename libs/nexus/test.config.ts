@@ -7,20 +7,13 @@ import type { TestConfig } from '@hyperfrontend/testing/runner'
  * under plain Node. The two environments' coverage reports are merged, so a file only the
  * browser suites reach is still measured.
  *
- * The setup module carries what the former `setupFilesAfterEach` did: the replacements that
- * make the `built-in-copy` modules observable to a spy, and that let a fake clock drive the
- * timers the library captured at module load. Its `TextEncoder` and `TextDecoder`
- * assignments are gone, since Node 24 supplies both and the DOM preload leaves them alone.
- *
- * Node has no statements metric, so the former statements threshold is carried by lines.
+ * The setup module holds the replacements that make the `built-in-copy` modules observable
+ * to a spy, and that let a fake clock drive the timers the library captured at module load.
  *
  * The thresholds are set from measurement under the stable-key coverage merge, which keys
  * functions by declaration line and branches by line and branch index because the
  * reporter's anonymous-function numbers and block numbers shift between runs. Under that
- * merge this suite measures identically on repeated runs: 99.80 lines, 98.55 branches,
- * 99.66 functions. An earlier note here blamed timer-dependent handshake arms for a
- * drifting branch number; the drift was the merge splitting one branch across unstable
- * block keys, and it is gone.
+ * merge this suite measures identically on repeated runs.
  */
 const config: TestConfig = {
   environments: [
