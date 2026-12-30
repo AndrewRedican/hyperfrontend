@@ -1,6 +1,8 @@
 # generators
 
-A generator of your own can compose the packaged generators on the same tree, using the parts they are built from. Those parts are the tree's JSON, project and template helpers, the names and paths a generator writes, the manifest and alias updates a rename needs, and the running of a generator by name.
+A generator of your own can compose the packaged generators on the same tree, using the parts they are built from.
+
+Those parts are the tree's JSON, project and template helpers, the names and paths a generator writes, the manifest and alias updates a rename needs, and the running of a generator by name.
 
 | Generator                                                                                                 | What it writes                                                                                                                                                  |
 | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
