@@ -116,7 +116,8 @@ export function MermaidDiagram({ chart, className = '' }: MermaidDiagramProps) {
         </div>
 
         {/* SVG content */}
-        <div className="[&_svg]:max-w-full" dangerouslySetInnerHTML={{ __html: svg }} />
+        {/* why: mermaid writes width="100%", which inside a shrink-to-fit flex item has nothing to resolve against and falls back to 300px */}
+        <div className="w-full [&_svg]:mx-auto [&_svg]:max-w-full" dangerouslySetInnerHTML={{ __html: svg }} />
       </div>
 
       {/* Expanded view, in the one lightbox every expandable medium on the site shares */}
