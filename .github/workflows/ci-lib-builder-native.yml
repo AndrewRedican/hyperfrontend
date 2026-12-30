@@ -1,10 +1,11 @@
 # `lib-builder` Native Binary CI
 #
 # Calls `_lib-native.yml` for `lib-builder`'s `hf-build` Node SEA native binary
-# across all five declared platforms (Decision #29).
+# on each declared platform; platforms listed as unsupported skip to a green
+# no-op.
 #
-# Trigger model (Decision #30):
-# - Push to `main` touching `libs/builder/**`: build all five platforms and
+# Triggers:
+# - Push to `main` touching `libs/builder/**`: build every platform and
 #   upload as workflow artifacts (no Release attachment).
 # - `workflow_dispatch` with `release-tag`: same matrix, but additionally
 #   attaches each binary to the named GitHub Release. Invoked from

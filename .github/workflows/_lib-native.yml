@@ -6,12 +6,8 @@
 # it as a workflow artifact, and (when invoked with a non-empty `release-tag`)
 # attaches it to the matching GitHub Release.
 #
-# Per-platform sub-package publishing (esbuild/swc-style optionalDependencies)
-# is layered on top of this workflow in Phase 16. This template owns the
-# binary-production matrix only.
-#
-# Decisions ref: #29 (platform set), #30 (main-only trigger), #32 (reusable
-# template + per-lib caller), #60 (npm sub-packages = primary, releases = audit).
+# This template owns the binary-production matrix only; each library calls it
+# from its own workflow with its platform list.
 
 name: _lib-native
 
