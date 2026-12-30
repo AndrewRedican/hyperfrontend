@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [1.0.0](https://github.com/AndrewRedican/hyperfrontend/compare/a96ed18f21cce5d110ba03d41a1ff6a0821dc62d...ceeb124f0b14ce88c2f8339f8c67f3ef76cf7492) - 2026-12-30
+## [1.0.0](https://github.com/AndrewRedican/hyperfrontend/compare/a96ed18f21cce5d110ba03d41a1ff6a0821dc62d...ebb95880e1ded499cda344978e6d52a9ac9c42ac) - 2026-12-30
 
 ### Breaking Changes
 
@@ -44,45 +44,10 @@ All notable changes to this project will be documented in this file.
 
 - look for an element before the first poll interval
 
-### Documentation
-
-- rewrite the readmes and link the web apis they name
-- say what getColorVariation returns
-- declare web worker support per entry point
-- open readmes with what each entry does
-
-### Code Refactoring
-
-- disconnect the resize observer on teardown
-- leave applied styles unlabelled
-- drop the unused stylesheet registries
-
-### Build
-
-- drop the logging and random generator dependencies
-
-### Chores
-
-- drop history from the test config note
-
 ### Dependency Updates
 
-- **lib-workspace:** generate the schemas from tagged options types
-- **lib-workspace:** move option defaults and positional args into jsdoc
-- **lib-list-utils:** rewrite the readme around reference-unique lists
 - **BREAKING** **lib-list-utils:** include undefined in the last map key return type
-- **lib-list-utils:** correct the value picker example and lifo jsdoc
 - **lib-list-utils:** pop lifo pulls instead of copying the list
-- **lib-builder:** align jsdoc with native, tsc and bundling behaviour
-- **lib-data-utils:** document the registered class lists
-- **lib-immutable-api-utils:** curate the readme around the copies
-- **lib-data-utils:** curate the readme around cycles and classes
-- **lib-data-utils:** correct and wrap the circular reference examples
-- **lib-data-utils:** correct the getType and createTraversal jsdoc
-- **lib-data-utils:** state how unregistered objects compare and copy
-- **lib-function-utils:** curate the readme around the three wrappers
-- **lib-function-utils:** state call and return semantics in jsdoc
-- update versions for lib-versioning, lib-workspace
 
 ## [0.0.17](https://github.com/AndrewRedican/hyperfrontend/compare/47ed6807d2c979c2aef0a873419b6d9a3ce12baf...43aba60ed62340048b50b1ad27e3e9344236c49a) - 2026-12-27
 
