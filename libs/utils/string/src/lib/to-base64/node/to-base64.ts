@@ -1,7 +1,7 @@
 import { base64ToUrlSafeBase64 } from '../../utils/base64-to-url-safe-base64'
 
 /**
- * Encodes a UTF-8 string to base64 format (Node.js implementation).
+ * Encodes a UTF-8 string to base64 format.
  * Supports optional URL-safe encoding and padding control.
  *
  * @param text - The UTF-8 string to encode

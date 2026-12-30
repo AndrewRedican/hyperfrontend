@@ -1,7 +1,7 @@
 import { base64ToUrlSafeBase64 } from '../../utils/base64-to-url-safe-base64'
 
 /**
- * Converts a Uint8Array to a base64 encoded string (Node.js implementation).
+ * Converts a Uint8Array to a base64 encoded string.
  * Supports optional URL-safe encoding and padding control.
  *
  * @param bytes - The Uint8Array to encode
