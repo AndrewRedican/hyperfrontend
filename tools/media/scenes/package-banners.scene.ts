@@ -57,7 +57,7 @@ const TAGLINES: Record<string, string> = {
   [`${SCOPE}list-utils`]: 'FIFO and LIFO lists of objects held by reference, with the filtering and iteration to match.',
   [`${SCOPE}random-generator-utils`]: 'Seeded, reproducible random draws from real distributions, plus UUIDs.',
   [`${SCOPE}string-utils`]: 'Base64 and friends that encode UTF-8 first, identical in the browser and in Node.js.',
-  [`${SCOPE}time-utils`]: 'Timers that can be paused and resumed, intervals, and time normalisation.',
+  [`${SCOPE}time-utils`]: 'Timers that pause and resume, one clock for many subscribers, and a sleep a signal can cut short.',
   [`${SCOPE}ui-utils`]: 'DOM utilities that hand back their own teardown: styles, gestures, element lifecycle, colour.',
 }
 
