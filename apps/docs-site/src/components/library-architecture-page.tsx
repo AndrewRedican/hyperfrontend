@@ -3,7 +3,6 @@ import { MarkdownDocPage } from '@/components/document/markdown-doc-page'
 import { packageAccentHue } from '@/components/package/package-accents'
 import { getLibraryArchitecture } from '@/lib/docs-loader'
 import { documentSubject } from '@/lib/document-model'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
 /** Props for {@link LibraryArchitecturePage}. */
@@ -46,16 +45,7 @@ export function LibraryArchitecturePage({ slug, packageName }: LibraryArchitectu
         subject: documentSubject('architecture', packageName),
         kind: 'architecture',
       }}
-      before={
-        <>
-          <Breadcrumb />
-          <div className="mb-6">
-            <Link href={`/docs/libraries/${slug}`} className="text-sm text-primary-600 hover:underline dark:text-primary-400">
-              ← Back to {packageName}
-            </Link>
-          </div>
-        </>
-      }
+      before={<Breadcrumb />}
     />
   )
 }

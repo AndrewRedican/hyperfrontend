@@ -15,7 +15,6 @@ import { releaseAnchor } from '@/lib/changelog-view'
 import { documentSubject } from '@/lib/document-model'
 import { npmPackageUrl } from '@/lib/npm-url'
 import { filePage } from '@/lib/repository'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
 /** Props for {@link LibraryChangelogPage}. */
@@ -82,11 +81,6 @@ export async function LibraryChangelogPage({ packageRoute, packageName }: Librar
       <PageAccent hue={packageAccentHue(packageName)} />
       <DocumentShell sections={sections} actions={actions}>
         <Breadcrumb />
-        <div className="mb-6">
-          <Link href={packageRoute} className="text-sm text-primary-600 hover:underline dark:text-primary-400">
-            ← Back to {packageName}
-          </Link>
-        </div>
 
         <p className="changelog-eyebrow">
           <PackageIcon packageName={packageName} className="h-5 w-5 text-slate-500 dark:text-slate-400" />

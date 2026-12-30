@@ -114,12 +114,6 @@ export async function SubmoduleDocPage({ librarySlug, packageName, submodulePath
         >
           <Breadcrumb />
 
-          <div className="mb-6">
-            <Link href={`/docs/libraries/${librarySlug}`} className="text-sm text-primary-600 hover:underline dark:text-primary-400">
-              ← Back to {packageName}
-            </Link>
-          </div>
-
           {mirror && (
             <p className="mb-4 text-sm text-slate-600 dark:text-slate-400">
               The {runtimeName(mirror.runtime)} entry point of an isomorphic API, documented once for every platform
