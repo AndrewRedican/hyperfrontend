@@ -107,7 +107,7 @@ describe('readSettingsFile', () => {
 
   it('accepts the settings file the README shows', () => {
     const readme = readFileSync(createURL('../README.md', import.meta.url), 'utf8')
-    const example = /```json\r?\n([^`]*)```/.exec(readme.slice(readme.indexOf('## The command')))
+    const example = /```json\r?\n([^`]*)```/.exec(readme)
     expect(reading(example?.[1] as string).problems).toBeNull()
   })
 })
