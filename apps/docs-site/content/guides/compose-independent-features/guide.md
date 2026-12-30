@@ -56,7 +56,7 @@ Where a boundary is yours end to end, an open channel is a legitimate choice. De
 
 <!-- snippet: fish-config -->
 
-An open channel still pins messages to the configured origin and still runs as a separate document. Pin the same protocol on both sides: a session is fail-closed, so a counterpart that cannot run the selected protocol is denied, each side receives [`error`](/docs/libraries/features/host#api) with `reason: 'security-unavailable'`, and the host tears the mount down.
+An open channel still pins messages to the configured origin and still runs as a separate document. Pin the same protocol on both sides: a session is fail-closed, so a counterpart that cannot run the selected protocol is denied, each side receives [`error`](/docs/libraries/features/host#errors) with `reason: 'security-unavailable'`, and the host tears the mount down.
 
 ## 7. Allow the whole ancestor chain
 
@@ -68,7 +68,7 @@ Scope every reaction to the one feature. Independent sessions share no bundle, n
 
 <!-- snippet: survive-close -->
 
-The [`onUnresponsive`](/docs/libraries/features/host#api-ShellOptions-prop-onUnresponsive) `'reopen'` policy in the open above replaces a frame that stops answering, and [`concealUnresponsive`](/docs/libraries/features/host#api-ShellOptions-prop-concealUnresponsive) hides it until then. Retry [`error`](/docs/libraries/features/host#api) with `reason: 'open-timeout'` yourself, and only on a first open: a timeout after a `reopen` event is the SDK's to count.
+The [`onUnresponsive`](/docs/libraries/features/host#api-ShellOptions-prop-onUnresponsive) `'reopen'` policy in the open above replaces a frame that stops answering, and [`concealUnresponsive`](/docs/libraries/features/host#api-ShellOptions-prop-concealUnresponsive) hides it until then. Retry [`error`](/docs/libraries/features/host#errors) with `reason: 'open-timeout'` yourself, and only on a first open: a timeout after a `reopen` event is the SDK's to count.
 
 <!-- snippet: retry-open -->
 
