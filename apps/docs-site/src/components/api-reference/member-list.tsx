@@ -12,6 +12,7 @@ import { ParameterList } from './parameter-list'
 import { TYPE_EXPRESSION_ATTRIBUTES, TypeLink, TypeSegmentsText } from './type-link'
 import {
   getDescription,
+  getPropertyDescription,
   getExamples,
   getParamDescriptions,
   getReturnsDescription,
@@ -55,7 +56,7 @@ function Modifiers({ flags }: ModifiersProps) {
  * @returns The rendered row
  */
 export function PropertyEntry({ parent, node }: MemberProps) {
-  const description = getDescription(memberComment(node))
+  const description = getPropertyDescription(memberComment(node))
   const id = useApiAnchor(`api-${parent.name}-prop-${node.name}`)
 
   return (

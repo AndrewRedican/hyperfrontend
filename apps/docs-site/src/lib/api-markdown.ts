@@ -22,6 +22,7 @@ import {
 import { entryPointLinks } from '@/components/api-reference/entry-points'
 import {
   getDescription,
+  getPropertyDescription,
   getExamples,
   getParamDescriptions,
   getReturnsDescription,
@@ -257,7 +258,7 @@ function propertyTable(members: TypeDocNode[]): string[] {
   if (members.length === 0) return []
   const rows = members.map((member) => {
     const type = member.kind === ReflectionKind.Accessor ? accessorSignature(member)?.type : member.type
-    return `| ${memberName(member)} | ${typeSpan(renderType(type))} | ${cell(getDescription(memberComment(member)))} |`
+    return `| ${memberName(member)} | ${typeSpan(renderType(type))} | ${cell(getPropertyDescription(memberComment(member)))} |`
   })
   return ['**Properties**', '', '| Name | Type | Description |', '| --- | --- | --- |', ...rows]
 }

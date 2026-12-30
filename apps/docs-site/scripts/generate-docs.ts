@@ -4,6 +4,7 @@ import type { PackageCompatibility, PackageOutput } from './package-facts.types'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { resolve, join, dirname } from 'node:path'
+import { OptionDefaults } from 'typedoc'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { createDate } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
@@ -29,6 +30,12 @@ const DOCS_OUTPUT = join(OUTPUT_DIR, 'docs')
 const API_OUTPUT = join(OUTPUT_DIR, 'api')
 // why: the launcher in node_modules/.bin is a shell script on POSIX and a .cmd shim on Windows, so TypeDoc's own entry script runs on the current Node binary instead
 const TYPEDOC_SCRIPT = join(DOCS_SITE_ROOT, 'node_modules', 'typedoc', 'bin', 'typedoc')
+
+/**
+ * The block tags TypeDoc reads: its own, and `@positional`, which marks a generator option of
+ * `@hyperfrontend/workspace` as a positional argument and which the API reference renders.
+ */
+const BLOCK_TAGS: readonly string[] = [...OptionDefaults.blockTags, '@positional']
 
 /** Configuration for a library to document */
 interface LibraryConfig {
@@ -363,6 +370,7 @@ function generateTypeDoc(lib: LibraryConfig): void {
       WORKSPACE_ROOT,
       '--sourceLinkTemplate',
       SOURCE_LINK_TEMPLATE,
+      ...BLOCK_TAGS.flatMap((tag) => ['--blockTags', tag]),
     ]
 
     if (hasTsconfig) {

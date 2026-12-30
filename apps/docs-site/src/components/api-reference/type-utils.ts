@@ -1,5 +1,6 @@
 import type { TypeRef, TextBlock, Comment, Signature, TypeDocOutput, TypeDocNode } from './types'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
+import { max } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { ReflectionKind } from './types'
 
@@ -249,6 +250,67 @@ export function getReturnsDescription(comment: Comment | undefined): string {
   const returnsTag = comment.blockTags.find((tag) => tag.tag === '@returns')
   if (!returnsTag) return ''
   return stripLeadingDashSeparator(renderTextBlocks(returnsTag.content))
+}
+
+/** A fenced code block: its opening fence with any language, its code, its closing fence. */
+const FENCED = /^```[^\n]*\n([\s\S]*?)\n?```$/
+
+/**
+ * Extract the value an `@default` tag gives
+ *
+ * @param comment - The comment to read
+ * @returns The value as written, on one line, without the fence TypeDoc puts around it; empty when the comment has no `@default`
+ */
+export function getDefaultValue(comment: Comment | undefined): string {
+  const tag = comment?.blockTags?.find((candidate) => candidate.tag === '@default' || candidate.tag === '@defaultValue')
+  if (!tag) return ''
+  const text = renderTextBlocks(tag.content).trim()
+  return (FENCED.exec(text)?.[1] ?? text)
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join(' ')
+}
+
+/**
+ * Extract the position an `@positional` tag gives
+ *
+ * @param comment - The comment to read
+ * @returns The position on the command line, counted from 1; empty when the comment has no `@positional`
+ */
+export function getPositional(comment: Comment | undefined): string {
+  const tag = comment?.blockTags?.find((candidate) => candidate.tag === '@positional')
+  return tag ? renderTextBlocks(tag.content).trim() : ''
+}
+
+/**
+ * Text as an inline code span, its fence longer than any run of backticks inside it
+ *
+ * @param text - The literal shown
+ * @returns The literal between backtick fences
+ */
+function codeSpan(text: string): string {
+  const fence = '`'.repeat(max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length)) + 1)
+  return fence.length > 1 ? `${fence} ${text} ${fence}` : `\`${text}\``
+}
+
+/**
+ * The description of a property followed by what its tags add: the value it takes when unset and
+ * its position on a command line
+ *
+ * @param comment - The comment TypeDoc read from the property
+ * @returns Markdown, empty when the comment says nothing
+ */
+export function getPropertyDescription(comment: Comment | undefined): string {
+  const description = getDescription(comment).trim()
+  const value = getDefaultValue(comment)
+  const position = getPositional(comment)
+  if (!value && !position) return description
+  // why: each note follows as a sentence of its own, so a description written without a closing stop gets one
+  const summary = description && !/[.!?]$/.test(description) ? `${description}.` : description
+  return [summary, value ? `Default: ${codeSpan(value)}.` : '', position ? `Positional argument ${position}.` : '']
+    .filter(Boolean)
+    .join(' ')
 }
 
 /** An example block with optional label */
