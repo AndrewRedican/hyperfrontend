@@ -1,7 +1,8 @@
 /**
- * Which files the cross-platform rule checks, and whether a project runs on Node: whether any of
- * its runtime sources under `src` imports a `node:` module. Specs, declaration files, the test
- * setup, fixtures and vendored modules are not runtime sources. Each project is read once.
+ * Which files a rule with an `include` option checks, and whether a project runs on Node:
+ * whether any of its runtime sources under `src` imports a `node:` module. Specs, declaration
+ * files, the test setup, fixtures and vendored modules are not runtime sources. Each project is
+ * read once.
  *
  * @module lint/shared/checked-project
  */
