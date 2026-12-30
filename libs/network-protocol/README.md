@@ -33,6 +33,7 @@
   <a href="https://www.hyperfrontend.dev/docs/sizes/network-protocol/#exports">
     <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/network-protocol/tree-shaking.svg" alt="Tree Shakeable">
   </a>
+  <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/network-protocol/isomorphic.svg" alt="Isomorphic">
 </p>
 
 <p align="center">
