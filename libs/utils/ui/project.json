@@ -9,14 +9,14 @@
       "environments": {
         "node": "partial",
         "browser": "full",
-        "webWorker": "full"
+        "webWorker": "partial"
       },
       "operatingSystems": {
         "linux": "full",
         "macos": "full",
         "windows": "full"
       },
-      "note": "Some utilities require browser APIs; check individual exports."
+      "note": "Support is per entry point: `/color`, `/misc`, `/time` and the `CssSelector` builder need no DOM and also run in Node.js and web workers; the other entries need a browser DOM."
     }
   },
   "namedInputs": {
