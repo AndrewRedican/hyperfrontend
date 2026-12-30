@@ -17,7 +17,14 @@ const scopes = (project: string): string[] =>
 
 describe('documentationScopes', () => {
   it('checks the workspace root Markdown and its README', () => {
-    expect(scopes('')).toEqual(['require-codeblock-language *.md', 'readme-paragraph-length README.md'])
+    expect(scopes('')).toEqual([
+      'require-codeblock-language *.md',
+      'readme-paragraph-length README.md',
+      'no-duplicate-headings *.md',
+      'no-em-dashes *.md',
+      'no-filler-prose *.md',
+      'no-near-duplicate-paragraphs *.md',
+    ])
   })
 
   it('checks a publishable library under libs fully', () => {
@@ -25,6 +32,10 @@ describe('documentationScopes', () => {
       'no-manual-table-of-contents **/*.md',
       'require-codeblock-language *.md',
       'readme-paragraph-length **/README.md',
+      'no-duplicate-headings **/*.md',
+      'no-em-dashes **/*.md',
+      'no-filler-prose **/*.md',
+      'no-near-duplicate-paragraphs **/*.md',
     ])
   })
 
