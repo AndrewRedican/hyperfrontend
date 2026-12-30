@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { setTimeout, clearTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { logger } from '@hyperfrontend/logging'
+import { useRuntimeCode } from './runtime-context'
 
 interface ExampleBlockProps {
   code: string
@@ -27,10 +28,13 @@ export function ExampleBlock({ code, label }: ExampleBlockProps) {
 
   const trimmed = code.trim()
   const language = /^```(\w+)/.exec(trimmed)?.[1] ?? 'typescript'
-  const cleanCode = trimmed
-    .replace(/^```\w*\n?/, '')
-    .replace(/\n?```$/, '')
-    .trim()
+  // why: an example imports one platform's entry point, and on a page of an isomorphic package it shows and copies the runtime the page shows
+  const cleanCode = useRuntimeCode(
+    trimmed
+      .replace(/^```\w*\n?/, '')
+      .replace(/\n?```$/, '')
+      .trim()
+  )
 
   useEffect(() => {
     let cancelled = false

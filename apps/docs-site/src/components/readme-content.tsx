@@ -7,6 +7,7 @@ import { setTimeout, clearTimeout } from '@hyperfrontend/immutable-api-utils/bui
 import { useHashNavigation } from '../hooks/use-hash-navigation'
 import { injectLanguageLabels } from '../lib/code-block-dom'
 import { createHeadingSlugger } from '../lib/slug'
+import { useRuntimeCodeIn } from './api-reference/runtime-context'
 import { CONTENT_ANCHORS_EVENT } from './document/content-anchors'
 import { MermaidDiagram } from './mermaid-diagram'
 
@@ -237,6 +238,8 @@ type ReadmePart = ReadmeHtmlPart | ReadmeMermaidPart | ReadmeSlotPart
 
 export function ReadmeContent({ html, mermaidDiagrams, slots }: ReadmeContentProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  // why: a README's code imports one platform's entry point, and on a page of an isomorphic package it follows the runtime the page shows
+  useRuntimeCodeIn(containerRef)
 
   // why: Build diagram lookup map for efficient access during rendering
   const diagramMap = useMemo(() => createMap(mermaidDiagrams.map((d) => [d.id, d.chart])), [mermaidDiagrams])

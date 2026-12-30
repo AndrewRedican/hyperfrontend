@@ -1,3 +1,4 @@
+import type { ImportMirror } from '@/lib/runtime-imports'
 import type { ApiModule } from './api-exports'
 import type { IsomorphicMirror, PlatformDeclaration, TypeDocNode, TypeDocOutput } from './types'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
@@ -151,6 +152,24 @@ export function foldIsomorphic(data: TypeDocOutput, packageName: string, entries
     ...data,
     children: [...children.map((child) => (marked.has(child.id) ? { ...child, mirrorOf: marked.get(child.id) } : child)), ...shared],
   }
+}
+
+/**
+ * Each mirrored entry of a folded bundle as its import path on each platform: the table a page
+ * translates its code by when the reader picks a runtime.
+ *
+ * @param data - TypeDoc output for the package, folded
+ * @returns One row per mirrored entry, its platforms in the order its group names them
+ *
+ * @example
+ * ```typescript
+ * mirrorTable(networkProtocolApi)[0] // [{ runtime: 'browser', importPath: '@hyperfrontend/network-protocol/browser/channel' }, { runtime: 'node', … }]
+ * ```
+ */
+export function mirrorTable(data: TypeDocOutput): ImportMirror[][] {
+  return (data.children ?? []).flatMap((child) =>
+    child.mirrors === undefined ? [] : [child.mirrors.map(({ runtime, importPath }) => ({ runtime, importPath }))]
+  )
 }
 
 /**

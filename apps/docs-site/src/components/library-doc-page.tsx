@@ -1,6 +1,10 @@
 import type { TypeDocOutput } from '@/components/api-reference'
 import type { PackageFacts } from '@/lib/package-facts'
 import { ApiLinkProvider, ApiReference } from '@/components/api-reference'
+import { entryModel } from '@/components/api-reference/api-entries'
+import { hasPlatformDeclarations, mirrorTable } from '@/components/api-reference/api-isomorphic'
+import { PlatformImport } from '@/components/api-reference/platform-notes'
+import { RuntimeProvider } from '@/components/api-reference/runtime-context'
 import { Breadcrumb } from '@/components/breadcrumb'
 import { DocumentShell } from '@/components/document/document-shell'
 import { H1, H2 } from '@/components/heading-with-anchor'
@@ -65,6 +69,8 @@ const NO_FACTS: PackageFacts = { license: '', version: '', isPrivate: false, com
 export async function LibraryDocPage({ title, packageName, slug, category }: LibraryPageProps) {
   const readme = getLibraryReadme(slug)
   const apiData = getLibraryApi(slug) as TypeDocOutput | null
+  const rootModel = apiData === null ? null : entryModel(apiData, packageName, '')
+  const rootMirrors = rootModel?.module.mirrors
   const guides = getGuidesForPackage(packageName)
   // why: The same canonical destination the package README points at, so both entry points land on one filtered view
   const guidesHref = buildGuidesHref({ package: packageName })
@@ -117,59 +123,65 @@ export async function LibraryDocPage({ title, packageName, slug, category }: Lib
     <>
       {/* why: a package's own hue tints the atmosphere behind its documentation, so moving between packages feels like moving between places rather than reloading one */}
       <PageAccent hue={packageAccentHue(packageName)} />
-      <DocumentShell
-        descriptor={{ route: libraryDocRoute(slug, category), title, subject: documentSubject('package', packageName), kind: 'package' }}
-        sections={sections}
-      >
-        <Breadcrumb />
+      <RuntimeProvider table={apiData === null ? [] : mirrorTable(apiData)}>
+        <DocumentShell
+          descriptor={{ route: libraryDocRoute(slug, category), title, subject: documentSubject('package', packageName), kind: 'package' }}
+          sections={sections}
+        >
+          <Breadcrumb />
 
-        <H1 className="font-display text-3xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
-          {packageTitle(readmeTitle ?? packageName)}
-        </H1>
+          <H1 className="font-display text-3xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
+            {packageTitle(readmeTitle ?? packageName)}
+          </H1>
 
-        <PackageMetadata
-          packageName={packageName}
-          facts={facts}
-          licenseHref={licenseHref}
-          changelogHref={changelogHref}
-          sizeHref={sizeHref}
-          downloads={downloads}
-        />
-
-        <div className="mt-6">
-          <ReadmeContent
-            html={html}
-            mermaidDiagrams={diagrams}
-            slots={{
-              [CAPABILITIES_SLOT]: <PackageCapabilities compatibility={facts.compatibility} outputs={facts.outputs} />,
-              ...(features === null ? {} : { [KEY_FEATURES_SLOT]: <KeyFeatures features={features} /> }),
-            }}
+          <PackageMetadata
+            packageName={packageName}
+            facts={facts}
+            licenseHref={licenseHref}
+            changelogHref={changelogHref}
+            sizeHref={sizeHref}
+            downloads={downloads}
           />
-        </div>
 
-        {architectureHtml !== null && <ArchitectureNote html={architectureHtml} title={ARCHITECTURE_TITLE} anchor={ARCHITECTURE_SLUG} />}
+          <div className="mt-6">
+            <ReadmeContent
+              html={html}
+              mermaidDiagrams={diagrams}
+              slots={{
+                [CAPABILITIES_SLOT]: <PackageCapabilities compatibility={facts.compatibility} outputs={facts.outputs} />,
+                ...(features === null ? {} : { [KEY_FEATURES_SLOT]: <KeyFeatures features={features} /> }),
+              }}
+            />
+          </div>
 
-        {/* API Reference */}
-        {apiData && (
-          <section className="mt-12 border-t border-slate-200 pt-8 dark:border-slate-700">
-            <H2 id="api-reference" className="text-2xl font-bold text-slate-900 dark:text-white mb-6">
-              API Reference
-            </H2>
-            <ApiLinkProvider index={getApiLinkIndex(slug, packageName)} currentPackage={packageName}>
-              <ApiReference data={apiData} />
-            </ApiLinkProvider>
-          </section>
-        )}
+          {architectureHtml !== null && <ArchitectureNote html={architectureHtml} title={ARCHITECTURE_TITLE} anchor={ARCHITECTURE_SLUG} />}
 
-        <RelatedReading
-          anchor={RELATED_READING_ANCHOR}
-          title={RELATED_READING_TITLE}
-          entries={related}
-          packageName={packageName}
-          guidesHref={guidesHref}
-          hasGuides={guides.length > 0}
-        />
-      </DocumentShell>
+          {/* API Reference */}
+          {apiData && (
+            <section className="mt-12 border-t border-slate-200 pt-8 dark:border-slate-700">
+              <H2 id="api-reference" className="text-2xl font-bold text-slate-900 dark:text-white mb-6">
+                API Reference
+              </H2>
+              {rootMirrors !== undefined && (
+                // why: a package whose root entry each platform imports from its own entry point says so where its entry pages do, above the reference, with the runtime the page's code follows
+                <PlatformImport mirrors={rootMirrors} isomorphic={rootModel !== null && hasPlatformDeclarations(rootModel.module)} />
+              )}
+              <ApiLinkProvider index={getApiLinkIndex(slug, packageName)} currentPackage={packageName}>
+                <ApiReference data={apiData} />
+              </ApiLinkProvider>
+            </section>
+          )}
+
+          <RelatedReading
+            anchor={RELATED_READING_ANCHOR}
+            title={RELATED_READING_TITLE}
+            entries={related}
+            packageName={packageName}
+            guidesHref={guidesHref}
+            hasGuides={guides.length > 0}
+          />
+        </DocumentShell>
+      </RuntimeProvider>
     </>
   )
 }

@@ -3,7 +3,7 @@ import { renderApiReferenceMarkdown } from '@/lib/api-markdown'
 import { describe, expect, it } from 'vitest'
 import { entryModel, findModule, mirrorPage, missingEntryModules, pageAnchors, sharedPlace, symbolRoutes } from './api-entries'
 import { collectModules } from './api-exports'
-import { foldIsomorphic, hasPlatformDeclarations, importPathsPhrase, runtimeLabel, runtimeName } from './api-isomorphic'
+import { foldIsomorphic, hasPlatformDeclarations, importPathsPhrase, mirrorTable, runtimeLabel, runtimeName } from './api-isomorphic'
 import { ReflectionKind } from './types'
 
 const PKG = '@hyperfrontend/iso'
@@ -195,6 +195,13 @@ describe('the pages of a folded bundle', () => {
       ],
     }
     expect([sharedPlace(nested, 'v3/browser'), sharedPlace(nested, 'v3/browser/wire')]).toEqual(['v3', 'v3/wire'])
+  })
+
+  it('tables every mirrored entry as its import path on each platform', () => {
+    expect(mirrorTable(FOLDED)[0]).toEqual([
+      { runtime: 'browser', importPath: `${PKG}/browser` },
+      { runtime: 'node', importPath: `${PKG}/node` },
+    ])
   })
 
   it("anchors a platform's page as the shared page it renders", () => {

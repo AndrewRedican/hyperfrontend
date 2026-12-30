@@ -7,6 +7,7 @@ import { useAnchoredPlacement } from '@/hooks/use-anchored-placement'
 import { useEffect, useId, useRef, useState } from 'react'
 import { runtimeLabel, runtimeName } from './api-isomorphic'
 import { CopyButton } from './copy-button'
+import { useRuntimeChoice } from './runtime-context'
 
 /** Props for the notes a declaration of an isomorphic package carries. */
 interface PlatformNoteProps {
@@ -202,7 +203,8 @@ interface PlatformImportProps {
 
 /**
  * The import header of a mirrored entry's page: the shared API is imported from each
- * platform's own entry point, so the reader picks the runtime and copies its path.
+ * platform's own entry point, so the reader picks the runtime and copies its path. On a page of
+ * an isomorphic package the runtime is the page's, which every code block on it follows too.
  * @param props - See {@link PlatformImportProps}.
  * @param props.mirrors - Each platform's entry point
  * @param props.initialRuntime - The runtime shown first
@@ -210,7 +212,11 @@ interface PlatformImportProps {
  * @returns The header
  */
 export function PlatformImport({ mirrors, initialRuntime, isomorphic }: PlatformImportProps) {
-  const [runtime, setRuntime] = useState(initialRuntime ?? mirrors[0]?.runtime ?? '')
+  const choice = useRuntimeChoice()
+  const [own, setOwn] = useState(initialRuntime ?? mirrors[0]?.runtime ?? '')
+  // why: on a page of an isomorphic package the runtime is the page's, so every switch and every code block on it follows one choice
+  const runtime = choice?.runtime ?? own
+  const setRuntime = choice?.setRuntime ?? setOwn
   const chosen = mirrors.find((mirror) => mirror.runtime === runtime) ?? mirrors[0]
   if (chosen === undefined) return null
   return (
