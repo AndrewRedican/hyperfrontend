@@ -272,7 +272,8 @@ export function PlatformImport({ mirrors, initialRuntime, isomorphic, pin = fals
         )}
         {/* why: the path takes what room the row leaves and wraps inside it, so the switch keeps its place until the header is too narrow for both */}
         <div className="flex min-w-0 flex-[1_1_14rem] items-center gap-2">
-          <code className="min-w-0 whitespace-normal font-mono text-sm font-semibold text-slate-900 [overflow-wrap:anywhere] dark:text-white">
+          {/* why: the mono face sets its letters higher in the line than the sans labels beside it, so with baselines level its glyphs read a pixel high; the nudge centres them by eye */}
+          <code className="min-w-0 translate-y-px whitespace-normal font-mono text-sm font-semibold text-slate-900 [overflow-wrap:anywhere] dark:text-white">
             {breakableAtSlashes(chosen.importPath)}
           </code>
           <CopyButton text={`import {} from '${chosen.importPath}'`} size="sm" />
