@@ -32,6 +32,18 @@ The default export must be an object literal whose `immutable` member is an obje
 
 Anything else is reported once and judged no further: a file without a default export (reported at the top of the file), a default export that is a name or a call, a missing `immutable` or `packages` member, a `packages` value that is not an array, and an array holding a spread, a name, a template, a number or a hole. The list has to be readable without running the file, so a name the rule would have to resolve does not count as listed.
 
+### The isomorphic list
+
+The `isomorphic` member of the same section names the packages the service's isomorphic badge marks. It must name, the same way, each publishable library whose project.json declares at least one well-formed group in `metadata.isomorphic` (see [lib-isomorphic-entries](./lib-isomorphic-entries.md)), once, and nothing else. A library counts as soon as any of its entry points is isomorphic.
+
+Its reports and its fix are those of `packages`, with their own messages:
+
+- `Publishable library '<name>' (<path>) declares isomorphic entry points but is not listed in immutable.isomorphic, so its isomorphic badge would read no`
+- `'<name>' is not the package name of a publishable library that declares isomorphic entry points`
+- `'<name>' is listed more than once in immutable.isomorphic`
+
+A workspace in which no library declares isomorphic entry points may leave the member out. Where one does, a missing or unreadable member is reported once, on the `immutable` section or on the value.
+
 ### Fix
 
 The missing-library report is fixable. `--fix` inserts every missing package name in one pass:

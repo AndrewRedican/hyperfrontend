@@ -3,14 +3,25 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { testRule } from '@hyperfrontend/linter/testing'
 import { describe, expect, it } from '@hyperfrontend/testing'
-import { CONFIG, LIBRARY_PATHS, PACKAGES, configuration, createStatisticsWorkspace, lines } from './__test-utils__/statistics-workspace.ts'
+import {
+  CONFIG,
+  LIBRARY_PATHS,
+  PACKAGES,
+  TWIN_PACKAGES,
+  configuration,
+  createStatisticsWorkspace,
+  lines,
+} from './__test-utils__/statistics-workspace.ts'
 import rule from './statistics-packages.ts'
 
 const workspace = createStatisticsWorkspace()
 
 const [JSON_UTILS, LOGGING, NEXUS] = PACKAGES as readonly [string, string, string]
+const [WIRE, PLAIN] = TWIN_PACKAGES as readonly [string, string]
 const UNREADABLE =
   'The default export must be an object literal whose immutable.packages is an array of string literals, one per tracked package'
+const UNREADABLE_ISOMORPHIC =
+  'The default export must be an object literal whose immutable.isomorphic is an array of string literals, one per isomorphic package'
 
 /**
  * An entry as the configuration writes it.
@@ -141,6 +152,21 @@ const unreadable = (name: string, text: string, closest: string): InvalidCase =>
   errors: [on(text, closest, UNREADABLE)],
 })
 
+/**
+ * A case linting a text as the configuration of the workspace with an isomorphic library.
+ *
+ * @param name - What the case shows
+ * @param text - What the configuration holds
+ * @returns The case
+ */
+const twin = (name: string, text: string): RuleCase => ({ name, path: join(workspace.twin, CONFIG), root: workspace.twin, text })
+
+const TWIN_EVERY = `[${TWIN_PACKAGES.map(quoted).join(', ')}]`
+const TWIN_EMPTY = configuration(TWIN_EVERY, '[]')
+const TWIN_STRANGERS = configuration(TWIN_EVERY, `[${[PLAIN, WIRE, WIRE].map(quoted).join(', ')}]`)
+const TWIN_ABSENT = configuration(TWIN_EVERY)
+const TWIN_TEXT = configuration(TWIN_EVERY, quoted(WIRE))
+
 const TWICE = configuration(lines([...PACKAGES, LOGGING, LOGGING].map(quoted)))
 const STRANGERS = configuration(lines([quoted('@hyperfrontend/internal'), ...PACKAGES.map(quoted), quoted('left-pad'), quoted('left-pad')]))
 const SPREAD = configuration(`[${quoted(LOGGING)}, ...others, extra]`)
@@ -159,6 +185,8 @@ testRule(rule, {
       'a member written twice, the last one complete',
       `export default { immutable: { packages: [] }, immutable: { packages: ${EVERY} } }\n`
     ),
+    twin('an isomorphic list naming every library that declares isomorphic entry points', configuration(TWIN_EVERY, `[${quoted(WIRE)}]`)),
+    file('an isomorphic list left out where no library declares isomorphic entry points', configuration(EVERY)),
     file('a configuration of another service', 'export default {}\n', 'apps/other/service.config.ts'),
     file('another file of the service', 'export default {}\n', 'apps/statistics/src/service.config.ts'),
     {
@@ -221,6 +249,40 @@ testRule(rule, {
     unreadable('an entry that is a number', configuration('[1]'), '1'),
     unreadable('an entry that is a template', configuration(`[\`${LOGGING}\`]`), `\`${LOGGING}\``),
     unreadable('a hole among the entries', configuration(HOLE), HOLE),
+    {
+      ...twin('an isomorphic library the isomorphic list lacks', TWIN_EMPTY),
+      errors: [
+        onLast(
+          TWIN_EMPTY,
+          '[]',
+          `Publishable library '${WIRE}' (libs/wire) declares isomorphic entry points but is not listed in immutable.isomorphic, so its isomorphic badge would read no`
+        ),
+      ],
+      output: configuration(TWIN_EVERY, `[${quoted(WIRE)}]`),
+    },
+    {
+      ...twin('an isomorphic list naming a library without isomorphic entry points, and one twice', TWIN_STRANGERS),
+      errors: [
+        onLast(
+          TWIN_STRANGERS,
+          quoted(PLAIN),
+          `'${PLAIN}' is not the package name of a publishable library that declares isomorphic entry points`
+        ),
+        onLast(TWIN_STRANGERS, quoted(WIRE), `'${WIRE}' is listed more than once in immutable.isomorphic`),
+      ],
+    },
+    {
+      ...twin('an isomorphic list left out where a library declares isomorphic entry points', TWIN_ABSENT),
+      errors: [
+        span(
+          TWIN_ABSENT,
+          TWIN_ABSENT.indexOf('{\n    packages'),
+          TWIN_ABSENT.indexOf('\n  },') + 4 - TWIN_ABSENT.indexOf('{\n    packages'),
+          UNREADABLE_ISOMORPHIC
+        ),
+      ],
+    },
+    { ...twin('an isomorphic list that is no array', TWIN_TEXT), errors: [onLast(TWIN_TEXT, quoted(WIRE), UNREADABLE_ISOMORPHIC)] },
   ],
 })
 
