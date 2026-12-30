@@ -20,7 +20,7 @@ export interface Clock {
 
 /**
  * Creates an interval loop that invokes one or more subscribed callback functions
- * at the specified internal (in milliseconds).
+ * at the specified interval (in milliseconds).
  *
  * Allows you to start or stop the interval loop, much like a stop watch.
  * Allows you to unsubscribe callback functions.
