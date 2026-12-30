@@ -164,7 +164,7 @@ export async function LibraryDocPage({ title, packageName, slug, category }: Lib
               </H2>
               {rootMirrors !== undefined && (
                 // why: a package whose root entry each platform imports from its own entry point says so where its entry pages do, above the reference, with the runtime the page's code follows
-                <PlatformImport mirrors={rootMirrors} isomorphic={rootModel !== null && hasPlatformDeclarations(rootModel.module)} />
+                <PlatformImport mirrors={rootMirrors} isomorphic={rootModel !== null && hasPlatformDeclarations(rootModel.module)} pin />
               )}
               <ApiLinkProvider index={getApiLinkIndex(slug, packageName)} currentPackage={packageName}>
                 <ApiReference data={apiData} />

@@ -130,7 +130,7 @@ export async function SubmoduleDocPage({ librarySlug, packageName, submodulePath
 
           {/* why: an isomorphic entry is imported from each platform's own entry point, so its header offers each */}
           {mirrors && (
-            <PlatformImport mirrors={mirrors} initialRuntime={mirror?.runtime} isomorphic={hasPlatformDeclarations(model.module)} />
+            <PlatformImport mirrors={mirrors} initialRuntime={mirror?.runtime} isomorphic={hasPlatformDeclarations(model.module)} pin />
           )}
 
           {/* why: only an entry point is imported; a folder that is none has no specifier to copy */}
