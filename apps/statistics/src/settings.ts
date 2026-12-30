@@ -12,6 +12,8 @@ export type UpstreamSettings = {
 export type StatisticsSettings = {
   /** Every package the service tracks, by full npm name: the only packages any route answers for. */
   readonly packages: readonly string[]
+  /** The tracked packages that give one API on more than one platform, each from an implementation of its own: the packages the isomorphic badge marks. */
+  readonly isomorphic: readonly string[]
   /** The address of the repository whose badges the service draws. */
   readonly repository: string
   /** Where npm and the repository's host answer. */

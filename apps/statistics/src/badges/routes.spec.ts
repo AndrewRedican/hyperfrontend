@@ -68,6 +68,7 @@ describe('the badges of a service that has read npm and GitHub', () => {
     ['license', 'license: MIT'],
     ['node', 'node: &gt;=18.0.0'],
     ['tree-shaking', 'tree shakeable: ✓'],
+    ['isomorphic', 'isomorphic: no'],
     ['size', 'size: pending'],
   ])('draws the package badge %s', async (name, title) => {
     expect(titleOf((await badge(running, `/v1/badges/@hyperfrontend/nexus/${name}.svg`)).image)).toBe(title)
@@ -79,6 +80,10 @@ describe('the badges of a service that has read npm and GitHub', () => {
     ['license', 'license: MIT'],
   ])("draws the repository's badge %s", async (name, title) => {
     expect(titleOf((await badge(running, `/v1/repository/badges/${name}.svg`)).image)).toBe(title)
+  })
+
+  it('draws the isomorphic badge of a package the settings mark', async () => {
+    expect(titleOf((await badge(running, '/v1/badges/@hyperfrontend/string-utils/isomorphic.svg')).image)).toBe('isomorphic: ✓')
   })
 
   it('draws the version in the dark look with the package named beside npm', async () => {

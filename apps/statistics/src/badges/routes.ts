@@ -5,6 +5,7 @@ import type { Drawn } from './answer'
 import {
   contributorsBadge,
   downloadsBadge,
+  isomorphicBadge,
   licenseBadge,
   nodeBadge,
   sizeBadge,
@@ -24,6 +25,8 @@ import { answerBadge, badgeDrawings, themeOf } from './answer'
 export interface BadgeSources {
   /** The tracked packages: the only packages a badge is drawn for. */
   readonly packages: readonly string[]
+  /** The tracked packages the isomorphic badge marks. */
+  readonly isomorphic: readonly string[]
   /** What the service holds. */
   readonly held: Held
 }
@@ -46,7 +49,7 @@ interface Shown {
  *
  * @example Mounting the badges
  * ```typescript
- * router(badgeRoutes({ packages: config.immutable.packages, held }))
+ * router(badgeRoutes({ packages: config.immutable.packages, isomorphic: config.immutable.isomorphic, held }))
  * // GET /v1/badges/@hyperfrontend/nexus/version.svg answers npm: v3.0.6
  * ```
  */
@@ -74,6 +77,10 @@ export function badgeRoutes(sources: BadgeSources): Record<string, Route> {
       const facts = held.facts.get(name)
       const free = facts === undefined ? null : !facts.sideEffects
       return { values: [free], draw: (theme) => treeShakingBadge(free, theme) }
+    },
+    'isomorphic.svg': (name) => {
+      const isomorphic = sources.isomorphic.includes(name)
+      return { values: [isomorphic], draw: (theme) => isomorphicBadge(isomorphic, theme) }
     },
     'size.svg': (name) => {
       const newest = newestVerified(held.sizes.get(name))
