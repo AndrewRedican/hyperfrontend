@@ -35,6 +35,8 @@ const hello: Executor<Options> = (options, context) => {
 export default hello
 ```
 
+The [`projects/options-schema`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#options-schema) lint rule writes the schema from the options interface, and keeps the two in step.
+
 The executor is called in the same process with the defaults of its schema and an [`ExecutorContext`](https://www.hyperfrontend.dev/docs/libraries/workspace/runner/#api-ExecutorContext): the root, the task, the target as configured, and every project of the workspace. A [`required`](https://www.hyperfrontend.dev/docs/libraries/workspace/runner/#api-ExecutorSchema-prop-required) option nobody gives is refused before the executor runs.
 
 A generator is a function of a [`Tree`](https://www.hyperfrontend.dev/docs/libraries/workspace/runner/#api-Tree) and its options, listed in a `generators.json` the manifest names under [`generators`](https://www.hyperfrontend.dev/docs/libraries/workspace/runner/#api-GeneratorsManifest-prop-generators), each entry naming its module under [`factory`](https://www.hyperfrontend.dev/docs/libraries/workspace/runner/#api-GeneratorEntry-prop-factory) rather than [`implementation`](https://www.hyperfrontend.dev/docs/libraries/workspace/runner/#api-ExecutorEntry-prop-implementation):

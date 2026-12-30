@@ -1,6 +1,6 @@
 # lint
 
-The projects rule family for [`@hyperfrontend/linter`](https://www.hyperfrontend.dev/docs/libraries/linter/): three rules that read the workspace graph, and the readers a workspace's own rules share with them.
+The projects rule family for [`@hyperfrontend/linter`](https://www.hyperfrontend.dev/docs/libraries/linter/): four rules that read the workspace graph, and the readers a workspace's own rules share with them.
 
 ```ts
 import { PROJECTS_FAMILY } from '@hyperfrontend/workspace/lint'
@@ -10,6 +10,7 @@ export default [
   { files: ['**/*.ts'], rules: { 'projects/module-boundaries': ['error', { depConstraints: [] }] } },
   { files: ['**/package.json'], rules: { 'projects/dependency-checks': 'error' } },
   { files: ['**/project.json'], rules: { 'projects/command-lines': 'error' } },
+  { files: ['**/schema.json'], rules: { 'projects/options-schema': 'error' } },
 ]
 ```
 
@@ -18,10 +19,11 @@ export default [
 | `projects/module-boundaries` | Imports between projects: aliases, cycles, tags, buildable dependencies |
 | `projects/dependency-checks` | A buildable project's manifest against what its files import            |
 | `projects/command-lines`     | Shell lines of a project's targets for what `sh` and cmd.exe read apart |
+| `projects/options-schema`    | An executor's or generator's schema against its module's options type   |
 
-The readers resolve what a rule of your own needs about the file it lints: the workspace root and project that own it ([`workspaceRootOf`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-workspaceRootOf), [`projectRootOf`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-projectRootOf)), its project file and manifest ([`readProjectFile`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-readProjectFile), [`readPackageFile`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-readPackageFile)), a target of it as a task runs it, defaults and tokens resolved ([`readResolvedTarget`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-readResolvedTarget)), the aliases of `tsconfig.base.json` ([`pathAliases`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-pathAliases)) and the exports of a module ([`moduleExports`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-moduleExports)).
+The readers resolve what a rule of your own needs about the file it lints: its workspace root and project ([`workspaceRootOf`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-workspaceRootOf), [`projectRootOf`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-projectRootOf)), project file and manifest ([`readProjectFile`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-readProjectFile), [`readPackageFile`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-readPackageFile)), a target as a task runs it ([`readResolvedTarget`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-readResolvedTarget)), the aliases of `tsconfig.base.json` ([`pathAliases`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-pathAliases)) and a module's exports ([`moduleExports`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-moduleExports)).
 
-Their options, messages and fixes are those of Nx's ESLint plugin (see [licenses/nx.txt](https://github.com/AndrewRedican/hyperfrontend/blob/main/tools/lint/licenses/nx.txt)), and they reach the same verdicts while loading nothing from Nx. They read the project graph Nx would build, from the files Git tracks, once per lint process. Like Nx's cached graph, it reflects the files on disk, not unsaved editor buffers.
+module-boundaries and dependency-checks take the options, messages and fixes of Nx's ESLint plugin (see [licenses/nx.txt](https://github.com/AndrewRedican/hyperfrontend/blob/main/tools/lint/licenses/nx.txt)) and reach its verdicts while loading nothing from Nx. Every rule reads the project graph Nx would build, from the files Git tracks, once per lint process: the files on disk, not unsaved editor buffers.
 
 ## module-boundaries
 
@@ -34,7 +36,7 @@ Reports an import that:
 - from a buildable library, names a library without a build target ([`enforceBuildableLibDependency`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-ModuleBoundariesOptions-prop-enforceBuildableLibDependency));
 - reaches a project whose tags the [`depConstraints`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-ModuleBoundariesOptions-prop-depConstraints) do not allow ([`sourceTag`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-DependencyConstraint-prop-sourceTag) with [`onlyDependOnLibsWithTags`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-DependencyConstraint-prop-onlyDependOnLibsWithTags)).
 
-Options: [`allow`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-ModuleBoundariesOptions-prop-allow) (patterns of specifiers never reported), [`depConstraints`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-ModuleBoundariesOptions-prop-depConstraints) and [`enforceBuildableLibDependency`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-ModuleBoundariesOptions-prop-enforceBuildableLibDependency).
+Options: the two above, and [`allow`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-ModuleBoundariesOptions-prop-allow), the specifiers never reported.
 
 ## dependency-checks
 
@@ -55,6 +57,31 @@ The runner starts a shell target's lines through the platform shell: `sh` on Lin
 | glob        | A `*` or `?` outside double quotes, which only `sh` expands                                    |
 | backslash   | A `\` outside double quotes, which `sh` reads as an escape                                     |
 
-Nothing is fixed: the replacement is a judgement about the command, such as moving a variable into the target's env.
+Nothing is fixed: the replacement, such as moving a variable into the target's env, is a judgement.
 
 Options: [`include`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-CommandLinesOptions-prop-include), the [`Selector`](https://www.hyperfrontend.dev/docs/libraries/workspace/lint/#api-Selector) entries of the projects to check; every publishable library by default. Select the projects whose targets run on Windows as well as Linux or macOS.
+
+## options-schema
+
+A `schema.json` an executors or generators manifest names is generated from its module's options type:
+
+| In the options type  | In the schema                                                     |
+| -------------------- | ----------------------------------------------------------------- |
+| A member's type      | Its JSON type, nested shapes and enumerations included            |
+| An optional member   | Not required                                                      |
+| The member's comment | Its description                                                   |
+| `@default <literal>` | Its default, the value the runner fills in                        |
+| `@positional <n>`    | Its position among the arguments of `hf generate`, counted from 1 |
+
+```ts
+export interface PublishOptions {
+  /**
+   * The dist-tag the version is published under.
+   *
+   * @default 'latest'
+   */
+  tag?: string
+}
+```
+
+The rule reports where the file departs from that schema; its fix rewrites the file unless a tag is unreadable.
