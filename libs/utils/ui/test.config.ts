@@ -4,9 +4,9 @@ import type { TestConfig } from '@hyperfrontend/testing/runner'
  * How the ui-utils library is tested.
  *
  * Every suite here drives the DOM, which is why the environment installs one rather than
- * selecting a subset of files for it. The setup module carries what the former
- * `setupFilesAfterEach` did: the project-wide fake clock, and the replacements that make
- * the `built-in-copy` modules observable to a spy.
+ * selecting a subset of files for it. The setup module installs the
+ * project-wide fake clock, and the replacements that make the `built-in-copy` modules
+ * observable to a spy.
  */
 const config: TestConfig = {
   environments: [{ name: 'browser', testMatch: ['src/**/*.spec.ts'], dom: true, setupFiles: ['test.setup.ts'] }],
