@@ -9,8 +9,8 @@
   "packages": ["@hyperfrontend/random-generator-utils"],
   "verification": {
     "kind": "authored",
-    "verifiedAgainst": "@hyperfrontend/random-generator-utils@0.2.0",
-    "verifiedOn": "2026-09-07"
+    "verifiedAgainst": "@hyperfrontend/random-generator-utils@0.2.8",
+    "verifiedOn": "2026-12-30"
   },
   "complexity": "beginner",
   "estMinutes": 10,
