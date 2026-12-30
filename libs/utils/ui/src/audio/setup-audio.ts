@@ -10,11 +10,20 @@ interface WebkitAudioGlobal {
 }
 
 /**
+ * Options for waiting on the gesture that starts audio.
+ */
+export interface SetupAudioOptions {
+  /** Abandons the wait: the listeners come off and the promise rejects with the signal's reason */
+  signal?: AbortSignal
+}
+
+/**
  * Creates an AudioContext on the user's first click or tap on a given element.
  * Browsers start audio only in response to a user gesture, so the context is created inside one
  * and resumed there if the browser still starts it suspended.
  *
  * @param target - Either an HTMLElement reference or a CSS selector string for the target element
+ * @param options - Optional settings, such as a signal that abandons the wait
  * @returns A promise that resolves to an AudioContext once the user interacts with the element
  * @throws {Error} When the target element is not found, or the browser has no Web Audio API
  *
@@ -28,14 +37,30 @@ interface WebkitAudioGlobal {
  * oscillator.connect(audioContext.destination)
  * oscillator.start()
  * ```
+ *
+ * @example Abandoning the wait when a widget unmounts
+ * ```typescript
+ * const controller = new AbortController()
+ * setupAudio('#play', { signal: controller.signal }).then(startMusic, () => {})
+ *
+ * // later, in the widget's teardown
+ * controller.abort()
+ * ```
  */
-export async function setupAudio(target: ElementRefOrString): Promise<AudioContext> {
+export async function setupAudio(target: ElementRefOrString, options?: SetupAudioOptions): Promise<AudioContext> {
   return createPromise((resolve, reject) => {
+    const signal = options?.signal
+    if (signal?.aborted) {
+      reject(signal.reason)
+      return
+    }
+
     let element: HTMLElement | undefined
 
     const detach = () => {
       element?.removeEventListener('click', start)
       element?.removeEventListener('touchend', start)
+      signal?.removeEventListener('abort', abort)
     }
 
     // ref: https://html.spec.whatwg.org/multipage/interaction.html#activation-triggering-input-event — touchend and click grant activation, touchstart does not.
@@ -54,7 +79,7 @@ export async function setupAudio(target: ElementRefOrString): Promise<AudioConte
       resolve(audioContext)
     }
 
-    getElementAsync(target, {
+    const cancelLookup = getElementAsync(target, {
       onSuccess: (found) => {
         element = found
         found.addEventListener('click', start)
@@ -65,5 +90,12 @@ export async function setupAudio(target: ElementRefOrString): Promise<AudioConte
         reject(createError(`Element with selector "${target}" not found.`))
       },
     })
+
+    const abort = () => {
+      cancelLookup()
+      detach()
+      reject((signal as AbortSignal).reason)
+    }
+    signal?.addEventListener('abort', abort)
   })
 }

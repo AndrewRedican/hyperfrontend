@@ -116,4 +116,43 @@ describe('setupAudio', () => {
 
     await expect(audioPromise).rejects.toThrow('This browser has no Web Audio API.')
   })
+
+  it('rejects at once for a signal that is already aborted', async () => {
+    await expect(setupAudio(mockElement, { signal: AbortSignal.abort(new Error('gone')) })).rejects.toThrow('gone')
+  })
+
+  it('rejects with the abort reason and stops listening when aborted after the element is found', async () => {
+    const controller = new AbortController()
+    const audioPromise = setupAudio(mockElement, { signal: controller.signal })
+    jest.advanceTimersByTime(100)
+    controller.abort(new Error('unmounted'))
+    mockElement.click()
+
+    await expect(audioPromise).rejects.toThrow('unmounted')
+  })
+
+  it('creates no context for a click after the wait was aborted', async () => {
+    const controller = new AbortController()
+    const audioPromise = setupAudio(mockElement, { signal: controller.signal })
+    jest.advanceTimersByTime(100)
+    controller.abort(new Error('unmounted'))
+    mockElement.click()
+    await audioPromise.catch(() => void 0)
+
+    expect(globalThis.AudioContext).not.toHaveBeenCalled()
+  })
+
+  it('stops looking for the element when aborted before it appears', async () => {
+    const controller = new AbortController()
+    const audioPromise = setupAudio('#late', { signal: controller.signal })
+    controller.abort(new Error('unmounted'))
+    const late = document.createElement('button')
+    late.id = 'late'
+    document.body.appendChild(late)
+    jest.advanceTimersByTime(200)
+    late.click()
+    await audioPromise.catch(() => void 0)
+
+    expect(globalThis.AudioContext).not.toHaveBeenCalled()
+  })
 })
