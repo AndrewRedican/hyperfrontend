@@ -24,7 +24,7 @@ Runs of whitespace collapse to one space before the count, so a paragraph hard-w
 | --------------------------- | -------- | ------- | ---------------------------------------------------------------- |
 | [`maxCharacters`](#options) | `number` | `700`   | Rendered characters a paragraph may reach before it is reported. |
 
-Seven hundred is about six lines at a typical documentation column of 115 characters, and sits above the 95th percentile of paragraph length in a sample of nearly a thousand library README paragraphs, so the rule flags genuine walls of text and stays silent on ordinary technical writing.
+Seven hundred is about six lines at a typical documentation column of 115 characters: room for a paragraph of ordinary technical writing, short enough to catch a wall of text.
 
 ## Examples
 

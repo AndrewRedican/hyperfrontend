@@ -10,13 +10,13 @@ Reimplements [eslint-plugin-jsdoc's `require-jsdoc`](https://github.com/gajus/es
 
 ## Options
 
-| Option                                                                                                                  | Type                     | Default | Meaning                                                                    |
-| ----------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------- | -------------------------------------------------------------------------- |
-| [`contexts`](https://github.com/gajus/eslint-plugin-jsdoc/blob/main/docs/rules/require-jsdoc.md#options)                | context name[]           | `[]`    | Further declarations that need a block, from the list below.               |
-| [`checkConstructors`](https://github.com/gajus/eslint-plugin-jsdoc/blob/main/docs/rules/require-jsdoc.md#options)       | boolean                  | true    | Check constructors.                                                        |
-| [`exemptEmptyConstructors`](https://github.com/gajus/eslint-plugin-jsdoc/blob/main/docs/rules/require-jsdoc.md#options) | boolean                  | false   | Let a constructor go when it has no parameters and returns no value.       |
-| [`checkGetters`](https://github.com/gajus/eslint-plugin-jsdoc/blob/main/docs/rules/require-jsdoc.md#options)            | boolean                  | true    | Check getters.                                                             |
-| [`checkSetters`](https://github.com/gajus/eslint-plugin-jsdoc/blob/main/docs/rules/require-jsdoc.md#options)            | boolean \| `'no-getter'` | true    | Check setters, or with `'no-getter'` only those without a matching getter. |
+| Option                                | Type                       | Default | Meaning                                                                    |
+| ------------------------------------- | -------------------------- | ------- | -------------------------------------------------------------------------- |
+| [`contexts`](#options)                | `string[]`                 | `[]`    | Further declarations that need a block, from the list below.               |
+| [`checkConstructors`](#options)       | `boolean`                  | `true`  | Check constructors.                                                        |
+| [`exemptEmptyConstructors`](#options) | `boolean`                  | `false` | Let a constructor go when it has no parameters and returns no value.       |
+| [`checkGetters`](#options)            | `boolean`                  | `true`  | Check getters.                                                             |
+| [`checkSetters`](#options)            | `boolean` \| `'no-getter'` | `true`  | Check setters, or with `'no-getter'` only those without a matching getter. |
 
 The context names are `'exported-function'`, `'exported-default-function'`, `'exported-class'`, `'exported-default-class'`, `'exported-arrow-variable'` and `'exported-function-variable'` (a function assigned to an exported `const`), `'exported-variable'` (an exported variable that holds anything but a function, such as a constant or the result of a call), `'interface'`, `'type-alias'`, `'property-signature'`, `'method-signature'`, `'public-method'` (excluding an implementation that follows an overload signature), `'public-method-signature'`, `'public-property'`, `'public-abstract-method'` and `'public-abstract-property'`. A member is public unless it carries the private modifier or has a `#private` name.
 

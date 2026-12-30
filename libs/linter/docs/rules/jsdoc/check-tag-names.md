@@ -12,10 +12,10 @@ Reimplements [eslint-plugin-jsdoc's `check-tag-names`](https://github.com/gajus/
 
 ## Options
 
-| Option                                                                                                        | Type     | Default | Meaning                                       |
-| ------------------------------------------------------------------------------------------------------------- | -------- | ------- | --------------------------------------------- |
-| [`typed`](https://github.com/gajus/eslint-plugin-jsdoc/blob/main/docs/rules/check-tag-names.md#options)       | boolean  | false   | Report tags a type system makes redundant.    |
-| [`definedTags`](https://github.com/gajus/eslint-plugin-jsdoc/blob/main/docs/rules/check-tag-names.md#options) | string[] | `[]`    | Extra block tag names to accept, without `@`. |
+| Option                    | Type       | Default | Meaning                                       |
+| ------------------------- | ---------- | ------- | --------------------------------------------- |
+| [`typed`](#options)       | `boolean`  | `false` | Report tags a type system makes redundant.    |
+| [`definedTags`](#options) | `string[]` | `[]`    | Extra block tag names to accept, without `@`. |
 
 The original's options that turn the fixer off, accept JSX pragma tags and configure the inline tags are not read: fixes are always offered, JSX pragma tags are accepted only when defined, and the inline tag list is fixed.
 

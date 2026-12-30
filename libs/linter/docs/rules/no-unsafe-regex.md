@@ -6,7 +6,7 @@ Forbid regular expressions that risk catastrophic backtracking, and expressions 
 
 A pattern with a repetition nested inside another, such as `/^(a+)+$/`, can take exponential time on a crafted input, which is a denial-of-service hole (ReDoS) wherever the input is untrusted. The rule reads every regular expression literal and every `RegExp(...)`, `new RegExp(...)` and [`createRegExp(...)`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/regexp/#api-createRegExp) call whose pattern is a string or a template without substitutions, and reports a pattern that:
 
-- holds a repetition inside another repetition, judged by star height the way the [safe-regex](https://www.npmjs.com/package/safe-regex2) package judges it, `?` counted as a repetition;
+- holds a repetition inside another repetition, judged by star height the way the [safe-regex](https://www.npmjs.com/package/safe-regex) package judges it, `?` counted as a repetition;
 - holds more than 25 repetitions in all;
 - names a quantifier upper bound past 1000, as in `{1,100000}`;
 - holds a repetition that takes quadratic time: nothing anchors the pattern at its start, every character the match needs before the repetition can be one it repeats, and something after it can fail, so a failed match is retried from every position of a long run (`/\s+$/`, `/0+$/`, `/\[[^\]]*\]\(/`);
@@ -16,7 +16,7 @@ A `RegExp` or [`createRegExp`](https://www.hyperfrontend.dev/docs/libraries/util
 
 ## Options
 
-This rule has no options. The thresholds are fixed: a bound of 1000 and 25 repetitions. Settings that similar rules offer, such as configurable thresholds, ignored patterns, extra factory functions or turning off the dynamic-construction check, are not supported.
+This rule has no options. The thresholds are fixed: a bound of 1000 and 25 repetitions.
 
 ## Examples
 

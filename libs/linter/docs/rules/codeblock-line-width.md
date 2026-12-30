@@ -8,22 +8,22 @@ On a phone a code block shows about forty-five characters of a line, and the res
 
 1. The line is wider than [`minLineLength`](#options) and no wider than [`maxLineLength`](#options), tabs counted as four columns.
 2. Nothing about the line exempts it (see below).
-3. The line has a shape vertical formatting would fix: in a shell block (bash, sh, zsh, PowerShell and the like), a command with two or more flags or six or more words; in any other block, a bracketed span that opens and closes on the line and holds three or more entries.
+3. The line has a shape vertical formatting would fix: in a shell block (bash, sh, zsh, PowerShell and the like), a command with two or more flags or six or more words; in any other block, a bracketed span of 26 characters or more, brackets included, that opens and closes on the line and holds three or more entries. A shorter span reads fine on one line however many entries it holds.
 
 Strings and nested brackets are skipped when entries are counted, so a comma inside a string is not an entry and `f(a, g(b, c))` holds two entries, not three.
 
 ### Lines the rule leaves alone
 
-| Line                                                                    | Why                                       |
-| ----------------------------------------------------------------------- | ----------------------------------------- |
-| Contains a URL                                                          | A URL is one token and cannot be folded   |
-| Contains a token of 32 or more characters with no space                 | A hash, a path, a key, a generated value  |
-| Starts as a comment (`//`, `#`, `*`, `/*`, `<!--`, `--`)                | Prose, not code                           |
-| Starts with `import` or `export`                                        | Names one module however long its list is |
-| A function, type, interface, class or abstract class declaration        | A declaration shows a whole shape at once |
-| A method or function-typed member signature                             | Same                                      |
-| Any line of a text, console, diff, http, mermaid, markdown or csv block | Output, data or a diagram keeps its width |
-| Any line wider than [`maxLineLength`](#options)                         | That wide, the width is deliberate        |
+| Line                                                                                                      | Why                                       |
+| --------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Contains a URL                                                                                            | A URL is one token and cannot be folded   |
+| Contains a token of 32 or more characters with no space                                                   | A hash, a path, a key, a generated value  |
+| Starts as a comment (`//`, `#`, `*`, `/*`, `<!--`, `--`)                                                  | Prose, not code                           |
+| Starts with `import` or `export`                                                                          | Names one module however long its list is |
+| A function, type, interface, class or abstract class declaration                                          | A declaration shows a whole shape at once |
+| A method or function-typed member signature                                                               | Same                                      |
+| Any line of an output, data or diagram block, such as text, console, diff, http, mermaid, markdown or csv | Output, data or a diagram keeps its width |
+| Any line wider than [`maxLineLength`](#options)                                                           | That wide, the width is deliberate        |
 
 ## Options
 
@@ -32,7 +32,7 @@ Strings and nested brackets are skipped when entries are counted, so a comma ins
 | [`minLineLength`](#options) | `number` | `80`    | Rendered columns a line may reach before it is a candidate.        |
 | [`maxLineLength`](#options) | `number` | `140`   | Rendered columns past which a line's width is taken as deliberate. |
 
-Eighty is past what a phone or a small laptop's document column shows and is the column most editors wrap at. Lowering it toward seventy starts catching lines with a single short argument list, which is not the shape the rule is for. Past a hundred and forty, sampled documentation holds only declarations and signatures the exemptions already cover; the ceiling keeps a deliberately wide line, such as a minified sample, from being mistaken for one that grew.
+Eighty is past what a phone or a small laptop's document column shows and is the column most editors wrap at. Lowering it toward seventy starts catching lines with a single short argument list, which is not the shape the rule is for. Past a hundred and forty, a line is nearly always a declaration or signature the exemptions already cover, or wide on purpose, such as a minified sample; the ceiling keeps such a line from being mistaken for one that grew.
 
 ## Examples
 

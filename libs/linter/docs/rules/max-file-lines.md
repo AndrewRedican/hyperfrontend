@@ -45,7 +45,7 @@ export function parse(input: string): string[] {
 
 ## When Not To Use It
 
-For generated files, or for files that are comprehensive by design, such as a module of type definitions. A per-file override is usually better than turning the rule off. Unlike [ESLint's `max-lines`](https://eslint.org/docs/latest/rules/max-lines), this rule exempts single-function files.
+For generated files, or for files that are long by design, such as a module of type definitions. A per-file override is usually better than turning the rule off. Unlike [ESLint's `max-lines`](https://eslint.org/docs/latest/rules/max-lines), this rule exempts single-function files.
 
 ## Limitations
 
