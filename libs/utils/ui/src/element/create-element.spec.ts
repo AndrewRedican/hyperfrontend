@@ -179,4 +179,22 @@ describe('createElement', () => {
     orphan.detachFromParent()
     expect(orphan.ref.parentElement).toBeNull()
   })
+
+  it('leaves a nested descendant in place when asked to remove it as a child', () => {
+    const child = document.createElement('div')
+    const grandchild = document.createElement('span')
+    child.appendChild(grandchild)
+    element.addChild(child)
+    element.removeChild(grandchild)
+    expect(grandchild.parentNode).toBe(child)
+  })
+
+  it('moves a nested element up to be a direct child of the parent it is attached to', () => {
+    const parent = document.createElement('div')
+    const wrapper = document.createElement('div')
+    parent.appendChild(wrapper)
+    element.attachTo(wrapper)
+    element.attachTo(parent)
+    expect(element.ref.parentNode).toBe(parent)
+  })
 })

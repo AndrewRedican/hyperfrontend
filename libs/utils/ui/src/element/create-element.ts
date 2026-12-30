@@ -82,7 +82,7 @@ export function createElement<T extends HTMLElement>(tagName: HtmlTagName, confi
     if (!child) return
     /* node:coverage ignore next 1 */
     const childElement = 'ref' in child ? child.ref : child
-    if (!element.contains(childElement)) {
+    if (childElement.parentNode !== element) {
       element.appendChild(childElement)
     }
   }
@@ -91,7 +91,7 @@ export function createElement<T extends HTMLElement>(tagName: HtmlTagName, confi
     if (!parent) return
     /* node:coverage ignore next 1 */
     const parentElement = 'ref' in parent ? parent.ref : parent
-    if (!parentElement.contains(element)) {
+    if (element.parentNode !== parentElement) {
       parentElement.appendChild(element)
     }
   }
@@ -116,16 +116,13 @@ export function createElement<T extends HTMLElement>(tagName: HtmlTagName, confi
     if (!child) return
     /* node:coverage ignore next 1 */
     const childElement = 'ref' in child ? child.ref : child
-    if (element.contains(childElement)) {
+    if (childElement.parentNode === element) {
       element.removeChild(childElement)
     }
   }
 
   const detachFromParent = () => {
-    const parent = element.parentElement
-    if (parent) {
-      parent.removeChild(element)
-    }
+    element.remove()
   }
 
   return {
