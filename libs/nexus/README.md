@@ -216,13 +216,13 @@ Every setting, event payload, deny reason and security type is in the [API refer
 
 ## Compatibility
 
-<!-- hf:media start id="runtimes" scene="runtimes-nexus" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 22 or later, evergreen browsers and web workers" -->
+<!-- hf:media start id="runtimes" scene="runtimes-nexus" asset="runtimes" docs="#compatibility" alt="Runs in evergreen browsers, with partial support in Node.js 22 or later; not a target for web workers" -->
 
 | Environment     | Supported |
 | --------------- | :-------: |
-| Node.js >= 22   |    ✅     |
+| Node.js >= 22   |    ⚠️     |
 | Modern Browsers |    ✅     |
-| Web Workers     |    ✅     |
+| Web Workers     |    ❌     |
 
 <!-- hf:media end -->
 

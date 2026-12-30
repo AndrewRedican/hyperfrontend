@@ -7,9 +7,9 @@
   "metadata": {
     "compatibility": {
       "environments": {
-        "node": "full",
+        "node": "partial",
         "browser": "full",
-        "webWorker": "full"
+        "webWorker": "none"
       },
       "operatingSystems": {
         "linux": "full",
