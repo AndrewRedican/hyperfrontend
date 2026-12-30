@@ -9,8 +9,8 @@
   "packages": ["@hyperfrontend/time-utils"],
   "verification": {
     "kind": "authored",
-    "verifiedAgainst": "@hyperfrontend/time-utils@0.0.5",
-    "verifiedOn": "2026-08-18"
+    "verifiedAgainst": "@hyperfrontend/time-utils@1.1.5",
+    "verifiedOn": "2026-12-30"
   },
   "complexity": "beginner",
   "estMinutes": 10,
