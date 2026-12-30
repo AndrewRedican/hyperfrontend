@@ -162,9 +162,12 @@ export default [
     files: ['**/*.ts'],
     ignores: ['**/*.spec.ts', '**/test.setup.ts', '**/*.types.ts'],
     rules: on(
-      'workspace/lib-require-jsdoc-example workspace/lib-require-jsdoc-example-label workspace/lib-require-module-header workspace/lib-pkg-main-reexports'
+      'workspace/lib-require-jsdoc-example workspace/lib-require-jsdoc-example-label workspace/lib-require-module-header workspace/lib-pkg-main-reexports workspace/lib-isomorphic-docs'
     ),
   },
+  // why: the parity proof of an isomorphic library is a spec file, written and kept current by the same rule that checks its entry points.
+  { files: ['**/*.ts'], ignores: ['**/test.setup.ts'], rules: on('workspace/lib-isomorphic-exports') },
+  { files: ['**/project.json', '**/package.json'], rules: on('workspace/lib-isomorphic-entries') },
   {
     files: ['**/*.ts', '**/*.mjs'],
     ignores: ['**/test.setup.ts'],
