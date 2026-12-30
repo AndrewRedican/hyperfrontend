@@ -198,7 +198,7 @@ export default defineScriptedScene({
 })
 ```
 
-The audit record beside the asset lists every variant with its size, its budget and any compromise the optimiser made to reach it, and `check` verifies each one against the budget the configuration states today. A scene that names a theme the workspace does not configure is refused, as is a configuration with two variants under one suffix or one theme, or with none at all.
+The audit record beside the asset lists every variant with its size, its budget and any compromise the optimiser made to reach it, and `check` verifies each one against the budget the configuration states when it runs. A scene that names a theme the workspace does not configure is refused, as is a configuration with two variants under one suffix or one theme, or with none at all.
 
 The theme reaches a stage through the recorder and nowhere else: `resolveTheme` is called once per variant, the result is handed to the stage's `styles` and `frame`, and no stage imports a theme table of its own. That is what keeps a scene's overrides from leaking into the next scene's recording.
 
@@ -221,56 +221,19 @@ The profile reaches the stage, so a stage can show less at the smaller size rath
 
 ### The stages that ship
 
-| Stage              | Import                  | Draws                                                                           |
-| ------------------ | ----------------------- | ------------------------------------------------------------------------------- |
-| `terminalStage`    | `src/terminal/stage`    | A terminal window playing a typed script                                        |
-| `flowStage`        | `src/flow/stage`        | Two endpoints exchanging messages over a wire                                   |
-| `panelStage`       | `src/panel/stage`       | Columns of source and results, filling in over time                             |
-| `gaugeStage`       | `src/gauge/stage`       | Labelled quantities moving between stated values                                |
-| `byteStage`        | `src/byte/stage`        | A field of bytes assembling into labelled segments                              |
-| `scanStage`        | `src/scan/stage`        | A beam reading a file tree, with findings threaded back to their evidence       |
-| `dialStage`        | `src/dial/stage`        | Countdowns as rings draining, and a card that interrupts them                   |
-| `lifecycleStage`   | `src/lifecycle/stage`   | A widget mounted and unmounted, on a page that lets go and one that cannot      |
-| `sequenceStage`    | `src/sequence/stage`    | Two or three of the above as chapters of one story                              |
-| `bannerStage`      | `src/banner/stage`      | A package's identity strip for the top of its readme, as a slow loop            |
-| `matrixStage`      | `src/matrix/stage`      | Where a package runs, as a strip of cells                                       |
-| `graphStage`       | `src/graph/stage`       | An object graph walked to its leaves, lighting the edges that point back        |
-| `envelopeStage`    | `src/envelope/stage`    | A secret sealed into salt, IV, ciphertext and tag, and opened by its key        |
-| `forgeStage`       | `src/forge/stage`       | Source entries forged into formats, and the manifest wired to what landed       |
-| `embedStage`       | `src/embed/stage`       | A host page and the feature it seats: session, watchdog, flush window           |
-| `portsStage`       | `src/ports/stage`       | Two brokers with shaped slots; only a message that fits its slot gets in        |
-| `lanesStage`       | `src/lanes/stage`       | The same calls dropped into four lanes, each wrapper deciding their fate        |
-| `sealedStage`      | `src/sealed/stage`      | A pipe between two ends: hello, numbered sealed frames, a replay refused        |
-| `derivedStage`     | `src/derived/stage`     | Base lamps wired to derived names; an action flips lamps, names light           |
-| `transcodeStage`   | `src/transcode/stage`   | Text tiles dropping bytes that regroup into Base64, and back                    |
-| `cascadeStage`     | `src/cascade/stage`     | One commit header, and everything a release derives from it, falling            |
-| `vaultStage`       | `src/vault/stage`       | Built-ins copied into a vault before an intruder rewrites the globals           |
-| `queueStage`       | `src/queue/stage`       | A tube and a cup: the same discs out oldest first, or newest first              |
-| `levelsStage`      | `src/levels/stage`      | A level knob filtering a fixed stream of log lines                              |
-| `galtonStage`      | `src/galton/stage`      | Grains falling into columns until two distributions show their shape            |
-| `bridgeStage`      | `src/bridge/stage`      | A Jest-style spec wired, call by call, to the Node primitives it runs on        |
-| `hairpinStage`     | `src/hairpin/stage`     | Requests in through a service's steps and values back out, then a clean stop    |
-| `anvilStage`       | `src/anvil/stage`       | Three hosts' raw shapes hammered on an anvil into one bar, the same each time   |
-| `composeStage`     | `src/compose/stage`     | Apps on different stacks, each at its own origin, seating into one host page    |
-| `anatomyStage`     | `src/anatomy/stage`     | The host and hostee seam, and a cross-section of the channel between them       |
-| `clocksStage`      | `src/clocks/stage`      | Timescales of different lengths converging on one point, as an article figure   |
-| `roadmapStage`     | `src/roadmap/stage`     | A year on one line: placeholders above it, what shipped hanging below           |
-| `ecosystemStage`   | `src/ecosystem/stage`   | Packages as chips, grouped by the need that produced them                       |
-| `loopStage`        | `src/loop/stage`        | A change going round human, model, rails and review, and becoming a rail        |
-| `seamStage`        | `src/seam/stage`        | A host, the shell it loads through, and the hostee inside the boundary          |
-| `negotiationStage` | `src/negotiation/stage` | Two channels on one clock: one that activates itself, one that handshakes       |
-| `projectionsStage` | `src/projections/stage` | One source thrown onto every surface documentation takes                        |
-| `agreementStage`   | `src/agreement/stage`   | Cohesion first beside isolation first, and where each makes agreement mandatory |
+Each stage is a directory under `src/` whose `stage.ts` exports `<name>Stage`, configured by the type in `src/models/<name>.ts`; the scene files under `scenes/` show each one in use. None of them takes a colour. Each draws with the theme the recorder hands it, which is what lets one scene become three assets that differ in nothing but their palette.
 
-None of them takes a colour. Each draws with the theme the recorder hands it, which is what lets one scene become three assets that differ in nothing but their palette. The last eight are article figures rather than package showcases: they are composed against `articleProfile(height)` from `scenes/lib/article`, the width of the documentation site's article column at whatever height the diagram needs, and they share the `.fig-*` type scale in `src/stage/figure`. A figure that is one still lists `outputs: ['still']` and costs seconds; the two that move record a GIF and a poster.
+The stages fall into groups by the page the asset is drawn for:
 
-The two before them, `composeStage` and `anatomyStage`, draw the repository's root readme, together with `ecosystemStage` given no header. Their scenes are the `readme-*` files, composed against `readmeProfile(height)` from `scenes/lib/readme`, the width of the readme's column on GitHub, and recorded in the portable theme only, because the readme is rendered on a page whose theme nobody here controls. They are regenerated the same way as everything else, one scene at a time, and never by a build.
-
-The first eleven are general: a terminal, a wire, columns of lines. The showcases at the top of each package readme are not drawn with them, because a showcase has to carry one idea in a few seconds and a general stage carries a transcript. Each showcase has a stage of its own under `src/`, named for the metaphor it draws (`graph`, `envelope`, `lanes`, `ports`, `queue`), and the table below lists them.
+- **General stages** carry a transcript: `terminalStage` (a terminal window playing a typed script), `flowStage` (two endpoints exchanging messages over a wire), `panelStage` (columns of source and results, filling in over time), `gaugeStage` (labelled quantities moving between stated values), `byteStage` (a field of bytes assembling into labelled segments) and `sequenceStage` (two or three stages as chapters of one story). The subsections below describe them.
+- **Showcases**, at the top of each package readme, are not drawn with the general stages, because a showcase has to carry one idea in a few seconds and a general stage carries a transcript. Each showcase has a stage of its own, named for the metaphor it draws (`graph`, `envelope`, `lanes`, `ports`, `queue`).
+- **Per-package assets**: `bannerStage` and `matrixStage` draw one banner and one runtime strip for every publishable package, described under [The package banner and the runtime strip](#the-package-banner-and-the-runtime-strip).
+- **Root readme figures**: the `readme-*` scenes draw the repository's root readme. They are composed against `readmeProfile(height)` from `scenes/lib/readme`, the width of the readme's column on GitHub, and recorded in the portable theme only, because the readme is rendered on a page whose theme nobody here controls. They are regenerated the same way as everything else, one scene at a time, and never by a build.
+- **Article figures** illustrate the documentation site's articles rather than a package. Their scenes are composed against `articleProfile(height)` from `scenes/lib/article`, the width of the documentation site's article column at whatever height the diagram needs, and their stages share the `.fig-*` type scale in `src/stage/figure`. A figure that is one still lists `outputs: ['still']` and costs seconds; a figure that moves records a GIF and a poster as well.
 
 ### What a showcase may say
 
-A showcase is understood from its motion and imagery or not at all, so it carries no heading, no caption, no phase label and no progress rail, and it shows no source code unless the subject is a command line or a textual transformation. Three kinds of text are allowed, and each is drawn one way everywhere:
+A showcase is understood from its motion and imagery or not at all, so it carries no heading, no caption, no phase label and no progress rail (a sequence's chapter rail is the one exception, and `rail: false` drops it), and it shows no source code unless the subject is a command line or a textual transformation. Three kinds of text are allowed, and each is drawn one way everywhere:
 
 - The package's own API, drawn with `renderApiChip(name, mark)` from `src/stage/api-chip`: the package mark, then the name, in the accent on a soft band. The mark comes from `packageIdentity(name)` in `scenes/lib/identity`, which reads the same file the documentation site tints its pages from.
 - A platform or example name the package is being compared with (`setTimeout`, `btoa`, `send`), drawn with `renderForeignLabel(name)`: muted mono, no mark.
@@ -371,7 +334,7 @@ export const timelineStage = defineStage<TimelineConfig>({
 
 The one rule is that a stage must not animate itself. CSS animations, transitions and page timers all measure real time, and real time is what a recording cannot reproduce: the same scene would land differently depending on how quickly the machine got through it. Motion belongs in `frame` as a function of `atMs`, which costs a stage very little and buys an asset that can be regenerated rather than merely remade. The harness replaces the stage's markup on every frame, so anything a transition would have carried between frames is gone anyway.
 
-Everything else is the stage's own business. The harness mounts the stylesheet, mounts the markup, and photographs the result; it has no opinion about what is in either, which is why the flow stage needed nothing added to the harness to exist.
+Everything else is the stage's own business. The harness mounts the stylesheet, mounts the markup, and photographs the result; it has no opinion about what is in either, so a new stage needs nothing added to the harness.
 
 ### Scenes that are one file, many scenes
 
@@ -414,7 +377,7 @@ Two interchangeable backends produce the GIF, and `doctor` says which one this m
 - **ffmpeg** generates a palette from the clip's own colours and hands the result to gifsicle. Markedly smaller on scenes where the whole frame is in motion.
 - **sharp** does everything inside libvips and needs no system binaries at all, falling back to the ffmpeg build that ships alongside the cached browsers just to read the video.
 
-Neither wins everywhere. On flat interface scenes sharp has produced the smaller file; on continuous full-frame motion ffmpeg has won by about a third. `--encoder ffmpeg` or `--encoder sharp` pins one when comparing.
+Neither wins everywhere. Sharp tends to produce the smaller file on flat interface scenes, ffmpeg on continuous full-frame motion. `--encoder ffmpeg` or `--encoder sharp` pins one when comparing.
 
 `bash .devcontainer/media-tools.sh` installs ffmpeg and gifsicle. It is optional, and the container's post-create step already runs it.
 
@@ -424,7 +387,7 @@ Neither wins everywhere. On flat interface scenes sharp has produced the smaller
 npx hf run tool-media:check
 ```
 
-Identical scenes produce different bytes on every run, so an asset can never be verified by regenerating it and comparing. What `check` verifies instead is that the file exists, is within its budget, matches the size its audit record claims, and was produced from the scene as it stands today. It needs no browser and no encoder, which makes it the part of this pipeline that is safe to run anywhere.
+Identical scenes produce different bytes on every run, so an asset can never be verified by regenerating it and comparing. What `check` verifies instead is that the file exists, is within its budget, matches the size its audit record claims, and was produced from the scene as it stands now. It needs no browser and no encoder, which makes it the part of this pipeline that is safe to run anywhere.
 
 Every asset is written with an audit record beside it recording the scene digest, the viewport, the encoding parameters, the encoder and its binary versions, the browser build, the determinism overrides, and what the page said for itself while it was recorded. A scripted scene's record also lists every variant it was rendered as, with each one's size, budget and the compromises the optimiser made to reach it.
 
