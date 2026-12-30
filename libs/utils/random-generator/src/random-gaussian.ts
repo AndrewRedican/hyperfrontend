@@ -5,10 +5,14 @@ import { log, random, sqrt } from '@hyperfrontend/immutable-api-utils/built-in-c
 /**
  * Generates a random number following a Gaussian (normal) distribution within a specified range.
  *
+ * The curve is centred on the midpoint with a standard deviation of one sixth of the range.
+ * A draw outside the range is drawn again, so the result never leaves it.
+ *
  * @param min - The minimum value of the range
  * @param max - The maximum value of the range
  * @param source - Where the unit draws come from; defaults to the built-in `Math.random`
  * @returns A random number from the Gaussian distribution bounded by min and max
+ * @throws {Error} When `min` is greater than `max`.
  *
  * @example Simulating human heights in centimeters
  * ```typescript
