@@ -83,6 +83,57 @@ describe('createLifoList', () => {
     it('returns undefined if list is empty', () => {
       expect(lifoList.pull()).toBeUndefined()
     })
+
+    it('leaves a pushed-again item where it was first pushed', () => {
+      const item1 = {}
+      const item2 = {}
+      lifoList.push(item1)
+      lifoList.push(item2)
+      lifoList.push(item1)
+      expect([lifoList.pull(), lifoList.pull(), lifoList.size()]).toEqual([item2, item1, 0])
+    })
+
+    it('skips an item removed before it was reached', () => {
+      const item1 = {}
+      const item2 = {}
+      lifoList.push(item1)
+      lifoList.push(item2)
+      lifoList.remove(item2)
+      expect([lifoList.pull(), lifoList.pull()]).toEqual([item1, undefined])
+    })
+
+    it('returns an item pushed again after removal from the top', () => {
+      const item1 = {}
+      const item2 = {}
+      lifoList.push(item1)
+      lifoList.push(item2)
+      lifoList.remove(item1)
+      lifoList.push(item1)
+      expect([lifoList.pull(), lifoList.pull(), lifoList.pull()]).toEqual([item1, item2, undefined])
+    })
+
+    it('keeps the order after most items are removed', () => {
+      const item1 = {}
+      const item2 = {}
+      const item3 = {}
+      const item4 = {}
+      lifoList.push(item1)
+      lifoList.push(item2)
+      lifoList.push(item3)
+      lifoList.remove(item2)
+      lifoList.remove(item3)
+      lifoList.push(item4)
+      expect([lifoList.pull(), lifoList.pull(), lifoList.pull()]).toEqual([item4, item1, undefined])
+    })
+
+    it('starts afresh after clear', () => {
+      const item1 = {}
+      const item2 = {}
+      lifoList.push(item1)
+      lifoList.clear()
+      lifoList.push(item2)
+      expect([lifoList.pull(), lifoList.pull()]).toEqual([item2, undefined])
+    })
   })
 
   describe('map()', () => {
