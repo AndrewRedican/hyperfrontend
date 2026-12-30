@@ -1,7 +1,7 @@
 # Notice
 
-The workspace's own rules run on `@hyperfrontend/linter`, whose notice covers the packaged rule families. Of the rules here, the `projects` family reimplements three Nx checks (`enforce-module-boundaries`, `dependency-checks` and `nx-plugin-checks`), and many of its spec cases, messages, options and fixes were adapted from Nx's test suites:
+The workspace's own `workspace/` rules were written for this workspace and run on `@hyperfrontend/linter`, whose notice covers the packaged rule families.
 
-- Nx (MIT, Narwhal Technologies Inc.): the `projects` family
+The `projects` family, which the lint configuration registers, ships in `@hyperfrontend/workspace` (`libs/workspace/src/lint`). Its rules reimplement checks of Nx's ESLint plugin, and many of their spec cases, messages, options and fixes were adapted from Nx's test suites. The licence text is kept under `licenses/` beside this file, where that package's documentation links:
 
-The `workspace` family's cases were written for this workspace. The licence text is kept under `licenses/` beside this file.
+- Nx (MIT, Narwhal Technologies Inc.): [licenses/nx.txt](licenses/nx.txt)

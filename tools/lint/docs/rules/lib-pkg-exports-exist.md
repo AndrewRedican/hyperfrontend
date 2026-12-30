@@ -31,7 +31,7 @@ This rule validates that all paths specified in the `exports` field of `package.
 {
   "exports": {
     ".": "./src/index.js",
-    "./utils": "./src/utils.js",
+    "./utils": "./src/utils/index.js",
     "./package.json": "./package.json"
   }
 }

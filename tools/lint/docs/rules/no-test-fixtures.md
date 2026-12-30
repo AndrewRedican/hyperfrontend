@@ -43,9 +43,9 @@ immediately. The walk never descends into `node_modules`, `.git`, `dist`, `cover
 ### Why?
 
 - **Files at rest look real.** A sample `package.json` or lockfile is indistinguishable from a real
-  one to anything that scans the repository. Dependency scanners raised security alerts against
-  sample manifests that declared versions no build ever installed, and dismissing them did not stop
-  them coming back.
+  one to anything that scans the repository. Dependency scanners raise security alerts against
+  sample manifests that declare versions no build installs, and dismissing them does not stop them
+  returning.
 - **Lint and format ignores follow them.** Inputs shaped to trip a rule or a parser have to be
   excluded from linting, formatting, coverage, type checking and the build, one configuration at a
   time, and every exclusion is a place where real code can hide.

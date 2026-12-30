@@ -6,6 +6,8 @@ Require main entry point to re-export all secondary entry points for barrel topo
 
 This rule ensures that publishable packages with barrel topology properly re-export all secondary entry points from their main entry. This prevents APIs from being silently missing when consumers use the main entry point.
 
+It runs on the file the `.` export of the package's manifest names (its `.ts` source). Every other export key, less `./package.json` and the `exclude` option's keys, is reduced to its top-level directory (`./changelog/parse` to `changelog`), and the main entry must hold at least one `export ... from './<directory>...'` for each. Any re-export from the directory counts, named or not.
+
 ### Why?
 
 - **API completeness**: Consumers using the main entry (`.`) expect access to the full API
@@ -14,13 +16,13 @@ This rule ensures that publishable packages with barrel topology properly re-exp
 
 ### API Topology Modes
 
-The rule supports three topology modes to accommodate different library designs:
+The `topology` option says how the library's API is laid out. Only `barrel`, the default, is checked:
 
-| Topology     | Description                           | Main Entry            | Re-export Required |
-| ------------ | ------------------------------------- | --------------------- | ------------------ |
-| `barrel`     | Main re-exports all secondary entries | `.`                   | Yes                |
-| `isomorphic` | Platform-specific parallel mains      | `./browser`, `./node` | No                 |
-| `fragmented` | Independent entry points              | None required         | No                 |
+| Topology     | Description                                             | Checked                      |
+| ------------ | ------------------------------------------------------- | ---------------------------- |
+| `barrel`     | The main entry re-exports every secondary entry         | Yes                          |
+| `isomorphic` | Platform-specific entries such as `./browser`, `./node` | No: the rule reports nothing |
+| `fragmented` | Independent entry points                                | No: the rule reports nothing |
 
 ## Examples
 
@@ -42,8 +44,8 @@ The rule supports three topology modes to accommodate different library designs:
 **src/index.ts:**
 
 ```typescript
-export * from './actions'
-// Missing: export * from './events'
+export { dispatch } from './actions'
+// Missing: a re-export from './events'
 ```
 
 ### ✅ Correct (barrel topology)
@@ -64,13 +66,15 @@ export * from './actions'
 **src/index.ts:**
 
 ```typescript
-export * from './actions'
-export * from './events'
+export { dispatch } from './actions'
+export { on, off } from './events'
 ```
+
+The rule's message suggests `export * from`, but `workspace/no-barrel-star-export` reports a star export in an `index.ts`, so name the exports.
 
 ### ✅ Correct (isomorphic topology)
 
-For isomorphic packages, no main re-export is required:
+With `topology: 'isomorphic'` the rule checks nothing, so a package with no main entry passes:
 
 **package.json:**
 
@@ -90,22 +94,16 @@ For isomorphic packages, no main re-export is required:
 ```typescript
 interface RuleOptions {
   /**
-   * API topology mode.
+   * API topology mode; only 'barrel' is checked.
    * @default 'barrel'
    */
   topology?: 'barrel' | 'isomorphic' | 'fragmented'
 
   /**
-   * Entry points to exclude from validation.
+   * Export keys never expected in the main entry.
    * @example ['./internal', './testing']
    */
   exclude?: string[]
-
-  /**
-   * For isomorphic: parallel main entry points.
-   * @default ['./browser', './node']
-   */
-  mainEntryPoints?: string[]
 }
 ```
 
@@ -142,7 +140,7 @@ interface RuleOptions {
 
 - **Single entry point libraries**: If your package only has `.` and `./package.json` exports
 - **Intentionally fragmented APIs**: When entry points are designed to be independent
-- **Platform-specific libraries**: Use `isomorphic` topology instead of disabling
+- **Platform-specific libraries**: Set `isomorphic` topology, which switches the check off for the package
 
 ## Nested Entry Points
 
@@ -164,7 +162,7 @@ For packages with nested entry points (e.g., `./changelog/parse`), the rule grou
 **src/index.ts (only top-level needed):**
 
 ```typescript
-export * from './changelog'
+export { parseChangelog, serializeChangelog } from './changelog'
 ```
 
 ## Related Rules

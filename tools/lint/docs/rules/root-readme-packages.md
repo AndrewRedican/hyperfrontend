@@ -93,10 +93,10 @@ All publishable libraries listed:
 
 ## Main Packages
 
-| Package                                                            | Description  |
-| ------------------------------------------------------------------ | ------------ |
-| [@hyperfrontend/features](https://github.com/.../plugins/features) | Nx plugin    |
-| [@hyperfrontend/nexus](https://github.com/.../libs/nexus)          | Core library |
+| Package                                                         | Description  |
+| --------------------------------------------------------------- | ------------ |
+| [@hyperfrontend/features](https://github.com/.../libs/features) | Feature SDK  |
+| [@hyperfrontend/nexus](https://github.com/.../libs/nexus)       | Core library |
 
 ## Internal Packages
 

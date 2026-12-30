@@ -47,16 +47,14 @@ An example that shows what **not** to write marks it with ❌, on the line of th
 
 ### What is not checked, and why
 
-Each of these was measured against the workspace's own documentation, 620 Markdown examples and 2,052 JSDoc examples, before it was left out.
-
-| Not checked                             | Candidates found | Real drift among them | Why not                                                           |
-| --------------------------------------- | ---------------- | --------------------- | ----------------------------------------------------------------- |
-| Calls inside function bodies            | 81               | 0                     | every one was the reader's own handler, renderer or fetch         |
-| Top-level calls in JSDoc examples       | 25               | 0                     | an example beside its code shows a setting, which is the reader's |
-| Type names nothing declares             | 14               | at most 4             | placeholders such as `User`, and it needs every library type name |
-| Constants, members of an imported value | 1                | 0                     | nothing to catch; a member check has no type to go on             |
-| Relative imports                        | 35               | 0                     | none names a file that exists: they stand for the reader's files  |
-| The rest of a block that does not parse | n/a              | n/a                   | only its module statements are precise enough to read             |
+| Not checked                             | Why not                                                           |
+| --------------------------------------- | ----------------------------------------------------------------- |
+| Calls inside function bodies            | they stand for the reader's own handler, renderer or fetch        |
+| Top-level calls in JSDoc examples       | an example beside its code shows a setting, which is the reader's |
+| Type names nothing declares             | placeholders such as `User`, and it needs every library type name |
+| Constants, members of an imported value | a member check has no type to go on                               |
+| Relative imports                        | they stand for the reader's files, not files of the package       |
+| The rest of a block that does not parse | only its module statements are precise enough to read             |
 
 Inline code in prose is the business of [`lib-inline-code-links`](./lib-inline-code-links.md): a name there must link to documentation that resolves.
 

@@ -26,7 +26,7 @@ Every publishable readme declares one region:
 
 `<package>` is the npm name without its scope. The region wraps the compatibility table, which the strip replaces in the distribution readme and only there.
 
-The package banner is not a region. The build replaces the readme's level-1 heading with it, reading `banner.gif` from the `banner-<package>` scene, so nothing in the readme names it. This rule reports the readme when that scene has not been recorded, and reports a region with the id `banner` left over from before the build placed the banner itself.
+The package banner is not a region. The build replaces the readme's level-1 heading with it, reading `banner.gif` from the `banner-<package>` scene, so nothing in the readme names it. This rule reports the readme when that scene has not been recorded, and reports a region with the id `banner`, since the build places the banner itself.
 
 ### What the rule reports
 
@@ -40,7 +40,7 @@ The package banner is not a region. The build replaces the readme's level-1 head
 | `wrongRegion`     | A required region names a scene or asset other than the package's own.                                    |
 | `misplacedRegion` | A required region sits outside the part of the document it belongs in.                                    |
 | `missingBanner`   | The `banner-<package>` scene has no portable `banner.gif`, `.webp` or `.png` for the build to place.      |
-| `bannerRegion`    | The readme still declares a `banner` region, which would show the banner twice.                           |
+| `bannerRegion`    | The readme declares a `banner` region, which would show the banner twice.                                 |
 
 ### Scope
 

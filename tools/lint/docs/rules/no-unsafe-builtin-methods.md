@@ -10,7 +10,6 @@ This rule disallows direct access to certain global built-in methods (like `Obje
 
 - **Prototype pollution protection**: Built-in methods can be overwritten via prototype pollution
 - **Consistency**: Centralized, tested implementations
-- **Security**: Safe versions include input validation
 - **Immutability**: Ensures frozen copies are used consistently
 
 ## Examples
@@ -40,15 +39,14 @@ log('debug')
 
 ## Covered Built-ins
 
-This rule covers methods from:
+The rule reports four kinds of direct use, each with the copy that replaces it:
 
-- `Object` (freeze, keys, entries, values, etc.)
-- `Array` (isArray, from, of)
-- `JSON` (parse, stringify)
-- `Promise` (resolve, reject, all, race, etc.)
-- `console` (log, warn, error, etc.)
-- `Math`, `Date`, `Map`, `Set`, `Reflect`, `Symbol`
-- And more...
+- Static methods of `Object`, `Array`, `JSON`, `Promise`, `Date`, `Map`, `Symbol`, `Reflect`, `console`, `Math`, `Number`, `String`, `URL`, `ArrayBuffer` and `Uint8Array`
+- Global functions: timers, `queueMicrotask`, animation frames, `structuredClone`, `atob`, `btoa`, `parseInt`, `parseFloat`, `isNaN` and `isFinite`
+- Built-in constructors (`new Map()`, `new URL()`, typed arrays, errors and others)
+- `Object.prototype.hasOwnProperty` and `Object.prototype.toString` called through `call`
+
+The method-by-method table is in `src/rules/workspace/no-unsafe-builtin-methods.ts`. The copies themselves and test files are exempt.
 
 ## When Not To Use It
 
@@ -56,4 +54,4 @@ If you don't use `@hyperfrontend/immutable-api-utils` or have different security
 
 ## Related Rules
 
-- [no-enum](./no-enum.md)
+- [no-direct-console](./no-direct-console.md)

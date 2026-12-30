@@ -103,7 +103,7 @@ apps/docs-site/src/app/docs/libraries/nexus/page.tsx  ✓
 ```
 
 ```typescript
-// navigation.ts — in coreLibraries
+// navigation.ts: in coreLibraries
 {
   slug: 'nexus',
   packageName: '@hyperfrontend/nexus',
@@ -112,7 +112,7 @@ apps/docs-site/src/app/docs/libraries/nexus/page.tsx  ✓
 ```
 
 ```typescript
-// generate-docs.ts — in LIBRARIES
+// generate-docs.ts: in LIBRARIES
 {
   name: 'Nexus',
   packageName: '@hyperfrontend/nexus',

@@ -26,7 +26,7 @@ Portable values are never reported.
 
 - **`/` is not the separator on Windows.** `join('a', 'b')` returns `a\b`, so `split('/')`, `startsWith(`${dir}/`)`, and `${dir}/x` silently stop matching or produce mixed paths.
 - **Windows absolute paths start with a drive.** `C:\x` never starts with `/`, and rebuilding a path as `'/' + segments.join('/')` produces `/C:/x`.
-- **`relative()` output leaks.** A native relative path stored as an Nx `root`, a map key, or returned data differs per OS, so the same workspace produces different results on Windows.
+- **`relative()` output leaks.** A native relative path stored as a project root, a map key, or returned data differs per OS, so the same workspace produces different results on Windows.
 - **Module specifiers are URLs.** `import('C:\\x\\y.js')` parses `c:` as a URL scheme and fails, and so does the same path given to `node --import`, `--loader`, `--test-reporter`, or `register()`.
 - **`URL.pathname` is not a path.** On Windows it is `/C:/x` with percent-encoding.
 - **`npm` is a `.cmd` shim on Windows.** Since the fix for CVE-2024-27980, Node refuses to spawn `.cmd` and `.bat` files without a shell (EINVAL), and without one the shim is not found at all (ENOENT). Every launcher in `node_modules/.bin` is the same kind of file.
@@ -276,7 +276,7 @@ expect((statSync(bin).mode & 0o111) !== 0).toBe(process.platform !== 'win32')
 
 ## Fixes and imports
 
-Every fix references `node:` exports the way the file already does: a named import is reused (aliases included), a default or namespace import becomes `path.sep` or `path.posix.sep`, and a missing name is appended to an existing named import or added as a new import where import-order expects it. When a needed name is already taken by something else in scope, the rule reports without a fix. Several fixes in one file each add the same import, so ESLint applies them over successive passes.
+Every fix references `node:` exports the way the file already does: a named import is reused (aliases included), a default or namespace import becomes `path.sep` or `path.posix.sep`, and a missing name is appended to an existing named import or added as a new import where import-order expects it. When a needed name is already taken by something else in scope, the rule reports without a fix. Several fixes in one file each add the same import, so the linter applies them over successive passes.
 
 ## Patterns that are already correct
 

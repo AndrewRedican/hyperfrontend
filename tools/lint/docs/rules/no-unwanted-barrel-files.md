@@ -53,4 +53,4 @@ If you prefer barrel files for convenience or have a different module organizati
 ## Related Rules
 
 - [lib-pkg-exports-exist](./lib-pkg-exports-exist.md)
-- [import-order](./import-order.md)
+- [import-order](../../../../libs/linter/docs/rules/import-order.md)

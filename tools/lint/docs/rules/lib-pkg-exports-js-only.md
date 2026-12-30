@@ -31,7 +31,7 @@ This rule ensures that all relative paths in the `exports` field use compiled Ja
 {
   "exports": {
     ".": "./src/index.js",
-    "./utils": "./src/utils.js",
+    "./utils": "./src/utils/index.js",
     "./package.json": "./package.json"
   }
 }

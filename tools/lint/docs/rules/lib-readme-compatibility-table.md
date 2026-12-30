@@ -4,7 +4,7 @@ Keep a publishable library README's compatibility tables, runtimes and operating
 
 ## Rule Details
 
-Where a package runs is declared once, under `metadata.compatibility.environments` in its `project.json`, with the Node.js floor in `engines.node` of its manifest. The documentation site draws its runtime chips from that declaration, the root compatibility matrix is generated from it, and the runtime strip the distribution readme shows is drawn from it. The table under `## Compatibility` in the source readme was the one copy still written by hand, and hand-written copies drift: one readme listed runtimes the declaration has no word for, another left out a runtime the declaration names.
+Where a package runs is declared once, under `metadata.compatibility.environments` in its `project.json`, with the Node.js floor in `engines.node` of its manifest. The documentation site draws its runtime chips from that declaration, the root compatibility matrix is generated from it, and the runtime strip the distribution readme shows is drawn from it. The table under `## Compatibility` in the source readme is a copy, and a copy written by hand drifts: it lists runtimes the declaration has no word for, or leaves out one it names.
 
 This rule holds the table to the declaration. The table has one row per runtime, in the order the site draws them, and the Node.js row carries the floor the manifest declares:
 

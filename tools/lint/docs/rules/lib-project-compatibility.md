@@ -30,7 +30,7 @@ That declaration is the only source for the compatibility row the docs site draw
 
 The environments are exactly `node`, `browser` and `webWorker`, and the operating systems exactly `linux`, `macos` and `windows`. The support levels are exactly `full`, `partial` and `none`. All three of each must be declared, because one left out reads as unsupported rather than as undecided.
 
-An operating system may be declared `full` or `partial` only where the pipeline runs the project: Linux for every project, and Windows and macOS for a project named `lib-*` or `tool-*`, whose typecheck, lint, test, build and e2e run on those legs too. The rule reads that from `exercisedEnvironments` in `@hyperfrontend/workspace`, the function the pipeline's plan uses itself, so a published claim of Windows support is always one a pull request checks. The compatibility matrix's sentence about operating systems rests on this check.
+An operating system may be declared `full` or `partial` only where the pipeline runs the project: Linux for every project, and Windows and macOS for a project named `lib-*` or `tool-*`, whose typecheck, lint, test, build and e2e run on those legs too. The rule reads that from `exercisedEnvironments` in `@hyperfrontend/pipeline`, the function the pipeline's plan uses itself, so a published claim of Windows support is always one a pull request checks. The compatibility matrix's sentence about operating systems rests on this check.
 
 ### What the rule reports
 

@@ -173,13 +173,7 @@ For other `.md` files (like `ARCHITECTURE.md`), the route slug is the lowercase 
 
 ## When Not To Use
 
-This rule may produce false positives for:
-
-- Libraries with internal documentation not intended for the public docs site
-- Draft documentation that hasn't been published yet
-- Legacy markdown files that are being phased out
-
-Consider disabling on a per-library basis using `lint-disable` directive comments or adjusting the LIBRARIES array.
+The rule runs on the docs site's `src/lib/content.ts` and has no per-file exception beyond the excluded files above: every other markdown file in a publishable library is expected to have a page. Turn it off in a workspace whose library documents are not mirrored on a documentation site.
 
 ## Related Rules
 

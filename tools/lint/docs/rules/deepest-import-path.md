@@ -121,6 +121,6 @@ The fixer preserves your quote style (single or double quotes).
 
 ## Related Rules
 
-- [import-order](./import-order.md) - Enforce import ordering
-- [no-namespace-import](./no-namespace-import.md) - Prohibit namespace imports
+- [import-order](../../../../libs/linter/docs/rules/import-order.md) - Enforce import ordering
+- [no-namespace-import](../../../../libs/linter/docs/rules/no-namespace-import.md) - Prohibit namespace imports
 - [lib-tsconfig-paths](./lib-tsconfig-paths.md) - Ensure tsconfig paths are properly configured

@@ -121,5 +121,5 @@ This rule is designed for publishable npm packages where documentation quality m
 
 ## Related
 
-- [jsdoc/require-jsdoc](https://github.com/gajus/eslint-plugin-jsdoc#require-jsdoc) - Requires JSDoc on declarations
+- [jsdoc/require-jsdoc](../../../../libs/linter/docs/rules/jsdoc/require-jsdoc.md) - Requires JSDoc on declarations
 - [lib-readme-structure](./lib-readme-structure.md) - Enforces README structure for publishable libraries

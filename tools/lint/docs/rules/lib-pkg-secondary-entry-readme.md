@@ -97,7 +97,7 @@ Secondary entrypoint './commits/parse' README at src/commits/parse/README.md mus
 Parses commit messages into structured records.
 ```
 
-Additional sections (`## Overview`, `## Design`, mermaid diagrams, examples) are allowed and encouraged when the module's complexity warrants them. Manual API tables are not — the docs-site page renders the scoped API reference automatically.
+Additional sections (`## Overview`, `## Design`, mermaid diagrams, examples) are allowed and encouraged when the module's complexity warrants them. Manual API tables are not: the docs-site page renders the scoped API reference automatically.
 
 ## Configuration
 
@@ -116,6 +116,6 @@ The rule's own `isPublishableLibrary()` check ensures it is silent for non-publi
 
 ## Related Rules
 
-- [docs-site-secondary-entries](./docs-site-secondary-entries.md) — every secondary entrypoint has a `page.tsx` route and sidebar nav link in the docs-site.
-- [lib-pkg-exports-exist](./lib-pkg-exports-exist.md) — every `exports` path in a library's `package.json` resolves to a real file.
-- [lib-readme-structure](./lib-readme-structure.md) — library-root README sections, badges, and links.
+- [docs-site-secondary-entries](./docs-site-secondary-entries.md): every secondary entrypoint has a `page.tsx` route and sidebar nav link in the docs-site.
+- [lib-pkg-exports-exist](./lib-pkg-exports-exist.md): every `exports` path in a library's `package.json` resolves to a real file.
+- [lib-readme-structure](./lib-readme-structure.md): library-root README sections, badges, and links.
