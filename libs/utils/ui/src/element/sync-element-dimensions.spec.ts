@@ -62,13 +62,13 @@ describe('syncElementDimensions', () => {
     jest.advanceTimersByTime(0)
     jest.runAllTimers()
 
-    const { width, height, top, left, position } = targetElement.style
-    expect({ width, height, top, left, position }).toEqual({
+    const { width, height, top, left, boxSizing } = targetElement.style
+    expect({ width, height, top, left, boxSizing }).toEqual({
       width: '200px',
       height: '100px',
       top: '10px',
       left: '20px',
-      position: 'absolute',
+      boxSizing: 'border-box',
     })
 
     cleanup()
@@ -203,5 +203,14 @@ describe('syncElementDimensions', () => {
     jest.advanceTimersByTime(100)
 
     expect(targetElement.style.width).not.toBe('200px')
+  })
+
+  it('leaves the position the target was given in place', () => {
+    targetElement.style.position = 'fixed'
+    const cleanup = syncElementDimensions(sourceElement, targetElement)
+    jest.runAllTimers()
+
+    expect(targetElement.style.position).toBe('fixed')
+    cleanup()
   })
 })

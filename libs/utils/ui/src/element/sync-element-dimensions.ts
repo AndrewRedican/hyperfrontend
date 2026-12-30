@@ -5,6 +5,8 @@ import { onElementResize } from './on-element-resize'
 /**
  * Synchronizes the dimensions and position of a target element with a source element.
  * Automatically updates when the source element is resized.
+ * The target is made `border-box` so its size matches the source's border box; give it `position: fixed`
+ * yourself, since the position written is relative to the viewport.
  *
  * @param sourceElementRefOrString - The source element to copy dimensions from (element or selector)
  * @param targetElementRefOrString - The target element to apply dimensions to (element or selector)
@@ -42,7 +44,7 @@ export function syncElementDimensions<S extends HTMLElement = HTMLElement, T ext
     targetElement.style.height = `${rect.height}px`
     targetElement.style.top = `${rect.top}px`
     targetElement.style.left = `${rect.left}px`
-    targetElement.style.position = sourceElement.style.position
+    targetElement.style.boxSizing = 'border-box'
   }
 
   /**
