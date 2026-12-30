@@ -7,8 +7,11 @@
 
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 
-/** An element's `id` attribute, quoted either way. */
-const ID_ATTRIBUTE = /\sid=(?:"([^"]*)"|'([^']*)')/g
+/**
+ * A whole script or style block, which a page renders none of, or an element's `id` attribute,
+ * quoted either way. A block ends at its first closing tag, as a browser ends it.
+ */
+const BLOCK_OR_ID = /<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>|\sid=(?:"([^"]*)"|'([^']*)')/gi
 
 /**
  * Every id a page's markup gives more than once, with how many times. Script and style blocks
@@ -22,10 +25,10 @@ const ID_ATTRIBUTE = /\sid=(?:"([^"]*)"|'([^']*)')/g
  * ```
  */
 export function duplicateIds(html: string): Array<[string, number]> {
-  const markup = html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
   const counts = createMap<string, number>()
-  for (const match of markup.matchAll(ID_ATTRIBUTE)) {
-    const id = match[1] ?? match[2] ?? ''
+  for (const match of html.matchAll(BLOCK_OR_ID)) {
+    if (match[1] !== undefined) continue
+    const id = match[2] ?? match[3] ?? ''
     counts.set(id, (counts.get(id) ?? 0) + 1)
   }
   return [...counts].filter(([, count]) => count > 1)
