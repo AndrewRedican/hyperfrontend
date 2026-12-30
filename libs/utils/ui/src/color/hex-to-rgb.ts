@@ -44,7 +44,7 @@ export interface Rgb {
  * // => { r: 52, g: 152, b: 219, a: 0.5 }
  * ```
  */
-export function hexToRgb(hex: string, opacity?: number): Rgb | null {
+export function hexToRgb(hex: string, opacity?: number): Rgb {
   if (getType(hex) !== 'string') {
     throw createError('Input hex must be a string')
   }
