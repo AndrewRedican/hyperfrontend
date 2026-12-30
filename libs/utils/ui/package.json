@@ -42,7 +42,7 @@
   },
   "dependencies": {
     "@hyperfrontend/function-utils": "1.0.8",
-    "@hyperfrontend/list-utils": "0.1.8",
+    "@hyperfrontend/list-utils": "0.2.0",
     "@hyperfrontend/data-utils": "1.0.8",
     "@hyperfrontend/immutable-api-utils": "1.0.10"
   },

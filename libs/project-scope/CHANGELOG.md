@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.4](https://github.com/AndrewRedican/hyperfrontend/compare/a96ed18f21cce5d110ba03d41a1ff6a0821dc62d...8a358f2bc75343bf7b60cda4bd1a06a86b23a3ca) - 2026-12-30
+
+### Bug Fixes
+
+- fail cli commands on a missing directory
+- decode big-endian utf-16 as big-endian
+- list nested files in tree --files-only
+- match glob patterns in polynomial time
+- follow nested conditions in package exports
+- find wildcard and hidden config files
+- take a config file's format from its extension
+- name meta-frameworks on their base framework
+- report the package's own version
+- keep absent package fields out of the manifest
+- print unified diffs that git apply accepts
+- hide what a deleted tree directory held
+- resolve a relative tree root
+- check every symlink along a tree path
+
 ## [0.7.3](https://github.com/AndrewRedican/hyperfrontend/compare/47ed6807d2c979c2aef0a873419b6d9a3ce12baf...43aba60ed62340048b50b1ad27e3e9344236c49a) - 2026-12-27
 
 ### Dependency Updates

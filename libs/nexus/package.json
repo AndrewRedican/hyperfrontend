@@ -1,6 +1,6 @@
 {
   "name": "@hyperfrontend/nexus",
-  "version": "4.0.4",
+  "version": "4.0.5",
   "description": "Contract-validated messaging for micro-frontends: each channel agrees the message types both sides accept in a handshake and drops the rest.",
   "types": "./src/index.ts",
   "dependencies": {
@@ -11,7 +11,7 @@
     "@hyperfrontend/random-generator-utils": "0.2.8"
   },
   "peerDependencies": {
-    "@hyperfrontend/network-protocol": "3.0.3"
+    "@hyperfrontend/network-protocol": "3.0.4"
   },
   "exports": {
     ".": "./src/index.js",

@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.6.0](https://github.com/AndrewRedican/hyperfrontend/compare/a96ed18f21cce5d110ba03d41a1ff6a0821dc62d...8a358f2bc75343bf7b60cda4bd1a06a86b23a3ca) - 2026-12-30
+
+### Features
+
+- add four prose rules for markdown documents
+- require jsdoc on exported variables through a context
+
+### Bug Fixes
+
+- pass a jsdoc description that holds no word
+
 ## [0.5.0](https://github.com/AndrewRedican/hyperfrontend/compare/47ed6807d2c979c2aef0a873419b6d9a3ce12baf...43aba60ed62340048b50b1ad27e3e9344236c49a) - 2026-12-27
 
 ### Features

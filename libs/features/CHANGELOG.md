@@ -2,6 +2,37 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.15.6](https://github.com/AndrewRedican/hyperfrontend/compare/a96ed18f21cce5d110ba03d41a1ff6a0821dc62d...8a358f2bc75343bf7b60cda4bd1a06a86b23a3ca) - 2026-12-30
+
+### Breaking Changes
+
+- **BREAKING** **lib-ui-utils:** sync the border box and leave position alone
+- **BREAKING** **lib-ui-utils:** hide elements from clicks and assistive tech
+- **BREAKING** **lib-ui-utils:** reject style values that can end a declaration
+- **BREAKING** **lib-list-utils:** include undefined in the last map key return type
+
+### Dependency Updates
+
+- **lib-ui-utils:** keep synced elements in place through scrolling
+- **BREAKING** **lib-ui-utils:** sync the border box and leave position alone
+- **lib-ui-utils:** look for an element before the first poll interval
+- **BREAKING** **lib-ui-utils:** hide elements from clicks and assistive tech
+- **lib-ui-utils:** attach and detach by direct parent only
+- **lib-ui-utils:** validate selector names and escape line breaks
+- **BREAKING** **lib-ui-utils:** reject style values that can end a declaration
+- **lib-ui-utils:** spell the stylesheet and selector errors correctly
+- **BREAKING** **lib-list-utils:** include undefined in the last map key return type
+- **lib-list-utils:** pop lifo pulls instead of copying the list
+- **lib-project-scope:** decode big-endian utf-16 as big-endian
+- **lib-project-scope:** match glob patterns in polynomial time
+- **lib-project-scope:** follow nested conditions in package exports
+- **lib-project-scope:** keep absent package fields out of the manifest
+- **lib-project-scope:** print unified diffs that git apply accepts
+- **lib-project-scope:** hide what a deleted tree directory held
+- **lib-project-scope:** resolve a relative tree root
+- **lib-project-scope:** check every symlink along a tree path
+- **lib-cryptography:** close a vault safely twice and refuse late calls
+
 ## [0.15.5](https://github.com/AndrewRedican/hyperfrontend/compare/47ed6807d2c979c2aef0a873419b6d9a3ce12baf...43aba60ed62340048b50b1ad27e3e9344236c49a) - 2026-12-27
 
 ### Dependency Updates
