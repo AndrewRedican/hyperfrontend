@@ -11,10 +11,12 @@ import { AnchorLink } from '../anchor-link'
 import { ApiAnchors, useApiAnchor } from './api-anchors'
 import { landingModel } from './api-entries'
 import { collectModules, groupByKind, moduleImportPath } from './api-exports'
+import { hasPlatformDeclarations } from './api-isomorphic'
 import { CopyButton } from './copy-button'
 import { FunctionSignature } from './function-signature'
 import { headingTag } from './heading-level'
 import { HighlightMatch } from './highlight-match'
+import { PlatformImport } from './platform-notes'
 import { TypeDefinition } from './type-definition'
 import { ReflectionKind } from './types'
 
@@ -198,6 +200,11 @@ export function ModuleGroupedView({ data, searchQuery = '', initialHash }: Modul
                       <ImportPath path={fullImportPath} />
                     </button>
                   </h3>
+                  {module.mirrors && (
+                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 ml-7 max-w-lg">
+                      Imported from {module.mirrors.map((mirror) => mirror.importPath).join(' or ')}
+                    </p>
+                  )}
                   {module.description && (
                     <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 ml-7 max-w-lg">{module.description}</p>
                   )}
@@ -212,7 +219,8 @@ export function ModuleGroupedView({ data, searchQuery = '', initialHash }: Modul
                     namespaces={groups.namespaces.length}
                     listed={listed.length}
                   />
-                  <CopyButton text={importStatement} size="sm" />
+                  {/* why: a shared module is no specifier of its own; its contents open with each platform's */}
+                  {!module.mirrors && <CopyButton text={importStatement} size="sm" />}
                 </div>
               </div>
 
@@ -223,6 +231,7 @@ export function ModuleGroupedView({ data, searchQuery = '', initialHash }: Modul
                 hidden={!isExpanded}
                 className="p-4 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700"
               >
+                {module.mirrors && <PlatformImport mirrors={module.mirrors} isomorphic={hasPlatformDeclarations(module)} />}
                 {KIND_HEADINGS.map(([key, heading, iconClass, icon]) =>
                   groups[key].length === 0 ? null : (
                     <div key={key} className="mb-6 last:mb-0">
@@ -351,6 +360,11 @@ function ImportPath({ path }: ImportPathProps) {
 
 type ChevronIconProps = { expanded: boolean }
 
+/**
+ *
+ * @param root0
+ * @param root0.expanded
+ */
 function ChevronIcon({ expanded }: ChevronIconProps) {
   return (
     <svg
@@ -377,6 +391,17 @@ interface ExportBadgesProps {
   listed: number
 }
 
+/**
+ *
+ * @param root0
+ * @param root0.functions
+ * @param root0.classes
+ * @param root0.interfaces
+ * @param root0.types
+ * @param root0.variables
+ * @param root0.namespaces
+ * @param root0.listed
+ */
 function ExportBadges({ functions, classes, interfaces, types, variables, namespaces, listed }: ExportBadgesProps) {
   return (
     <div className="flex flex-wrap gap-1">

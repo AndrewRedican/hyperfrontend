@@ -1,4 +1,4 @@
-import type { Comment, ReflectionFlags, Signature, TypeDocNode, TypeDocOutput } from './types'
+import type { Comment, IsomorphicMirror, ReflectionFlags, Signature, TypeDocNode, TypeDocOutput } from './types'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { buildNodeLookup, getModuleDescription, resolveUniqueExports } from './type-utils'
@@ -103,6 +103,8 @@ export function hasModules(data: TypeDocOutput): boolean {
 export interface ApiModule {
   /** Module name as TypeDoc records it: the full import specifier, or a bare subpath */
   name: string
+  /** For the shared module of an isomorphic package's mirrored entry, the platform entry points it documents */
+  mirrors?: IsomorphicMirror[]
   /** The module's `@module` description, empty when it has none */
   description: string
   /** The declarations the module exports, references resolved, each once */
@@ -116,15 +118,18 @@ export interface ApiModule {
  * can be imported from each; see {@link homeModules} for the surfaces that list it once.
  *
  * @param data - TypeDoc output for the package
+ * @param includeMirrors - Whether to include each platform's module of a mirrored entry, which a platform folder's page lists
  * @returns The modules in name order; empty for a single-entry package
  */
-export function collectModules(data: TypeDocOutput): ApiModule[] {
+export function collectModules(data: TypeDocOutput, includeMirrors = false): ApiModule[] {
   const lookup = buildNodeLookup(data)
   const modules: ApiModule[] = []
   for (const child of data.children ?? []) {
-    if (child.kind !== ReflectionKind.Module) continue
+    // why: a platform's module of a mirrored entry is documented by the shared module the fold added
+    if (child.kind !== ReflectionKind.Module || (child.mirrorOf !== undefined && !includeMirrors)) continue
     modules.push({
       name: child.name,
+      ...(child.mirrors ? { mirrors: child.mirrors } : {}),
       description: getModuleDescription(child.comment),
       exports: resolveUniqueExports(child.children ?? [], lookup),
     })
@@ -173,7 +178,7 @@ export function flattenExports(data: TypeDocOutput): TypeDocNode[] {
   const seen = createSet<number>()
   const exports: TypeDocNode[] = []
   for (const module of data.children ?? []) {
-    if (module.kind !== ReflectionKind.Module) continue
+    if (module.kind !== ReflectionKind.Module || module.mirrorOf !== undefined) continue
     for (const node of resolveUniqueExports(module.children ?? [], lookup)) {
       if (seen.has(node.id)) continue
       seen.add(node.id)

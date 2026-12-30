@@ -1,8 +1,10 @@
 import type { TypeDocOutput } from '@/components/api-reference'
 import { ApiLinkProvider, CopyButton } from '@/components/api-reference'
-import { entryModel, folderEntries } from '@/components/api-reference/api-entries'
+import { entryModel, folderEntries, mirrorPage } from '@/components/api-reference/api-entries'
 import { collectModules } from '@/components/api-reference/api-exports'
+import { hasPlatformDeclarations, runtimeName } from '@/components/api-reference/api-isomorphic'
 import { EntryPointList, entryPointLinks } from '@/components/api-reference/entry-points'
+import { PlatformImport } from '@/components/api-reference/platform-notes'
 import {
   ENTRY_POINTS_ANCHOR,
   hasScopedApiReference,
@@ -60,9 +62,13 @@ export async function SubmoduleDocPage({ librarySlug, packageName, submodulePath
   const libraryHref = `/docs/libraries/${librarySlug}/`
   const apiData = getLibraryApi(librarySlug) as TypeDocOutput | null
   const readmeContent = getSubmoduleReadme(librarySlug, submodulePath)
-  const model = apiData === null ? null : entryModel(apiData, packageName, submodulePath)
+  // why: a platform's entry point of a mirrored entry keeps its page, which renders the shared reference with its own runtime chosen
+  const mirror = apiData === null ? null : mirrorPage(apiData, packageName, submodulePath)
+  const model = apiData === null ? null : entryModel(apiData, packageName, mirror?.shared ?? submodulePath)
+  const mirrors = model?.module.mirrors
   const describeEntry = (subpath: string) => getSubmoduleLead(librarySlug, subpath)
-  const below = model ? model.children : apiData === null ? [] : folderEntries(collectModules(apiData), packageName, submodulePath)
+  // why: a platform's folder, such as `browser`, lists that platform's entry points, which each render the shared reference
+  const below = model ? model.children : apiData === null ? [] : folderEntries(collectModules(apiData, true), packageName, submodulePath)
   const entries = entryPointLinks(below, packageName, libraryHref, describeEntry)
 
   let readmeHtml: string | null = null
@@ -112,8 +118,27 @@ export async function SubmoduleDocPage({ librarySlug, packageName, submodulePath
           </Link>
         </div>
 
+        {mirror && (
+          <p className="mb-4 text-sm text-slate-600 dark:text-slate-400">
+            The {runtimeName(mirror.runtime)} entry point of an isomorphic API, documented once for every platform
+            {mirror.shared === '' ? ' on the ' : ' at '}
+            <Link
+              href={mirror.shared === '' ? libraryHref : `${libraryHref}${mirror.shared}/`}
+              className="text-primary-600 hover:underline dark:text-primary-400"
+            >
+              {mirror.shared === '' ? `${packageName} page` : `${packageName}/${mirror.shared}`}
+            </Link>
+            .
+          </p>
+        )}
+
+        {/* why: an isomorphic entry is imported from each platform's own entry point, so its header offers each */}
+        {mirrors && (
+          <PlatformImport mirrors={mirrors} initialRuntime={mirror?.runtime} isomorphic={hasPlatformDeclarations(model.module)} />
+        )}
+
         {/* why: only an entry point is imported; a folder that is none has no specifier to copy */}
-        {model && (
+        {model && !mirrors && (
           <div className="mb-6 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-lg flex items-center justify-between gap-4">
             <code className="font-mono text-sm font-semibold text-slate-900 dark:text-white truncate">{importPath}</code>
             <CopyButton text={importStatement} size="sm" />

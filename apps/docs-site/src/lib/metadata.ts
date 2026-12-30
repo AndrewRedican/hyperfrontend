@@ -4,6 +4,7 @@ import { getLibraryArchitecture, getLibraryRules, getManifest, getSubmoduleReadm
 import { markdownPathFor } from './document-model'
 import { hasSubmoduleCounterpart } from './document-sources'
 import { getGuideIndex } from './guides'
+import { sharedPageRoute } from './mirror-routes'
 import { leadDescription } from './page-description'
 import { SIZES_ROUTE, sizeSlugs } from './size/slugs'
 
@@ -105,6 +106,8 @@ interface SocialOptions {
   description: string | undefined
   /** Site-relative page path with a trailing slash */
   path: string
+  /** The site-relative path of the page this one is a view of, when it is not its own canonical page */
+  canonical?: string
   /** Present when the page is a piece of writing, so it is shared as an article rather than as a website */
   article?: SocialArticleOptions
   /** Whether the page is rendered from a markdown source, and so has a counterpart to advertise */
@@ -125,22 +128,23 @@ interface SocialOptions {
  * @param options.title - Page title without the site suffix
  * @param options.description - Page description
  * @param options.path - Site-relative page path with a trailing slash
+ * @param options.canonical - The path of the page this one is a view of, which its canonical address and card name instead of its own
  * @param options.article - Present when the page is shared as an article rather than as a website
  * @param options.hasMarkdown - Whether the page has a Markdown counterpart to advertise
  * @param options.image - The image the page is shared with, when it has one of its own
  * @returns Metadata slice with alternates, openGraph, and twitter populated
  */
-function buildSocialMetadata({ title, description, path, article, hasMarkdown = false, image }: SocialOptions): Metadata {
+function buildSocialMetadata({ title, description, path, canonical = path, article, hasMarkdown = false, image }: SocialOptions): Metadata {
   const common = {
     title,
     description,
-    url: path,
+    url: canonical,
     siteName: SITE_NAME,
     locale: SITE_LOCALE,
     images: [image ?? DEFAULT_OG_IMAGE],
   }
   return {
-    alternates: { canonical: path, types: hasMarkdown ? markdownAlternate(path, title) : undefined },
+    alternates: { canonical, types: hasMarkdown ? markdownAlternate(path, title) : undefined },
     openGraph: article
       ? {
           ...common,
@@ -295,7 +299,14 @@ export function getSubmoduleMetadata(options: SubmoduleMetadataOptions): Metadat
     title,
     description,
     // why: the alternate link must name a file that is written, and the counterpart's own predicate is the one rule for that
-    ...buildSocialMetadata({ title, description, path, hasMarkdown: hasSubmoduleCounterpart(librarySlug, submodulePath, packageName) }),
+    ...buildSocialMetadata({
+      title,
+      description,
+      path,
+      // why: a platform's page of an isomorphic API is a view of the shared page, which search engines and link cards should name instead
+      canonical: sharedPageRoute(path) ?? path,
+      hasMarkdown: hasSubmoduleCounterpart(librarySlug, submodulePath, packageName),
+    }),
   }
 }
 

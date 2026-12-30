@@ -17,6 +17,7 @@ import { assertEntryModules } from './entry-modules'
 import { generateGuides } from './generate-guides'
 import { generateMachineReadableDocs } from './generate-machine-readable'
 import { generateSearchIndex } from './generate-search-index'
+import { foldBundle } from './isomorphic-entries'
 import { readPackageFacts } from './package-facts'
 import { SOURCE_LINK_TEMPLATE } from './repo'
 import { ruleCatalogue } from './rule-catalogue'
@@ -382,6 +383,8 @@ function generateTypeDoc(lib: LibraryConfig): void {
     logger.log(`  → Running TypeDoc for ${lib.name} (${discoveredEntryPoints.length} entry points)`)
     execFileSync(process.execPath, [TYPEDOC_SCRIPT, ...args], { cwd: WORKSPACE_ROOT, stdio: 'pipe' })
     stripExternalSourceUrls(outputPath)
+    // why: an isomorphic package documents each mirrored entry once, under its shared subpath, with each platform's declaration kept
+    foldBundle(outputPath, libPath, lib.packageName)
   } catch (error) {
     const errorMsg = error instanceof Error ? error.message : String(error)
     // why: a library whose API bundle failed must fail the whole generation; returning quietly left the previous bundle on disk and the site shipped stale API pages

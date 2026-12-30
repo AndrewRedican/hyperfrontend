@@ -12,10 +12,12 @@ export interface NavItem {
   href?: string
   /** Nested navigation items */
   children?: NavItem[]
+  /** Whether the entry is the shared page of an isomorphic entry, which each platform's entry point imports */
+  isomorphic?: boolean
 }
 
-/** Kind of icon a navigation entry shows: a published package, an architecture document, or a submodule. */
-export type NavIconKind = 'package' | 'architecture' | 'submodule'
+/** Kind of icon a navigation entry shows: a published package, an architecture document, a submodule, or an isomorphic entry's shared page. */
+export type NavIconKind = 'package' | 'architecture' | 'submodule' | 'isomorphic'
 
 /**
  * Classify a navigation entry for icon display. A node is a `package` when it
@@ -40,6 +42,7 @@ export type NavIconKind = 'package' | 'architecture' | 'submodule'
 export function getNavIconKind(item: NavItem, insidePackage: boolean): NavIconKind | null {
   if (item.packageName) return 'package'
   if (insidePackage && item.slug === 'architecture') return 'architecture'
+  if (insidePackage && item.isomorphic) return 'isomorphic'
   if (insidePackage) return 'submodule'
   return null
 }
@@ -124,11 +127,7 @@ const coreLibraries: NavItem[] = [
     slug: 'cryptography',
     packageName: '@hyperfrontend/cryptography',
     href: '/docs/libraries/cryptography',
-    children: [
-      { slug: 'browser', href: '/docs/libraries/cryptography/browser' },
-      { slug: 'common', href: '/docs/libraries/cryptography/common' },
-      { slug: 'node', href: '/docs/libraries/cryptography/node' },
-    ],
+    children: [{ slug: 'common', href: '/docs/libraries/cryptography/common' }],
   },
   {
     slug: 'features',
@@ -170,43 +169,17 @@ const coreLibraries: NavItem[] = [
     href: '/docs/libraries/network-protocol',
     children: [
       { slug: 'architecture', href: '/docs/libraries/network-protocol/architecture' },
-      { slug: 'channel', href: '/docs/libraries/network-protocol/channel' },
-      { slug: 'data', href: '/docs/libraries/network-protocol/data' },
-      { slug: 'packet', href: '/docs/libraries/network-protocol/packet' },
-      { slug: 'receiver', href: '/docs/libraries/network-protocol/receiver' },
-      { slug: 'sender', href: '/docs/libraries/network-protocol/sender' },
-      { slug: 'v3', href: '/docs/libraries/network-protocol/v3' },
-      { slug: 'v4', href: '/docs/libraries/network-protocol/v4' },
+      { slug: 'channel', href: '/docs/libraries/network-protocol/channel', isomorphic: true },
+      { slug: 'data', href: '/docs/libraries/network-protocol/data', isomorphic: true },
+      { slug: 'packet', href: '/docs/libraries/network-protocol/packet', isomorphic: true },
+      { slug: 'receiver', href: '/docs/libraries/network-protocol/receiver', isomorphic: true },
+      { slug: 'sender', href: '/docs/libraries/network-protocol/sender', isomorphic: true },
+      { slug: 'v3', href: '/docs/libraries/network-protocol/v3', isomorphic: true },
+      { slug: 'v4', href: '/docs/libraries/network-protocol/v4', isomorphic: true },
       { slug: 'queue', href: '/docs/libraries/network-protocol/queue' },
       { slug: 'routing', href: '/docs/libraries/network-protocol/routing' },
       { slug: 'security', href: '/docs/libraries/network-protocol/security' },
       { slug: 'topic', href: '/docs/libraries/network-protocol/topic' },
-      {
-        slug: 'browser',
-        href: '/docs/libraries/network-protocol/browser',
-        children: [
-          { slug: 'channel', href: '/docs/libraries/network-protocol/browser/channel' },
-          { slug: 'data', href: '/docs/libraries/network-protocol/browser/data' },
-          { slug: 'packet', href: '/docs/libraries/network-protocol/browser/packet' },
-          { slug: 'receiver', href: '/docs/libraries/network-protocol/browser/receiver' },
-          { slug: 'sender', href: '/docs/libraries/network-protocol/browser/sender' },
-          { slug: 'v3', href: '/docs/libraries/network-protocol/browser/v3' },
-          { slug: 'v4', href: '/docs/libraries/network-protocol/browser/v4' },
-        ],
-      },
-      {
-        slug: 'node',
-        href: '/docs/libraries/network-protocol/node',
-        children: [
-          { slug: 'channel', href: '/docs/libraries/network-protocol/node/channel' },
-          { slug: 'data', href: '/docs/libraries/network-protocol/node/data' },
-          { slug: 'packet', href: '/docs/libraries/network-protocol/node/packet' },
-          { slug: 'receiver', href: '/docs/libraries/network-protocol/node/receiver' },
-          { slug: 'sender', href: '/docs/libraries/network-protocol/node/sender' },
-          { slug: 'v3', href: '/docs/libraries/network-protocol/node/v3' },
-          { slug: 'v4', href: '/docs/libraries/network-protocol/node/v4' },
-        ],
-      },
     ],
   },
   {
@@ -556,10 +529,6 @@ const utilsLibraries: NavItem[] = [
     slug: 'string-utils',
     packageName: '@hyperfrontend/string-utils',
     href: '/docs/libraries/utils/string',
-    children: [
-      { slug: 'browser', href: '/docs/libraries/utils/string/browser' },
-      { slug: 'node', href: '/docs/libraries/utils/string/node' },
-    ],
   },
   { slug: 'time-utils', packageName: '@hyperfrontend/time-utils', href: '/docs/libraries/utils/time' },
   {

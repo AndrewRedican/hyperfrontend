@@ -83,6 +83,43 @@ describe('auditPages', () => {
     ])
   })
 
+  it('lets a page name a self-canonical page as canonical, and leaves it out of the comparison with others', () => {
+    const shared = `${CONTEXT.siteUrl}/docs/libraries/x/channel/`
+    const pages = [
+      readHead(page('/docs/libraries/x/channel/'), '/docs/libraries/x/channel/'),
+      readHead(page('/docs/libraries/x/browser/channel/', { canonical: shared, 'og:url': shared }), '/docs/libraries/x/browser/channel/'),
+    ]
+    expect(auditPages(pages, CONTEXT)).toEqual([])
+  })
+
+  it('reports a view whose card links to its own address, and a canonical page that does not name itself', () => {
+    const shared = `${CONTEXT.siteUrl}/docs/libraries/x/channel/`
+    const view = `${CONTEXT.siteUrl}/docs/libraries/x/browser/channel/`
+    const other = `${DESCRIPTION} More.`
+    const pages = [
+      readHead(page('/docs/libraries/x/channel/', { title: 'Channel' }), '/docs/libraries/x/channel/'),
+      readHead(page('/docs/libraries/x/browser/channel/', { canonical: shared }), '/docs/libraries/x/browser/channel/'),
+      readHead(
+        page('/docs/libraries/x/node/channel/', {
+          title: 'Node',
+          canonical: view,
+          'og:url': view,
+          description: other,
+          'og:description': other,
+          'twitter:description': other,
+        }),
+        '/docs/libraries/x/node/channel/'
+      ),
+    ]
+    expect(auditPages(pages, CONTEXT)).toEqual([
+      { page: '/docs/libraries/x/browser/channel/', problems: [`its card links to ${view}, not its canonical page ${shared}`] },
+      {
+        page: '/docs/libraries/x/node/channel/',
+        problems: [`canonical is ${view}, not the page's own address`, `its card links to ${view}, not the page's own address`],
+      },
+    ])
+  })
+
   it('reports a missing title, description and canonical address', () => {
     const html = page('/docs/x/', {
       title: undefined,

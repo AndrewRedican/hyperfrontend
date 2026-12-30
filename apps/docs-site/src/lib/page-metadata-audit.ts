@@ -1,4 +1,5 @@
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
+import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { descriptionProblems } from './page-description'
 
 /**
@@ -30,6 +31,12 @@ export interface AuditContext {
   siteUrl: string
   /** The title the root layout gives a page that sets none */
   defaultTitle: string
+}
+
+/** The facts gathered from every page that one page is compared with. */
+interface SiteFacts extends AuditContext {
+  /** The addresses of the indexed pages that name themselves canonical */
+  canonicalPages: ReadonlySet<string>
 }
 
 /** Characters HTML escapes in attribute values and text. */
@@ -109,6 +116,18 @@ const CARD_FIELDS = [
 ]
 
 /**
+ * Whether an indexed page names another page as canonical: a view of that page, such as a
+ * platform's page of an isomorphic API, which search engines fold into the page it names.
+ *
+ * @param page - The page's head
+ * @param context - The site-wide facts
+ * @returns True when the canonical address is another page's own
+ */
+function isView(page: PageHead, context: SiteFacts): boolean {
+  return page.route !== null && page.canonical !== `${context.siteUrl}${page.route}` && context.canonicalPages.has(page.canonical ?? '')
+}
+
+/**
  * What keeps one page from meeting the standard on its own, before it is
  * compared with the others.
  *
@@ -116,7 +135,7 @@ const CARD_FIELDS = [
  * @param context - The site-wide facts
  * @returns Each problem found
  */
-function pageProblems(page: PageHead, context: AuditContext): string[] {
+function pageProblems(page: PageHead, context: SiteFacts): string[] {
   const problems: string[] = []
   const { meta } = page
   const indexed = !(meta.get('robots') ?? '').includes('noindex')
@@ -130,8 +149,13 @@ function pageProblems(page: PageHead, context: AuditContext): string[] {
     return problems
   }
   const url = `${context.siteUrl}${page.route}`
-  if (page.canonical !== undefined && page.canonical !== url) problems.push(`canonical is ${page.canonical}, not the page's own address`)
-  if (meta.has('og:url') && meta.get('og:url') !== url) problems.push(`its card links to ${meta.get('og:url')}, not the page's own address`)
+  const view = isView(page, context)
+  if (page.canonical !== undefined && page.canonical !== url && !view)
+    problems.push(`canonical is ${page.canonical}, not the page's own address`)
+  if (view && meta.has('og:url') && meta.get('og:url') !== page.canonical)
+    problems.push(`its card links to ${meta.get('og:url')}, not its canonical page ${page.canonical}`)
+  if (!view && meta.has('og:url') && meta.get('og:url') !== url)
+    problems.push(`its card links to ${meta.get('og:url')}, not the page's own address`)
   if (!indexed) return problems
   if (page.canonical === undefined) problems.push('no canonical address')
   for (const problem of descriptionProblems(meta.get('description'))) problems.push(`description: ${problem}`)
@@ -154,6 +178,10 @@ function pageProblems(page: PageHead, context: AuditContext): string[] {
  * description and address, a description written for a search result, a
  * complete link card, and nothing it shares with another indexed page.
  *
+ * A page may name another as canonical when that page names itself: the page
+ * is then a view of it, its card links to it, and search engines show only
+ * the page it names, so the view is left out of the comparison with others.
+ *
  * @param pages - Every rendered page's head
  * @param context - The site-wide facts
  * @returns The pages that fall short, each with what is wrong; empty when every page meets the standard
@@ -167,8 +195,13 @@ function pageProblems(page: PageHead, context: AuditContext): string[] {
 export function auditPages(pages: readonly PageHead[], context: AuditContext): PageFindings[] {
   const findings = createMap<string, string[]>()
   const nameOf = (page: PageHead): string => page.route ?? 'not found'
-  for (const page of pages) findings.set(nameOf(page), pageProblems(page, context))
-  const indexed = pages.filter((page) => page.route !== null && !(page.meta.get('robots') ?? '').includes('noindex'))
+  const isIndexed = (page: PageHead): boolean => page.route !== null && !(page.meta.get('robots') ?? '').includes('noindex')
+  const canonicalPages = createSet(
+    pages.filter((page) => isIndexed(page) && page.canonical === `${context.siteUrl}${page.route}`).map((page) => page.canonical as string)
+  )
+  const facts: SiteFacts = { ...context, canonicalPages }
+  for (const page of pages) findings.set(nameOf(page), pageProblems(page, facts))
+  const indexed = pages.filter((page) => isIndexed(page) && !isView(page, facts))
   for (const [field, read] of [
     ['title', (page: PageHead) => page.title],
     ['description', (page: PageHead) => page.meta.get('description')],

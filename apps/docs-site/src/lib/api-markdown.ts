@@ -19,6 +19,7 @@ import {
   memberModifiers,
   moduleImportPath,
 } from '@/components/api-reference/api-exports'
+import { importPathsPhrase } from '@/components/api-reference/api-isomorphic'
 import { entryPointLinks } from '@/components/api-reference/entry-points'
 import {
   getDescription,
@@ -214,6 +215,13 @@ function exportNotes(node: TypeDocNode): string[] {
   if (node.exportAliases && node.exportAliases.length > 0)
     notes.push(`Also exported as ${node.exportAliases.map((alias) => `\`${alias}\``).join(', ')}.`)
   if (node.declaredName !== undefined) notes.push(`Declared as \`${node.declaredName}\`.`)
+  if (node.platforms !== undefined) {
+    notes.push(
+      node.exclusive
+        ? `Exported only from ${importPathsPhrase(node.platforms)}.`
+        : `Isomorphic: declared separately for each platform, imported from ${importPathsPhrase(node.platforms)}.`
+    )
+  }
   return notes.length === 0 ? [] : [`_${notes.join(' ')}_`]
 }
 
@@ -445,6 +453,7 @@ function kindSections(groups: KindGroups, depth: number): string[] {
  */
 function moduleSection(module: ApiModule, homes: Map<number, string>, packageName: string, depth: number): string[] {
   const blocks: string[][] = [[heading(depth, moduleImportPath(packageName, module.name))]]
+  if (module.mirrors) blocks.push([`Import from ${importPathsPhrase(module.mirrors)}.`])
   if (module.description) blocks.push([module.description])
 
   const own = module.exports.filter((node) => homes.get(node.id) === module.name)
