@@ -20,7 +20,7 @@ import { isFinite as isFiniteNumber } from '@hyperfrontend/immutable-api-utils/b
 /** Class the scroll box around a rendered table carries; sized in `globals.css`. */
 const TABLE_SCROLL_CLASS = 'table-scroll'
 
-/** Attribute a table cell carries when it holds nothing but code spans, so the stylesheet can keep it on one line. */
+/** Attribute a table cell carries when it holds nothing but code spans (`code`) or a single word (`word`), so the stylesheet can size it as the name or value it is. */
 const CODE_CELL_ATTRIBUTE = 'data-cell'
 
 /**
@@ -181,7 +181,8 @@ function wrapTables(node: WrappableNode): void {
 }
 
 /**
- * Rehype plugin that marks table cells made only of code spans.
+ * Rehype plugin that marks table cells made only of code spans, and cells of a
+ * single word.
  *
  * A reference table's identifier column (a handler name, an event, a path) is
  * the column a reader scans, and it is the one the browser squeezes hardest
@@ -190,6 +191,10 @@ function wrapTables(node: WrappableNode): void {
  * is known: a cell whose children are code elements, and at most the
  * whitespace and punctuation between them, is one identifier or a short list
  * of them.
+ *
+ * A cell of one word (an exit code, a default, a mark in a support matrix)
+ * cannot fold, so the floor the stylesheet gives a prose cell on a phone only
+ * widens its column; it is marked so the floor passes it by.
  *
  * @returns The tree transformer
  */
@@ -209,8 +214,9 @@ function markCodeCells(node: WrappableNode): void {
     return
   }
   for (const child of node.children) {
-    if (child.type === 'element' && (child.tagName === 'td' || child.tagName === 'th') && isCodeOnly(child)) {
-      child.properties = { ...child.properties, [CODE_CELL_ATTRIBUTE]: 'code' }
+    if (child.type === 'element' && (child.tagName === 'td' || child.tagName === 'th')) {
+      const kind = isCodeOnly(child) ? 'code' : isOneWord(child) ? 'word' : null
+      if (kind !== null) child.properties = { ...child.properties, [CODE_CELL_ATTRIBUTE]: kind }
     }
     markCodeCells(child)
   }
@@ -245,6 +251,16 @@ function isCodeOnly(cell: WrappableNode): boolean {
     return false
   }
   return codeSpans > 0
+}
+
+/**
+ * Whether a cell's text is one word: something, and no whitespace inside it.
+ *
+ * @param cell - The table cell being judged
+ * @returns True for a cell no width could fold
+ */
+function isOneWord(cell: WrappableNode): boolean {
+  return /^\S+$/.test(textOf(cell).trim())
 }
 
 /**
