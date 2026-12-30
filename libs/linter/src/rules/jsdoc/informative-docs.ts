@@ -1,6 +1,7 @@
 /**
  * A description says more than the name of what it documents: a block or tag description whose
- * words, filler words and the documented names aside, leave nothing is reported.
+ * words, filler words and the documented names aside, leave nothing is reported. A description
+ * with no word at all, such as the literal of a default, repeats no name and passes.
  *
  * @module rules/jsdoc/informative-docs
  */
@@ -100,16 +101,17 @@ function wordsOf(text: string): string[] {
 }
 
 /**
- * Whether a description only repeats names: removing them and the filler words leaves no word.
+ * Whether a description only repeats names: it has words, and removing the names and the filler
+ * words leaves none.
  *
  * @param text - The description
  * @param names - The names it may repeat
- * @returns Whether it is uninformative
+ * @returns Whether it is uninformative; false for a description with no word, such as `'.'`
  */
 function isRedundant(text: string, names: readonly string[]): boolean {
-  const trimmed = text.trim()
-  if (trimmed === '') return false
-  const left = createSet(wordsOf(trimmed))
+  const words = wordsOf(text)
+  if (words.length === 0) return false
+  const left = createSet(words)
   for (const name of wordsOf(names.join(' '))) left.delete(name)
   for (const word of USELESS) left.delete(word)
   return left.size === 0

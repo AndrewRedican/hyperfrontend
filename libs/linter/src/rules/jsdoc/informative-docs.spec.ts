@@ -5,6 +5,11 @@ import rule from './informative-docs'
 testRule(rule, {
   valid: [
     {
+      name: 'a tag description that holds no word, such as the literal of a default',
+      path: '/root/file.ts',
+      text: "interface Options {\n  /**\n   * The entry the bundles are built from.\n   *\n   * @default '.'\n   */\n  entry?: string\n}\n",
+    },
+    {
       name: '#3 /** Informative info user id. */',
       path: '/root/file.ts',
       text: '\n        /** Informative info user id. */\n        let userId: string;\n      ',
