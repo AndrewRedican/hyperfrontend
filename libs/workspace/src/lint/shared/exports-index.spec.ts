@@ -43,6 +43,7 @@ DIR.write(
 )
 DIR.write('src/cycle/a.ts', "export * from './b'\nexport const fromA = 1")
 DIR.write('src/cycle/b.ts', "export * from './a'\nexport const fromB = 2")
+DIR.write('src/renamed.ts', 'const hidden = 1\nconst both = 2\nexport { hidden as shown, both, both as twice }')
 DIR.write('src/broken.ts', 'export const = ')
 DIR.write('src/types.d.ts', 'export declare const typed: number')
 DIR.write('src/emitted.ts', 'export const emitted = 1')
@@ -112,6 +113,13 @@ describe('moduleDeclarations', () => {
     expect(moduleDeclarations(join(ROOT, 'src/patterns.ts'))).toHaveLength(14)
   })
 
+  it('marks exported only a local a list names under its own name', () => {
+    expect(moduleDeclarations(join(ROOT, 'src/renamed.ts')).map(({ name, exported }) => [name, exported])).toEqual([
+      ['hidden', false],
+      ['both', true],
+    ])
+  })
+
   it('answers nothing for a file that does not parse', () => {
     expect(moduleDeclarations(join(ROOT, 'src/broken.ts'))).toEqual([])
   })
@@ -148,6 +156,10 @@ describe('moduleExports', () => {
       ['fromA', 'fromB'],
       ['fromB', 'fromA'],
     ])
+  })
+
+  it('lists a renamed local under its new name only, and one listed under both names under each', () => {
+    expect(moduleExports(join(ROOT, 'src/renamed.ts')).map((item) => item.name)).toEqual(['both', 'shown', 'twice'])
   })
 
   it('answers nothing for a missing file', () => {
