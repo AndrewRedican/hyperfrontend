@@ -11,6 +11,7 @@ export {
   contributorsBadge,
   coverageBadge,
   downloadsBadge,
+  isomorphicBadge,
   licenseBadge,
   nodeBadge,
   sizeBadge,

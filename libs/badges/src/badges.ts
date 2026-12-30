@@ -207,6 +207,25 @@ export function treeShakingBadge(sideEffectsFree: boolean | null, theme: Theme):
 }
 
 /**
+ * Draws a package's isomorphic badge: a check mark on green for a package that gives the same API on more than one platform, each
+ * from an implementation of its own; `no` on grey otherwise.
+ *
+ * @param isomorphic - Whether the package is isomorphic, or null while it is not known.
+ * @param theme - The look.
+ * @returns The image, as SVG text.
+ *
+ * @example An isomorphic package
+ * ```typescript
+ * isomorphicBadge(true, 'plain').includes('<title>isomorphic: ✓</title>') // => true
+ * ```
+ */
+export function isomorphicBadge(isomorphic: boolean | null, theme: Theme): string {
+  let part: Pick<Badge, 'value' | 'ground'> = { value: 'pending', ground: GREY }
+  if (isomorphic !== null) part = isomorphic ? { value: '✓', ground: GREEN } : { value: 'no', ground: GREY }
+  return drawBadge({ label: 'isomorphic', mark: null, ...part }, theme)
+}
+
+/**
  * Draws a package's size badge: the entries' bundles minified, labelled `size`, as one figure or as the smallest to the largest joined
  * by an en dash, or the packed size, labelled `packed`, in decimal units, on blue.
  *

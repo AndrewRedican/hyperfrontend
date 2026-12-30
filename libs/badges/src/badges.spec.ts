@@ -5,6 +5,7 @@ import {
   contributorsBadge,
   coverageBadge,
   downloadsBadge,
+  isomorphicBadge,
   licenseBadge,
   nodeBadge,
   sizeBadge,
@@ -160,6 +161,16 @@ describe('nodeBadge', () => {
 
   it('shows pending while no range is known and invalid for one out of shape', () => {
     expect([shown(nodeBadge(null, 'plain')).title, shown(nodeBadge('>=18; rm', 'plain')).title]).toEqual(['node: pending', 'node: invalid'])
+  })
+})
+
+describe('isomorphicBadge', () => {
+  it('shows a check mark on green, no on grey, and pending while unknown', () => {
+    expect([true, false, null].map((isomorphic) => shown(isomorphicBadge(isomorphic, 'plain')))).toEqual([
+      { title: 'isomorphic: ✓', ground: '#4b0' },
+      { title: 'isomorphic: no', ground: '#939393' },
+      { title: 'isomorphic: pending', ground: '#939393' },
+    ])
   })
 })
 
