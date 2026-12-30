@@ -11,8 +11,8 @@ export type RandomSource = () => number
  * A seeded stream of random values.
  *
  * Two generators created from the same seed return the same values in the same order, for
- * every method, on every machine. All methods draw from the one stream, so the order of the
- * calls is part of what the seed reproduces.
+ * every method. All methods draw from the one stream, so the order of the calls is part of
+ * what the seed reproduces.
  */
 export interface RandomGenerator {
   /** The seed the stream was created from, kept so a run can be logged and replayed. */

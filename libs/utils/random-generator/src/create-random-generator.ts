@@ -11,10 +11,14 @@ import { uuidV4 } from './uuid-v4'
 /**
  * Creates a seeded stream that replays every distribution in this package from one seed.
  *
- * The same seed gives the same values in the same order on every run and every machine, so a
- * procedural scene, a fixture set, or a simulation becomes a function of one number. The
- * methods share a single stream: interleave the calls differently and the values move, so
- * keep the draw order stable wherever reproducibility matters.
+ * The same seed gives the same values in the same order on every run, so a procedural scene,
+ * a fixture set, or a simulation becomes a function of one number. The methods share a single
+ * stream: interleave the calls differently and the values move, so keep the draw order stable
+ * wherever reproducibility matters.
+ *
+ * `next`, `uniform` and `uuidV4` match exactly on every JavaScript engine. The other methods
+ * pass the draw through `Math.log`, `Math.exp` or `Math.pow`, which engines may round
+ * differently, so across engines their values can differ in the last digits.
  *
  * @param seed - Any finite number. Nearby, fractional, and negative seeds all open distinct streams.
  * @returns A frozen generator whose `next` is a plain function, safe to hand to any distribution as its source.
