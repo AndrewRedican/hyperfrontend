@@ -36,11 +36,11 @@ export interface ForgeOptions {
   readonly settings: ForgeSettings
   /** The module the README render worker is started on, a `URL` or an absolute path, which calls `serveReadmeWorker` when `isReadmeWorker()`; without it every README is shown as text. */
   readonly readmeWorker?: URL | string
-  /** Opens the stores; SQLite in `<data>/forge.db` when omitted. Any implementation of the kernel's four store interfaces that takes documents of 4 MiB and job payloads of 64 KiB. */
+  /** Opens the stores; SQLite in `<data>/forge.db` when omitted. Any implementation of the four store interfaces of `@hyperfrontend/server` that takes documents of 4 MiB and job payloads of 64 KiB. */
   readonly openStores?: (directory: string, report: RunContext['report']) => ForgeStores
   /** Where backups go, in place of the environment's target. */
   readonly backupStore?: BackupStore
-  /** The shield: a function that answers the consumer's own, called once at boot; `null` for none. Omitted, the kernel's `SHIELD_ORIGIN` and `SHIELD_KEY` choose a central shield or one in the process. */
+  /** The shield: a function that answers the consumer's own, called once at boot; `null` for none. Omitted, the variables `SHIELD_ORIGIN` and `SHIELD_KEY` choose a central shield or one in the process. */
   readonly shield?: ((report: RunContext['report']) => Shield) | null
   /** The transport and the clock of the connection to a central shield, when `shield` is omitted; the global `fetch` and the system clock when omitted. */
   readonly shieldConnection?: Omit<ShieldConnectionDeps, 'report'>
@@ -54,7 +54,7 @@ export interface ForgeOptions {
   readonly fetch?: typeof fetch
   /** How Git is started: the command and the arguments put before Git's own. `[FORGE_GIT]` when omitted. */
   readonly git?: readonly [string, ...string[]]
-  /** The clock and the HTTP function of the sign-in; the kernel's when omitted. */
+  /** The clock and the HTTP function of the sign-in; those of `@hyperfrontend/server` when omitted. */
   readonly identity?: IdentityDeps
   /** Wall time in milliseconds, also the rate limits' and the budgets' clock; `Date.now` when omitted. */
   readonly now?: () => number

@@ -328,7 +328,7 @@ async function startForge(
 }
 
 /**
- * Defines a Forge instance as the kernel's runner runs it: its environment, which the runner checks before anything starts, the settings
+ * Defines a Forge instance as `runService` of `@hyperfrontend/server` runs it: its environment, which the runner checks before anything starts, the settings
  * as its immutable section, and the start and stop of every part. Options are checked here, so a mistake is a TypeError where the
  * definition is written.
  *
@@ -356,7 +356,7 @@ export function defineForge(options: ForgeOptions): ServiceDefinition<ForgeEnvir
 }
 
 /**
- * Runs a Forge instance as the whole of a process, for a consumer who installed only this package: the kernel's runner is inside it.
+ * Runs a Forge instance as the whole of a process, for a consumer who installed only this package: `runService` of `@hyperfrontend/server` is inside it.
  *
  * @param options - As `defineForge` takes them.
  * @returns The exit code, once the process has been asked to exit with it.
