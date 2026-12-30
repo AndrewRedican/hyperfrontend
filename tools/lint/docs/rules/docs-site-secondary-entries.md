@@ -32,6 +32,13 @@ This rule closes that gap. For each library entry in the `LIBRARIES` array of `a
 | utils      | `/docs/libraries/{slug}/{subpath}` |
 | plugin     | `/docs/plugins/{slug}/{subpath}`   |
 
+### Isomorphic entry points
+
+A library that declares isomorphic groups in `metadata.isomorphic` (see [`lib-isomorphic-entries`](./lib-isomorphic-entries.md)) has one entry point per platform for each mirrored entry, such as `./browser/channel` and `./node/channel`. Each keeps its own page, which renders the shared reference with that runtime chosen. The navigation lists the mirrored entry once, under its shared subpath:
+
+- `./browser/channel` and `./node/channel` need the link `/docs/libraries/{slug}/channel`, marked `isomorphic: true` so the entry shows the isomorphic icon.
+- `./browser` and `./node`, the group's roots, are documented on the package page, so the package's own link covers them.
+
 ### Why?
 
 - **API surface visibility**: every npm-published entrypoint should have a docs page; otherwise consumers cannot discover the API.

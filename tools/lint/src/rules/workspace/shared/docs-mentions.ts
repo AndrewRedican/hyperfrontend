@@ -54,7 +54,7 @@ export interface UnresolvedMention {
 /** The entry of a hit, as far as its route is concerned. */
 interface RoutedHit {
   /** The entry the hit is exported from. */
-  readonly entry: Pick<DocsEntry, 'subpath' | 'route'>
+  readonly entry: Pick<DocsEntry, 'subpath' | 'route' | 'documented'>
 }
 
 /** What a mention comes to. */
@@ -138,8 +138,10 @@ export function exemptionOf(text: string): boolean {
 }
 
 /**
- * Finds the route of the page a package documents a symbol on: the one entry exporting it at the
- * greatest depth, or the landing page when several share that depth.
+ * Finds the route of the page a package documents a symbol on: the one page documenting an entry
+ * that exports it at the greatest depth, or the landing page when several share that depth. A
+ * platform's entry point of an isomorphic group is documented on its shared page, so twins
+ * declared once per platform route to that one page.
  *
  * @param pkg - The package
  * @param hits - The symbol's hits within the package
@@ -147,8 +149,8 @@ export function exemptionOf(text: string): boolean {
  */
 function symbolRoute(pkg: DocsPackage, hits: readonly RoutedHit[]): string {
   const depth = (subpath: string): number => (subpath === '' ? 0 : subpath.split('/').length)
-  const deepest = hits.reduce((most, hit) => (depth(hit.entry.subpath) > most ? depth(hit.entry.subpath) : most), 0)
-  const routes = createSet(hits.filter((hit) => depth(hit.entry.subpath) === deepest).map((hit) => hit.entry.route))
+  const deepest = hits.reduce((most, hit) => (depth(hit.entry.documented.subpath) > most ? depth(hit.entry.documented.subpath) : most), 0)
+  const routes = createSet(hits.filter((hit) => depth(hit.entry.documented.subpath) === deepest).map((hit) => hit.entry.documented.route))
   return routes.size === 1 ? ([...routes][0] as string) : pkg.route
 }
 
