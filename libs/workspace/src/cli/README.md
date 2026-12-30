@@ -28,7 +28,7 @@ const code = await runWorkspaceCli({
 | `push [arguments of git push]`                        | Runs the steps `hooks.config.ts` lists under push, then `git push` with the arguments given, then finds or opens the branch's change request when asked            |
 | `watch [--branch=<branch>] [--commit=<sha>] [--once]` | Follows the run of the branch's last pushed commit on the run-state service `hooks.config.ts` names, one line per change, until it ends                            |
 
-Every command finds the workspace root from any directory below it, and answers `--help` with its usage. A task's option follows it as `--name=value`, or `--name` alone for true, and is read as the type the executor's schema declares. An option the schema does not declare is refused; after a shell target, the arguments reach the command. Options after the targets of run-many or affected go to every task, and are checked before any starts.
+Every command finds the workspace root from any directory below it, and answers `--help` with its usage. A task's option follows it as `--name=value`, or `--name` alone for true, and is read as the type the executor's schema declares: a list of strings as comma-separated text, such as `--libraries=lib-core,lib-utils`. An option the schema does not declare is refused; after a shell target, the arguments reach the command. Options after the targets of run-many or affected go to every task, and are checked before any starts.
 
 The exit code is 0 when the command succeeded and 1 otherwise. The watch command also exits 2 when there is no run to follow, 3 for a run that has not ended under `--once`, and 130 on Ctrl-C.
 

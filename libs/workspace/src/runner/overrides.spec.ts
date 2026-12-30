@@ -71,7 +71,10 @@ describe('typedOverrides', () => {
       dryRun: { type: 'boolean' },
       maxCommitFallback: { type: 'number' },
       depth: { type: 'integer' },
-      formats: { type: 'array' },
+      libraries: { type: 'array', items: { type: 'string' } },
+      formats: { type: 'array', items: {} },
+      sizes: { type: 'array', items: { type: 'number' } },
+      tags: { type: 'array' },
       scope: { type: 'object' },
     },
   }
@@ -85,6 +88,8 @@ describe('typedOverrides', () => {
     ['an integer option as a number', { depth: '-3' }, { depth: -3 }],
     ['an undeclared option as text', { other: '7' }, { other: '7' }],
     ['a bare undeclared option as true', { other: true }, { other: true }],
+    ['a list of strings as comma-separated text', { libraries: 'lib-core,lib-utils' }, { libraries: ['lib-core', 'lib-utils'] }],
+    ['a list of strings without its empty entries', { libraries: ',lib-core,,' }, { libraries: ['lib-core'] }],
   ] as const)('reads %s', (_, options, typed) => {
     expect(typedOverrides(options, schema)).toEqual(typed)
   })
@@ -94,7 +99,10 @@ describe('typedOverrides', () => {
     [{ tag: true }, '--tag needs a value'],
     [{ maxCommitFallback: 'many' }, '--maxCommitFallback takes a number, got many'],
     [{ maxCommitFallback: ' ' }, '--maxCommitFallback takes a number, got  '],
+    [{ libraries: true }, '--libraries needs a value'],
     [{ formats: 'esm' }, '--formats cannot be set from the command line'],
+    [{ sizes: '1,2' }, '--sizes cannot be set from the command line'],
+    [{ tags: 'a' }, '--tags cannot be set from the command line'],
     [{ scope: 'x' }, '--scope cannot be set from the command line'],
   ] as const)('refuses %j', (options, message) => {
     expect(() => typedOverrides(options, schema)).toThrow(message)

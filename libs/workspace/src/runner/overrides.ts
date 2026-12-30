@@ -9,7 +9,7 @@
  * @module runner/overrides
  */
 
-import type { ExecutorSchema } from './executors'
+import type { ExecutorSchema, SchemaProperty } from './executors'
 import { isFinite } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { entries, hasOwn } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
@@ -97,16 +97,17 @@ export function parseOverrides(args: readonly string[]): Overrides {
 
 /**
  * One option as the type its schema declares: a boolean reads true or false, a number reads a
- * number, a string or an undeclared option keeps its text, and a bare flag is true only for a
- * boolean or an undeclared option.
+ * number, a list of strings reads comma-separated text, a string or an undeclared option keeps its
+ * text, and a bare flag is true only for a boolean or an undeclared option.
  *
  * @param name - The option's camelCase name
  * @param value - The value as written, or true for a bare flag
- * @param type - The JSON type the schema declares, or undefined
+ * @param property - The option as the schema declares it, or undefined
  * @returns The value read as the declared type
  * @throws {Error} When the value does not read as the declared type, or the type cannot be written on a command line
  */
-function typedValue(name: string, value: string | true, type: string | undefined): unknown {
+function typedValue(name: string, value: string | true, property: SchemaProperty | undefined): unknown {
+  const type = property?.type
   if (type === 'boolean') {
     if (value === true || value === 'true') return true
     if (value === 'false') return false
@@ -121,6 +122,8 @@ function typedValue(name: string, value: string | true, type: string | undefined
     if (value.trim() === '' || !isFinite(number)) throw refusal(`--${name} takes a number, got ${value}`)
     return number
   }
+  // why: comma-separated text spells a list of strings and nothing else; a list of numbers, of objects or of mixed entries, and an object, have no one way to be written on a command line
+  if (type === 'array' && property?.items?.type === 'string') return value.split(',').filter((entry) => entry !== '')
   if (type === 'array' || type === 'object') throw refusal(`--${name} cannot be set from the command line`)
   return value
 }
@@ -135,7 +138,7 @@ function typedValue(name: string, value: string | true, type: string | undefined
  */
 export function typedOverrides(options: Readonly<Record<string, string | true>>, schema: ExecutorSchema): Record<string, unknown> {
   const typed: Record<string, unknown> = {}
-  for (const [name, value] of entries(options)) typed[name] = typedValue(name, value, schema.properties?.[name]?.type)
+  for (const [name, value] of entries(options)) typed[name] = typedValue(name, value, schema.properties?.[name])
   return typed
 }
 
