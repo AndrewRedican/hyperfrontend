@@ -31,14 +31,14 @@ import { cssObjectToString } from './css-object-to-string'
  */
 export function cssRule(selector: string, css: string | Style): string {
   if (!isValidCssSelector(selector)) {
-    throw createError('A valid css select must be provided')
+    throw createError('A valid css selector must be provided')
   }
   if (getType(css) === 'object') {
     css = cssObjectToString(css as Style).trim()
   }
 
   if (getType(css) !== 'string' || css.length === 0) {
-    throw createError('A valid string value must be provided to add in styleesheet.')
+    throw createError('A valid string value must be provided to add in a stylesheet.')
   }
   return `${selector}{${css}}`
 }

@@ -47,7 +47,7 @@ export function addStylesheet(css: string | StyleMap, label?: string): [HTMLStyl
   }
 
   if (getType(css) !== 'string' || css.length === 0) {
-    throw createError(`A valid string or StyleMap must be provided to add in styleesheet.`)
+    throw createError(`A valid string or StyleMap must be provided to add in a stylesheet.`)
   }
 
   if (label && labels.has(label)) {
