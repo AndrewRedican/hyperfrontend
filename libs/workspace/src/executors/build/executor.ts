@@ -48,7 +48,7 @@ export interface BuildExecutorOptions {
   unpkg?: string
   /** Override path for the jsdelivr field. Defaults to the first UMD bundle path. */
   jsdelivr?: string
-  /** Bin declarations to synthesize alongside the library. */
+  /** Bin declarations to synthesize alongside the library, each built from `src/bin/<name>.ts`. */
   bin?: BinConfig[]
   /** Hoist first-party modules shared across entry bundles into `_shared/` chunks. Defaults to enabled. */
   dedupeSharedInternals?: boolean

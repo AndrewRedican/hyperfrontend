@@ -23,16 +23,16 @@ export type E2eFormat = 'cjs' | 'esm' | 'browser' | E2eFormatEntry
  * Options for the e2e executor.
  */
 export interface E2eExecutorOptions {
-  /** Path to built package directory relative to workspace root */
+  /** Path to built package directory relative to workspace root. Defaults to the build output of the library this project implicitly depends on. */
   packageDir?: string
-  /** Path to E2E test project directory relative to workspace root */
+  /** Path to E2E test project directory relative to workspace root. Defaults to the project the task runs in. */
   testDir?: string
-  /** Output formats to test */
+  /** What to run: the built-in `cjs`, `esm` and `browser` formats run the conventional spec files, and a suite of the project's own runs its specs. Defaults to the three built-in formats. */
   formats?: E2eFormat[]
-  /** Longest a spec file's process may live, in milliseconds, before it is ended and what held it is reported; a file is never bounded when unset */
+  /** Longest a spec file's process may live, in milliseconds, before it is ended and the run fails, naming the file, its last test and what held it; a file is never bounded when unset */
   fileTimeout?: number
   /** Skip npm pack and install step */
   skipInstall?: boolean
-  /** Remove tarball after installation */
+  /** Remove tarball after installation. Defaults to true. */
   cleanupTarball?: boolean
 }

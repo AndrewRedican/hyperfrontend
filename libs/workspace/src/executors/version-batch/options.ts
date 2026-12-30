@@ -8,7 +8,7 @@ import type { FollowUp } from '../version/lib/run-version-for-project'
  */
 export interface VersionBatchExecutorOptions {
   /**
-   * Base git ref for affected detection.
+   * Base git ref for affected detection. The batch fails when Git cannot compare it with `head`.
    *
    * @default "origin/main"
    */
@@ -43,7 +43,7 @@ export interface VersionBatchExecutorOptions {
    * `version-check` do.
    */
   scopeFiltering?: FlowConfig['scopeFiltering']
-  /** Upper bound on the commit window the flow analyzes for bumps and changelogs. */
+  /** Upper bound on the commit window the flow analyzes for bumps and changelogs. Defaults to the bound the `version` target declares. */
   maxCommitFallback?: FlowConfig['maxCommitFallback']
   /**
    * Force this bump on the libraries named by `libraries`, calculated from each

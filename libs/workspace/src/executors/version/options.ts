@@ -16,7 +16,7 @@ export interface VersionExecutorOptions {
    * - `infrastructure`: Infrastructure path and scope tracking
    */
   scopeFiltering?: FlowConfig['scopeFiltering']
-  /** Upper bound on the commit window the flow analyzes for bumps and changelogs. */
+  /** Upper bound on the commit window the flow analyzes for bumps and changelogs. Defaults to 500. */
   maxCommitFallback?: FlowConfig['maxCommitFallback']
   /** Manually increment the version by that keyword (major, minor, patch). */
   releaseAs?: 'major' | 'minor' | 'patch'

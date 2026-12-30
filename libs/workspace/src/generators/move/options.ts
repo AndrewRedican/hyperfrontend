@@ -1,8 +1,8 @@
 /** What the `move` generator takes. */
 export interface MoveGeneratorOptions {
-  /** The project moved */
+  /** The project moved. Also the first positional argument. */
   project: string
-  /** The directory the project's directory moves under, relative to the root */
+  /** The directory the project's directory moves under, relative to the root. Also the second positional argument. */
   destination: string
   /** The new name of the project's directory; the current one when unset */
   newName?: string
