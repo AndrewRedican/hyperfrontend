@@ -36,7 +36,7 @@ describe('analyzeCommand', () => {
 
   it('fails on a directory that does not exist', () => {
     const result = analyzeCommand({ path: '/nonexistent/path/xyz' })
-    expect(result).toEqual({ exitCode: 1, error: 'Analysis failed: Directory not found: /nonexistent/path/xyz' })
+    expect(result).toEqual({ exitCode: 1, error: `Analysis failed: Directory not found: ${resolve('/nonexistent/path/xyz')}` })
   })
 })
 

@@ -301,7 +301,7 @@ describe('treeCommand error handling', () => {
 
   it('fails on a directory that does not exist', () => {
     const result = treeCommand({ path: '/nonexistent/path/xyz' })
-    expect(result).toEqual({ exitCode: 1, error: 'Tree failed: Directory not found: /nonexistent/path/xyz' })
+    expect(result).toEqual({ exitCode: 1, error: `Tree failed: Directory not found: ${resolve('/nonexistent/path/xyz')}` })
   })
 
   it('returns error for permission denied paths', () => {
