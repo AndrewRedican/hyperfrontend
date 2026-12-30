@@ -1,7 +1,7 @@
 {
   "name": "@hyperfrontend/ui-utils",
   "version": "0.0.17",
-  "description": "Modular DOM utilities for dynamic styling, gesture detection, element lifecycle, and color manipulation.",
+  "description": "DOM utilities that hand back their own teardown, for embeds, overlays and scripts that run without a framework.",
   "license": "MIT",
   "sideEffects": false,
   "engines": {

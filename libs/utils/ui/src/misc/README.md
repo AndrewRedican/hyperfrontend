@@ -1,5 +1,5 @@
 # misc
 
-A string hash that turns any input into a short, deterministic six-character key, for IDs and cache keys that need no cryptographic strength.
+A short, non-cryptographic string hash that turns the same input into the same six characters every time.
 
-[`simpleHash`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/misc/#api-simpleHash) runs a 32-bit shift-and-add hash over the string's character codes and returns it in base 36, cut or padded to six characters.
+[`simpleHash`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/misc/#api-simpleHash) returns six characters from `0-9` and `a-z`, and inputs that differ by one character still land far apart. Six characters hold about two billion values, so collisions become likely past tens of thousands of distinct inputs: use it to shorten keys, not where a collision would do harm.
