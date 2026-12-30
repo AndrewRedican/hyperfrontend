@@ -1,6 +1,8 @@
 # address
 
-Names a repository on any host and the addresses of its pages, without knowing which host it is. It holds the model the rest of the package writes addresses with: a point in history, a repository's address, the addresses of its pages, and the contract a host's address scheme meets. It names no host: the schemes of the hosts the package knows are in [`/hosts`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/).
+Names a repository on any host and the addresses of its pages, without knowing which host it is.
+
+It holds the model the rest of the package writes addresses with: a point in history, a repository's address, the addresses of its pages, and the contract a host's address scheme meets. It names no host: the schemes of the hosts the package knows are in [`/hosts`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/).
 
 It is pure. Nothing here opens a connection, reads a clock or imports a Node.js built-in.
 

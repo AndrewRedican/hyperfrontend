@@ -1,6 +1,8 @@
 # client
 
-A client for a run-state service, so that a pipeline writes a run's state as it goes and a page or a later run reads it back. It implements [`RunStatus`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-RunStatus) and [`RunRecords`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-RunRecords) over the service's HTTP interface, on the global `fetch`. It imports no Node.js built-in and runs on Node.js and in a browser.
+A client for a run-state service, so that a pipeline writes a run's state as it goes and a page or a later run reads it back.
+
+It implements [`RunStatus`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-RunStatus) and [`RunRecords`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/#api-RunRecords) over the service's HTTP interface, on the global `fetch`. It imports no Node.js built-in and runs on Node.js and in a browser.
 
 ## Usage
 
