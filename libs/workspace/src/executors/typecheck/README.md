@@ -1,6 +1,8 @@
 # typecheck
 
-Runs the TypeScript compiler over a project without emitting files: its library configuration and, when the project has one, its spec configuration. Specs run with their types stripped, so this is the one step that type checks them.
+Runs the TypeScript compiler over a project without emitting files: its library configuration and, when the project has one, its spec configuration.
+
+Specs run with their types stripped, so this is the one step that type checks them.
 
 ```json
 {
@@ -10,9 +12,6 @@ Runs the TypeScript compiler over a project without emitting files: its library 
 }
 ```
 
-| Option           | What it does                                                                                    |
-| ---------------- | ----------------------------------------------------------------------------------------------- |
-| `--tsConfig`     | The library configuration; defaults to `tsconfig.lib.json` in the project                       |
-| `--specTsConfig` | The spec configuration; defaults to `tsconfig.spec.json` in the project, checked when it exists |
+Every option, with its default, is listed under [`TypecheckExecutorOptions`](https://www.hyperfrontend.dev/docs/libraries/workspace/executors/typecheck/#api-TypecheckExecutorOptions).
 
-Where the clone overrides packages in `hf.local.json`, the check reads each from its sources and runs the compiler in the executor's own process; see the [hooks](../../hooks/README.md) entry for the file.
+[Source overrides](https://www.hyperfrontend.dev/docs/libraries/workspace/hooks/#source-overrides) apply: the check reads the overridden packages from their sources.
