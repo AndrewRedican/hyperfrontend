@@ -14,6 +14,10 @@ describe('leadDescription', () => {
     )
   })
 
+  it('leaves no tag that another tag inside it split', () => {
+    expect(leadDescription('Holds <scr<script>ipt>no tag once the inner one is gone.')).toBe('Holds no tag once the inner one is gone.')
+  })
+
   it('never quotes code from a fenced block', () => {
     expect(leadDescription('```ts\nconst a = 1\n```\n\nThe paragraph after the code.')).toBe('The paragraph after the code.')
   })

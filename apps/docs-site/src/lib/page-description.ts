@@ -42,6 +42,23 @@ function stripCodeFences(markdown: string): string {
 }
 
 /**
+ * Remove HTML tags until none is left, so a tag split by another cannot rejoin once the inner
+ * one is gone.
+ *
+ * @param text - Text that may hold HTML
+ * @returns The text without a tag
+ */
+function stripTags(text: string): string {
+  let current = text
+  let previous: string
+  do {
+    previous = current
+    current = current.replace(/<[^<>]+>/g, '')
+  } while (current !== previous)
+  return current
+}
+
+/**
  * The text a paragraph renders: link text without its target, code without
  * its backticks, emphasis without its markers, no images and no HTML.
  *
@@ -49,10 +66,7 @@ function stripCodeFences(markdown: string): string {
  * @returns The plain text a reader sees
  */
 function renderPlain(paragraph: string): string {
-  return paragraph
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-    .replace(/\[([^[\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/<[^<>]+>/g, '')
+  return stripTags(paragraph.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^[\]]*)\]\([^)]*\)/g, '$1'))
     .replace(/`([^`]*)`/g, '$1')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/__([^_]+)__/g, '$1')
