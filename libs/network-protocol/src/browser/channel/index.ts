@@ -9,12 +9,12 @@ import { createReceiver } from '../receiver'
 import { createSender } from '../sender'
 
 /**
- * Creates a channel (browser binding): binds one protocol provider to one negotiated session over the given send and receive callbacks.
+ * Creates a channel: binds one protocol provider to one negotiated session over the given send and receive callbacks.
  * Throws in the caller's frame when the provider cannot key the session.
  */
 export const createChannel = /*#__PURE__*/ createChannelFactory(createSender, createReceiver)
 /**
- * Creates a store that holds channels and finds or removes them by name or id; its `create` makes each channel with `createChannel` (browser binding).
+ * Creates a store that holds channels and finds or removes them by name or id; its `create` makes each channel with `createChannel`.
  */
 export const createChannelStore = /*#__PURE__*/ createChannelStoreFactory(createChannel)
 export type {

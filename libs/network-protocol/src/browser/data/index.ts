@@ -7,8 +7,8 @@ import { createHash } from '@hyperfrontend/cryptography/browser'
 import { createDataFactory } from '../../lib/data/creators/create-data-factory'
 
 /**
- * Serializes a message into a data envelope for a process and sequence number (browser binding).
- * The envelope gets a new id, the message as JSON, a schema derived from the message and that schema's SHA-256 hash, computed with the Web Crypto API.
+ * Serializes a message into a data envelope for a process and sequence number.
+ * The envelope gets a new id, the message as JSON, a schema derived from the message and that schema's SHA-256 hash.
  * Rejects when the pid, the sequence or the message is invalid.
  */
 export const createData = /*#__PURE__*/ createDataFactory(createHash)
