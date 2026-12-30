@@ -32,6 +32,7 @@ function factsByPackage(): Map<string, PackageFacts> {
         version: library.version ?? '',
         isPrivate: library.isPrivate ?? false,
         compatibility: library.compatibility ?? null,
+        isomorphic: library.isomorphic ?? false,
         outputs: library.outputs ?? [],
       },
     ])

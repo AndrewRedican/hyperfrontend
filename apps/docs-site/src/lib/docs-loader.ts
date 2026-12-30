@@ -86,6 +86,8 @@ interface ManifestLibrary {
   license?: string
   /** Runtime compatibility the package declares in its project.json */
   compatibility?: PackageCompatibility | null
+  /** Whether any of its entry points is isomorphic */
+  isomorphic?: boolean
   /** Formats the package's build target emits */
   outputs?: PackageOutput[]
 }
@@ -606,7 +608,7 @@ export function getAllLibraryData(): LibraryData[] {
       version,
       isPrivate,
       // why: the index and the package page must resolve the same release to the same registry page, so both go through the one function that knows how
-      npmUrl: npmVersionUrl({ version, isPrivate, license: '', compatibility: null, outputs: [] }, lib.packageName),
+      npmUrl: npmVersionUrl({ version, isPrivate, license: '', compatibility: null, isomorphic: false, outputs: [] }, lib.packageName),
       href: `/docs/libraries/${lib.slug}`,
     }
   })

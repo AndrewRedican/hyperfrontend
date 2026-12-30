@@ -60,7 +60,7 @@ const RELATED_READING_ANCHOR = 'related-reading'
 const ARCHITECTURE_TITLE = 'Architecture Highlights'
 
 /** What a page assumes about a package the manifest has not covered yet. */
-const NO_FACTS: PackageFacts = { license: '', version: '', isPrivate: false, compatibility: null, outputs: [] }
+const NO_FACTS: PackageFacts = { license: '', version: '', isPrivate: false, compatibility: null, isomorphic: false, outputs: [] }
 
 export async function LibraryDocPage({ title, packageName, slug, category }: LibraryPageProps) {
   const readme = getLibraryReadme(slug)

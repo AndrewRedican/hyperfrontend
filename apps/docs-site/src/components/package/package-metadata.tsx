@@ -1,4 +1,5 @@
 import type { PackageFacts } from '@/lib/package-facts'
+import { IsomorphicIcon, ISOMORPHIC_MEANING } from '@/components/isomorphic-mark'
 import { MetadataPill } from '@/components/package/metadata-pill'
 import { buildDownloadsHref, formatCompactCount, formatExactCount } from '@/lib/downloads-route'
 import { npmVersionUrl } from '@/lib/npm-url'
@@ -42,12 +43,18 @@ function isStableVersion(version: string): boolean {
  * pill instead of a heading and a paragraph. Given a full-width section each,
  * they would cost more vertical space than the introduction they push down.
  *
- * Four facts, in a fixed order: the version, because it is the first thing a
- * reader installing the package wants to confirm; the changelog, because it
- * is what that version means; the downloads, because they say how many
- * others have made the same choice; and the licence, which is checked once
- * and read last. Every pill is the same height and sits on the same line,
- * and the row wraps as a row when it must.
+ * The facts come in a fixed order:
+ *
+ * - The version, because it is the first thing a reader installing the
+ *   package wants to confirm.
+ * - Isomorphic, for a package that declares isomorphic entry points: it says
+ *   which import the reader needs before they write one.
+ * - The changelog, because it is what that version means.
+ * - The downloads, because they say how many others have made the same choice.
+ * - The licence, which is checked once and read last.
+ *
+ * Every pill is the same height and sits on the same line, and the row wraps
+ * as a row when it must.
  *
  * The version is blue for a stable release and violet before 1.0: a
  * category, not a warning. A package withheld from the registry has no
@@ -84,6 +91,14 @@ export function PackageMetadata({ packageName, facts, licenseHref, changelogHref
             mono
           >
             v{facts.version}
+          </MetadataPill>
+        </li>
+      )}
+
+      {facts.isomorphic && (
+        <li>
+          <MetadataPill label={`Isomorphic: ${ISOMORPHIC_MEANING}`} tone="accent" icon={<IsomorphicIcon />}>
+            Isomorphic
           </MetadataPill>
         </li>
       )}

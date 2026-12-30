@@ -1,6 +1,7 @@
 'use client'
 
 import type { IsomorphicMirror, PlatformDeclaration, TypeDocNode } from './types'
+import { IsomorphicIcon, ISOMORPHIC_MEANING } from '@/components/isomorphic-mark'
 import { SegmentedControl } from '@/components/segmented-control'
 import { useAnchoredPlacement } from '@/hooks/use-anchored-placement'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -11,36 +12,6 @@ import { CopyButton } from './copy-button'
 interface PlatformNoteProps {
   /** The declaration, under the name its entry exports it */
   node: TypeDocNode
-}
-
-/** Props for {@link IsomorphicIcon}. */
-interface IconProps {
-  /** Size and colour classes */
-  className: string
-}
-
-/**
- * Two arrows passing each other: one contract, met by each platform's own implementation.
- * @param props - See {@link IconProps}.
- * @param props.className - Size and colour classes
- * @returns The icon
- */
-function IsomorphicIcon({ className }: IconProps) {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M2.5 5.5h10M10 3l2.5 2.5L10 8" />
-      <path d="M13.5 10.5h-10M6 8l-2.5 2.5L6 13" />
-    </svg>
-  )
 }
 
 /**
@@ -126,6 +97,7 @@ function PlatformPopover({ name, platforms, exclusive }: PlatformPopoverProps) {
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={exclusive ? `${label}: show its import path` : `Isomorphic on ${runtimes}: show each platform's import path`}
+        title={exclusive ? undefined : ISOMORPHIC_MEANING}
         className={`api-kind api-platform-badge inline-flex items-center gap-1 rounded-sm px-2 py-0.5 font-medium ${
           exclusive ? 'api-platform-badge--exclusive' : 'api-platform-badge--isomorphic'
         }`}
@@ -245,7 +217,10 @@ export function PlatformImport({ mirrors, initialRuntime, isomorphic }: Platform
     <div className="api-platform-import mb-6 rounded-lg bg-slate-50 p-4 dark:bg-slate-800/50">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         {isomorphic ? (
-          <span className="api-platform-badge api-platform-badge--isomorphic inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-xs font-medium">
+          <span
+            title={ISOMORPHIC_MEANING}
+            className="api-platform-badge api-platform-badge--isomorphic inline-flex cursor-help items-center gap-1 rounded-sm px-2 py-0.5 text-xs font-medium"
+          >
             <IsomorphicIcon className="h-3.5 w-3.5" />
             isomorphic
           </span>

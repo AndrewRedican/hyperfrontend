@@ -423,6 +423,8 @@ interface LibraryDoc {
   license: string
   /** Declared runtime compatibility, null for a package that declares none */
   compatibility: PackageCompatibility | null
+  /** Whether any of its entry points is isomorphic */
+  isomorphic: boolean
   /** Formats the package's build target emits */
   outputs: PackageOutput[]
 }
@@ -517,6 +519,7 @@ function generateDocs() {
       isPrivate: facts.isPrivate,
       license: facts.license,
       compatibility: facts.compatibility,
+      isomorphic: facts.isomorphic,
       outputs: facts.outputs,
     })
 
