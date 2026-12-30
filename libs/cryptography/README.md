@@ -33,6 +33,7 @@
   <a href="https://www.hyperfrontend.dev/docs/sizes/cryptography/#exports">
     <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/cryptography/tree-shaking.svg" alt="Tree Shakeable">
   </a>
+  <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/cryptography/isomorphic.svg" alt="Isomorphic">
 </p>
 
 <p align="center">
