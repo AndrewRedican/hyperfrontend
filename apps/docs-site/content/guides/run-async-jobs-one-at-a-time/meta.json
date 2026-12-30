@@ -9,8 +9,8 @@
   "packages": ["@hyperfrontend/list-utils"],
   "verification": {
     "kind": "authored",
-    "verifiedAgainst": "@hyperfrontend/list-utils@0.0.5",
-    "verifiedOn": "2026-08-25"
+    "verifiedAgainst": "@hyperfrontend/list-utils@0.1.8",
+    "verifiedOn": "2026-12-30"
   },
   "complexity": "intermediate",
   "estMinutes": 10,
