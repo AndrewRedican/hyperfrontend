@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { testRule } from '@hyperfrontend/linter/testing'
 import { badgeImage, LIBRARY_BADGES } from '@hyperfrontend/package/readme/badges'
 import { describe, expect, it } from '@hyperfrontend/testing'
@@ -42,8 +43,19 @@ workspace.write(
 )
 workspace.write('libs/tool/project.json', '{ "name": "lib-tool", "projectType": "library", "targets": { "build": {}, "publish": {} } }')
 workspace.write('libs/tool/package.json', '{ "name": "@hyperfrontend/builder" }')
+workspace.write(
+  'libs/twin/project.json',
+  stringify({
+    name: 'lib-twin',
+    projectType: 'library',
+    targets: { build: {}, publish: {} },
+    metadata: { isomorphic: [{ browser: './browser', node: './node' }] },
+  })
+)
+workspace.write('libs/twin/package.json', '{ "name": "@s/twin" }')
 const README = workspace.libraryFile('README.md')
 const TOOL_README = join(workspace.root, 'libs', 'tool', 'README.md')
+const TWIN_README = join(workspace.root, 'libs', 'twin', 'README.md')
 
 const BADGE_URLS = LIBRARY_BADGES.map((badge) => badgeImage(badge, { project: 'lib-pub', packageName: '@s/pub' }))
 const badges = (urls: readonly string[] = BADGE_URLS): string =>
@@ -105,6 +117,13 @@ const TOOLING_AS_LIBRARY = TOOLING.replace(
   '  <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/builder/unpacked.svg">\n',
   ''
 )
+// why: an isomorphic library's readme closes its badges on the isomorphic badge, which a library declaring no isomorphic entry points does not show
+const ISOMORPHIC = '  <img src="https://stats.hyperfrontend.dev/v1/badges/@s/pub/isomorphic.svg">\n'
+const LIBRARY_AS_ISOMORPHIC = COMPLETE.replace(TREE_SHAKING, `${TREE_SHAKING}${ISOMORPHIC}`)
+const TWIN = LIBRARY_AS_ISOMORPHIC.replace(/project=lib-pub/g, 'project=lib-twin')
+  .replace(/\/v1\/badges\/@s\/pub\//g, '/v1/badges/@s/twin/')
+  .replace('package=%40s%2Fpub', 'package=%40s%2Ftwin')
+const TWIN_WITHOUT_BADGE = TWIN.replace(ISOMORPHIC.replace('@s/pub', '@s/twin'), '')
 const ELSEWHERE = COMPLETE.replace('https://www.hyperfrontend.dev/docs/libraries/pub/', 'https://example.com/docs/').replace(
   'package=%40s%2Fpub',
   'package=other'
@@ -149,6 +168,7 @@ testRule(rule, {
       text: COMPLETE.replace(/• 👉 See \[\*\*guides.*\n/, '').replace(/project=lib-pub/g, 'project=lib-unnamed'),
     },
     { name: "a tooling package's readme, which shows its unpacked size after a library's badges", path: TOOL_README, text: TOOLING },
+    { name: "an isomorphic library's readme, which shows the isomorphic badge after a library's badges", path: TWIN_README, text: TWIN },
     { name: 'a markdown file that is no readme', path: workspace.libraryFile('ARCHITECTURE.md'), text: '# Nothing\n' },
     { name: 'a readme outside a publishable library', path: workspace.internalFile('README.md'), text: '# Nothing\n' },
     {
@@ -211,6 +231,18 @@ testRule(rule, {
       path: TOOL_README,
       text: TOOLING_AS_LIBRARY,
       errors: [whole(TOOLING_AS_LIBRARY, 'Missing required badge: Unpacked size badge')],
+    },
+    {
+      name: "an isomorphic library's readme without the isomorphic badge",
+      path: TWIN_README,
+      text: TWIN_WITHOUT_BADGE,
+      errors: [whole(TWIN_WITHOUT_BADGE, 'Missing required badge: Isomorphic badge')],
+    },
+    {
+      name: 'the isomorphic badge on the readme of a library declaring no isomorphic entry points',
+      path: README,
+      text: LIBRARY_AS_ISOMORPHIC,
+      errors: [whole(LIBRARY_AS_ISOMORPHIC, "The Isomorphic badge is not among the badges this package's README carries")],
     },
     {
       name: "a library's readme that shows a tooling package's badge",

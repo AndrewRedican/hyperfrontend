@@ -12,6 +12,7 @@ import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
 import { defineRule } from '@hyperfrontend/linter'
 import { libraryBadges } from '@hyperfrontend/package/readme/badges'
 import { isPublishableLibrary, readPackageFile, readProjectFile } from '@hyperfrontend/workspace/lint'
+import { parseGroups } from './shared/isomorphic.ts'
 import { keyFeatureFindings } from './shared/key-features.ts'
 import { badgeBlock, shortDescription, shownBadges } from './shared/readme.ts'
 
@@ -157,7 +158,9 @@ export default defineRule<undefined, MarkdownNode>({
         else {
           const shown = shownBadges(badges.text)
           const own = { project: readProjectFile(root)?.name ?? null, package: readPackageFile(root)?.name ?? null }
-          const carried = libraryBadges(typeof own.package === 'string' ? own.package : '')
+          // why: a package is isomorphic once any of its entry points is, which its project.json declares
+          const isomorphic = parseGroups(readProjectFile(root)?.metadata?.['isomorphic']).length > 0
+          const carried = libraryBadges(typeof own.package === 'string' ? own.package : '', isomorphic)
           for (const badge of carried) {
             const found = shown.filter((entry) => entry.badge === badge)
             if (found.length === 0) report(`Missing required badge: ${badge.name}`)
