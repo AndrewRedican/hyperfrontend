@@ -189,6 +189,30 @@ describe('createGestureListener', () => {
     cleanup()
   })
 
+  it('forgets the starting distance when the touch is cancelled', () => {
+    const cleanup = createGestureListener(callback)
+    document.dispatchEvent(
+      new TouchEvent('touchstart', {
+        touches: [
+          { clientX: 100, clientY: 100 },
+          { clientX: 200, clientY: 100 },
+        ] as unknown as Touch[],
+      })
+    )
+    document.dispatchEvent(new TouchEvent('touchcancel'))
+    document.dispatchEvent(
+      new TouchEvent('touchmove', {
+        touches: [
+          { clientX: 0, clientY: 100 },
+          { clientX: 300, clientY: 100 },
+        ] as unknown as Touch[],
+      })
+    )
+
+    expect(callback).not.toHaveBeenCalled()
+    cleanup()
+  })
+
   it('ignores Escape pressed to cancel text composition', () => {
     const cleanup = createGestureListener(callback)
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true }))

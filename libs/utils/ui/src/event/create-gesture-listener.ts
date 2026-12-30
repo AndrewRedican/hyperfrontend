@@ -9,7 +9,7 @@ export type Callback = () => void
 /**
  * Calls back when the user presses Escape or spreads two fingers at least 20% further apart,
  * the gestures that usually dismiss an overlay. Escape pressed to cancel text composition, as in
- * an input method editor, is ignored.
+ * an input method editor, is ignored. The touch listeners are passive, so they never delay scrolling.
  *
  * @param callback - The function to execute when a gesture is detected (Escape key or pinch-out gesture)
  * @returns A cleanup function to remove all event listeners
@@ -68,15 +68,18 @@ export function createGestureListener(callback: Callback) {
     return sqrt(dx * dx + dy * dy)
   }
 
+  const passive = { passive: true }
   document.addEventListener('keydown', handleKeyDown)
-  document.addEventListener('touchstart', handleTouchStart)
-  document.addEventListener('touchmove', handleTouchMove)
-  document.addEventListener('touchend', handleTouchEnd)
+  document.addEventListener('touchstart', handleTouchStart, passive)
+  document.addEventListener('touchmove', handleTouchMove, passive)
+  document.addEventListener('touchend', handleTouchEnd, passive)
+  document.addEventListener('touchcancel', handleTouchEnd, passive)
 
   return () => {
     document.removeEventListener('keydown', handleKeyDown)
     document.removeEventListener('touchstart', handleTouchStart)
     document.removeEventListener('touchmove', handleTouchMove)
     document.removeEventListener('touchend', handleTouchEnd)
+    document.removeEventListener('touchcancel', handleTouchEnd)
   }
 }
