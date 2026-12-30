@@ -5,6 +5,7 @@
   "projectType": "library",
   "tags": ["type:protocol", "scope:public"],
   "metadata": {
+    "isomorphic": [{ "browser": "./browser", "node": "./node" }],
     "compatibility": {
       "environments": {
         "node": "full",
