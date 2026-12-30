@@ -30,7 +30,7 @@
     "@hyperfrontend/immutable-api-utils": "1.0.8",
     "@hyperfrontend/logging": "1.0.6",
     "@hyperfrontend/time-utils": "1.1.3",
-    "glob": "14.0.7",
+    "glob": "15.0.20",
     "mermaid": "12.2.0",
     "next": "16.5.2",
     "react": "19.3.1",
