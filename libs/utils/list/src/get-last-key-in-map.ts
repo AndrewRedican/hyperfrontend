@@ -15,7 +15,7 @@
  * getLastKeyInMap(userRoles) // => 'charlie'
  * ```
  */
-export const getLastKeyInMap = <K = any>(map: Map<K, any>): K => {
+export const getLastKeyInMap = <K = any>(map: Map<K, any>): K | undefined => {
   const items = [...map.keys()]
-  return items[items.length - 1] as K
+  return items[items.length - 1]
 }
