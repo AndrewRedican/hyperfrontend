@@ -1,11 +1,12 @@
 import { afterEach } from 'node:test'
-import { describe, expect, it } from '@hyperfrontend/testing'
+import { describe, expect, it, jest } from '@hyperfrontend/testing'
 import { isMobileDevice } from './is-mobile-device'
 
 describe('isMobileDevice', () => {
   const originalUserAgent = navigator.userAgent
 
   afterEach(() => {
+    jest.restoreAllMocks()
     Object.defineProperty(navigator, 'userAgent', {
       value: originalUserAgent,
       writable: true,
@@ -55,6 +56,11 @@ describe('isMobileDevice', () => {
       writable: true,
       configurable: true,
     })
+    expect(isMobileDevice()).toBe(false)
+  })
+
+  it('returns false where there is no navigator', () => {
+    jest.stubGlobal('navigator', undefined)
     expect(isMobileDevice()).toBe(false)
   })
 })
