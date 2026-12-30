@@ -1,16 +1,22 @@
-/* lint-disable typescript/no-explicit-any */
 import type { ElementRefOrString } from '../element'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { getElementAsync } from '../element'
 
+/** The prefixed constructor older Safari versions expose instead of `AudioContext`. */
+interface WebkitAudioGlobal {
+  /** Safari's prefixed `AudioContext` constructor */
+  webkitAudioContext?: typeof AudioContext
+}
+
 /**
- * Sets up an AudioContext by waiting for user interaction on a specified element.
- * Required for browsers that block audio without user gesture.
+ * Creates an AudioContext on the user's first click or tap on a given element.
+ * Browsers start audio only in response to a user gesture, so the context is created inside one
+ * and resumed there if the browser still starts it suspended.
  *
- * @param selector - Either an HTMLElement reference or a CSS selector string for the target element
+ * @param target - Either an HTMLElement reference or a CSS selector string for the target element
  * @returns A promise that resolves to an AudioContext once the user interacts with the element
- * @throws {Error} When the target element is not found
+ * @throws {Error} When the target element is not found, or the browser has no Web Audio API
  *
  * @example Setting up AudioContext on user interaction
  * ```typescript
@@ -23,28 +29,40 @@ import { getElementAsync } from '../element'
  * oscillator.start()
  * ```
  */
-export async function setupAudio(selector: ElementRefOrString): Promise<AudioContext> {
+export async function setupAudio(target: ElementRefOrString): Promise<AudioContext> {
   return createPromise((resolve, reject) => {
-    const initializeAudioContext = (event: Event) => {
-      const audioContext = new (globalThis.AudioContext || (globalThis as any).webkitAudioContext)()
+    let element: HTMLElement | undefined
 
-      const target = event.currentTarget
-      /* node:coverage ignore next 1 */
-      if (!target) return
+    const detach = () => {
+      element?.removeEventListener('click', start)
+      element?.removeEventListener('touchend', start)
+    }
 
-      target.removeEventListener('click', initializeAudioContext)
-      target.removeEventListener('touchstart', initializeAudioContext)
-
+    // ref: https://html.spec.whatwg.org/multipage/interaction.html#activation-triggering-input-event — touchend and click grant activation, touchstart does not.
+    const start = () => {
+      detach()
+      const AudioContextClass = globalThis.AudioContext ?? (globalThis as WebkitAudioGlobal).webkitAudioContext
+      if (!AudioContextClass) {
+        reject(createError('This browser has no Web Audio API.'))
+        return
+      }
+      const audioContext = new AudioContextClass()
+      if (audioContext.state === 'suspended') {
+        // why: resuming inside the gesture is what unlocks audio where creating the context alone does not.
+        audioContext.resume().catch(() => void 0)
+      }
       resolve(audioContext)
     }
 
-    return getElementAsync(selector, {
-      onSuccess: (targetElement) => {
-        targetElement.addEventListener('click', initializeAudioContext)
-        targetElement.addEventListener('touchstart', initializeAudioContext)
+    getElementAsync(target, {
+      onSuccess: (found) => {
+        element = found
+        found.addEventListener('click', start)
+        found.addEventListener('touchend', start)
       },
       onFail: () => {
-        reject(createError(`Element with selector "${selector}" not found.`))
+        detach()
+        reject(createError(`Element with selector "${target}" not found.`))
       },
     })
   })
