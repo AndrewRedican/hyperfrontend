@@ -42,11 +42,9 @@
   },
   "dependencies": {
     "@hyperfrontend/function-utils": "1.0.8",
-    "@hyperfrontend/random-generator-utils": "0.2.8",
     "@hyperfrontend/list-utils": "0.1.8",
     "@hyperfrontend/data-utils": "1.0.8",
-    "@hyperfrontend/immutable-api-utils": "1.0.10",
-    "@hyperfrontend/logging": "1.0.8"
+    "@hyperfrontend/immutable-api-utils": "1.0.10"
   },
   "funding": {
     "type": "github",
