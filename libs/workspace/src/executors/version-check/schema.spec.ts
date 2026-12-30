@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { KNOWN_HOSTS } from '@hyperfrontend/forge/hosts'
 import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { describe, expect, it } from '@hyperfrontend/testing'
+import type { ExecutorSchema } from '../../runner/executors'
+import { withDefaults } from '../../runner/executors'
 
 /** The part of the schema these cases read: the object form of the `repository` setting. */
 interface RepositorySchema {
@@ -23,8 +25,8 @@ interface RepositorySchema {
   }
 }
 
-const repository = (parse(readFileSync(join(import.meta.dirname, 'schema.json'), 'utf8')) as RepositorySchema).properties.repository
-  .oneOf[1].properties
+const schema = parse(readFileSync(join(import.meta.dirname, 'schema.json'), 'utf8')) as RepositorySchema & ExecutorSchema
+const repository = schema.properties.repository.oneOf[1].properties
 
 describe('version-check schema', () => {
   it('lists every known host, then custom and unknown, as a platform', () => {
@@ -33,5 +35,9 @@ describe('version-check schema', () => {
 
   it('lists every known host as the kind of a declared host', () => {
     expect(repository.hosts.additionalProperties.properties.kind.enum).toEqual([...KNOWN_HOSTS])
+  })
+
+  it('leaves the repository unset, so the check reads the root manifest as the version executor does', () => {
+    expect(withDefaults({}, schema)['repository']).toBeUndefined()
   })
 })

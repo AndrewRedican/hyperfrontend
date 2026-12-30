@@ -73,8 +73,7 @@
             }
           }
         }
-      ],
-      "default": "inferred"
+      ]
     },
     "scopeFiltering": {
       "type": "object",
