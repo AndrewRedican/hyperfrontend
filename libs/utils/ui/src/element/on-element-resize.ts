@@ -33,6 +33,6 @@ export function onElementResize(element: HTMLElement, callback: ElementResizeCal
 
   return () => {
     isDisconnected = true
-    resizeObserver.unobserve(element)
+    resizeObserver.disconnect()
   }
 }
