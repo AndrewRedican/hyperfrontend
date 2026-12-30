@@ -1,5 +1,5 @@
 /**
- * SDK, CLI, and dev server for building and embedding hyperfrontend micro-frontend features.
+ * Embed another team's app in your page over a typed, supervised channel, with each app shipped as one package a host installs.
  *
  * @module @hyperfrontend/features
  */

@@ -1,7 +1,7 @@
 {
   "name": "@hyperfrontend/features",
   "version": "0.15.5",
-  "description": "SDK, CLI, and dev server for building, embedding, and orchestrating hyperfrontend micro-frontend features.",
+  "description": "Embed another team's app in your page over a typed, supervised channel, with each app shipped as one package a host installs.",
   "license": "MIT",
   "sideEffects": false,
   "dependencies": {
