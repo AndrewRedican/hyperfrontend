@@ -3,7 +3,7 @@ import { subtle } from '../subtle/browser'
 import { createStretchPassword } from './create-stretch-password'
 
 /**
- * Stretches a password and a salt into raw key material with PBKDF2-HMAC-SHA256 (browser implementation).
+ * Stretches a password and a salt into raw key material with PBKDF2-HMAC-SHA256.
  *
  * @param password - The password to stretch
  * @param salt - The salt binding the material to one context
