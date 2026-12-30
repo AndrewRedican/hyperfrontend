@@ -79,6 +79,8 @@ const sizeBudget: Executor<SizeBudgetOptions> = (options, context) => {
 export default sizeBudget
 ```
 
+The schema can instead be generated from the options interface. Mark `maxBytes` optional with an `@default 10000` tag in its comment, and the [`projects/options-schema`](/docs/libraries/workspace/lint#options-schema) lint rule writes the schema from the interface and reports any later drift between them.
+
 ## 3. Give a project the target
 
 In the `project.json` of the project to check:
@@ -137,7 +139,7 @@ The schema takes the name as the first positional argument:
 {
   "type": "object",
   "properties": {
-    "name": { "type": "string", "": { "$source": "argv", "index": 0 } }
+    "name": { "type": "string", "$default": { "$source": "argv", "index": 0 } }
   },
   "required": ["name"]
 }
