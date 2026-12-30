@@ -15,9 +15,9 @@ const isNonPrimitive = (value: unknown): boolean => (typeof value === 'object' &
  * A LIFO (Last-In-First-Out) list interface.
  */
 export interface LifoList<T extends object> {
-  /** Adds an item to the list */
+  /** Adds an item to the top of the list. An item the list already holds is ignored and keeps its place. */
   push(item: T): void
-  /** Removes and returns the last item in the list */
+  /** Removes and returns the last item in the list, or undefined when the list is empty */
   pull(): T | undefined
   /** Maps each item using the provided callback */
   map<U>(callback: (item: T) => U): U[]
@@ -49,6 +49,7 @@ export interface LifoList<T extends object> {
  * history.pull() // => { url: '/about', timestamp: 2 }
  * history.pull() // => { url: '/home', timestamp: 1 }
  * ```
+ * @throws {Error} When the pushed item is a primitive rather than an object.
  */
 export function createLifoList<T extends object>(): LifoList<T> {
   const list: Set<T> = createSet()
