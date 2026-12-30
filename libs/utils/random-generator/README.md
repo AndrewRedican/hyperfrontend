@@ -41,49 +41,33 @@
   </a>
 </p>
 
-Statistical random distributions and UUID generation for simulations, testing, and procedural content.
+Seeded random draws from Gaussian, exponential and power-law distributions, plus UUIDs, for tests, simulations and procedural content.
 
 • 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/)
 • 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Frandom-generator-utils)
 
 ## What is @hyperfrontend/random-generator-utils?
 
-@hyperfrontend/random-generator-utils provides random number generators beyond JavaScript's basic `Math.random()`, focusing on statistical distributions used in simulations, load testing, and procedural generation. It includes Gaussian (normal), exponential, power law, and logarithmic distributions, plus UUID v4 generation and a seeded generator that replays every one of them from a single number.
+@hyperfrontend/random-generator-utils draws random numbers in the shapes real quantities take: bell curves, waiting times, long tails. Any of them, and UUIDs too, replays exactly from one seed, so a failing test or a generated scene comes back draw for draw.
 
-Unlike cryptographic random generators (like Web Crypto API), these utilities prioritize reproducibility and distribution shapes over security. `createRandomGenerator(seed)` turns one number into a deterministic stream of every distribution for tests and procedural scenes, while the same distributions model real-world phenomena like response times, user behavior, and natural variation.
+It is built for reproducibility and realistic shape, not secrecy: no output is cryptographically secure, UUIDs included.
 
 ### Key Features
 
-- **[Statistical distributions](https://www.hyperfrontend.dev/docs/guides/generate-values-that-look-natural/)**: Gaussian, exponential, power law, logarithmic, uniform
-- **[Seeded streams](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-createRandomGenerator)**: `createRandomGenerator(seed)` replays every distribution and UUID from one seed
-- **[Pluggable source](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-RandomSource)**: every distribution accepts a `() => number` source, so any generator can drive it
-- **[UUID v4 generation](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-uuidV4)** with validation (`uuidV4()`, `isUuidV4()`)
-- **[Stateless seeded hash](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-randomPseudo)** (`randomPseudo()`) for one-off reproducible values
-- **[Time-based seeding](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-randomPseudoTimeBased)** for pseudo-random variations
+- **[Seeded streams](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-createRandomGenerator)**: one number replays every distribution and UUID, in order
+- **[Bounded shapes](https://www.hyperfrontend.dev/docs/guides/generate-values-that-look-natural/)**: Gaussian and power-law draws never leave the range you pass, so they feed a layout without clamping
+- **[Pluggable source](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-RandomSource)**: every distribution takes an optional `() => number`, so any generator can drive it
+- **[Reproducible UUIDs](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-uuidV4)**: v4 ids drawn from a seed give snapshot fixtures stable ids, with `isUuidV4()` to check one
+- **[Stateless seeded hash](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-randomPseudo)** maps one number, or a date, to one fixed value
 - **No third-party dependencies**: at runtime it imports only JavaScript built-ins and `@hyperfrontend` utilities
-- **Pure functions** for functional composition
 
 ### Architecture Highlights
 
-Every distribution is a mathematical transform over a unit draw. The draw comes from a source that defaults to `Math.random()` and can be any `() => number`; [`createRandomGenerator`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-createRandomGenerator) supplies a mulberry32 stream, a 32-bit generator with a period of 2^32 draws. Gaussian uses the polar form of the Box-Muller transform, exponential uses inverse transform sampling, and [`randomPseudo`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-randomPseudo) is a stateless sine hash.
+A generator's methods share one mulberry32 stream: 32 bits of state and a period of 2³² (about four billion) draws. The same seed replays the same values in the same order, so call order is part of what a seed reproduces. Add a new draw after the existing ones, not between them.
 
 ## Why Use @hyperfrontend/random-generator-utils?
 
-### Realistic Load Testing and Simulations
-
-`Math.random()` generates uniform distributions, but real-world events follow different patterns. User response times cluster around an average (Gaussian), server failures often show exponential decay, and popularity follows power law distributions (80/20 rule). These generators let you model realistic scenarios in load tests and simulations.
-
-### Reproducible Pseudo-Random Sequences for Testing
-
-`createRandomGenerator(seed)` returns a stream whose every method ([`uniform`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-RandomGenerator), [`gaussian`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-RandomGenerator), [`exponential`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-RandomGenerator), [`powerLaw`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-RandomGenerator), [`logarithmic`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-RandomGenerator), [`uuidV4`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-uuidV4)) replays exactly for the same seed. Log the seed when a property test fails and pass it back in to reproduce the input, or derive it from a record id so every visitor sees the same procedural scene. For a single reproducible value with no stream to carry, `randomPseudo(seed)` hashes a number straight to a result, and `randomPseudoTimeBased()` does the same for a date, which gives daily or hourly variations that stay stable within their window.
-
-### UUID Generation Without External Dependencies
-
-Many projects pull in the [`uuid`](https://www.npmjs.com/package/uuid) package just for v4 UUIDs. This library provides a lightweight alternative with both generation and validation. Ideal for test fixtures, trace IDs, or non-security-critical unique identifiers without bloating bundles.
-
-### Functional Composition for Data Pipelines
-
-All generators are pure functions accepting parameters and returning numbers. This makes them composable in data generation pipelines, Array methods (`Array.from({ length: 100 }, () => randomGaussian(0, 100))`), or streaming data generators for charts and visualizations.
+[`Math.random()`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/random) is uniform and cannot be seeded. Real quantities are rarely uniform, and a run you cannot seed is a failure you cannot replay. Seedable generators fix the second problem and leave the shapes to you. This package covers both, and because every distribution accepts any `() => number`, it also puts shapes on a generator you already use. For ordinary ids, [`crypto.randomUUID()`](https://developer.mozilla.org/en-US/docs/Web/API/Crypto/randomUUID) is enough; [`uuidV4`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-uuidV4) is for ids that must replay from a seed.
 
 ## Installation
 
@@ -94,110 +78,39 @@ npm install @hyperfrontend/random-generator-utils
 ## Quick Start
 
 ```typescript
-import {
-  createRandomGenerator,
-  randomGaussian,
-  randomExponential,
-  randomPowerLaw,
-  randomUniform,
-  randomPseudo,
-  uuidV4,
-  isUuidV4,
-} from '@hyperfrontend/random-generator-utils'
+import { createRandomGenerator, randomExponential, randomGaussian } from '@hyperfrontend/random-generator-utils'
 
-// Gaussian (normal) distribution - ideal for modeling natural variation
-const responseTime = randomGaussian(100, 300) // ms, centered around 200ms
-const userHeight = randomGaussian(160, 180) // cm, most values near 170cm
+// Most values land near 60, none outside 24 to 96
+const size = randomGaussian(24, 96)
 
-// Exponential distribution - models time between independent events
-const timeBetweenRequests = randomExponential(0.5) // λ=0.5, mean=2 seconds
-const failureRate = randomExponential(0.1) // λ=0.1, mean=10 units
+// Gaps between independent events, averaging 1 / 0.5 = 2 seconds
+const gap = randomExponential(0.5)
 
-// Power law distribution - models "rich get richer" phenomena
-const popularity = randomPowerLaw(2, 1, 1000) // Few items very popular
-const citySize = randomPowerLaw(1.1, 100, 1000000) // Zipf's law for cities
-
-// Uniform distribution - flat probability across range
-const randomDelay = randomUniform(0, 1000) // Any value 0-1000ms equally likely
-
-// Seeded stream - every distribution replays from one number
+// One seed: the same 40 trees, ids included, on every run
 const stream = createRandomGenerator(2026)
-const size = stream.gaussian(24, 96) // Same value on every run that seeds 2026
-const gap = stream.exponential(0.5) // ...and the next draw, and the next
-const fixtureId = stream.uuidV4() // Stable ids for snapshot fixtures
+const trees = Array.from({ length: 40 }, () => ({
+  id: stream.uuidV4(),
+  x: stream.uniform(0, 800),
+  height: stream.gaussian(60, 140),
+}))
 
-// Any distribution can draw from the stream directly
-const angle = randomUniform(0, 360, stream.next)
-
-// Stateless seeded hash for a one-off reproducible value
-const seed = 42
-const value1 = randomPseudo(seed) // Always same output for seed=42
-const value2 = randomPseudo(seed) // Identical to value1
-
-// UUID generation
-const id = uuidV4() // "a3bb189e-8bf9-4558-9e3e-e7b9a9e7b8c1"
-console.log(isUuidV4(id)) // true
-console.log(isUuidV4('not-a-uuid')) // false
+// Any distribution can draw from the stream
+const wait = randomExponential(0.5, stream.next)
 ```
 
 ## API Overview
 
-Five distributions, one call shape: parameters that describe the shape go in, a single number comes out.
-[`randomGaussian(min, max)`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-randomGaussian) clusters draws around the midpoint of a
-bounded range and never leaves it, [`randomExponential(lambda)`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-randomExponential)
-decays with a mean of `1 / lambda`, and [`randomPowerLaw(alpha, min, max)`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-randomPowerLaw)
-piles most of its mass near [`min`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-randomPowerLaw) while keeping a long tail out to [`max`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-randomPowerLaw); [`randomLogarithmic`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-randomLogarithmic) and [`randomUniform`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-randomUniform) cover the skewed and the flat cases. Every one
-of them ends with an optional `source: () => number` that defaults to `Math.random`, and that last parameter is the seam the rest of the package plugs into.
+Every distribution takes the parameters that set its shape, then an optional source that defaults to `Math.random`.
 
-[`createRandomGenerator(seed)`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-createRandomGenerator) fills the seam. It returns a
-frozen object carrying the [`seed`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-RandomGenerator-prop-seed) it was opened with, a `next()` that draws the stream's unit values, and one method per distribution, so a whole procedural
-scene or fixture set becomes a function of one number and replays draw for draw on any machine. The methods share a single stream, which means the order of the
-calls is part of what the seed reproduces. [`next`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-RandomGenerator-prop-next) is a plain function and detaches cleanly, so `randomUniform(0, 360, stream.next)` puts a free-standing
-distribution on the same stream.
+- [`randomUniform(min, max)`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-randomUniform): every value equally likely, for positions and angles
+- [`randomGaussian(min, max)`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-randomGaussian): a bell around the midpoint, for sizes, jitter and latency
+- [`randomExponential(lambda)`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-randomExponential): waits averaging `1 / lambda`, for gaps between arrivals
+- [`randomPowerLaw(alpha, min, max)`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-randomPowerLaw): mostly near the minimum with a long tail, for popularity and file sizes
+- [`randomLogarithmic(scale)`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-randomLogarithmic): spread evenly across orders of magnitude, from 1 to `e ** scale`
 
-Two smaller pieces sit outside the stream. [`randomPseudo(seed)`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-randomPseudo) is a
-stateless hash rather than a generator: one seed maps to one value forever, which is what you want for a single reproducible number and not what you want for a
-sequence ([`randomPseudoTimeBased`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-randomPseudoTimeBased) is the same hash over a `Date`, which is how you get a variation that holds steady for a day or an hour). And
-[`uuidV4()`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-uuidV4) generates a version 4 id, drawing from a seeded source when you
-hand it one, with [`isUuidV4`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-isUuidV4) to check a string coming back the other way.
+[`createRandomGenerator(seed)`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-createRandomGenerator) returns a frozen stream: the seed it was opened with, a [`next`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-RandomGenerator-prop-next) source to hand to any distribution, and one method per distribution plus UUIDs. [`randomPseudo(seed)`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-randomPseudo) and [`randomPseudoTimeBased(date)`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-randomPseudoTimeBased) hash a number or a date to one fixed value: use them for a single reproducible number, not a sequence. [`uuidV4()`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-uuidV4) and [`isUuidV4()`](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-isUuidV4) generate and check version 4 ids.
 
-Every parameter, bound and return type is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-reference).
-
-## Use Cases
-
-### Load Testing
-
-```typescript
-// Model realistic user behavior with varying response times
-const users = Array.from({ length: 1000 }, () => ({
-  thinkTime: randomExponential(0.5), // Time between actions
-  responseTime: randomGaussian(50, 200), // Server response latency
-  requestCount: Math.floor(randomPowerLaw(2, 1, 100)), // Request frequency
-}))
-```
-
-### Test Data Generation
-
-```typescript
-// Generate reproducible test datasets: log stream.seed, replay the run
-const stream = createRandomGenerator(Date.now())
-const testData = Array.from({ length: 50 }, () => ({
-  id: stream.uuidV4(),
-  score: stream.gaussian(0, 100),
-  timestamp: new Date(Date.now() + stream.uniform(0, 86400000)),
-}))
-```
-
-### Procedural Content
-
-```typescript
-// Generate varied but natural-looking values
-const terrain = {
-  height: randomGaussian(0, 100), // Centered around 50
-  vegetation: randomUniform(0, 1), // Uniform coverage
-  populationDensity: randomPowerLaw(2, 1, 1000), // Power law distribution
-}
-```
+Every parameter, bound and thrown error is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-reference). Worked scenarios, from jitter to replaying a layout, are in [How to generate values that look natural instead of random](https://www.hyperfrontend.dev/docs/guides/generate-values-that-look-natural/).
 
 ## Compatibility
 
