@@ -2,12 +2,9 @@ import type { StyleMap } from './style.model'
 import { getType } from '@hyperfrontend/data-utils'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
-import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { createWeakMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/weak-map'
 import { cssRules } from './css-rules'
 
-const stylesheets = /*#__PURE__*/ createSet<HTMLStyleElement>()
-const labels = /*#__PURE__*/ createSet<string>()
 const labeledStylesheets = /*#__PURE__*/ createMap<string, HTMLStyleElement>()
 const stylesheetLabels = /*#__PURE__*/ createWeakMap<HTMLStyleElement, string>()
 
@@ -50,11 +47,11 @@ export function addStylesheet(css: string | StyleMap, label?: string): [HTMLStyl
     throw createError(`A valid string or StyleMap must be provided to add in a stylesheet.`)
   }
 
-  if (label && labels.has(label)) {
-    if ((labeledStylesheets.get(label) as HTMLStyleElement).isConnected) {
+  if (label) {
+    if (labeledStylesheets.get(label)?.isConnected) {
       throw createError(`Stylesheet with label "${label}" already exists`)
     }
-    // why: the labelled element left the document by other means, so the reservation is stale and is released here.
+    // why: a labelled element that left the document by other means holds a stale reservation, released here.
     removeStylesheet(label)
   }
 
@@ -62,10 +59,7 @@ export function addStylesheet(css: string | StyleMap, label?: string): [HTMLStyl
   style.textContent = css as string
   document.head.appendChild(style)
 
-  stylesheets.add(style)
-
   if (label) {
-    labels.add(label)
     labeledStylesheets.set(label, style)
     stylesheetLabels.set(style, label)
   }
@@ -78,7 +72,9 @@ export function addStylesheet(css: string | StyleMap, label?: string): [HTMLStyl
 /**
  * Removes a stylesheet from the document.
  *
- * @param {string | HTMLStyleElement} ref - The label or the HTMLStyleElement of the stylesheet to be removed.
+ * Does nothing for an unknown label or a stylesheet that is already gone, so a remover can run twice.
+ *
+ * @param ref - The label or the HTMLStyleElement of the stylesheet to be removed
  *
  * @example By label
  * ```typescript
@@ -93,28 +89,11 @@ export function addStylesheet(css: string | StyleMap, label?: string): [HTMLStyl
  * ```
  */
 export function removeStylesheet(ref: string | HTMLStyleElement): void {
-  const isLabel = getType(ref) === 'string'
-  let style: HTMLStyleElement
-  let label: string
-  if (isLabel) {
-    label = ref as string
-    style = labeledStylesheets.get(label) as HTMLStyleElement
-  } else {
-    style = ref as HTMLStyleElement
-    label = stylesheetLabels.get(style) as string
-  }
-  try {
-    document.head.removeChild(style)
-    stylesheets.delete(style)
-  } catch {
-    /** Swallow any errors */
-  }
-  try {
-    labels.delete(label)
-    labeledStylesheets.delete(label)
-    stylesheetLabels.delete(style)
-    /* node:coverage ignore next 3 */
-  } catch {
-    /** Swallow any errors */
-  }
+  const style = getType(ref) === 'string' ? labeledStylesheets.get(ref as string) : (ref as HTMLStyleElement)
+  if (!style) return
+  style.remove()
+  const label = stylesheetLabels.get(style)
+  if (label === undefined) return
+  labeledStylesheets.delete(label)
+  stylesheetLabels.delete(style)
 }
