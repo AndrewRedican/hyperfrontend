@@ -173,6 +173,7 @@ describe('syncElementDimensions', () => {
     sourceElement.id = 'source-delayed'
     targetElement.id = 'target'
 
+    sourceElement.remove()
     const cleanup = syncElementDimensions('#source-delayed', '#target')
 
     jest.advanceTimersByTime(50)

@@ -28,7 +28,7 @@ export interface GetElementAsyncOptions {
 
 /**
  * Asynchronously waits for an element to become available in the DOM.
- * Polls at regular intervals and invokes callbacks on success or timeout.
+ * Checks once on the next task, then polls at regular intervals, and invokes callbacks on success or timeout.
  *
  * @param elementRefOrString - Either an HTMLElement reference or a CSS selector string
  * @param options - Configuration options including duration, interval, and callbacks
@@ -58,6 +58,7 @@ export function getElementAsync(elementRefOrString: ElementRefOrString, options?
     ...options,
   } as GetElementAsyncOptions
 
+  let firstCheck: ReturnType<typeof setTimeout> | undefined
   let timer: ReturnType<typeof setInterval> | undefined
   let timeout: ReturnType<typeof setTimeout> | undefined
   let isCancelled = false
@@ -79,6 +80,7 @@ export function getElementAsync(elementRefOrString: ElementRefOrString, options?
    * Clears all timers and intervals to prevent memory leaks.
    */
   function cleanup(): void {
+    clearTimeout(firstCheck)
     if (timer) clearInterval(timer)
     if (timeout) clearTimeout(timeout)
   }
@@ -110,6 +112,8 @@ export function getElementAsync(elementRefOrString: ElementRefOrString, options?
     }
   }
 
+  // why: an element that is already there is reported on the next task rather than after a whole interval.
+  firstCheck = setTimeout(checkElement, 0)
   timer = setInterval(checkElement, interval)
 
   timeout = setTimeout(() => {
