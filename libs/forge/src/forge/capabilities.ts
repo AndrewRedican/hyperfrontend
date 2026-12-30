@@ -86,7 +86,7 @@ export function forgeRunSink(): Capability<RunSink> {
 }
 
 /**
- * Answers the releases of a Forge v0 instance: it has no release pages, since the artifact host holds release manifests.
+ * Answers the releases of a Forge v0 instance: it has no release pages.
  *
  * @returns The capability, absent with its reason.
  *
@@ -94,9 +94,9 @@ export function forgeRunSink(): Capability<RunSink> {
  * ```typescript
  * import { forgeReleases } from '@hyperfrontend/forge/forge'
  *
- * forgeReleases().reason // => 'Forge v0 has no release pages; the artifact host holds release manifests'
+ * forgeReleases().reason // => 'Forge v0 has no release pages'
  * ```
  */
 export function forgeReleases(): Capability<Releases> {
-  return absent('Forge v0 has no release pages; the artifact host holds release manifests')
+  return absent('Forge v0 has no release pages')
 }

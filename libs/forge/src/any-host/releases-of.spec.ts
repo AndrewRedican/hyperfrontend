@@ -61,9 +61,7 @@ describe('releasesOf', () => {
   })
 
   it("answers Forge's own reason for a CI host on Forge", () => {
-    expect(releasesOf({ ...SILENT, kind: 'forge' }, {}).reason).toBe(
-      'Forge v0 has no release pages; the artifact host holds release manifests'
-    )
+    expect(releasesOf({ ...SILENT, kind: 'forge' }, {}).reason).toBe('Forge v0 has no release pages')
   })
 
   it('quotes a kind it has no adapter for', () => {
