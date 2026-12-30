@@ -1,8 +1,8 @@
 {
   "slug": "runtimes-ui-utils",
   "asset": "runtimes.png",
-  "generatedAt": "2026-09-12T21:33:07.387Z",
-  "sceneHash": "763682274ac01491",
+  "generatedAt": "2026-12-29T15:26:10.103Z",
+  "sceneHash": "8471c2476e3ee880",
   "sourceUrl": "stage:matrix",
   "profile": {
     "id": "runtimes",
@@ -24,7 +24,7 @@
   "stills": [
     {
       "asset": "runtimes.png",
-      "bytes": 15784,
+      "bytes": 14348,
       "maxBytes": 60000
     }
   ],
@@ -34,7 +34,7 @@
       "stills": [
         {
           "asset": "runtimes.png",
-          "bytes": 15784,
+          "bytes": 14348,
           "maxBytes": 60000
         }
       ]
@@ -42,7 +42,7 @@
   ],
   "browser": {
     "name": "chromium",
-    "version": "149.0.7827.55"
+    "version": "156.0.8078.4"
   },
   "determinism": {},
   "console": {
