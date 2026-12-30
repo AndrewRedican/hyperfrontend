@@ -51,36 +51,29 @@ Runs the tasks of a TypeScript monorepo and releases its packages from a graph o
 
 ## What is @hyperfrontend/workspace?
 
-[`@hyperfrontend/workspace`](https://www.hyperfrontend.dev/docs/libraries/workspace/) is the `hf` command line for a TypeScript monorepo: it runs a project's tasks, runs only the tasks a change affects, scaffolds libraries and makes them publishable, and versions and publishes them from their commits. A workspace adds executors and generators of its own in TypeScript, listed in a manifest beside the project, with no build step.
-
-It is one small tool a team can read end to end. It keeps no task cache and loads no plugins.
+[`@hyperfrontend/workspace`](https://www.hyperfrontend.dev/docs/libraries/workspace/) is the `hf` command line for a TypeScript monorepo. It runs a project's tasks, runs only the tasks a change affects, scaffolds libraries, and versions and publishes them from their commits.
 
 ### Key Features
 
 - **Affected analysis that explains itself** - every task a change selects or skips carries the rule and the file behind the decision
-- **The package lifecycle as targets** - typecheck, test, build, e2e, publish, version-check and version, named once in `hf.json`
-- **Generators that compose** - workspace, library, application, service, make-publishable, rename and move, callable by name from a generator of your own
 - **Releases from commits** - the version flow reads conventional commits, pins dependents, writes the changelog and commits the bump
-- **Lint rules on the graph** - module boundaries, dependency checks and shell command lines, for [`@hyperfrontend/linter`](https://www.hyperfrontend.dev/docs/libraries/linter/)
-- **Your own executors and generators** - a TypeScript function and a schema, found through a manifest, run with the same command
+- **The package lifecycle as targets** - typecheck, test, build, e2e, publish, version-check and version, named once in `hf.json`
+- **Generators that compose** - scaffold, make publishable, rename and move, callable by name from a generator of your own
+- **Git hooks as typed steps** - one `hooks.config.ts` for commit and push checks, with skips that are never silent
+- **Lint rules on the graph** - module boundaries, dependency checks and portable shell lines, for [`@hyperfrontend/linter`](https://www.hyperfrontend.dev/docs/libraries/linter/)
+- **Your own executors and generators** - a TypeScript function and a schema, loaded from source with no build step
 
 ### Architecture Highlights
 
-The graph records each import with its kind and the role of the file that drew it, so a spec's import reaches the test target and not the build, a type-only import reaches neither test nor lint, and what cannot be followed precisely is counted whole and reported as such. The [architecture guide](https://www.hyperfrontend.dev/docs/libraries/workspace/architecture/) covers the graph, the runner and how the entries are loaded by name.
+The graph records each import with its kind and the role of the file that drew it. So a spec's import reaches the test target and not the build, a type-only import reaches neither test nor lint, and what cannot be followed precisely is counted whole and reported as such. The [architecture guide](https://www.hyperfrontend.dev/docs/libraries/workspace/architecture/) covers the graph, the runner and how executors are loaded by name.
 
 ## Why Use @hyperfrontend/workspace?
 
-### Decisions you can read
+Nx and Turborepo decide what a change affects project by project, and use a task cache to avoid repeating work. `hf` follows imports file by file instead, so a CI run that skipped a task can say why, and a wrong selection names the rule to revisit.
 
-A CI run that skipped a task says why, by rule and by file, and a lint rule that refuses an import names the constraint. When a selection is wrong, the output names the rule to revisit.
+It also covers what those tools leave to other packages: scaffolding, the e2e check of a packed tarball, Git hooks, and releases from conventional commits, all through targets named once in `hf.json`.
 
-### Scaffold to publish in one tool
-
-Generate a library, make it publishable with an e2e project that installs the packed tarball, type check and test it, version it from its commits and publish it, all through targets named once in `hf.json`.
-
-### Extend it in TypeScript
-
-A local executor is a function of its options and the task's context; a local generator is a function of a tree, and composes the packaged generators by name. Both load from source, without a compile step.
+In exchange it keeps no cache and loads no plugins: a workspace extends it with its own executors and generators instead.
 
 ## Installation
 
@@ -88,7 +81,13 @@ A local executor is a function of its options and the task's context; a local ge
 npm install --save-dev @hyperfrontend/workspace
 ```
 
-Requires Node.js 24.24 or later. The peers are optional, so install the ones the workspace uses: [`@hyperfrontend/testing`](https://www.hyperfrontend.dev/docs/libraries/testing/) for the test and e2e executors, [`@hyperfrontend/linter`](https://www.hyperfrontend.dev/docs/libraries/linter/) for the inferred lint target and prettier for the format command and the generators. A browser e2e suite also needs jsdom, the test runtime's own optional peer: the e2e executor and the generator that writes such a suite name the install line when it is missing. The type check and the build run on the TypeScript the package itself depends on, so the root may carry whatever TypeScript the editor wants, or none.
+Requires Node.js 24.24 or later. The peers are optional, so install the ones the workspace uses:
+
+- [`@hyperfrontend/testing`](https://www.hyperfrontend.dev/docs/libraries/testing/) for the test and e2e executors, and jsdom beside it for a browser e2e suite;
+- [`@hyperfrontend/linter`](https://www.hyperfrontend.dev/docs/libraries/linter/) for the inferred lint target;
+- prettier for the format command and the generators.
+
+The type check and the build run on the TypeScript the package itself depends on, so the root may carry whatever TypeScript the editor wants, or none.
 
 ## Quick Start
 
@@ -102,7 +101,7 @@ npx hf run my-utils:test
 npx hf affected -t test
 ```
 
-The first command writes `hf.json` and the base configurations and settles the root manifest (an ES module package, with `@types/node` among its development dependencies), which the second installs; the third writes a library with its project, manifest, configurations and e2e project; the rest run its tasks. The affected run compares with `origin/main`, or with the local main branch where the repository has no such remote branch, unless `--base` names another revision. [The commands](https://www.hyperfrontend.dev/docs/libraries/workspace/cli/) and [writing an executor or generator](https://www.hyperfrontend.dev/docs/libraries/workspace/runner/) are each one page.
+The first command writes `hf.json` and the base configurations. The affected run compares with `origin/main` unless `--base` names another revision. See [the commands](https://www.hyperfrontend.dev/docs/libraries/workspace/cli/), and [writing an executor or generator](https://www.hyperfrontend.dev/docs/libraries/workspace/runner/).
 
 ## API Overview
 
@@ -125,6 +124,7 @@ The first command writes `hf.json` and the base configurations and settles the r
 - No task cache, local or remote: a task runs every time it is asked for.
 - Target configurations (`--configuration`) are refused; a target has one shape.
 - The graph reads TypeScript and JavaScript imports; a dependency carried only through another language is counted whole, as a fallback, and reported as such.
+- Installed packages are read from npm's `package-lock.json` alone.
 - The affected analysis of a historical range is exact only when the working tree is that range's head.
 
 ## Compatibility
