@@ -91,8 +91,8 @@ describe('createElement', () => {
   })
 
   it('applies transition with duration when showing the element', () => {
-    element.show(500)
-    expect(element.ref.style.transition).toBe('opacity 0.5s')
+    element.show(150)
+    expect(element.ref.style.transition).toBe('opacity 150ms, visibility 0s')
   })
 
   it('applies transition without duration when showing the element', () => {
@@ -102,8 +102,8 @@ describe('createElement', () => {
 
   it('applies transition with duration when hiding the element', () => {
     element.show()
-    element.hide(500)
-    expect(element.ref.style.transition).toBe('opacity 0.5s')
+    element.hide(150)
+    expect(element.ref.style.transition).toBe('opacity 150ms, visibility 0s 150ms')
   })
 
   it('applies transition without duration when hiding the element', () => {
@@ -178,6 +178,18 @@ describe('createElement', () => {
     const orphan = createElement<HTMLDivElement>('div')
     orphan.detachFromParent()
     expect(orphan.ref.parentElement).toBeNull()
+  })
+
+  it('takes a hidden element out of hit testing and the accessibility tree', () => {
+    element.show()
+    element.hide()
+    expect(element.ref.style.visibility).toBe('hidden')
+  })
+
+  it('makes a hidden element visible again when showing it', () => {
+    element.hide()
+    element.show()
+    expect(element.ref.style.visibility).toBe('visible')
   })
 
   it('leaves a nested descendant in place when asked to remove it as a child', () => {

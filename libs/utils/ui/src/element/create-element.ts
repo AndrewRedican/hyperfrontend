@@ -24,9 +24,9 @@ export type ElementMethods<T extends HTMLElement> = {
   addChild: (target: HTMLElement | ElementMethods<HTMLElement>) => void
   /** Attaches this element to a parent */
   attachTo: (target: HTMLElement | ElementMethods<HTMLElement>) => void
-  /** Shows the element with optional animation duration */
+  /** Makes the element visible, fading its opacity in over the optional duration in milliseconds */
   show: (duration?: number) => void
-  /** Hides the element with optional animation duration */
+  /** Fades the element out over the optional duration in milliseconds, then hides it from clicks and assistive technology while it keeps its place in the layout */
   hide: (duration?: number) => void
   /** Removes a child element */
   removeChild: (child: HTMLElement | ElementMethods<HTMLElement>) => void
@@ -34,7 +34,7 @@ export type ElementMethods<T extends HTMLElement> = {
   detachFromParent: () => void
   /** Reference to the underlying DOM element */
   ref: T
-  /** Current visibility state */
+  /** Whether `show` was called more recently than `hide`; false until the first `show` */
   visible: boolean
 }
 
@@ -96,18 +96,17 @@ export function createElement<T extends HTMLElement>(tagName: HtmlTagName, confi
     }
   }
 
-  const getTransition = (duration?: number): string => {
-    return duration ? `opacity ${(duration / 1000).toFixed(1)}s` : 'none'
-  }
-
   const show = (duration?: number) => {
-    element.style.transition = getTransition(duration)
+    element.style.transition = duration ? `opacity ${duration}ms, visibility 0s` : 'none'
+    element.style.visibility = 'visible'
     element.style.opacity = '1'
     isVisible = true
   }
 
   const hide = (duration?: number) => {
-    element.style.transition = getTransition(duration)
+    // how: visibility switches only once the fade has finished, so the element stays visible while it fades.
+    element.style.transition = duration ? `opacity ${duration}ms, visibility 0s ${duration}ms` : 'none'
+    element.style.visibility = 'hidden'
     element.style.opacity = '0'
     isVisible = false
   }
