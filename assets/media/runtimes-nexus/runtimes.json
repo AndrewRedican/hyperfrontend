@@ -1,8 +1,8 @@
 {
   "slug": "runtimes-nexus",
   "asset": "runtimes.png",
-  "generatedAt": "2026-12-11T05:49:05.906Z",
-  "sceneHash": "cb26a65c20d688fe",
+  "generatedAt": "2026-12-29T15:40:28.079Z",
+  "sceneHash": "3be9963395a41637",
   "sourceUrl": "stage:matrix",
   "profile": {
     "id": "runtimes",
@@ -24,7 +24,7 @@
   "stills": [
     {
       "asset": "runtimes.png",
-      "bytes": 14079,
+      "bytes": 16222,
       "maxBytes": 60000
     }
   ],
@@ -34,7 +34,7 @@
       "stills": [
         {
           "asset": "runtimes.png",
-          "bytes": 14079,
+          "bytes": 16222,
           "maxBytes": 60000
         }
       ]
@@ -42,7 +42,7 @@
   ],
   "browser": {
     "name": "chromium",
-    "version": "149.0.7827.55"
+    "version": "156.0.8078.4"
   },
   "determinism": {},
   "console": {
