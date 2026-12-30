@@ -21,7 +21,12 @@ describe('WORKSPACE_FAMILIES', () => {
   })
 
   it('registers the projects family the workspace package publishes', () => {
-    expect(Object.keys(WORKSPACE_FAMILIES['projects'] ?? {}).sort()).toEqual(['command-lines', 'dependency-checks', 'module-boundaries'])
+    expect(Object.keys(WORKSPACE_FAMILIES['projects'] ?? {}).sort()).toEqual([
+      'command-lines',
+      'dependency-checks',
+      'module-boundaries',
+      'options-schema',
+    ])
   })
 
   it('loads a rule whose id is its family and file name', async () => {
