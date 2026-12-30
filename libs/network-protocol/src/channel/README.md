@@ -8,9 +8,9 @@ A channel binds one protocol instance to one session, seals what you send and op
 
 ## Keying the session
 
-The session is keyed over the same transport that carries the frames. `hello()` returns this side's public material, the same bytes on every call, so you can post it again until the peer answers. Feed the peer's hello to [`acceptHello`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-HelloExchange): the first one keys the session and returns `'accepted'`, the same bytes again return `'duplicate'`, and anything else returns `'rejected'`, so a live session is never rekeyed. [`isHello`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-HelloExchange) tells a hello from a sealed frame. A hello given to [`receive`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-Channel-prop-receive) fails to open and is dropped, not delivered.
+The session is keyed over the same transport that carries the frames. `hello()` returns this side's public material, the same bytes on every call, so you can post it again until the peer answers. Feed the peer's hello to [`acceptHello`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-HelloExchange): the first one keys the session and returns `'accepted'`, the same bytes again return `'duplicate'`, and anything else returns `'rejected'`, so a live session is never rekeyed. [`isHello`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-HelloExchange) tells a hello from a sealed frame. A hello given to [`receive`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-Channel-prop-receive) is dropped.
 
-You need not wait for the handshake: frames sent before the peer's hello arrives wait in the seal stage and leave once the session is keyed.
+Frames sent before the peer's hello arrives wait in the seal stage and leave once the session is keyed.
 
 ## What throws and what is reported
 
@@ -20,7 +20,7 @@ You need not wait for the handshake: frames sent before the peer's hello arrives
 
 Each direction is one stage that finishes a frame before it takes the next, so your sends leave in the order you made them and the replay counter stays exact. `stop()` and `resume()` pause and drain both directions; [`outbound`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-Channel-prop-outbound) and [`inbound`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-Channel-prop-inbound) hold the same controls for one direction and its [`queue.size`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-OutboundQueue-prop-size). A stopped channel still accepts [`send`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-Channel-prop-send) and [`receive`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-Channel-prop-receive); their frames wait in order until it resumes.
 
-For many channels, [`createChannelStore`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-createChannelStore) keeps them by label and by generated id. Labels are unique within a store, [`create`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-ChannelStore-prop-create) makes and registers a channel in one call, and removing a label or id that is not there throws.
+For many channels, [`createChannelStore`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-createChannelStore) keeps them by label and by generated id. Labels are unique within a store, and removing a label or id that is not there throws.
 
 ```typescript
 import { logger } from '@hyperfrontend/logging'
