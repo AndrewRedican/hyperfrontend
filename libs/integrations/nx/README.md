@@ -1,13 +1,13 @@
 # @hyperfrontend/integration-nx
 
-The workspace tooling's boundary with Nx. Everything in the workspace's own tooling that knows Nx's shapes or reaches a workspace's Nx lives here, so that tooling compiles against this package instead of importing `@nx/devkit`; the published Nx plugin of `@hyperfrontend/features` keeps its own mirror of those shapes and its own loader. The package is private and never published; it has no build.
+A copy of Nx's executor, graph, tree and plugin contracts held in this repository without installing Nx: declarations generated from Nx's sources and checked against the real `@nx/devkit`, beside a configuration vocabulary, a devkit loader and manifest validators for code that has to meet a workspace's Nx. The package is private and never published; it has no build.
 
-| Entry                                     | Holds                                                                                                                                                                                              | Imports Nx?                                |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| `@hyperfrontend/integration-nx/model`     | The workspace's own vocabulary: `ProjectFile`, `NxJsonFile`, `TargetDefinition`, `InputDefinition`, `WorkspaceProject`, `TaskRef`. The subset of `nx.json` and `project.json` the workspace reads. | No                                         |
-| `@hyperfrontend/integration-nx/compat`    | Generated declarations compatible with `@nx/devkit`: `ExecutorContext`, `PromiseExecutor`, `Tree`, `ProjectGraph`, `CreateNodesV2` and what they reference.                                        | No; the files are copied from Nx's sources |
-| `@hyperfrontend/integration-nx/adapters`  | The runtime code that reaches a consumer's Nx: `loadDevkit` resolves a workspace's `@nx/devkit` without a static import, `devkitFunction` one of its functions.                                    | Lazily, through `createRequire`            |
-| `@hyperfrontend/integration-nx/manifests` | The `executors.json` and `generators.json` shapes Nx discovers, and `validateExecutorsManifest` / `validateGeneratorsManifest` checking every entry can be read.                                   | No                                         |
+| Entry                                     | Holds                                                                                                                                                             | Imports Nx?                                |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `@hyperfrontend/integration-nx/model`     | Its own vocabulary for what Nx configures: `ProjectFile`, `NxJsonFile`, `TargetDefinition`, `InputDefinition`, `WorkspaceProject`, `TaskRef`. None is an Nx type. | No                                         |
+| `@hyperfrontend/integration-nx/compat`    | Generated declarations compatible with `@nx/devkit`: `ExecutorContext`, `PromiseExecutor`, `Tree`, `ProjectGraph`, `CreateNodesV2` and what they reference.       | No; the files are copied from Nx's sources |
+| `@hyperfrontend/integration-nx/adapters`  | The runtime code that reaches a workspace's Nx: `loadDevkit` resolves a workspace's `@nx/devkit` without a static import, `devkitFunction` one of its functions.  | Lazily, through `createRequire`            |
+| `@hyperfrontend/integration-nx/manifests` | The `executors.json` and `generators.json` shapes Nx discovers, and `validateExecutorsManifest` / `validateGeneratorsManifest` checking every entry can be read.  | No                                         |
 
 ## Generated declarations
 
@@ -18,13 +18,15 @@ npx hf run tool-pipeline:types-extract
 npx hf run tool-pipeline:types-extract-check
 ```
 
-The declarations are copied as written, with a few deliberate rewrites that `REPORT.md` lists one by one: a reference deeper than the request follows, or to a declaration the configuration names as never carried, is written as `unknown` or as the configured replacement; `any` becomes `unknown`; an untyped parameter is annotated; an enum becomes the union of its values; a class becomes the interface of its public instance members. The release, sync, migrate and installation settings of `nx.json` and the package manifest shape are carried as `Record<string, unknown>`, since the executors never read them.
+The declarations are copied as written, with a few deliberate rewrites that `REPORT.md` lists one by one: a reference deeper than the request follows, or to a declaration the configuration names as never carried, is written as `unknown` or as the configured replacement; `any` becomes `unknown`; an untyped parameter is annotated; an enum becomes the union of its values; a class becomes the interface of its public instance members. The release, sync, migrate and installation settings of `nx.json` and the package manifest shape are carried as `Record<string, unknown>`, since nothing typed against `compat` reads them.
 
 Nothing Nx is installed in the workspace, so the drift check runs where a real devkit is: the `nx` lane of the `@hyperfrontend/features` e2e project (`apps/package-e2e/features/src/nx-types.spec.ts`) copies the generated declarations into the consumer workspace `create-nx-workspace` made, at the same version as the extraction's ref, and runs that workspace's `tsc` over assignments between them and its `@nx/devkit`, and between the devkit and the published features generators and executors. A generated subset that drifts from the devkit fails that lane.
 
-## Consumers
+## Who uses it
 
-The executors of `@hyperfrontend/app`, `@hyperfrontend/package` and `@hyperfrontend/workspace` type their context and signature from `compat`; the `version-batch` executor selects through the owned workspace graph; the generators of `@hyperfrontend/package` run on their own tree helpers. Nothing in the workspace runs Nx through `adapters`, and no published package ships this one: the Nx plugin of `@hyperfrontend/features` keeps its own loader for the devkit of the workspace it is installed in, so `compat`, regenerated by `tool-pipeline:types-extract`, and `manifests`, for the runner's executor resolution, are what the workspace consumes.
+No project in the workspace imports any of the four entries. The workspace's executors and task runner take their context and executor types from `@hyperfrontend/workspace/runner`, and `libs/workspace/src/graph/boundary.spec.ts` keeps the workspace graph from importing this package or Nx. The Nx plugin of `@hyperfrontend/features` mirrors the Nx shapes it needs in `libs/features/src/nx/model.ts` and keeps its own devkit loader, so no published package ships this one.
+
+What reads the package today is the tooling around `compat`: `tool-pipeline:types-extract` writes it, and the features e2e `nx` lane copies it by path into a real Nx workspace. `model`, `adapters` and `manifests` are exercised only by their own specs. Code that has to meet a workspace's Nx imports its types from `compat` rather than adding `@nx/devkit`, and a type `compat` lacks is a new request in the extraction config.
 
 ## Tags
 

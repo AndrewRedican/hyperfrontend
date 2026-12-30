@@ -1,7 +1,7 @@
 /**
  * The workspace's own vocabulary for what Nx configures: the files as they are written and the
  * projects, targets, inputs and tasks they resolve to. Nothing here is an Nx type; the shapes are
- * the subset the workspace reads and writes.
+ * a subset of what the two files can hold.
  *
  * @module model/types
  */
@@ -106,7 +106,7 @@ export interface ProjectFile {
   readonly namedInputs?: Readonly<Record<string, readonly TargetInput[]>>
   /** The targets, by name. */
   readonly targets?: Readonly<Record<string, TargetDefinition>>
-  /** Free-form metadata the workspace rules read. */
+  /** Free-form project metadata. */
   readonly metadata?: Readonly<Record<string, unknown>>
 }
 
@@ -125,7 +125,7 @@ export interface PluginConfig {
 /** A plugin entry of `nx.json`: a module name, or a configured plugin. */
 export type PluginEntry = string | PluginConfig
 
-/** The parts of `nx.json` the workspace reads. */
+/** The parts of `nx.json` this vocabulary describes. */
 export interface NxJsonFile {
   /** Named inputs every project may refer to. */
   readonly namedInputs?: Readonly<Record<string, readonly TargetInput[]>>
@@ -155,7 +155,7 @@ export interface WorkspaceProject {
   readonly targets: Readonly<Record<string, TargetDefinition>>
 }
 
-/** One target of one project: what the pipeline selects and the workspace runner runs. */
+/** One target of one project: the unit a task runner selects and runs. */
 export interface TaskRef {
   /** The project's name. */
   readonly project: string
