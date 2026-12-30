@@ -1,16 +1,15 @@
 {
   "$schema": "http://json-schema.org/schema",
+  "description": "Run a project's suites on Node's built-in test runner.",
   "type": "object",
-  "title": "Test executor schema",
-  "description": "Runs a project's suites on Node's built-in test runner.",
   "properties": {
     "testConfig": {
-      "type": "string",
-      "description": "Path to the project's test configuration. Defaults to {projectRoot}/test.config.ts."
+      "description": "Path to the project's test configuration. Defaults to {projectRoot}/test.config.ts.",
+      "type": "string"
     },
     "coverageDirectory": {
-      "type": "string",
-      "description": "Where coverage reports are written. Defaults to {workspaceRoot}/coverage/{projectRoot}."
+      "description": "Where coverage reports are written. Defaults to {workspaceRoot}/coverage/{projectRoot}.",
+      "type": "string"
     }
   },
   "additionalProperties": false

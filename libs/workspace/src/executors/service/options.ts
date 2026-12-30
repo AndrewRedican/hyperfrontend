@@ -10,6 +10,10 @@ export interface ServiceExecutorOptions {
   config?: string
   /** Globs relative to the entry module's directory; each match is copied to the same relative path beside the main. */
   assets?: string[]
-  /** Enable verbose / debug logging. */
+  /**
+   * Enable verbose / debug logging.
+   *
+   * @default false
+   */
   verbose?: boolean
 }

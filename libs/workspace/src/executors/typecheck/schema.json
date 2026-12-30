@@ -1,16 +1,15 @@
 {
   "$schema": "http://json-schema.org/schema",
+  "description": "Run the TypeScript compiler over a project without emitting files.",
   "type": "object",
-  "title": "Typecheck executor schema",
-  "description": "Runs TypeScript type checking without emitting files, over the library config and the spec config.",
   "properties": {
     "tsConfig": {
-      "type": "string",
-      "description": "Path to the library TypeScript configuration file, relative to the workspace root. Defaults to {projectRoot}/tsconfig.lib.json."
+      "description": "Path to the library TypeScript configuration file, relative to the workspace root. Defaults to {projectRoot}/tsconfig.lib.json.",
+      "type": "string"
     },
     "specTsConfig": {
-      "type": "string",
-      "description": "Path to the spec TypeScript configuration file, relative to the workspace root. Defaults to {projectRoot}/tsconfig.spec.json, checked when that file exists."
+      "description": "Path to the spec TypeScript configuration file, relative to the workspace root. Defaults to {projectRoot}/tsconfig.spec.json, checked when that file exists.",
+      "type": "string"
     }
   },
   "additionalProperties": false

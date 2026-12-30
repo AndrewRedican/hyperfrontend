@@ -1,77 +1,77 @@
 {
   "$schema": "http://json-schema.org/schema",
+  "description": "Pack a library's build, install the tarball into the e2e project that tests it, and run its suites.",
   "type": "object",
-  "title": "E2E executor schema",
-  "description": "Test package build outputs via npm pack + tarball install.",
   "properties": {
     "packageDir": {
-      "type": "string",
-      "description": "Path to the built package directory, relative to the workspace root. Defaults to the build output of the first project this one implicitly depends on that has a build target."
+      "description": "Path to built package directory relative to workspace root. Defaults to the build output of the first project this one implicitly depends on that has a build target.",
+      "type": "string"
     },
     "testDir": {
-      "type": "string",
-      "description": "Path to E2E test project directory relative to workspace root. Defaults to the current project root."
+      "description": "Path to E2E test project directory relative to workspace root. Defaults to the project the task runs in.",
+      "type": "string"
     },
     "formats": {
+      "description": "What to run: the built-in `cjs`, `esm` and `browser` formats run the conventional spec files, and a suite of the project's own runs its specs.",
       "type": "array",
       "items": {
         "oneOf": [
           {
-            "type": "string",
-            "enum": ["cjs", "esm", "browser"]
-          },
-          {
+            "description": "A suite of an e2e project that the built-in formats do not name.",
             "type": "object",
             "properties": {
               "name": {
-                "type": "string",
-                "description": "The name the run is reported under."
+                "description": "The name the run is reported under",
+                "type": "string"
               },
               "specs": {
+                "description": "The spec files it runs, relative to the test project",
                 "type": "array",
                 "items": {
                   "type": "string"
-                },
-                "description": "The spec files it runs, relative to the test project."
+                }
               },
               "timeoutMs": {
-                "type": "number",
-                "description": "Per-test timeout in milliseconds. Defaults to 30000."
+                "description": "Per-test timeout in milliseconds; 30000 when unset",
+                "type": "number"
               },
               "dom": {
-                "type": "boolean",
-                "description": "Whether the run needs the DOM preload."
+                "description": "Whether the run needs the DOM preload",
+                "type": "boolean"
               },
               "serialOn": {
+                "description": "The platforms (`process.platform` values) on which the suites run one at a time",
                 "type": "array",
                 "items": {
                   "type": "string"
-                },
-                "description": "The platforms (process.platform values) on which the suites run one at a time."
+                }
               }
             },
-            "required": ["name", "specs"]
+            "required": ["name", "specs"],
+            "additionalProperties": false
+          },
+          {
+            "type": "string",
+            "enum": ["browser", "cjs", "esm"]
           }
         ]
       },
-      "description": "What to test: 'cjs', 'esm' and 'browser' run the conventional spec files (browser runs the IIFE and UMD specs against the DOM preload); an object names a suite of the project's own. Defaults to cjs, esm, and browser.",
       "default": ["cjs", "esm", "browser"]
     },
     "fileTimeout": {
-      "type": "integer",
-      "minimum": 1,
-      "description": "Longest a spec file's process may live, in milliseconds, before it is ended and what held it is reported. Unset, a file is never bounded."
+      "description": "Longest a spec file's process may live, in milliseconds, before it is ended and the run fails, naming the file, its last test and what held it; a file is never bounded when unset",
+      "type": "number"
     },
     "skipInstall": {
+      "description": "Skip npm pack and install step, for a package already installed.",
       "type": "boolean",
-      "description": "Skip npm pack and install step (useful if already installed).",
       "default": false
     },
     "cleanupTarball": {
-      "type": "boolean",
       "description": "Remove tarball after installation.",
+      "type": "boolean",
       "default": true
     }
   },
-  "required": []
+  "additionalProperties": false
 }

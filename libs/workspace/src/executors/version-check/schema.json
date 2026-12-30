@@ -1,135 +1,166 @@
 {
   "$schema": "http://json-schema.org/schema",
+  "description": "Compare a project's manifest and changelog with what its commits call for, without writing anything.",
   "type": "object",
-  "title": "Version Check executor schema",
-  "description": "Validates that version bumps have been correctly applied without making changes. Used by CI and by the pre-push hook to verify that the bumps a change calls for are in place.",
   "properties": {
-    "verbose": {
+    "scopeFiltering": {
+      "description": "Scope filtering configuration for commit classification and changelog generation.\n\nControls how commits are filtered and classified for this project:\n- `strategy`: Filtering strategy ('hybrid', 'scope-only', 'file-only', 'inferred')\n- `includeScopes`: Additional scopes to always include\n- `excludeScopes`: Scopes to exclude even if files match\n- `trackDependencyChanges`: Include dependency commits as indirect\n- `infrastructure`: Infrastructure path and scope tracking",
+      "type": "object",
+      "properties": {
+        "strategy": {
+          "description": "Filtering strategy.",
+          "type": "string",
+          "enum": ["file-only", "hybrid", "inferred", "scope-only"],
+          "default": "hybrid"
+        },
+        "includeScopes": {
+          "description": "Additional scopes to include as direct commits. Use for shared library scopes that should appear in multiple projects.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "excludeScopes": {
+          "description": "Scopes to explicitly exclude even if files match. Use for infrastructure scopes that affect build but aren't \"changes\".",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "trackDependencyChanges": {
+          "description": "Include commits that touch dependency packages. When true, changes to dependencies appear as indirect commits.",
+          "type": "boolean",
+          "default": false
+        },
+        "projectPrefixes": {
+          "description": "Project name prefixes stripped for scope matching. Example: ['lib-', 'pkg-'] means 'lib-auth' matches scope 'auth'.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": ["lib-", "app-", "e2e-", "tool-", "plugin-", "feature-", "package-"]
+        },
+        "infrastructure": {
+          "description": "Infrastructure tracking configuration.\n\nDefines how to detect commits that affect build/tooling infrastructure. Supports multiple detection methods:\n- `paths`: File paths to track via git queries\n- `scopes`: Conventional commit scopes to match\n- `matcher`: Custom matching logic\n\nAll methods are combined with OR logic.",
+          "type": "object",
+          "properties": {
+            "paths": {
+              "description": "File/directory paths that indicate infrastructure changes. Used to query git for commits touching these paths.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "scopes": {
+              "description": "Conventional commit scopes that indicate infrastructure. Matched against parsed commit scope.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "maxCommitFallback": {
+      "description": "Upper bound on the commit window the flow analyzes for bumps and changelogs.",
+      "type": "number",
+      "default": 500
+    },
+    "skipIfVersionCommit": {
+      "description": "Pass without checking when the head commit is this project's own version commit.",
       "type": "boolean",
+      "default": true
+    },
+    "verbose": {
       "description": "Enable verbose output for debugging. Shows additional details about validation.",
+      "type": "boolean",
       "default": false
     },
     "quiet": {
-      "type": "boolean",
       "description": "Suppress all non-error output.",
+      "type": "boolean",
       "default": false
     },
-    "skipIfVersionCommit": {
-      "type": "boolean",
-      "description": "Skip validation if the current commit is a version/release commit.",
-      "default": true
-    },
     "repository": {
-      "description": "Repository resolution for changelog compare URLs. Options: 'disabled' (no URLs), 'inferred' (auto-detect from the project's package.json or git remote), or an object with mode and options. When unset, the repository the workspace's root manifest states is used, and where it states none the repository is inferred.",
+      "description": "Repository resolution for changelog compare URLs.\n\n- `'disabled'`: No compare URLs generated\n- `'inferred'`: Auto-detect from the project's package.json or git remote\n- Object: Fine-grained control with mode and options, among them `hosts` for hosts whose names do not say what they run\n\nWhen unset, the repository the workspace's root manifest states is used, and where it states none the repository is inferred.",
       "oneOf": [
         {
-          "type": "string",
-          "enum": ["disabled", "inferred"]
+          "$ref": "#/definitions/RepositoryConfig"
         },
         {
+          "description": "Full repository resolution configuration.\n\nProvides fine-grained control over repository resolution behavior.",
           "type": "object",
           "properties": {
             "mode": {
+              "description": "Resolution mode.",
               "type": "string",
-              "enum": ["disabled", "inferred", "explicit"],
-              "description": "Resolution mode: 'disabled', 'inferred', or 'explicit'"
+              "enum": ["disabled", "explicit", "inferred"]
+            },
+            "repository": {
+              "description": "Explicit repository config.\n\nRequired when `mode` is `'explicit'`. Ignored when `mode` is `'inferred'` or `'disabled'`.",
+              "$ref": "#/definitions/RepositoryConfig"
             },
             "inferenceOrder": {
+              "description": "Inference source order when `mode` is `'inferred'`.\n\nSources are tried in order until one succeeds. Default: `['package-json', 'git-remote']`",
               "type": "array",
               "items": {
                 "type": "string",
-                "enum": ["package-json", "git-remote"]
-              },
-              "description": "Order of inference sources when mode is 'inferred'. Default: ['package-json', 'git-remote']"
-            },
-            "platform": {
-              "type": "string",
-              "enum": ["github", "gitlab", "bitbucket", "azure-devops", "forgejo", "forge", "custom", "unknown"],
-              "description": "Git platform (for explicit mode)"
-            },
-            "baseUrl": {
-              "type": "string",
-              "description": "Repository base URL (for explicit mode), e.g., 'https://github.com/owner/repo'"
+                "enum": ["git-remote", "package-json"]
+              }
             },
             "hosts": {
+              "description": "Hosts the inference cannot tell from their names, by hostname in lower case: the software each runs, and its web origin where that is not `https` on the default port.\n\nA Forge instance claims no hostname, and a self-managed Forgejo is known by name only when its hostname carries forgejo, gitea or codeberg, so neither is inferred unless declared here. Read when `mode` is `'inferred'`, and by the changelog parser whenever given.",
               "type": "object",
-              "description": "Hosts whose names do not say which software they run, by hostname in lower case (for inferred mode), e.g., { 'code.example.com': { 'kind': 'forgejo' } }. A Forge instance is only inferred when declared here.",
               "additionalProperties": {
+                "description": "One host a caller knows.",
                 "type": "object",
                 "properties": {
                   "kind": {
+                    "description": "The provider whose software the host runs.",
                     "type": "string",
-                    "enum": ["github", "gitlab", "bitbucket", "azure-devops", "forgejo", "forge"],
-                    "description": "The software the host runs"
+                    "enum": ["azure-devops", "bitbucket", "forge", "forgejo", "github", "gitlab"]
                   },
                   "origin": {
-                    "type": "string",
-                    "description": "The host's web origin, where that is not https on the default port, e.g., 'http://code.example.com:3000'"
+                    "description": "The host's web origin, where that is not `https` on the default port.",
+                    "type": "string"
                   }
                 },
                 "required": ["kind"],
                 "additionalProperties": false
               }
             }
-          }
+          },
+          "required": ["mode"],
+          "additionalProperties": false
+        },
+        {
+          "type": "string",
+          "enum": ["disabled", "inferred"]
         }
       ]
-    },
-    "scopeFiltering": {
-      "type": "object",
-      "description": "Scope filtering configuration for commit classification.",
-      "properties": {
-        "strategy": {
-          "type": "string",
-          "enum": ["hybrid", "scope-only", "file-only", "inferred"],
-          "description": "Filtering strategy for commit classification."
-        },
-        "includeScopes": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "Additional scopes to always include."
-        },
-        "excludeScopes": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "Scopes to exclude even if files match."
-        },
-        "trackDependencyChanges": {
-          "type": "boolean",
-          "description": "Include dependency commits as indirect."
-        },
-        "infrastructure": {
-          "type": "object",
-          "description": "Infrastructure path and scope tracking configuration.",
-          "properties": {
-            "paths": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "description": "File paths to track as infrastructure."
-            },
-            "scopes": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "description": "Scopes to recognize as infrastructure."
-            }
-          }
-        }
-      }
-    },
-    "maxCommitFallback": {
-      "type": "number",
-      "description": "Upper bound on the commit window the flow analyzes for bumps and changelogs.",
-      "default": 500
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "additionalProperties": false,
+  "definitions": {
+    "RepositoryConfig": {
+      "description": "Repository configuration for compare URL generation.\n\nSupports both standard platforms and self-hosted instances. When using a known platform, compare URLs are generated automatically. For custom or unknown platforms, provide a `formatCompareUrl` function.",
+      "type": "object",
+      "properties": {
+        "platform": {
+          "description": "Platform type - determines URL format for known platforms.",
+          "type": "string",
+          "enum": ["azure-devops", "bitbucket", "custom", "forge", "forgejo", "github", "gitlab", "unknown"]
+        },
+        "baseUrl": {
+          "description": "Base URL for the repository.\n\nThis is the URL without any trailing slashes or paths like `/compare`.",
+          "type": "string"
+        }
+      },
+      "required": ["platform", "baseUrl"],
+      "additionalProperties": false
+    }
+  }
 }

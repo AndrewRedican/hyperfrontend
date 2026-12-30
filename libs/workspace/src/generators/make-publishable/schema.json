@@ -1,63 +1,65 @@
 {
   "$schema": "http://json-schema.org/schema",
+  "description": "Give a library the targets, manifest fields, README and e2e project a published package needs.",
   "type": "object",
   "properties": {
     "project": {
+      "description": "The project made publishable",
       "type": "string",
-      "description": "The name of the project to make publishable",
       "$default": {
         "$source": "argv",
         "index": 0
       }
     },
     "formats": {
+      "description": "The bundle formats the package builds, each a `BundleFormat`",
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "The bundle formats the package builds, among esm, cjs, iife and umd (e.g., 'esm,cjs,iife,umd')",
       "default": ["esm", "cjs"]
     },
     "globalName": {
-      "type": "string",
-      "description": "Global variable name for iife and umd bundles (e.g., 'AcmeMyUtils'). Defaults to the scope and the name as one class name."
+      "description": "The global an `iife` or `umd` bundle registers under, such as `AcmeMyUtils`; the scope and the name joined as one class name when unset",
+      "type": "string"
     },
     "bundleEntry": {
+      "description": "The entry the `iife` and `umd` bundles are built from, such as `./browser`",
       "type": "string",
-      "description": "Entry point for iife and umd bundles (e.g., '.' or './browser')",
       "default": "."
     },
     "keywords": {
+      "description": "npm keywords; the package's own, else its name, its scope and `typescript`, when unset",
       "type": "array",
       "items": {
         "type": "string"
-      },
-      "description": "npm keywords for the package. Defaults to the package's own, else its name, its scope and 'typescript'."
+      }
     },
     "nodeEngine": {
-      "type": "string",
-      "description": "The Node.js range the package declares (e.g., '>=24.24.0'). Defaults to the package's own, else '>=22.24.0'."
+      "description": "The Node.js range the package declares; its own, else `>=22.24.0`, when unset",
+      "type": "string"
     },
     "buildExecutor": {
+      "description": "The executor of the `build` target",
       "type": "string",
-      "description": "The executor of the build target",
       "default": "@hyperfrontend/workspace:build"
     },
     "e2eDirectory": {
-      "type": "string",
       "description": "The directory the e2e project is created under",
+      "type": "string",
       "default": "e2e"
     },
     "skipE2E": {
-      "type": "boolean",
       "description": "Skip creating the e2e project",
+      "type": "boolean",
       "default": false
     },
     "skipFormat": {
-      "type": "boolean",
       "description": "Skip formatting the generated files",
+      "type": "boolean",
       "default": false
     }
   },
-  "required": ["project"]
+  "required": ["project"],
+  "additionalProperties": false
 }

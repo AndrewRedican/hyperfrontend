@@ -13,13 +13,29 @@ export interface VersionCheckExecutorOptions {
    * - `infrastructure`: Infrastructure path and scope tracking
    */
   scopeFiltering?: FlowConfig['scopeFiltering']
-  /** Upper bound on the commit window the flow analyzes for bumps and changelogs. Defaults to 500. */
+  /**
+   * Upper bound on the commit window the flow analyzes for bumps and changelogs.
+   *
+   * @default 500
+   */
   maxCommitFallback?: FlowConfig['maxCommitFallback']
-  /** Pass without checking when the head commit is this project's own version commit. Defaults to true. */
+  /**
+   * Pass without checking when the head commit is this project's own version commit.
+   *
+   * @default true
+   */
   skipIfVersionCommit?: boolean
-  /** Enable verbose output for debugging. Shows additional details about validation. */
+  /**
+   * Enable verbose output for debugging. Shows additional details about validation.
+   *
+   * @default false
+   */
   verbose?: boolean
-  /** Suppress all non-error output. */
+  /**
+   * Suppress all non-error output.
+   *
+   * @default false
+   */
   quiet?: boolean
   /**
    * Repository resolution for changelog compare URLs.

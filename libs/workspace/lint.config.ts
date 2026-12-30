@@ -61,4 +61,9 @@ export default [
       ],
     },
   },
+  {
+    // why: each executor's and generator's schema is written from the options type its module declares, which the API reference documents, so the two cannot drift apart.
+    files: ['**/schema.json'],
+    rules: { 'projects/options-schema': 'error' },
+  },
 ]

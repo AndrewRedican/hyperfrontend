@@ -1,419 +1,500 @@
 {
   "$schema": "http://json-schema.org/schema",
+  "description": "Build a library into a publishable package.",
   "type": "object",
-  "title": "Build executor schema",
-  "description": "Format-centric build executor for hyperfrontend library packages. Thin wrapper over @hyperfrontend/builder. All output formats are opt-in.",
   "properties": {
     "outputPath": {
-      "type": "string",
-      "description": "Output directory, relative to the workspace root. Defaults to dist/<project root>."
+      "description": "Output directory, relative to the workspace root. Defaults to `dist/<project root>`.",
+      "type": "string"
     },
     "tsConfig": {
-      "type": "string",
-      "description": "Path to tsconfig, relative to the workspace root. Defaults to <project root>/tsconfig.lib.json."
+      "description": "Path to tsconfig, relative to the workspace root. Defaults to `<project root>/tsconfig.lib.json`.",
+      "type": "string"
     },
     "rootAssets": {
+      "description": "Files at the workspace root copied into the package when they exist, such as a licence. `FUNDING.md` is copied only into a package that declares `funding`.",
       "type": "array",
       "items": {
         "type": "string"
-      },
-      "description": "Files at the workspace root copied into the package when they exist, such as a licence. FUNDING.md is copied only into a package that declares funding."
+      }
     },
     "assets": {
+      "description": "Additional asset specs to copy in addition to the project's README and changelog and the root assets.",
       "type": "array",
-      "description": "Additional asset specs to copy into the build output, in addition to the project's README and changelog and the root assets.",
       "items": {
-        "$ref": "#/definitions/assetSpec"
+        "description": "Generic asset-copy specification consumed by the package phase.\n\nEither `files` or `glob` selects the inputs under `from`. When neither is provided, every file directly under `from` is copied.",
+        "type": "object",
+        "properties": {
+          "from": {
+            "description": "Absolute source directory.",
+            "type": "string"
+          },
+          "to": {
+            "description": "Output subdirectory relative to the build's outputPath; defaults to `.` (the dist root).",
+            "type": "string"
+          },
+          "files": {
+            "description": "Explicit relative file names to copy.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "glob": {
+            "description": "POSIX-style glob pattern, evaluated relative to `from`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from"
+        ],
+        "additionalProperties": false
       }
     },
     "external": {
+      "description": "Global externals applied to every format.",
       "type": "array",
-      "description": "Global external dependencies for all formats.",
       "items": {
         "type": "string"
       }
     },
     "esm": {
+      "description": "ESM output configuration. Omit to skip.",
       "oneOf": [
         {
-          "$ref": "#/definitions/esmConfig"
+          "$ref": "#/definitions/EsmConfig"
         },
         {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/esmConfig"
+            "$ref": "#/definitions/EsmConfig"
           }
         }
-      ],
-      "description": "ESM output configuration. Omit to skip."
+      ]
     },
     "cjs": {
+      "description": "CommonJS output configuration. Omit to skip.",
       "oneOf": [
         {
-          "$ref": "#/definitions/cjsConfig"
+          "$ref": "#/definitions/CjsConfig"
         },
         {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/cjsConfig"
+            "$ref": "#/definitions/CjsConfig"
           }
         }
-      ],
-      "description": "CJS output configuration. Omit to skip."
+      ]
     },
     "iife": {
+      "description": "IIFE bundle configuration, for browsers. Omit to skip.",
       "oneOf": [
         {
-          "$ref": "#/definitions/iifeConfig"
+          "$ref": "#/definitions/IifeConfig"
         },
         {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/iifeConfig"
+            "$ref": "#/definitions/IifeConfig"
           }
         }
-      ],
-      "description": "IIFE bundle configuration. Browser-only. Omit to skip."
+      ]
     },
     "umd": {
+      "description": "UMD bundle configuration, for browsers and module loaders alike. Omit to skip.",
       "oneOf": [
         {
-          "$ref": "#/definitions/umdConfig"
+          "$ref": "#/definitions/UmdConfig"
         },
         {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/umdConfig"
+            "$ref": "#/definitions/UmdConfig"
           }
         }
-      ],
-      "description": "UMD bundle configuration. Universal format. Omit to skip."
+      ]
     },
     "unpkg": {
-      "type": "string",
-      "description": "Custom path for the unpkg field in package.json. Defaults to first UMD bundle's index.umd.min.js path."
+      "description": "Override path for the `unpkg` field of `package.json`. Defaults to the first UMD bundle's `index.umd.min.js`.",
+      "type": "string"
     },
     "jsdelivr": {
-      "type": "string",
-      "description": "Custom path for the jsdelivr field in package.json. Defaults to first UMD bundle's index.umd.min.js path."
+      "description": "Override path for the `jsdelivr` field of `package.json`. Defaults to the first UMD bundle's `index.umd.min.js`.",
+      "type": "string"
     },
     "bin": {
+      "description": "Bin declarations to synthesize alongside the library, each built from `src/bin/<name>.ts` into a CommonJS or ES module bin, and optionally a Node SEA binary per platform.",
       "type": "array",
-      "description": "Bin declarations to synthesize alongside the library. Each declaration produces a JS bin (CJS and/or ESM) and optionally a Node SEA native binary per platform.",
       "items": {
-        "$ref": "#/definitions/binConfig"
-      }
-    },
-    "dedupeSharedInternals": {
-      "type": "boolean",
-      "default": true,
-      "description": "Hoist first-party modules inlined into multiple entry bundles into shared _shared/<srcPath>/ chunks and rewrite entries to import them. Safe additive post-emit pass over esm/cjs outputs. Set false to keep entries fully self-contained."
-    },
-    "verbose": {
-      "type": "boolean",
-      "default": false,
-      "description": "Enable verbose/debug logging for build diagnostics."
-    },
-    "clean": {
-      "type": "boolean",
-      "default": true,
-      "description": "Empty the output directory before emitting. Only an empty directory or a previous build of this package is removed; set false when several builds share one output directory."
-    }
-  },
-  "definitions": {
-    "assetSpec": {
-      "type": "object",
-      "properties": {
-        "from": {
-          "type": "string",
-          "description": "Absolute source directory."
-        },
-        "to": {
-          "type": "string",
-          "description": "Output subdirectory relative to outputPath. Defaults to '.'."
-        },
-        "files": {
-          "type": "array",
-          "description": "Explicit relative file names to copy.",
-          "items": {
+        "description": "Bin synthesis configuration.\n\nThe source file is fixed at `src/bin/<name>.ts`. The runner export defaults to the file's `default` export; override with `runner` to target a named export instead.",
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "Bin name (also the package.json#bin key and the source file basename).",
             "type": "string"
-          }
-        },
-        "glob": {
-          "type": "string",
-          "description": "POSIX-style glob pattern, evaluated relative to 'from'."
-        }
-      },
-      "required": [
-        "from"
-      ]
-    },
-    "entryConfig": {
-      "type": "object",
-      "properties": {
-        "entry": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          ],
-          "description": "Entry point(s). Exact paths or globs. Omit to use all detected entries."
-        },
-        "exclude": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          ],
-          "description": "Entry points to exclude."
-        }
-      }
-    },
-    "bundleAllDeps": {
-      "oneOf": [
-        {
-          "type": "boolean"
-        },
-        {
-          "type": "object",
-          "properties": {
-            "include": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "exclude": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
           },
-          "additionalProperties": false
-        }
-      ],
-      "description": "Bundle every third-party dep into _dependencies/<dep>/ so the published artifact is fully self-contained. Pass an object with include/exclude to override the auto-derived dep set."
-    },
-    "esmConfig": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/entryConfig"
-        },
-        {
-          "type": "object",
-          "properties": {
-            "sourcemap": {
-              "type": "boolean",
-              "default": false
-            },
-            "external": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "bundleWorkspaceDeps": {
-              "type": "boolean",
-              "description": "Inline workspace dependencies (true) or keep them external (false)."
-            },
-            "bundleAllDeps": {
-              "$ref": "#/definitions/bundleAllDeps"
-            }
-          }
-        }
-      ]
-    },
-    "cjsConfig": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/entryConfig"
-        },
-        {
-          "type": "object",
-          "properties": {
-            "sourcemap": {
-              "type": "boolean",
-              "default": false
-            },
-            "external": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "bundleWorkspaceDeps": {
-              "type": "boolean",
-              "description": "Inline workspace dependencies (true) or keep them external (false)."
-            },
-            "bundleAllDeps": {
-              "$ref": "#/definitions/bundleAllDeps"
-            }
-          }
-        }
-      ]
-    },
-    "iifeConfig": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/entryConfig"
-        },
-        {
-          "type": "object",
-          "properties": {
-            "globalName": {
-              "type": "string"
-            },
-            "minify": {
-              "type": "boolean",
-              "default": true
-            },
-            "output": {
-              "type": "string"
-            },
-            "sourcemap": {
-              "type": "boolean",
-              "default": false
-            },
-            "external": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "globals": {
-              "type": "object",
-              "additionalProperties": {
-                "type": "string"
-              }
-            }
-          },
-          "required": [
-            "globalName"
-          ]
-        }
-      ]
-    },
-    "umdConfig": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/entryConfig"
-        },
-        {
-          "type": "object",
-          "properties": {
-            "globalName": {
-              "type": "string"
-            },
-            "minify": {
-              "type": "boolean",
-              "default": true
-            },
-            "amdId": {
-              "type": "string"
-            },
-            "output": {
-              "type": "string"
-            },
-            "sourcemap": {
-              "type": "boolean",
-              "default": false
-            },
-            "external": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "globals": {
-              "type": "object",
-              "additionalProperties": {
-                "type": "string"
-              }
-            }
-          },
-          "required": [
-            "globalName"
-          ]
-        }
-      ]
-    },
-    "binConfig": {
-      "type": "object",
-      "properties": {
-        "name": {
-          "type": "string",
-          "description": "Bin name (also the package.json#bin key and the source file basename at src/bin/<name>.ts)."
-        },
-        "format": {
-          "oneOf": [
-            {
-              "type": "string",
-              "enum": [
-                "cjs",
-                "esm"
-              ]
-            },
-            {
-              "type": "array",
-              "items": {
+          "format": {
+            "description": "Required output format(s) for the bin.",
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "cjs",
+                    "esm"
+                  ]
+                }
+              },
+              {
                 "type": "string",
                 "enum": [
                   "cjs",
                   "esm"
                 ]
               }
+            ]
+          },
+          "runner": {
+            "description": "Named runner export to bootstrap. Defaults to the file's `default` export.",
+            "type": "string"
+          },
+          "bootstrap": {
+            "description": "Override the bootstrap footer template.",
+            "type": "string"
+          },
+          "sea": {
+            "description": "Opt into Node SEA native binary emission.",
+            "type": "object",
+            "properties": {
+              "platforms": {
+                "description": "Platforms for which a native binary should be produced.",
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "darwin-arm64",
+                    "darwin-x64",
+                    "linux-arm64",
+                    "linux-x64",
+                    "win32-x64"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "platforms"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "name",
+          "format"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "dedupeSharedInternals": {
+      "description": "Hoist first-party modules shared across entry bundles into `_shared/` chunks. Set false to keep each entry self-contained.",
+      "type": "boolean",
+      "default": true
+    },
+    "verbose": {
+      "description": "Enable verbose / debug logging.",
+      "type": "boolean",
+      "default": false
+    },
+    "clean": {
+      "description": "Empty the output directory before emitting. Only an empty directory or a previous build of this package is removed; set false when several builds share one output directory.",
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "BundleAllDepsOptions": {
+      "description": "Caller overrides to the auto-derived bundled-dep set.\n\nThe default set is `package.json#dependencies` minus `peerDependencies` minus any package matching `isWorkspacePackage`. `include` adds packages absent from `dependencies`; `exclude` skips ones that would otherwise be picked up. Neither override can resurrect a peer or workspace package.",
+      "type": "object",
+      "properties": {
+        "include": {
+          "description": "Force-include packages even if absent from `package.json#dependencies`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exclude": {
+          "description": "Skip these packages even if otherwise selected.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "CjsConfig": {
+      "description": "CommonJS output configuration.",
+      "type": "object",
+      "properties": {
+        "sourcemap": {
+          "description": "Generate sourcemaps. Defaults to `false`.",
+          "type": "boolean"
+        },
+        "external": {
+          "description": "Additional package names to mark external.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "bundleWorkspaceDeps": {
+          "description": "Inline workspace dependencies (`true`) or keep them external (`false`). Defaults to `true`.",
+          "type": "boolean"
+        },
+        "bundleAllDeps": {
+          "description": "Bundle every third-party dep into `_dependencies/<dep>/` and route entry imports through that directory at install-relative paths. When `true`, builder produces a fully self-contained dist with no `dependencies` field on the published package.",
+          "oneOf": [
+            {
+              "$ref": "#/definitions/BundleAllDepsOptions"
+            },
+            {
+              "type": "boolean"
             }
-          ],
-          "description": "Required output format(s) for the bin."
+          ]
         },
-        "runner": {
-          "type": "string",
-          "description": "Named runner export to bootstrap. Defaults to the file's default export."
-        },
-        "bootstrap": {
-          "type": "string",
-          "description": "Override the bootstrap footer template."
-        },
-        "sea": {
-          "type": "object",
-          "properties": {
-            "platforms": {
+        "entry": {
+          "description": "Entry pattern(s): exact path, glob, or list. Omit to include all detected entries.",
+          "oneOf": [
+            {
               "type": "array",
               "items": {
-                "type": "string",
-                "enum": [
-                  "linux-x64",
-                  "linux-arm64",
-                  "darwin-x64",
-                  "darwin-arm64",
-                  "win32-x64"
-                ]
-              },
-              "description": "Platforms for which a native binary should be produced."
+                "type": "string"
+              }
+            },
+            {
+              "type": "string"
             }
-          },
-          "required": [
-            "platforms"
+          ]
+        },
+        "exclude": {
+          "description": "Pattern(s) to exclude from the resolved entry set.",
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "EsmConfig": {
+      "description": "ESM output configuration.",
+      "type": "object",
+      "properties": {
+        "sourcemap": {
+          "description": "Generate sourcemaps. Defaults to `false`.",
+          "type": "boolean"
+        },
+        "external": {
+          "description": "Additional package names to mark external.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "bundleWorkspaceDeps": {
+          "description": "Inline workspace dependencies (`true`) or keep them external (`false`). Defaults to `true`.",
+          "type": "boolean"
+        },
+        "bundleAllDeps": {
+          "description": "Bundle every third-party dep into `_dependencies/<dep>/` and route entry imports through that directory at install-relative paths. When `true`, builder produces a fully self-contained dist with no `dependencies` field on the published package.",
+          "oneOf": [
+            {
+              "$ref": "#/definitions/BundleAllDepsOptions"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        },
+        "entry": {
+          "description": "Entry pattern(s): exact path, glob, or list. Omit to include all detected entries.",
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "exclude": {
+          "description": "Pattern(s) to exclude from the resolved entry set.",
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "IifeConfig": {
+      "description": "IIFE (browser self-executing) output configuration.\n\nA bundle is built from exactly one entry, since every entry would write the same `index.iife.js`: when `entry` is omitted the root entry is used, and a selection that resolves to several entries is refused.",
+      "type": "object",
+      "properties": {
+        "globalName": {
+          "description": "Global variable name exposed by the bundle.",
+          "type": "string"
+        },
+        "minify": {
+          "description": "Emit a minified twin alongside the unminified bundle. Defaults to `true`.",
+          "type": "boolean"
+        },
+        "output": {
+          "description": "Output subdirectory relative to outputPath. Defaults to `bundle`.",
+          "type": "string"
+        },
+        "sourcemap": {
+          "description": "Generate sourcemaps. Defaults to `false`.",
+          "type": "boolean"
+        },
+        "external": {
+          "description": "Package names to keep external; if omitted, every dependency is inlined.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "globals": {
+          "description": "Global names for each external dependency. Required when `external` is set.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "entry": {
+          "description": "Entry pattern(s): exact path, glob, or list. Omit to include all detected entries.",
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "exclude": {
+          "description": "Pattern(s) to exclude from the resolved entry set.",
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "string"
+            }
           ]
         }
       },
       "required": [
-        "name",
-        "format"
-      ]
+        "globalName"
+      ],
+      "additionalProperties": false
+    },
+    "UmdConfig": {
+      "description": "UMD (universal module definition) output configuration.\n\nA bundle is built from exactly one entry, since every entry would write the same `index.umd.js`: when `entry` is omitted the root entry is used, and a selection that resolves to several entries is refused.",
+      "type": "object",
+      "properties": {
+        "globalName": {
+          "description": "Global variable name exposed by the bundle.",
+          "type": "string"
+        },
+        "minify": {
+          "description": "Emit a minified twin alongside the unminified bundle. Defaults to `true`.",
+          "type": "boolean"
+        },
+        "amdId": {
+          "description": "AMD module identifier. Defaults to the package name.",
+          "type": "string"
+        },
+        "output": {
+          "description": "Output subdirectory relative to outputPath. Defaults to `bundle`.",
+          "type": "string"
+        },
+        "sourcemap": {
+          "description": "Generate sourcemaps. Defaults to `false`.",
+          "type": "boolean"
+        },
+        "external": {
+          "description": "Package names to keep external; if omitted, every dependency is inlined.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "globals": {
+          "description": "Global names for each external dependency. Required when `external` is set.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "entry": {
+          "description": "Entry pattern(s): exact path, glob, or list. Omit to include all detected entries.",
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "exclude": {
+          "description": "Pattern(s) to exclude from the resolved entry set.",
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "globalName"
+      ],
+      "additionalProperties": false
     }
   }
 }
