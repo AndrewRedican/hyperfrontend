@@ -4,10 +4,12 @@ import { rgbToHex } from './rgb-to-hex'
 
 /**
  * Converts a CSS RGB string to a hexadecimal color string.
- * Supports both rgb() and rgba() formats.
+ * Supports the comma-separated rgb() and rgba() forms that `getComputedStyle` returns,
+ * with any spacing around the numbers and an alpha written as `0.5` or `.5`.
  *
  * @param rgbString - The RGB string (e.g., "rgb(255, 0, 0)" or "rgba(255, 0, 0, 0.5)")
  * @returns A hexadecimal color string with # prefix
+ * @throws {Error} When the string is not rgb() or rgba() with channels from 0 to 255 and an alpha from 0 to 1
  *
  * @example RGB string
  * ```typescript
@@ -22,27 +24,29 @@ import { rgbToHex } from './rgb-to-hex'
  * ```
  */
 export function rgbStringToHex(rgbString: string): string {
-  const rgbOnlyRegex = /^rgba?\((\d{1,3}),\s*(\d{1,3}),\s*(\d{1,3})\)$/i
-  const rgbaRegex = /^rgba?\((\d{1,3}),\s*(\d{1,3}),\s*(\d{1,3}),\s*(\d\.?\d*)\)$/i
-  const match = rgbString.match(rgbaRegex) || rgbString.match(rgbOnlyRegex)
+  const trimmed = rgbString.trim()
+  const open = trimmed.indexOf('(')
+  const notation = trimmed.slice(0, open).toLowerCase()
+  const parts = trimmed
+    .slice(open + 1, -1)
+    .split(',')
+    .map((part) => part.trim())
+  const isValid =
+    (notation === 'rgb' || notation === 'rgba') &&
+    trimmed.endsWith(')') &&
+    (parts.length === 3 || parts.length === 4) &&
+    parts.slice(0, 3).every((channel) => /^\d{1,3}$/.test(channel)) &&
+    (parts.length === 3 || (/^[\d.]+$/.test(parts[3]) && parts[3].split('.').length <= 2 && parts[3] !== '.'))
 
-  if (!match) {
+  if (!isValid) {
     throw createError('Invalid RGB or RGBA string')
   }
 
-  const r = parseInt(match[1], 10)
-  const g = parseInt(match[2], 10)
-  const b = parseInt(match[3], 10)
-  const a = match[4] !== undefined ? parseFloat(match[4]) : undefined
+  const [r, g, b] = parts.slice(0, 3).map((channel) => parseInt(channel, 10))
+  const a = parts.length === 4 ? parseFloat(parts[3]) : undefined
 
-  if (r < 0 || r > 255 || g < 0 || g > 255 || b < 0 || b > 255) {
+  if (r > 255 || g > 255 || b > 255 || (a !== undefined && a > 1)) {
     throw createError('Invalid RGB or RGBA string')
-  }
-
-  if (a !== undefined) {
-    if (a < 0 || a > 1) {
-      throw createError('Invalid RGB or RGBA string')
-    }
   }
 
   return rgbToHex(r, g, b, a)
