@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "type": "how-to",
+  "title": "How to put one gateway in front of your private services",
+  "problem": "Each of my services has its own public address, so each needs its own limits and defences, and nothing stops a client from going round whatever I put in front of them.",
+  "description": "Run one public API gateway that routes requests by host to services on your private network, counts each client once, and refuses anyone going round it.",
+  "outcome": "One public gateway that forwards each request to its service by host over the private network, counts every client once, and carries a key that each service checks, so a service refuses any request that did not come through the gateway.",
+  "priority": "P1",
+  "packages": ["@hyperfrontend/server"],
+  "verification": {
+    "kind": "authored",
+    "verifiedAgainst": "@hyperfrontend/server@0.9.2",
+    "verifiedOn": "2026-12-29"
+  },
+  "sourceLinks": [
+    { "label": "Gateway", "path": "apps/gateway" },
+    { "label": "A service behind it", "path": "apps/run-state/src/gateway-only.ts" }
+  ],
+  "complexity": "intermediate",
+  "estMinutes": 20,
+  "apis": [
+    { "package": "@hyperfrontend/server", "symbol": "forward" },
+    { "package": "@hyperfrontend/server", "symbol": "byHost" },
+    { "package": "@hyperfrontend/server", "symbol": "Upstream" },
+    { "package": "@hyperfrontend/server", "symbol": "rateLimit" },
+    { "package": "@hyperfrontend/server", "symbol": "addressKey" },
+    { "package": "@hyperfrontend/server", "symbol": "asSecret" },
+    { "package": "@hyperfrontend/server", "symbol": "httpError" }
+  ],
+  "prerequisites": {
+    "knowledge": [
+      "Services on @hyperfrontend/server defined with defineService and run through runService",
+      "A private network the gateway and the services share, which the internet cannot reach"
+    ]
+  },
+  "related": {
+    "guides": [
+      "run-one-shield-for-every-service",
+      "collect-the-logs-of-every-service",
+      "run-a-node-service-under-a-supervisor-and-a-proxy"
+    ],
+    "reference": ["/docs/libraries/server/forward", "/docs/libraries/server/store", "/docs/libraries/server/environment"],
+    "explanation": ["/docs/libraries/server/architecture"]
+  },
+  "keywords": [
+    "api gateway",
+    "reverse proxy",
+    "proxy",
+    "forward requests",
+    "host based routing",
+    "virtual hosts",
+    "private services",
+    "internal network",
+    "shared secret",
+    "X-Forwarded-For",
+    "egress budget",
+    "nginx alternative"
+  ]
+}

@@ -87,6 +87,18 @@ describe('CssSelector', () => {
       const cssSelector = new CssSelector('')
       expect(() => cssSelector.attribute('')).toThrow('Attribute cannot be undefined, null, or empty.')
     })
+
+    it('rejects an attribute name that would close its brackets and add a selector', () => {
+      expect(() => new CssSelector('a').attribute('x],a[y')).toThrow('Invalid Attribute name format.')
+    })
+
+    it('rejects an attribute name that is not a string', () => {
+      expect(() => new CssSelector('a').attribute(42 as unknown as string)).toThrow('Attribute cannot be undefined, null, or empty.')
+    })
+
+    it('escapes line breaks in the attribute value', () => {
+      expect(new CssSelector('').attribute('title', 'a\nb').toString()).toBe('[title="a\\a b"]')
+    })
   })
 
   describe('parentOf', () => {
@@ -231,6 +243,26 @@ describe('selectByAttribute', () => {
     document.body.appendChild(element)
 
     expect(document.querySelector(selectByAttribute('data-x', 'a"b').toString())).toBe(element)
+
+    element.remove()
+  })
+})
+
+describe('CSS identifiers', () => {
+  it.each(['_private', '-webkit-x', '--token', 'café', 'btn-primary'])('accepts the identifier %p as a class', (name: string) => {
+    expect(new CssSelector('').class(name).toString()).toBe(`.${name}`)
+  })
+
+  it.each(['1col', '-1col', '-', 'a b', 'a.b'])('rejects %p, which needs escaping', (name: string) => {
+    expect(() => new CssSelector('').class(name)).toThrow('Invalid Class name format.')
+  })
+
+  it('builds a selector the DOM accepts for a value containing a line break', () => {
+    const element = document.createElement('div')
+    element.setAttribute('title', 'one\ntwo')
+    document.body.appendChild(element)
+
+    expect(document.querySelector(selectByAttribute('title', 'one\ntwo').toString())).toBe(element)
 
     element.remove()
   })

@@ -14,7 +14,7 @@ import { emitEvent, errorName } from './events'
 /** What the registry reads from an exchange in flight, and what it settles on one. */
 type TrackedExchange = Pick<Exchange, 'status' | 'outcome' | 'settleOutcome' | 'noteStatus' | 'failure' | 'onEnd'>
 
-/** The code of a request the kernel itself cut for its time: the whole request ran past its ceiling, or its body fell silent. */
+/** The code of a request the listener itself cut for its time: the whole request ran past its ceiling, or its body fell silent. */
 export type RequestCut = 'request-timeout' | 'request-idle'
 
 /** The sockets of one service and the exchanges in flight on each of them. */
@@ -43,7 +43,7 @@ export interface Connections {
    */
   clientError(error: Error, socket: Socket): void
   /**
-   * Cuts a request the kernel's own clock found late, by the routine of Node's request timeout: the bare 408 when no head is out on the
+   * Cuts a request the listener's own clock found late, by the routine of Node's request timeout: the bare 408 when no head is out on the
    * connection and the socket can carry it, else a destroyed socket; the outcome `request-timeout` for every exchange on the connection
    * that has none; one failure event per connection, which names the method and the route or path of the exchange that ran out.
    * It does nothing to an exchange that already has an outcome, and reports nothing on a connection that already reported a fault.

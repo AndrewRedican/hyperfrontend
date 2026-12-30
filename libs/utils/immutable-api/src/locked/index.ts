@@ -1,5 +1,5 @@
 /**
- * Decorator for binding methods with immutable this context.
+ * Method decorator that blocks reassignment and binds the method to its instance.
  *
  * @module @hyperfrontend/immutable-api-utils/locked
  */

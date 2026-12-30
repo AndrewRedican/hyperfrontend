@@ -4,7 +4,7 @@ import { sep } from 'node:path'
 /**
  * Computes the default scope to pre-select in the `scope` step.
  *
- * Algorithm (matches locked decision D3):
+ * Algorithm:
  *   1. A single candidate wins outright.
  *   2. Otherwise, if one candidate's path is a prefix of every other
  *      candidate's path, that nearest common ancestor wins.

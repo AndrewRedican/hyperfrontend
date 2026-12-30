@@ -3,6 +3,7 @@
  *
  * @module @hyperfrontend/ui-utils
  */
+export type { SetupAudioOptions } from './audio'
 export type { Rgb } from './color'
 export type { StyleFn, CreateFn } from './component'
 export type {

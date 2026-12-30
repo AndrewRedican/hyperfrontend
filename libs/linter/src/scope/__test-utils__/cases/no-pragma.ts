@@ -4,6 +4,7 @@
  * @module scope/__test-utils__/cases/no-pragma
  */
 
+/** File name, source text and the scopes the reference scope manager records for this case */
 export const NO_PRAGMA = {
   name: 'no-pragma.tsx',
   source: `import React from 'react'

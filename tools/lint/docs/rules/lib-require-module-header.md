@@ -8,7 +8,7 @@ This rule ensures that all entry point files (main and secondary) in publishable
 
 The description is the text before the first block tag. It is what a reader sees beside the module in generated API documentation, so it has one job: name the capability or responsibility the module exposes. It is not a README, not an implementation walkthrough, and not a restatement of the module path.
 
-Four things are checked, in order:
+Five things are checked, in order:
 
 | Check                                                                                                     | Default |
 | --------------------------------------------------------------------------------------------------------- | ------- |
@@ -153,11 +153,11 @@ Files that don't match these criteria are ignored by this rule.
 }
 ```
 
-| Option                 | Type    | Default | Meaning                                                                                                                                                          |
-| ---------------------- | ------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `maxDescriptionLength` | integer | `200`   | Longest permitted description, in characters. Chosen so nine in ten existing headers already comply; the ones that do not are the ones that stopped summarizing. |
-| `minDescriptionLength` | integer | `24`    | Shortest permitted description. A floor against an empty gesture, not a target.                                                                                  |
-| `minSubstantiveWords`  | integer | `3`     | How many distinct words the description must add beyond its own module path and the shared filler vocabulary.                                                    |
+| Option                 | Type    | Default | Meaning                                                                                                              |
+| ---------------------- | ------- | ------- | -------------------------------------------------------------------------------------------------------------------- |
+| `maxDescriptionLength` | integer | `200`   | Longest permitted description, in characters: room for a summary, and a description past it has stopped summarizing. |
+| `minDescriptionLength` | integer | `24`    | Shortest permitted description. A floor against an empty gesture, not a target.                                      |
+| `minSubstantiveWords`  | integer | `3`     | How many distinct words the description must add beyond its own module path and the shared filler vocabulary.        |
 
 ## When Not To Use It
 

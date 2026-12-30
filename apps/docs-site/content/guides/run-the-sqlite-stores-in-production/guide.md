@@ -6,6 +6,8 @@ You will run a service that keeps its state in one SQLite file knowing what each
 
 The examples come from a small service that hands out invitation codes: a code is an entry of the key-value store that is taken when it is redeemed, and each redemption is a record in the audit log.
 
+The links marked "example" lead to the statistics service of this project, which runs on these stores.
+
 ## 1. Open the stores first and close them last
 
 Call [`openSqliteStores`](/docs/libraries/server/store/sqlite#api-openSqliteStores) at the top of the start function of [`defineService`](/docs/libraries/server#api-defineService). Close the stores when the listener fails to start, and otherwise after it, so that no request in flight meets a closed store:
@@ -69,6 +71,8 @@ export const service = defineService({
 })
 ```
 
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/statistics/src/statistics.ts#L169-L194)
+
 The [`path`](/docs/libraries/server/store/sqlite#api-SqliteOptions-prop-path) is absolute and its directory exists, on a volume of the machine itself. The open is synchronous, so a file that cannot be opened stops the service ahead of its `started` line. With `STORE_PATH=/var/lib/invites/store.db` and no such directory, the output begins:
 
 ```text
@@ -112,9 +116,9 @@ A call of the stores holds the lock for one statement or one short transaction. 
 
 ## 4. Keep every process on the file on one machine
 
-Two processes may open one file: the old and the new process of a deploy, or two replicas on one volume. They can open a new file on the same instant. Each sees what the other committed at once, so a code created by one process is redeemed by the other, and a `take` gives an entry to one of them: of two processes that redeem one code at the same moment, one answers 200 and the other 404.
+Two processes may open one file: the old and the new process of a deploy, or two replicas on one volume. They can open a new file on the same instant. Each sees what the other committed at once, so a code created by one process is redeemed by the other, and a `take` gives an entry to one of them: of two processes that redeem one code at the same moment, one answers 200 and the other 404. [(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/.railway/railway.ts#L338-L343)
 
-A file on a network share is refused when it is opened, with `ERR_STORE_SQLITE_WAL_UNAVAILABLE`. Replicas on more than one machine take an implementation of the same store interfaces over a database they share. What a newer release may change in the file while an older one still runs on it is under [one SQLite file](/docs/libraries/server/architecture#one-sqlite-file).
+A file on a network share is refused when it is opened, with `ERR_STORE_SQLITE_WAL_UNAVAILABLE`. Replicas on more than one machine take an implementation of the same store interfaces over a database they share. What a newer release may change in the file while an older one still runs on it is under [upgrades and rollbacks](/docs/libraries/server/store/sqlite#upgrades-and-rollbacks).
 
 ## 5. Take backups from a schedule
 
@@ -156,7 +160,7 @@ return {
 }
 ```
 
-Close the schedule first, then the listener, then the stores. A service that starts its schedule beside its listener and closes it ahead of the listener: e.g. [apps/statistics/src/statistics.ts#L132-L190](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/statistics/src/statistics.ts#L132-L190).
+Close the schedule first, then the listener, then the stores. A service that starts its schedule beside its listener and closes it ahead of the listener: e.g. [apps/statistics/src/statistics.ts#L134-L194](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/statistics/src/statistics.ts#L134-L194).
 
 A backup is a complete copy of the database as of one moment, in one file: every entry, record, document and job of every tenant, the writes that are still in the [write-ahead log](https://www.sqlite.org/wal.html) included. The blobs of a [`directoryBlobStore`](/docs/libraries/server/store#api-directoryBlobStore) and the logs of a [`fileAuditLog`](/docs/libraries/server/store#api-fileAuditLog) are directories of their own, copied with a file tool.
 
@@ -229,4 +233,4 @@ In production, two lines are worth an alert. A request line with `failure=store-
 turn schedule=store-sweep outcome=failed ms=503 failures=1 since=1001 failure=store-busy
 ```
 
-Either one means something held the write lock for longer than the busy timeout. The codes a store rejects with are under [store failures and bounds](/docs/libraries/server/architecture#store-failures-and-bounds).
+Either one means something held the write lock for longer than the busy timeout. The codes a store rejects with are under [store failures](/docs/libraries/server/store#failures).

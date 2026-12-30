@@ -37,11 +37,11 @@
 
 <p align="center">
   <a href="https://www.hyperfrontend.dev/docs/libraries/utils/ui/">
-    <img width="640" height="360" src="https://www.hyperfrontend.dev/media/ui-utils-teardown/hero.gif" alt="Two panels of counters over six mount and unmount cycles: on the left, red bars for style elements, ResizeObservers and listeners climb to six and stay there; on the right, the same three counters in green rise and drop back to zero every cycle">
+    <img width="640" height="360" src="https://www.hyperfrontend.dev/media/ui-utils-overlay/hero.gif" alt="The quick start run a step at a time beside a host page: a style element joins the head, an overlay joins the body and outlines a third-party widget, stays on it while the widget grows and the page scrolls, and the three returned teardowns remove the listeners, the overlay and the style element">
   </a>
 </p>
 
-Modular DOM utilities for dynamic styling, gesture detection, element lifecycle, and color manipulation.
+DOM utilities that hand back their own teardown, for embeds, overlays and scripts that run without a framework.
 
 • 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/ui/)
 • 👉 See [**API reference**](https://www.hyperfrontend.dev/docs/libraries/utils/ui/#api-reference)
@@ -49,20 +49,40 @@ Modular DOM utilities for dynamic styling, gesture detection, element lifecycle,
 
 ## What is @hyperfrontend/ui-utils?
 
-Sometimes a framework is not on the table. You are writing an embed that drops into someone else's page, a debug overlay, a script tag, a canvas experiment: something where React would be more runtime than the thing it wraps. So you are back to `document.createElement` and `appendChild`, a `<style>` tag you have to remember to remove, and a `ResizeObserver` you have to remember to disconnect. This package is that pile of chores, written once and tested.
+Plain functions over plain DOM nodes, for code that cannot bring a framework or would rather not: an embed on someone else's page, a debug overlay, a script-tag snippet, a canvas experiment. They cover the chores you would otherwise write by hand there, such as creating and showing elements, injecting styles, following another element's size and waiting for a node to render.
 
-The parts worth the install:
+Anything that attaches something to the page returns the function that detaches it.
 
-- [`createElement`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-createElement) gives you the node plus attach, detach, show, and hide, with an opacity transition when you pass a duration.
-- [`addStylesheet`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/style/#api-addStylesheet) injects real CSS and hands back the function that removes it, so your rules leave when your widget does.
-- [`syncElementDimensions`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-syncElementDimensions) pins an overlay to an element you do not control and keeps it there through resizes.
-- [`getElementAsync`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-getElementAsync) polls for a node that has not rendered yet and returns a cancel function.
-- [`createGestureListener`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/event/#api-createGestureListener) covers Escape and pinch-out with one cleanup.
-- [`setupAudio`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/audio/#api-setupAudio) waits for the click or touch that browsers require before an `AudioContext` will start.
+### Key Features
 
-Anything that attaches something gives you back the function that detaches it.
+- **[Stylesheets that leave with your widget](https://www.hyperfrontend.dev/docs/libraries/utils/ui/style/#api-addStylesheet)** - Inject CSS from a string or a style map and get back the function that removes it
+- **[Elements with a lifecycle](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-createElement)** - Attach, detach, show and hide, with an opacity transition when you pass a duration
+- **[Overlays that follow a node you do not own](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-syncElementDimensions)** - Copy its size and position onto yours through every resize and scroll, even before it has rendered
+- **[Waiting for late nodes](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-getElementAsync)** - Poll for an element that has not rendered yet, with a function that cancels the wait
+- **[Gestures](https://www.hyperfrontend.dev/docs/libraries/utils/ui/event/#api-createGestureListener)** - Escape and pinch-out behind one listener, removed by one call
+- **[Audio unlock](https://www.hyperfrontend.dev/docs/libraries/utils/ui/audio/#api-setupAudio)** - An [`AudioContext`](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext) that starts on the click or tap browsers require first
+- **[CSS selector builder](https://www.hyperfrontend.dev/docs/libraries/utils/ui/selector/#api-CssSelector)** - Chainable parts that reject a malformed name as you add it
+- **[Color conversion](https://www.hyperfrontend.dev/docs/libraries/utils/ui/color/)** - Hex, RGB and CSS color strings in both directions, with alpha
 
-At a glance:
+### Architecture Highlights
+
+Every entry point imports on its own, so `import { hexToRgb } from '@hyperfrontend/ui-utils/color'` costs the color conversions and nothing else, which matters when an embed has a few kilobytes to spend. The only dependencies are other hyperfrontend utility packages.
+
+## Why Use @hyperfrontend/ui-utils?
+
+Without a framework, the alternative is hand-written DOM code, and it leaks in predictable ways: a [`<style>`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/style) tag that outlives the widget it styled, a [`ResizeObserver`](https://developer.mozilla.org/en-US/docs/Web/API/ResizeObserver) nobody disconnected, a poll still running after its element showed up. Mount the widget again and each of those doubles, as the animation above shows. Here every call that attaches something gives you its remover, so teardown is a list of functions you already hold.
+
+It is not a component framework: there is no state, rendering or reactivity. Once a widget needs those, mount one.
+
+## Installation
+
+```bash
+npm install @hyperfrontend/ui-utils
+```
+
+## Quick Start
+
+An overlay pinned to a third-party element, removed again without a trace:
 
 ```typescript
 import { createElement, syncElementDimensions } from '@hyperfrontend/ui-utils/element'
@@ -77,10 +97,10 @@ const [, removeStyles] = addStylesheet(
 
 const hint = createElement('div', { className: 'hf-hint' })
 hint.attachTo(document.body)
-hint.show(150) // opacity transition over 150ms
 
-// follow a node you do not own, through every resize
+// follow a node you do not own, through every resize and scroll
 const stopTracking = syncElementDimensions('#third-party-widget', hint.ref)
+hint.show(200) // fades in over 0.2s, already in place
 
 // teardown leaves the page as you found it
 stopTracking()
@@ -88,102 +108,36 @@ hint.detachFromParent()
 removeStyles()
 ```
 
-### Key Features
-
-- **Modular secondary entry points** for importing one corner of the package at a time
-- **[Elements with a lifecycle](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/)** - attach, detach, show, hide, and a live [`ref`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-ElementMethods), all on the object [`createElement`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-createElement) returns
-- **[Runtime stylesheets](https://www.hyperfrontend.dev/docs/libraries/utils/ui/style/)** - inject rules from a CSS string or a style map, label them, and get the remover back
-- **[CSS selector builder](https://www.hyperfrontend.dev/docs/libraries/utils/ui/selector/)** - chainable [`id`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/selector/#api-CssSelector-method-id), `class`, [`attribute`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/selector/#api-CssSelector-method-attribute), [`nth`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/selector/#api-CssSelector-method-nth), [`childOf`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/selector/#api-CssSelector-method-childOf), and pseudo-class methods with validation
-- **[Color conversion](https://www.hyperfrontend.dev/docs/libraries/utils/ui/color/)** - hex and RGB in both directions, with alpha, plus scaled variations of a base color
-- **[Gestures](https://www.hyperfrontend.dev/docs/libraries/utils/ui/event/)** - Escape key and pinch-out behind one listener with one cleanup
-- **[Element tracking](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-onElementResize)** - `ResizeObserver` and dimension syncing that stop when you call what they returned
-- **[Mobile device detection](https://www.hyperfrontend.dev/docs/libraries/utils/ui/mobile/)** via user agent parsing
-- **[Audio unlock](https://www.hyperfrontend.dev/docs/libraries/utils/ui/audio/)** - resolves an `AudioContext` after the click or touch browsers insist on
-
-### Architecture Highlights
-
-Each capability sits behind its own secondary entry point ([`/element`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/), [`/style`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/style/), [`/selector`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/selector/), [`/color`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/color/), [`/event`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/event/), [`/audio`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/audio/), [`/mobile`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/mobile/), [`/time`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/time/), [`/misc`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/misc/), [`/component`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/component/)), so importing one never drags in the rest. Everything is built on plain browser APIs (`ResizeObserver`, touch events, Web Audio) with no third-party dependencies.
-
-## Why Use @hyperfrontend/ui-utils?
-
-### A framework is not always an option
-
-Embeds on someone else's page, browser extensions, tooling panels, canvas demos, snippets that ship as one script tag: places where you cannot mount a component tree, or would rather not pay for one. These are plain functions over plain DOM nodes, so they run under any framework or none, and they do not care what rendered the page around them.
-
-### The cleanup is the point
-
-Overlay code leaks in predictable ways: a stylesheet that outlives the widget it styled, an observer nobody disconnected, a poll still running long after the element showed up. Every function here that attaches something returns the thing that removes it, so teardown is a short list of calls you already have instead of a hunt through the document.
-
-### Following elements you do not control
-
-[`syncElementDimensions`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-syncElementDimensions) takes a source and a target, copies width, height, top, left, and position from one to the other, and repeats that on every resize of the source. Both arguments accept a selector, so the source can be a node that has not rendered yet: [`getElementAsync`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-getElementAsync) polls for it every 100ms and gives up after 10 seconds by default, and the cleanup function cancels the poll if you gave up first.
-
-### Import one corner, not the package
-
-Every capability is its own entry point, so `import { hexToRgb } from '@hyperfrontend/ui-utils/color'` pulls in the color conversions and nothing else. That matters when the whole budget for an embed is a few kilobytes.
-
-## Installation
-
-```bash
-npm install @hyperfrontend/ui-utils
-```
-
-## Quick Start
-
-```typescript
-// Element creation with lifecycle methods
-import { createElement } from '@hyperfrontend/ui-utils/element'
-
-const modal = createElement('div', {
-  className: 'modal',
-  inlineStyle: { position: 'fixed', zIndex: '1000' },
-})
-
-modal.attachTo(document.body)
-modal.show(300) // Fade in over 300ms
-modal.hide(300) // Fade out over 300ms
-modal.detachFromParent() // Clean removal
-
-// Type-safe CSS selector building
-import { CssSelector } from '@hyperfrontend/ui-utils/selector'
-
-const selector = new CssSelector('div').class('card').attribute('data-status', 'active').hover().toString() // 'div.card[data-status="active"]:hover'
-
-// Color manipulation
-import { getColorVariation, hexToRgb, rgbToHex } from '@hyperfrontend/ui-utils/color'
-
-const dimmedBlue = getColorVariation('#0066cc', 128) // 'rgba(0,51,102,0.5019607843137255)'
-const rgb = hexToRgb('#ff5500') // { r: 255, g: 85, b: 0 }
-const hex = rgbToHex(255, 85, 0) // '#ff5500'
-
-// Gesture detection with cleanup
-import { createGestureListener } from '@hyperfrontend/ui-utils/event'
-
-const cleanup = createGestureListener(() => console.log('Escape or pinch detected'))
-// Later: cleanup() to remove listeners
-```
-
 ## API Overview
 
-One rule organises the whole surface: anything that attaches something hands back the function that detaches it. [`addStylesheet`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/style/#api-addStylesheet) returns a tuple of the `<style>` element it injected and the function that removes it; [`onElementResize`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-onElementResize) and [`createGestureListener`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/event/#api-createGestureListener) return that remover on its own, one call closing all four listeners in the gesture case. Teardown is a list of functions you are already holding rather than a hunt through the document, which is what the counters above are counting.
+Each entry point below is a separate import, and the root entry re-exports them all.
 
-The second shape to know is what [`createElement`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-createElement) hands back: not the node, but an object around it carrying [`attachTo`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-ElementMethods), [`detachFromParent`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-ElementMethods), [`addChild`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-ElementMethods), [`removeChild`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-ElementMethods), [`show`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-ElementMethods), [`hide`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-ElementMethods), a [`visible`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-ElementMethods) flag, and [`ref`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-ElementMethods), the live element for anything the wrapper does not do. [`show`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-ElementMethods) and [`hide`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-ElementMethods) take an optional duration in milliseconds and transition opacity over it. The tag shorthands (`div`, [`button`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-button), `canvas` and twenty-one others) are the same function with the tag already chosen.
+| Entry                                                                            | What it holds                                                                                                               |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| [`/element`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/)     | Elements with attach, detach, show and hide; waiting for elements and following their size                                  |
+| [`/style`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/style/)         | Runtime stylesheets, and style objects turned into CSS text or applied to elements                                          |
+| [`/component`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/component/) | A run-once wrapper that builds a single styled element, such as a toast container                                           |
+| [`/event`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/event/)         | Escape and pinch-out gestures, and a synthetic mousedown at page coordinates                                                |
+| [`/audio`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/audio/)         | An [`AudioContext`](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext) started by the user's first click or tap |
+| [`/selector`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/selector/)   | A CSS selector builder and the validators behind it                                                                         |
+| [`/color`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/color/)         | Hex and RGB conversion, and darker, more transparent variations of a color                                                  |
+| [`/mobile`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/mobile/)       | Mobile browser detection from the user agent                                                                                |
+| [`/time`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/time/)           | A promise delay and a UTC timestamp formatter                                                                               |
+| [`/misc`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/misc/)           | A short, non-cryptographic string hash                                                                                      |
 
-Targets are elements or selector strings, interchangeably, and that is what lets [`syncElementDimensions`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-syncElementDimensions) pin an overlay to a third-party node before that node exists: underneath, [`getElementAsync`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-getElementAsync) polls every 100ms, gives up after 10 seconds, and the cleanup it returns cancels the poll if you gave up first.
-
-Ten secondary entry points sit beside the root one, and they exist for weight rather than filing: importing from [`@hyperfrontend/ui-utils/color`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/color/) costs the color conversions and nothing else, which is what lets any of this into an embed with a few kilobytes to spend. Two are worth naming because their names give nothing away: [`/time`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/time/) is a promise delay and a UTC timestamp formatter, and [`/misc`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/misc/) is one function, [`simpleHash`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/misc/#api-simpleHash), which turns a string into six characters (`simpleHash('hello world')` returns `'to5x38'`).
-
-Every export, option and type is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/utils/ui/#api-reference), listed under the entry point it belongs to.
+Functions that wait for an element, such as [`getElementAsync`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-getElementAsync), [`syncElementDimensions`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/element/#api-syncElementDimensions) and [`setupAudio`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/audio/#api-setupAudio), take the element or a selector for one that has not rendered yet. Every export, option and type is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/utils/ui/#api-reference), listed under its entry point.
 
 ## Compatibility
 
-<!-- hf:media start id="runtimes" scene="runtimes-ui-utils" asset="runtimes" docs="#compatibility" alt="Runs in evergreen browsers and web workers, with partial support in Node.js 18 or later" -->
+Built for the browser. [`/color`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/color/), [`/misc`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/misc/), [`/time`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/time/) and the [`CssSelector`](https://www.hyperfrontend.dev/docs/libraries/utils/ui/selector/#api-CssSelector) builder need no DOM, so they also run in Node.js and web workers.
+
+<!-- hf:media start id="runtimes" scene="runtimes-ui-utils" asset="runtimes" docs="#compatibility" alt="Runs in evergreen browsers, with partial support in Node.js 18 or later and in web workers" -->
 
 | Environment     | Supported |
 | --------------- | :-------: |
 | Node.js >= 18   |    ⚠️     |
 | Modern Browsers |    ✅     |
-| Web Workers     |    ✅     |
+| Web Workers     |    ⚠️     |
 
 <!-- hf:media end -->
 
@@ -192,8 +146,6 @@ Every export, option and type is in the [API reference](https://www.hyperfronten
 | Linux            |    ✅     |
 | macOS            |    ✅     |
 | Windows          |    ✅     |
-
-**Note:** Some DOM utilities require browser APIs; check individual exports.
 
 ### Output Formats
 

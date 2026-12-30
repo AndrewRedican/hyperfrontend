@@ -3,6 +3,7 @@
   "type": "tutorial",
   "title": "From an empty folder to a released package",
   "problem": "Taking a library from its first commit to npm usually means six tools that each keep their own configuration and have to be kept agreeing: a task runner such as nx or turborepo, changesets, eslint, jest, commitlint and husky.",
+  "description": "Take a TypeScript library from an empty folder to an npm release with one toolchain in place of nx, changesets, eslint, jest, commitlint and husky.",
   "outcome": "A library built, linted and tested by one workspace, committed through a guided prompt and a checked message, versioned and proposed in a pull request by one push, checked in CI where the change reaches, then merged, packed for npm with its changelog and released with notes taken from that changelog.",
   "priority": "P0",
   "packages": [

@@ -7,13 +7,5 @@ export function generateMetadata(): Metadata {
 }
 
 export default function ServerPage() {
-  return (
-    <LibraryDocPage
-      title="Server"
-      packageName="@hyperfrontend/server"
-      slug="server"
-      category="core"
-      fallbackDescription="Build Node.js HTTP services that start, stop and fail cleanly, with sign-in, storage and scheduled jobs built in."
-    />
-  )
+  return <LibraryDocPage title="Server" packageName="@hyperfrontend/server" slug="server" category="core" />
 }

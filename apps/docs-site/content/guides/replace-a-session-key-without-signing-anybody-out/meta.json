@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to replace a session key without signing anybody out",
   "problem": "The key my service seals its session cookies under has to be replaced, and swapping the variable signs every person out at once, while a rolling deploy with a new first key has replicas refusing the cookies their neighbours just sealed.",
+  "description": "Rotate the key that seals session cookies over three rolling deploys while everyone stays signed in, and revoke the sessions that do need to end.",
   "outcome": "The new key added to the ring, then moved first, then left alone in it, over three deploys in which every signed-in person stays signed in, with the log annotation that shows each deploy working, and a revocation in place for the sessions that do have to end.",
   "priority": "P1",
   "packages": ["@hyperfrontend/server"],

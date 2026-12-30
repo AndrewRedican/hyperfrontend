@@ -1,11 +1,15 @@
 'use client'
 
+import type { ApiListing, LandingModule } from './api-entries'
+import type { KindGroups } from './api-exports'
 import type { ApiHeadingLevel } from './heading-level'
 import type { TypeDocOutput, TypeDocNode } from './types'
 import { Fragment, useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { requestAnimationFrame, setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { AnchorLink } from '../anchor-link'
+import { ApiAnchors, useApiAnchor } from './api-anchors'
+import { landingModel } from './api-entries'
 import { collectModules, groupByKind, moduleImportPath } from './api-exports'
 import { CopyButton } from './copy-button'
 import { FunctionSignature } from './function-signature'
@@ -20,16 +24,25 @@ interface ModuleGroupedViewProps {
   initialHash?: string
 }
 
+/** One module as the grouped view lists it, after the search filter. */
 interface ModuleGroup {
-  name: string
-  displayName: string
-  description: string
-  exports: TypeDocNode[]
+  /** The module and what it renders */
+  page: LandingModule
+  /** Declarations this module is home to that match the search */
+  own: LandingModule['own']
+  /** Names documented under another module that match the search */
+  listed: ApiListing[]
 }
+
+/** The attribute naming the module a contents panel belongs to, so a hash can open the right one. */
+const MODULE_ATTRIBUTE = 'data-module'
 
 /**
  * Renders API documentation grouped by module/entry-point
  * Used for libraries with multiple entry points like network-protocol, state-machine, ui-utils
+ *
+ * Each declaration is documented once, under its home module (see `landingModel`), and listed
+ * by name under every other module exporting it, so each `api-` id is on the page once.
  * @param props - Component props
  * @param props.data - TypeDoc output data to render
  * @param props.searchQuery - Optional search query to filter exports
@@ -38,21 +51,19 @@ interface ModuleGroup {
 export function ModuleGroupedView({ data, searchQuery = '', initialHash }: ModuleGroupedViewProps) {
   const [expandedModules, setExpandedModules] = useState<Set<string>>(createSet())
 
-  const allModules = useMemo(() => collectModules(data), [data])
+  const pages = useMemo(() => landingModel(collectModules(data)), [data])
 
   const modules = useMemo(() => {
-    const groups: ModuleGroup[] = []
     const query = searchQuery.toLowerCase()
-
-    for (const module of allModules) {
-      const exports = query ? module.exports.filter((c) => c.name.toLowerCase().includes(query)) : module.exports
-      if (exports.length > 0) {
-        groups.push({ name: module.name, displayName: formatModuleName(module.name), description: module.description, exports })
-      }
+    const matches = (name: string) => !query || name.toLowerCase().includes(query)
+    const groups: ModuleGroup[] = []
+    for (const page of pages) {
+      const own = page.own.filter(({ node }) => matches(node.name))
+      const listed = page.listed.filter((listing) => matches(listing.name))
+      if (own.length + listed.length > 0) groups.push({ page, own, listed })
     }
-
     return groups
-  }, [allModules, searchQuery])
+  }, [pages, searchQuery])
 
   const toggleModule = (moduleName: string) => {
     setExpandedModules((prev) => {
@@ -67,7 +78,7 @@ export function ModuleGroupedView({ data, searchQuery = '', initialHash }: Modul
   }
 
   const expandAll = () => {
-    setExpandedModules(createSet(modules.map((m) => m.name)))
+    setExpandedModules(createSet(modules.map((m) => m.page.module.name)))
   }
 
   const collapseAll = () => {
@@ -75,102 +86,51 @@ export function ModuleGroupedView({ data, searchQuery = '', initialHash }: Modul
   }
 
   /**
-   * Scrolls to an element and highlights it temporarily
+   * Opens the module whose contents hold the element a hash names, then scrolls to the element
+   * and highlights it for a moment.
    */
-  const scrollToElement = useCallback((hash: string) => {
+  const reveal = useCallback((hash: string) => {
+    const element = document.getElementById(decodeURIComponent(hash.replace(/^#/, '')))
+    if (!element) return
+    const owner = element.closest(`[${MODULE_ATTRIBUTE}]`)?.getAttribute(MODULE_ATTRIBUTE)
+    if (owner) setExpandedModules((prev) => (prev.has(owner) ? prev : createSet([...prev, owner])))
     requestAnimationFrame(() => {
-      const element = document.querySelector(hash)
-      if (element) {
+      requestAnimationFrame(() => {
         element.scrollIntoView({ behavior: 'smooth', block: 'start' })
         element.classList.add('ring-2', 'ring-primary-500', 'ring-offset-2')
         setTimeout(() => {
           element.classList.remove('ring-2', 'ring-primary-500', 'ring-offset-2')
         }, 2000)
-      }
+      })
     })
   }, [])
 
   useEffect(() => {
-    if (!initialHash) return
-
-    const match = initialHash.match(/^#api-([^-]+)/)
-    if (!match) return
-
-    const targetName = match[1]
-
-    for (const module of modules) {
-      const hasTarget = module.exports.some((exp) => exp.name === targetName)
-      if (hasTarget) {
-        setExpandedModules((prev) => {
-          const next = createSet(prev)
-          next.add(module.name)
-          return next
-        })
-
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            scrollToElement(initialHash)
-          })
-        })
-        break
-      }
-    }
-  }, [initialHash, modules, scrollToElement])
+    if (initialHash) reveal(initialHash)
+  }, [initialHash, reveal])
 
   const prevSearchQuery = useRef(searchQuery)
 
   useEffect(() => {
     if (searchQuery && searchQuery !== prevSearchQuery.current) {
-      const matchingModules = modules.filter((m) => m.exports.length > 0).map((m) => m.name)
-      setExpandedModules(createSet(matchingModules))
+      setExpandedModules(createSet(modules.map((m) => m.page.module.name)))
     }
     prevSearchQuery.current = searchQuery
   }, [searchQuery, modules])
 
   useEffect(() => {
     const handleHashChange = () => {
-      const hash = window.location.hash
-      if (!hash) return
-
-      const element = document.querySelector(hash)
-      if (element) {
-        scrollToElement(hash)
-        return
-      }
-
-      const match = hash.match(/^#api-([^-]+)/)
-      if (!match) return
-
-      const targetName = match[1]
-
-      for (const module of modules) {
-        const hasTarget = module.exports.some((exp) => exp.name === targetName)
-        if (hasTarget) {
-          setExpandedModules((prev) => {
-            const next = createSet(prev)
-            next.add(module.name)
-            return next
-          })
-
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              scrollToElement(hash)
-            })
-          })
-          break
-        }
-      }
+      if (window.location.hash) reveal(window.location.hash)
     }
-
     window.addEventListener('hashchange', handleHashChange)
     return () => window.removeEventListener('hashchange', handleHashChange)
-  }, [modules, scrollToElement])
+  }, [reveal])
 
   if (modules.length === 0) {
     return <div className="text-sm text-slate-500 dark:text-slate-400 py-4">No modules found in this package.</div>
   }
 
-  const totalExports = modules.reduce((sum, m) => sum + m.exports.length, 0)
+  const totalDeclarations = modules.reduce((sum, m) => sum + m.own.length, 0)
   const allExpanded = expandedModules.size === modules.length
   const noneExpanded = expandedModules.size === 0
 
@@ -199,16 +159,17 @@ export function ModuleGroupedView({ data, searchQuery = '', initialHash }: Modul
           </div>
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          {modules.length} modules · {totalExports} total exports
+          {modules.length} modules · {totalDeclarations} declarations, each documented under the most specific module exporting it
         </p>
       </div>
 
       {/* Module list */}
       <div className="space-y-4">
-        {modules.map((module) => {
+        {modules.map(({ page, own, listed }) => {
+          const module = page.module
           const isExpanded = expandedModules.has(module.name)
-
-          const { functions, classes, interfaces, types, variables, namespaces } = groupByKind(module.exports)
+          const groups = groupByKind(own.map(({ node }) => node))
+          const anchored = createSet(own.filter((entry) => entry.anchored).map((entry) => entry.node))
           const fullImportPath = moduleImportPath(data.name, module.name)
           const importStatement = `import {} from '${fullImportPath}'`
           const moduleId = `module-${module.name.replace(/\//g, '-')}`
@@ -243,12 +204,13 @@ export function ModuleGroupedView({ data, searchQuery = '', initialHash }: Modul
                 </div>
                 <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-end">
                   <ExportBadges
-                    functions={functions.length}
-                    classes={classes.length}
-                    interfaces={interfaces.length}
-                    types={types.length}
-                    variables={variables.length}
-                    namespaces={namespaces.length}
+                    functions={groups.functions.length}
+                    classes={groups.classes.length}
+                    interfaces={groups.interfaces.length}
+                    types={groups.types.length}
+                    variables={groups.variables.length}
+                    namespaces={groups.namespaces.length}
+                    listed={listed.length}
                   />
                   <CopyButton text={importStatement} size="sm" />
                 </div>
@@ -257,86 +219,34 @@ export function ModuleGroupedView({ data, searchQuery = '', initialHash }: Modul
               {/* why: the contents are in the document whether or not the module is open, hidden rather than absent, so the reference is there for a crawler and for find-in-page and opening a module reveals rather than renders */}
               <div
                 id={`${moduleId}-contents`}
+                {...{ [MODULE_ATTRIBUTE]: module.name }}
                 hidden={!isExpanded}
                 className="p-4 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700"
               >
-                {functions.length > 0 && (
-                  <div className="mb-6 last:mb-0">
-                    <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2 flex items-center gap-2">
-                      <span className="text-blue-500">ƒ</span> Functions
-                    </h4>
-                    <div className="divide-y divide-slate-200 dark:divide-slate-800">
-                      {functions.map((fn) => (
-                        <FunctionSignature key={fn.id} node={fn} searchQuery={searchQuery} level={5} />
-                      ))}
+                {KIND_HEADINGS.map(([key, heading, iconClass, icon]) =>
+                  groups[key].length === 0 ? null : (
+                    <div key={key} className="mb-6 last:mb-0">
+                      <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2 flex items-center gap-2">
+                        <span className={iconClass}>{icon}</span> {heading}
+                      </h4>
+                      <div className="divide-y divide-slate-200 dark:divide-slate-800">
+                        {groups[key].map((node) => (
+                          <ApiAnchors key={node.id} enabled={anchored.has(node)}>
+                            {key === 'functions' ? (
+                              <FunctionSignature node={node} searchQuery={searchQuery} level={5} />
+                            ) : key === 'namespaces' ? (
+                              <NamespaceSection node={node} searchQuery={searchQuery} level={5} />
+                            ) : (
+                              <TypeDefinition node={node} searchQuery={searchQuery} level={5} />
+                            )}
+                          </ApiAnchors>
+                        ))}
+                      </div>
                     </div>
-                  </div>
+                  )
                 )}
 
-                {classes.length > 0 && (
-                  <div className="mb-6 last:mb-0">
-                    <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2 flex items-center gap-2">
-                      <span className="text-amber-500">◇</span> Classes
-                    </h4>
-                    <div className="divide-y divide-slate-200 dark:divide-slate-800">
-                      {classes.map((cls) => (
-                        <TypeDefinition key={cls.id} node={cls} searchQuery={searchQuery} level={5} />
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {interfaces.length > 0 && (
-                  <div className="mb-6 last:mb-0">
-                    <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2 flex items-center gap-2">
-                      <span className="text-purple-500">◈</span> Interfaces
-                    </h4>
-                    <div className="divide-y divide-slate-200 dark:divide-slate-800">
-                      {interfaces.map((iface) => (
-                        <TypeDefinition key={iface.id} node={iface} searchQuery={searchQuery} level={5} />
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {types.length > 0 && (
-                  <div className="mb-6 last:mb-0">
-                    <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2 flex items-center gap-2">
-                      <span className="text-teal-500">◆</span> Types
-                    </h4>
-                    <div className="divide-y divide-slate-200 dark:divide-slate-800">
-                      {types.map((type) => (
-                        <TypeDefinition key={type.id} node={type} searchQuery={searchQuery} level={5} />
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {variables.length > 0 && (
-                  <div className="mb-6 last:mb-0">
-                    <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2 flex items-center gap-2">
-                      <span className="text-green-500">●</span> Variables
-                    </h4>
-                    <div className="divide-y divide-slate-200 dark:divide-slate-800">
-                      {variables.map((v) => (
-                        <TypeDefinition key={v.id} node={v} searchQuery={searchQuery} level={5} />
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {namespaces.length > 0 && (
-                  <div className="mb-6 last:mb-0">
-                    <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2 flex items-center gap-2">
-                      <span className="text-orange-500">⧫</span> Namespaces
-                    </h4>
-                    <div className="divide-y divide-slate-200 dark:divide-slate-800">
-                      {namespaces.map((ns) => (
-                        <NamespaceSection key={ns.id} node={ns} searchQuery={searchQuery} level={5} />
-                      ))}
-                    </div>
-                  </div>
-                )}
+                {listed.length > 0 && <ListedNames listed={listed} packageName={data.name} />}
               </div>
             </div>
           )
@@ -346,20 +256,63 @@ export function ModuleGroupedView({ data, searchQuery = '', initialHash }: Modul
   )
 }
 
+/** The kind sections a module's contents list, in page order: group, heading, glyph colour, glyph. */
+const KIND_HEADINGS: Array<[keyof KindGroups, string, string, string]> = [
+  ['functions', 'Functions', 'text-blue-500', 'ƒ'],
+  ['classes', 'Classes', 'text-amber-500', '◇'],
+  ['interfaces', 'Interfaces', 'text-purple-500', '◈'],
+  ['types', 'Types', 'text-teal-500', '◆'],
+  ['variables', 'Variables', 'text-green-500', '●'],
+  ['enums', 'Enums', 'text-orange-500', '⬡'],
+  ['namespaces', 'Namespaces', 'text-orange-500', '⧫'],
+]
+
+/** Props for {@link ListedNames}. */
+interface ListedNamesProps {
+  /** Names documented under another module */
+  listed: ApiListing[]
+  /** The package's npm name */
+  packageName: string
+}
+
 /**
- * Format a module name like "browser/channel" to "Browser Channel"
- * @param name - The module name to format
+ * The names a module exports that another module documents, grouped by that module, each a
+ * jump to its documentation and, where the page holds no other anchor for the name, its anchor.
+ * @param props - See {@link ListedNamesProps}.
+ * @param props.listed - Names documented under another module
+ * @param props.packageName - The package's npm name
+ * @returns The list
  */
-function formatModuleName(name: string): string {
-  return name
-    .split('/')
-    .map((part) =>
-      part
-        .split('-')
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(' ')
-    )
-    .join(' / ')
+function ListedNames({ listed, packageName }: ListedNamesProps) {
+  const owners = [...createSet(listed.map((listing) => listing.owner))].sort((a, b) => a.name.localeCompare(b.name))
+  return (
+    <div className="mb-6 last:mb-0">
+      <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2 flex items-center gap-2">
+        <span className="text-slate-400">↗</span> Also exported here
+      </h4>
+      <dl className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+        {owners.map((owner) => (
+          <div key={owner.name} className="py-2">
+            <dt className="font-mono text-slate-500 dark:text-slate-400 break-all">{moduleImportPath(packageName, owner.name)}</dt>
+            <dd className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+              {listed
+                .filter((listing) => listing.owner === owner)
+                .map((listing) => (
+                  <a
+                    key={listing.name}
+                    id={listing.anchored ? `api-${listing.name}` : undefined}
+                    href={`#api-${listing.ownerName}`}
+                    className="font-mono text-slate-700 hover:text-primary-600 hover:underline dark:text-slate-300 dark:hover:text-primary-400"
+                  >
+                    {listing.name}
+                  </a>
+                ))}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
 }
 
 /** Props for {@link ImportPath}. */
@@ -420,9 +373,11 @@ interface ExportBadgesProps {
   types: number
   variables: number
   namespaces: number
+  /** Names documented under another module */
+  listed: number
 }
 
-function ExportBadges({ functions, classes, interfaces, types, variables, namespaces }: ExportBadgesProps) {
+function ExportBadges({ functions, classes, interfaces, types, variables, namespaces, listed }: ExportBadgesProps) {
   return (
     <div className="flex flex-wrap gap-1">
       {functions > 0 && (
@@ -455,6 +410,11 @@ function ExportBadges({ functions, classes, interfaces, types, variables, namesp
           {namespaces} ns
         </span>
       )}
+      {listed > 0 && (
+        <span className="px-1.5 py-0.5 text-xs rounded-sm bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300">
+          {listed} also
+        </span>
+      )}
     </div>
   )
 }
@@ -480,11 +440,12 @@ function NamespaceSection({ node, searchQuery = '', level = 3 }: NamespaceSectio
   const contentsId = `api-${node.name}-members`
 
   const childCount = node.children?.length ?? 0
+  const id = useApiAnchor(`api-${node.name}`)
 
   return (
-    <div className="pt-8 pb-3 first:pt-0" id={`api-${node.name}`}>
+    <div className="pt-8 pb-3 first:pt-0" id={id}>
       <div className="flex items-center gap-2 group">
-        <AnchorLink id={`api-${node.name}`} />
+        {id && <AnchorLink id={id} />}
         {/* why: the disclosure is a button inside the namespace's heading, so the outline names the namespace and the control that opens it is operable as one */}
         <Symbol className="api-symbol min-w-0 flex-1 text-slate-900 dark:text-white">
           <button

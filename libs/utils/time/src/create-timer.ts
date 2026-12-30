@@ -8,13 +8,14 @@ export interface Timer {
   readonly pause: () => void
   /** Reinstates the progression of tracked time. */
   readonly resume: () => void
-  /** Assigns a new wait time before function is invoked. */
+  /** Starts the wait over, from `newDelay` or the original delay, and runs it, whatever state the timer was in. */
   readonly reset: (newDelay?: number) => void
 }
 
 /**
  * Invokes callback function after the designated time has passed, much like a timer.
  * Allows you to pause, resume, or reset the progress of time tracked.
+ * The timer is created idle: nothing is scheduled until the first `resume` or `reset`.
  *
  * The delay is waited whole, however long it is: one beyond the 2147483647 milliseconds a single timer holds,
  * about 24.8 days, is spent as a chain of timers, and pausing during any of them banks what is left of the whole delay.

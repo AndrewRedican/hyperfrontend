@@ -476,6 +476,20 @@
     }
   },
   {
+    "id": "no-duplicate-headings",
+    "family": "conventions",
+    "language": "markdown",
+    "fixable": false,
+    "presets": {}
+  },
+  {
+    "id": "no-em-dashes",
+    "family": "conventions",
+    "language": "markdown",
+    "fixable": false,
+    "presets": {}
+  },
+  {
     "id": "no-empty",
     "family": "core",
     "language": "code",
@@ -544,6 +558,13 @@
     "presets": {
       "CODE_RULES": "error"
     }
+  },
+  {
+    "id": "no-filler-prose",
+    "family": "conventions",
+    "language": "markdown",
+    "fixable": false,
+    "presets": {}
   },
   {
     "id": "no-global-assign",
@@ -622,6 +643,13 @@
     "id": "no-namespace-import",
     "family": "conventions",
     "language": "code",
+    "fixable": false,
+    "presets": {}
+  },
+  {
+    "id": "no-near-duplicate-paragraphs",
+    "family": "conventions",
+    "language": "markdown",
     "fixable": false,
     "presets": {}
   },

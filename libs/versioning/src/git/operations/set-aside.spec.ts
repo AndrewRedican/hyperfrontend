@@ -457,8 +457,19 @@ describe('setAsideStaged in a real repository', () => {
     expect(existsSync(dir.resolve('repo/.git/versioning-set-aside'))).toBe(true)
   })
 
-  it('refuses a kept path holding a character outside the accepted set', () => {
-    expect(() => setAsideStaged({ cwd: dir.resolve('repo'), keep: ['package$name.json'] })).toThrow('Invalid character in path')
+  it('keeps only the named path when its name holds glob and shell characters', () => {
+    const named = 'ws/packages/@acme/[id] $x é.json'
+    const lookalike = 'ws/packages/@acme/i $x é.json'
+    dir.write(`repo/${named}`, '{}\n')
+    dir.write(`repo/${lookalike}`, '{}\n')
+    git(['add', '--', named, lookalike])
+    setAsideStaged({ cwd: dir.resolve('repo'), keep: [named] })
+
+    expect(git(['-c', 'core.quotepath=false', 'diff', '--cached', '--name-only'])).toBe(named)
+  })
+
+  it('refuses a kept path holding a control character', () => {
+    expect(() => setAsideStaged({ cwd: dir.resolve('repo'), keep: ['package\u0001name.json'] })).toThrow('Invalid character in path')
   })
 
   it('puts back the whole index on a branch with no commit yet', () => {

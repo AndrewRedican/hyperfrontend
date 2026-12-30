@@ -312,16 +312,16 @@ export interface FlowConfig {
   /** Track dependencies for cascade bumps */
   readonly trackDeps?: boolean
 
-  /** Branch allowed for releases */
+  /** Release branch name, for custom steps to read from `ctx.config`; no built-in step checks it */
   readonly releaseBranch?: string
 
   /** Base version for first release */
   readonly firstReleaseVersion?: string
 
-  /** Allow prerelease versions */
+  /** Whether prereleases are allowed, for custom steps to read from `ctx.config`; no built-in step reads it */
   readonly allowPrerelease?: boolean
 
-  /** Prerelease identifier (e.g., 'alpha', 'beta') */
+  /** Prerelease identifier (e.g., 'alpha', 'beta'), for custom steps to read from `ctx.config`; no built-in step reads it */
   readonly prereleaseId?: string
 
   /**
@@ -346,7 +346,7 @@ export interface FlowConfig {
    * Repository resolution configuration for compare URL generation.
    *
    * Controls how repository information is resolved:
-   * - `'disabled'`: No compare URLs generated (default, backward compatible)
+   * - `'disabled'`: No compare URLs generated (default)
    * - `'inferred'`: Auto-detect from package.json or git remote
    * - `RepositoryResolution`: Fine-grained control with explicit mode and options
    * - `RepositoryConfig`: Direct repository configuration

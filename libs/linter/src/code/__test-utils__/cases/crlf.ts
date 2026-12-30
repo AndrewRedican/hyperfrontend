@@ -4,6 +4,7 @@
  * @module code/__test-utils__/cases/crlf
  */
 
+/** File name, source text and reference parser tree of this case */
 export const CRLF = {
   name: 'crlf.ts',
   source: `const a = 1\r

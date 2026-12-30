@@ -1,6 +1,7 @@
 import type { GitCommitOptions } from './commit'
 import { execFileSync } from 'node:child_process'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
+import { LITERAL_PATHSPECS } from './argument-checks'
 import { DEFAULT_COMMIT_OPTIONS, escapeFilePath } from './commit'
 
 /**
@@ -55,7 +56,7 @@ interface GitFailure {
  */
 export function stage(files: readonly string[], options: StageOptions = {}): boolean {
   const opts = { ...DEFAULT_COMMIT_OPTIONS, ...options }
-  const args: string[] = ['add']
+  const args: string[] = [LITERAL_PATHSPECS, 'add']
 
   if (opts.all) {
     args.push('-A')
@@ -67,9 +68,7 @@ export function stage(files: readonly string[], options: StageOptions = {}): boo
     args.push('-f')
   }
 
-  for (const file of files) {
-    args.push(escapeFilePath(file))
-  }
+  args.push('--', ...files.map((file) => escapeFilePath(file)))
 
   try {
     execFileSync('git', args, {
@@ -98,7 +97,7 @@ export function stage(files: readonly string[], options: StageOptions = {}): boo
  */
 export function unstage(files: readonly string[], options: GitCommitOptions = {}): boolean {
   const opts = { ...DEFAULT_COMMIT_OPTIONS, ...options }
-  const args: string[] = ['reset', 'HEAD', '--']
+  const args: string[] = [LITERAL_PATHSPECS, 'reset', 'HEAD', '--']
 
   for (const file of files) {
     args.push(escapeFilePath(file))
@@ -187,6 +186,7 @@ export function hasStagedChanges(options: HasStagedChangesOptions = {}): boolean
 
   const args = ['diff', '--cached', '--quiet']
   if (files) {
+    args.unshift(LITERAL_PATHSPECS)
     args.push('--', ...files.map((file) => escapeFilePath(file)))
   }
 
@@ -261,6 +261,7 @@ export function discardChanges(options: DiscardChangesOptions = {}): boolean {
   const args: string[] = ['checkout', '--']
 
   if (opts.files && opts.files.length > 0) {
+    args.unshift(LITERAL_PATHSPECS)
     for (const file of opts.files) {
       args.push(escapeFilePath(file))
     }

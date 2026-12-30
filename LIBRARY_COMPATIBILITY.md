@@ -18,7 +18,7 @@
 | `@hyperfrontend/list-utils` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `@hyperfrontend/logging` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `@hyperfrontend/network-protocol` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `@hyperfrontend/nexus` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `@hyperfrontend/nexus` | ⚠️ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ |
 | `@hyperfrontend/project-scope` | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ❌ |
 | `@hyperfrontend/questions` | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ❌ |
 | `@hyperfrontend/random-generator-utils` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -27,7 +27,7 @@
 | `@hyperfrontend/string-utils` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `@hyperfrontend/testing` | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ❌ |
 | `@hyperfrontend/time-utils` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `@hyperfrontend/ui-utils` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `@hyperfrontend/ui-utils` | ⚠️ | ✅ | ⚠️ | ✅ | ✅ | ✅ | ✅ |
 | `@hyperfrontend/versioning` | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ❌ |
 | `@hyperfrontend/workspace` | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ❌ |
 
@@ -43,7 +43,7 @@ Every library runs on Linux, macOS and Windows, and is typechecked, linted, test
 - `@hyperfrontend/linter`: Needs Node.js 24.24 or later: configurations are TypeScript modules loaded through Node's own type stripping.
 - `@hyperfrontend/server`: Support is per entry point, of which there are ten: the root entry (both request contracts and the service runner), `/forward`, `/identity`, `/lines`, `/manifest`, `/shield` and `/store` are Node-only; `/store/sqlite` is Node-only, from Node.js 24; and `/policy` and `/environment` import no Node.js built-in, so they also run in a browser or a web worker once a bundler includes them. The package publishes no browser bundle of its own.
 - `@hyperfrontend/testing`: Needs Node.js 22.24 or later: the preload installs synchronous module hooks and loads TypeScript specs through Node's own type stripping.
-- `@hyperfrontend/ui-utils`: Some utilities require browser APIs; check individual exports.
+- `@hyperfrontend/ui-utils`: Support is per entry point: `/color`, `/misc`, `/time` and the `CssSelector` builder need no DOM and also run in Node.js and web workers; the other entries need a browser DOM.
 
 ## Output Formats
 
@@ -130,7 +130,7 @@ A library that runs on Node.js declares its floor by the [Node.js support policy
 | `@hyperfrontend/string-utils` | `@hyperfrontend/immutable-api-utils` |
 | `@hyperfrontend/testing` | - |
 | `@hyperfrontend/time-utils` | `@hyperfrontend/immutable-api-utils` |
-| `@hyperfrontend/ui-utils` | `@hyperfrontend/data-utils`, `@hyperfrontend/function-utils`, `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/list-utils`, `@hyperfrontend/logging`, `@hyperfrontend/random-generator-utils` |
+| `@hyperfrontend/ui-utils` | `@hyperfrontend/data-utils`, `@hyperfrontend/function-utils`, `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/list-utils` |
 | `@hyperfrontend/versioning` | `@hyperfrontend/forge`, `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/json-utils`, `@hyperfrontend/logging`, `@hyperfrontend/project-scope`, `@hyperfrontend/questions` |
 | `@hyperfrontend/workspace` | `@hyperfrontend/builder`, `@hyperfrontend/forge`, `@hyperfrontend/immutable-api-utils`, `@hyperfrontend/json-utils`, `@hyperfrontend/linter`, `@hyperfrontend/logging`, `@hyperfrontend/project-scope`, `@hyperfrontend/testing` (peer), `@hyperfrontend/versioning` |
 
@@ -227,8 +227,6 @@ flowchart TB
     ui_utils --> function_utils
     ui_utils --> immutable_api_utils
     ui_utils --> list_utils
-    ui_utils --> logging
-    ui_utils --> random_generator_utils
     versioning --> forge
     versioning --> immutable_api_utils
     versioning --> json_utils
@@ -250,27 +248,27 @@ flowchart TB
 
 | Library | Version |
 | --- | --- |
-| `@hyperfrontend/builder` | `0.8.4` |
-| `@hyperfrontend/cryptography` | `2.0.3` |
+| `@hyperfrontend/builder` | `0.8.5` |
+| `@hyperfrontend/cryptography` | `2.0.4` |
 | `@hyperfrontend/data-utils` | `1.0.8` |
-| `@hyperfrontend/features` | `0.15.5` |
-| `@hyperfrontend/forge` | `0.13.2` |
+| `@hyperfrontend/features` | `0.15.6` |
+| `@hyperfrontend/forge` | `0.13.3` |
 | `@hyperfrontend/function-utils` | `1.0.8` |
 | `@hyperfrontend/immutable-api-utils` | `1.0.10` |
 | `@hyperfrontend/json-utils` | `1.1.9` |
-| `@hyperfrontend/linter` | `0.5.0` |
-| `@hyperfrontend/list-utils` | `0.1.8` |
+| `@hyperfrontend/linter` | `0.6.0` |
+| `@hyperfrontend/list-utils` | `0.2.0` |
 | `@hyperfrontend/logging` | `1.0.8` |
-| `@hyperfrontend/network-protocol` | `3.0.3` |
-| `@hyperfrontend/nexus` | `4.0.4` |
-| `@hyperfrontend/project-scope` | `0.7.3` |
+| `@hyperfrontend/network-protocol` | `3.0.4` |
+| `@hyperfrontend/nexus` | `4.0.5` |
+| `@hyperfrontend/project-scope` | `0.7.4` |
 | `@hyperfrontend/questions` | `0.4.3` |
 | `@hyperfrontend/random-generator-utils` | `0.2.8` |
-| `@hyperfrontend/server` | `0.9.2` |
+| `@hyperfrontend/server` | `0.9.3` |
 | `@hyperfrontend/state-machine` | `0.2.8` |
 | `@hyperfrontend/string-utils` | `1.0.9` |
 | `@hyperfrontend/testing` | `0.8.2` |
 | `@hyperfrontend/time-utils` | `1.1.5` |
-| `@hyperfrontend/ui-utils` | `0.0.17` |
-| `@hyperfrontend/versioning` | `0.14.3` |
-| `@hyperfrontend/workspace` | `0.14.0` |
+| `@hyperfrontend/ui-utils` | `1.0.0` |
+| `@hyperfrontend/versioning` | `0.15.0` |
+| `@hyperfrontend/workspace` | `0.15.0` |

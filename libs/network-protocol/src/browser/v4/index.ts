@@ -9,6 +9,11 @@ import { createKeyAgreement, expandKey, getRandomValues, open, seal, stretchPass
 import { uint8ArrayToUtf8String, utf8StringToUint8Array } from '@hyperfrontend/string-utils/browser'
 import { createV4ProtocolFactory } from '../../lib/protocol/session/create-v4-protocol-factory'
 
+/**
+ * Creates the v4 protocol provider (browser binding) from a logger and a generated shared key.
+ * Only a party holding the key can complete the agreement, and a key that leaks later cannot open earlier sessions.
+ * Throws when the shared key is shorter than `MIN_SHARED_KEY_LENGTH`.
+ */
 export const createProtocol = /*#__PURE__*/ createV4ProtocolFactory({
   getRandomValues,
   createKeyAgreement,

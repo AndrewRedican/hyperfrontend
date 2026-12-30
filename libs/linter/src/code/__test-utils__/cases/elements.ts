@@ -4,6 +4,7 @@
  * @module code/__test-utils__/cases/elements
  */
 
+/** File name, source text and reference parser tree of this case */
 export const ELEMENTS = {
   name: 'elements.tsx',
   source: `const simple = <div />

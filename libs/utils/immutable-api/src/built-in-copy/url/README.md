@@ -1,5 +1,5 @@
 # url
 
-Locked, prototype-pollution-resistant copies of the global `URL` and `URLSearchParams` constructors.
+Factories for `URL` and `URLSearchParams` and copies of the `URL` statics, captured when the module is first evaluated.
 
-Factory wrappers for `URL` and `URLSearchParams` are captured at module-load time and frozen into a tamper-proof namespace, so URL parsing and query-string handling continue to behave correctly even if the globals are later patched. Effective only when imported before any untrusted code has had a chance to mutate the prototype chain.
+Statics the runtime lacks are not filled in: [`canParse`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/url/#api-canParse) is `undefined` before Node.js 18.17 and [`parseURL`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/url/#api-parseURL) before Node.js 22.1, while [`createObjectURL`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/url/#api-createObjectURL) and [`revokeObjectURL`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/url/#api-revokeObjectURL) throw an `Error` where their static is missing. Like every `built-in-copy` entry, it holds the originals only if you [import it before untrusted code](https://www.hyperfrontend.dev/docs/guides/harden-code-against-prototype-pollution/).

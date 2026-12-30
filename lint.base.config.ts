@@ -63,7 +63,7 @@ export default [
         jsdoc/require-param-description jsdoc/require-returns-description jsdoc/require-returns jsdoc/require-returns-check
         jsdoc/check-param-names jsdoc/empty-tags jsdoc/no-defaults jsdoc/require-description jsdoc/informative-docs
       `),
-      'jsdoc/check-tag-names': ['error', { typed: false, definedTags: ['locked', 'module'] }],
+      'jsdoc/check-tag-names': ['error', { typed: false, definedTags: ['locked', 'module', 'positional'] }],
       'jsdoc/check-types': 'off',
       'jsdoc/valid-types': 'off',
       'jsdoc/no-types': 'off',
@@ -204,6 +204,17 @@ export default [
     },
   },
   { files: ['LIBRARY_COMPATIBILITY.md'], rules: { 'workspace/lib-compatibility-matrix': 'error' } },
+  {
+    // why: each of these rules decides for itself which Markdown is package documentation (a published library's, or a library's or tool's under libs and tools), so it can be switched on for every file and still read only that.
+    files: ['**/*.md'],
+    rules: {
+      ...on('workspace/no-internal-commentary workspace/lib-readme-api-inventory workspace/lib-readme-dependency-claims'),
+      // why: the bound marks an outlier for review, about two standard deviations above the typical README's length on a log scale; below it, density is the reviewer's call, and a README that earns more gets a bound of its own in its project's config
+      'workspace/lib-submodule-readme-length': ['error', { maxProseWords: 800 }],
+    },
+  },
+  // why: the rule reads only the documentation comments a published library ships, which the API reference renders.
+  { files: TYPESCRIPT, rules: { 'workspace/jsdoc-no-internal-commentary': 'error' } },
   {
     files: ['**/*.md'],
     ignores: ['**/README.md'],

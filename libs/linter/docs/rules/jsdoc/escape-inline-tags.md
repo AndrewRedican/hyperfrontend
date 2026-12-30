@@ -10,9 +10,9 @@ Reimplements [eslint-plugin-jsdoc's `escape-inline-tags`](https://github.com/gaj
 
 ## Options
 
-| Option                                                                                                                 | Type     | Default | Meaning                                                           |
-| ---------------------------------------------------------------------------------------------------------------------- | -------- | ------- | ----------------------------------------------------------------- |
-| [`allowedInlineTags`](https://github.com/gajus/eslint-plugin-jsdoc/blob/main/docs/rules/escape-inline-tags.md#options) | string[] | `[]`    | Names, without `@`, that may appear unescaped, such as `"scope"`. |
+| Option                          | Type       | Default | Meaning                                                           |
+| ------------------------------- | ---------- | ------- | ----------------------------------------------------------------- |
+| [`allowedInlineTags`](#options) | `string[]` | `[]`    | Names, without `@`, that may appear unescaped, such as `"scope"`. |
 
 The original's options that enable a fixer and choose its escaping style are not read.
 

@@ -9,7 +9,7 @@ const config: TestConfig = {
   coverageExclude: [
     // why: a re-export barrel has no behaviour of its own; every symbol it names is covered where it is defined.
     'src/**/index.ts',
-    // why: the former coveragePathIgnorePatterns excluded this directory; it holds declarations only.
+    // why: this directory holds declarations only, so there is nothing in it for a test to execute.
     'src/types/**',
   ],
   coverageThresholds: { lines: 100, branches: 100, functions: 100 },

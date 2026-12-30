@@ -1,11 +1,13 @@
 import { afterEach } from 'node:test'
-import { describe, expect, it } from '@hyperfrontend/testing'
+import { describe, expect, it, jest } from '@hyperfrontend/testing'
 import { isMobileDevice } from './is-mobile-device'
 
 describe('isMobileDevice', () => {
   const originalUserAgent = navigator.userAgent
 
   afterEach(() => {
+    jest.restoreAllMocks()
+    delete (navigator as { maxTouchPoints?: number }).maxTouchPoints
     Object.defineProperty(navigator, 'userAgent', {
       value: originalUserAgent,
       writable: true,
@@ -55,6 +57,21 @@ describe('isMobileDevice', () => {
       writable: true,
       configurable: true,
     })
+    expect(isMobileDevice()).toBe(false)
+  })
+
+  it('returns true for an iPad that reports a desktop Mac user agent', () => {
+    Object.defineProperty(navigator, 'userAgent', {
+      value: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15',
+      writable: true,
+      configurable: true,
+    })
+    Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true })
+    expect(isMobileDevice()).toBe(true)
+  })
+
+  it('returns false where there is no navigator', () => {
+    jest.stubGlobal('navigator', undefined)
     expect(isMobileDevice()).toBe(false)
   })
 })

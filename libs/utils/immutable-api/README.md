@@ -41,51 +41,34 @@
   </a>
 </p>
 
-Decorators and utilities for creating immutable, tamper-proof object APIs with built-in prototype pollution defense.
+Capture built-ins at load so code that replaces them later cannot change what you call, and lock properties and class methods against reassignment.
 
 • 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/)
 • 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fimmutable-api-utils)
 
 ## What is @hyperfrontend/immutable-api-utils?
 
-@hyperfrontend/immutable-api-utils provides low-level utilities for locking object properties and methods to prevent modification. Using JavaScript's property descriptors (`Object.defineProperty`), it creates APIs whose locked properties are non-writable and non-configurable, so neither their values nor their method bindings can be altered after definition.
-
-The library offers three approaches: a TypeScript decorator (`@locked()`) for class methods, a functional API (`lockedProps()`) for bulk property locking, and descriptor builders (`lockedPropertyDescriptors()`) for granular control. All utilities enforce non-writable, non-configurable descriptors while maintaining correct `this` binding through per-instance caching.
-
-Additionally, the library provides **safe built-in copies**: pre-captured references to JavaScript built-in methods that mitigate prototype pollution attacks when loaded early.
+@hyperfrontend/immutable-api-utils is for code that shares a page or process with scripts it does not control. Its `built-in-copy/*` entry points each read one global when they are first evaluated and export what they found, so a later write to `Object.keys` or `JSON.parse` changes the global but not your copy. Its locking helpers define properties and class methods that cannot be reassigned, deleted or redefined.
 
 ### Key Features
 
-- **[`@locked()` decorator](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/locked/)** for TypeScript classes: prevents method overwriting and ensures correct `this` binding
-- **[Bulk property locking](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/locked-props/)** via `lockedProps()` for multiple properties in one call
-- **[Property descriptor creation](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/locked-prop-descriptors/)** with `lockedPropertyDescriptors()` for custom locking patterns
-- **[Safe built-in copies](https://www.hyperfrontend.dev/docs/guides/harden-code-against-prototype-pollution/)** via secondary entrypoints: captured at module load time before any pollution can occur
-- **Per-instance binding cache** to avoid repeated `.bind()` calls
-- **Zero runtime dependencies** - pure JavaScript property descriptor manipulation
+- **[Built-in copies](https://www.hyperfrontend.dev/docs/guides/harden-code-against-prototype-pollution/)** - `Object.keys`, `JSON.parse`, `setTimeout` and the rest, as they were when your entry module first imported them
+- **[`@locked()` decorator](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/locked/)** - a class method that cannot be reassigned and stays bound to its instance when passed as a callback
+- **[Selective locking](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/locked-props/)** - lock only the properties you name, where `Object.freeze` locks them all
+- **[Locked descriptors](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/locked-prop-descriptors/)** - the same lock as a descriptor, to mix into your own `Object.defineProperties` map
+- **No runtime dependencies** - property descriptors and captured references, nothing else
 
 ### Architecture Highlights
 
-A locked property is defined `writable: false` and `configurable: false`, so it cannot be reassigned, deleted, or redefined afterwards. Reassignment fails silently in sloppy mode and throws a `TypeError` in strict mode, which includes every ES module.
+A copy is only as good as the moment it was taken. Each `built-in-copy` entry reads its global once, while it is evaluated, so its import must run before any code that tampers with that global. It mitigates pollution; it cannot undo it.
 
-The safe built-in copies are captured at module initialization time. **Important:** This only works if the module loads before any malicious code runs; it mitigates pollution, not prevents it retroactively.
+A locked property is non-writable and non-configurable. Assigning to it throws a `TypeError` in strict code, which includes every ES module, and is ignored in sloppy code. Assigning to a `@locked()` method throws in both.
 
 ## Why Use @hyperfrontend/immutable-api-utils?
 
-### Prevents Accidental API Tampering in Shared Contexts
+Calling `Array.isArray` or `JSON.stringify` trusts that nothing else in your realm has replaced them, and any tag manager, plugin or dependency can. Saving the references yourself works for plain functions; this package does it once per family of globals, turns methods that need a receiver and constructors into plain functions, and keeps each family a separate import. It is not a sandbox: it guards the references you call, not the objects they return (see [Limitations](#limitations)).
 
-When exposing objects to third-party code, plugin systems, or sandboxed environments, you need guarantees that critical methods won't be overwritten. `@locked()` makes methods non-writable and non-configurable: attempting reassignment throws a TypeError. This protects public APIs from accidental or malicious modification.
-
-### Eliminates `this` Binding Bugs Without Arrow Functions
-
-Arrow functions in class fields break inheritance and cost a function per instance. The `@locked()` decorator provides correct `this` binding (like arrow functions) while using efficient prototype methods. Methods are bound once per instance and cached with Symbol keys.
-
-### Simplifies Immutable Object Construction
-
-`Object.freeze()` is all or nothing: every own property goes read-only, including the ones you meant to keep mutable. `lockedProps()` locks only the properties you name, non-writable and non-configurable, so they cannot be reassigned, redefined or deleted while the rest of the object stays ordinary. It is shallow, like `Object.freeze()`: a locked property holding an object still hands out an object you can mutate.
-
-### TypeScript-First with Runtime Enforcement
-
-Unlike TypeScript `readonly` (compile-time only), these utilities enforce immutability at runtime. This catches bugs in JavaScript-land, during deserialization, or when interfacing with dynamically typed code. Type safety and runtime safety in one decorator.
+For locking, `Object.freeze` is all or nothing and TypeScript's `readonly` disappears at runtime. [`lockedProps`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/locked-props/#api-lockedProps) locks only the properties you name, at runtime. `@locked()` replaces arrow-function class fields as callbacks: the method stays on the prototype, where `super` can reach it, and is bound once per instance on first read.
 
 ## Installation
 
@@ -95,81 +78,61 @@ npm install @hyperfrontend/immutable-api-utils
 
 ## Quick Start
 
+### Capture built-ins first
+
+Put the copies above every other import in your entry module. A copy taken after the tampering holds the tampered value.
+
 ```typescript
-import { locked, lockedProps, lockedPropertyDescriptors } from '@hyperfrontend/immutable-api-utils'
+import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
+import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 
-// Decorator usage: lock methods in classes
-class Counter {
-  private count = 0
+import './vendor/analytics.js' // suppose it replaces Array.isArray and JSON.stringify
 
-  @locked()
-  increment() {
-    this.count++
-    return this.count
-  }
+isArray({}) // false, whatever Array.isArray now answers
+stringify({ amount: 4200 }) // '{"amount":4200}'
+```
 
-  @locked()
-  getValue() {
-    return this.count
+[How to harden your code against prototype pollution](https://www.hyperfrontend.dev/docs/guides/harden-code-against-prototype-pollution/) shows which checks to move onto the copies.
+
+### Lock what must not change
+
+```typescript
+import { locked, lockedProps } from '@hyperfrontend/immutable-api-utils'
+
+class PluginHost {
+  private names: string[] = []
+
+  @locked() // needs "experimentalDecorators": true
+  register(name: string) {
+    this.names.push(name)
   }
 }
 
-const counter = new Counter()
-counter.increment() // Works: 1
-counter.increment = () => 0 // Throws: Cannot overwrite locked method
+const host = new PluginHost()
+const { register } = host
+register('analytics') // still bound to host
+host.register = () => {} // TypeError: Cannot overwrite locked method register
 
-// Ensure correct `this` binding even when method is extracted
-const { increment } = counter
-increment() // Still works correctly, `this` remains bound
-
-// Functional API: lock multiple properties
-const config = {}
-lockedProps(config, [
-  ['apiKey', 'secret-key-12345'],
-  ['timeout', 5000],
-  ['retries', 3],
-])
-
-config.apiKey = 'hacked' // Silent fail in non-strict mode, throws in strict mode
-// Throws: cannot redefine
-Object.defineProperty(config, 'apiKey', { writable: true })
-
-// Low-level descriptor creation
-const obj = {}
-Object.defineProperty(obj, 'version', lockedPropertyDescriptors('1.0.0', true))
-// Property is non-writable, non-configurable, but enumerable
+const config: { apiUrl?: string } = {}
+lockedProps(config, [['apiUrl', 'https://api.example.com']])
+config.apiUrl = 'https://attacker.example' // TypeError in strict code
 ```
 
 ## API Overview
 
-Two jobs share one mechanism, the property descriptor. One half locks the properties of an object you own; the other half captures the built-ins before anything else can swap them. Every module under `built-in-copy/` reads its global exactly once, while it is being evaluated, and re-exports what it found as a named binding: `built-in-copy/object` reads `globalThis.Object`, so its [`keys`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/object/#api-keys) is the function value `Object.keys` held at that instant, and a later write to `Object.keys` lands on the global while the binding goes on answering correctly. [`parse`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/json/#api-parse) does the same for `JSON.parse`.
+Each `built-in-copy/*` subpath is named after the global it copies: `built-in-copy/timers` holds `setTimeout` and `queueMicrotask`, and `built-in-copy/console` holds [`log`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/console/#api-log) and [`warn`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/console/#api-warn). Functions are copied as they are. A method that needs a receiver comes as a wrapper, as [`hasOwn`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/object/#api-hasOwn) does for `Object.prototype.hasOwnProperty`, and a constructor comes as a factory such as [`createMap`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/map/#api-createMap). The package root also exports a frozen namespace for most families, such as [`SafeObject`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/object/#api-SafeObject), but a namespace brings its whole entry into your bundle; named imports from a subpath bring only what you use.
 
-The limit is worth stating plainly: this mitigates rather than prevents, and import order decides whether it works at all. A module graph evaluates in source order, so a copy is honest only when its import sits above the code that tampers. Put the untrusted import first and the capture reads an already poisoned global, returning exactly the wrong answer the global would. Treat these as entry-point imports:
-
-```typescript
-// these two lines have to be evaluated first
-import { keys, hasOwn } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
-import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
-
-import './vendor/analytics.js' // whatever this does to Object.keys, keys() is unaffected
-```
-
-There are 24 of these subpaths, each named after the global or family of globals it copies, so the one you want is spelled like the thing you were reaching for: `built-in-copy/timers` holds `setTimeout` and `queueMicrotask`, `built-in-copy/console` holds [`log`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/#api-log) and [`warn`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/console/#api-warn). Members that need a receiver come through as wrappers ([`hasOwn`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/object/#api-hasOwn) applies the captured `Object.prototype.hasOwnProperty` through a captured `Reflect.apply`), and constructors as `create*` factories such as [`createMap`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/map/#api-createMap). The package root re-exports frozen namespace objects for many of these globals, which reads nicely but pulls in the whole namespace; named bindings from a subpath are what keep the rest out of your bundle.
-
-Three entries do the locking, and they stack. [`lockedPropertyDescriptors`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/locked-prop-descriptors/#api-lockedPropertyDescriptors) is the primitive: hand it a value and it returns `{ value, writable: false, configurable: false, enumerable }` for you to pass to `Object.defineProperty`. [`lockedProps`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/locked-props/#api-lockedProps) applies that across a list, taking the target object and an array of `[key, value]` pairs, and returns nothing: it mutates the object you handed it. [`locked`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/locked/#api-locked) is the class-method decorator and the odd one out, installing an accessor whose getter binds the method to the instance once and caches it under a symbol, and whose setter throws a `TypeError`.
+The locking entries stack. [`lockedPropertyDescriptors`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/locked-prop-descriptors/#api-lockedPropertyDescriptors) returns the descriptor `{ value, writable: false, configurable: false, enumerable }`. [`lockedProps`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/locked-props/#api-lockedProps) defines one for each `[key, value]` pair on the object you pass; those properties are not enumerable, so `Object.keys` and `JSON.stringify` skip them. [`locked`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/locked/#api-locked) is the decorator: an accessor that binds the method on first read, caches it per instance and throws on assignment.
 
 Every export, on every subpath, is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/#api-reference).
 
-## Use Cases
+## Limitations
 
-- **Plugin APIs**: Prevent plugins from modifying core library methods
-- **Sandboxed execution**: Expose safe APIs to untrusted code
-- **Configuration objects**: Lock critical config values after initialization
-- **Public library interfaces**: Protect exported classes from mutation
-- **Prototype pollution mitigation**: Safe built-in copies reduce attack surface when loaded early
-- **Secure logging**: Use safe `console` copies to prevent tampered log output
-- **Safe timers**: Prevent timer functions from being hijacked
-- **Cross-origin messaging**: Secure `postMessage` wrappers with captured references
+- **A copy guards the reference, not what it touches.** Objects a copy creates or returns still use the live prototypes: a map from [`createMap`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/map/#api-createMap) calls whatever `Map.prototype.set` is when it runs, and [`parse`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/json/#api-parse) builds objects that inherit from `Object.prototype`. Pair the copies with [`hasOwn`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/object/#api-hasOwn) and null-prototype objects where an inherited value would lie.
+- **`@locked()` needs `"experimentalDecorators": true`.** It uses TypeScript's legacy decorator signature, which the compiler rejects under standard decorators.
+- **Members the runtime lacks are `undefined`, and factories for missing constructors throw.** [`requestAnimationFrame`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/timers/#api-requestAnimationFrame) is `undefined` outside a browser, and [`createWebSocket`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/websocket/#api-createWebSocket) throws a `TypeError` before Node.js 22. Each entry's page names its own.
+- **Fake clocks installed after import do not reach the timer and date copies.** Install them first, or mock `built-in-copy/timers` and `built-in-copy/date`.
+- **Locking is shallow.** A locked property holding an object still hands out an object you can change.
 
 ## Compatibility
 
@@ -198,8 +161,6 @@ Every export, on every subpath, is in the [API reference](https://www.hyperfront
 | IIFE   | `bundle/index.iife.min.js` |       ❌       |
 | UMD    | `bundle/index.umd.min.js`  |       ❌       |
 
-Secondary entrypoints (`built-in-copy/*`) are individually tree-shakeable: import only the built-ins you need.
-
 ### CDN Usage
 
 ```html
@@ -211,15 +172,10 @@ Secondary entrypoints (`built-in-copy/*`) are individually tree-shakeable: impor
 
 <script>
   const { locked, lockedProps } = HyperfrontendImmutableApiUtils
-  const { lockedPropertyDescriptors } = HyperfrontendImmutableApiUtils
 </script>
 ```
 
 **Global variable:** [`HyperfrontendImmutableApiUtils`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/)
-
-### Dependencies
-
-None: zero external dependencies.
 
 ## Part of hyperfrontend
 

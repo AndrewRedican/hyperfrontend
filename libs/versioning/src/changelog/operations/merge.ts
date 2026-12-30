@@ -32,7 +32,7 @@ export interface MergeOptions {
   /** Sort entries by version after merge */
   readonly sortByVersion?: boolean
 
-  /** Remove duplicates */
+  /** Not read: duplicate handling comes from the item strategy alone */
   readonly removeDuplicates?: boolean
 }
 

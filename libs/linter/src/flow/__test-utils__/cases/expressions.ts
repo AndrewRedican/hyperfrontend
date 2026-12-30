@@ -4,6 +4,7 @@
  * @module flow/__test-utils__/cases/expressions
  */
 
+/** File name, source text and the code paths and segments recorded for this case */
 export const EXPRESSIONS = {
   name: 'expressions.tsx',
   source: `const chained = a?.b?.[c]?.(d).e

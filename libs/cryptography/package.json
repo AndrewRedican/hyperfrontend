@@ -1,7 +1,7 @@
 {
   "name": "@hyperfrontend/cryptography",
-  "version": "2.0.3",
-  "description": "Production-grade cryptographic primitives with isomorphic APIs for browser and Node.js environments.",
+  "version": "2.0.4",
+  "description": "Password-based encryption, key agreement and hashing with the same API in the browser and in Node.js.",
   "license": "MIT",
   "sideEffects": false,
   "engines": {

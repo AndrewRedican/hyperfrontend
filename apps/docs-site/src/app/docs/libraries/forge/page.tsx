@@ -7,13 +7,5 @@ export function generateMetadata(): Metadata {
 }
 
 export default function ForgePage() {
-  return (
-    <LibraryDocPage
-      title="Forge"
-      packageName="@hyperfrontend/forge"
-      slug="forge"
-      category="supporting"
-      fallbackDescription="Host your own Git repositories, control who has access, and mirror them to GitHub or any other host."
-    />
-  )
+  return <LibraryDocPage title="Forge" packageName="@hyperfrontend/forge" slug="forge" category="supporting" />
 }

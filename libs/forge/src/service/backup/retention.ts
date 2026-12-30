@@ -36,7 +36,7 @@ export interface RetentionPlan {
   readonly incomplete: readonly string[]
 }
 
-// note: How long a set without a manifest is left alone before a later turn removes it.
+/** How long a set without a manifest is left alone before a later turn removes it. */
 export const INCOMPLETE_MS = 172800000
 
 /**

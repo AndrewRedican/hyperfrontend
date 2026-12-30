@@ -1,6 +1,8 @@
 # policy
 
-Describes what a static server sends, as data: the serve-config authoring shape and its validators, the header policy fields and presets, and the fold that turns ordered header rules into one response's headers.
+Describe what a static server sends as data: the serve-config authoring shape with its validators, and the header policy with its fields and presets.
+
+A fold turns ordered header rules into the headers of one response.
 
 This entry imports no Node.js built-in, so a browser bundle, a build step or a lint rule can author, check and read a serve config without loading the HTTP stack.
 

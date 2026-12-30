@@ -41,53 +41,33 @@
   </a>
 </p>
 
-Zero-dependency JSON Schema Draft v4 validation and schema generation utilities.
+Dependency-free JSON Schema Draft v4 validation that reports every violation in one call, each with a JSON Pointer to the failing value.
 
 • 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/json/)
 • 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fjson-utils)
 
 ## What is @hyperfrontend/json-utils?
 
-@hyperfrontend/json-utils provides lightweight utilities for validating JSON data against JSON Schema Draft v4 specifications and generating schemas from JavaScript values via a functional-programming-first implementation.
+@hyperfrontend/json-utils checks data against a JSON Schema Draft v4 schema and returns every problem it finds. It can also infer a starting schema from sample data. A separate parser reads a JSON document into a tree that records where each value sits in the text, so a tool can point at the exact property it objects to.
 
-The library provides two core capabilities: **validation** (checking if data conforms to a schema) and **generation** (creating a schema from sample data). Both functions use pure functional design with no side effects, making them predictable and easy to test.
+It is for projects that need Draft v4 and nothing later, such as a service checking its config at startup or an API checking request bodies.
 
 ### Key Features
 
-- **[Full JSON Schema Draft v4 Support](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-validate)** - Validates `type`, [`properties`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-properties), [`required`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-required), [`items`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-items), `enum`, [`pattern`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-pattern), [`minimum`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-minimum)/[`maximum`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-maximum), [`allOf`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-allOf)/[`anyOf`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-anyOf)/[`oneOf`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-oneOf)/[`not`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-not), `$ref`, [`format`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-format), and more
-- **[Schema Generation](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-toJsonSchema)** - Create schemas from sample data with configurable array handling modes
-- **[Reusable Validators](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-createValidator)** - Create validator functions once, reuse them efficiently
-- **[Detailed Error Messages](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-ValidationError)** - Get precise error paths, messages, and codes for failed validations
-- **[Positional Parsing](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-parseJsonSource)** - Parse a document into nodes that record where each object, property and literal sits in the text, comments and trailing commas included
-- **Zero External Dependencies** - Self-contained implementation with no third-party runtime dependencies
-- **Isomorphic Design** - Works identically in Node.js and browser environments
-
-### What This Library Does NOT Support
-
-- **JSON Schema Draft 6, 7, 2019-09, or 2020-12** - Only Draft v4 is implemented
-- **External `$ref` Resolution** - Only internal references (`#/definitions/...`) are supported; no HTTP or file-based schema loading
-- **[`const`](https://json-schema.org/understanding-json-schema/reference/const), [`contains`](https://json-schema.org/understanding-json-schema/reference/array#contains), [`propertyNames`](https://json-schema.org/understanding-json-schema/reference/object#propertyNames), [`if/then/else`](https://json-schema.org/understanding-json-schema/reference/conditionals)** - These are Draft 6+ features
-- **Custom Format Validators** - Built-in formats only ([`email`](https://json-schema.org/understanding-json-schema/reference/string#built-in-formats), [`uri`](https://json-schema.org/understanding-json-schema/reference/string#built-in-formats), [`date-time`](https://json-schema.org/understanding-json-schema/reference/string#built-in-formats), etc.)
-
-If you need full JSON Schema support across multiple draft versions, consider [Ajv](https://ajv.js.org/). This library is intentionally scoped for Draft v4 use cases where a lightweight, zero-dependency solution is preferred.
+- **[Every violation in one call](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-ValidationError)**: each error names the failing value's JSON Pointer and the keyword that rejected it
+- **No code generation**: schemas are read as data, so validation runs under a Content Security Policy without `'unsafe-eval'`
+- **[Screening for untrusted regexes](#security-redos-protection)**: an opt-in check rejects a dangerous [`pattern`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-pattern) before it runs
+- **[Schema from a sample](https://www.hyperfrontend.dev/docs/guides/validate-a-config-file-at-startup/)**: infer a starting schema from data you trust, then tighten it by hand
+- **[Positions for every node](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-parseJsonSource)**: parse a document, comments and trailing commas included, and get each property's offsets in the text
+- **No runtime dependencies**: the published package installs nothing else
 
 ### Architecture Highlights
 
-`$ref` resolves against the schema's own [`definitions`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-definitions), so a schema that refers back to itself validates recursive data without looping. Validation accumulates errors instead of stopping at the first failure, so one [`validate`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-validate) call reports every violation in the data, each with its path, message, and code.
+`$ref` resolves inside the schema, against its [`definitions`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-definitions) or any other `#/` pointer, so a schema that refers to itself validates recursive data such as trees. A reference cycle that consumes no data is reported as an error instead of looping.
 
 ## Why Use @hyperfrontend/json-utils?
 
-### Validate User-Provided Schemas
-
-When your application accepts user-defined JSON Schema (like contract definitions or API specifications), you need reliable validation. This library validates data against those schemas without a large dependency tree, and because a schema is itself just JSON, you can validate a submitted schema by writing a schema for it and running [`validate`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-validate) twice.
-
-### Generate Schemas from Sample Data
-
-Instead of manually writing schemas for data structures, generate them from representative samples. Useful for testing, documentation generation, and bootstrap schema creation.
-
-### Functional Programming Approach
-
-All functions are pure with no side effects. Create validator functions with `createValidator()` and reuse them without worrying about shared state. Validation contexts are immutable and composable.
+Ajv is the usual choice. It covers every draft and compiles each schema into JavaScript, which is faster on a hot path. This package interprets Draft v4 instead, for projects that want a small validator with nothing to compile. It collects every error by default, can screen a schema's regexes before running them, and adds schema inference and a positional parser. It does not replace Ajv for later drafts, remote `$ref` or custom formats.
 
 ## Installation
 
@@ -96,8 +76,6 @@ npm install @hyperfrontend/json-utils
 ```
 
 ## Quick Start
-
-### Validate Data Against a Schema
 
 ```typescript
 import { validate } from '@hyperfrontend/json-utils'
@@ -113,169 +91,64 @@ const schema: Schema = {
   required: ['name', 'email'],
 }
 
-const result = validate({ name: 'Alice', email: 'alice@example.com' }, schema)
-console.log(result.valid) // true
+validate({ name: 'Alice', email: 'alice@example.com' }, schema)
+// { valid: true, errors: [] }
 
-const invalid = validate({ name: '', age: -5 }, schema)
-console.log(invalid.valid) // false
-console.log(invalid.errors)
+validate({ name: '', age: -5 }, schema).errors
 // [
-//   { message: 'String must be at least 1 characters, got 0', path: '/name', code: 'minLength' },
-//   { message: 'Number must be at least 0, got -5', path: '/age', code: 'minimum' },
-//   { message: 'Missing required property: email', path: '/', code: 'required' }
+//   { path: '/name', code: 'minLength', message: '...', ... },
+//   { path: '/age', code: 'minimum', message: '...', ... },
+//   { path: '/', code: 'required', message: 'Missing required property: email', ... },
 // ]
 ```
 
-### Create Reusable Validators
-
-```typescript
-import { createValidator } from '@hyperfrontend/json-utils'
-
-const validateUser = createValidator({
-  type: 'object',
-  properties: {
-    id: { type: 'integer' },
-    username: { type: 'string', pattern: '^[a-z0-9_]+$' },
-  },
-  required: ['id', 'username'],
-})
-
-// Reuse without re-parsing schema
-validateUser({ id: 1, username: 'alice' }) // { valid: true, errors: [] }
-validateUser({ id: 'bad' }) // { valid: false, errors: [...] }
-```
-
-### Generate Schemas from Data
+[`toJsonSchema`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-toJsonSchema) runs the other way. Given several array elements, it requires only the keys that all of them share:
 
 ```typescript
 import { toJsonSchema } from '@hyperfrontend/json-utils'
 
-const data = {
-  users: [
-    { name: 'Alice', active: true },
-    { name: 'Bob', active: false },
-  ],
-  metadata: { version: '1.0' },
-}
-
-const schema = toJsonSchema(data)
+toJsonSchema([{ name: 'Alice', admin: true }, { name: 'Bob' }])
 // {
-//   type: 'object',
-//   properties: {
-//     users: {
-//       type: 'array',
-//       items: {
-//         type: 'object',
-//         properties: {
-//           name: { type: 'string' },
-//           active: { type: 'boolean' }
-//         },
-//         required: ['name', 'active']
-//       }
-//     },
-//     metadata: {
-//       type: 'object',
-//       properties: { version: { type: 'string' } },
-//       required: ['version']
-//     }
+//   type: 'array',
+//   items: {
+//     type: 'object',
+//     properties: { name: { type: 'string' }, admin: { type: 'boolean' } },
+//     required: ['name'],
 //   },
-//   required: ['users', 'metadata']
 // }
-```
-
-### Use $ref for Reusable Definitions
-
-```typescript
-import { validate } from '@hyperfrontend/json-utils'
-
-const schema = {
-  definitions: {
-    address: {
-      type: 'object',
-      properties: {
-        street: { type: 'string' },
-        city: { type: 'string' },
-      },
-      required: ['street', 'city'],
-    },
-  },
-  type: 'object',
-  properties: {
-    home: { $ref: '#/definitions/address' },
-    work: { $ref: '#/definitions/address' },
-  },
-}
-
-validate(
-  {
-    home: { street: '123 Main', city: 'Boston' },
-    work: { street: '456 Oak', city: 'Cambridge' },
-  },
-  schema
-) // { valid: true, errors: [] }
 ```
 
 ## API Overview
 
-Two halves that mirror each other. [`validate`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-validate) walks a value against a schema and reports what is wrong with it; [`toJsonSchema`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-toJsonSchema) runs the other way, inferring a schema from a value you already have. Everything else here is a variant of one of those two, or a type one of them hands back.
+[`validate`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-validate) takes a value, a schema and optional [`ValidateOptions`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-ValidateOptions). It returns a [`ValidationResult`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-ValidationResult): a [`valid`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-ValidationResult-prop-valid) flag and a flat list of errors. Each error carries the [JSON Pointer](https://datatracker.ietf.org/doc/html/rfc6901) of the failing value, the keyword that rejected it as [`code`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-ValidationError-prop-code), and a readable message. A missing property is reported at the object that lacks it. Set [`collectAllErrors`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-ValidateOptions-prop-collectAllErrors) to `false` to stop at the first error. [`createValidator`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-createValidator) binds a schema and its options into a function that takes only the data.
 
-Validation is where the shape matters. `validate(instance, schema, options?)` returns a [`ValidationResult`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-ValidationResult): a [`valid`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-ValidationResult-prop-valid) flag and a flat array of errors. Flat, because the walk carries an immutable context down through each property and array index, forking a child that knows the JSON Pointer for that position, while every keyword that fails appends to one shared list instead of throwing.
+The validator implements every Draft v4 validation keyword. The string formats it checks are listed under [`format`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-format).
 
-So a single call over a broken object comes back with every violation at once, each carrying the pointer that found it ([`/port`](https://datatracker.ietf.org/doc/html/rfc6901), [`/items/2`](https://datatracker.ietf.org/doc/html/rfc6901), or `/` when the failure is a missing key that no pointer can address) and the keyword code that raised it ([`minimum`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-minimum), [`pattern`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-pattern), `type`, [`required`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-required)). Collecting everything is the default; `collectAllErrors: false` stops at the first. When one schema is used repeatedly, [`createValidator`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-createValidator) closes the schema and its options over a one-argument function, so callers pass only data.
+[`toJsonSchema`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-toJsonSchema) returns a [`Schema`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema) that describes a sample. [`GenerateOptions`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-GenerateOptions) decide how far the sample is trusted: how array elements are merged, whether observed keys become required, and whether other keys are allowed.
 
-Two things bound that walk, and both of them keep it offline. `$ref` resolves inside the document only: the root schema's [`definitions`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-definitions) are indexed up front and any other `#/...` pointer is walked against the root, so a schema that refers back to itself validates arbitrarily deep recursive data with no network or filesystem access (a `$ref` that resolves to nothing is skipped, and one that loops without consuming data is reported). And with [`safePatterns`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-ValidateOptions-prop-safePatterns) on, every [`pattern`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-pattern) and [`patternProperties`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-patternProperties) regex goes to [`checkPatternSafety`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-checkPatternSafety), or to a checker of your own, before `RegExp` is ever constructed: a user-supplied pattern can then come back as an ordinary validation error instead of being executed.
+[`parseJsonSource`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-parseJsonSource) returns a [`JsonParseResult`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-JsonParseResult). Its [`root`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-JsonParseResult-prop-root) is a tree of objects, arrays, properties and literals, each with the offsets where it starts and ends. Comments come back with their positions. A malformed document does not throw: the result's [`error`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-JsonParseResult-prop-error) names the problem and the offset where parsing stopped.
 
-Generation is the smaller half. `toJsonSchema(value, options?)` returns a [`Schema`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema) describing the sample, and [`GenerateOptions`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-GenerateOptions) decides how far that sample is trusted: whether an array's [`items`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-items) are merged across every element, taken from the first, or assumed uniform, whether the observed keys become [`required`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-required), and whether `additionalProperties: false` is stamped on.
-
-The third piece stands apart from both. [`parseJsonSource`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-parseJsonSource) reads a document the way an editor does rather than the way `JSON.parse` does: it returns a [`JsonParseResult`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-JsonParseResult) whose [`root`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-JsonParseResult-prop-root) is a tree of objects, arrays, properties and literals, each carrying the offsets where it starts and ends, so a tool that checks a manifest can point at the exact property it objects to, or rewrite just that span. Line and block comments and trailing commas are accepted and the comments come back with their positions. A malformed document never throws; the result's [`error`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-JsonParseResult-prop-error) names what was wrong and the offset where parsing stopped.
-
-Every option, error field and type is in the full [API reference](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-reference).
-
-### Supported Keywords
-
-| Category    | Keywords                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Type        | `type`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Object      | [`properties`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-properties), [`required`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-required), [`additionalProperties`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-additionalProperties), [`patternProperties`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-patternProperties), [`minProperties`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-minProperties), [`maxProperties`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-maxProperties), [`dependencies`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-dependencies)                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Array       | [`items`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-items), [`additionalItems`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-additionalItems), [`minItems`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-minItems), [`maxItems`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-maxItems), [`uniqueItems`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-uniqueItems)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| String      | [`minLength`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-minLength), [`maxLength`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-maxLength), [`pattern`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-pattern), [`format`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-format)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Number      | [`minimum`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-minimum), [`maximum`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-maximum), [`exclusiveMinimum`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-exclusiveMinimum), [`exclusiveMaximum`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-exclusiveMaximum), [`multipleOf`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-multipleOf)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Composition | [`allOf`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-allOf), [`anyOf`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-anyOf), [`oneOf`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-oneOf), [`not`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-not)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Reference   | `$ref`, [`definitions`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-definitions)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Enum        | `enum`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Format      | [`email`](https://json-schema.org/understanding-json-schema/reference/string#built-in-formats), [`uri`](https://json-schema.org/understanding-json-schema/reference/string#built-in-formats), [`uri-reference`](https://json-schema.org/understanding-json-schema/reference/string#built-in-formats), [`date-time`](https://json-schema.org/understanding-json-schema/reference/string#built-in-formats), [`date`](https://json-schema.org/understanding-json-schema/reference/string#built-in-formats), [`time`](https://json-schema.org/understanding-json-schema/reference/string#built-in-formats), [`hostname`](https://json-schema.org/understanding-json-schema/reference/string#built-in-formats), [`ipv4`](https://json-schema.org/understanding-json-schema/reference/string#built-in-formats), [`ipv6`](https://json-schema.org/understanding-json-schema/reference/string#built-in-formats), [`uuid`](https://json-schema.org/understanding-json-schema/reference/string#built-in-formats), [`regex`](https://json-schema.org/understanding-json-schema/reference/string#built-in-formats), [`json-pointer`](https://json-schema.org/understanding-json-schema/reference/string#built-in-formats) |
+Every option, error field and type is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-reference).
 
 ## Security: ReDoS Protection
 
-JSON Schema's [`pattern`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-pattern) and [`patternProperties`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-patternProperties) keywords accept arbitrary regex patterns. Malicious or poorly-crafted patterns can cause [ReDoS (Regular Expression Denial of Service)](https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS) attacks with exponential backtracking.
-
-### Built-in Heuristics
-
-Pattern checking is off by default. Enable the built-in ReDoS detection with `safePatterns: true`:
+A [`pattern`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-pattern) or [`patternProperties`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-patternProperties) regex from an untrusted schema can hang the process through catastrophic backtracking, known as [ReDoS](https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS). Screening is off by default. With `safePatterns: true`, each pattern goes through [`checkPatternSafety`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-checkPatternSafety) before a `RegExp` is built, and an unsafe one comes back as a validation error instead of running:
 
 ```typescript
-import { validate } from '@hyperfrontend/json-utils'
+import { validate, type Schema } from '@hyperfrontend/json-utils'
 
-const schema = { type: 'string', pattern: '(a+)+' } // Known ReDoS pattern
+const untrusted: Schema = { type: 'string', pattern: '(a+)+' }
 
-const result = validate('aaa', schema, { safePatterns: true })
-// result.valid = false
-// result.errors[0].message = 'Unsafe regex pattern: Nested quantifiers detected...'
+const { valid, errors } = validate('aaa', untrusted, { safePatterns: true })
+// valid: false
+// errors[0].code: 'pattern'
+// errors[0].message: 'Unsafe regex pattern: Nested quantifiers detected ...'
 ```
 
-The built-in checker detects common dangerous patterns:
-
-- Nested quantifiers: `(a+)+`, `(a*)*`, `([a-z]+)+`
-- Overlapping alternations: `(a|a)+`
-- Multiple unbounded wildcards: `.*.*`
-- Extremely large quantifier bounds: `a{1,100000}`
-
-### Custom Checker (Recommended for Production)
-
-For comprehensive protection, provide a custom checker using [safe-regex2](https://www.npmjs.com/package/safe-regex2):
+The built-in check is a heuristic. It catches nested quantifiers, repeated identical alternatives, repeated wildcards and very large repetition bounds, and it misses subtler cases. For untrusted schemas in production, pass a checker function instead, for example one built on [safe-regex2](https://www.npmjs.com/package/safe-regex2):
 
 ```typescript
-import { validate, type PatternSafetyChecker } from '@hyperfrontend/json-utils'
+import { validate, type PatternSafetyChecker, type Schema } from '@hyperfrontend/json-utils'
 import safeRegex from 'safe-regex2'
 
 const checker: PatternSafetyChecker = (pattern) => ({
@@ -283,18 +156,15 @@ const checker: PatternSafetyChecker = (pattern) => ({
   reason: 'Pattern may cause catastrophic backtracking',
 })
 
-validate(data, schema, { safePatterns: checker })
+const schema: Schema = { type: 'string', pattern: '^[a-z]+$' }
+validate('hello', schema, { safePatterns: checker })
 ```
 
-### Exported Utilities
+## Limitations
 
-```typescript
-import { checkPatternSafety } from '@hyperfrontend/json-utils'
-
-// Use built-in heuristics directly
-const result = checkPatternSafety('(a+)+')
-// { safe: false, reason: 'Nested quantifiers detected...' }
-```
+- **Draft v4 only**: keywords added by later drafts, such as const, contains and if-then-else, are not checked
+- **No remote `$ref`**: only pointers into the same schema resolve, and one that points at nothing is ignored rather than reported
+- **Fixed formats**: custom formats cannot be added, and a [`format`](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-Schema-prop-format) name the validator does not know passes every string
 
 ## Compatibility
 
@@ -338,10 +208,6 @@ const result = checkPatternSafety('(a+)+')
 ```
 
 **Global variable:** [`HyperfrontendJsonUtils`](https://www.hyperfrontend.dev/docs/libraries/utils/json/)
-
-### Dependencies
-
-None: zero external dependencies.
 
 ## Part of hyperfrontend
 

@@ -4,7 +4,7 @@ The workspace's lint integration: the workspace's own rule families, and [`@hype
 
 ## Running it
 
-Every project but the workspace root gets a `lint` target, inferred by the workspace graph, that runs the `lint.command` of `hf.json` from the project root, here `node <rel>/tools/lint/bin/lint.ts .`; projects under the `lint.exclude` globs of `hf.json` get none. `npx hf run hyperfrontend:lint:all` runs them all and writes the report. From any directory:
+Every project but the workspace root, which declares its own, gets a `lint` target, inferred by the workspace graph, that runs the `lint.command` of `hf.json` from the project root, here `node <rel>/tools/lint/bin/lint.ts .`; projects under the `lint.exclude` globs of `hf.json` get none. `npx hf run hyperfrontend:lint:all` runs them all and writes the report. From any directory:
 
 ```bash
 node tools/lint/bin/lint.ts [--fix | --fix-dry-run] [--format stylish|json] \
@@ -25,13 +25,13 @@ Every project's `lint.config.ts` spreads the root `lint.base.config.ts` before i
 | `workspace/*` | This repository's conventions: library manifests and READMEs, the docs site's registrations, CI workflows, the portable-path helpers, logging and editor policy                              |
 | `projects/*`  | Module boundaries, declared dependencies and portable command lines, on the workspace graph; published by `@hyperfrontend/workspace/lint`, documented in `libs/workspace/src/lint/README.md` |
 
-A workspace rule is `src/rules/workspace/<rule>.ts`, its default export a `defineRule` from `@hyperfrontend/linter`; the id names the file, and `config/families.ts` registers every file it finds. The readers the rules share with the published family (the workspace root and project of a file, project files, aliases, module exports) come from `@hyperfrontend/workspace/lint`. Its spec beside it lists valid and invalid cases with `testRule` from `@hyperfrontend/linter/testing`. The rules import only the package's public entries. Their documentation is in `docs/rules/`, and the `lint-rules` skill has the details.
+A workspace rule is `src/rules/workspace/<rule>.ts`, its default export a `defineRule` from `@hyperfrontend/linter`; the id names the file, and `config/families.ts` registers every file it finds. The readers the rules share with the published family (the workspace root and project of a file, project files, aliases, module exports) come from `@hyperfrontend/workspace/lint`. Its spec beside it lists valid and invalid cases with `testRule` from `@hyperfrontend/linter/testing`. The rules import only the package's public entries. Their documentation is in `docs/rules/`, and [`.claude/skills/lint-rules/SKILL.md`](../../.claude/skills/lint-rules/SKILL.md) has the details.
 
 ## Layout
 
 - `bin/lint.ts`: the command.
 - `config/`: the families and the workspace's own settings.
-- `src/rules/workspace/`: the workspace's rules, with specs and fixtures.
+- `src/rules/workspace/`: the workspace's rules, with their specs and the disposable workspaces the specs write (`__test-utils__`).
 - `scripts/`: development tooling: `parser-oracle.ts` compares the package's scanner with the installed TypeScript compiler, `bench.ts` times the linter.
 
 ## Commands
@@ -43,4 +43,4 @@ node tools/lint/scripts/parser-oracle.ts
 node tools/lint/scripts/bench.ts
 ```
 
-The `projects` family's specs carry cases adapted from Nx's test suites; `NOTICE.md` and `licenses/` record their origin.
+The `projects` family, published by `@hyperfrontend/workspace`, carries spec cases adapted from Nx's test suites; [NOTICE.md](NOTICE.md) and `licenses/` record their origin.

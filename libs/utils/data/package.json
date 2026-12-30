@@ -1,7 +1,7 @@
 {
   "name": "@hyperfrontend/data-utils",
   "version": "1.0.8",
-  "description": "Comprehensive data structure manipulation with circular reference handling and custom class support.",
+  "description": "Walk, compare, clone and search nested data, following circular references and classes you register, such as Map or your own models.",
   "license": "MIT",
   "sideEffects": false,
   "engines": {

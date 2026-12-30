@@ -6,6 +6,8 @@ The identity entry of [`@hyperfrontend/server`](/docs/libraries/server/identity)
 
 The examples come from a small reports service whose people sign in at a company provider, read their own details from `/me`, create reports with a `POST` from the service's own pages, and reach an audit route only when the provider puts them in the group `report-admins`.
 
+The links marked "example" lead to the sign-in of the Forge instance this project runs.
+
 ## 1. Register the service as a client at the provider
 
 At your provider, register a web application with the authorization code flow. Give it the redirect URI `<public origin>/auth/callback`, where the public origin is the address people reach the service at, such as `https://reports.example`. Keep the issuer URL, the client id and the client secret it gives you.
@@ -112,6 +114,8 @@ export const service = defineService({
 })
 ```
 
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/libs/forge/src/service/sign-in.ts#L41-L75)
+
 [`createIdentityProvider`](/docs/libraries/server/identity#api-createIdentityProvider) fetches nothing at start: the provider's discovery document and keys are fetched on first use and cached, so a provider that is down does not stop the service from starting. Its [`redirectUri`](/docs/libraries/server/identity#api-IdentityProviderOptions-prop-redirectUri) must be the one you registered in step 1. [`createSessions`](/docs/libraries/server/identity#api-createSessions) keeps a session for an hour without use and twelve hours at most. [`insecure`](/docs/libraries/server/identity#api-SessionsOptions-prop-insecure) drops `Secure` and the `__Host-` prefix from the cookies, which a browser would otherwise refuse over plain `http` on `localhost`. The provider refuses it unless its redirect address is `http` on a loopback host, and the sessions have no address to check it against, so derive both from the same value, as here.
 
 For the SQLite store, add `data: { STORE_PATH: required(asText()) }` to the environment, make the start function `async`, and open the stores first, importing `openSqliteStores` from `@hyperfrontend/server/store/sqlite`. Set [`synchronous`](/docs/libraries/server/store/sqlite#api-SqliteOptions-prop-synchronous) to `'full'`, so that a revocation committed just before a power loss is not lost. Close the stores when the listener fails to start, and otherwise after it:
@@ -178,6 +182,8 @@ return startService(
 )
 ```
 
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/libs/forge/src/service/sign-in.ts#L76-L84)
+
 [`origins`](/docs/libraries/server/identity#api-SessionRoutesOptions-prop-origins) lists the pages a sign-out may be posted from. A cookie in use is renewed every five minutes, and [`refresh`](/docs/libraries/server/identity#api-SessionCookieOptions-prop-refresh) says what a renewal does with the roles: `'keep'` keeps the ones `admit` gave at sign-in, and a function receives the session and returns its roles afresh from your own records, or `null` to end it, so that a role taken away stops working within five minutes. [`requireRole`](/docs/libraries/server/identity#api-requireRole) restricts a route to people with a role; [How to put routes behind an identity check](/docs/guides/put-routes-behind-an-identity-check) covers where these steps stand and what they log.
 
 ## 6. Hold every state-changing route to your own origin
@@ -192,6 +198,8 @@ const createReport = route(
   guard(fromThisSite, (_request, { principal }) => jsonResponse(201, { by: principal.subject }))
 )
 ```
+
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/libs/forge/src/service/web/profile.ts#L206-L216)
 
 List it in the table of step 5 as `'reports.create': createReport`. On every method but `GET`, `HEAD` and `OPTIONS`, a request whose `Origin` header is not one of the listed origins is answered 403. Keep changes off `GET`, which it does not hold.
 
@@ -254,4 +262,4 @@ The line it writes says why: the session was revoked on the server, not only cle
 request method=GET route=me status=401 outcome=sent ms=2 session=revoked failure=session-revoked
 ```
 
-No line holds a code, a token, a cookie or anything of the person. A sign-in that fails at the callback is logged with a `failure` code; the [identity annotations](/docs/libraries/server/architecture#identity-annotations-and-reports) say what each one means.
+No line holds a code, a token, a cookie or anything of the person. A sign-in that fails at the callback is logged with a `failure` code; the [identity annotations](/docs/libraries/server/identity#annotations) say what each one means.

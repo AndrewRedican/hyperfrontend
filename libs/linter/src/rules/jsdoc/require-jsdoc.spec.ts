@@ -420,7 +420,7 @@ testRule(rule, {
 })
 
 /** Every context, with the rest of the workspace's options. */
-const WORKSPACE: Options = { ...REST, checkSetters: 'no-getter', contexts: SELECTORS.map(([, name]) => name) }
+const WORKSPACE: Options = { ...REST, checkSetters: 'no-getter', contexts: [...SELECTORS.map(([, name]) => name), 'exported-variable'] }
 
 /** The message reported. */
 const MISSING = 'Missing JSDoc comment.'
@@ -468,9 +468,25 @@ testRule(rule, {
       }
     ),
     valid('a variable that is not exported', 'const f = () => 1', WORKSPACE),
+    valid('a documented exported constant', '/** The most retries a request makes. */\nexport const RETRIES = 3'),
+    valid('a re-export and a type export declare no variable', "export { a } from './a'\nexport type { B } from './b'"),
     valid('a setter whose getter is named by a literal', "class A {\n  /** G */\n  get 'v'() { return 1 }\n  set v(a) {}\n}"),
   ],
   invalid: [
+    {
+      name: 'reports an exported constant built by a call and one without a value, and a function value once',
+      path: '/root/file.ts',
+      options: WORKSPACE,
+      text: 'export const encrypt = createEncrypt(subtle)\nexport let pending: number\nexport const f = () => 1\nexport const g = function () {}\n',
+      errors: [
+        { message: MISSING, line: 1, column: 1, endLine: 2, endColumn: 1 },
+        { message: MISSING, line: 2, column: 1, endLine: 3, endColumn: 1 },
+        { message: MISSING, line: 3, column: 18, endLine: 4, endColumn: 1 },
+        { message: MISSING, line: 4, column: 18, endLine: 5, endColumn: 1 },
+      ],
+      output:
+        '/**\n *\n */\nexport const encrypt = createEncrypt(subtle)\n/**\n *\n */\nexport let pending: number\n/**\n *\n */\nexport const f = () => 1\n/**\n *\n */\nexport const g = function () {}\n',
+    },
     {
       name: 'public members of every kind',
       path: '/root/file.ts',

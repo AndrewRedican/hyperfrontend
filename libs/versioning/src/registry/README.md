@@ -1,140 +1,24 @@
-# registry/
+# registry
 
-Package registry abstractions for querying npm and other package registries.
+Asks the npm registry which versions of a package are published and what each holds, behind a [`Registry`](https://www.hyperfrontend.dev/docs/libraries/versioning/registry/models/#api-Registry) interface a release flow can be given.
 
-## Overview
+## Absent is an answer, unavailable is not
 
-Unified interface for querying package registries with in-memory caching. Validates all user inputs before shell execution to prevent injection attacks.
+Every lookup distinguishes a package or version that does not exist from a registry that did not answer. A missing package is a normal result: `null`, `false` or an empty list. A network failure, refused credentials, rate limiting, a server error or a timeout throws a [`RegistryUnavailableError`](https://www.hyperfrontend.dev/docs/libraries/versioning/registry/models/#api-RegistryUnavailableError) carrying the package, the operation and the reason, because no release decision may rest on an answer the registry never gave. A release flow therefore stops rather than treat an unreachable registry as an unpublished package and release a version that already exists.
 
-```mermaid
-flowchart LR
-    subgraph Input
-        PKG[Package Name]
-        VER[Version]
-    end
+## How the npm client asks
 
-    subgraph Security
-        ESC[escape validation]
-    end
-
-    subgraph Client
-        NPM[npm/client.ts]
-        CMD[npm view commands]
-    end
-
-    subgraph Cache
-        MEM[npm/cache.ts]
-    end
-
-    subgraph Models
-        PI[PackageInfo]
-        VI[VersionInfo]
-        REG[Registry]
-    end
-
-    PKG --> ESC --> CMD
-    VER --> ESC --> CMD
-    CMD --> MEM
-    MEM --> NPM
-    NPM --> PI
-    NPM --> VI
-    REG --> NPM
-```
-
-## Usage Examples
-
-### Querying npm Registry
+[`createNpmRegistry`](https://www.hyperfrontend.dev/docs/libraries/versioning/registry/npm/#api-createNpmRegistry) runs `npm view`, so it asks whichever registry npm is configured for, with npm's own credentials from `.npmrc`; its [`url`](https://www.hyperfrontend.dev/docs/libraries/versioning/registry/models/#api-RegistryConfig-prop-url) and [`authToken`](https://www.hyperfrontend.dev/docs/libraries/versioning/registry/models/#api-RegistryConfig-prop-authToken) options are not passed to npm. Answers, "not found" included, are cached in memory for [`cacheTtl`](https://www.hyperfrontend.dev/docs/libraries/versioning/registry/models/#api-RegistryConfig-prop-cacheTtl) milliseconds; failures are not cached.
 
 ```typescript
-import { createNpmRegistry } from '@hyperfrontend/versioning'
+import { createNpmRegistry } from '@hyperfrontend/versioning/registry'
 
-const registry = createNpmRegistry()
+const registry = createNpmRegistry({ timeout: 30_000, cacheTtl: 300_000 })
 
-// Get latest version
-const latest = await registry.getLatestVersion('@hyperfrontend/utils')
-console.log(latest) // '1.2.3'
-
-// Check if version is published
-const exists = await registry.isVersionPublished('lodash', '4.17.21')
-console.log(exists) // true
-
-// Get full package info
-const info = await registry.getPackageInfo('typescript')
-console.log(info?.versions) // ['4.0.0', '4.1.0', ...]
-console.log(info?.latestVersion) // '5.4.0'
+const latest = await registry.getLatestVersion('@acme/app') // null if never published
+const taken = await registry.isVersionPublished('@acme/app', '1.4.0')
+const info = await registry.getVersionInfo('@acme/app', '1.3.0')
+info?.gitHead // the commit the version was published from, when npm recorded one
 ```
 
-### Using the Factory
-
-```typescript
-import { createRegistry } from '@hyperfrontend/versioning'
-
-// Create registry by type
-const registry = createRegistry('npm', {
-  timeout: 5000,
-  cacheTtl: 30000,
-})
-
-const versions = await registry.listVersions('react')
-```
-
-### Custom Cache Configuration
-
-```typescript
-import { createNpmRegistry } from '@hyperfrontend/versioning'
-
-// 5 minute cache, 30 second timeout
-const registry = createNpmRegistry({
-  cacheTtl: 300000,
-  timeout: 30000,
-})
-```
-
-### Version-Specific Information
-
-```typescript
-import { createNpmRegistry } from '@hyperfrontend/versioning'
-
-const registry = createNpmRegistry()
-const versionInfo = await registry.getVersionInfo('lodash', '4.17.21')
-
-console.log(versionInfo?.publishedAt) // '2021-02-20T15:42:16.891Z'
-console.log(versionInfo?.dependencies) // { ... }
-console.log(versionInfo?.engines) // { node: '>=0.10.0' }
-```
-
-## Security
-
-### Input Validation
-
-All package names and versions are validated character-by-character before being used in shell commands:
-
-- **Package names**: Only `a-z`, `A-Z`, `0-9`, `@`, `/`, `-`, `_`, `.` allowed
-- **Versions**: Only `0-9`, `a-z`, `A-Z`, `.`, `-`, `+` allowed
-- **Length limits**: Package names max 214 chars, versions max 256 chars
-
-Invalid characters throw descriptive errors:
-
-```typescript
-import { escapePackageName } from '@hyperfrontend/versioning'
-
-escapePackageName('lodash') // 'lodash'
-escapePackageName('@scope/pkg') // '@scope/pkg'
-escapePackageName('pkg; rm -rf /') // throws Error
-```
-
-### Caching
-
-Responses are cached in memory to reduce registry load:
-
-- Default TTL: 60 seconds
-- Expired entries are cleaned up on access
-- Cache can be configured per-client
-
-## See Also
-
-- [semver/](../semver/README.md): Version parsing for registry queries
-- [flow/](../flow/README.md): Fetches registry versions in workflows
-- [workspace/](../workspace/README.md): Package discovery and metadata
-- [Main README](../../README.md): Package overview and quick start
-- [ARCHITECTURE.md](../../ARCHITECTURE.md): Design principles and data flow
+A name that holds only npm's `0.0.0-stage` placeholder counts as never published.

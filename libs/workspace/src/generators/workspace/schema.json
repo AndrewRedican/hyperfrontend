@@ -1,22 +1,23 @@
 {
   "$schema": "http://json-schema.org/schema",
+  "description": "Write the root configuration the engine reads into a repository that has none.",
   "type": "object",
   "properties": {
     "hooks": {
+      "description": "Write a first hooks configuration, ignore the clone's local hooks file, and install its Git hooks into the clone",
       "type": "boolean",
-      "description": "Write a first hooks configuration and install its Git hooks into the clone",
       "default": false
     },
     "prepare": {
-      "type": "boolean",
       "description": "With hooks, add the root prepare script that installs them on every install",
+      "type": "boolean",
       "default": false
     },
     "skipFormat": {
-      "type": "boolean",
       "description": "Skip formatting the generated files",
+      "type": "boolean",
       "default": false
     }
   },
-  "required": []
+  "additionalProperties": false
 }

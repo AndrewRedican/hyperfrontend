@@ -1,34 +1,27 @@
 # locked
 
-A TypeScript decorator that locks class methods so they cannot be reassigned and always retain their original `this` binding.
+A class method decorator that makes the method impossible to reassign and keeps it bound to its instance when passed around as a callback.
 
-## Overview
-
-The `@locked()` decorator stamps a method as non-writable, non-configurable, and per-instance bound. Once a method is decorated, attempting to overwrite it throws a `TypeError`, and references to the method (passed as callbacks, event handlers, or torn off the instance) keep a correct `this`. Bindings are cached per instance via a `Symbol` key, so the cost of `.bind(this)` is paid once per `(instance, method)` pair instead of on every access.
-
-## Usage
+`@locked()` replaces the method on the prototype with a non-configurable accessor. Reading it returns the method bound to the instance, bound on first read and then cached in a `WeakMap` keyed by the instance, so every later read returns the same function and a frozen or sealed instance still works. Assigning to it calls a setter that throws a `TypeError` in every mode, not only in strict code.
 
 ```typescript
 import { locked } from '@hyperfrontend/immutable-api-utils/locked'
 
-class HttpClient {
+class Session {
+  private user = 'ada'
+
   @locked()
-  send(payload: object): Promise<Response> {
-    return fetch('/api', { method: 'POST', body: JSON.stringify(payload) })
+  whoAmI(): string {
+    return this.user
   }
 }
 
-const client = new HttpClient()
+const session = new Session()
+const { whoAmI } = session
+whoAmI() // 'ada': still bound after being torn off
 
-// Method reference keeps correct `this`
-const send = client.send
-send({ ping: true }) // works
-
-// Reassignment is blocked
-client.send = () => Promise.resolve(new Response('overridden'))
-// => TypeError: Cannot assign to read only property 'send'
+session.whoAmI = () => 'mallory'
+// TypeError: Cannot overwrite locked method whoAmI
 ```
 
-## When to use
-
-Reach for `@locked()` when a class exposes methods to plugin systems, third-party code, or any boundary where reassignment or `this`-loss would be a real bug. For one-off property locking outside class contexts, prefer `locked-props/`.
+The decorator uses TypeScript's legacy decorator signature, so the consuming project needs `"experimentalDecorators": true` in its compiler options; with standard decorators the compiler rejects it. It applies to prototype methods only, not to class fields or arrow functions. To lock plain data properties instead, use [`lockedProps`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/locked-props/#api-lockedProps).

@@ -2,6 +2,34 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.15.0](https://github.com/AndrewRedican/hyperfrontend/compare/bf0fd35e7e0e1f8592c3b837405296dd1d74c3a9...f7a86a23a6540d775bed017eaaab42a7cad2edff) - 2026-12-30
+
+### Breaking Changes
+
+- **BREAKING** read paths as literal pathspecs of any name
+
+### Bug Fixes
+
+- **BREAKING** read paths as literal pathspecs of any name
+- pass commit and tag messages to git as written
+
+### Dependency Updates
+
+- **lib-project-scope:** fail cli commands on a missing directory
+- **lib-project-scope:** decode big-endian utf-16 as big-endian
+- **lib-project-scope:** list nested files in tree --files-only
+- **lib-project-scope:** match glob patterns in polynomial time
+- **lib-project-scope:** follow nested conditions in package exports
+- **lib-project-scope:** find wildcard and hidden config files
+- **lib-project-scope:** take a config file's format from its extension
+- **lib-project-scope:** name meta-frameworks on their base framework
+- **lib-project-scope:** report the package's own version
+- **lib-project-scope:** keep absent package fields out of the manifest
+- **lib-project-scope:** print unified diffs that git apply accepts
+- **lib-project-scope:** hide what a deleted tree directory held
+- **lib-project-scope:** resolve a relative tree root
+- **lib-project-scope:** check every symlink along a tree path
+
 ## [0.14.3](https://github.com/AndrewRedican/hyperfrontend/compare/a96ed18f21cce5d110ba03d41a1ff6a0821dc62d...3a39bfdb321f943a56c5d737af5f0e6ed9395d58) - 2026-12-29
 
 ### Bug Fixes

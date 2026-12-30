@@ -7,7 +7,7 @@ import { isIntegerBetween } from './option-checks'
 export interface RouteBounds {
   /** The time allowed to receive the whole request once its head has arrived. */
   readonly requestTimeoutMs?: number
-  /** How long the kernel may wait on the client for the next byte of a body it is reading. */
+  /** How long the listener may wait on the client for the next byte of a body it is reading. */
   readonly readIdleTimeoutMs?: number
   /** How long a stream body may give no byte while nothing else is waited on. */
   readonly streamIdleTimeoutMs?: number
@@ -19,10 +19,13 @@ export type RouteBoundName = keyof RouteBounds
 /** What receives a route's bounds on the context: one argument, nothing returned, never a throw. */
 export type RouteBoundsReceiver = (bounds: unknown) => void
 
-// note: A registered symbol, so a router and a listener of two copies of the kernel in one process meet on the same member.
+/**
+ * The symbol under which the listener puts, on each context, the receiver a router hands a route's bounds to. It is
+ * registered, so a router and a listener of two copies of this package in one process meet on the same member.
+ */
 export const ROUTE_BOUNDS: symbol = /*#__PURE__*/ symbolFor('@hyperfrontend/server/route-bounds')
 
-// note: The bounds a route may set, in the order a router lists their problems.
+/** The bounds a route may set, in the order a router lists their problems. */
 export const ROUTE_BOUND_NAMES: readonly RouteBoundName[] = /*#__PURE__*/ freeze([
   'requestTimeoutMs',
   'readIdleTimeoutMs',

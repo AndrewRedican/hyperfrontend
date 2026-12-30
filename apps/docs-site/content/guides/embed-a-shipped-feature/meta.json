@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to embed a feature someone else shipped",
   "problem": "Another team shipped their app as a feature package; I need it running inside my page, alive and observable, without learning their stack.",
+  "description": "Embed another team's app in your page from its generated shell package, with a live proof-of-life indicator, a fallback when it goes quiet and a clean teardown.",
   "outcome": "A generated shell package installed and opened embedded in a host page, with proof-of-life events driving a live indicator, a silence deadline that degrades to a fallback when the feature goes quiet, and a clean teardown.",
   "priority": "P0",
   "packages": ["@hyperfrontend/features"],

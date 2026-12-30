@@ -1,5 +1,7 @@
 # script
 
-JS bin synthesis primitives: rollup-driven bundling with shebang + bootstrap footer + chmod.
+Bundle a bin's source into one executable script per declared format, with a shebang, a footer that starts its runner, and mode `0o755`.
 
-`buildJsBin(bin, context)` bundles `src/bin/<name>.ts` with Rollup once per declared format, prepends the `#!/usr/bin/env node` shebang, appends the resolved bootstrap footer ([`bin.bootstrap`](https://www.hyperfrontend.dev/docs/libraries/builder/models/#api-BinConfig-prop-bootstrap) override or [`defaultBootstrap`](https://www.hyperfrontend.dev/docs/libraries/builder/bin/script/#api-defaultBootstrap)), writes the output to `<outputPath>/bin/<name>.<ext>`, and chmods it to `0o755`. Output naming is `<name>.mjs` for ESM, `<name>.js` when CJS is the only declared format, and `<name>.cjs` when CJS is paired with ESM. `defaultBootstrap({ runner, format })` produces the standard footer template: when `runner === 'default'` the runner reference resolves per-format (`module.exports.default` for CJS, `(await import(import.meta.url)).default` for ESM); otherwise the named runner is referenced directly.
+The source is `src/bin/<name>.ts`, and its runner export (the default export unless [`runner`](https://www.hyperfrontend.dev/docs/libraries/builder/models/#api-BinConfig-prop-runner) names another) is called with `{ argv, cwd, stderr, stdout }` and resolves to the exit code; a rejection prints its message and exits `1`. [`bootstrap`](https://www.hyperfrontend.dev/docs/libraries/builder/models/#api-BinConfig-prop-bootstrap) replaces that footer with your own.
+
+The file name depends on the formats declared together: `<name>.mjs` for ESM, `<name>.js` when CJS is the only format, and `<name>.cjs` when CJS sits beside ESM.

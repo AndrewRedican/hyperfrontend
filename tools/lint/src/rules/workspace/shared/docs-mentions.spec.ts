@@ -130,12 +130,16 @@ describe('resolveMention', () => {
   })
 
   it('lists where a name is documented elsewhere', () => {
-    expect([resolved('betaOnly'), resolved('thing', SUB), resolved('betaKey'), resolved('Widget', join(root, 'README.md'))]).toEqual([
+    expect([resolved('betaOnly'), resolved('thing', SUB), resolved('onlyBeta'), resolved('Widget', join(root, 'README.md'))]).toEqual([
       'elsewhere @ws/beta-utils: https://site/docs/libraries/utils/beta/#api-betaOnly',
       `elsewhere @ws/alpha: ${ALPHA}#api-thing`,
-      'elsewhere BetaOpts (@ws/beta-utils): https://site/docs/libraries/utils/beta/#api-BetaOpts',
+      'elsewhere BetaShape (@ws/beta-utils): https://site/docs/libraries/utils/beta/#api-BetaShape',
       `elsewhere @ws/alpha: ${ALPHA}#api-Widget`,
     ])
+  })
+
+  it('resolves a member a type inherits from another package of the workspace, as the reference lists it', () => {
+    expect(resolved('betaKey')).toBe(`member ${ALPHA}#api-Borrowed-prop-betaKey via Borrowed`)
   })
 
   it('resolves a declaration to its file in the repository', () => {

@@ -4,6 +4,7 @@
  * @module markdown/__test-utils__/cases/inlines
  */
 
+/** File name, document text and reference parser tree of this case */
 export const INLINES = {
   name: 'inlines.md',
   source: `\\\\ \\a \\* \\\\\\

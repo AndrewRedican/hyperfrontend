@@ -109,8 +109,11 @@ function missingAnchor(document: string, anchor: string): string {
 }
 
 /**
- * Checks an `api-` anchor against the exports the page's reference lists: an entry page lists
- * its entry's, a landing page every entry's.
+ * Checks an `api-` anchor against what the page's reference renders: an entry page anchors the
+ * names its entry exports, and the members of the declarations it documents in full, leaving a
+ * name an entry below it also exports to that entry's page; a landing page anchors every
+ * entry's names. A default export is listed under the name it is declared with, and members a
+ * type inherits from outside the workspace's sources are left to that type's documentation.
  *
  * @param index - The catalogue
  * @param path - The page's path as linked
@@ -121,6 +124,8 @@ function apiProblem(index: DocsIndex, path: string, anchor: string): string | nu
   const owner = entryOfRoute(index, path)
   if (owner === null) return `${path} is not a package page, so it has no api-* anchors`
   if (anchor === 'reference') return null
+  if (anchor === 'default')
+    return `the reference lists a default export under the name it is declared with, so ${path} has no api-default anchor`
   const parts = /^(.*?)-(prop|method)-(.*)$/.exec(anchor)
   const name = parts === null ? anchor : (parts[1] as string)
   const entries = [...owner.pkg.entries.values()]
@@ -132,10 +137,17 @@ function apiProblem(index: DocsIndex, path: string, anchor: string): string | nu
   }
   if (parts === null) return null
   const [, , kind, member] = parts as unknown as [string, string, 'prop' | 'method', string]
+  const parent = owner.entry
+  const below = parent === null ? [] : entries.filter((entry) => entry.subpath.startsWith(`${parent.subpath}/`) && entry.symbols.has(name))
+  if (below.length > 0) {
+    return `${path} lists ${name} by name and leaves its members to the entry documenting it: link ${below.map((entry) => entry.route).join(' or ')} instead`
+  }
   if ((kind === 'prop' ? symbol.properties : symbol.methods).includes(member)) return null
-  // why: a base the package does not declare gives members the rule cannot list, so an anchor to one it does not know is trusted.
-  if (symbol.open && !symbol.members.includes(member)) return null
-  return `${name} has no ${kind === 'prop' ? 'property' : 'method'} '${member}' with an anchor of its own`
+  const external =
+    symbol.open && !symbol.members.includes(member)
+      ? `; members ${name} inherits from a type outside the workspace are not listed, so link #api-${name}`
+      : ''
+  return `${name} has no ${kind === 'prop' ? 'property' : 'method'} '${member}' with an anchor of its own${external}`
 }
 
 /**

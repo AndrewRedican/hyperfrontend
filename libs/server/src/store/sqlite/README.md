@@ -1,6 +1,8 @@
 # sqlite
 
-Four of the store interfaces kept in one SQLite file, so that state survives a restart: the key-value store, the audit log, the JSON document store and the job queue, with a backup and one close. Blobs stay in the directory store of the [`/store`](https://www.hyperfrontend.dev/docs/libraries/server/store/) entry. It is for one machine: every call blocks the event loop while it runs.
+Keep the key-value store, the audit log, the JSON document store and the job queue in one SQLite file, so a service's state survives a restart.
+
+The four share a backup and one close. Blobs stay in the directory store of the [`/store`](https://www.hyperfrontend.dev/docs/libraries/server/store/) entry. It is for one machine: every call blocks the event loop while it runs.
 
 The store of lines has a file and an opener of its own, [below](#lines).
 
@@ -53,7 +55,13 @@ Two processes on one machine may open one file, as at a deploy or as two replica
 
 A file on a network share is refused at open, and two machines never share a file. Expiry follows each process's wall clock, which on one machine is one clock.
 
-A release reads the file of the release after it, so a deploy can be rolled back; the exception is in the [architecture guide](https://www.hyperfrontend.dev/docs/libraries/server/architecture/#one-sqlite-file).
+## Upgrades and rollbacks
+
+The file records its schema number and the oldest schema number a release must understand to use it. Opening runs any new migration in one transaction, so two processes opening a new file together run each script once.
+
+- **A migration only adds** a table, an index, or a column that may be null. So the previous release keeps working on the new schema, beside the new process and after a rollback.
+- **Removing or renaming takes two releases.** The first stops using the thing. The second drops it and raises the oldest readable schema to its own number. Every older release then refuses to open the file, and rolling back past it needs the backup taken before the deploy.
+- **A migration holds the write lock while it runs**, so deploy a slow one on a production file with the old process stopped.
 
 ## Durability
 

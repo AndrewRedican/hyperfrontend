@@ -26,7 +26,7 @@ export interface ExchangeOptions {
   readonly trustedProxyHops: TrustedProxyHops
   /** The service's ceiling on receiving a whole request once its head has arrived, in milliseconds. */
   readonly requestTimeoutMs: number
-  /** The service's bound on a silence of the client while the kernel reads a body, in milliseconds. */
+  /** The service's bound on a silence of the client while the listener reads a body, in milliseconds. */
   readonly readIdleTimeoutMs: number
   /** The service's bound on a silence of a stream body while nothing else is waited on, in milliseconds. */
   readonly streamIdleTimeoutMs: number
@@ -57,7 +57,7 @@ export interface Exchange {
   readonly status: number
   /** The bounds in force, read anew on each access, since a route replaces them at dispatch. */
   readonly bounds: ExchangeBounds
-  /** The kernel's control of the request body: whether it waits on the client, and the discard. A refused target has a body that is never taken. */
+  /** The listener's control of the request body: whether it waits on the client, and the discard. A refused target has a body that is never taken. */
   readonly reading: BodyControl
   /** What the request's trusted hops resolved to: the address steps see, or the failure of the service's hop function, which the listener answers before any step. */
   readonly hops: ResolvedClient
@@ -87,11 +87,11 @@ export interface Exchange {
    */
   noteStatus(status: number): void
   /**
-   * Emits a failure event for a fault the kernel met in this exchange: the code, the error's name, and the method with the route or the path.
+   * Emits a failure event for a fault the listener met in this exchange: the code, the error's name, and the method with the route or the path.
    * It emits nothing once an outcome is settled, since the first cause wins and what follows it is not reported; so a fault is
    * reported before the outcome it leads to is settled. What a step reports through the context is emitted whenever it is called.
    *
-   * @param code - One of the kernel's failure codes.
+   * @param code - One of the package's own failure codes.
    * @param error - What went wrong; only its name reaches the event.
    */
   failure(code: string, error: unknown): void
@@ -210,7 +210,7 @@ export function createExchange(
     emitEvent(emit, freeze({ type: 'failure', code, name: errorName(error), ...place(), ...cause }))
 
   const failure = (code: string, error: unknown): void => {
-    // why: once something decided how the exchange ended, what the kernel meets afterwards is a consequence of that end, not a fault to log
+    // why: once something decided how the exchange ended, what the listener meets afterwards is a consequence of that end, not a fault to log
     if (outcome === null) {
       emitFailure(code, error, failureCause(error))
     }
@@ -299,7 +299,7 @@ export function createExchange(
       if (!isFailureCode(code)) {
         throw createTypeError('report: the code must be lower-case words joined by hyphens.')
       }
-      // why: every HttpError carries one name, so a reported one says which code it is, and a fault the kernel met itself has none to say
+      // why: every HttpError carries one name, so a reported one says which code it is, and a fault the listener met itself has none to say
       emitFailure(code, error, failureCause(error))
     },
     [ROUTE_BOUNDS]: receive,

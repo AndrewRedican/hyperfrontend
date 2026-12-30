@@ -12,7 +12,10 @@ export interface Schema {
   id?: string
   /** Draft version */
   $schema?: string
-  /** Reference to another schema */
+  /**
+   * Reference to another part of this schema: `#`, or a JSON Pointer such as `#/definitions/address`.
+   * Nothing is fetched, and a reference that resolves to nothing is ignored rather than reported.
+   */
   $ref?: string
   /** Human-readable title */
   title?: string
@@ -33,7 +36,10 @@ export interface Schema {
   maxLength?: number
   /** Regex pattern the string must match */
   pattern?: string
-  /** String format (e.g., 'email', 'uri', 'date-time') */
+  /**
+   * String format. The validator checks `date-time`, `date`, `time`, `email`, `hostname`, `ipv4`,
+   * `ipv6`, `uri`, `uri-reference`, `uuid`, `regex` and `json-pointer`; any other name passes every string.
+   */
   format?: string
 
   /** Minimum value */

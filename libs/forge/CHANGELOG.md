@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.13.3](https://github.com/AndrewRedican/hyperfrontend/compare/a96ed18f21cce5d110ba03d41a1ff6a0821dc62d...f7a86a23a6540d775bed017eaaab42a7cad2edff) - 2026-12-30
+
+### Bug Fixes
+
+- shorten the reason forge gives for having no releases
+
+### Dependency Updates
+
+- **lib-cryptography:** close a vault safely twice and refuse late calls
+
 ## [0.13.2](https://github.com/AndrewRedican/hyperfrontend/compare/8b768b48b4c02e86415772bb3bdd4a8c279b15ab...43aba60ed62340048b50b1ad27e3e9344236c49a) - 2026-12-27
 
 ### Bug Fixes

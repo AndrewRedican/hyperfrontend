@@ -4,6 +4,8 @@ One command will push your branch and open its pull request, or merge request, w
 
 The command is `hf push` from [`@hyperfrontend/workspace`](/docs/libraries/workspace/git-hooks). It runs `git push` with the arguments you give it, and after a successful push it proposes the branch to the remote's default branch.
 
+The link marked "example" leads to the hooks of this repository, whose pushes open their pull requests this way.
+
 ## 1. Install the package
 
 ```bash
@@ -97,6 +99,8 @@ export default defineHooks({
   changeRequests: { open: true },
 })
 ```
+
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/hooks.config.ts#L72-L75)
 
 `--no-change-request` then pushes a single branch without opening anything. A push of a tag, of another branch, of the base branch itself, or with `--dry-run` or `--delete` never opens one.
 

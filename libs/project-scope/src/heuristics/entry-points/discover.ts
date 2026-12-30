@@ -1,5 +1,6 @@
 import type { EntryPointInfo } from '../../models'
 import { join, posix } from 'node:path'
+import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { entries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createCache } from '../../core/cache'
 import { exists } from '../../core/fs'
@@ -87,8 +88,8 @@ export interface DiscoverEntryPointsOptions {
 }
 
 /**
- * Common entry point patterns by project type.
- * Used for convention-based entry point discovery.
+ * Common entry point paths by project type, for tools that match the same conventions.
+ * `discoverEntryPoints` does not read this table; it matches a list of its own.
  */
 export const ENTRY_POINT_PATTERNS = {
   /** Library entry patterns */
@@ -136,6 +137,37 @@ const CONVENTION_ENTRIES: ConventionEntry[] = [
   { pattern: 'cli.ts', type: 'cli', confidence: 80 },
 ]
 
+/** Conditions read from an exports target, in the order they are preferred. */
+const EXPORT_CONDITIONS = ['import', 'require', 'default', 'types'] as const
+
+/**
+ * Resolve an exports target to the file it names.
+ *
+ * A target is a path, an array of fallbacks tried in order, or an object of conditions that may
+ * nest further, such as `{ import: { types, default } }`.
+ *
+ * @param target - An exports target
+ * @returns The first path the preferred conditions lead to, or undefined when none does
+ */
+function resolveExportTarget(target: unknown): string | undefined {
+  if (typeof target === 'string') return target
+  if (isArray(target)) {
+    for (const fallback of target) {
+      const path = resolveExportTarget(fallback)
+      if (path !== undefined) return path
+    }
+    return undefined
+  }
+  if (typeof target === 'object' && target !== null) {
+    const conditions = target as Record<string, unknown>
+    for (const condition of EXPORT_CONDITIONS) {
+      const path = resolveExportTarget(conditions[condition])
+      if (path !== undefined) return path
+    }
+  }
+  return undefined
+}
+
 /**
  * Extract entry points from exports field.
  *
@@ -144,32 +176,14 @@ const CONVENTION_ENTRIES: ConventionEntry[] = [
  */
 function discoverFromExports(exports: Record<string, unknown>, entryPoints: ExtendedEntryPointInfo[]): void {
   for (const [key, value] of entries(exports)) {
-    if (typeof value === 'string') {
-      if (!entryPoints.some((e) => e.path === value)) {
-        entryPoints.push({
-          path: value,
-          type: 'main',
-          confidence: 100,
-          source: { type: 'package.json', field: `exports["${key}"]` },
-        })
-      }
-    } else if (typeof value === 'object' && value !== null) {
-      const conditions = value as Record<string, unknown>
-      const paths = [conditions['import'], conditions['require'], conditions['default'], conditions['types']].filter(
-        (p): p is string => typeof p === 'string'
-      )
-
-      if (paths.length > 0) {
-        const mainPath = paths[0]
-        if (!entryPoints.some((e) => e.path === mainPath)) {
-          entryPoints.push({
-            path: mainPath,
-            type: 'main',
-            confidence: 100,
-            source: { type: 'package.json', field: `exports["${key}"]` },
-          })
-        }
-      }
+    const path = resolveExportTarget(value)
+    if (path !== undefined && !entryPoints.some((e) => e.path === path)) {
+      entryPoints.push({
+        path,
+        type: 'main',
+        confidence: 100,
+        source: { type: 'package.json', field: `exports["${key}"]` },
+      })
     }
   }
 }

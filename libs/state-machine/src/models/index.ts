@@ -1,5 +1,5 @@
 /**
- * Type definitions for state machine models (types exported from main entry point).
+ * Types and the event-name constant shared by the state-machine entries.
  *
  * @module @hyperfrontend/state-machine/models
  */
@@ -66,6 +66,8 @@ export type StateStatusDeriver = (state: State) => boolean
 
 /** Function that derives full DerivedState from State */
 export type StateDeriver = (state: State) => DerivedState
+
+/** Names of the lifecycle events that `AsyncOperation.on` and `Events.on` accept: one per derived state except `halted`. */
 export const event = {
   NotStarted: 'notStarted',
   InProgress: 'inProgress',

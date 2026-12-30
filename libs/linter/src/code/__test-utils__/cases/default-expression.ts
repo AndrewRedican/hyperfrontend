@@ -4,6 +4,7 @@
  * @module code/__test-utils__/cases/default-expression
  */
 
+/** File name, source text and reference parser tree of this case */
 export const DEFAULT_EXPRESSION = {
   name: 'default-expression.ts',
   source: `export default a + b

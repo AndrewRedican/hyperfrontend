@@ -12,15 +12,19 @@ function simpleMarkdownToHtml(markdown: string): string {
 
   let html = markdown.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-  // why: inline code must be processed before bold/italic to avoid conflicts with backticks
+  // why: code spans are set aside behind placeholders while bold and italic run, so an asterisk inside one, as in a regex such as (a*)*, stays literal
+  const codeSpans: string[] = []
   html = html.replace(/`([^`]+)`/g, (_, code: string) => {
     const fold = isFoldableCodeSpan(code) ? ` ${CODE_WRAP_ATTRIBUTE}="${CODE_WRAP_FOLD}"` : ''
-    return `<code class="bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded-sm"${fold}>${code}</code>`
+    codeSpans.push(`<code class="bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded-sm"${fold}>${code}</code>`)
+    return `${codeSpans.length - 1}`
   })
 
   html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
 
   html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>')
+
+  html = html.replace(/(\d+)/g, (_, index: string) => codeSpans[Number(index)])
 
   const lines = html.split('\n')
   const result: string[] = []

@@ -5,23 +5,24 @@ import { hexToRgb } from './hex-to-rgb'
 import { rgbToString } from './rgb-to-string'
 
 /**
- * Generates a lighter or darker variation of a base color.
- * Positive intensity lightens the color, negative intensity darkens it.
+ * Generates a darker, more transparent variation of a base color.
+ * Each channel is multiplied by `intensity / 255`, and the same factor becomes the alpha,
+ * so 255 returns the color unchanged and opaque and lower values move it toward transparent black.
  *
  * @param baseColor - The base color in hex format (with or without # prefix)
- * @param intensity - The intensity of the variation (-1 to 1, where negative darkens and positive lightens)
- * @returns A hexadecimal color string representing the variation
+ * @param intensity - The intensity of the variation, from 0 to 255
+ * @returns The variation as a CSS `rgba()` string
+ * @throws {Error} When the arguments are not a string and a number, when intensity is outside 0 to 255, or when the hex is invalid
  *
  * @example Generating color variations
  * ```typescript
- * // Generate a lighter shade for hover states
  * const primaryColor = '#3b82f6'
- * const hoverColor = getColorVariation(primaryColor, 200)
- * // => 'rgba(46, 102, 192, 0.78)'
  *
- * // Generate a darker shade for active states
- * const activeColor = getColorVariation(primaryColor, 100)
- * // => 'rgba(23, 51, 96, 0.39)'
+ * getColorVariation(primaryColor, 200)
+ * // => 'rgba(46,102,193,0.7843137254901961)'
+ *
+ * getColorVariation(primaryColor, 100)
+ * // => 'rgba(23,51,96,0.39215686274509803)'
  * ```
  */
 export function getColorVariation(baseColor: string, intensity: number) {
@@ -34,8 +35,6 @@ export function getColorVariation(baseColor: string, intensity: number) {
   }
 
   const baseColorRGB = hexToRgb(baseColor)
-  /* node:coverage ignore next 1 */
-  if (!baseColorRGB) return ''
   const factor = intensity / 255
   const r = round(baseColorRGB.r * factor)
   const g = round(baseColorRGB.g * factor)

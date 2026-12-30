@@ -7,13 +7,5 @@ export function generateMetadata(): Metadata {
 }
 
 export default function WorkspacePage() {
-  return (
-    <LibraryDocPage
-      title="Workspace"
-      packageName="@hyperfrontend/workspace"
-      slug="workspace"
-      category="supporting"
-      fallbackDescription="Workspace graph, task runner and generators behind the hf command line."
-    />
-  )
+  return <LibraryDocPage title="Workspace" packageName="@hyperfrontend/workspace" slug="workspace" category="supporting" />
 }

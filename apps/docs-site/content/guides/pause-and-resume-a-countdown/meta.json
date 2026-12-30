@@ -3,13 +3,14 @@
   "type": "how-to",
   "title": "How to pause and resume a countdown",
   "problem": "My idle timeout has to stop while a dialog is open and continue from where it stopped, and every version I write with setTimeout drifts or restarts by accident.",
+  "description": "Build an idle timeout that pauses while a dialog is open and resumes from where it stopped, without setTimeout drift, and drives a label that agrees with it.",
   "outcome": "A countdown that holds and resumes without losing time, restarts on activity, and drives a label that freezes while it is held.",
   "priority": "P0",
   "packages": ["@hyperfrontend/time-utils"],
   "verification": {
     "kind": "authored",
-    "verifiedAgainst": "@hyperfrontend/time-utils@0.0.5",
-    "verifiedOn": "2026-08-18"
+    "verifiedAgainst": "@hyperfrontend/time-utils@1.1.5",
+    "verifiedOn": "2026-12-30"
   },
   "complexity": "beginner",
   "estMinutes": 10,

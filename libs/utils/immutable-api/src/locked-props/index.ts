@@ -1,5 +1,5 @@
 /**
- * Decorator for locking object properties to prevent modification.
+ * Locks several properties of an object in one call, each non-writable and non-configurable.
  *
  * @module @hyperfrontend/immutable-api-utils/locked-props
  */

@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { entries, keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { isDirectory } from '../../core/fs'
 import { detectConfigs, CONFIG_PATTERNS, parseConfig } from '../../project/config'
 
 /**
@@ -16,7 +17,7 @@ export interface ConfigCommandOptions {
   type?: ConfigType
   /** Include file contents in output */
   showContents?: boolean
-  /** Output format (json, table, etc.) */
+  /** Output format: text (the default) or json */
   format?: OutputFormat
 }
 
@@ -265,6 +266,9 @@ function parseConfigArgs(args: string[]): ConfigCommandOptions {
  */
 export function configCommand(options: ConfigCommandOptions): CommandResult {
   const projectPath = options.path ? resolve(options.path) : process.cwd()
+  if (!isDirectory(projectPath)) {
+    return { exitCode: 1, error: `Config inspection failed: Directory not found: ${projectPath}` }
+  }
 
   try {
     const types = options.type ? [options.type] : undefined

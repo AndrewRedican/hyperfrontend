@@ -1,0 +1,7 @@
+# sender
+
+The outbound pipeline seals each packet under the session's sending key, one at a time and in order, and hands the frames to your transport.
+
+`createSender(label, sendPacket, logger, seal, onDrop?)` takes your transport callback and the session's sealer, a protocol instance's [`seal`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-Protocol-prop-seal). `send(origin, target, data)` builds and checks the plaintext packet in your call and throws for a malformed one; from there a single seal stage produces each frame in the order you sent and passes it to your transport callback. A packet the sealer rejects, for example once the session has numbered every frame it can, is logged and reported to [`onDrop`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-ChannelOptions-prop-onDrop) with direction `'outbound'` and stage `'seal'`; it is never thrown, and the next packet proceeds.
+
+`stop()` holds packets without sealing them, `resume()` seals the backlog in order, and [`queue.size`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-OutboundQueue-prop-size) says how far behind the transport is. A channel from [`/channel`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/channel/) creates a sender and its [`/receiver`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/receiver/) for you; build one directly only when you assemble your own pipeline around a protocol instance.

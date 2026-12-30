@@ -109,7 +109,6 @@ export default [
 ## When Not To Use
 
 - If you intentionally want to exclude certain publishable libraries from documentation
-- During initial setup when documentation structure is being developed
 
 ## Related Rules
 

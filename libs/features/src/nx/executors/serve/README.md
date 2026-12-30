@@ -1,11 +1,10 @@
 # serve
 
-Nx [`serve`](https://www.hyperfrontend.dev/docs/libraries/features/cli/#api-runServe) executor. A long-running async-iterator executor that starts the
-hyperfrontend dev server by delegating to the SDK's headless `hf dev`, stays
-alive until a shutdown signal, then closes the servers gracefully. Registered via
-the package's `executors.json`. Despite the shared name, this executor is the
-development-time surface (it wraps `hf dev`), distinct from the `hf serve` CLI
-command, which is the production static server.
+Run the hyperfrontend dev servers from an Nx target with the serve executor,
+which wraps the SDK's headless `hf dev`.
+
+It stays alive until a shutdown signal, then closes the servers. Despite its
+name it runs the dev server, not the `hf serve` production server.
 
 ## Usage
 
@@ -19,9 +18,3 @@ command, which is the production static server.
   }
 }
 ```
-
-| Option                                                                                                                    | Required | Description                                |
-| ------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------ |
-| [`config`](https://www.hyperfrontend.dev/docs/libraries/features/nx/executors/serve/#api-ServeExecutorSchema-prop-config) | no       | Path to the dev-server config object.      |
-| [`apps`](https://www.hyperfrontend.dev/docs/libraries/features/nx/executors/serve/#api-ServeExecutorSchema-prop-apps)     | no       | Path to the dev-server apps array.         |
-| [`port`](https://www.hyperfrontend.dev/docs/libraries/features/nx/executors/serve/#api-ServeExecutorSchema-prop-port)     | no       | Port the dev server's debug UI listens on. |

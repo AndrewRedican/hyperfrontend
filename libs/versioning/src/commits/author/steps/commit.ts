@@ -30,8 +30,8 @@ export const commitStep: Step = {
 }
 
 /**
- * Builds the default `CommitExecutor` that shells out to
- * `libs/versioning/src/git/operations/commit.ts` (D15c).
+ * Builds the default `CommitExecutor`, which runs `git commit` with the
+ * message through the package's own git commit operation.
  *
  * @param cwd - Working directory the commit should run in
  * @returns Commit executor bound to the supplied cwd

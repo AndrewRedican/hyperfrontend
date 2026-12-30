@@ -1,5 +1,7 @@
 # object
 
-Locked, prototype-pollution-resistant copies of the global `Object` static methods.
+Copies of the `Object` statics taken when the module is first evaluated, plus wrappers that call `Object.prototype` methods without trusting the value inspected.
 
-References to `Object.freeze`, `Object.create`, `Object.keys`, `Object.values`, `Object.entries`, `Object.assign`, `Object.defineProperty`, and the rest of the `Object` static surface are captured at module-load time and frozen into a tamper-proof namespace, so downstream code keeps working even if the global `Object` is later patched. Effective only when imported before any untrusted code has had a chance to mutate the prototype chain.
+[`hasOwn`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/object/#api-hasOwn) applies the captured `Object.prototype.hasOwnProperty`, so it answers correctly for a value that shadows that method or has no prototype; it gives the same answer as [`objectHasOwn`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/object/#api-objectHasOwn), the copy of `Object.hasOwn`. [`typeTag`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/object/#api-typeTag) applies the captured `Object.prototype.toString` and returns a tag such as `[object Array]`, but that tag honours `Symbol.toStringTag`, which a value, or a write to `Object.prototype`, can set. The package root exports this entry's namespace as [`SafeObject`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/object/#api-SafeObject).
+
+Like every `built-in-copy` entry, it holds the originals only if you [import it before untrusted code](https://www.hyperfrontend.dev/docs/guides/harden-code-against-prototype-pollution/).

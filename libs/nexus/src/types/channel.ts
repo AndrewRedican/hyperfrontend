@@ -256,7 +256,13 @@ export interface ChannelHandle {
    * channel.on('open', (data) => console.log('Opened:', data.origin))
    */
   on<E extends ChannelEvent>(event: E, handler: EventCallbackMap[E]): () => void
-  /** Subscribe to user messages */
+  /**
+   * Subscribe to user messages: the accepted types the counterpart sends, and
+   * this channel's own messages as they leave.
+   *
+   * @example
+   * channel.onMessage(byType('CART_UPDATED')(({ data }) => render(data)))
+   */
   onMessage(handler: MessageHandler): () => void
 
   /**

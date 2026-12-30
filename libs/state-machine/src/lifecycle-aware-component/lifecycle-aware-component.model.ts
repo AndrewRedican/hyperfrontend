@@ -13,12 +13,7 @@ export type StoppingChangeCallback = (stopping: boolean) => void
 /** Callback invoked when active state changes */
 export type ActiveChangeCallback = (active: boolean) => void
 
-/**
- * Types from models package.
- * The following types were added due to an unknown issue
- * where the landing-page does not build async-operations because
- * it cannot find models project.
- */
+/** Outcome a lifecycle process resolves to */
 export type Status = 'success' | 'fail' | 'skipped'
 /** Async result of a process */
 export type Result = Promise<Status>

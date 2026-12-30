@@ -2,6 +2,7 @@ import type { GitTag } from '../models/tag'
 import type { GitTagOptions } from './query-tags'
 import { execFileSync } from 'node:child_process'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
+import { isControlCharacter } from './argument-checks'
 import { escapeGitRef } from './log'
 import { DEFAULT_TAG_OPTIONS, getTag } from './query-tags'
 
@@ -143,15 +144,17 @@ export function pushTag(name: string, remote = 'origin', options: GitTagOptions 
 const MAX_MESSAGE_LENGTH = 10000
 
 /**
- * Escapes a message for safe use in git commands.
+ * Prepares a commit or tag message for git. The message reaches git as one argument with no shell
+ * between, so it is passed as written, Unicode and quotes included. Only control characters other
+ * than tab, line feed and carriage return are dropped.
  *
- * @param message - Message to escape
- * @returns Safe message string
+ * @param message - Message to prepare
+ * @returns The message without control characters
+ * @throws {Error} If the message is empty or too long
  *
- * @example Escape a git commit message
+ * @example Prepare a git commit message
  * ```typescript
- * const safeMessage = escapeGitMessage('Release v1.0.0 "stable"')
- * // => 'Release v1.0.0 \"stable\"'
+ * escapeGitMessage('feat: say "héllo" ✨') // => 'feat: say "héllo" ✨'
  * ```
  */
 export function escapeGitMessage(message: string): string {
@@ -163,19 +166,13 @@ export function escapeGitMessage(message: string): string {
     throw createError(`Message exceeds maximum length of ${MAX_MESSAGE_LENGTH}`)
   }
 
-  const safe: string[] = []
+  const kept: string[] = []
 
   for (let i = 0; i < message.length; i++) {
-    const char = message[i]
     const code = message.charCodeAt(i)
-
-    if (char === '"' || char === '\\') {
-      safe.push('\\')
-      safe.push(char)
-    } else if ((code >= 32 && code <= 126) || code === 10 || code === 13 || code === 9) {
-      safe.push(char)
-    }
+    // why: a control character never belongs in a message, and git cannot be handed NUL at all
+    if (!isControlCharacter(code) || code === 9 || code === 10 || code === 13) kept.push(message[i])
   }
 
-  return safe.join('')
+  return kept.join('')
 }

@@ -1,6 +1,8 @@
 # store
 
-Storage a service keeps its state in, as six small interfaces: key-value entries, an audit log, blobs, JSON documents, a job queue and lines of text. Each is implemented in memory, the audit log and blobs also on plain files, and all but blobs in SQLite through [`/store/sqlite`](https://www.hyperfrontend.dev/docs/libraries/server/store/sqlite/). A service is written against an interface, so the same code runs on memory in a spec and on a file in production, or on an implementation of its own.
+Storage a service keeps its state in, as six small interfaces: key-value entries, an audit log, blobs, JSON documents, a job queue and lines of text.
+
+Each is implemented in memory, the audit log and blobs also on plain files, and all but blobs in SQLite through [`/store/sqlite`](https://www.hyperfrontend.dev/docs/libraries/server/store/sqlite/). A service is written against an interface, so the same code runs on memory in a spec and on a file in production, or on an implementation of its own.
 
 This entry runs on Node.js only. Every operation returns a promise. Except in the line store, and where a worker leases jobs and hands them back, it takes a tenant first, the name that keeps one customer's data apart from another's. A service with no customers passes one constant, and so does state that is the service's own, such as what the helpers below keep.
 
@@ -54,15 +56,6 @@ if (job !== undefined) {
 }
 ```
 
-Four helpers put a key-value store to work, each with a section below:
-
-| Helper                                                                                              | What it makes of a key-value store                                  |
-| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| [`rateLimit`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-rateLimit)             | A step that admits a number of requests per period from one subject |
-| [`storeMemory`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-storeMemory)         | A schedule's record, so that its interval survives a restart        |
-| [`storeLease`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-storeLease)           | A schedule's lease, so that a turn runs in one of several replicas  |
-| [`tenantTextStore`](https://www.hyperfrontend.dev/docs/libraries/server/store/#api-tenantTextStore) | The text store identity keeps revocations and single-use marks in   |
-
 ## Lines
 
 The line store keeps what services log, such as the lines the [`/lines`](https://www.hyperfrontend.dev/docs/libraries/server/lines/) entry ships, and answers one question across all of them. It is asked by time, by writer and by text, and it forgets:
@@ -111,13 +104,32 @@ Every rejection of a store is a [`StoreError`](https://www.hyperfrontend.dev/doc
 | `store-corrupt`          | 500    | What is on disk is not what the store wrote                                                  |
 | `store-failed`           | 500    | Any other failure of the file system                                                         |
 
-A cursor or a digest that came from a request is the service's to catch: uncaught, it answers 500. An argument outside its rule rejects with `store-argument-invalid` before anything is read or written, and so does an options or a query object with a member its operation does not know: a write given `{ ttl: 300_000 }` in place of `{ ttlMs: 300_000 }` is refused, where it would have written an entry that never expires. The [architecture guide](https://www.hyperfrontend.dev/docs/libraries/server/architecture/#store-failures-and-bounds) has the rule of each argument, every bound and where a store's code shows in the log.
+A cursor or a digest that came from a request is the service's to catch: uncaught, it answers 500. An argument outside its rule rejects with `store-argument-invalid` before anything is read or written, and so does an options or a query object with a member its operation does not know: a write given `{ ttl: 300_000 }` in place of `{ ttlMs: 300_000 }` is refused, where it would have written an entry that never expires.
+
+A store error that escapes a handler shows on the request's log line as its status and code. It produces no failure event, because a thrown [`HttpError`](https://www.hyperfrontend.dev/docs/libraries/server/#api-HttpError) counts as a deliberate answer. **So a corrupt file shows up only as 500s on request lines.** A store error that fails a scheduled turn becomes the turn's failure annotation, and one that fails the start function is printed by the runner.
+
+An audit append that rejects after its line was written has still written it, so retrying it writes the record twice.
+
+### Arguments
+
+The message of a refused argument never includes the value.
+
+| Argument                         | Rule                                                                                                                                    |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| A tenant                         | 1 to 128 characters from `!` to `~`, the wide range an identity provider may issue                                                      |
+| A key, the id of a document      | 1 to 256 characters of `A-Z a-z 0-9 . _ : / @ + = ~ -`, compared exactly                                                                |
+| A collection, a queue            | A lower-case letter, then up to 62 of `a-z 0-9 -`                                                                                       |
+| A digest                         | The SHA-256 of the bytes, as 64 lower-case hexadecimal characters                                                                       |
+| A prefix                         | Up to 256 characters of the key alphabet, or up to 64 hexadecimal characters for digests                                                |
+| A lifetime or a delay            | At most ten years                                                                                                                       |
+| A document, the payload of a job | Anything whose JSON text fits the store's bound; it reads back as that text parsed, so `undefined` members are gone and `NaN` is `null` |
+| The writer of a line             | A letter or a digit, then up to 63 of `A-Z a-z 0-9 . _ : -`                                                                             |
 
 A factory or a helper checks what it is built with before it returns, and throws one `TypeError` that names every problem on a line of its own. A member of an options object that is no option is one of those problems, so a mistyped option is never left at its default without a word.
 
 ## Rate limit
 
-A step that admits a number of requests per period from one subject, with bursts. The subject is whoever the service says a request is counted against, such as a client address or a caller. A refused request answers 429 with `Retry-After`. A store that cannot be reached refuses with 503 unless the limit was built to let requests through, and a store that is full refuses with 503 either way.
+A step that admits a number of requests per period from one subject, with bursts. The subject is whoever the service says a request is counted against, such as a client address or a caller. A refused request answers 429 `rate-limited` with `Retry-After`, and its log line carries `limit=<name>`. A store that cannot be reached refuses with 503 `rate-limit-unavailable` unless the limit was built to let requests through; a request let through is annotated `limit-skipped=<name>`. A store that is full refuses with 503 either way, so a client that fills it cannot switch the limit off.
 
 ```ts
 import { health, startService } from '@hyperfrontend/server'
@@ -183,5 +195,7 @@ declare const store: KeyValueStore
 
 export const sessions = createSessions({ keys, store: tenantTextStore(store, 'my-service') })
 ```
+
+Size that store for identity alone. A revocation lives thirty days and a forwarded caller's single-use mark about a hundred seconds, so a memory store at its default bound fills at a few thousand revocations a day, or about a thousand forwarded requests a second.
 
 On the SQLite store the default, `synchronous: 'normal'`, can lose the last commits to a power loss, so a single-use mark or a revocation written just before one can come back. A store that holds them is opened with [`synchronous: 'full'`](https://www.hyperfrontend.dev/docs/libraries/server/store/sqlite/#api-SqliteOptions-prop-synchronous), which flushes at every commit and costs one flush per write.

@@ -8,8 +8,8 @@ import { duration } from './events'
 export type BodyIdleExchange = Pick<Exchange, 'res' | 'reading' | 'bounds' | 'onEnd' | 'onBounds'>
 
 /**
- * Bounds each silence of the client while the kernel waits on it for the request body: the timer runs while the body's control says the
- * kernel waits, starts again with every chunk that has a byte, and stops when the wait ends. A silence past the bound cuts the request,
+ * Bounds each silence of the client while the listener waits on it for the request body: the timer runs while the body's control says the
+ * listener waits, starts again with every chunk that has a byte, and stops when the wait ends. A silence past the bound cuts the request,
  * unless the response had no socket when the timer started or has none now: Node stops reading a connection whose earlier response is
  * backed up, so that silence may be the server's, and the timer only starts again. A route's bound replaces the service's during a silence,
  * counted from the silence's start, and one already passed fires before the receiver returns, under the same checks.

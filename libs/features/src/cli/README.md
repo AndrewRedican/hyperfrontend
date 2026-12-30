@@ -32,41 +32,17 @@ The `hf` name is shared. [`@hyperfrontend/workspace`](https://github.com/AndrewR
 
 ## Config resolution
 
-`feature.config.*` (and `hf-dev.config.*`, `hf-serve.config.*`) resolve through one tiered loader: `.json` via
-[`@hyperfrontend/project-scope`](https://www.hyperfrontend.dev/docs/libraries/project-scope/), and `.js`/`.cjs`/`.mjs`/`.ts`/`.cts`/`.mts` via native `await import()`.
-Every scalar `feature.config.*` key has a matching flag (`--name`, `--version`, `--protocol`, `--out`, `--url`; the serve config exposes `--root`/`--port`/`--host`, with header rules file-only), objects are
-passed as path strings (`--contract`, `--config`), precedence is `defaults < config file < flags`, and
-`--ci`/`--yes` run headlessly (erroring on any unresolved required key).
+`feature.config.*`, `hf-dev.config.*` and `hf-serve.config.*` may be JSON, JavaScript or TypeScript. Every scalar key of `feature.config.*` has a matching flag (`--name`, `--version`, `--protocol`, `--out`, `--url`), and an object is passed as a path (`--contract`, `--config`). Flags override the file, and the file overrides the defaults. `--ci` or `--yes` runs without prompts and fails on any required key left unresolved.
 
 A TypeScript config or contract relies on the runtime stripping its types, so it is limited to erasable syntax (no enums, namespaces or parameter properties).
 
-`--out` (default `dist/<name>-shell`) may point anywhere, a shared `dist/` beside the project included, but
-[`build`](https://www.hyperfrontend.dev/docs/libraries/features/cli/#api-runBuild) must be able to own it: a directory that does not exist yet, is empty, or holds a shell a previous
-build wrote. The project directory, its ancestors, and any directory holding other files are refused before the
-build starts, so a stray flag can never empty a source tree.
+`--out` may point anywhere, but [`build`](https://www.hyperfrontend.dev/docs/libraries/features/cli/#api-runBuild) replaces it whole, so it must be a directory that does not exist yet, is empty, or holds a shell an earlier build wrote. The project directory, its ancestors and any directory holding other files are refused before the build starts, so a stray flag can never empty a source tree.
 
-Every build also writes `hf-release.json` into the package: a release manifest that lists each of the shell's other files by size and SHA-256 under the package's name and version, so an installed copy can be checked byte for byte against what was packed. A manifest cannot hold a feature name with whitespace or a control character in it, or a version whose numeric prerelease identifier starts with a zero (`1.2.3-01`), so the build refuses such a config as it reads it, under `--dry-run` too.
+Every build also writes `hf-release.json` into the package, which lists each of its other files by size and SHA-256, so an installed copy can be checked byte for byte against what was packed.
 
-[`serve`](https://www.hyperfrontend.dev/docs/libraries/features/cli/#api-runServe) selects its config in its own order: `--config` names the file explicitly; otherwise, when `--root`
-is given, an `hf-serve.config.json` carried inside the served artifact (`<root>/hf-serve.config.json`: JSON
-is the one artifact-carried format) wins over a file beside the invocation, so the deploy policy travels
-with the build output; otherwise the working directory is searched. No config is needed at all. With none
-found, the working directory is served on port `4284` on every interface, and `--root`/`--port`/`--host`
-override whatever the file says:
+[`serve`](https://www.hyperfrontend.dev/docs/libraries/features/cli/#api-runServe) needs no config at all; how it selects an `hf-serve.config.*` when one exists, and what the file declares, is described with the [production server](https://www.hyperfrontend.dev/docs/libraries/features/server/#production-serving).
 
-```jsonc
-{
-  "root": "dist/site",
-  "port": 8080,
-  "headers": [
-    { "suffix": ".html", "headers": { "Cache-Control": "no-cache" } }, // ordered; later rules override per header
-  ],
-}
-```
-
-The optional [`display`](https://www.hyperfrontend.dev/docs/libraries/features/#api-FeatureConfig-prop-display) key declares the feature's presentation agreement: the display modes it
-supports (first entry = default mode) and per-mode defaults, validated at build time and baked
-into the generated shell, which composes only the declared modes:
+The optional [`display`](https://www.hyperfrontend.dev/docs/libraries/features/#api-FeatureConfig-prop-display) key declares the display modes the feature supports, the first being its default, and their default sizes. The build checks it and bakes it into the shell, which carries only those modes:
 
 ```jsonc
 {

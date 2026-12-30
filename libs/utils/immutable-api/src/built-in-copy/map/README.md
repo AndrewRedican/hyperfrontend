@@ -1,5 +1,5 @@
 # map
 
-Locked, prototype-pollution-resistant copy of the global `Map` constructor.
+A factory for the `Map` constructor and a copy of `Map.groupBy`, captured when the module is first evaluated.
 
-The `Map` constructor is wrapped in a [`createMap`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/map/#api-createMap) factory and `Map.groupBy` (where available) is captured at module-load time and frozen into a tamper-proof namespace, so keyed-collection construction keeps working even if the global `Map` is later patched. Effective only when imported before any untrusted code has had a chance to mutate the prototype chain.
+[`mapGroupBy`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/map/#api-mapGroupBy) is `undefined` on runtimes older than ES2024 (Node.js before 21). The factory protects construction only: the map it returns calls `Map.prototype.get` and `Map.prototype.set` as they stand when called. Like every `built-in-copy` entry, it holds the originals only if you [import it before untrusted code](https://www.hyperfrontend.dev/docs/guides/harden-code-against-prototype-pollution/).

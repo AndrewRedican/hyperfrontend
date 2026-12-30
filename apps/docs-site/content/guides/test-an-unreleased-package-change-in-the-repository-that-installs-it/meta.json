@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to test an unreleased change of a package in the repository that installs it",
   "problem": "A workspace installs a package whose sources live in another repository, and a change to that package cannot be type checked or tested against the workspace until it is released.",
+  "description": "Type check and test a workspace against the sources of a package in a sibling repository before it is released, without npm link, while builds use the release.",
   "outcome": "A clone whose type check and tests read the package from the sources of the repository checked out beside it, while its build and continuous integration keep reading the installed release.",
   "priority": "P1",
   "packages": ["@hyperfrontend/workspace"],

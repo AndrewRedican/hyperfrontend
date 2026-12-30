@@ -34,7 +34,7 @@ export const createWebSocket = (url: string | URL, protocols?: string | string[]
 }
 
 // magic: 0, 1, 2 and 3 are the readyState values the WebSocket standard fixes, so they are the right answer wherever the constructor is missing
-// why: the constants are read at load as before, inside a call a bundler may drop when none of them is imported, since it cannot know a member read of the captured constructor is free of effects
+// why: the constants are read at load, inside a call a bundler may drop when none of them is imported, since it cannot know a member read of the captured constructor is free of effects
 const readyStates: Pick<WebSocket, 'CONNECTING' | 'OPEN' | 'CLOSING' | 'CLOSED'> = /*#__PURE__*/ (() =>
   _WebSocket === undefined
     ? { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 }
@@ -44,8 +44,11 @@ const readyStates: Pick<WebSocket, 'CONNECTING' | 'OPEN' | 'CLOSING' | 'CLOSED'>
  * WebSocket ready state constants (safe copies).
  */
 export const CONNECTING = readyStates.CONNECTING
+/** Ready state of a WebSocket whose connection is open and able to send */
 export const OPEN = readyStates.OPEN
+/** Ready state of a WebSocket whose closing handshake has started */
 export const CLOSING = readyStates.CLOSING
+/** Ready state of a WebSocket whose connection is closed or could not be opened */
 export const CLOSED = readyStates.CLOSED
 
 /**

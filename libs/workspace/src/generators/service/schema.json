@@ -1,45 +1,47 @@
 {
   "$schema": "http://json-schema.org/schema",
+  "description": "Create a service of the workspace on @hyperfrontend/server: a project that is built, run and deployed, with its configurations, a service configuration and a first spec.",
   "type": "object",
   "properties": {
     "name": {
+      "description": "The name of the service, which names its directory and, with the scope of the root manifest, its package",
       "type": "string",
-      "description": "The name of the service, which names its directory and, with the scope of the root package.json's name, its package",
       "$default": {
         "$source": "argv",
         "index": 0
       }
     },
     "directory": {
+      "description": "The directory the service is created under, such as `apps/internal`",
       "type": "string",
-      "description": "The directory the service is created under (e.g., 'apps' or 'apps/internal')",
       "default": "apps"
     },
     "projectName": {
-      "type": "string",
-      "description": "The project's name, as tasks address it. Defaults to the service's name."
+      "description": "The project's name, as tasks address it; the service's name when unset",
+      "type": "string"
     },
     "description": {
-      "type": "string",
-      "description": "A description of the service"
+      "description": "A description of the service, written to both manifests",
+      "type": "string"
     },
     "tags": {
+      "description": "The tags the module boundaries read; comma-separated on the command line, such as `type:app,scope:internal`",
       "type": "array",
       "items": {
         "type": "string"
-      },
-      "description": "The tags the module boundaries read (e.g., 'type:app,scope:internal')"
+      }
     },
     "schedule": {
+      "description": "Write a service that also runs a turn on an interval: the turn in a file of its own, the schedule beside the listener, a readiness check that holds once a turn has completed, and specs that drive the turn on a stand-in clock",
       "type": "boolean",
-      "description": "Write a service with a scheduled turn: a turn function, the schedule beside the listener, a readiness check that holds once a turn has completed, and specs that drive the turn on a stand-in clock",
       "default": false
     },
     "skipFormat": {
-      "type": "boolean",
       "description": "Skip formatting the generated files",
+      "type": "boolean",
       "default": false
     }
   },
-  "required": ["name"]
+  "required": ["name"],
+  "additionalProperties": false
 }

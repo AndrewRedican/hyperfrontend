@@ -23,8 +23,8 @@ export const currentPlatformTarget = (): string => `${process.platform}-${proces
  * present in `declaredPlatforms`.
  *
  * Builder uses this gate to skip native emission silently on runners that
- * weren't asked to produce a binary for the current host. CI orchestrates the
- * matrix so each declared platform is built on the matching runner.
+ * weren't asked to produce a binary for the current host. A binary for each
+ * declared platform comes from running the build on a host of that platform.
  *
  * @param declaredPlatforms - Platforms declared on the bin's `sea` config.
  * @returns Whether the current host matches any declared platform.

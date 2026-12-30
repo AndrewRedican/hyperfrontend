@@ -1,5 +1,5 @@
 # memory
 
-Opt-in memory monitor and the always-on `recover()` event-loop yield.
+Track heap and RSS across long-running build phases with an opt-in memory monitor, and yield to the event loop between phases with `recover()`.
 
-`createMemoryMonitor(options?)` instruments long-running build phases with snapshot history, threshold-based warnings (high heap, critical heap, step-over-step growth), and a summary line covering peak heap, peak RSS, snapshot count, and elapsed wall-clock time. The companion `recover()` utility yields control to the event loop and triggers a manual GC cycle when the host process is started with `--expose-gc`; call it between memory-heavy phases to drain pending I/O microtasks and reclaim transient allocations before the next phase begins.
+`recover()` waits one macrotask, so pending callbacks run before the next phase starts, then runs a garbage collection when Node.js was started with `--expose-gc`; without that flag it only yields. [`build`](https://www.hyperfrontend.dev/docs/libraries/builder/#api-build) calls it between phases whether or not the monitor is on, and turns the monitor on with [`memoryMonitor`](https://www.hyperfrontend.dev/docs/libraries/builder/models/#api-BuildConfig-prop-memoryMonitor).

@@ -13,17 +13,17 @@ interface GlobalWithGc {
  * Yields control to the event loop and triggers a manual garbage-collection cycle when
  * `globalThis.gc` is available (Node.js started with `--expose-gc`).
  *
- * This is the always-on free utility companion to the opt-in memory monitor. Call it
- * between memory-heavy phases to drain pending I/O microtasks and reclaim transient
- * allocations before the next phase begins.
+ * This is the always-on companion to the opt-in memory monitor. Call it between
+ * memory-heavy phases to let pending callbacks run and reclaim transient allocations
+ * before the next phase begins.
  *
  * @returns A promise that resolves after one macrotask tick, post-GC if available.
  *
  * @example Yielding between heavy build phases
  * ```typescript
- * await runBundlePhase(ctx, config)
+ * const formatOutputs = await runBundlePhase(ctx, config)
  * await recover()
- * await runPackagePhase(ctx, config)
+ * await runPackagePhase(ctx, config, formatOutputs)
  * ```
  */
 export const recover = (): Promise<void> =>

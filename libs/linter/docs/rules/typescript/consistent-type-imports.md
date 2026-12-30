@@ -10,11 +10,11 @@ Reimplements [typescript-eslint's `consistent-type-imports`](https://typescript-
 
 ## Options
 
-| Option                                                                                                           | Type                      | Default                   | Meaning                                     |
-| ---------------------------------------------------------------------------------------------------------------- | ------------------------- | ------------------------- | ------------------------------------------- |
-| [`disallowTypeAnnotations`](https://typescript-eslint.io/rules/consistent-type-imports/#disallowtypeannotations) | boolean                   | true                      | Report `import()` type annotations.         |
-| [`prefer`](https://typescript-eslint.io/rules/consistent-type-imports/#prefer)                                   | `'type-imports'`          | `'type-imports'`          | Accepted for compatibility; the only value. |
-| [`fixStyle`](https://typescript-eslint.io/rules/consistent-type-imports/#fixstyle)                               | `'separate-type-imports'` | `'separate-type-imports'` | Accepted for compatibility; the only value. |
+| Option                                | Type                      | Default                   | Meaning                                     |
+| ------------------------------------- | ------------------------- | ------------------------- | ------------------------------------------- |
+| [`disallowTypeAnnotations`](#options) | `boolean`                 | `true`                    | Report `import()` type annotations.         |
+| [`prefer`](#options)                  | `'type-imports'`          | `'type-imports'`          | Accepted for compatibility; the only value. |
+| [`fixStyle`](#options)                | `'separate-type-imports'` | `'separate-type-imports'` | Accepted for compatibility; the only value. |
 
 The original's `'no-type-imports'` preference and `'inline-type-imports'` fix style are not supported.
 

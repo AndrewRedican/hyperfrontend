@@ -7,13 +7,5 @@ export function generateMetadata(): Metadata {
 }
 
 export default function LinterPage() {
-  return (
-    <LibraryDocPage
-      title="Linter"
-      packageName="@hyperfrontend/linter"
-      slug="linter"
-      category="supporting"
-      fallbackDescription="A linter for TypeScript, JavaScript, JSX, JSON and Markdown with its own parsers and no external runtime packages."
-    />
-  )
+  return <LibraryDocPage title="Linter" packageName="@hyperfrontend/linter" slug="linter" category="supporting" />
 }

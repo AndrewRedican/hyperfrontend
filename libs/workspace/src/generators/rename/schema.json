@@ -1,32 +1,34 @@
 {
   "$schema": "http://json-schema.org/schema",
+  "description": "Rename a project and carry the new name into everything that refers to it.",
   "type": "object",
   "properties": {
     "project": {
+      "description": "The project renamed",
       "type": "string",
-      "description": "The current project name",
       "$default": {
         "$source": "argv",
         "index": 0
       }
     },
     "newName": {
+      "description": "The project's new name",
       "type": "string",
-      "description": "The new project name",
       "$default": {
         "$source": "argv",
         "index": 1
       }
     },
     "packageName": {
-      "type": "string",
-      "description": "The new package name. Defaults to the new name under the package's current scope."
+      "description": "The package's new name; the new name under the package's current scope when unset",
+      "type": "string"
     },
     "skipFormat": {
-      "type": "boolean",
       "description": "Skip formatting the generated files",
+      "type": "boolean",
       "default": false
     }
   },
-  "required": ["project", "newName"]
+  "required": ["project", "newName"],
+  "additionalProperties": false
 }

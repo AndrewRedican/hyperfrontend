@@ -1,6 +1,6 @@
 # hooks
 
-The resolution hook that loads a workspace's TypeScript from source: the path aliases of `tsconfig.base.json`, and extensionless relative imports completed the way the compiler does.
+Loads a workspace's TypeScript from source with a Node.js resolution hook for the path aliases of `tsconfig.base.json` and extensionless relative imports.
 
 Importing the entry installs the hook for the workspace above the working directory, so one flag is all a script needs:
 
@@ -8,9 +8,7 @@ Importing the entry installs the hook for the workspace above the working direct
 node --import @hyperfrontend/workspace/hooks tools/scripts/report.ts
 ```
 
-The command line installs the hook itself for the root it finds, which is how an executor or generator a workspace writes in TypeScript loads without any flag. [`installAliases`](https://www.hyperfrontend.dev/docs/libraries/workspace/hooks/#api-installAliases) adds another workspace root at run time, and [`installFrom`](https://www.hyperfrontend.dev/docs/libraries/workspace/hooks/#api-installFrom) finds the root above a directory first.
-
-The hook imports nothing but Node's own modules, so it works before the aliases it installs exist.
+The command line installs the hook itself, which is how a workspace's own executors and generators load without a flag. [`installAliases`](https://www.hyperfrontend.dev/docs/libraries/workspace/hooks/#api-installAliases) adds another workspace root at run time, and [`installFrom`](https://www.hyperfrontend.dev/docs/libraries/workspace/hooks/#api-installFrom) finds the root above a directory first.
 
 ## Source overrides
 
@@ -28,7 +26,7 @@ Each name maps to the directory that holds that package's `package.json`, relati
 
 - **Entries.** Where the directory lies in a workspace whose `tsconfig.base.json` aliases the package, those aliases name its entries. Otherwise the package's export map does, with each emitted file read as the TypeScript beside it.
 - **The other repository's own imports.** A file inside that workspace resolves its imports through that workspace's aliases, as it does at home, so a package the overridden one imports comes from source with it. Outside it nothing but the packages named in the file changes: a neighbour the clone did not override stays the installed one.
-- **Continuous integration.** Where the CI variable is set to anything but an empty text, `0` or `false`, the file is left unread and one line says so.
+- **Continuous integration.** Where the CI variable is set, the file is left unread and one line says so.
 - **A file with a problem** (a directory that holds no manifest, another package, or a directory of this workspace) stops the process with the reason, so nothing runs on installed packages where the clone asked for sources.
 
-The other repository is installed for itself: what its sources import from npm is found in its own installed modules, and its sources are checked under the compiler options of the project that imports them.
+The other repository must be installed for itself: its sources find their npm packages in its own installed modules.

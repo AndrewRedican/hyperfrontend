@@ -13,7 +13,7 @@ export interface SqliteOptions {
    * How long a statement waits for another process's write lock, during which the event loop is blocked: an integer from 0 to 60000; 500 when omitted.
    * No timer can cut that wait short, so it is also the longest one call of these stores takes: a store that a schedule's memory or lease is built on
    * keeps it at or below 2000, which is what a schedule allows such a call while it stops. While the file is being opened the wait is never
-   * less than 100, whatever is given here, so that two processes may open a new file together.
+   * less than 5000, whatever is given here, so that two processes may open a new file together.
    */
   readonly busyTimeoutMs?: number
   /** `normal` can lose the last transactions to a power loss, never to a crash of the process; `full` flushes at every commit. `normal` when omitted. */

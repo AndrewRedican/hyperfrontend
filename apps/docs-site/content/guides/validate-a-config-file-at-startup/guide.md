@@ -55,7 +55,7 @@ const configSchema: Schema = {
 }
 ```
 
-The keyword vocabulary is [JSON Schema Draft v4](https://json-schema.org/specification-links#draft-4), including `allOf`/`anyOf`/`oneOf`, shared shapes through `definitions` and `$ref`, and the string formats listed on the [package page](/docs/libraries/utils/json). `additionalProperties: false` is what turns a silently ignored `databse` key into an error.
+The keyword vocabulary is [JSON Schema Draft v4](https://json-schema.org/specification-links#draft-4), including `allOf`/`anyOf`/`oneOf`, shared shapes through `definitions` and `$ref`, and the [string formats](/docs/libraries/utils/json#api-Schema-prop-format) the validator knows. `additionalProperties: false` is what turns a silently ignored `databse` key into an error.
 
 ## 4. Fail the boot, and say everything that is wrong
 

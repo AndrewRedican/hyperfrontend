@@ -23,7 +23,7 @@ export interface ServiceBuildStamp {
   readonly immutable: string
 }
 
-/** What a service build takes from the kernel the service is bundled with. Frozen. */
+/** What a service build takes from the copy of this package the service is bundled with. Frozen. */
 export interface ServiceBuildSeal {
   /** One JavaScript statement for the top of the CommonJS main the build writes, after a `'use strict'` directive. When the main is loaded it leaves a `ServiceBuildStamp` where `runService` finds it. */
   readonly statement: string

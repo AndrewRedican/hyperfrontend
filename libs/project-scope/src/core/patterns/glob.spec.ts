@@ -223,3 +223,21 @@ describe('core/patterns/glob', () => {
     })
   })
 })
+
+describe('core/patterns/glob with patterns that backtrack', () => {
+  it('answers a segment of many stars that cannot match', () => {
+    expect(matchGlobPattern('a'.repeat(60), `${'*a'.repeat(20)}*b`)).toBe(false)
+  })
+
+  it('answers a segment of many stars that matches', () => {
+    expect(matchGlobPattern(`${'a'.repeat(60)}b`, `${'*a'.repeat(20)}*b`)).toBe(true)
+  })
+
+  it('answers many globstars that cannot match', () => {
+    expect(matchGlobPattern('d/'.repeat(39) + 'd', `${'**/'.repeat(16)}x`)).toBe(false)
+  })
+
+  it('answers many globstars that match', () => {
+    expect(matchGlobPattern(`${'d/'.repeat(39) + 'd'}/x`, `${'**/'.repeat(16)}x`)).toBe(true)
+  })
+})

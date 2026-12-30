@@ -1,18 +1,15 @@
 # native
 
-Node SEA (single-executable application) primitives: turn an already-built CJS bin bundle into a self-contained native binary via the `node --experimental-sea-config` + [postject](https://www.npmjs.com/package/postject) pipeline.
+Turn an already-built CJS bin bundle into a self-contained native binary with Node's single-executable application (SEA) support and [postject](https://www.npmjs.com/package/postject).
 
-`buildNativeBin({ bin, ctx, cjsOutputPath })` orchestrates the full pipeline, in order:
+[`buildNativeBin`](https://www.hyperfrontend.dev/docs/libraries/builder/bin/native/#api-buildNativeBin) throws unless the bin builds the CJS format, which the binary embeds, then:
 
-1. Validates the bin declares a CJS format.
-2. Skips silently with an info log when the current host doesn't match any declared [`sea.platforms`](https://www.hyperfrontend.dev/docs/libraries/builder/models/#api-SeaConfig-prop-platforms) entry. A binary for each declared platform comes from running the build on a host of that platform.
-3. Generates the SEA config JSON via [`generateSeaConfig`](https://www.hyperfrontend.dev/docs/libraries/builder/bin/native/#api-generateSeaConfig).
-4. Runs [`generateSeaBlob`](https://www.hyperfrontend.dev/docs/libraries/builder/bin/native/#api-generateSeaBlob), which spawns `node --experimental-sea-config <path>` and emits the SEA preparation blob.
-5. Resolves the Node host via [`resolveHostBinary`](https://www.hyperfrontend.dev/docs/libraries/builder/bin/native/#api-resolveHostBinary) (current platform only, defaulting to `process.execPath`).
-6. Dispatches a forked inject worker via [`dispatchInjectWorker`](https://www.hyperfrontend.dev/docs/libraries/builder/bin/native/#api-dispatchInjectWorker) (resolved through [`resolveDefaultInjectWorkerPath`](https://www.hyperfrontend.dev/docs/libraries/builder/bin/native/#api-resolveDefaultInjectWorkerPath)), which clones the host to `<outputPath>/bin/<name>.<platform>-<arch>` (with `.exe` on Windows) and embeds the blob through postject's programmatic API.
-7. Calls [`removeCodesign`](https://www.hyperfrontend.dev/docs/libraries/builder/bin/native/#api-removeCodesign) to strip the macOS signature the injection invalidated, so the unsigned binary still runs.
-8. Deletes the SEA build intermediates (the config JSON + prep blob), so only the runtime binary remains in the output.
+1. Skips, with an info log, when the host is not one of the bin's [`sea.platforms`](https://www.hyperfrontend.dev/docs/libraries/builder/models/#api-SeaConfig-prop-platforms): a binary for each platform comes from a build on that platform.
+2. Writes the SEA config ([`generateSeaConfig`](https://www.hyperfrontend.dev/docs/libraries/builder/bin/native/#api-generateSeaConfig)) and has Node.js turn it into a preparation blob ([`generateSeaBlob`](https://www.hyperfrontend.dev/docs/libraries/builder/bin/native/#api-generateSeaBlob)).
+3. Copies the host's Node.js binary ([`resolveHostBinary`](https://www.hyperfrontend.dev/docs/libraries/builder/bin/native/#api-resolveHostBinary)) to `<outputPath>/bin/<name>.<platform>-<arch>`, with `.exe` on Windows, and injects the blob in a child process ([`dispatchInjectWorker`](https://www.hyperfrontend.dev/docs/libraries/builder/bin/native/#api-dispatchInjectWorker)).
+4. Strips the macOS signature the injection invalidated ([`removeCodesign`](https://www.hyperfrontend.dev/docs/libraries/builder/bin/native/#api-removeCodesign)), so the unsigned binary still runs.
+5. Deletes the config and the blob, leaving only the binary.
 
-Re-signing with a real Apple Developer identity is left to release tooling; [`applyCodesign`](https://www.hyperfrontend.dev/docs/libraries/builder/bin/native/#api-applyCodesign) provides an ad-hoc default for local execution. Native binaries are intentionally not auto-wired into `package.json#bin`; they are shipped as separate release artifacts.
+[`applyCodesign`](https://www.hyperfrontend.dev/docs/libraries/builder/bin/native/#api-applyCodesign) signs a macOS binary afterwards: ad hoc by default, which is enough to run it locally, or with an identity you pass.
 
-The [`currentPlatformMatches`](https://www.hyperfrontend.dev/docs/libraries/builder/bin/native/#api-currentPlatformMatches) / [`currentPlatformTarget`](https://www.hyperfrontend.dev/docs/libraries/builder/bin/native/#api-currentPlatformTarget) helpers, [`NODE_SEA_RESOURCE_NAME`](https://www.hyperfrontend.dev/docs/libraries/builder/bin/native/#api-NODE_SEA_RESOURCE_NAME) / [`NODE_SEA_MACHO_SEGMENT`](https://www.hyperfrontend.dev/docs/libraries/builder/bin/native/#api-NODE_SEA_MACHO_SEGMENT) / [`NODE_SEA_FUSE`](https://www.hyperfrontend.dev/docs/libraries/builder/bin/native/#api-NODE_SEA_FUSE) constants, and individual primitive functions (including the standalone [`injectBlob`](https://www.hyperfrontend.dev/docs/libraries/builder/bin/native/#api-injectBlob)) are exported for callers that need finer-grained composition.
+The binary is not added to `package.json#bin`: the package's command stays the JavaScript bin, which runs on Node.js on every platform. Because [`build`](https://www.hyperfrontend.dev/docs/libraries/builder/#api-build) reflects `package.json#files` from the output directory, the binary built on the publishing host ships inside the package unless [`files`](https://www.hyperfrontend.dev/docs/libraries/builder/models/#api-BuildConfig-prop-files) is set explicitly.

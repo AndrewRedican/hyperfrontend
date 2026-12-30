@@ -1,5 +1,5 @@
 /**
- * Topic-based message pub/sub management with store creation.
+ * A store of named topics, each with a generated UUID v4 id, for building topic-based delivery.
  *
  * @module @hyperfrontend/network-protocol/topic
  */

@@ -2,7 +2,7 @@
 
 You will drop four packages and both of their configs, and keep the same workflow: a guided prompt for writing conventional commits, and a hook that refuses the ones that do not conform.
 
-`commitizen`, `cz-conventional-changelog`, `@commitlint/cli`, and `@commitlint/config-conventional` split one concern across two toolchains that have to be kept agreeing with each other. [`@hyperfrontend/versioning`](/docs/libraries/versioning) ships both halves as the [`cz` and `cl` bins](/docs/libraries/versioning/bin), reading one config file, with no runtime dependencies of its own.
+`commitizen`, `cz-conventional-changelog`, `@commitlint/cli`, and `@commitlint/config-conventional` split one concern across two toolchains that have to be kept agreeing with each other. [`@hyperfrontend/versioning`](/docs/libraries/versioning) ships both halves as the [`cz` and `cl` bins](/docs/libraries/versioning/bin), reading one config file, with no third-party runtime dependencies.
 
 ## 1. Swap the packages
 

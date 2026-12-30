@@ -8,7 +8,7 @@ import { ScrollToTop } from '@/components/scroll-to-top'
 import { ShareMenu } from '@/components/share/share-menu'
 import { formatArticleDate, getAllArticleSlugs, getArticle } from '@/lib/articles'
 import { documentSubject } from '@/lib/document-model'
-import { ARTICLES_FEED_ALTERNATE, DEFAULT_OG_IMAGE, DEFAULT_TWITTER_IMAGE, markdownAlternate } from '@/lib/metadata'
+import { getArticleMetadata } from '@/lib/metadata'
 import { SITE_URL } from '@/lib/site'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -36,34 +36,7 @@ export async function generateMetadata({ params }: ArticlePageProps): Promise<Me
     return { title: 'Article Not Found' }
   }
 
-  return {
-    title: article.title,
-    description: article.description,
-    authors: [{ name: article.author }],
-    alternates: {
-      canonical: `/articles/${article.slug}/`,
-      types: { ...ARTICLES_FEED_ALTERNATE, ...markdownAlternate(`/articles/${article.slug}`, article.title) },
-    },
-    keywords: [...article.tags, ...article.packages],
-    openGraph: {
-      title: article.title,
-      description: article.description,
-      url: `/articles/${article.slug}/`,
-      siteName: 'HyperFrontend',
-      type: 'article',
-      publishedTime: article.date,
-      modifiedTime: article.updated || undefined,
-      authors: [article.author],
-      tags: article.tags.length > 0 ? article.tags : undefined,
-      images: article.heroImage ? [{ url: article.heroImage }] : [DEFAULT_OG_IMAGE],
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title: article.title,
-      description: article.description,
-      images: article.heroImage ? [article.heroImage] : [DEFAULT_TWITTER_IMAGE],
-    },
-  }
+  return getArticleMetadata(article)
 }
 
 export default async function ArticlePage({ params }: ArticlePageProps) {

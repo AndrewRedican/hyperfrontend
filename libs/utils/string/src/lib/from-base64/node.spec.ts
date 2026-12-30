@@ -16,4 +16,8 @@ describe('fromBase64 (node)', () => {
   it('correctly decodes an encoded empty string', () => {
     expect(fromBase64(EMPTY.ENCODED)).toBe(EMPTY.DECODED)
   })
+
+  it('skips a character outside the alphabet instead of throwing', () => {
+    expect(fromBase64('SGV$sbG8=')).toBe('Hello')
+  })
 })

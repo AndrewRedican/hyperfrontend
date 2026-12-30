@@ -9,7 +9,7 @@
   </a>
 </p>
 
-Web Worker utilities and abstractions.
+Reserves the @hyperfrontend/web-worker name for Web Worker utilities; the package currently exports a single no-op function.
 
 • 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/web-worker/)
 

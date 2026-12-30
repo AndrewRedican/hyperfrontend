@@ -1,67 +1,69 @@
 {
   "$schema": "http://json-schema.org/schema",
+  "description": "Create a TypeScript library of the workspace, publishable on request.",
   "type": "object",
   "properties": {
     "name": {
-      "type": "string",
       "description": "The name of the library, which names its directory and, with the scope, its package",
+      "type": "string",
       "$default": {
         "$source": "argv",
         "index": 0
       }
     },
     "directory": {
+      "description": "The directory the library is created under, such as `libs/utils`",
       "type": "string",
-      "description": "The directory the library is created under (e.g., 'libs' or 'libs/utils')",
       "default": "libs"
     },
     "scope": {
-      "type": "string",
-      "description": "The npm scope of the package (e.g., '@acme'). Defaults to the scope of the root package.json's name, or no scope when it has none."
+      "description": "The npm scope of the package, such as `@acme`, with or without its `@`; the scope of the root manifest's name when unset, or none when that name has no scope",
+      "type": "string"
     },
     "projectName": {
-      "type": "string",
-      "description": "The project's name, as tasks address it. Defaults to the library's name."
+      "description": "The project's name, as tasks address it; the library's name when unset",
+      "type": "string"
     },
     "packageName": {
-      "type": "string",
-      "description": "The package's name. Defaults to the library's name under the scope."
+      "description": "The package's name; the library's name under the scope when unset",
+      "type": "string"
     },
     "description": {
-      "type": "string",
-      "description": "A description of the library"
+      "description": "A description of the library, written to both manifests",
+      "type": "string"
     },
     "tags": {
+      "description": "The tags the module boundaries read; comma-separated on the command line, such as `type:util,scope:internal`",
       "type": "array",
       "items": {
         "type": "string"
-      },
-      "description": "The tags the module boundaries read (e.g., 'type:util,scope:internal')"
+      }
     },
     "publishable": {
+      "description": "Whether the generator named `make-publishable` runs on the library next",
       "type": "boolean",
-      "description": "Whether the library is published to npm: when true, the generator named make-publishable runs on it next",
       "default": false
     },
     "keywords": {
+      "description": "npm keywords for the package, handed to `make-publishable`",
       "type": "array",
       "items": {
         "type": "string"
-      },
-      "description": "npm keywords for the package, used only when publishable is true"
+      }
     },
     "formats": {
+      "description": "The bundle formats the package builds, among `esm`, `cjs`, `iife` and `umd`, handed to `make-publishable`",
       "type": "array",
       "items": {
         "type": "string"
-      },
-      "description": "The bundle formats the package builds, among esm, cjs, iife and umd; used only when publishable is true"
+      }
     },
     "skipFormat": {
-      "type": "boolean",
       "description": "Skip formatting the generated files",
+      "type": "boolean",
       "default": false
     }
   },
-  "required": ["name"]
+  "required": ["name"],
+  "additionalProperties": false
 }

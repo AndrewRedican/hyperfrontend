@@ -6,8 +6,10 @@ import { packetOpener, packetSealer } from '../packet/creators/mocks'
 import { receiver } from '../receiver/creators/mocks'
 import { sender } from '../sender/creators/mocks'
 
+/** Send callback the mock protocol and channel options use */
 export const send = sender
 
+/** Receive callback the mock protocol and channel options use */
 export const receive = receiver
 
 /** A well-formed session for a mock protocol */
@@ -21,6 +23,7 @@ export const session: ProtocolSession = {
 /** The bytes the mock protocol treats as its hello frame */
 export const helloFrame = createUint8Array([0, 1, 2, 3])
 
+/** A protocol that seals and opens with the mock packet functions and accepts every hello */
 export const protocol: Protocol = {
   seal: packetSealer,
   open: packetOpener,

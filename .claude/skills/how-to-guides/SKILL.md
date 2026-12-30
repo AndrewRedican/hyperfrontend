@@ -21,17 +21,19 @@ A how-to ships as a guide unit: `apps/docs-site/content/guides/<slug>/` holding 
 
 What the body must corroborate:
 
-| Field           | Must agree with                                                                        |
-| --------------- | -------------------------------------------------------------------------------------- |
-| `type`          | the quadrant the body is written in                                                    |
-| `title`         | the `guide.md` H1 (not enforced by the compiler; keep them identical)                  |
-| `problem`       | the goal the opening states                                                            |
-| `outcome`       | what the reader has after the last step                                                |
-| `prerequisites` | rendered above the body as "Before you start"; state them there, never in the body     |
-| `related`       | rendered below the body as onward links; put every outbound link here, not in the body |
-| `apis`          | the symbols the body teaches; validated against the generated API data                 |
-| `demo`          | the shipped demo the snippets come from                                                |
-| `verification`  | `demo` requires `source`; `authored` requires `verifiedAgainst` + `verifiedOn`         |
+| Field           | Must agree with                                                                                 |
+| --------------- | ----------------------------------------------------------------------------------------------- |
+| `type`          | the quadrant the body is written in                                                             |
+| `title`         | the `guide.md` H1 (not enforced by the compiler; keep them identical)                           |
+| `problem`       | the goal the opening states                                                                     |
+| `description`   | the guide as a whole, in 70 to 160 characters read alone in a search result or a link card      |
+| `outcome`       | what the reader has after the last step                                                         |
+| `prerequisites` | rendered above the body as "Before you start"; state them there, never in the body              |
+| `related`       | rendered below the body as onward links; put every outbound link here, not in the body          |
+| `apis`          | the symbols the body teaches; validated against the generated API data                          |
+| `demo`          | the shipped demo the snippets come from                                                         |
+| `sourceLinks`   | code of this repository that runs what the guide sets up; rendered as "Running in this project" |
+| `verification`  | `demo` requires `source`; `authored` requires `verifiedAgainst` + `verifiedOn`                  |
 
 `packages` is the only statement of which packages a guide concerns, since the filesystem no longer says. `packages[0]` is the package the guide is primarily about and decides which library page surfaces it; list every other package the guide genuinely involves after it, so a cross-cutting guide is reachable from all of them. Every entry must be a documented package. Slugs are global, flat, and must be unique: the directory name is the URL, and grouping folders are deliberately absent because `meta.json` already carries the taxonomy.
 
@@ -53,6 +55,8 @@ Code arrives through `<!-- snippet: <region> -->` placeholders resolved out of `
 ### Separate the general step from the worked example
 
 The step body is the instruction any reader can follow. Everything specific to the example app (its nouns, its layout, its numbers) belongs with the linked code, not in the instruction. Introduce the example's provenance once, in the opening, as a sentence that reads like prose rather than a build note. Where a general instruction has a verbatim implementation and no snippet of its own, append `[(example)](url)` pointing at it.
+
+When a service, tool or workflow of this repository runs what the guide sets up as a whole, list it in `meta.json` `sourceLinks` as `{ "label", "path" }`, the path workspace-relative to a file or a directory. The compiler refuses a path that does not exist, and the page links each one beside the packages, as a demo links its source. Name only code that does the guide's job with the guide's APIs: a reader adapts from it.
 
 ### Deep link instead of explaining
 
@@ -127,7 +131,7 @@ Prefer deletion to rewriting. Prefer a link to a tangent.
 
 ## Checklist
 
-- [ ] `meta.json` `type` matches, and `title`/`problem`/`outcome` match the body
+- [ ] `meta.json` `type` matches, and `title`/`problem`/`description`/`outcome` match the body
 - [ ] One concrete goal
 - [ ] Opening states what the reader will be able to do, and why
 - [ ] Steps numbered, one action each

@@ -99,7 +99,7 @@ export function isCaseSensitiveFs(): boolean {
 }
 
 /**
- * Get comprehensive platform information.
+ * Get platform information.
  *
  * @returns Platform information object (cached after first call)
  *

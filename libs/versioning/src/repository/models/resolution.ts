@@ -6,7 +6,7 @@ import type { RepositoryConfig } from './repository-config'
  *
  * - `explicit`: Use only the provided `RepositoryConfig`; error if missing
  * - `inferred`: Auto-detect from package.json repository field or git remote
- * - `disabled`: Do not generate compare URLs (default for backward compatibility)
+ * - `disabled`: Do not generate compare URLs (default)
  */
 export type RepositoryResolutionMode = 'explicit' | 'inferred' | 'disabled'
 

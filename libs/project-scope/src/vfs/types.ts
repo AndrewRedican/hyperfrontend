@@ -50,8 +50,9 @@ export interface CreateTreeOptions {
   /** Enable verbose logging */
   verbose?: boolean
   /**
-   * Whether to follow symlinks when reading/writing files.
-   * When false, operations on symlinks will throw an error.
+   * Whether reads and writes follow symbolic links that resolve inside the root. Every link
+   * along a path is checked, and one that resolves outside the root always throws.
+   * When false, any read or write that passes through a link throws.
    *
    * @default true
    */
@@ -85,8 +86,8 @@ export interface CommitResult {
 }
 
 /**
- * Virtual file system tree interface.
- * Transactional in-memory tree of pending file operations.
+ * Virtual file system tree interface: file operations buffered in memory until committed or
+ * rolled back.
  */
 export interface Tree {
   /** Workspace root path */
@@ -119,7 +120,8 @@ export interface Tree {
   delete(filePath: string): void
 
   /**
-   * Rename/move a file or directory.
+   * Rename or move a file: its content is written to the new path and the old path deleted.
+   * A directory is refused.
    */
   rename(from: string, to: string): void
 
@@ -183,8 +185,10 @@ export interface DiffLine {
   type: 'add' | 'remove' | 'context'
   /** Line number (in original for remove/context, in new for add) */
   line: number
-  /** Line content */
+  /** Line content, without its newline */
   content: string
+  /** True on the last line of a file that does not end with a newline */
+  missingNewline?: boolean
 }
 
 /**
@@ -199,4 +203,6 @@ export interface FileDiff {
   additions: number
   /** Number of deleted lines */
   deletions: number
+  /** The change the diff shows, which decides whether a unified diff names /dev/null for a created or deleted file */
+  type?: FileChange['type']
 }

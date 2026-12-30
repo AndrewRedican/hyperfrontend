@@ -1,5 +1,5 @@
 /**
- * Comprehensive Keep-a-Changelog module with parsing, serialization, comparison, and operations.
+ * Keep a Changelog parsing, serialization, comparison and operations.
  *
  * @module @hyperfrontend/versioning/changelog
  */

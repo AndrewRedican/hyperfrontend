@@ -40,21 +40,35 @@ export interface BuildExecutorOptions {
   esm?: EsmConfig | EsmConfig[]
   /** CommonJS output configuration. Omit to skip. */
   cjs?: CjsConfig | CjsConfig[]
-  /** IIFE bundle configuration. Omit to skip. */
+  /** IIFE bundle configuration, for browsers. Omit to skip. */
   iife?: IifeConfig | IifeConfig[]
-  /** UMD bundle configuration. Omit to skip. */
+  /** UMD bundle configuration, for browsers and module loaders alike. Omit to skip. */
   umd?: UmdConfig | UmdConfig[]
-  /** Override path for the unpkg field. Defaults to the first UMD bundle path. */
+  /** Override path for the `unpkg` field of `package.json`. Defaults to the first UMD bundle's `index.umd.min.js`. */
   unpkg?: string
-  /** Override path for the jsdelivr field. Defaults to the first UMD bundle path. */
+  /** Override path for the `jsdelivr` field of `package.json`. Defaults to the first UMD bundle's `index.umd.min.js`. */
   jsdelivr?: string
-  /** Bin declarations to synthesize alongside the library. */
+  /** Bin declarations to synthesize alongside the library, each built from `src/bin/<name>.ts` into a CommonJS or ES module bin, and optionally a Node SEA binary per platform. */
   bin?: BinConfig[]
-  /** Hoist first-party modules shared across entry bundles into `_shared/` chunks. Defaults to enabled. */
+  /**
+   * Hoist first-party modules shared across entry bundles into `_shared/` chunks. Set false to keep
+   * each entry self-contained.
+   *
+   * @default true
+   */
   dedupeSharedInternals?: boolean
-  /** Enable verbose / debug logging. */
+  /**
+   * Enable verbose / debug logging.
+   *
+   * @default false
+   */
   verbose?: boolean
-  /** Empty the output directory before emitting. Defaults to enabled; only an empty directory or a previous build of this package is removed. */
+  /**
+   * Empty the output directory before emitting. Only an empty directory or a previous build of this
+   * package is removed; set false when several builds share one output directory.
+   *
+   * @default true
+   */
   clean?: boolean
 }
 

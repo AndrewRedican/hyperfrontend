@@ -44,7 +44,7 @@ export interface FrameworkIdentification {
   testing: TestingInfo[]
   /** Meta-frameworks (Next.js, Nuxt, etc.) */
   metaFrameworks: FrameworkInfo[]
-  /** Summary string (e.g., "React + Next.js with Jest") */
+  /** Summary string (e.g., "Next.js + React and Jest", or "React with Express and Jest") */
   summary: string
   /** Stack summary */
   stack: StackSummary
@@ -56,7 +56,7 @@ export interface FrameworkIdentification {
 export interface IdentifyFrameworksOptions {
   /** Minimum confidence threshold (0-100) */
   minConfidence?: number
-  /** Skip cache lookup (force fresh detection) */
+  /** Skip this function's cache; the `detectAll` result it reads stays cached until `clearTechDetectionCache` */
   skipCache?: boolean
 }
 
@@ -95,8 +95,8 @@ function buildSummary(frontend: string[], backend: string[], testing: string[]):
 /**
  * Identify all frameworks in project.
  *
- * Runs all technology detectors and aggregates results into a comprehensive
- * framework identification with confidence scoring.
+ * Reads the `detectAll` result and condenses it into the frameworks in use, with confidence
+ * scoring.
  *
  * @param projectPath - Project directory path
  * @param options - Identification options
@@ -107,7 +107,7 @@ function buildSummary(frontend: string[], backend: string[], testing: string[]):
  * import { identifyFrameworks } from '@hyperfrontend/project-scope'
  *
  * const result = identifyFrameworks('./my-react-app')
- * console.log(result.summary)      // 'React + Next.js with Jest'
+ * console.log(result.summary)      // 'Next.js + React and Jest'
  * console.log(result.primary?.name) // 'React'
  * console.log(result.stack.frontend) // ['react', 'nextjs']
  * console.log(result.stack.testing)  // ['jest']
@@ -145,7 +145,11 @@ export function identifyFrameworks(projectPath: string, options?: IdentifyFramew
 
   const metaFrameworks: FrameworkInfo[] = []
   for (const detection of detections.frontendFrameworks) {
-    if (detection.category === 'meta-framework' && detection.confidence >= minConfidence) {
+    if (
+      detection.category === 'meta-framework' &&
+      detection.confidence >= minConfidence &&
+      !metaFrameworks.some((m) => m.id === detection.id)
+    ) {
       metaFrameworks.push({
         id: detection.id,
         name: detection.name,

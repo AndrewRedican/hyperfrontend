@@ -106,6 +106,10 @@ const isIdenticalForCircularReferencesRecursive = (
  * For primitive values, use strict equality comparison.
  * For non-primitive values, it checks equality by reviewing values' properties and values.
  * It supports other iterable data types, provided these have been made known using registerIterableClass.
+ * Any other object is compared as a plain object, by its own enumerable keys, so two different
+ * dates, or a `Map` and `{}`, compare equal. Register the class with registerIterableClass to compare
+ * its contents, or with registerClassTypes to compare its instances by reference.
+ * Functions compare by source text.
  *
  * @param targetA - The first value to compare
  * @param targetB - The second value to compare

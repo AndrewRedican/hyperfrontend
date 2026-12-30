@@ -43,6 +43,21 @@ export interface DetectConfigOptions {
 }
 
 /**
+ * List the entries directly in a root that match a pattern holding a single-segment wildcard.
+ *
+ * Hidden names count when asked for, and `.gitignore` is not applied: a config file kept out
+ * of version control, such as `.env.local`, is still the project's config.
+ *
+ * @param rootPath - Directory to look in
+ * @param pattern - Pattern such as `tsconfig.*.json` or `.env.*`
+ * @param includeHidden - Whether names starting with a dot can match
+ * @returns The matching names, sorted
+ */
+function matchAtRoot(rootPath: string, pattern: string, includeHidden: boolean): string[] {
+  return findFiles(rootPath, pattern, { maxDepth: 0, includeHidden, respectGitignore: false }).sort()
+}
+
+/**
  * Detect all configuration files in a directory.
  *
  * Results are cached for 30 seconds per project path and options
@@ -100,10 +115,22 @@ export function detectConfigs(rootPath: string, types?: ConfigType[], options?: 
       if (isRecursive) {
         const files = findFiles(rootPath, pattern, {
           maxDepth,
-          includeHidden: options?.includeHidden ?? true,
+          includeHidden,
         })
 
         for (const file of files) {
+          if (!results.some((r) => r.path === file && r.type === type)) {
+            configLogger.debug('Found config file', { type, path: file })
+            results.push({
+              type,
+              path: file,
+              matchedPattern: pattern,
+              info,
+            })
+          }
+        }
+      } else if (pattern.includes('*')) {
+        for (const file of matchAtRoot(rootPath, pattern, includeHidden)) {
           if (!results.some((r) => r.path === file && r.type === type)) {
             configLogger.debug('Found config file', { type, path: file })
             results.push({
@@ -166,7 +193,7 @@ export function clearConfigDetectionCache(): void {
  * ```typescript
  * import { findConfigFile } from '@hyperfrontend/project-scope'
  *
- * const tsConfig = findConfigFile('/project', 'typescript')
+ * const tsConfig = findConfigFile('/project', 'tsconfig')
  * // => '/project/tsconfig.json'
  *
  * const eslint = findConfigFile('/project', 'eslint')
@@ -188,7 +215,7 @@ export function findConfigFile(rootPath: string, type: ConfigType): string | nul
 
   for (const pattern of info.patterns) {
     if (pattern.includes('*') && !pattern.includes('**')) {
-      const files = findFiles(rootPath, pattern, { maxDepth: 0 })
+      const files = matchAtRoot(rootPath, pattern, true)
       if (files.length > 0) {
         return join(rootPath, files[0])
       }

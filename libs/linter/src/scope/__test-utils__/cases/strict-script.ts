@@ -4,6 +4,7 @@
  * @module scope/__test-utils__/cases/strict-script
  */
 
+/** File name, source text and the scopes the reference scope manager records for this case */
 export const STRICT_SCRIPT = {
   name: 'strict-script.ts',
   source: `1

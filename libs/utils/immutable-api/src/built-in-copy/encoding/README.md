@@ -1,5 +1,5 @@
 # encoding
 
-Locked, prototype-pollution-resistant copies of the global text encoding APIs.
+Factories for `TextEncoder` and `TextDecoder` and copies of `atob` and `btoa`, captured when the module is first evaluated.
 
-`TextEncoder` and `TextDecoder` constructors are wrapped in factories, and [`atob`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/encoding/#api-atob) / [`btoa`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/encoding/#api-btoa) references are captured at module-load time and frozen into a tamper-proof namespace, so encoding and base64 work continues to behave correctly even if the globals are later patched. Effective only when imported before any untrusted code has had a chance to mutate the prototype chain.
+The encoders and decoders the factories return still use their live prototype methods. Like every `built-in-copy` entry, it holds the originals only if you [import it before untrusted code](https://www.hyperfrontend.dev/docs/guides/harden-code-against-prototype-pollution/).

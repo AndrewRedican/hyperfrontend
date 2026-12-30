@@ -237,10 +237,10 @@ function minuteText(at: number): string {
  * @example Explaining an exclusion
  * ```typescript
  * describeExclusion(
- *   { range: '203.0.113.7/32', since: 1765252380000, until: null, reasons: [{ code: 'scan.wordpress', at: 1765252380000, note: null, evidence: { method: 'GET', path: '/wp-login.php', service: 'statistics' } }] },
+ *   { range: '203.0.113.7/32', since: 1765252380000, until: null, reasons: [{ code: 'scan.wordpress', at: 1765252380000, note: null, evidence: { method: 'GET', path: '/wp-login.php', service: 'hello' } }] },
  *   defineReasons()
  * )
- * // => '203.0.113.7/32 is excluded indefinitely, since 2025-12-09 03:53 UTC. Asked for a WordPress path (scan.wordpress): GET /wp-login.php on statistics, 2025-12-09 03:53 UTC.'
+ * // => '203.0.113.7/32 is excluded indefinitely, since 2025-12-09 03:53 UTC. Asked for a WordPress path (scan.wordpress): GET /wp-login.php on hello, 2025-12-09 03:53 UTC.'
  * ```
  */
 export function describeExclusion(exclusion: Exclusion, catalog: ReasonCatalog): string {

@@ -1,6 +1,6 @@
 # Architecture
 
-How [`@hyperfrontend/linter`](https://www.hyperfrontend.dev/docs/libraries/linter/) is put together: one configuration per run, one parse per file, every rule's listeners run in a single traversal, and services computed once and shared.
+How [`@hyperfrontend/linter`](https://www.hyperfrontend.dev/docs/libraries/linter/) is put together: one configuration per run, one parse per file, one traversal for all rules, and services computed once and shared.
 
 ## System Overview
 
@@ -61,7 +61,7 @@ The command, or [`lint`](https://www.hyperfrontend.dev/docs/libraries/linter/#ap
    // ✅
    const analysis = scopeAnalysisOf(context)
    // ❌
-   const analysis = analyseScopes(context.tree)
+   const analysis = analyzeScopes(context.tree, context.language)
    ```
 
 4. **Offsets in, positions out.** Rules report offsets; the engine turns them into lines and columns, applies directives by position and orders the messages, so no rule computes a line number.
@@ -157,7 +157,8 @@ interface Problem {
   readonly end?: number
   readonly at?: Location
   readonly message: string
-  readonly fix?: { readonly start: number; readonly end: number; readonly text: string }
+  readonly fix?: Fix
+  readonly suggestions?: readonly Suggestion[]
 }
 
 /** One configuration block. */
@@ -171,7 +172,9 @@ interface ConfigBlock {
 }
 ```
 
+Every member, with its documentation, is in the API reference: [`RuleModule`](https://www.hyperfrontend.dev/docs/libraries/linter/#api-RuleModule), [`RuleContext`](https://www.hyperfrontend.dev/docs/libraries/linter/#api-RuleContext), [`Problem`](https://www.hyperfrontend.dev/docs/libraries/linter/#api-Problem) and [`ConfigBlock`](https://www.hyperfrontend.dev/docs/libraries/linter/#api-ConfigBlock).
+
 ## Links
 
-- [README.md](README.md): installing and running the linter
+- [Package overview](./README.md): installing and running the linter
 - [Rule catalogue](https://www.hyperfrontend.dev/docs/libraries/linter/rules/): every packaged rule, with options and examples

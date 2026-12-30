@@ -41,54 +41,42 @@
   </a>
 </p>
 
-Production-grade cryptographic primitives with isomorphic APIs for browser and Node.js environments.
+Password-based encryption, key agreement and hashing with the same API in the browser and in Node.js.
 
 • 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/cryptography/)
 • 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fcryptography)
 
 ## What is @hyperfrontend/cryptography?
 
-@hyperfrontend/cryptography provides a comprehensive suite of cryptographic utilities designed for secure data handling in full-stack JavaScript applications. The library implements industry-standard encryption (AES-GCM), key derivation (PBKDF2), and hashing (SHA-256) with identical APIs across browser and Node.js environments, eliminating platform-specific code branching.
+@hyperfrontend/cryptography puts the platform's own cryptography, the Web Crypto API in browsers and `node:crypto` in Node.js, behind a few calls that choose the algorithms and parameters for you. Encrypting a string under a password takes one call, and the same code runs in either runtime with only the import changed.
 
-The library features three modular entry points: platform-specific implementations ([`/browser`](https://www.hyperfrontend.dev/docs/libraries/cryptography/browser/), [`/node`](https://www.hyperfrontend.dev/docs/libraries/cryptography/node/)) for optimized runtime performance, and a shared entry point ([`/common`](https://www.hyperfrontend.dev/docs/libraries/cryptography/common/)) for platform-agnostic utilities. Core capabilities include secure password-based encryption/decryption, cryptographic vault storage with single-use modes, time-window values two machines derive alike, and cryptographically-secure random value generation.
+It is not a general-purpose toolkit: there is no RSA, no signing and no choice of cipher. For those, use the platform API directly.
 
 ### Key Features
 
-- **Isomorphic API Design** - Write once, run everywhere with identical function signatures for browser Web Crypto API and Node.js crypto module
-- **[AES-GCM Encryption](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-encrypt)** - Industry-standard authenticated encryption with password-derived keys using PBKDF2 (100,000 iterations)
-- **[Session Key Agreement](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-createKeyAgreement)** - Ephemeral P-256 ECDH, HKDF key expansion with usage-restricted keys, and raw AEAD sealing for many messages under one agreed key
-- **[Secure Vault Storage](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-createVault)** - Password-protected in-memory storage with optional single-use mode for sensitive data
-- **[Time-Based Passwords](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-getTimeBasedPassword)** - Derive the same rotating value on two machines from the UTC time window alone; not a secret unless you combine it with one
-- **[Cryptographic Hashing](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-createHash)** - SHA-256 hash generation with hexadecimal output and validation utilities
-- **Zero External Dependencies** - Self-contained implementation using only platform crypto APIs
-- **Functional Architecture** - Pure functions with dependency injection for testability and composability
-- **Secondary Entry Points** - Tree-shakeable imports optimize bundle size ([`/browser`](https://www.hyperfrontend.dev/docs/libraries/cryptography/browser/), [`/node`](https://www.hyperfrontend.dev/docs/libraries/cryptography/node/), [`/common`](https://www.hyperfrontend.dev/docs/libraries/cryptography/common/))
+- **[Password encryption in one call](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-encrypt)** - AES-GCM under a PBKDF2-SHA256 key, with a fresh salt and IV packed into every ciphertext
+- **Same API in the browser and in Node.js** - Identical names and signatures, and a value encrypted in one runtime decrypts in the other
+- **[Session key agreement](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-createKeyAgreement)** - Ephemeral P-256 ECDH and HKDF expansion into keys that seal a stream of messages
+- **[In-memory vault](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-createVault)** - Labelled values held encrypted behind a generated password, optionally closing after the first read
+- **[Time-window values](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-getTimeBasedPasswords)** - The same rotating value on two machines from the UTC clock alone; not a secret by itself
+- **[Hashing](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-createHash)** - SHA-256, SHA-384 or SHA-512 as a hex string
+- **No third-party cryptography** - Every primitive is the runtime's own; the published package declares no dependencies
 
 ### Architecture Highlights
 
-[`encrypt`](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-encrypt) generates a unique salt and initialization vector per operation, so a secret at rest never reuses a key, and the same plaintext encrypted twice produces two different ciphertexts. The session primitives ([`createKeyAgreement`](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-createKeyAgreement), [`expandKey`](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-expandKey), [`seal`](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-seal), [`open`](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-open)) hand the key and nonce lifecycle to the caller instead, which is what a message stream needs.
+Every key the library derives or generates is a non-extractable `CryptoKey`: code can use it to encrypt or decrypt, but can never read its bytes.
 
 ## Why Use @hyperfrontend/cryptography?
 
-### Eliminate Platform Branching in Isomorphic Applications
+The alternative is the Web Crypto API itself, or `node:crypto` on a server. Both are sound, but they leave the decisions to you: a key derivation and its work factor, a fresh salt and IV for every message, a byte layout that carries them beside the ciphertext, and a second implementation for the other runtime. This package makes those decisions once, the same way in both runtimes, so encryption code can live in shared modules.
 
-Full-stack applications typically require separate cryptography implementations for browser and server environments, leading to code duplication and testing complexity. This library provides identical APIs powered by platform-optimized implementations, allowing shared business logic for encryption workflows across your entire stack. Import from [`/browser`](https://www.hyperfrontend.dev/docs/libraries/cryptography/browser/) or [`/node`](https://www.hyperfrontend.dev/docs/libraries/cryptography/node/) based on your runtime - the function signatures remain identical.
+### Values two systems agree on without a round-trip
 
-### Production-Hardened Encryption Without Configuration Complexity
+Two systems that need the same short-lived value, such as a rotating cache key, can each derive it from the UTC time window, with no database or network between them. [`getTimeBasedPasswords`](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-getTimeBasedPasswords) also returns the previous and next window's value, so a receiver tolerates a peer whose clock is one window out. The value comes from the clock alone: anyone who knows the window can compute it. Combine it with a secret before relying on it as a credential.
 
-Implementing secure encryption requires careful selection of algorithms, key derivation parameters, and IV/salt generation strategies. This library encapsulates cryptographic best practices (PBKDF2 with 100,000 iterations, unique salt/IV per operation, AES-GCM authenticated encryption) in simple `encrypt(message, password)` and `decrypt(encrypted, password)` functions.
+### Secrets kept out of debugger views and logs
 
-### Rotating Values Two Systems Agree On Without a Round-Trip
-
-Systems that need the same short-lived value (an expiring link, a rotating cache key) can each derive it from the UTC time window, with no database or network between them. The `getTimeBasedPasswords()` function returns the value for the current, previous and next window, so a receiver tolerates clock drift. The value comes from the clock alone: anyone who knows the window can compute it, so it identifies a window and authenticates nothing by itself. Combine it with a secret before relying on it as a credential.
-
-### In-Memory Vaults for Sensitive Data Handling
-
-Processing sensitive data (credit cards, API keys, personal information) in memory creates exposure risks during debugging and logging. The `createVault()` API provides encrypted storage with password protection - data is encrypted at rest in memory and requires the vault password for retrieval. Single-use mode automatically closes the vault after first read, preventing accidental data leakage in long-lived processes. The vault's password lives in the same process, so this guards against accidental exposure, not against code running in that process.
-
-### Dependency-Free Security for Minimal Attack Surface
-
-Third-party cryptography libraries introduce supply chain risks and dependency bloat. This package uses only platform-native crypto APIs (Web Crypto API, Node.js crypto module) plus lightweight internal utilities, eliminating external dependencies. Smaller dependency trees mean fewer audit requirements and reduced attack surface for security-critical applications.
+Sensitive values in plain variables, such as API keys or card numbers, show up in debugger views and accidental logs. [`createVault`](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-createVault) keeps them encrypted in memory behind a password it hands out once, and single-use mode closes the vault after the first read. The password lives in the same process, so this guards against accidental exposure, not against code running in that process.
 
 ## Installation
 
@@ -96,73 +84,69 @@ Third-party cryptography libraries introduce supply chain risks and dependency b
 npm install @hyperfrontend/cryptography
 ```
 
-## Requirements
-
-- **Node.js:** 22.24.0 or higher
-- **npm:** 8.0.0 or higher
-- **Browser:** Modern browsers with Web Crypto API support
-
 ## Quick Start
 
-### Browser Environment
-
 ```typescript
-import { encrypt, decrypt, createVault, createHash } from '@hyperfrontend/cryptography/browser'
+import { encrypt, decrypt, createVault, getTimeBasedPasswords } from '@hyperfrontend/cryptography/browser'
+// in Node.js, import the same names from '@hyperfrontend/cryptography/node'
 
-// Encrypt/decrypt data with password
-const message = 'Sensitive data'
-const password = 'secure-password'
-const encrypted = await encrypt(message, password)
-const decrypted = await decrypt(encrypted, password)
+// Password encryption: the salt and IV travel inside the ciphertext
+const encrypted = await encrypt('Sensitive data', 'secure-password')
+const decrypted = await decrypt(encrypted, 'secure-password') // 'Sensitive data'
 
-// Create encrypted in-memory storage
+// Encrypted in-memory storage; getPassword() hands the password out once, then returns null
 const vault = createVault()
 await vault.write('api-key', 'sk-1234567890')
-const vaultPassword = vault.getPassword() // Share password securely
-const value = await vault.read('api-key', vaultPassword) // Returns 'sk-1234567890'
+const vaultPassword = vault.getPassword()
+if (vaultPassword !== null) {
+  const value = await vault.read('api-key', vaultPassword) // 'sk-1234567890'
+}
 
-// Generate SHA-256 hash
-const hash = await createHash('data-to-hash') // Returns hex string
-```
-
-### Node.js Environment
-
-```typescript
-import { encrypt, decrypt, createVault, getTimeBasedPasswords } from '@hyperfrontend/cryptography/node'
-
-// Same encryption API as browser
-const encrypted = await encrypt('Sensitive data', 'secure-password')
-const decrypted = await decrypt(encrypted, 'secure-password')
-
-// Time-window values; the window is counted in minutes, so this is a 5-minute window
-const generators = getTimeBasedPasswords(new Date(), 5)
-const currentPassword = await generators.current()
-const previousPassword = await generators.previous() // Handle clock drift
-```
-
-### Platform-Agnostic Utilities
-
-```typescript
-import { isSHA256Hash } from '@hyperfrontend/cryptography/common'
-
-// Validate hash format (works in browser and Node.js)
-isSHA256Hash('abc123') // false - too short
-isSHA256Hash('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855') // true
+// Time-window values: the window is counted in minutes, so this is a 5-minute window
+const windows = getTimeBasedPasswords(new Date(), 5)
+const current = await windows.current()
+const previous = await windows.previous() // accept a peer one window behind
 ```
 
 ## API Overview
 
-Two layers, not nineteen functions, and choosing between them is most of the work. The password layer is one call: [`encrypt`](https://www.hyperfrontend.dev/docs/libraries/cryptography/browser/#api-encrypt) takes a message and a password and returns a `Uint8Array` already carrying a fresh salt and initialization vector alongside the ciphertext and its tag, and [`decrypt`](https://www.hyperfrontend.dev/docs/libraries/cryptography/browser/#api-decrypt) takes that buffer and the same password back to the original string. Key derivation and nonce choice are never yours to get right, and because the salt and IV are new every call, encrypting one secret twice yields two unrelated buffers. [`createVault`](https://www.hyperfrontend.dev/docs/libraries/cryptography/browser/#api-createVault) is that same layer with a lifetime attached, holding labelled values encrypted in memory behind a password it generates, optionally closing after the first read.
+Import from [`/browser`](https://www.hyperfrontend.dev/docs/libraries/cryptography/browser/) in a page or a worker, and from [`/node`](https://www.hyperfrontend.dev/docs/libraries/cryptography/node/) in Node.js. Browsers expose Web Crypto only in a secure context (HTTPS or localhost), so outside one the browser binding fails. [`/common`](https://www.hyperfrontend.dev/docs/libraries/cryptography/common/) holds the helpers that need no platform crypto, for code that runs in both.
 
-The session layer inverts the trade: it hands you the key and the nonce rather than managing them, which is what a stream of messages needs and a lone secret does not. [`createKeyAgreement`](https://www.hyperfrontend.dev/docs/libraries/cryptography/browser/#api-createKeyAgreement) gives each side an ephemeral P-256 keypair whose private half is non-extractable, and its [`deriveSecret`](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-KeyAgreement) turns the peer's public point into the 32 bytes both sides share; [`stretchPassword`](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-stretchPassword) is the alternative start when the shared thing is a password rather than a handshake. [`expandKey`](https://www.hyperfrontend.dev/docs/libraries/cryptography/browser/#api-expandKey) splits that secret into per-purpose AES-GCM-256 keys, each restricted to encrypting or to decrypting but not both.
+The API has two layers, and choosing between them is most of the work.
 
-[`seal`](https://www.hyperfrontend.dev/docs/libraries/cryptography/browser/#api-seal) and [`open`](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-open) then carry individual messages under those keys, taking a 12-byte nonce and an additional-data buffer that is authenticated but not encrypted, so a header can be bound to a payload without being hidden. That control costs you one rule: a nonce must never repeat under a given key, which a per-message counter scoped to a per-session key satisfies by construction. This is the layer [@hyperfrontend/network-protocol](https://www.hyperfrontend.dev/docs/libraries/network-protocol/) builds its envelope on.
+The password layer manages everything but the password. [`encrypt`](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-encrypt) packs a fresh salt and IV into each result, and [`decrypt`](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-decrypt) needs only that result and the password. [`createVault`](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-createVault) builds on the same calls. The guide to [encrypting a string with a password](https://www.hyperfrontend.dev/docs/guides/encrypt-a-string-with-a-password/) covers storing the result and handling a wrong password.
 
-Beside both sit the small utilities: SHA-256 hashing with its format guard, raw random bytes, and [`getTimeBasedPasswords`](https://www.hyperfrontend.dev/docs/libraries/cryptography/browser/#api-getTimeBasedPasswords), which derives the same rotating value on two machines from the clock alone and returns [`current`](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-TimeBasedPasswordGenerators-prop-current), [`previous`](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-TimeBasedPasswordGenerators-prop-previous) and [`next`](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-TimeBasedPasswordGenerators-prop-next) so a receiver tolerates a peer one window out of step; that window is counted in minutes, not milliseconds. As for which entry point to import, [`/browser`](https://www.hyperfrontend.dev/docs/libraries/cryptography/browser/) is backed by the Web Crypto API and [`/node`](https://www.hyperfrontend.dev/docs/libraries/cryptography/node/) by the Node.js `crypto` module, exporting the same names with the same signatures, so the choice is only about the runtime; [`/common`](https://www.hyperfrontend.dev/docs/libraries/cryptography/common/) is the narrow shared slice, currently just [`isSHA256Hash`](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-isSHA256Hash).
+The session layer hands you the key and the nonce instead, which is what a stream of messages needs. Two parties agree a secret, expand it into one-way keys, then seal each message under its own nonce:
 
-Every signature, option type and thrown error is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-reference).
+```typescript
+import { createKeyAgreement, expandKey, getRandomValues, open, seal } from '@hyperfrontend/cryptography/browser'
+
+const text = new TextEncoder()
+const alice = await createKeyAgreement()
+const bob = await createKeyAgreement() // in practice, the peer's side
+const salt = getRandomValues(16) // chosen per session, sent in the clear
+const info = text.encode('chat/alice-to-bob')
+
+// Each side sends its publicKey and computes the same secret from the other's
+const aliceSecret = await alice.deriveSecret(bob.publicKey)
+const bobSecret = await bob.deriveSecret(alice.publicKey)
+const sendKey = await expandKey(aliceSecret, salt, info, ['encrypt'])
+const receiveKey = await expandKey(bobSecret, salt, info, ['decrypt'])
+
+// A message counter as the nonce never repeats under the key
+const nonce = new Uint8Array(12) // message 0
+const header = text.encode('message 0') // authenticated, not encrypted
+const sealed = await seal(sendKey, nonce, header, text.encode('hello'))
+const opened = await open(receiveKey, nonce, header, sealed) // 'hello'
+```
+
+That control costs one rule: a nonce must never repeat under the same key. A per-message counter under a per-session key satisfies it. When the two sides share a password instead of a handshake, [`stretchPassword`](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-stretchPassword) replaces the agreement. [@hyperfrontend/network-protocol](https://www.hyperfrontend.dev/docs/libraries/network-protocol/) builds its envelope on this layer.
+
+Hashing, random bytes and the time-window values sit beside both layers. Every signature, option and error is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-reference).
 
 ## Compatibility
+
+Runs on the Node.js versions the [Node.js support policy](https://www.hyperfrontend.dev/docs/node-support/) covers, and in any browser or web worker that provides the Web Crypto API in a secure context.
 
 <!-- hf:media start id="runtimes" scene="runtimes-cryptography" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 22 or later, evergreen browsers and web workers" -->
 
@@ -180,16 +164,14 @@ Every signature, option type and thrown error is in the [API reference](https://
 | macOS            |    ✅     |
 | Windows          |    ✅     |
 
-The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend.dev/docs/node-support/).
-
 ### Output Formats
 
-| Format | File                       | Tree-Shakeable |
-| ------ | -------------------------- | :------------: |
-| ESM    | `index.mjs`                |       ✅       |
-| CJS    | `index.cjs`                |       ❌       |
-| IIFE   | `bundle/index.iife.min.js` |       ❌       |
-| UMD    | `bundle/index.umd.min.js`  |       ❌       |
+| Format | File                                                      | Tree-Shakeable |
+| ------ | --------------------------------------------------------- | :------------: |
+| ESM    | `browser/index.mjs`, `node/index.mjs`, `common/index.mjs` |       ✅       |
+| CJS    | `browser/index.cjs`, `node/index.cjs`, `common/index.cjs` |       ❌       |
+| IIFE   | `bundle/index.iife.min.js` (the browser binding)          |       ❌       |
+| UMD    | `bundle/index.umd.min.js` (the browser binding)           |       ❌       |
 
 ### CDN Usage
 

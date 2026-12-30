@@ -3,6 +3,7 @@
   "type": "tutorial",
   "title": "One coverage comment on every pull request, on any host",
   "problem": "Coverage on a pull request usually means a paid bot with access to your code, or a script that reads each host's CI variables and API by hand and posts a new comment on every push.",
+  "description": "Keep one coverage table per pull request, edited in place on each push and testing only affected projects, from one CI script on GitHub, GitLab and Forgejo.",
   "outcome": "A CI step that tests only the projects a pull request reaches, merges their coverage into one table, fails under a threshold, and keeps the table as the pull request's one comment, edited in place on every push, from the same script on GitHub, GitLab and Forgejo.",
   "priority": "P1",
   "packages": ["@hyperfrontend/forge", "@hyperfrontend/testing", "@hyperfrontend/workspace"],

@@ -1,8 +1,8 @@
 {
   "slug": "banner-time-utils",
   "asset": "banner.gif",
-  "generatedAt": "2026-09-12T18:35:19.629Z",
-  "sceneHash": "3139036e433d3a53",
+  "generatedAt": "2026-12-30T00:33:12.256Z",
+  "sceneHash": "95bfc9fd98dec71f",
   "sourceUrl": "stage:banner",
   "profile": {
     "id": "banner",
@@ -34,16 +34,16 @@
   "toolVersions": [
     {
       "name": "sharp",
-      "version": "8.18.6"
+      "version": "8.18.8"
     }
   ],
-  "bytes": 402554,
+  "bytes": 404266,
   "frames": 45,
   "variants": [
     {
       "theme": "portable",
       "asset": "banner.gif",
-      "bytes": 402554,
+      "bytes": 404266,
       "maxBytes": 1200000,
       "frames": 45,
       "gif": {
@@ -60,7 +60,7 @@
     {
       "theme": "dark",
       "asset": "banner.dark.gif",
-      "bytes": 322626,
+      "bytes": 326713,
       "maxBytes": 500000,
       "frames": 45,
       "gif": {
@@ -77,9 +77,9 @@
     {
       "theme": "light",
       "asset": "banner.light.gif",
-      "bytes": 235868,
+      "bytes": 240007,
       "maxBytes": 500000,
-      "frames": 43,
+      "frames": 44,
       "gif": {
         "width": 640,
         "fps": 4,
@@ -94,7 +94,7 @@
   ],
   "browser": {
     "name": "chromium",
-    "version": "149.0.7827.55"
+    "version": "156.0.8078.4"
   },
   "determinism": {},
   "console": {

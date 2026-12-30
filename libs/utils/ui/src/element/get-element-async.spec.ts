@@ -144,4 +144,15 @@ describe('getElementAsync', () => {
       cancel()
     }).not.toThrow()
   })
+
+  it('reports an element that is already in the document without waiting a whole interval', () => {
+    const mockElement = document.createElement('div')
+    mockQuerySelector.mockReturnValue(mockElement)
+    const onSuccess = jest.fn()
+
+    getElementAsync('.my-element', { interval: 1000, onSuccess })
+    jest.advanceTimersByTime(1)
+
+    expect(onSuccess.mock.calls).toEqual([[mockElement]])
+  })
 })

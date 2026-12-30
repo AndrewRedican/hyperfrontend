@@ -4,6 +4,7 @@
  * @module code/__test-utils__/cases/classes
  */
 
+/** File name, source text and reference parser tree of this case */
 export const CLASSES = {
   name: 'classes.ts',
   source: `@component({ selector: 'x' })

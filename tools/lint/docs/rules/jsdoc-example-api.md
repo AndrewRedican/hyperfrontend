@@ -17,7 +17,7 @@ When another entry point of the same package exports the name, the message says 
 
 ### What is not checked
 
-Calls are left alone here, which is the one difference from the Markdown rule. An example beside the code it describes shows that code in a setting, `saveDraft().then(…)` or `mountPanel(container)`, and the setting is the reader's. Measured on this workspace's 2,052 JSDoc examples, 25 top-level calls named nothing the workspace provides, and none of them was a removed API.
+Calls are left alone here, which is the one difference from the Markdown rule. An example beside the code it describes shows that code in a setting, `saveDraft().then(…)` or `mountPanel(container)`, and the setting is the reader's. A top-level call there that names nothing the workspace provides is almost always the reader's own code rather than a removed API.
 
 ### Why?
 

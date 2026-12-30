@@ -74,8 +74,9 @@ const cleanupSeaIntermediates = (seaConfigPath: string, blobPath: string): void 
  * 8. Delete the SEA build intermediates (config JSON + prep blob) so only the
  *    runtime binary remains in the publishable output.
  *
- * Native binaries are not auto-wired into `package.json#bin`: they are shipped
- * as separate release artifacts.
+ * Native binaries are not added to `package.json#bin`. The binary is written
+ * under `<outputPath>/bin/`, so the `files` list `build` reflects from the
+ * output directory includes it unless `config.files` is set explicitly.
  *
  * @param inputs - Bin declaration, resolved context, and the path to the already-built CJS bundle.
  * @returns A single {@link BinOutput} of kind `native` for the current platform, or `[]` if skipped.

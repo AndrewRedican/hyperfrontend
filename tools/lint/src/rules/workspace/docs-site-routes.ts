@@ -1,6 +1,6 @@
 /**
- * Every library the documentation site's content lists has its page, its navigation link, its
- * generator entry and, for a core or supporting library, its slug in the generator's table.
+ * Every library the documentation site's content lists has its page, its navigation link and its
+ * generator entry.
  *
  * @module rules/workspace/docs-site-routes
  */
@@ -27,13 +27,8 @@ export default defineRule<undefined, Node>({
         if (!existsSync(join(root, page))) report(`is missing required page.tsx at ${page}`)
         const link = navigationLink(entry)
         if (navigation !== null && !navigation.includes(link)) report(`is missing navigation entry '${link}' in navigation.ts`)
-        if (generator === null) continue
-        if (entry.packageName !== null && !generator.includes(`packageName: '${entry.packageName}'`))
+        if (generator !== null && entry.packageName !== null && !generator.includes(`packageName: '${entry.packageName}'`))
           report('is missing from LIBRARIES array in generate-docs.ts')
-        const key = entry.slug.includes('-') ? `'${entry.slug}'` : entry.slug
-        if ((entry.category === 'core' || entry.category === 'supporting') && !generator.includes(`${key}: '${entry.slug}'`)) {
-          report('is missing from LIBRARY_SLUGS in generate-docs.ts')
-        }
       }
     })
   },

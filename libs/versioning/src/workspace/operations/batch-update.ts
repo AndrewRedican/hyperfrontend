@@ -72,8 +72,8 @@ export const DEFAULT_BATCH_UPDATE_OPTIONS: Required<BatchUpdateOptions> = {
  * Applies planned bumps to the workspace using the VFS Tree.
  * Updates package.json version fields for all affected packages.
  *
- * Changes are buffered in the tree until `commitChanges()` is called,
- * enabling atomic commits and rollback on failure.
+ * Changes are buffered in the tree until `commitChanges()` writes them, so a
+ * batch with failures can be discarded before anything reaches disk.
  *
  * @param tree - Virtual file system tree for buffered operations
  * @param workspace - Workspace containing projects to update
@@ -91,7 +91,7 @@ export const DEFAULT_BATCH_UPDATE_OPTIONS: Required<BatchUpdateOptions> = {
  * const updateResult = applyBumps(tree, workspace, cascadeResult.bumps)
  *
  * if (updateResult.success) {
- *   commitChanges(tree) // Atomic commit of all changes
+ *   commitChanges(tree) // Write every buffered change to disk
  *   console.log(`Updated ${updateResult.updated.length} packages`)
  * } else {
  *   console.error('Some updates failed:', updateResult.failed)

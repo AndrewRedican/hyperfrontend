@@ -1,6 +1,6 @@
 # test
 
-Runs a project's suites on Node's built-in test runner through [`@hyperfrontend/testing`](https://www.hyperfrontend.dev/docs/libraries/testing/): it starts a Node process with the runtime's preload, loads the project's test configuration, prints the coverage table and the reasons a run failed.
+Runs a project's suites on Node's built-in test runner through [`@hyperfrontend/testing`](https://www.hyperfrontend.dev/docs/libraries/testing/), and prints the coverage table and the reasons a run failed.
 
 ```json
 {
@@ -10,11 +10,6 @@ Runs a project's suites on Node's built-in test runner through [`@hyperfrontend/
 }
 ```
 
-| Option                | What it does                                                                    |
-| --------------------- | ------------------------------------------------------------------------------- |
-| `--testConfig`        | The test configuration; defaults to `test.config.ts` in the project             |
-| `--coverageDirectory` | Where coverage is written; defaults to `coverage/<project root>` under the root |
+Every option, with its default, is listed under [`TestExecutorOptions`](https://www.hyperfrontend.dev/docs/libraries/workspace/executors/test/#api-TestExecutorOptions).
 
-The runtime is resolved from the workspace that runs the task.
-
-Where the clone overrides packages in `hf.local.json`, the test processes preload the resolution hook of this package, so the suites run on those sources; see the [hooks](../../hooks/README.md) entry for the file.
+The runtime is resolved from the workspace that runs the task. [Source overrides](https://www.hyperfrontend.dev/docs/libraries/workspace/hooks/#source-overrides) apply: the suites run on the overridden sources.

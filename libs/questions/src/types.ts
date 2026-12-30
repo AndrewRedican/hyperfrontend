@@ -24,7 +24,16 @@ export type PromptResult = (typeof PromptResult)[keyof typeof PromptResult]
 export interface PromptConfig {
   /** The question message to display */
   readonly message: string
-  /** Stream to read input from (defaults to stdin) */
+  /**
+   * Stream to read input from (defaults to stdin).
+   *
+   * On a TTY the session turns bracketed paste mode on (`ESC[?2004h`) and off again when
+   * it closes. On a stream without bracketed paste, a multi-character chunk is treated as
+   * a paste, and a chunk that ends in a line ending submits the text before it, as a
+   * line-buffered reader would; that is what lets piped input answer a prompt. Line
+   * endings inside such a chunk stay data. A `PassThrough` serves in tests once cast to
+   * `NodeJS.ReadStream`.
+   */
   readonly input?: NodeJS.ReadStream
   /** Stream to write output to (defaults to stdout) */
   readonly output?: NodeJS.WriteStream

@@ -4,9 +4,6 @@ import { PRINT_WIDTH, blockBounds, joinLines, quote, splitLines } from '@hyperfr
 /** The line that opens the list of libraries the generator documents. */
 const LIBRARIES_OPENER = 'const LIBRARIES: LibraryConfig[] = ['
 
-/** The line that opens the slugs the generator rewrites architecture links with. */
-const SLUGS_OPENER = 'const LIBRARY_SLUGS: Record<string, string> = {'
-
 /**
  * Add the library to the generator's list, when it is not there.
  *
@@ -34,28 +31,8 @@ function addLibraryConfig(lines: string[], facts: LibraryFacts): void {
 }
 
 /**
- * Add the library's slug to the architecture link map, when it is not there.
- *
- * @param lines - The script's lines, changed in place
- * @param facts - What was derived from the package's project
- */
-function addLibrarySlug(lines: string[], facts: LibraryFacts): void {
-  const { open, close } = blockBounds(
-    lines,
-    (line) => line === SLUGS_OPENER,
-    (line) => line === '}',
-    'generate-docs.ts LIBRARY_SLUGS'
-  )
-  const key = facts.routeSlug.includes('-') ? quote(facts.routeSlug) : facts.routeSlug
-  const entry = `${key}: ${quote(facts.routeSlug)}`
-  if (lines.slice(open, close).some((line) => line.includes(entry))) return
-  lines.splice(close, 0, `  ${entry},`)
-}
-
-/**
  * Register a library with the docs-site generator script: an entry in the
- * libraries it documents, and for a package listed outside the utilities, a
- * slug for the architecture links it rewrites.
+ * libraries it documents.
  *
  * @param content - `apps/docs-site/scripts/generate-docs.ts`
  * @param facts - What was derived from the package's project
@@ -70,6 +47,5 @@ function addLibrarySlug(lines: string[], facts: LibraryFacts): void {
 export function registerLibraryInGenerateDocs(content: string, facts: LibraryFacts): string {
   const text = splitLines(content)
   addLibraryConfig(text.lines, facts)
-  if (facts.docsCategory !== 'utils') addLibrarySlug(text.lines, facts)
   return joinLines(text)
 }

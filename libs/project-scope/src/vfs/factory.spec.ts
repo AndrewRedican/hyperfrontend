@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs'
-import { join, sep } from 'node:path'
+import { join, relative, sep } from 'node:path'
 import { before as beforeAll } from 'node:test'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { useTempDir } from '@hyperfrontend/testing/fs'
@@ -22,6 +22,17 @@ describe('vfs/factory', () => {
     it('sets root correctly', () => {
       const tree = createTree(tempDir.path)
       expect(tree.root).toBe(normalizePath(tempDir.path))
+    })
+
+    it('resolves a relative root against the working directory', () => {
+      const tree = createTree(relative(process.cwd(), tempDir.path))
+      expect(tree.root).toBe(normalizePath(tempDir.path))
+    })
+
+    it('accepts a write under a relative root', () => {
+      const tree = createTree(relative(process.cwd(), tempDir.path))
+      tree.write('src/new.ts', 'export {}')
+      expect(tree.listChanges().map((change) => change.path)).toEqual(['src/new.ts'])
     })
 
     it('throws for non-existent directory', () => {

@@ -5,7 +5,7 @@ import { parseArgs } from 'node:util'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { parseInt as safeParseInt } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
-import { getFileStat } from '../../core/fs'
+import { getFileStat, isDirectory } from '../../core/fs'
 import { walkDirectory } from '../../project/traversal'
 
 /**
@@ -16,7 +16,7 @@ export interface TreeCommandOptions {
   path?: string
   /** Maximum directory depth to traverse */
   depth?: number
-  /** Glob pattern to filter entries */
+  /** Not applied: the listing is not filtered by it */
   pattern?: string
   /** Patterns to exclude from output */
   ignore?: string[]
@@ -28,7 +28,7 @@ export interface TreeCommandOptions {
   showSize?: boolean
   /** Display modification dates */
   showModified?: boolean
-  /** Output format (text, json, etc.) */
+  /** Output format: text (the default) or json */
   format?: OutputFormat
 }
 
@@ -103,7 +103,8 @@ function buildTree(rootPath: string, walkEntries: WalkEntry[], options: TreeComm
     if (options.filesOnly && entry.isDirectory) continue
 
     const node: TreeNode = {
-      name: entry.name,
+      // why: with directories left out there is no node to nest a file under, so each file hangs from the root under its path relative to it.
+      name: options.filesOnly ? entry.relativePath : entry.name,
       path: entry.path,
       isDirectory: entry.isDirectory,
       children: [],
@@ -119,7 +120,7 @@ function buildTree(rootPath: string, walkEntries: WalkEntry[], options: TreeComm
 
     const parts = entry.relativePath.split(posix.sep)
     parts.pop()
-    const parentPath = parts.join(posix.sep) || '.'
+    const parentPath = options.filesOnly ? '.' : parts.join(posix.sep) || '.'
     const parent = nodeMap.get(parentPath)
 
     if (parent) {
@@ -308,6 +309,9 @@ function parseTreeArgs(args: string[]): TreeCommandOptions {
  */
 export function treeCommand(options: TreeCommandOptions): CommandResult {
   const rootPath = options.path ? resolve(options.path) : process.cwd()
+  if (!isDirectory(rootPath)) {
+    return { exitCode: 1, error: `Tree failed: Directory not found: ${rootPath}` }
+  }
 
   try {
     const walkEntries: WalkEntry[] = []
@@ -371,7 +375,7 @@ Options:
   --pattern, -p     Glob pattern to match
   --ignore          Patterns to ignore (comma-separated)
   --dirs-only       Show directories only
-  --files-only      Show files only
+  --files-only      Show every file, by its path, without directories
   --size            Show file sizes
   --modified        Show modification times
   --format, -f      Output format: text, json (default: text)

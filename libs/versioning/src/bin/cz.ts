@@ -89,7 +89,7 @@ export function parseCzArgs(argv: readonly string[]): CzArgs {
 }
 
 /**
- * Maps a `SessionOutcome` to the process exit code per Phase 6:
+ * Maps a `SessionOutcome` to the process exit code:
  *   - `committed` → 0
  *   - `cancelled` carrying an error → 1 (empty staging, commit failure, ...)
  *   - `cancelled` without an error → 130 (clean Ctrl-C)

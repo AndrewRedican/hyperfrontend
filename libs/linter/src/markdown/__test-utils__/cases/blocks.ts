@@ -4,6 +4,7 @@
  * @module markdown/__test-utils__/cases/blocks
  */
 
+/** File name, document text and reference parser tree of this case */
 export const BLOCKS = {
   name: 'blocks.md',
   source: `# Title ##\x20\x20\x20

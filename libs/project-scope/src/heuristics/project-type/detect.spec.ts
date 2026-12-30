@@ -183,20 +183,18 @@ describe('detectProjectType', () => {
   })
 
   describe('exports detection', () => {
-    it('detects library from exports field', () => {
+    it('records exports evidence for a package with a main field', () => {
       const result = detectProjectType(MINIMAL_PROJECT, { skipTechDetection: true })
 
-      const hasExportsEvidence = result.evidence.some((e) => e.factor === 'exports')
-      expect(typeof hasExportsEvidence).toBe('boolean')
+      expect(result.evidence).toEqual(expect.arrayContaining([expect.objectContaining({ factor: 'exports' })]))
     })
   })
 
   describe('bin field detection', () => {
-    it('detects tool from bin field', () => {
+    it('records no bin-field evidence for a package without a bin field', () => {
       const result = detectProjectType(MINIMAL_PROJECT, { skipTechDetection: true })
 
-      const hasBinEvidence = result.evidence.some((e) => e.factor === 'bin-field')
-      expect(typeof hasBinEvidence).toBe('boolean')
+      expect(result.evidence.filter((e) => e.factor === 'bin-field')).toEqual([])
     })
   })
 })

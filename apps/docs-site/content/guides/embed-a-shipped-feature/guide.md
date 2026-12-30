@@ -42,7 +42,7 @@ Create the shell against a [`container`](/docs/libraries/features/host#api-Shell
 
 Pass [`onUnresponsive: 'reopen'`](/docs/libraries/features/host#api-ShellOptions-prop-onUnresponsive) and the SDK replaces a frame that stops answering, on a backoff and a bounded budget.
 
-Four calls are yours rather than the SDK's: ignore [`suspect`](/docs/libraries/features/host#api-HeartbeatState) while product traffic still arrives, report a `reopen` (and the `gone` status that follows it) as connecting, report a mid-session `close` as connecting rather than offline (it is usually the feature reloading), and treat `error` with [`reason: 'open-timeout'`](/docs/libraries/features/host#api) or `'reopen-exhausted'` as terminal.
+Four calls are yours rather than the SDK's: ignore [`suspect`](/docs/libraries/features/host#api-HeartbeatState) while product traffic still arrives, report a `reopen` (and the `gone` status that follows it) as connecting, report a mid-session `close` as connecting rather than offline (it is usually the feature reloading), and treat `error` with [`reason: 'open-timeout'`](/docs/libraries/features/host#errors) or `'reopen-exhausted'` as terminal.
 
 ## 6. Reveal the frame on the first proof event
 
@@ -58,7 +58,7 @@ Render your fallback under the iframe and swap to the frame on the first proof e
 
 ## 8. Compare the protocol pin on both sides
 
-A shell bakes the [protocol](/docs/libraries/features/host#api-SecurityProtocol) the feature declared in its [`feature.config.ts`](/docs/libraries/features/cli#config-resolution), and the session is fail-closed: a counterpart that cannot run that protocol is denied, [`error`](/docs/libraries/features/host#api) fires with `reason: 'security-unavailable'`, and the host tears the mount down. Compare the two pins in your build or deploy step so the mismatch never reaches a user. For `v4`, give both sides the same [`sharedKey`](/docs/libraries/features/host#api-ShellOptions-prop-sharedKey) of at least 16 characters: with different keys no frame ever authenticates, and the session closes with `reason: 'security-unconfirmed'`.
+A shell bakes the [protocol](/docs/libraries/features/host#api-SecurityProtocol) the feature declared in its [`feature.config.ts`](/docs/libraries/features/cli#config-resolution), and the session is fail-closed: a counterpart that cannot run that protocol is denied, [`error`](/docs/libraries/features/host#errors) fires with `reason: 'security-unavailable'`, and the host tears the mount down. Compare the two pins in your build or deploy step so the mismatch never reaches a user. For `v4`, give both sides the same [`sharedKey`](/docs/libraries/features/host#api-ShellOptions-prop-sharedKey) of at least 16 characters: with different keys no frame ever authenticates, and the session closes with `reason: 'security-unconfirmed'`.
 
 ## Check it worked
 

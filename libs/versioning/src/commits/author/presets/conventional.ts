@@ -12,7 +12,7 @@ import { typeStep } from '../steps/type'
 
 /**
  * Default ordered step list used by `createAuthorSession` when the caller
- * does not supply their own sequence. Matches decision D8:
+ * does not supply their own sequence, in this order:
  * `resolve-scope → type → scope → subject → body → breaking → issues → preview → commit`.
  */
 export const conventionalPreset: readonly Step[] = /*#__PURE__*/ freeze([

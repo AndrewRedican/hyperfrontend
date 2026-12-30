@@ -3,7 +3,6 @@ import type { TestConfig } from '@hyperfrontend/testing/runner'
 /**
  * How the project-scope library is tested.
  *
- * The thresholds are the ones the former Jest configuration declared, unchanged.
  * `__test-utils__` holds the sample projects the suites analyse, and the code that writes
  * them to disk: scaffolding the suites import rather than code under test.
  */

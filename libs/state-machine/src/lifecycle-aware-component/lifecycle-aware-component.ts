@@ -16,8 +16,20 @@ import { callStack } from '../call-stack/call-stack'
  * @example Extending LifecycleAwareComponent
  * ```typescript
  * class MyService extends LifecycleAwareComponent {
- *   async doInit() { this.setInitializing(true) }
- *   async doStart() { this.setActive(true) }
+ *   protected init = async () => {
+ *     this.setInitializing(true)
+ *     this.setInitializing(false)
+ *     this.setReady(true)
+ *     return 'success' as const
+ *   }
+ *   public start = async () => {
+ *     this.setActive(true)
+ *     return 'success' as const
+ *   }
+ *   public stop = async () => {
+ *     this.setActive(false)
+ *     return 'success' as const
+ *   }
  * }
  * ```
  */

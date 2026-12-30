@@ -4,12 +4,12 @@ Ensure every secondary entrypoint declared in a library `package.json` has a cor
 
 ## Rule Details
 
-[`docs-site-routes`](./docs-site-routes.md) only validates the top-level library route — the page that maps to the library's primary entrypoint. It does not look at secondary entrypoints (the keys of `package.json` `exports` other than `.`), so sub-modules like `@hyperfrontend/versioning/commits/parse` can ship to npm without an associated page or sidebar link.
+[`docs-site-routes`](./docs-site-routes.md) only validates the top-level library route: the page that maps to the library's primary entrypoint. It does not look at secondary entrypoints (the keys of `package.json` `exports` other than `.`), so sub-modules like `@hyperfrontend/versioning/commits/parse` can ship to npm without an associated page or sidebar link.
 
 This rule closes that gap. For each library entry in the `LIBRARIES` array of `apps/docs-site/src/lib/content.ts`, it:
 
 1. Reads `<libraryRoot>/package.json` (where `libraryRoot` is derived from the entry's `readmePath`).
-2. Enumerates secondary entrypoint subpaths from `exports` — every key that starts with `./` other than `.` and `./package.json`. Glob keys (`./*`, `./foo/*`) are skipped because they do not map to a single page.
+2. Enumerates secondary entrypoint subpaths from `exports`: every key that starts with `./` other than `.` and `./package.json`. Glob keys (`./*`, `./foo/*`) are skipped because they do not map to a single page.
 3. For each subpath, asserts:
    - A `page.tsx` exists at the canonical docs-site route.
    - A matching `href` token appears in `apps/docs-site/src/lib/navigation.ts`.
@@ -83,7 +83,7 @@ apps/docs-site/src/app/docs/libraries/versioning/commits/parse/page.tsx  ✓
 ```
 
 ```typescript
-// apps/docs-site/src/lib/navigation.ts — under supportingLibraries
+// apps/docs-site/src/lib/navigation.ts: under supportingLibraries
 {
   slug: 'versioning',
   href: '/docs/libraries/versioning',
@@ -113,6 +113,6 @@ apps/docs-site/src/app/docs/libraries/versioning/commits/parse/page.tsx  ✓
 
 ## Related Rules
 
-- [docs-site-routes](./docs-site-routes.md) — top-level routes, navigation, and `generate-docs.ts` entries.
-- [docs-site-library-docs](./docs-site-library-docs.md) — every markdown file in a library has a corresponding docs page.
-- [docs-site-libraries](./docs-site-libraries.md) — every publishable library is registered in the LIBRARIES array.
+- [docs-site-routes](./docs-site-routes.md): top-level routes, navigation, and `generate-docs.ts` entries.
+- [docs-site-library-docs](./docs-site-library-docs.md): every markdown file in a library has a corresponding docs page.
+- [docs-site-libraries](./docs-site-libraries.md): every publishable library is registered in the LIBRARIES array.

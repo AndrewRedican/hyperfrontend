@@ -4,6 +4,7 @@
  * @module markdown/__test-utils__/cases/crlf
  */
 
+/** File name, document text and reference parser tree of this case */
 export const CRLF = {
   name: 'crlf.md',
   source: `one\r

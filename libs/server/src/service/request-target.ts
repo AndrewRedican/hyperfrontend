@@ -10,7 +10,7 @@ interface CanonicalTarget {
   readonly query: string
 }
 
-// note: Anything but visible ASCII. Node's parser already refuses a raw byte above 0x7F in the target, lenient or not; the kernel keeps its own rule so that such a byte, arriving as a Latin-1 unit, could never give one path two spellings.
+// note: Anything but visible ASCII. Node's parser already refuses a raw byte above 0x7F in the target, lenient or not; the listener keeps its own rule so that such a byte, arriving as a Latin-1 unit, could never give one path two spellings.
 const RAW_UNIT_REFUSED = /[^!-~]/
 
 // note: The C0 controls, written as "nothing from the space upward" so that the pattern itself holds no control character.

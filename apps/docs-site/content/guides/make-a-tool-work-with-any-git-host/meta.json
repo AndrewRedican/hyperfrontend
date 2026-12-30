@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to make a tool work with any Git host",
   "problem": "My release script and changelog generator have GitHub written into them, so they break for a project on GitLab, Forgejo or a server of our own.",
+  "description": "Make a release script or changelog tool read its Git remote and write the right links and pull requests on GitHub, GitLab or Forgejo from one codebase.",
   "outcome": "One script that reads the repository from its Git remote, writes the right links, and opens or finds a pull request on GitHub, GitLab or Forgejo.",
   "priority": "P1",
   "packages": ["@hyperfrontend/forge"],

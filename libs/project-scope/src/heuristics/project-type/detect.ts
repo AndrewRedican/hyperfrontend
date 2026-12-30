@@ -120,7 +120,7 @@ export function detectProjectType(projectPath: string, options?: DetectProjectTy
     evidence.push({ factor: 'exports', confidence: 20, description: 'Has exports/main/module field' })
   }
 
-  if (packageJson && 'bin' in packageJson) {
+  if (packageJson?.bin !== undefined) {
     typeScores.tool += 40
     evidence.push({ factor: 'bin-field', confidence: 40, description: 'Has bin field (CLI executable)' })
   }

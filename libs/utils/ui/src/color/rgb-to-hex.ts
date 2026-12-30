@@ -1,4 +1,6 @@
+import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { round } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
+import { isFinite } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 
 /**
  * Converts RGB(A) color values to a hexadecimal color string.
@@ -8,6 +10,7 @@ import { round } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
  * @param b - The blue component (0-255)
  * @param a - Optional alpha component (0-1)
  * @returns A hexadecimal color string with # prefix
+ * @throws {Error} When a channel is not a number from 0 to 255, or alpha is not from 0 to 1; fractional channels are rounded
  *
  * @example Basic RGB
  * ```typescript
@@ -22,12 +25,14 @@ import { round } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
  * ```
  */
 export function rgbToHex(r: number, g: number, b: number, a?: number): string {
-  const rgbToHexComponent = (value: number): string => value.toString(16).padStart(2, '0')
-  let hex = `#${rgbToHexComponent(r)}${rgbToHexComponent(g)}${rgbToHexComponent(b)}`
-
-  if (a !== undefined) {
-    hex += rgbToHexComponent(round(a * 255))
+  const toHexComponent = (value: number, max: number, name: string): string => {
+    if (!isFinite(value) || value < 0 || value > max) {
+      throw createError(`Invalid ${name}: expected a number from 0 to ${max}`)
+    }
+    return round((value * 255) / max)
+      .toString(16)
+      .padStart(2, '0')
   }
-
-  return hex
+  const hex = `#${toHexComponent(r, 255, 'red')}${toHexComponent(g, 255, 'green')}${toHexComponent(b, 255, 'blue')}`
+  return a === undefined ? hex : hex + toHexComponent(a, 1, 'alpha')
 }

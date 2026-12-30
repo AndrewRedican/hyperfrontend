@@ -66,6 +66,24 @@ describe('createVault (node)', () => {
     expect(() => vault.getPassword()).toThrow('Vault is closed.')
   })
 
+  it('does nothing when closed a second time', () => {
+    vault.close()
+    expect(() => vault.close()).not.toThrow()
+  })
+
+  it('rejects a write the vault closes during', async () => {
+    const writing = vault.write(label, value)
+    vault.close()
+    await expect(writing).rejects.toThrow('Vault is closed.')
+  })
+
+  it('rejects a read the vault closes during', async () => {
+    await vault.write(label, value)
+    const reading = vault.read(label, password)
+    vault.close()
+    await expect(reading).rejects.toThrow('Vault is closed.')
+  })
+
   it('returns the password on the first request', () => {
     expect(password).toBeTruthy()
   })
@@ -91,6 +109,21 @@ describe('createVault (node)', () => {
       await singleUseVault.write(label, value)
       await singleUseVault.read(label, password)
       await expect(singleUseVault.read(label, password)).rejects.toThrow('Vault is closed.')
+    })
+
+    it('resolves only one of two concurrent reads to the value', async () => {
+      await singleUseVault.write(label, value)
+      const [first, second] = await Promise.allSettled([singleUseVault.read(label, password), singleUseVault.read(label, password)])
+      expect([first, second]).toEqual([
+        { status: 'fulfilled', value },
+        { status: 'rejected', reason: expect.objectContaining({ message: 'Vault is closed.' }) },
+      ])
+    })
+
+    it('does nothing when closed after closing itself', async () => {
+      await singleUseVault.write(label, value)
+      await singleUseVault.read(label, password)
+      expect(() => singleUseVault.close()).not.toThrow()
     })
   })
 })

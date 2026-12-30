@@ -52,13 +52,13 @@ export interface ShieldCall {
 
 /** How a service reaches its central shield. */
 export interface ShieldConnectionOptions {
-  /** The shield's origin, `http://shield.railway.internal:8080`: an `http` or `https` URL with no path. */
+  /** The shield's origin, `http://shield.svc.internal:8080`: an `http` or `https` URL with no path. */
   readonly origin: string
   /** The service's own key, sent as `X-Api-Key`. */
   readonly key: string
   /** The name the service reports offences under: 1 to 64 letters, digits and `-`. */
   readonly service: string
-  /** Reasons of the service's own, beside the kernel's; none when omitted. */
+  /** Reasons of the service's own, beside the built-in ones; none when omitted. */
   readonly reasons?: readonly ExclusionReason[]
   /** How often the list is asked for, in milliseconds: an integer from 1000 to 3600000; 30000 when omitted. */
   readonly refreshMs?: number
@@ -173,7 +173,7 @@ function readBody(text: string): ReturnType<typeof readSnapshot> {
  * @example Connecting a service to the shield on its platform's private network
  * ```typescript
  * const shield = connectShield(
- *   { origin: 'http://shield.railway.internal:8080', key: values.shield.SHIELD_KEY.reveal(), service: 'statistics' },
+ *   { origin: 'http://shield.svc.internal:8080', key: values.shield.SHIELD_KEY.reveal(), service: 'catalog' },
  *   { report: context.report }
  * )
  * // steps: [health(), readiness(), excludedClients(shield), ..., router({...}), tripwire(shield)]

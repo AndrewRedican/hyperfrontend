@@ -28,9 +28,17 @@ describe('stage', () => {
 
     expect(mockExecFileSync).toHaveBeenCalledWith(
       'git',
-      expect.arrayContaining(['add', 'package.json', 'src/index.ts']),
+      ['--literal-pathspecs', 'add', '--', 'package.json', 'src/index.ts'],
       expect.any(Object)
     )
+  })
+
+  it('passes a file named like an option after the separator, where git reads it as a path', () => {
+    mockExecFileSync.mockReturnValue('')
+
+    stage(['--force'])
+
+    expect(mockExecFileSync).toHaveBeenCalledWith('git', ['--literal-pathspecs', 'add', '--', '--force'], expect.any(Object))
   })
 
   it('stages all files with -A flag', () => {
@@ -218,7 +226,7 @@ describe('hasStagedChanges', () => {
 
     expect(mockExecFileSync).toHaveBeenCalledWith(
       'git',
-      ['diff', '--cached', '--quiet', '--', 'libs/a/package.json', 'libs/a/CHANGELOG.md'],
+      ['--literal-pathspecs', 'diff', '--cached', '--quiet', '--', 'libs/a/package.json', 'libs/a/CHANGELOG.md'],
       expect.any(Object)
     )
   })
@@ -237,8 +245,8 @@ describe('hasStagedChanges', () => {
     expect(mockExecFileSync).not.toHaveBeenCalled()
   })
 
-  it('refuses a path holding a character outside the accepted set', () => {
-    expect(() => hasStagedChanges({ files: ['package$name.json'] })).toThrow('Invalid character in path')
+  it('refuses a path holding a control character', () => {
+    expect(() => hasStagedChanges({ files: ['package\u0001name.json'] })).toThrow('Invalid character in path')
   })
 })
 
@@ -318,7 +326,11 @@ describe('discardChanges', () => {
 
     discardChanges({ files: ['package.json', 'CHANGELOG.md'] })
 
-    expect(mockExecFileSync).toHaveBeenCalledWith('git', ['checkout', '--', 'package.json', 'CHANGELOG.md'], expect.any(Object))
+    expect(mockExecFileSync).toHaveBeenCalledWith(
+      'git',
+      ['--literal-pathspecs', 'checkout', '--', 'package.json', 'CHANGELOG.md'],
+      expect.any(Object)
+    )
   })
 
   it('returns true when discarding with an empty file list succeeds', () => {
@@ -377,7 +389,7 @@ describe('discardAllChanges', () => {
     expect(mockExecFileSync.mock.calls).toEqual(
       expect.arrayContaining([
         ['git', ['checkout', '--', '.'], expect.any(Object)],
-        ['git', ['reset', 'HEAD', '--', '.'], expect.any(Object)],
+        ['git', ['--literal-pathspecs', 'reset', 'HEAD', '--', '.'], expect.any(Object)],
       ])
     )
   })

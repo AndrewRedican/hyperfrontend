@@ -1,6 +1,7 @@
+import type { ChangeRecord } from './change-record'
 import type { TreeStore } from './store'
 import type { Tree, FileChange, WriteOptions, CreateTreeOptions, ModeType } from './types'
-import { posix } from 'node:path'
+import { posix, resolve } from 'node:path'
 import { from as arrayFrom } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
@@ -8,32 +9,19 @@ import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { isSafePath } from '../core/fs/guard'
 import { createScopedLogger } from '../core/logger'
 import { normalizePath, joinPath, relativePath, isAbsolute, removeTrailingSlash, resolvePath, getDirname } from '../core/path'
+import { holdsBufferedWrite, insideDeletedDirectory } from './change-record'
 import { diskStore } from './store'
 import { Mode } from './types'
 
 const fsTreeLogger = /*#__PURE__*/ createScopedLogger('project-scope:vfs:tree')
 
 /**
- * Internal record of a file change.
- */
-interface ChangeRecord {
-  /** Change type */
-  type: 'CREATE' | 'UPDATE' | 'DELETE'
-  /** New content (null for DELETE) */
-  content: Buffer | null
-  /** Original content for diffs */
-  originalContent: Buffer | null
-  /** Target permissions */
-  permissions?: number
-}
-
-/**
  * Create a file system-backed tree implementation.
  *
- * Supports transactional modifications - all changes are buffered
- * in memory and can be committed atomically or rolled back.
+ * Every change is buffered in memory until `commitChanges` applies it or `rollbackChanges`
+ * discards it. A commit applies the changes one by one and stops at the first failure.
  *
- * @param root - Absolute path to the workspace root directory
+ * @param root - Path to the workspace root directory, resolved against the working directory when relative
  * @param options - Configuration for verbose logging
  * @returns A Tree instance
  *
@@ -44,11 +32,12 @@ interface ChangeRecord {
  * const tree = createFsTree('/workspace')
  * tree.write('src/new-file.ts', 'export const value = 42')
  * tree.delete('old-file.ts')
- * commitChanges(tree) // Atomically apply all changes to disk
+ * commitChanges(tree) // apply both changes to disk
  * ```
  */
 export function createFsTree(root: string, options?: CreateTreeOptions): Tree {
-  return createStoreTree(root, diskStore, options)
+  // why: every path the tree checks is absolute, so a relative root is resolved against the working directory first; compared as given, it would make every path read as escaping it.
+  return createStoreTree(resolve(root), diskStore, options)
 }
 
 /**
@@ -90,7 +79,7 @@ export function createStoreTree(root: string, store: TreeStore, options?: Create
     const normalized = isAbsolute(filePath) ? relativePath(_root, filePath) : normalizePath(filePath)
 
     const absoluteResolved = resolvePath(_root, normalized)
-    if (!absoluteResolved.startsWith(_root + posix.sep) && absoluteResolved !== _root) {
+    if (!isInsideRoot(absoluteResolved)) {
       throw createError(`Path escapes tree root: ${filePath}`)
     }
 
@@ -130,47 +119,65 @@ export function createStoreTree(root: string, store: TreeStore, options?: Create
   }
 
   /**
-   * Validate that a symlink target stays within tree bounds.
+   * Check whether an absolute path lies inside the tree root.
    *
-   * @param normalPath - Already normalized path to symlink
-   * @throws {Error} If symlink target escapes tree root or followSymlinks is disabled
+   * @param absPath - Normalized absolute path
+   * @returns True if the path is the root or beneath it
+   */
+  function isInsideRoot(absPath: string): boolean {
+    return absPath === _root || absPath.startsWith(_root + posix.sep)
+  }
+
+  /**
+   * Validate that every symbolic link a path passes through resolves inside the tree root.
+   *
+   * The path is walked one segment at a time from the root, so a link anywhere along it counts:
+   * the path itself, a directory above it, or a link that another link leads to.
+   *
+   * @param normalPath - Already normalized path
+   * @throws {Error} If a link on the path resolves outside the tree root, if followSymlinks is disabled and the path passes through a link, or if the links loop
    */
   function validateSymlink(normalPath: string): void {
-    const absPath = absolutePath(normalPath)
+    const pending = normalPath.split(posix.sep).filter((segment) => segment !== '' && segment !== '.')
+    let resolved = _root
+    let hops = 0
 
-    if (!isSymlinkNormalizedPath(normalPath)) {
-      return
-    }
+    while (pending.length > 0) {
+      const candidate = joinPath(resolved, pending.shift() as string)
 
-    if (!_followSymlinks) {
-      throw createError(`Cannot access symlink when followSymlinks is disabled: ${normalPath}`)
-    }
-
-    try {
-      const target = store.readlink(absPath)
-
-      let targetAbsolute: string
-      if (isAbsolute(target)) {
-        targetAbsolute = target
-      } else {
-        const symlinkDir = getDirname(absPath)
-        targetAbsolute = resolvePath(symlinkDir, target)
+      if (!store.isSymlink(candidate)) {
+        resolved = candidate
+        continue
       }
 
-      const normalizedTarget = normalizePath(targetAbsolute)
+      const linkPath = relativePath(_root, candidate)
 
-      if (!normalizedTarget.startsWith(_root + posix.sep) && normalizedTarget !== _root) {
-        throw createError(`Symlink target escapes tree root: ${normalPath} -> ${target}`)
+      if (!_followSymlinks) {
+        throw createError(`Cannot access symlink when followSymlinks is disabled: ${linkPath}`)
       }
-    } catch (error) {
-      /* istanbul ignore else -- other errors are rare edge cases (e.g., permission denied) */
-      if (error instanceof Error && error.message.includes('Symlink target escapes')) {
-        throw error
+
+      // why: the same limit the operating system applies before it reports ELOOP; past it the links form a cycle.
+      if (++hops > 40) {
+        throw createError(`Too many symlinks on path: ${normalPath}`)
       }
-      if (error instanceof Error && error.message.includes('followSymlinks is disabled')) {
-        throw error
+
+      let target: string
+      try {
+        target = store.readlink(candidate)
+      } catch {
+        throw createError(`Failed to validate symlink: ${linkPath}`)
       }
-      throw createError(`Failed to validate symlink: ${normalPath}`)
+
+      const targetAbsolute = isAbsolute(target) ? normalizePath(target) : resolvePath(getDirname(candidate), target)
+
+      if (!isInsideRoot(targetAbsolute)) {
+        throw createError(`Symlink target escapes tree root: ${linkPath} -> ${target}`)
+      }
+
+      // why: the target may itself pass through links, so its segments are walked again from the root ahead of what remains.
+      const targetPath = relativePath(_root, targetAbsolute)
+      pending.unshift(...targetPath.split(posix.sep).filter((segment) => segment !== '' && segment !== '.'))
+      resolved = _root
     }
   }
 
@@ -195,6 +202,16 @@ export function createStoreTree(root: string, store: TreeStore, options?: Create
     return store.read(absolutePath(normalPath))
   }
 
+  /**
+   * Check whether a path is gone from the tree's view of the store: deleted itself, or inside a deleted directory.
+   *
+   * @param normalPath - Normalized path to check
+   * @returns True if the store's copy of the path no longer counts
+   */
+  function isRemoved(normalPath: string): boolean {
+    return _changes.get(normalPath)?.type === 'DELETE' || insideDeletedDirectory(_changes, normalPath)
+  }
+
   const tree: Tree = {
     get root(): string {
       return _root
@@ -216,6 +233,10 @@ export function createStoreTree(root: string, store: TreeStore, options?: Create
         }
       }
 
+      if (insideDeletedDirectory(_changes, normalPath)) {
+        return null
+      }
+
       const content = readFromStore(normalPath)
       if (content === null) {
         return null
@@ -225,6 +246,8 @@ export function createStoreTree(root: string, store: TreeStore, options?: Create
 
     write(filePath: string, content: Buffer | string, options?: WriteOptions): void {
       const normalPath = normalizeFilePath(filePath)
+      // why: a commit writes through every link on the path, so a link anywhere along it must resolve inside the root before the change is buffered.
+      validateSymlink(normalPath)
       const buffer = typeof content === 'string' ? Buffer.from(content, 'utf-8') : content
       fsTreeLogger.debug('write', { path: normalPath, size: buffer.length, mode: options?.mode ?? 'Overwrite' })
 
@@ -239,7 +262,8 @@ export function createStoreTree(root: string, store: TreeStore, options?: Create
       }
 
       const existingChange = _changes.get(normalPath)
-      const diskExists = existsInStore(normalPath)
+      // why: a file inside a deleted directory is gone once the commit removes the directory, so writing it again creates it.
+      const diskExists = existsInStore(normalPath) && !insideDeletedDirectory(_changes, normalPath)
 
       let changeType: 'CREATE' | 'UPDATE'
       let originalContent: Buffer | null = null
@@ -266,22 +290,27 @@ export function createStoreTree(root: string, store: TreeStore, options?: Create
 
       const change = _changes.get(normalPath)
 
-      if (change) {
-        return change.type !== 'DELETE'
+      if (change && change.type !== 'DELETE') {
+        return true
       }
 
-      for (const [changedPath, record] of _changes) {
-        if (record.type !== 'DELETE' && changedPath.startsWith(normalPath + posix.sep)) {
-          return true
-        }
+      if (holdsBufferedWrite(_changes, normalPath)) {
+        return true
       }
 
-      return existsInStore(normalPath)
+      return !isRemoved(normalPath) && existsInStore(normalPath)
     },
 
     delete(filePath: string): void {
       const normalPath = normalizeFilePath(filePath)
       fsTreeLogger.debug('delete', { path: normalPath })
+
+      // why: the commit removes a directory with everything in it, so a write buffered beneath it would only bring a file back afterwards; a delete beneath it stays, carrying the content a diff shows as removed.
+      for (const [changedPath, change] of arrayFrom(_changes)) {
+        if (change.type !== 'DELETE' && changedPath.startsWith(normalPath + posix.sep)) {
+          _changes.delete(changedPath)
+        }
+      }
 
       const existingChange = _changes.get(normalPath)
       if (existingChange?.type === 'CREATE') {
@@ -289,7 +318,7 @@ export function createStoreTree(root: string, store: TreeStore, options?: Create
         return
       }
 
-      if (!existsInStore(normalPath)) {
+      if (!existsInStore(normalPath) || insideDeletedDirectory(_changes, normalPath)) {
         return
       }
 
@@ -322,20 +351,18 @@ export function createStoreTree(root: string, store: TreeStore, options?: Create
         return change.type !== 'DELETE'
       }
 
-      return store.isFile(absolutePath(normalPath))
+      return !insideDeletedDirectory(_changes, normalPath) && store.isFile(absolutePath(normalPath))
     },
 
     isDirectory(filePath: string): boolean {
       const normalPath = normalizeFilePath(filePath)
       validateSymlink(normalPath)
 
-      for (const [changedPath, change] of _changes) {
-        if (change.type !== 'DELETE' && changedPath.startsWith(normalPath + posix.sep)) {
-          return true
-        }
+      if (holdsBufferedWrite(_changes, normalPath)) {
+        return true
       }
 
-      return store.isDirectory(absolutePath(normalPath))
+      return !isRemoved(normalPath) && store.isDirectory(absolutePath(normalPath))
     },
 
     isSymlink(filePath: string): boolean {
@@ -350,7 +377,7 @@ export function createStoreTree(root: string, store: TreeStore, options?: Create
       const childSet = createSet<string>()
 
       const absPath = absolutePath(normalPath)
-      if (store.isDirectory(absPath)) {
+      if (!isRemoved(normalPath) && store.isDirectory(absPath)) {
         for (const name of store.list(absPath)) {
           childSet.add(name)
         }
@@ -358,30 +385,18 @@ export function createStoreTree(root: string, store: TreeStore, options?: Create
 
       const prefix = normalPath === '.' || normalPath === '' ? '' : normalPath + posix.sep
 
-      for (const [changedPath, change] of _changes) {
-        if (prefix === '') {
-          const childName = changedPath.split(posix.sep)[0]
-          if (change.type === 'DELETE' && !changedPath.includes(posix.sep)) {
-            childSet.delete(childName)
-          } else if (change.type !== 'DELETE') {
-            childSet.add(childName)
-          }
-          continue
-        }
-
+      // why: a child some change touches is listed by whether it exists now, which weighs every change around it in one place instead of in the order the changes were made.
+      for (const changedPath of _changes.keys()) {
         if (!changedPath.startsWith(prefix)) {
           continue
         }
 
-        const relativePath = changedPath.slice(prefix.length)
-        const childName = relativePath.split(posix.sep)[0]
+        const childName = changedPath.slice(prefix.length).split(posix.sep)[0]
 
-        if (change.type === 'DELETE') {
-          if (!relativePath.includes(posix.sep)) {
-            childSet.delete(childName)
-          }
-        } else {
+        if (tree.exists(prefix + childName)) {
           childSet.add(childName)
+        } else {
+          childSet.delete(childName)
         }
       }
 

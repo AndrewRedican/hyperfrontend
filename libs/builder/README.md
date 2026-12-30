@@ -51,45 +51,31 @@ Composable, vendor-neutral build toolkit for TypeScript libraries, JS bins, and 
 
 ## What is @hyperfrontend/builder?
 
-[`@hyperfrontend/builder`](https://www.hyperfrontend.dev/docs/libraries/builder/) is a build-time Node.js toolkit that turns a TypeScript
-source tree into a publishable npm package. From a single declarative config it
-discovers entry points, resolves externals, bundles each entry in isolation,
-emits type declarations, synthesizes the output `package.json`, copies assets,
-and, optionally, produces JavaScript bins and standalone Node SEA native
-binaries.
+[`@hyperfrontend/builder`](https://www.hyperfrontend.dev/docs/libraries/builder/) turns a TypeScript library's source folder into the folder you publish. Every `index.ts` under `src/` is an entry point. Each entry is bundled into the formats you ask for, with its declarations. Then the published `package.json` is written from the files that landed, so every path in it names a file that was built.
 
-It is **vendor-neutral**: nothing about a consumer's workspace (package naming,
-which deps are first-party, hoist policy) is hard-coded. You inject those
-opinions through predicates and config, so the same toolkit drives a leaf utility
-library and a multi-entry framework alike.
+You call it as a function or run it as the `hf-build` command. A monorepo's own conventions, such as which packages belong to it, are passed in as functions instead of being assumed.
 
 ### Key Features
 
-- **[Multi-format output](https://www.hyperfrontend.dev/docs/libraries/builder/models/#api-BuildConfig)**: emit ESM, CJS, IIFE, and UMD bundles from one config; omit a format to skip it.
-- **[Bins & native binaries](https://www.hyperfrontend.dev/docs/libraries/builder/bin/)**: synthesize JavaScript bins and cross-platform Node SEA native executables.
-- **[Per-entry isolation](https://www.hyperfrontend.dev/docs/libraries/builder/architecture/#3-per-entry-isolation-keeps-peak-memory-bounded)**: each entry point bundles independently, keeping peak memory bounded on large graphs.
-- **[Predicate-driven extensibility](https://www.hyperfrontend.dev/docs/libraries/builder/presets/)**: classify workspace packages, externals, and assets with plain functions instead of config DSLs.
-- **[Self-contained packages](https://www.hyperfrontend.dev/docs/libraries/builder/bundle/dependencies/)**: bundle first-party and third-party dependencies, with an additive post-emit pass that dedups shared internals into `_shared/` chunks.
-- **[Composable phases](https://www.hyperfrontend.dev/docs/libraries/builder/architecture/#1-build-orchestrates-phases-compose)**: run the bundle, package, and bin phases together via [`build`](https://www.hyperfrontend.dev/docs/libraries/builder/#api-build), or drive each phase on its own.
+- **[A manifest written from the output](https://www.hyperfrontend.dev/docs/libraries/builder/package/json/)**: the exports map, the entry fields and the files list name what the build emitted, and a declared export that was not built fails the build
+- **[Every entry, every format](https://www.hyperfrontend.dev/docs/libraries/builder/bundle/entries/)**: entry points come from the `src/` layout, and each is built as ESM, CJS, IIFE or UMD with declarations, from one config
+- **[Self-contained packages](https://www.hyperfrontend.dev/docs/libraries/builder/architecture/#where-each-import-ends-up)**: bundle workspace and third-party dependencies into the package and drop them from its published dependencies; code that several entries share is written once
+- **[Command-line tools](https://www.hyperfrontend.dev/docs/libraries/builder/bin/)**: an executable script from `src/bin/<name>.ts`, and optionally a Node single-executable binary for the platform the build runs on
+- **[Bounded memory](https://www.hyperfrontend.dev/docs/libraries/builder/architecture/#2-one-process-per-entry)**: each entry is bundled in a child process of its own, so a library with many entries builds in a small container
 
 ### Architecture Highlights
 
-- **[`build`](https://www.hyperfrontend.dev/docs/libraries/builder/#api-build) orchestrates; phases compose.** `build(config)` runs the full pipeline, while [`runBundlePhase`](https://www.hyperfrontend.dev/docs/libraries/builder/bundle/#api-runBundlePhase), [`runPackagePhase`](https://www.hyperfrontend.dev/docs/libraries/builder/package/#api-runPackagePhase), and [`runBinPhase`](https://www.hyperfrontend.dev/docs/libraries/builder/bin/#api-runBinPhase) remain individually callable against a shared [`BuildContext`](https://www.hyperfrontend.dev/docs/libraries/builder/models/#api-BuildContext) from [`createBuildContext`](https://www.hyperfrontend.dev/docs/libraries/builder/#api-createBuildContext).
-- **Predicate extension model.** Externals, workspace membership, and asset conditions are expressed as predicates ([`byNames`](https://www.hyperfrontend.dev/docs/libraries/builder/presets/#api-byNames), [`byPrefix`](https://www.hyperfrontend.dev/docs/libraries/builder/presets/#api-byPrefix), or your own), keeping the core free of workspace-specific assumptions.
-- **Memory-aware by design.** Per-entry bundling plus an opt-in memory monitor ([`createMemoryMonitor`](https://www.hyperfrontend.dev/docs/libraries/builder/memory/#api-createMemoryMonitor), [`recover`](https://www.hyperfrontend.dev/docs/libraries/builder/memory/#api-recover)) keep large builds inside constrained environments.
+- **[Phases you can call yourself](https://www.hyperfrontend.dev/docs/libraries/builder/architecture/#system-overview)**: [`build`](https://www.hyperfrontend.dev/docs/libraries/builder/#api-build) runs the bundle, package and bin phases in order; each is exported, so a custom build can run, skip or replace one.
+- **[Sharing code never changes behaviour](https://www.hyperfrontend.dev/docs/libraries/builder/bundle/dedupe/)**: a module moves into a shared chunk only when its copies are identical and the move creates no import cycle; otherwise it stays where it was bundled.
+- **A failed build leaves no output**: [`build`](https://www.hyperfrontend.dev/docs/libraries/builder/#api-build) removes the directory it cleaned before it rethrows.
 
-The [architecture guide](https://www.hyperfrontend.dev/docs/libraries/builder/architecture/) covers the phase pipeline, the per-entry worker model, and the shared-internals dedup pass.
+The [architecture guide](https://www.hyperfrontend.dev/docs/libraries/builder/architecture/) covers the phases, where each kind of import ends up, the output layout and what stops a build.
 
 ## Why Use @hyperfrontend/builder?
 
-Most library bundlers assume one entry point, one format, and a fixed notion of
-what is "external." [`@hyperfrontend/builder`](https://www.hyperfrontend.dev/docs/libraries/builder/) is built for monorepos that publish
-many packages with shared internals and varied output needs:
+Rollup and tsup turn entry files into bundles. The `package.json` that publishes those bundles stays yours to keep in step by hand: the exports map, the files list and the dependencies that were inlined, edited again with every new entry point or format. Here the build writes them.
 
-- You need ESM **and** CJS **and** CDN-ready bundles from the same source.
-- You ship CLIs and want native binaries without standing up a separate SEA pipeline.
-- You want bundled, self-contained packages without forcing transitive installs on consumers.
-- You want to script the build programmatically (or hand it to the `hf-build` CLI) without adopting a heavyweight, opinionated framework.
+In exchange the build is fixed. Sources are TypeScript and JSON through one plugin chain, with no plugin hook and no watch mode, so it suits libraries and command-line tools rather than applications.
 
 ## Installation
 
@@ -97,47 +83,58 @@ many packages with shared internals and varied output needs:
 npm install --save-dev @hyperfrontend/builder
 ```
 
-That one install is all a build needs. TypeScript is a regular dependency rather than a peer, so declaration emit runs the compiler the builder itself depends on, and Rollup and its plugins ship inside the package; the published manifest declares no peer dependencies. The manifest declares Node.js 22.24 or later and npm 8.
+Rollup, its plugins and the TypeScript compiler that writes the declarations come with it.
 
 ## Quick Start
 
-Drive the full pipeline programmatically with [`build`](https://www.hyperfrontend.dev/docs/libraries/builder/#api-build):
+Beside your `package.json`, `tsconfig.json` and `src/index.ts`, describe the build in `builder.config.json`. Naming a format asks for it:
+
+```json
+{
+  "projectRoot": ".",
+  "workspaceRoot": ".",
+  "tsConfig": "tsconfig.json",
+  "outputPath": "dist",
+  "esm": {},
+  "cjs": {}
+}
+```
+
+```bash
+npx hf-build
+```
+
+```text
+dist/
+  index.cjs
+  index.d.ts
+  index.d.ts.map
+  index.mjs
+  package.json
+```
+
+`dist/package.json` is your manifest, with an exports map, entry fields and a files list added that point at those files. Publish that directory, not the project: `npm publish ./dist`.
+
+To add an entry, create `src/node/index.ts` and list it beside the root in your source `exports` (`".": "./src/index.ts"` and `"./node": "./src/node/index.ts"`); the next build points each key at its built files. In a monorepo, call [`build`](https://www.hyperfrontend.dev/docs/libraries/builder/#api-build) and say which packages are your own:
 
 ```typescript
 import { build, byPrefix } from '@hyperfrontend/builder'
 
-const result = await build({
-  projectRoot: '/abs/path/to/libs/my-lib',
-  workspaceRoot: '/abs/path/to/workspace',
-  // Treat sibling workspace packages as first-party (bundled), everything else external.
-  isWorkspacePackage: byPrefix('@my-scope/'),
-  esm: { bundleWorkspaceDeps: true },
-  cjs: { bundleWorkspaceDeps: true },
+await build({
+  projectRoot: '/repo/libs/my-lib',
+  workspaceRoot: '/repo',
+  isWorkspacePackage: byPrefix('@my-scope/'), // inlined; the rest stay external
+  filterWorkspaceDepsFromOutput: true, // not listed as dependencies
+  esm: {},
+  cjs: {},
 })
-
-console.log(result)
 ```
 
-Or build straight from a JSON config with the bundled CLI:
-
-```bash
-# Reads ./builder.config.json by default
-npx hf-build --config ./builder.config.json --verbose
-```
-
-Need finer control? Compose the phases yourself:
-
-```typescript
-import { createBuildContext, runBundlePhase, runPackagePhase } from '@hyperfrontend/builder'
-
-const ctx = createBuildContext(config)
-const outputs = await runBundlePhase(ctx, config)
-await runPackagePhase(ctx, config, outputs)
-```
+The [publishing tutorial](https://www.hyperfrontend.dev/docs/guides/publish-a-typescript-library-to-npm/) takes one library from an empty folder to npm.
 
 ## API Overview
 
-Import the root for the pipeline, a sub-path to replace one step of it. Entry points are discovered from the `src/` layout and published where the source manifest's exports declare them; see [`discoverEntries`](https://www.hyperfrontend.dev/docs/libraries/builder/bundle/entries/#api-discoverEntries).
+Import the root for the whole pipeline, and a subpath to run or replace one step of it.
 
 | Entry                                                                             | What it is                                                                                                                               |
 | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -154,7 +151,7 @@ Every config field, phase signature and result type is in the [API reference](ht
 
 ## Compatibility
 
-[`@hyperfrontend/builder`](https://www.hyperfrontend.dev/docs/libraries/builder/) is a build-time tool for Node.js 22.24 or later and npm 8 or later; browsers, Web Workers and CDN runtimes are not targets.
+[`@hyperfrontend/builder`](https://www.hyperfrontend.dev/docs/libraries/builder/) is a build-time tool for Node.js 22.24 or later and npm 8 or later.
 
 <!-- hf:media start id="runtimes" scene="runtimes-builder" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 22 or later; not a target for evergreen browsers and web workers" -->
 
@@ -181,7 +178,7 @@ The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend
 | ESM    | `index.mjs` |       ✅       |
 | CJS    | `index.cjs` |       ❌       |
 
-The package installs the `hf-build` command, and ships Node SEA native binaries alongside it for `linux-x64`, `linux-arm64`, `darwin-x64`, `darwin-arm64`, and `win32-x64`.
+The `hf-build` command is a JavaScript bin and runs wherever Node.js does. Most of the package's unpacked size is a Linux x64 single-executable build of the same command, which no command points at.
 
 ## Part of hyperfrontend
 

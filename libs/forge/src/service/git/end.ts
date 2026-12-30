@@ -31,7 +31,7 @@ export interface EndDeps {
   readonly report: (event: ServiceEvent) => void
 }
 
-// note: How long a child is given after it was told to end, before it is killed or reported: the transport spike measured a stopped child ignoring SIGTERM.
+/** How long a child is given after it was told to end, before it is killed or reported: the transport spike measured a stopped child ignoring SIGTERM. */
 export const KILL_GRACE_MS = 2000
 
 /**

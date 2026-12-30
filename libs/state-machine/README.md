@@ -41,7 +41,7 @@
   </a>
 </p>
 
-Lightweight, functional state management library with Redux-inspired actions/reducers, async operation orchestration, and lifecycle-aware component abstractions for predictable application state.
+A store for the lifecycle of an async operation that derives states like retrying and restarting, which a lone isLoading flag cannot tell apart.
 
 • 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/state-machine/)
 • 👉 See [**API reference**](https://www.hyperfrontend.dev/docs/libraries/state-machine/#api-reference)
@@ -49,13 +49,9 @@ Lightweight, functional state management library with Redux-inspired actions/red
 
 ## What is @hyperfrontend/state-machine?
 
-Most state libraries let you model anything. This one models one thing well: the lifecycle of an async operation. Four booleans go in ([`inProgress`](https://www.hyperfrontend.dev/docs/libraries/state-machine/models/#api-State-prop-inProgress), [`success`](https://www.hyperfrontend.dev/docs/libraries/state-machine/models/#api-State-prop-success), [`fail`](https://www.hyperfrontend.dev/docs/libraries/state-machine/models/#api-State-prop-fail), [`halt`](https://www.hyperfrontend.dev/docs/libraries/state-machine/models/#api-State-prop-halt)) and named states come out, and the interesting ones are the combinations a lone isLoading flag throws away. Running after a failure is [`retrying`](https://www.hyperfrontend.dev/docs/libraries/state-machine/selectors/#api-retrying), not another first attempt. Running after a success is [`restarting`](https://www.hyperfrontend.dev/docs/libraries/state-machine/selectors/#api-restarting), which is the state a table is in while it refreshes with the old rows still on screen. Never run at all is [`notStarted`](https://www.hyperfrontend.dev/docs/libraries/state-machine/selectors/#api-notStarted), which is usually a different screen from a spinner. Those distinctions come out of the same start, success, and fail dispatches you were going to write anyway.
+A small store that models one thing: the lifecycle of an async operation. You dispatch start, success and fail, four flags record them ([`inProgress`](https://www.hyperfrontend.dev/docs/libraries/state-machine/models/#api-State-prop-inProgress), [`success`](https://www.hyperfrontend.dev/docs/libraries/state-machine/models/#api-State-prop-success), [`fail`](https://www.hyperfrontend.dev/docs/libraries/state-machine/models/#api-State-prop-fail), [`halt`](https://www.hyperfrontend.dev/docs/libraries/state-machine/models/#api-State-prop-halt)), and selectors name the combinations. A start keeps the previous outcome, so a run after a failure reads as [`retrying`](https://www.hyperfrontend.dev/docs/libraries/state-machine/selectors/#api-retrying) and a run after a success as [`restarting`](https://www.hyperfrontend.dev/docs/libraries/state-machine/selectors/#api-restarting), with no bookkeeping of your own.
 
-There is no framework here and no third-party dependency: no provider to mount, no hook, no adapter. [`Store`](https://www.hyperfrontend.dev/docs/libraries/state-machine/store/#api-Store) is a subscribe and dispatch container over one reducer. [`AsyncOperation`](https://www.hyperfrontend.dev/docs/libraries/state-machine/async-operation/#api-AsyncOperation) wraps a promise-returning function and dispatches start, success, and fail around it so you can listen for events instead of polling flags. [`LifecycleAwareComponent`](https://www.hyperfrontend.dev/docs/libraries/state-machine/lifecycle-aware-component/#api-LifecycleAwareComponent) is a base class for anything with an init step, and it closes the usual startup race: a callback registered after the component is already ready fires immediately rather than waiting for a transition that has been and gone.
-
-Reach for Redux, Zustand, or XState when you want what they bring with them: devtools and time travel, a middleware ecosystem, or real statecharts with guards, hierarchy, and parallel regions. This library has none of that and is not trying to grow it.
-
-At a glance:
+It is not a general-purpose store. Reach for Redux, Zustand or XState when you want devtools and time travel, a middleware ecosystem, or statecharts with guards, hierarchy and parallel regions.
 
 ```typescript
 import { start, success, fail } from '@hyperfrontend/state-machine/actions'
@@ -74,39 +70,32 @@ store.dispatch(start()) // restarting: running, with a good result still on scre
 
 ### Key Features
 
-- **[Redux-inspired architecture](https://www.hyperfrontend.dev/docs/libraries/state-machine/store/)** - Central store with immutable state, action dispatching, and pure reducers
-- **[Pre-built process reducer](https://www.hyperfrontend.dev/docs/libraries/state-machine/reducer/)** - Ready-to-use reducer for START/PAUSE/CANCEL/SUCCESS/FAIL action types
-- **[Derived state computation](https://www.hyperfrontend.dev/docs/libraries/state-machine/selectors/)** - Automatic computation of notStarted, done, paused, cancelled, retrying, restarting from core state
-- **[Event-driven notifications](https://www.hyperfrontend.dev/docs/libraries/state-machine/events/)** - Observer pattern with event handlers triggered when specific derived states activate
-- **[Async operation wrapper](https://www.hyperfrontend.dev/docs/libraries/state-machine/async-operation/)** - [`AsyncOperation`](https://www.hyperfrontend.dev/docs/libraries/state-machine/async-operation/#api-AsyncOperation) class that automatically dispatches actions for promise lifecycles
-- **[Coordinated async processes](https://www.hyperfrontend.dev/docs/libraries/state-machine/coordinated-async-operation/)** - [`CoordinatedAsyncProcess`](https://www.hyperfrontend.dev/docs/libraries/state-machine/coordinated-async-operation/#api-CoordinatedAsyncProcess) for managing multiple async operations with startAll/cancelAll/pauseAll
-- **[Lifecycle-aware components](https://www.hyperfrontend.dev/docs/libraries/state-machine/lifecycle-aware-component/)** - Abstract class with initializing/ready/starting/stopping/active state tracking and callbacks
-- **Modular exports** - Tree-shakeable secondary entry points for actions, reducers, selectors, events, and async operations
+- **[Derived lifecycle states](https://www.hyperfrontend.dev/docs/libraries/state-machine/selectors/)** - retrying, restarting, notStarted, paused and cancelled, read from four flags you never set by hand
+- **[Edge-triggered events](https://www.hyperfrontend.dev/docs/libraries/state-machine/events/)** - A handler runs once each time its state turns on, not on every dispatch
+- **[Async operation wrapper](https://www.hyperfrontend.dev/docs/libraries/state-machine/async-operation/)** - [`AsyncOperation`](https://www.hyperfrontend.dev/docs/libraries/state-machine/async-operation/#api-AsyncOperation) dispatches start, success and fail around a promise-returning function
+- **[Late subscribers caught up](https://www.hyperfrontend.dev/docs/libraries/state-machine/lifecycle-aware-component/)** - [`LifecycleAwareComponent`](https://www.hyperfrontend.dev/docs/libraries/state-machine/lifecycle-aware-component/#api-LifecycleAwareComponent) calls a new callback at once when its flag is already on
+- **[Coordinated processes](https://www.hyperfrontend.dev/docs/libraries/state-machine/coordinated-async-operation/)** - [`CoordinatedAsyncProcess`](https://www.hyperfrontend.dev/docs/libraries/state-machine/coordinated-async-operation/#api-CoordinatedAsyncProcess) starts, pauses or cancels several processes together
 - **No third-party runtime dependencies** - Only two hyperfrontend utility packages, nothing outside the org
 
 ### Architecture Highlights
 
-Event handlers are edge-triggered: a handler for [`retrying`](https://www.hyperfrontend.dev/docs/libraries/state-machine/selectors/#api-retrying) fires on the transition into that derived state, not on every dispatch that leaves the flag true, so you get one notification per activation. Every dispatch replaces the state object rather than mutating it, so the state a subscriber receives can be compared by reference; `getState()` returns a fresh shallow copy on each call and is not a reference to compare against.
+Events fire once per activation: a [`retrying`](https://www.hyperfrontend.dev/docs/libraries/state-machine/selectors/#api-retrying) handler runs when that state turns on, not on every dispatch that leaves it on. Store listeners are the opposite: they run on every dispatch, even one that changes nothing, and each receives a fresh copy of the state, so compare flag values rather than references.
 
-For a detailed technical deep dive, see the [architecture guide](https://www.hyperfrontend.dev/docs/libraries/state-machine/architecture/).
+For how the pieces fit together, see the [architecture guide](https://www.hyperfrontend.dev/docs/libraries/state-machine/architecture/).
 
 ## Why Use @hyperfrontend/state-machine?
 
-### The states you actually need are the ones a loading flag cannot express
+### A loading flag cannot tell a refresh from a first load
 
-isLoading plus error is two booleans and four combinations, and none of them record what happened last time. It cannot tell a first load from a refresh, so the spinner covers rows you could have kept on screen. It cannot tell a retry from a first attempt, so the error banner vanishes the moment you try again and nobody can see that a second attempt is running. Here those are [`restarting`](https://www.hyperfrontend.dev/docs/libraries/state-machine/selectors/#api-restarting) and [`retrying`](https://www.hyperfrontend.dev/docs/libraries/state-machine/selectors/#api-retrying), both falling out of the start and fail dispatches you were already making, and [`notStarted`](https://www.hyperfrontend.dev/docs/libraries/state-machine/selectors/#api-notStarted) stays distinct from [`inProgress`](https://www.hyperfrontend.dev/docs/libraries/state-machine/selectors/#api-inProgress), so an empty screen and a loading screen are different renders.
+An isLoading flag and an error record nothing about the previous run. A refresh looks like a first load, so the spinner covers rows you could have kept on screen. A retry looks like the failure clearing, so the error banner vanishes the moment someone retries. Here those are [`restarting`](https://www.hyperfrontend.dev/docs/libraries/state-machine/selectors/#api-restarting) and [`retrying`](https://www.hyperfrontend.dev/docs/libraries/state-machine/selectors/#api-retrying), and [`notStarted`](https://www.hyperfrontend.dev/docs/libraries/state-machine/selectors/#api-notStarted) stays apart from [`inProgress`](https://www.hyperfrontend.dev/docs/libraries/state-machine/selectors/#api-inProgress), so an empty screen and a loading screen are different renders.
 
 ### Nothing to mount, nothing to adapt
 
-There is no provider, no hook, no framework binding, no third-party package pulled in behind it. [`store.subscribe`](https://www.hyperfrontend.dev/docs/libraries/state-machine/store/#api-Store-method-subscribe) returns its own unsubscribe, [`AsyncOperation`](https://www.hyperfrontend.dev/docs/libraries/state-machine/async-operation/#api-AsyncOperation) is a class you can hold in a closure, and both work the same in a React effect, a Svelte store, a worker, or a plain script. That matters most in the places a framework store cannot reach: a shared module, an SDK, an embed, a Node process.
+There is no provider, hook or framework binding. [`store.subscribe`](https://www.hyperfrontend.dev/docs/libraries/state-machine/store/#api-Store-method-subscribe) returns its own unsubscribe and [`AsyncOperation`](https://www.hyperfrontend.dev/docs/libraries/state-machine/async-operation/#api-AsyncOperation) is a class you can hold in a closure, so both work where a framework store cannot reach: a shared module, an SDK, an embed, a Node process.
 
-### Init races handled by the base class, not by convention
+### Init races closed by the base class
 
-Anything with a startup step has the same bug waiting in it: something subscribes after initialization finished and never hears about it. [`LifecycleAwareComponent`](https://www.hyperfrontend.dev/docs/libraries/state-machine/lifecycle-aware-component/#api-LifecycleAwareComponent) fires a freshly registered [`onReadyStatusChange`](https://www.hyperfrontend.dev/docs/libraries/state-machine/lifecycle-aware-component/#api-LifecycleAwareComponent) or [`onActiveStatusChange`](https://www.hyperfrontend.dev/docs/libraries/state-machine/lifecycle-aware-component/#api-LifecycleAwareComponent) callback right away if the component is already in that state, and its setters skip the notification entirely when a value has not changed, so subscribers get one call per real transition and never miss the one that already happened.
-
-### Coordination that is honest about what it can do
-
-[`CoordinatedAsyncProcess`](https://www.hyperfrontend.dev/docs/libraries/state-machine/coordinated-async-operation/#api-CoordinatedAsyncProcess) registers several processes and gives you `startAll()`, `pauseAll()`, and `cancelAll()`. Be clear on what cancel means: it marks the operations halted, it does not abort a promise already in flight. If your work needs a real abort, pass an `AbortSignal` into the process yourself and use this for the state around it.
+Anything with a startup step has the same latent bug: something subscribes after initialization finished and never hears about it. [`LifecycleAwareComponent`](https://www.hyperfrontend.dev/docs/libraries/state-machine/lifecycle-aware-component/#api-LifecycleAwareComponent) calls a freshly registered [`onReadyStatusChange`](https://www.hyperfrontend.dev/docs/libraries/state-machine/lifecycle-aware-component/#api-LifecycleAwareComponent-method-onReadyStatusChange) or [`onActiveStatusChange`](https://www.hyperfrontend.dev/docs/libraries/state-machine/lifecycle-aware-component/#api-LifecycleAwareComponent-method-onActiveStatusChange) callback at once if the component is already in that state.
 
 ## Installation
 
@@ -116,72 +105,40 @@ npm install @hyperfrontend/state-machine
 
 ## Quick Start
 
-### Basic Store Usage
-
-```typescript
-import { Store } from '@hyperfrontend/state-machine/store'
-import { start, success, fail } from '@hyperfrontend/state-machine/actions'
-
-// Create store
-const store = new Store()
-
-// Subscribe to state changes
-const unsubscribe = store.subscribe((state, action) => {
-  console.log('State changed:', state, 'Action:', action.type)
-})
-
-// Dispatch actions
-store.dispatch(start())
-console.log(store.getState())
-// { inProgress: true, success: false, fail: false, halt: false }
-
-store.dispatch(success())
-console.log(store.getState())
-// { inProgress: false, success: true, fail: false, halt: false }
-
-// Cleanup
-unsubscribe()
-```
-
-### Async Operation with Automatic State Management
+### Track an async operation
 
 ```typescript
 import { AsyncOperation } from '@hyperfrontend/state-machine/async-operation'
 
-// AsyncProcess is () => Promise<void>, so keep the result outside it
+// the process returns Promise<void>, so keep its result outside it
 let user: User | null = null
 
-const fetchUser = async () => {
+const operation = new AsyncOperation(async () => {
   const response = await fetch('/api/user')
   if (!response.ok) throw new Error(`User request failed: ${response.status}`)
   user = await response.json()
-}
+})
 
-const operation = new AsyncOperation(fetchUser)
-
-// start, success, and fail are dispatched for you; you listen instead of polling flags
 operation.on('inProgress', () => showSpinner())
 operation.on('successful', () => render(user))
 operation.on('failed', () => showError())
-
-// second call after a failure lands in retrying, after a success in restarting
 operation.on('retrying', () => keepErrorBannerUp())
 operation.on('restarting', () => keepStaleRowsVisible())
 
-await operation.start()
+await operation.start() // never rejects: a failure arrives as 'failed'
 ```
 
-### Lifecycle-Aware Component
+[Track an async task without loading flags](https://www.hyperfrontend.dev/docs/guides/track-an-async-task-without-loading-flags/) renders every state of a real request.
+
+### Catch up a late subscriber
 
 ```typescript
 import { LifecycleAwareComponent } from '@hyperfrontend/state-machine/lifecycle-aware-component'
 
-class DatabaseConnection extends LifecycleAwareComponent {
-  private connection: any = null
-
+class Connection extends LifecycleAwareComponent {
   protected init = async () => {
     this.setInitializing(true)
-    this.connection = await createDatabaseConnection()
+    await openSocket()
     this.setInitializing(false)
     this.setReady(true)
     return 'success' as const
@@ -189,73 +146,41 @@ class DatabaseConnection extends LifecycleAwareComponent {
 
   public start = async () => {
     if (!this.ready) await this.init()
-    this.setStarting(true)
-    await this.connection.connect()
-    this.setStarting(false)
     this.setActive(true)
     return 'success' as const
   }
 
   public stop = async () => {
-    this.setStopping(true)
-    await this.connection.disconnect()
-    this.setStopping(false)
     this.setActive(false)
     return 'success' as const
   }
 }
 
-// Usage
-const db = new DatabaseConnection()
+const connection = new Connection()
+await connection.start()
 
-db.onReadyStatusChange((ready) => {
-  console.log(ready ? 'Database ready' : 'Database not ready')
-})
-
-db.onActiveStatusChange((active) => {
-  console.log(active ? 'Database connected' : 'Database disconnected')
-})
-
-await db.start() // Triggers init → ready → starting → active
-await db.stop() // Triggers stopping → inactive
+// subscribed after the component became ready: called at once with true
+connection.onReadyStatusChange((ready) => console.log('ready:', ready))
 ```
 
-### Coordinated Async Operations
-
-```typescript
-import { CoordinatedAsyncProcess } from '@hyperfrontend/state-machine/coordinated-async-operation'
-
-const coordinator = new CoordinatedAsyncProcess()
-
-coordinator
-  .registerProcess(async () => {
-    await loadImages()
-  })
-  .registerProcess(async () => {
-    await loadStyles()
-  })
-  .registerProcess(async () => {
-    await loadScripts()
-  })
-
-// Start all processes in parallel
-await coordinator.startAll()
-
-// Or cancel all if needed
-coordinator.cancelAll()
-```
+[Make a service safe to use before it is ready](https://www.hyperfrontend.dev/docs/guides/make-a-service-safe-to-use-before-it-is-ready/) builds a complete service on it.
 
 ## API Overview
 
-The whole state is four booleans: [`inProgress`](https://www.hyperfrontend.dev/docs/libraries/state-machine/models/#api-State-prop-inProgress), [`success`](https://www.hyperfrontend.dev/docs/libraries/state-machine/models/#api-State-prop-success), [`fail`](https://www.hyperfrontend.dev/docs/libraries/state-machine/models/#api-State-prop-fail), and [`halt`](https://www.hyperfrontend.dev/docs/libraries/state-machine/models/#api-State-prop-halt). A [`Store`](https://www.hyperfrontend.dev/docs/libraries/state-machine/store/#api-Store) holds one copy of them, five action creators ([`start`](https://www.hyperfrontend.dev/docs/libraries/state-machine/actions/#api-start), [`pause`](https://www.hyperfrontend.dev/docs/libraries/state-machine/actions/#api-pause), [`cancel`](https://www.hyperfrontend.dev/docs/libraries/state-machine/actions/#api-cancel), [`success`](https://www.hyperfrontend.dev/docs/libraries/state-machine/actions/#api-success), [`fail`](https://www.hyperfrontend.dev/docs/libraries/state-machine/actions/#api-fail)) are the only things that move them, and [`START`](https://www.hyperfrontend.dev/docs/libraries/state-machine/actions/#api-START) is the handler that carries history forward: it sets [`inProgress`](https://www.hyperfrontend.dev/docs/libraries/state-machine/models/#api-State-prop-inProgress) and leaves whatever [`success`](https://www.hyperfrontend.dev/docs/libraries/state-machine/models/#api-State-prop-success) or [`fail`](https://www.hyperfrontend.dev/docs/libraries/state-machine/models/#api-State-prop-fail) was already there. That is the whole trick, and everything else reads those four flags back.
+Each module is its own entry point. The root entry re-exports all of them and still tree-shakes.
 
-Reading them back is what the selectors do. Ten of them take a state and return a boolean, and [`derivedState`](https://www.hyperfrontend.dev/docs/libraries/state-machine/selectors/#api-derivedState) computes the set in a single call and hands back a named object to render from. The two that pay for the package are [`retrying`](https://www.hyperfrontend.dev/docs/libraries/state-machine/selectors/#api-retrying), true while an attempt runs after a failure, so the error banner can stay up instead of blinking off, and [`restarting`](https://www.hyperfrontend.dev/docs/libraries/state-machine/selectors/#api-restarting), true while a refresh runs with a good result still on screen, so a table can keep its rows.
+- [`/async-operation`](https://www.hyperfrontend.dev/docs/libraries/state-machine/async-operation/), [`/coordinated-async-operation`](https://www.hyperfrontend.dev/docs/libraries/state-machine/coordinated-async-operation/) and [`/lifecycle-aware-component`](https://www.hyperfrontend.dev/docs/libraries/state-machine/lifecycle-aware-component/): classes that dispatch for you
+- [`/store`](https://www.hyperfrontend.dev/docs/libraries/state-machine/store/), [`/actions`](https://www.hyperfrontend.dev/docs/libraries/state-machine/actions/), [`/reducer`](https://www.hyperfrontend.dev/docs/libraries/state-machine/reducer/) and [`/state`](https://www.hyperfrontend.dev/docs/libraries/state-machine/state/): drive the four flags yourself
+- [`/selectors`](https://www.hyperfrontend.dev/docs/libraries/state-machine/selectors/) and [`/models`](https://www.hyperfrontend.dev/docs/libraries/state-machine/models/): read and type state that something else owns
+- [`/events`](https://www.hyperfrontend.dev/docs/libraries/state-machine/events/) and [`/state-change`](https://www.hyperfrontend.dev/docs/libraries/state-machine/state-change/): the edge-triggered dispatcher underneath [`AsyncOperation`](https://www.hyperfrontend.dev/docs/libraries/state-machine/async-operation/#api-AsyncOperation)
 
-Two classes do that dispatching for you. [`AsyncOperation`](https://www.hyperfrontend.dev/docs/libraries/state-machine/async-operation/#api-AsyncOperation) takes a `() => Promise<void>`, dispatches start before it and success or fail after it, and lets you listen by derived-state name: `on('retrying', handler)` fires on the transition into that state, once per activation. [`CoordinatedAsyncProcess`](https://www.hyperfrontend.dev/docs/libraries/state-machine/coordinated-async-operation/#api-CoordinatedAsyncProcess) is that wrapper over a set of processes, with `startAll()`, `pauseAll()`, and `cancelAll()`. [`LifecycleAwareComponent`](https://www.hyperfrontend.dev/docs/libraries/state-machine/lifecycle-aware-component/#api-LifecycleAwareComponent) tracks a different lifecycle: the initializing, ready, starting, stopping, and active of a long-lived object.
+Every action, selector, event name and type is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/state-machine/#api-reference).
 
-Every folder is its own entry point, so an import can take just the surface you need. Reach for [`/selectors`](https://www.hyperfrontend.dev/docs/libraries/state-machine/selectors/) and [`/models`](https://www.hyperfrontend.dev/docs/libraries/state-machine/models/) when something else already owns the state and you only want to read and type it; [`/store`](https://www.hyperfrontend.dev/docs/libraries/state-machine/store/), [`/actions`](https://www.hyperfrontend.dev/docs/libraries/state-machine/actions/), [`/reducer`](https://www.hyperfrontend.dev/docs/libraries/state-machine/reducer/), and [`/state`](https://www.hyperfrontend.dev/docs/libraries/state-machine/state/) to drive the flags yourself; [`/events`](https://www.hyperfrontend.dev/docs/libraries/state-machine/events/) and [`/state-change`](https://www.hyperfrontend.dev/docs/libraries/state-machine/state-change/) for the edge-triggered dispatcher and the previous-versus-current pair it compares; and [`/async-operation`](https://www.hyperfrontend.dev/docs/libraries/state-machine/async-operation/), [`/coordinated-async-operation`](https://www.hyperfrontend.dev/docs/libraries/state-machine/coordinated-async-operation/), or [`/lifecycle-aware-component`](https://www.hyperfrontend.dev/docs/libraries/state-machine/lifecycle-aware-component/) when you would rather a class did the dispatching. The root entry re-exports all of it, which is the easier start and the one the bundler can still tree-shake.
+## Limitations
 
-Every action, selector, event name, and type is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/state-machine/#api-reference).
+- **Cancel and pause do not stop the work.** They mark the state halted; the promise runs on and its outcome is still recorded. For a real abort, pass an `AbortSignal` into the process yourself.
+- **There is no resume.** Only a success or a failure clears the halt flag, so a start after a pause or a cancel reads as [`paused`](https://www.hyperfrontend.dev/docs/libraries/state-machine/selectors/#api-paused) until the run settles.
+- **The state carries flags only.** No result or error reaches a handler, so a process keeps its own. [`CoordinatedAsyncProcess`](https://www.hyperfrontend.dev/docs/libraries/state-machine/coordinated-async-operation/#api-CoordinatedAsyncProcess) exposes no state for the group at all.
 
 ## Compatibility
 
@@ -292,11 +217,6 @@ Every action, selector, event name, and type is in the [API reference](https://w
 
 <!-- jsDelivr -->
 <script src="https://cdn.jsdelivr.net/npm/@hyperfrontend/state-machine"></script>
-
-<script>
-  const { Store, AsyncOperation } = HyperfrontendStateMachine
-  const { start, success, fail } = HyperfrontendStateMachine
-</script>
 ```
 
 **Global variable:** [`HyperfrontendStateMachine`](https://www.hyperfrontend.dev/docs/libraries/state-machine/)

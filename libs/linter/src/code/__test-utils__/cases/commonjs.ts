@@ -4,6 +4,7 @@
  * @module code/__test-utils__/cases/commonjs
  */
 
+/** File name, source text and reference parser tree of this case */
 export const COMMONJS = {
   name: 'commonjs.cjs',
   source: `const fs = require('fs')

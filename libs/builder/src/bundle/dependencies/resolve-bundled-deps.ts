@@ -36,8 +36,11 @@ const readPkg = (packageJsonPath: string): PackageJson => (exists(packageJsonPat
  * Algorithm:
  * 1. Read `dependencies` from the project's `package.json`.
  * 2. Subtract `peerDependencies`: those stay external.
- * 3. Subtract anything matching `isWorkspacePackage`: workspace deps are inlined per the existing flow.
- * 4. Apply `include` / `exclude` overrides.
+ * 3. Subtract anything matching `isWorkspacePackage`: workspace deps are pre-passed
+ *    from their sources by `resolveWorkspaceBundledDeps` instead.
+ * 4. Subtract `typescript`, which is never bundled.
+ * 5. Apply `include` / `exclude` overrides; `exclude` wins, and neither brings back
+ *    a peer, a workspace dep or `typescript`.
  *
  * The returned list is sorted and de-duplicated.
  *

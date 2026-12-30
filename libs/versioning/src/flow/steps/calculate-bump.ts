@@ -15,6 +15,7 @@ interface CommitForBump {
   breaking: boolean
 }
 
+/** Id of the step that decides the bump level and the next version; other steps name it in `dependsOn` */
 export const CALCULATE_BUMP_STEP_ID = 'calculate-bump'
 
 /**

@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to migrate a Jest suite to Node's test runner",
   "problem": "Jest pulls a framework, a transformer and a reporter stack into a project whose runtime already ships a test runner, but rewriting thousands of Jest-style tests into node:test calls is not an option.",
+  "description": "Move a Jest suite onto node:test with its describe blocks, matchers and jest.mock calls unchanged, the same test count and coverage, and Jest uninstalled.",
   "outcome": "The same suite running on node:test through @hyperfrontend/testing, with its describe blocks, matchers, mocks and jest.mock declarations unchanged, the same test count as the Jest baseline, coverage at or above it, and Jest uninstalled.",
   "priority": "P0",
   "packages": ["@hyperfrontend/testing"],

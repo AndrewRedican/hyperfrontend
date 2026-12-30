@@ -63,7 +63,8 @@ apps/docs-site/
 │   ├── generate-docs.ts     # Content generation pipeline
 │   ├── refresh-first-party.ts    # Extends data/first-party from the run records, the hosting provider and the statistics service, on demand
 │   ├── refresh-npm-downloads.ts  # Extends data/npm-downloads and data/npm-releases from the statistics service, on demand or in a production build
-│   └── validate-links.ts    # Build-time link validation
+│   ├── validate-links.ts    # Build-time link validation
+│   └── validate-metadata.ts # Build-time check of every rendered page's metadata
 ├── src/
 │   ├── app/                 # Next.js App Router pages
 │   ├── components/          # React components
@@ -109,6 +110,8 @@ under `content/` affects this site and nothing else.
 | **Contributing**      | `CONTRIBUTING.md`                         | `.generated/docs/contributing.md`                        |
 | **Guides**            | `content/guides/{slug}/`                  | `.generated/guides/{slug}/guide.md`, `guides/index.json` |
 | **Search index**      | Everything above + articles + navigation  | `public/search-index.json`                               |
+
+Pages read a package's `README.md` and `ARCHITECTURE.md`, and the root documents, straight from source through the same link transform (`src/lib/document-links.ts`), so `next dev` shows an edit at once. The copies under `.generated/docs/` feed the search index. The API reference and guides render from their generated output: a JSDoc change needs `npm run generate`, and a guide change needs `npm run generate:guides`.
 
 ### Entry Point Discovery
 
@@ -512,7 +515,8 @@ This runs:
 1. `npm run generate` — Generate TypeDoc and extract markdown
 2. `npm run validate-links` — Check for broken internal links
 3. `next build` — Build the Next.js application
-4. `npm run finish-export` — In a deployment's build, make the export what a release takes (see [Build Output](#build-output))
+4. `npm run validate-metadata` — Hold every rendered page's metadata to the standard (see [Page metadata](#page-metadata))
+5. `npm run finish-export` — In a deployment's build, make the export what a release takes (see [Build Output](#build-output))
 
 ### Link Validation
 
@@ -661,6 +665,21 @@ Both helpers no-op when analytics is not configured, so call sites never need en
 ### Sitemap coverage guard
 
 `npm run validate-sitemap` (part of `npm run build`) enumerates every static `src/app/**/page.tsx` route and fails the build when one is missing from `sitemap.xml`. Pages the sidebar navigation does not link must be added to the static list in [src/app/sitemap.ts](src/app/sitemap.ts); deliberate exclusions go in the commented allowlist in [scripts/validate-sitemap.ts](scripts/validate-sitemap.ts).
+
+### Page metadata
+
+Every page's title, description, canonical address and link cards are composed in [src/lib/metadata.ts](src/lib/metadata.ts): a hand-written page calls `getPageMetadata({ title, description, path })`, every other kind of page has its own helper, and `workspace/docs-site-page-metadata` reports a page that writes its metadata out by hand. A page's description is written for the search result and the link card that show it: one or two whole sentences of 70 to 160 characters that read alone, never cut. Where each page's comes from:
+
+| Page                            | Its description                                                        |
+| ------------------------------- | ---------------------------------------------------------------------- |
+| Hand-written                    | `description` in its `getPageMetadata` call                            |
+| Guide                           | `description` in `content/guides/<slug>/meta.json`, checked on compile |
+| Article                         | `description` in its frontmatter; `heroAlt` describes `heroImage`      |
+| Package                         | The README's description line, which `package.json` mirrors            |
+| Entry point, architecture       | The opening sentences of the README or `ARCHITECTURE.md` it renders    |
+| Changelog, size, rule catalogue | A sentence its helper writes from the package name                     |
+
+`npm run validate-metadata` (part of `npm run build`, after `next build`) reads every prerendered page under `.next/server/app`, so it checks a pull request's server build as well as a deployment's export. It fails when an indexed page lacks its own title, description or canonical address, has a description outside the bounds or cut short, carries an incomplete or mismatched Open Graph or Twitter card, or shares its title or description with another page. A `noindex` page and the not-found page are held only to their own title and address. The standard is stated once, in [src/lib/page-description.ts](src/lib/page-description.ts) and [src/lib/page-metadata-audit.ts](src/lib/page-metadata-audit.ts).
 
 ---
 

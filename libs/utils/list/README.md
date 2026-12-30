@@ -41,47 +41,26 @@
   </a>
 </p>
 
-Purpose-built collection utilities for queue management, filtering, and iteration patterns.
+FIFO queues and LIFO stacks of objects, each held once by reference, with a few small array helpers alongside.
 
 • 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/list/)
 • 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Flist-utils)
 
 ## What is @hyperfrontend/list-utils?
 
-@hyperfrontend/list-utils provides specialized collection utilities focused on common programming patterns that native JavaScript arrays don't handle elegantly. Rather than replicating lodash, this library targets specific use cases: FIFO/LIFO queue management with object reference tracking, cyclical value iteration, and string array sanitization.
-
-The library enforces immutability through frozen interfaces while maintaining high performance. All queue operations (FIFO/LIFO) use native `Set` for O(1) lookups and guaranteed uniqueness, solving the common problem of accidentally adding duplicate items to task queues or event handlers.
+Reach for it when work must leave in order and the same object must never be waiting twice: an outbox, pending uploads, an undo history. The rest of the package is four small helpers for string arrays, ranges, round-robin values and `Map` keys.
 
 ### Key Features
 
-- **[FIFO and LIFO queues](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-createFifoList)** with type-safe object tracking
-- **[Value picker](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-createValuePicker)** for cyclical iteration (ideal for round-robin patterns)
-- **[String sanitization](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-uniqueStrings)** utilities (dedupe, trim, filter empty)
-- **[Range generation](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-createRange)** for loop-free number sequences
-- **[Map utilities](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-getLastKeyInMap)** for common Map operations
-- **Zero dependencies** - Self-contained implementation with no third-party runtime dependencies
-
-### Architecture Highlights
-
-Both queue kinds hold object references only: pushing a primitive throws at runtime, not just at compile time. Membership is reference identity, so two structurally identical objects are two separate entries, and `has()` and `remove()` need the same reference you pushed.
+- **[Queues that refuse duplicates](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-createFifoList)**: pushing an object a FIFO list already holds throws, so a job cannot quietly run twice
+- **[Stacks that ignore repeat pushes](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-createLifoList)**: a LIFO list keeps each object once, where it was first pushed
+- **[Round-robin picker](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-createValuePicker)**: cycles through a list of strings, one `next()` at a time
+- **[String array cleanup](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-nonEmptyStrings)**: drop blank entries, then duplicates, in two calls
+- **No dependencies**: the published package bundles everything it uses
 
 ## Why Use @hyperfrontend/list-utils?
 
-### Prevents Queue Bugs in Event-Driven Systems
-
-Native arrays don't enforce uniqueness, making it easy to accidentally register the same event handler, task, or subscription multiple times. Both list kinds reject duplicates based on reference equality, eliminating a common source of memory leaks and duplicate processing in event loops, job queues, and observer patterns. A FIFO list throws on a duplicate push; a LIFO list ignores it.
-
-### Simplifies Round-Robin and Cyclical Patterns
-
-The value picker solves the boilerplate problem of cycling through options (load balancer endpoints, color schemes, retry strategies). No manual index tracking or modulo math, just call `next()`. Particularly useful for testing scenarios where you need predictable value rotation.
-
-### Type-Safe String Sanitization
-
-`nonEmptyStrings()` and `uniqueStrings()` handle the tedious work of cleaning user input, configuration arrays, or CSV parsing results. Filters null/undefined/empty/whitespace-only values in one call, with full TypeScript type narrowing.
-
-### Functional Composition Without Dependencies
-
-All utilities return new arrays or frozen objects, never mutate inputs. This makes them safe for use in React hooks dependencies, Redux reducers, or any pure function context. No lodash required for these specific operations.
+The usual alternative is an array or a `Set`. An array will queue the same handler or job twice without complaint. A `Set` holds each object once, but taking the oldest or newest item is left to you. These lists give you both. It is not a general collection library: the lists hold objects only and have no sorting, priority or capacity limit.
 
 ## Installation
 
@@ -92,33 +71,41 @@ npm install @hyperfrontend/list-utils
 ## Quick Start
 
 ```typescript
-import { createFifoList, createValuePicker, nonEmptyStrings, uniqueStrings } from '@hyperfrontend/list-utils'
+import { createFifoList, createLifoList } from '@hyperfrontend/list-utils'
 
-// FIFO queue for task management
-const taskQueue = createFifoList<{ id: string; execute: () => void }>()
-taskQueue.push({ id: 'task1', execute: () => console.log('Task 1') })
-taskQueue.push({ id: 'task2', execute: () => console.log('Task 2') })
-const nextTask = taskQueue.pull() // Gets task1 (first in), or undefined once the queue is drained
+interface Job {
+  id: string
+}
 
-// Round-robin value picker
-const colorPicker = createValuePicker(['red', 'blue', 'green'])
-colorPicker.next() // 'red'
-colorPicker.next() // 'blue'
-colorPicker.next() // 'green'
-colorPicker.next() // 'red' (cycles back)
+const first: Job = { id: 'first' }
+const second: Job = { id: 'second' }
 
-// String sanitization: blanks are dropped, survivors keep their original padding
-const userInputs = ['  hello  ', '', 'world', null, 'hello', '   ', 'world']
-const cleaned = uniqueStrings(nonEmptyStrings(userInputs)) // ['  hello  ', 'world', 'hello']
+const stack = createLifoList<Job>()
+stack.push(first)
+stack.push(second)
+stack.push(first) // ignored: already held
+stack.pull() // second: last in, first out
+
+const queue = createFifoList<Job>()
+queue.push(first)
+queue.push(second)
+queue.pull() // first: first in, first out
+queue.push(second) // throws: second is still queued
 ```
+
+To build an async queue that runs one job at a time and keeps going when a job fails, follow [How to run async jobs one at a time, in order](https://www.hyperfrontend.dev/docs/guides/run-async-jobs-one-at-a-time/).
 
 ## API Overview
 
-Two ordered collections plus a few standalone helpers; the collections are the place to start. [`createFifoList`](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-createFifoList) and [`createLifoList`](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-createLifoList) each take no arguments, are generic over an object type, and return a frozen instance with the same fixed method surface: [`push`](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-FifoList), [`pull`](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-FifoList), [`map`](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-FifoList), [`forEach`](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-FifoList), [`remove`](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-FifoList), [`has`](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-FifoList), [`size`](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-FifoList) and [`clear`](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-FifoList). Choosing one factory over the other decides which end `pull()` reads from and nothing else about the surrounding code. They diverge on one point, deliberately: pushing an item a FIFO list already holds throws, surfacing a queue that would otherwise take the same job twice, whereas a LIFO list ignores the duplicate and leaves the item where it already was.
+[`createFifoList`](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-createFifoList) and [`createLifoList`](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-createLifoList) return lists with the same methods; the factory only decides which end `pull()` takes from. The list object is frozen, but its contents change in place as you push and pull.
 
-Both are backed by a `Set` of the references you pushed, which has two consequences to know before reaching for either. A primitive is rejected at runtime, not only by the type parameter. And membership is reference identity, so two structurally identical objects are two entries, and `has()` and `remove()` want back the exact reference you handed over.
+Both lists hold object references:
 
-The helpers are independent of the lists and of each other. [`createValuePicker`](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-createValuePicker) wraps a non-empty string array in a `current()` and `next()` pair that cycles forever, while [`createRange`](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-createRange) returns an inclusive run of numbers. For string arrays, [`nonEmptyStrings`](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-nonEmptyStrings) drops null, undefined, empty and whitespace-only entries but returns the survivors exactly as they arrived: it tests `value.trim()`, it does not trim, so padded values come through padded and [`uniqueStrings`](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-uniqueStrings) then dedupes on exact string equality, which leaves `'  hello  '` and `'hello'` as two distinct results. The last helper, [`getLastKeyInMap`](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-getLastKeyInMap), reads the most recently inserted key of a `Map`.
+- Pushing a primitive throws at runtime, not only at compile time.
+- Membership is by reference. Two objects with the same fields are two entries, and `has()` and `remove()` need the reference you pushed.
+- A repeat push to a LIFO list leaves the object where it was, so it does not move to the top.
+
+The helpers stand alone. [`createValuePicker`](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-createValuePicker) cycles through a non-empty array of strings. [`createRange`](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-createRange) returns the numbers from start to end, inclusive. [`getLastKeyInMap`](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-getLastKeyInMap) returns the key a `Map` received last. [`nonEmptyStrings`](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-nonEmptyStrings) drops null, undefined and blank entries but does not trim the ones it keeps, so [`uniqueStrings`](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-uniqueStrings) afterwards treats `'  hello  '` and `'hello'` as different strings.
 
 Every signature, type parameter and thrown error is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-reference).
 

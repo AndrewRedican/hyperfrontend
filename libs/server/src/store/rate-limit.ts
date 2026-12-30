@@ -234,7 +234,7 @@ function isSubject(value: unknown): value is RateLimitSubject {
  *
  * @param options - The limit's name, its store, its numbers and who a request is counted against.
  * @param deps - The clock of the bucket's arithmetic, which is `Date.now` when left out.
- * @returns The step. It throws a `TypeError`, which the kernel answers 500, when `subject` returns anything but `null` or a tenant and a key inside their rules.
+ * @returns The step. It throws a `TypeError`, which the listener answers 500, when `subject` returns anything but `null` or a tenant and a key inside their rules.
  * @throws {TypeError} `Invalid rateLimit options:` and one line per problem, a bucket that would take more than ten years to fill and a member that is no option among them.
  *
  * @example Ten requests a second per address, ahead of identity

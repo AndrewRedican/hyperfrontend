@@ -3,6 +3,7 @@
 import type { ApiHeadingLevel } from './heading-level'
 import type { ReflectionFlags, TypeDocNode } from './types'
 import { AnchorLink } from '../anchor-link'
+import { useApiAnchor } from './api-anchors'
 import { accessorSignature, memberComment, memberModifiers } from './api-exports'
 import { useTypeLinkResolver } from './api-link-context'
 import { DescriptionMarkdown } from './description-markdown'
@@ -11,6 +12,7 @@ import { ParameterList } from './parameter-list'
 import { TYPE_EXPRESSION_ATTRIBUTES, TypeLink, TypeSegmentsText } from './type-link'
 import {
   getDescription,
+  getPropertyDescription,
   getExamples,
   getParamDescriptions,
   getReturnsDescription,
@@ -54,12 +56,12 @@ function Modifiers({ flags }: ModifiersProps) {
  * @returns The rendered row
  */
 export function PropertyEntry({ parent, node }: MemberProps) {
-  const description = getDescription(memberComment(node))
-  const id = `api-${parent.name}-prop-${node.name}`
+  const description = getPropertyDescription(memberComment(node))
+  const id = useApiAnchor(`api-${parent.name}-prop-${node.name}`)
 
   return (
     <div id={id} className="flex flex-wrap items-start gap-x-2 gap-y-1 text-sm">
-      <AnchorLink id={id} />
+      {id && <AnchorLink id={id} />}
       <code className="text-slate-900 dark:text-white">
         <Modifiers flags={node.flags} />
         {node.name}
@@ -86,12 +88,12 @@ export function PropertyEntry({ parent, node }: MemberProps) {
  */
 export function AccessorEntry({ parent, node }: MemberProps) {
   const description = getDescription(memberComment(node))
-  const id = `api-${parent.name}-prop-${node.name}`
+  const id = useApiAnchor(`api-${parent.name}-prop-${node.name}`)
   const keywords = [node.getSignature ? 'get' : '', node.setSignature ? 'set' : ''].filter(Boolean).join(' ')
 
   return (
     <div id={id} className="flex flex-wrap items-start gap-x-2 gap-y-1 text-sm">
-      <AnchorLink id={id} />
+      {id && <AnchorLink id={id} />}
       <code className="text-slate-900 dark:text-white">
         <Modifiers flags={node.flags} />
         <span className="text-slate-400">{keywords} </span>
@@ -114,8 +116,8 @@ interface SignatureEntryProps {
   node: TypeDocNode
   /** Heading level of the parent symbol; the member's parameter table sits two under it */
   level?: ApiHeadingLevel
-  /** The anchor id the entry carries */
-  id: string
+  /** The anchor id the entry carries, none where the declaration's ids are turned off */
+  id: string | undefined
   /** What the entry is called in its heading line, `new Name` for a constructor */
   label: string
   /** Anchor prefix for the parameter rows */
@@ -134,8 +136,9 @@ interface SignatureEntryProps {
  * @param props.parameterParent - Anchor prefix for the parameter rows
  * @returns The rendered entry, or nothing for a member without signatures
  */
-function SignatureEntry({ node, level = 3, id, label, parameterParent }: SignatureEntryProps) {
+function SignatureEntry({ node, level = 3, id: requested, label, parameterParent }: SignatureEntryProps) {
   const resolve = useTypeLinkResolver()
+  const id = useApiAnchor(requested)
   const signatures = node.signatures ?? []
   if (signatures.length === 0) return null
 
@@ -153,7 +156,7 @@ function SignatureEntry({ node, level = 3, id, label, parameterParent }: Signatu
         return (
           <div key={signature.id} className={index > 0 ? 'mt-3' : ''}>
             <div className="flex items-start gap-2">
-              {index === 0 && <AnchorLink id={id} />}
+              {index === 0 && id && <AnchorLink id={id} />}
               {index > 0 && <span className="w-[1.25rem] shrink-0" aria-hidden="true" />}
               <code className="api-type min-w-0 text-slate-900 dark:text-white" {...TYPE_EXPRESSION_ATTRIBUTES}>
                 <Modifiers flags={node.flags} />
@@ -167,7 +170,8 @@ function SignatureEntry({ node, level = 3, id, label, parameterParent }: Signatu
                 <ParameterList
                   parameters={signature.parameters}
                   paramDescriptions={paramDescriptions}
-                  parentName={parameterParent}
+                  // why: an overload repeats its parameters' names, and only the first overload's rows may carry the ids
+                  parentName={index === 0 ? parameterParent : undefined}
                   level={level}
                   caption="label"
                 />

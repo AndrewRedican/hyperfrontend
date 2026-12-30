@@ -19,12 +19,13 @@ export interface ValuePicker {
  * ```typescript
  * const colorPicker = createValuePicker(['red', 'green', 'blue'])
  *
- * colorPicker.current() // => 'red'
- * colorPicker.next()    // => 'red' (first call initializes)
+ * colorPicker.next()    // => 'red' (the first call returns the first value)
  * colorPicker.next()    // => 'green'
+ * colorPicker.current() // => 'green'
  * colorPicker.next()    // => 'blue'
  * colorPicker.next()    // => 'red' (cycles back)
  * ```
+ * @throws {Error} When `values` is empty.
  */
 export function createValuePicker(values: string[]): ValuePicker {
   if (!values || !values.length) {

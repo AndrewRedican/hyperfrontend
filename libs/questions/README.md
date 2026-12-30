@@ -41,43 +41,31 @@
   </a>
 </p>
 
-Terminal prompting library with composable, functional API for text, select, confirm, and multiselect prompts
+Composable terminal prompts that resolve to a submitted or cancelled outcome, so Ctrl+C is a value you branch on instead of an exception to catch.
 
 • 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/questions/)
 • 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fquestions)
 
 ## What is @hyperfrontend/questions?
 
-A terminal prompting library built on functional programming principles. Create interactive CLI experiences with composable, type-safe prompts that return structured outcomes.
+Four interactive prompts for Node.js command-line tools: free text, yes or no, one choice from a list, and several choices from a list. Each is an async function that takes a config object and resolves to the same outcome type.
+
+It is for CLIs that ask a handful of questions, such as a setup wizard or a release script.
 
 ### Key Features
 
-- **Outcomes, Not Exceptions**: Every prompt is an async function resolving to `Promise<PromptOutcome<T>>`, so an answer and a cancellation are both values you branch on
-- **[Composable API](https://www.hyperfrontend.dev/docs/guides/build-a-setup-wizard-for-your-cli/)**: Build complex interactive flows by combining simple prompt functions
-- **[Type-Safe](https://www.hyperfrontend.dev/docs/libraries/questions/#api-PromptOutcome)**: Full TypeScript support with discriminated unions for prompt outcomes
-- **Zero External Dependencies**: Uses only Node.js built-ins and `@hyperfrontend` utilities
-- **[Searchable Multiselect](https://www.hyperfrontend.dev/docs/libraries/questions/#api-multiselect)**: Type-to-filter functionality for large option lists
-- **Clipboard Paste**: Bracketed paste mode on TTYs (with a multi-character-chunk fallback elsewhere); pasted text is sanitized, and a bracketed paste never auto-submits
-- **End of input is a cancellation**: when the input stream ends, a waiting prompt resolves as cancelled instead of waiting for a key that can never arrive
-- **Unanswerable configurations throw**: a choice prompt with no choices, or a starting index outside its list, rejects with an error rather than painting a frame nothing can answer
-- **Resize-Aware Rendering**: Prompts hard-wrap to the terminal width and repaint on resize, preserving value, cursor, selection, and validation state
-
-### Architecture Highlights
-
-- **Explicit outcomes**: prompts resolve to either `{ result: 'submitted', value: T }` or `{ result: 'cancelled', value: undefined }`, so Ctrl+C is an ordinary branch to handle rather than a rejection to catch
-- **Terminal state is restored**: raw mode is taken once for the whole prompt session and given back when it closes, on cancel as well as on submit
-- **Rendering assumptions**: repainting on resize assumes a reflowing terminal, and display width is counted in code points, so east-asian double-width characters are out of scope
+- **[One outcome for every prompt](https://www.hyperfrontend.dev/docs/guides/build-a-setup-wizard-for-your-cli/#handle-a-cancelled-session-once)**: a single helper handles Ctrl+C for a whole wizard
+- **[Testable without a terminal](https://www.hyperfrontend.dev/docs/guides/test-interactive-prompts-without-a-terminal/)**: give a prompt two streams, type into one and await the answer
+- **End of input cancels**: a stream that closes resolves the waiting prompt as cancelled instead of leaving it hanging
+- **No runtime dependencies**: the published package installs nothing else
+- **Type-to-filter**: a searchable select or multiselect narrows its list as the user types
+- **Paste-safe**: pasted text is sanitized, and on a terminal a pasted newline never submits the answer
+- **Resize-aware**: prompts wrap to the terminal width and repaint on resize without losing what was typed
+- **Terminal restored**: raw mode is given back when a prompt closes, whether it was answered or cancelled
 
 ## Why Use @hyperfrontend/questions?
 
-When building CLI tools, you need interactive prompts that are:
-
-1. **Predictable**: Know exactly what a prompt returns, always
-2. **Composable**: Chain prompts without callback hell
-3. **Cancellable**: Handle Ctrl+C gracefully with structured cancellation
-4. **Lightweight**: No large dependency trees for simple prompts
-
-This library provides all four.
+Prompt libraries commonly report Ctrl+C by rejecting the promise, or by returning a sentinel you have to remember to test for. Here cancellation is one branch of the type every prompt resolves to, so the compiler shows it to you, and the answer is typed only once you have checked for it. The trade-off is scope: four prompt kinds for Node.js terminals, without the wider widget sets of larger prompt libraries.
 
 ## Installation
 
@@ -88,57 +76,27 @@ npm install @hyperfrontend/questions
 ## Quick Start
 
 ```typescript
-import { text, confirm, select, multiselect, PromptResult } from '@hyperfrontend/questions'
+import { PromptResult, select, text } from '@hyperfrontend/questions'
 
-// Text input
-const nameResult = await text({
-  message: 'What is your name?',
-  validate: (value) => (value.length < 2 ? 'Name too short' : undefined),
+const name = await text({
+  message: 'Service name:',
+  validate: (value) => (/^[a-z][a-z0-9-]*$/.test(value) ? undefined : 'Lowercase letters, digits and dashes'),
 })
+if (name.result === PromptResult.Cancelled) process.exit(130)
 
-if (nameResult.result === PromptResult.Submitted) {
-  console.log(`Hello, ${nameResult.value}!`)
+const runtime = await select({
+  message: 'Runtime:',
+  choices: [
+    { label: 'node', value: 'node', hint: 'long-running process' },
+    { label: 'edge', value: 'edge', hint: 'no filesystem' },
+  ],
+})
+if (runtime.result === PromptResult.Submitted) {
+  console.log(`${name.value} runs on ${runtime.value}`)
 }
-
-// Text input with a live label; `renderMessage` is recomputed on every keystroke
-import { style } from '@hyperfrontend/questions'
-
-await text({
-  message: 'Title:',
-  renderMessage: (value) => {
-    const left = 72 - value.length
-    return `Title (${left >= 0 ? style.green(`${left} left`) : style.red(`${-left} over`)}):`
-  },
-})
-
-// Confirmation
-const continueResult = await confirm({
-  message: 'Continue?',
-  initial: true,
-})
-
-// Single select
-const colorResult = await select({
-  message: 'Pick a color:',
-  choices: [
-    { label: 'Red', value: 'red' },
-    { label: 'Green', value: 'green', hint: 'recommended' },
-    { label: 'Blue', value: 'blue' },
-  ],
-})
-
-// Multiselect with search
-const featuresResult = await multiselect({
-  message: 'Select features:',
-  choices: [
-    { label: 'TypeScript', value: 'ts' },
-    { label: 'ESLint', value: 'eslint' },
-    { label: 'Prettier', value: 'prettier' },
-  ],
-  searchable: true,
-  min: 1,
-})
 ```
+
+Save it as `setup.ts` and run `node setup.ts`. An invalid name shows the message and keeps asking. Past the early exit, TypeScript knows the name is a string.
 
 ## API Overview
 
@@ -148,7 +106,7 @@ Four prompts, one shape. [`text`](https://www.hyperfrontend.dev/docs/libraries/q
 type PromptOutcome<T> = { result: 'submitted'; value: T } | { result: 'cancelled'; value: undefined }
 ```
 
-Two things sit beside them. [`style`](https://www.hyperfrontend.dev/docs/libraries/questions/#api-style) is the ANSI colour helper the prompts use on their own labels, exposed so yours can match. And every config takes [`input`](https://www.hyperfrontend.dev/docs/libraries/questions/#api-PromptConfig-prop-input) and [`output`](https://www.hyperfrontend.dev/docs/libraries/questions/#api-PromptConfig-prop-output) streams, which is what makes a prompt testable without a TTY: hand it a pair of `PassThrough`s, write keystrokes into one and read frames out of the other.
+[`PromptResult`](https://www.hyperfrontend.dev/docs/libraries/questions/#api-PromptResult) names the two results. [`style`](https://www.hyperfrontend.dev/docs/libraries/questions/#api-style) is the ANSI colour helper the prompts use on their own labels, exposed so yours can match. Every config also accepts [`input`](https://www.hyperfrontend.dev/docs/libraries/questions/#api-PromptConfig-prop-input) and [`output`](https://www.hyperfrontend.dev/docs/libraries/questions/#api-PromptConfig-prop-output) streams in place of stdin and stdout.
 
 Every config, option and outcome type is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/questions/#api-reference).
 
@@ -170,7 +128,7 @@ Every config, option and outcome type is in the [API reference](https://www.hype
 | macOS            |    ✅     |
 | Windows          |    ✅     |
 
-Prompts run on a TTY, where the session redraws when the terminal is resized, and on non-TTY streams such as tests and pipes. On TTY inputs a prompt session enables bracketed paste mode (`ESC[?2004h`) and restores it on close; terminals without bracketed paste still paste correctly because multi-character input chunks are treated as pastes. Single-line prompts collapse pasted newlines into spaces, so a bracketed paste can never submit a value. Where bracketed paste is unavailable, a chunk that ends in a line ending submits the text before it, which is how a line-buffered reader behaves and is what makes piped input work; line endings in the middle of such a chunk stay data.
+Prompts run on a TTY and on plain streams, so piped input and tests can answer them. Display width is counted in code points, so east-asian double-width characters can misalign a frame.
 
 The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend.dev/docs/node-support/).
 
@@ -180,8 +138,6 @@ The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend
 | ------ | ----------- | :------------: |
 | ESM    | `index.mjs` |       ✅       |
 | CJS    | `index.cjs` |       ❌       |
-
-No browser bundle is published: the library drives a terminal, so an IIFE or UMD build would have nothing to run against.
 
 ## Part of hyperfrontend
 

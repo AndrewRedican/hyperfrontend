@@ -3,8 +3,10 @@ import { getElementAsync } from './get-element-async'
 import { onElementResize } from './on-element-resize'
 
 /**
- * Synchronizes the dimensions and position of a target element with a source element.
- * Automatically updates when the source element is resized.
+ * Synchronizes the size and viewport position of a target element with a source element.
+ * Updates again whenever the source resizes, the page or any scrolling ancestor scrolls, or the window resizes.
+ * The target is made `border-box` so its size matches the source's border box; give it `position: fixed`
+ * yourself, since the position written is relative to the viewport.
  *
  * @param sourceElementRefOrString - The source element to copy dimensions from (element or selector)
  * @param targetElementRefOrString - The target element to apply dimensions to (element or selector)
@@ -28,7 +30,7 @@ export function syncElementDimensions<S extends HTMLElement = HTMLElement, T ext
   options?: GetElementAsyncOptions
 ): () => void {
   let stopSyncing: (() => void) | undefined
-  let unsubscribeResize: (() => void) | undefined
+  let stopFollowing: (() => void) | undefined
 
   /**
    * Copies dimensions and position from source to target element.
@@ -42,18 +44,27 @@ export function syncElementDimensions<S extends HTMLElement = HTMLElement, T ext
     targetElement.style.height = `${rect.height}px`
     targetElement.style.top = `${rect.top}px`
     targetElement.style.left = `${rect.left}px`
-    targetElement.style.position = sourceElement.style.position
+    targetElement.style.boxSizing = 'border-box'
   }
 
   /**
-   * Initializes dimension synchronization and sets up resize observer.
+   * Copies the source's box once, then again on every resize of the source and every scroll or resize of the page.
    *
    * @param sourceElement - The source element to observe
    * @param targetElement - The target element to update
    */
   function startSyncing(sourceElement: HTMLElement, targetElement: HTMLElement): void {
-    syncDimensions(sourceElement, targetElement)
-    unsubscribeResize = onElementResize(sourceElement, () => syncDimensions(sourceElement, targetElement))
+    const sync = () => syncDimensions(sourceElement, targetElement)
+    sync()
+    const stopObserving = onElementResize(sourceElement, sync)
+    // how: scroll does not bubble, so a capturing listener on the window hears every scrolling ancestor.
+    window.addEventListener('scroll', sync, { capture: true, passive: true })
+    window.addEventListener('resize', sync)
+    stopFollowing = () => {
+      stopObserving()
+      window.removeEventListener('scroll', sync, { capture: true })
+      window.removeEventListener('resize', sync)
+    }
   }
 
   /**
@@ -70,8 +81,8 @@ export function syncElementDimensions<S extends HTMLElement = HTMLElement, T ext
 
     stopSyncing = () => {
       cancelGetTarget()
-      if (unsubscribeResize) {
-        unsubscribeResize()
+      if (stopFollowing) {
+        stopFollowing()
       }
     }
   }

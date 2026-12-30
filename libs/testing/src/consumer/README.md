@@ -1,6 +1,6 @@
 # consumer
 
-A packed package installed outside the workspace and driven through plain Node child processes, so a suite checks what a consumer installs rather than what the workspace resolves.
+Check what a consumer installs, not what the workspace resolves, by installing a packed package outside the workspace and loading it in plain Node processes.
 
 ## Usage
 
@@ -35,4 +35,4 @@ describe('my-lib as a consumer sees it', () => {
 
 ## Design
 
-The install uses the npm cache the suite's own project install just filled, so it is fast and works offline; the consumer directory sits under the system temporary directory, outside any workspace, with nothing installed above it to fall back on. The result of [`run`](https://www.hyperfrontend.dev/docs/libraries/testing/consumer/#api-PackedConsumer) goes to a file rather than stdout so whatever the package prints cannot corrupt it.
+The install reuses tarballs already in the npm cache, but npm still checks package metadata against the registry, so it needs network access; the consumer directory sits under the system temporary directory, outside any workspace, with nothing installed above it to fall back on. The result of [`run`](https://www.hyperfrontend.dev/docs/libraries/testing/consumer/#api-PackedConsumer) goes to a file rather than stdout so whatever the package prints cannot corrupt it.

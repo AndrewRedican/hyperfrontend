@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.0](https://github.com/AndrewRedican/hyperfrontend/compare/a96ed18f21cce5d110ba03d41a1ff6a0821dc62d...f7a86a23a6540d775bed017eaaab42a7cad2edff) - 2026-12-30
+
+### Breaking Changes
+
+- **BREAKING** include undefined in the last map key return type
+
+### Bug Fixes
+
+- **BREAKING** include undefined in the last map key return type
+
+### Performance
+
+- pop lifo pulls instead of copying the list
+
 ## [0.1.8](https://github.com/AndrewRedican/hyperfrontend/compare/47ed6807d2c979c2aef0a873419b6d9a3ce12baf...43aba60ed62340048b50b1ad27e3e9344236c49a) - 2026-12-27
 
 ### Dependency Updates

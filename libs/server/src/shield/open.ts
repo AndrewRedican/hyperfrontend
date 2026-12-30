@@ -29,7 +29,7 @@ export interface OpenShieldOptions {
  * @example Opening from a service's environment
  * ```typescript
  * const shield = openShield(
- *   { service: 'statistics', origin: values.shield.SHIELD_ORIGIN, key: values.shield.SHIELD_KEY },
+ *   { service: 'hello', origin: values.shield.SHIELD_ORIGIN, key: values.shield.SHIELD_KEY },
  *   { report: context.report }
  * )
  * ```

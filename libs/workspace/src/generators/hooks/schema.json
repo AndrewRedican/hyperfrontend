@@ -1,17 +1,18 @@
 {
   "$schema": "http://json-schema.org/schema",
+  "description": "Install the Git hooks a workspace configures into the clone, with a first configuration where there is none.",
   "type": "object",
   "properties": {
     "force": {
-      "type": "boolean",
       "description": "Replace a hook file that neither this generator nor Lefthook wrote",
+      "type": "boolean",
       "default": false
     },
     "skipFormat": {
-      "type": "boolean",
       "description": "Skip formatting the configuration written",
+      "type": "boolean",
       "default": false
     }
   },
-  "required": []
+  "additionalProperties": false
 }

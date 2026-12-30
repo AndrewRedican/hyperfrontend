@@ -3,10 +3,8 @@ import type { TestConfig } from '@hyperfrontend/testing/runner'
 /**
  * How the builder is tested.
  *
- * The thresholds are the ones the former Jest configuration declared, unchanged. The
- * exclusions are the same set its `coveragePathIgnorePatterns` named: declaration-only
- * modules, and the worker entry points, which run in a child process the parent measures
- * through its output rather than through coverage.
+ * The exclusions are declaration-only modules, and the worker entry points, which run in a
+ * child process the parent measures through its output rather than through coverage.
  */
 const config: TestConfig = {
   environments: [{ name: 'node', testMatch: ['src/**/*.spec.ts'] }],

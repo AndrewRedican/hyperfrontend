@@ -46,6 +46,24 @@ export interface TypeDocNode {
   getSignature?: Signature
   /** Setter signature of an accessor member */
   setSignature?: Signature
+  /** The types a class or interface extends */
+  extendedTypes?: TypeRef[]
+  /** For an inherited member, the member of the base it comes from */
+  inheritedFrom?: TypeRef
+  /**
+   * The name the declaration has where it is declared, when the entry exports it under
+   * another. Set by the site when it resolves a module's exports, never by TypeDoc.
+   */
+  declaredName?: string
+  /** Whether the entry also exports the declaration as its default. Set by the site. */
+  isDefaultExport?: boolean
+  /** Further names the entry exports the same declaration under. Set by the site. */
+  exportAliases?: string[]
+  /**
+   * A second declaration the entry exports under the same name, the type beside a value of
+   * that name, documented with it under one anchor. Set by the site.
+   */
+  partner?: TypeDocNode
 }
 
 /** Function or method signature */
@@ -217,6 +235,8 @@ export interface ReflectionFlags {
   isReadonly?: boolean
   /** Whether the member is from an external source */
   isExternal?: boolean
+  /** Whether the member is inherited from a base type */
+  isInherited?: boolean
 }
 
 /** Constant mapping reflection kind names to their numeric values */

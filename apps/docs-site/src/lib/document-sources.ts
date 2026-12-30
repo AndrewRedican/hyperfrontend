@@ -1,8 +1,12 @@
 import type { TypeDocOutput } from '@/components/api-reference/types'
 import type { DocumentDescriptor, DocumentKind } from './document-model'
 import type { NavItem } from './navigation'
+import { findModule, folderEntries } from '@/components/api-reference/api-entries'
+import { collectModules } from '@/components/api-reference/api-exports'
+import { entryPointLinks } from '@/components/api-reference/entry-points'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
-import { renderApiReferenceMarkdown } from './api-markdown'
+import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
+import { entryPointsMarkdown, renderApiReferenceMarkdown } from './api-markdown'
 import { getAllArticles } from './articles'
 import { changelogRouteFor, changelogTitleFor, getChangelogMarkdown } from './changelog'
 import { LIBRARIES, removeBadges, transformLinks } from './content'
@@ -17,6 +21,7 @@ import {
   getNodeSupport,
   getRegardingAi,
   getRootArchitecture,
+  getSubmoduleLead,
   getSubmoduleReadme,
 } from './docs-loader'
 import { documentSubject } from './document-model'
@@ -183,7 +188,83 @@ function collectLibraryDocuments(): DocumentSource[] {
 }
 
 /**
- * Walk the sidebar tree and collect every submodule page that has a README.
+ * The markdown counterpart of a submodule page: its README, then its reference, or the list of
+ * entry points below it for a folder that is no entry point, exactly as the page shows them.
+ *
+ * @param librarySlug - Library slug as the page passes it
+ * @param submodulePath - The page's subpath beneath the library
+ * @param packageName - The package's npm name
+ * @returns The body, or null when the page shows neither a README nor a reference
+ */
+function submoduleBody(librarySlug: string, submodulePath: string, packageName: string): string | null {
+  const readme = getSubmoduleReadme(librarySlug, submodulePath)
+  const api = libraryApi(librarySlug)
+  const libraryHref = `${LIBRARIES_PREFIX}${librarySlug}/`
+  const describeEntry = (subpath: string) => getSubmoduleLead(librarySlug, subpath)
+  const reference =
+    api === null ? null : renderApiReferenceMarkdown(api, { packageName, subpath: submodulePath, libraryHref, describeEntry })
+  const isEntry = api !== null && findModule(collectModules(api), packageName, submodulePath) !== undefined
+  const below = api === null || isEntry ? [] : folderEntries(collectModules(api), packageName, submodulePath)
+  const listing =
+    below.length === 0
+      ? null
+      : ['## Entry points', '', ...entryPointsMarkdown(entryPointLinks(below, packageName, libraryHref, describeEntry))].join('\n')
+  if (!readme && reference === null && listing === null) return null
+  const importPath = `${packageName}/${submodulePath}`
+  const body = readme ? transformLinks(removeBadges(readme), { librarySlug, submodulePath }) : NO_SUBMODULE_README
+  // why: the page heads an entry with the specifier it is imported by, and a folder that is no entry point with none
+  return withApiReference(isEntry ? withImportLine(body, importPath) : body, reference ?? listing)
+}
+
+/**
+ * A document body with the line naming the specifier it is imported by, after its title.
+ *
+ * @param body - The document body
+ * @param importPath - The import specifier
+ * @returns The body with the line after its H1, or at its top when it has none
+ */
+function withImportLine(body: string, importPath: string): string {
+  const line = `Import from \`${importPath}\`.`
+  if (!body.startsWith('# ')) return `${line}\n\n${body}`
+  const end = body.indexOf('\n')
+  return end === -1 ? `${body}\n\n${line}` : `${body.slice(0, end)}\n\n${line}\n${body.slice(end)}`
+}
+
+/** Every submodule route the navigation lists, read once. */
+let navigationRoutes: Set<string> | null = null
+
+/**
+ * Whether a submodule page publishes a markdown counterpart, the condition its page's
+ * alternate link and document actions are offered on.
+ *
+ * Only pages the navigation lists are published, and of those the ones with a README or a
+ * reference to show, which is exactly what {@link collectDocuments} writes.
+ *
+ * @param librarySlug - Library slug as the page passes it
+ * @param submodulePath - The page's subpath beneath the library
+ * @param packageName - The package's npm name
+ * @returns True when `<route>.md` is written
+ */
+export function hasSubmoduleCounterpart(librarySlug: string, submodulePath: string, packageName: string): boolean {
+  if (navigationRoutes === null) {
+    const routes = createSet<string>()
+    const walk = (items: NavItem[]): void => {
+      for (const item of items) {
+        if (item.href) routes.add(item.href)
+        if (item.children) walk(item.children)
+      }
+    }
+    walk(docsNavigation)
+    navigationRoutes = routes
+  }
+  return (
+    navigationRoutes.has(`${LIBRARIES_PREFIX}${librarySlug}/${submodulePath}`) &&
+    submoduleBody(librarySlug, submodulePath, packageName) !== null
+  )
+}
+
+/**
+ * Walk the sidebar tree and collect every submodule page that has a README or a reference.
  *
  * The navigation is already the workspace's list of published entrypoints, and
  * a lint rule holds it against the packages, so reading it here means a new
@@ -208,23 +289,10 @@ function collectSubmoduleDocuments(items: NavItem[], packageName: string | undef
       item.slug !== 'rules'
     ) {
       const { librarySlug, submodulePath } = splitSubmoduleRoute(route)
-      const readme = getSubmoduleReadme(librarySlug, submodulePath)
-      const api = libraryApi(librarySlug)
-      const reference = api === null ? null : renderApiReferenceMarkdown(api, { packageName: ownPackage, subpath: submodulePath })
-      // why: the page publishes a counterpart when it has a README or a reference to show, and says the same thing in place of a README it lacks
-      if (readme || reference !== null) {
+      const body = submoduleBody(librarySlug, submodulePath, ownPackage)
+      if (body !== null) {
         const importPath = `${ownPackage}/${submodulePath}`
-        const body = readme ? transformLinks(removeBadges(readme), { librarySlug, submodulePath }) : NO_SUBMODULE_README
-        documents.push(
-          source(
-            route,
-            'submodule',
-            importPath,
-            importPath,
-            `The ${submodulePath} entry point of ${ownPackage}.`,
-            withApiReference(body, reference)
-          )
-        )
+        documents.push(source(route, 'submodule', importPath, importPath, `The ${submodulePath} entry point of ${ownPackage}.`, body))
       }
     }
 

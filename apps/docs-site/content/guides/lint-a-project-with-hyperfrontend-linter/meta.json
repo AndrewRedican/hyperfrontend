@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to lint a project with @hyperfrontend/linter",
   "problem": "A project needs its code checked and fixed against agreed rules, without bringing a parser, plugins and their dependency trees into every install.",
+  "description": "Lint and autofix a TypeScript or JavaScript project from lint.config.ts, fail CI on a problem and mark deliberate exceptions, with no parser or plugins.",
   "outcome": "A lint.config.ts that selects the project's rules, a command that lints and fixes from the terminal and fails CI on a problem, directives for deliberate exceptions, and the same lint available as a function.",
   "priority": "P0",
   "packages": ["@hyperfrontend/linter"],

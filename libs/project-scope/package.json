@@ -1,7 +1,7 @@
 {
   "name": "@hyperfrontend/project-scope",
-  "version": "0.7.3",
-  "description": "Comprehensive project analysis, technology stack detection, and transactional virtual file system for Node.js tooling.",
+  "version": "0.7.4",
+  "description": "Reads a JavaScript or TypeScript project from disk: its type, frameworks and tools with confidence scores, and a file tree that buffers edits.",
   "dependencies": {
     "@hyperfrontend/immutable-api-utils": "1.0.10",
     "@hyperfrontend/logging": "1.0.8"

@@ -35,8 +35,12 @@ describe('escapeGitPath', () => {
     expect(() => escapeGitPath('')).toThrow('Path is required')
   })
 
-  it.each(['path; rm -rf /', 'path`whoami`', 'path$(cmd)'])('throws for the invalid character in %p', (path) => {
-    expect(() => escapeGitPath(path)).toThrow('Invalid character')
+  it.each(['path; rm -rf /', 'path`whoami`', 'packages/@acme/app'])('passes the path %p unchanged', (path) => {
+    expect(escapeGitPath(path)).toBe(path)
+  })
+
+  it('throws for a control character', () => {
+    expect(() => escapeGitPath('path\u0001name')).toThrow('Invalid character')
   })
 })
 
@@ -73,11 +77,12 @@ describe('escapeGitMessage', () => {
     expect(escapeGitMessage(message)).toBe(message)
   })
 
-  it.each([
-    ['Has "quotes"', 'Has \\"quotes\\"'],
-    ['Has \\backslash', 'Has \\\\backslash'],
-  ])('escapes the quotes and backslashes in %p', (message, escaped) => {
-    expect(escapeGitMessage(message)).toBe(escaped)
+  it.each(['Has "quotes"', 'Has \\backslash', 'Ünïcödé and emoji ✨'])('passes %p as written, since no shell reads it', (message) => {
+    expect(escapeGitMessage(message)).toBe(message)
+  })
+
+  it('drops control characters other than tab and line breaks', () => {
+    expect(escapeGitMessage('a\u0000b\u0007c\u007Fd\r\n\te')).toBe('abcd\r\n\te')
   })
 
   it('throws for empty message', () => {
@@ -99,8 +104,15 @@ describe('escapeFilePath', () => {
     expect(() => escapeFilePath('')).toThrow('File path is required')
   })
 
-  it.each(['; rm -rf /', 'file`whoami`'])('throws for the injection attempt %p', (path) => {
-    expect(() => escapeFilePath(path)).toThrow('Invalid character')
+  it.each(['; rm -rf /', 'file`whoami`', 'app/[slug]/page.tsx', 'packages/@acme/app/package.json'])(
+    'passes the path %p unchanged, since no shell reads it',
+    (path) => {
+      expect(escapeFilePath(path)).toBe(path)
+    }
+  )
+
+  it('throws for a control character', () => {
+    expect(() => escapeFilePath('file\u0000name')).toThrow('Invalid character')
   })
 
   it('allows parent-directory segments without rejecting them as an injection', () => {

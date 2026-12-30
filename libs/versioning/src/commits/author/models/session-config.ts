@@ -58,7 +58,11 @@ export interface SessionConfig {
   /** Maximum header length used by the subject countdown (null disables) */
   readonly headerMaxLength: number | null
 
-  /** Wordlist used by the imperative-mood rule in inline validation */
+  /**
+   * Past-tense words mapped to their imperative forms. The steps do not read it:
+   * to change the words the preview warns about, set the `imperative-mood` rule's
+   * `wordlist` option in `validateRuleset`.
+   */
   readonly imperativeWordlist: Readonly<Record<string, string>>
 
   /** When true, the final `commit` step is a no-op (session returns the message only) */

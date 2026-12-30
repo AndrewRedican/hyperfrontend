@@ -1,7 +1,7 @@
 {
   "name": "@hyperfrontend/list-utils",
-  "version": "0.1.8",
-  "description": "Purpose-built collection utilities for queue management, filtering, and iteration patterns.",
+  "version": "0.2.0",
+  "description": "FIFO queues and LIFO stacks of objects, each held once by reference, with a few small array helpers alongside.",
   "license": "MIT",
   "sideEffects": false,
   "engines": {

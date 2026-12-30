@@ -37,7 +37,7 @@ export const subjectStep: Step = {
 }
 
 /**
- * Applies subject normalisation rules (decision D10): trim edges and strip a
+ * Applies subject normalisation rules: trim edges and strip a
  * single trailing period.
  *
  * @param raw - Subject string as entered by the user
@@ -58,7 +58,7 @@ export function normalizeSubject(raw: string): string {
  * Builds the prompt label, including a live header countdown when the config
  * defines a `headerMaxLength` budget. The countdown reflects the prefix
  * (`type(scope)!: `) plus the subject being typed, colored by remaining
- * budget (decision D11): green when comfortable, yellow within the last 10
+ * budget: green when comfortable, yellow within the last 10
  * characters, red when over budget.
  *
  * @param ctx - Session context (used to inspect the draft so far)
@@ -76,7 +76,7 @@ function renderSubjectMessage(ctx: SessionContext, subject: string): string {
 
 /**
  * Colors the countdown string according to remaining header budget
- * (decision D11: green → yellow → red).
+ * (green, then yellow, then red).
  *
  * @param remaining - Characters remaining in the header budget
  * @param text - Pre-formatted countdown label to color

@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to style a widget you inject into someone else's page",
   "problem": "My widget ships as one script into markup I do not own, and the style tag it injects has no owner: mounting twice leaves two copies, and unmounting leaves the rules behind.",
+  "description": "Give an injected third-party widget one stylesheet that is added on mount, replaced rather than duplicated on remount, and removed on teardown.",
   "outcome": "One labelled stylesheet per widget, added on mount, replaced rather than duplicated on remount, and removed by the same call that tears the widget down.",
   "priority": "P1",
   "packages": ["@hyperfrontend/ui-utils"],

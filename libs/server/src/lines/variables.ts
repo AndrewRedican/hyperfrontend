@@ -7,14 +7,14 @@ import { isLinesKey } from './key'
 
 /** The variables a service reads to reach its store of lines. */
 export type LineVariables = {
-  /** The store's origin, `http://logs.railway.internal:8080`, or `null` to ship nothing. */
+  /** The store's origin, `http://logs.svc.internal:8080`, or `null` to ship nothing. */
   readonly LOGS_ORIGIN: Variable<string | null>
   /** The service's key at the store, or `null`. */
   readonly LOGS_KEY: Variable<Secret | null>
 }
 
 /**
- * Reads a writer's key: 32 to 256 characters of base64 or base64url. The key is optional, with the origin, and the kernel refuses a secret with a
+ * Reads a writer's key: 32 to 256 characters of base64 or base64url. The key is optional, with the origin, and the environment declaration refuses a secret with a
  * fallback, so this reader is declared no secret and keeps the text behind `reveal`, as a secret is.
  *
  * @returns A frozen reader that yields the key.

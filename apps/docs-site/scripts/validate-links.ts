@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import type { TypeDocOutput } from '../src/components/api-reference/types'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { resolve, join, dirname, relative, sep, posix } from 'node:path'
 import { glob } from 'glob'
@@ -8,6 +9,7 @@ import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { values } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { logger } from '@hyperfrontend/logging'
+import { pageAnchors } from '../src/components/api-reference/api-entries'
 import { LIBRARIES } from '../src/lib/content'
 import { REPO_ADDRESSES } from './repo'
 
@@ -303,16 +305,6 @@ function pathExists(targetPath: string): boolean {
   return hasDynamicRoute(targetPath)
 }
 
-/** The reflection kinds TypeDoc writes that the anchor check tells apart. */
-const MODULE_KIND = 2
-const CLASS_KIND = 128
-const INTERFACE_KIND = 256
-const CONSTRUCTOR_KIND = 512
-const PROPERTY_KIND = 1024
-const METHOD_KIND = 2048
-const ACCESSOR_KIND = 262144
-const REFERENCE_KIND = 4194304
-
 /** The prefix every symbol anchor on a reference page carries. */
 const API_ANCHOR_PREFIX = 'api-'
 
@@ -335,116 +327,34 @@ const UTILS_BUNDLES: Record<string, string> = {
   ui: 'ui-utils',
 }
 
-/**
- * The anchors one module's reference renders.
- */
-interface ModuleAnchors {
-  /** Every exported symbol, each anchored as `api-<name>` */
-  symbols: Set<string>
-  /** Every property and method anchored individually, as the full anchor id */
-  members: Set<string>
-}
+/** Each library's bundle, read once; null when the bundle was not generated. */
+const bundles = createMap<string, TypeDocOutput | null>()
+
+/** Each page's anchors, computed once, keyed by bundle and subpath; null when the page renders no reference. */
+const pageAnchorCache = createMap<string, Set<string> | null>()
 
 /**
- * A TypeDoc reflection, read only as far as the anchor check needs.
- */
-interface Reflection {
-  /** Reflection id, unique within the bundle */
-  id?: number
-  /** Reflection kind */
-  kind?: number
-  /** Symbol name */
-  name?: string
-  /** Child reflections */
-  children?: Reflection[]
-  /** For a re-export, the id of the declaration it stands for */
-  target?: number
-}
-
-/** Each library's bundle, read once, keyed by module name; null when the bundle was not generated. */
-const bundleAnchors = createMap<string, Map<string, ModuleAnchors> | null>()
-
-/**
- * Collect the anchors a module's reference page renders.
+ * The `api-` ids a library page renders, from the same models its reference components render.
  *
- * Mirrors the site's reference components: every export gets `api-<name>`,
- * and an interface or class also anchors each property and accessor as
- * `api-<Parent>-prop-<member>`, each method as `api-<Parent>-method-<member>`
- * and, for a class, its constructor as `api-<Parent>-constructor`. A type
- * alias renders its members inline with no anchor of their own, so a link to
- * one of those lands on the alias.
- *
- * A module re-exporting a symbol declared elsewhere lists a reference to it,
- * and the page renders the declaration the reference points at, so the
- * anchors come from the declaration while the name stays the export's.
- *
- * @param exports - The module's child reflections
- * @param lookup - Every reflection in the bundle, by id
- * @returns The anchors the page carries
- */
-function collectModuleAnchors(exports: Reflection[], lookup: Map<number, Reflection>): ModuleAnchors {
-  const symbols = createSet<string>()
-  const members = createSet<string>()
-
-  for (const exported of exports) {
-    if (typeof exported.name !== 'string') continue
-    symbols.add(exported.name)
-    const node = exported.kind === REFERENCE_KIND && exported.target !== undefined ? (lookup.get(exported.target) ?? exported) : exported
-    if (node.kind !== INTERFACE_KIND && node.kind !== CLASS_KIND) continue
-    for (const child of node.children ?? []) {
-      if (typeof child.name !== 'string') continue
-      if (child.kind === PROPERTY_KIND || child.kind === ACCESSOR_KIND) members.add(`${API_ANCHOR_PREFIX}${node.name}-prop-${child.name}`)
-      if (child.kind === METHOD_KIND) members.add(`${API_ANCHOR_PREFIX}${node.name}-method-${child.name}`)
-      if (child.kind === CONSTRUCTOR_KIND) members.add(`${API_ANCHOR_PREFIX}${node.name}-constructor`)
-    }
-  }
-
-  return { symbols, members }
-}
-
-/**
- * Read a library's generated bundle into the anchors each of its modules renders.
- *
- * A library with several entry points is a project of modules named by import
- * path; one with a single entry point is a project whose children are the
- * symbols themselves, and reads as one module named after the package.
+ * Reading the bundle's names directly would accept a name the sources export but the page
+ * lists under another, or a member the page leaves to an external base, and the link would
+ * land on nothing.
  *
  * @param bundleSlug - The bundle's directory under the generated API directory
  * @param packageName - The package the bundle documents
- * @returns The anchors by module name, or null when the bundle was not generated
+ * @param subpath - The entry's subpath, empty for the landing page
+ * @returns The ids, null when the page renders no reference, undefined when the bundle was not generated
  */
-function readBundleAnchors(bundleSlug: string, packageName: string): Map<string, ModuleAnchors> | null {
-  const cached = bundleAnchors.get(bundleSlug)
-  if (cached !== undefined) return cached
-
-  const bundlePath = join(GENERATED_API_DIR, bundleSlug, 'api.json')
-  if (!existsSync(bundlePath)) {
-    bundleAnchors.set(bundleSlug, null)
-    return null
+function renderedAnchors(bundleSlug: string, packageName: string, subpath: string): Set<string> | null | undefined {
+  if (!bundles.has(bundleSlug)) {
+    const bundlePath = join(GENERATED_API_DIR, bundleSlug, 'api.json')
+    bundles.set(bundleSlug, existsSync(bundlePath) ? (parse(readFileSync(bundlePath, 'utf-8')) as TypeDocOutput) : null)
   }
-
-  const project = parse(readFileSync(bundlePath, 'utf-8')) as Reflection
-  const modules = createMap<string, ModuleAnchors>()
-  const children = project.children ?? []
-  const lookup = createMap<number, Reflection>()
-
-  const index = (node: Reflection): void => {
-    if (typeof node.id === 'number') lookup.set(node.id, node)
-    for (const child of node.children ?? []) index(child)
-  }
-  children.forEach(index)
-
-  if (children.some((child) => child.kind === MODULE_KIND)) {
-    for (const module of children) {
-      if (module.kind === MODULE_KIND && typeof module.name === 'string')
-        modules.set(module.name, collectModuleAnchors(module.children ?? [], lookup))
-    }
-  } else {
-    modules.set(packageName, collectModuleAnchors(children, lookup))
-  }
-
-  bundleAnchors.set(bundleSlug, modules)
-  return modules
+  const data = bundles.get(bundleSlug)
+  if (data === null || data === undefined) return undefined
+  const key = `${bundleSlug}\n${subpath}`
+  if (!pageAnchorCache.has(key)) pageAnchorCache.set(key, pageAnchors(data, packageName, subpath))
+  return pageAnchorCache.get(key)
 }
 
 /**
@@ -452,8 +362,9 @@ function readBundleAnchors(bundleSlug: string, packageName: string): Map<string,
  *
  * The markdown sweep used to accept any fragment, so a link could name a
  * symbol that was renamed, or reach the right page and the wrong entry, and
- * still pass. A landing page renders every entry's reference, so it anchors
- * any entry's exports; an entry page anchors only its own.
+ * still pass. The anchors are the ones the page renders: a landing page gives
+ * every name its package exports one anchor, and an entry page anchors the
+ * names it exports, members only for the declarations it documents in full.
  *
  * @param sitePath - The site-absolute link, fragment included
  * @returns The problem, or null when the anchor resolves or is not an API anchor
@@ -471,16 +382,11 @@ function apiAnchorProblem(sitePath: string): string | null {
 
   const subpath = route.slice(library.slug.length).replace(/^\//, '')
   const bundleSlug = library.slug.startsWith('utils/') ? (UTILS_BUNDLES[library.slug.slice('utils/'.length)] ?? library.slug) : library.slug
-  const modules = readBundleAnchors(bundleSlug, library.packageName)
+  const anchors = renderedAnchors(bundleSlug, library.packageName, subpath)
   // why: a bundle is generated by `npm run generate`; without one there is nothing to check against, which the source-link sweep already treats as "nothing to report"
-  if (modules === null) return null
-
-  const scope = subpath === '' ? [...modules.values()] : [modules.get(`${library.packageName}/${subpath}`)]
-  const page = scope.filter((anchors): anchors is ModuleAnchors => anchors !== undefined)
-  if (page.length === 0) return `No API reference is rendered at ${pathname}`
-
-  const symbol = fragment.slice(API_ANCHOR_PREFIX.length)
-  if (page.some((anchors) => anchors.symbols.has(symbol) || anchors.members.has(fragment))) return null
+  if (anchors === undefined) return null
+  if (anchors === null) return `No API reference is rendered at ${pathname}`
+  if (anchors.has(fragment)) return null
 
   return `API anchor #${fragment} is not rendered at ${pathname}`
 }

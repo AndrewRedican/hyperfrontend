@@ -3,6 +3,7 @@ import { parseArgs } from 'node:util'
 import { error as consoleError, log as consoleLog } from '@hyperfrontend/immutable-api-utils/built-in-copy/console'
 import { createLogger } from '@hyperfrontend/logging'
 import { createScopedLogger, setGlobalLogLevel } from '../core/logger'
+import { packageVersion } from '../package-version'
 import { analyzeCommandDef } from './commands/analyze'
 import { configCommandDef } from './commands/config'
 import { depsCommandDef } from './commands/deps'
@@ -17,9 +18,6 @@ const output = /*#__PURE__*/ (() => {
   printer.setLogLevel('log')
   return printer
 })()
-
-/** Library version */
-const VERSION = '0.1.0'
 
 /**
  * Available commands registry.
@@ -70,7 +68,7 @@ Examples:
  * Print CLI version.
  */
 function printVersion(): void {
-  output.log(`project-scope v${VERSION}`)
+  output.log(`project-scope v${packageVersion()}`)
 }
 
 /**
@@ -118,7 +116,7 @@ function parseGlobalOptions(args: string[]): GlobalOptions {
  * // Analyze specific project with JSON output
  * const result2 = run(['analyze', './my-project', '--format', 'json'])
  *
- * // Show dependency tree
+ * // List production dependencies
  * const result3 = run(['deps', '--type', 'production'])
  *
  * process.exit(result.exitCode)

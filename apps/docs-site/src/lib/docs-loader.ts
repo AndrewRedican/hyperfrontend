@@ -1,10 +1,15 @@
 import type { ApiLinkIndex, PackageSymbolLinks } from '@/components/api-reference/api-link-context'
+import type { TypeDocOutput } from '@/components/api-reference/types'
+import type { DocumentOrigin } from '@/lib/document-links'
 import type { EcosystemLibrary } from '@/lib/ecosystem'
 import type { PackageCompatibility, PackageOutput } from '../../scripts/package-facts.types'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
-import { resolve, join } from 'node:path'
+import { dirname, resolve, join } from 'node:path'
+import { symbolRoutes } from '@/components/api-reference/api-entries'
 import { LIBRARIES } from '@/lib/content'
+import { transformDocumentLinks } from '@/lib/document-links'
 import { npmVersionUrl } from '@/lib/npm-url'
+import { leadDescription } from '@/lib/page-description'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
@@ -123,28 +128,51 @@ export function getManifest(): Manifest | null {
 }
 
 /**
- * Load README content for a library from generated or source files
+ * The folder a library's documents are written in.
+ *
+ * @param generatedSlug - The library's generated content slug
+ * @returns The workspace-relative folder, or null for a slug no library carries
+ */
+function librarySourceDirectory(generatedSlug: string): string | null {
+  const library = LIBRARIES.find((entry) => resolveGeneratedSlug(entry.slug) === generatedSlug)
+  return library === undefined ? null : dirname(library.readmePath)
+}
+
+/**
+ * Read a repository document as the site shows it, its links rewritten for the site.
+ *
+ * @param path - Workspace-relative path of the document
+ * @param origin - Whether the document belongs to the workspace root or to a library
+ * @param librarySlug - The library's generated content slug, when `origin` is 'library'
+ * @returns The document, or null when the repository holds no such file
+ */
+function readSourceDocument(path: string, origin: DocumentOrigin, librarySlug?: string): string | null {
+  const absolute = join(WORKSPACE_ROOT, path)
+  // why: read from source rather than from the copies docs generation writes, so the preview shows an edit at once and the build renders what the repository holds; the copies feed the search index alone
+  return existsSync(absolute) ? transformDocumentLinks(readFileSync(absolute, 'utf-8'), origin, librarySlug) : null
+}
+
+/**
+ * Read one of a library's own documents from its source.
+ *
+ * @param slug - The URL slug identifier for the library
+ * @param file - The document's file name in the library's folder
+ * @returns The document, or null when the library has no such file
+ */
+function readLibraryDocument(slug: string, file: 'README.md' | 'ARCHITECTURE.md'): string | null {
+  const generatedSlug = resolveGeneratedSlug(slug)
+  const directory = librarySourceDirectory(generatedSlug)
+  return directory === null ? null : readSourceDocument(join(directory, file), 'library', generatedSlug)
+}
+
+/**
+ * Load README content for a library from its source
  *
  * @param slug - The URL slug identifier for the library
  * @returns The README content as a string or null if not found
  */
 export function getLibraryReadme(slug: string): string | null {
-  const generatedSlug = resolveGeneratedSlug(slug)
-
-  const generatedPath = join(DOCS_DIR, generatedSlug, 'readme.md')
-  if (existsSync(generatedPath)) {
-    return readFileSync(generatedPath, 'utf-8')
-  }
-
-  const directPaths = [join(WORKSPACE_ROOT, 'libs', slug, 'README.md'), join(WORKSPACE_ROOT, 'libs/utils', slug, 'README.md')]
-
-  for (const p of directPaths) {
-    if (existsSync(p)) {
-      return readFileSync(p, 'utf-8')
-    }
-  }
-
-  return null
+  return readLibraryDocument(slug, 'README.md')
 }
 
 /**
@@ -175,28 +203,26 @@ export function getSubmoduleReadme(librarySlug: string, submodulePath: string): 
 }
 
 /**
- * Load architecture documentation for a library from generated or source files
+ * The sentence an entry point's README opens with, the one its page's description and the
+ * list of entry points above it both show.
+ *
+ * @param librarySlug - The library URL slug
+ * @param submodulePath - The entry's subpath
+ * @returns The lead, or null when the entry has no README or it opens with no prose
+ */
+export function getSubmoduleLead(librarySlug: string, submodulePath: string): string | null {
+  const readme = getSubmoduleReadme(librarySlug, submodulePath)
+  return readme === null ? null : leadDescription(readme)
+}
+
+/**
+ * Load architecture documentation for a library from its source
  *
  * @param slug - The URL slug identifier for the library
  * @returns The architecture document content or null if not found
  */
 export function getLibraryArchitecture(slug: string): string | null {
-  const generatedSlug = resolveGeneratedSlug(slug)
-
-  const generatedPath = join(DOCS_DIR, generatedSlug, 'architecture.md')
-  if (existsSync(generatedPath)) {
-    return readFileSync(generatedPath, 'utf-8')
-  }
-
-  const directPaths = [join(WORKSPACE_ROOT, 'libs', slug, 'ARCHITECTURE.md'), join(WORKSPACE_ROOT, 'libs/utils', slug, 'ARCHITECTURE.md')]
-
-  for (const p of directPaths) {
-    if (existsSync(p)) {
-      return readFileSync(p, 'utf-8')
-    }
-  }
-
-  return null
+  return readLibraryDocument(slug, 'ARCHITECTURE.md')
 }
 
 /**
@@ -228,41 +254,21 @@ export function getLibraryApi(slug: string): unknown | null {
 }
 
 /**
- * Load the root ARCHITECTURE.md from generated or source files
+ * Load the root ARCHITECTURE.md from its source
  *
  * @returns The architecture document content or null if not found
  */
 export function getRootArchitecture(): string | null {
-  const generatedPath = join(DOCS_DIR, 'architecture.md')
-  if (existsSync(generatedPath)) {
-    return readFileSync(generatedPath, 'utf-8')
-  }
-
-  const directPath = join(WORKSPACE_ROOT, 'ARCHITECTURE.md')
-  if (existsSync(directPath)) {
-    return readFileSync(directPath, 'utf-8')
-  }
-
-  return null
+  return readSourceDocument('ARCHITECTURE.md', 'root')
 }
 
 /**
- * Load the CONTRIBUTING.md guide from generated or source files
+ * Load the CONTRIBUTING.md guide from its source
  *
  * @returns The contributing guide content or null if not found
  */
 export function getContributingGuide(): string | null {
-  const generatedPath = join(DOCS_DIR, 'contributing.md')
-  if (existsSync(generatedPath)) {
-    return readFileSync(generatedPath, 'utf-8')
-  }
-
-  const directPath = join(WORKSPACE_ROOT, 'CONTRIBUTING.md')
-  if (existsSync(directPath)) {
-    return readFileSync(directPath, 'utf-8')
-  }
-
-  return null
+  return readSourceDocument('CONTRIBUTING.md', 'root')
 }
 
 /**
@@ -465,24 +471,12 @@ export function getAllLibrarySlugs(): string[] {
   return libs
 }
 
-/** Reflection kind number TypeDoc gives module containers. */
-const MODULE_KIND = 2
-
-/** Minimal structural view of TypeDoc JSON used to index exported symbols. */
-interface RawApiNode {
-  /** Element name */
-  name?: string
-  /** Reflection kind number */
-  kind?: number
-  /** Child declarations */
-  children?: RawApiNode[]
-}
-
 let packageLinksCache: Map<string, PackageSymbolLinks> | null = null
 
 /**
- * Index every documented hyperfrontend package: its docs page href and the
- * exported symbol names that get an `api-<name>` anchor on that page.
+ * Index every documented hyperfrontend package: its docs page href and each
+ * exported symbol name with the page that documents it, the deepest entry
+ * exporting the name (see `symbolRoutes`).
  *
  * @returns Map from npm package name to its docs location and symbols
  */
@@ -494,22 +488,11 @@ function collectPackageSymbolLinks(): Map<string, PackageSymbolLinks> {
 
   for (const lib of manifest?.libraries ?? []) {
     if (!lib.hasApi) continue
-    const api = getLibraryApi(lib.slug) as RawApiNode | null
+    const api = getLibraryApi(lib.slug) as TypeDocOutput | null
     if (!api?.children) continue
 
-    const symbols: Record<string, true> = {}
-    for (const child of api.children) {
-      if (child.kind === MODULE_KIND) {
-        for (const moduleChild of child.children ?? []) {
-          if (moduleChild.name) symbols[moduleChild.name] = true
-        }
-      } else if (child.name) {
-        symbols[child.name] = true
-      }
-    }
-
     const href = lib.category === 'utils' ? `/docs/libraries/utils/${lib.slug.replace('-utils', '')}/` : `/docs/libraries/${lib.slug}/`
-    links.set(lib.packageName, { href, symbols })
+    links.set(lib.packageName, { href, symbols: symbolRoutes(api, lib.packageName, href) })
   }
 
   packageLinksCache = links
@@ -560,11 +543,12 @@ export function getApiLinkIndex(slug: string, packageName: string): ApiLinkIndex
   for (const [refPackage, names] of referenced) {
     const links = packages.get(refPackage)
     if (!links) continue
-    const symbols: Record<string, true> = {}
+    const symbols: Record<string, string> = {}
     let linkable = 0
     for (const name of names) {
-      if (links.symbols[name]) {
-        symbols[name] = true
+      const page = links.symbols[name]
+      if (page) {
+        symbols[name] = page
         linkable++
       }
     }

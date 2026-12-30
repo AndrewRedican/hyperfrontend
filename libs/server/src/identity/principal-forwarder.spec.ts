@@ -271,7 +271,7 @@ describe('createPrincipalForwarder, sign', () => {
     it(`rejects with a TypeError for a target with ${label}, which the kernel would refuse`, async () => {
       expect(await settled(bench().forwarder.sign(FORWARDED_CALLER, { method: 'GET', target } as ForwardedRequest))).toEqual({
         type: true,
-        message: 'sign: the target must be a request target the kernel accepts.',
+        message: 'sign: the target must be a request target the listener accepts.',
       })
     })
   }

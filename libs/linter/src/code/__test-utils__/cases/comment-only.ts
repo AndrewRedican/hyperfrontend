@@ -4,6 +4,7 @@
  * @module code/__test-utils__/cases/comment-only
  */
 
+/** File name, source text and reference parser tree of this case */
 export const COMMENT_ONLY = {
   name: 'comment-only.ts',
   source: `// nothing here

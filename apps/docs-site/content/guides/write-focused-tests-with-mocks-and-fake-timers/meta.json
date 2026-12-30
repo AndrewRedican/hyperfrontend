@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to write focused tests with mocks, fake timers and module replacements",
   "problem": "My tests pass, but when one fails I cannot tell what broke: each test checks several things, timers are awaited for real, and the module a function depends on cannot be replaced without restructuring the code.",
+  "description": "Write unit tests that each check one fact, using jest.fn, spies, jest.mock module replacement, fake timers and promise matchers from @hyperfrontend/testing.",
   "outcome": "A set of specs that each pin one observable fact, with mocked collaborators, a controlled clock, modules replaced before they link and re-evaluated on demand, and promise outcomes asserted directly, each failing with a message that names the fact.",
   "priority": "P1",
   "packages": ["@hyperfrontend/testing"],

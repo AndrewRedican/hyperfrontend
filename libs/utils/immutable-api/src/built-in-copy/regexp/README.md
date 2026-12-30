@@ -1,5 +1,5 @@
 # regexp
 
-Locked, prototype-pollution-resistant copy of the global `RegExp` constructor.
+A factory for the `RegExp` constructor, captured when the module is first evaluated, so a script that replaces the global later cannot change your patterns.
 
-The `RegExp` constructor is wrapped in a [`createRegExp`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/regexp/#api-createRegExp) factory at module-load time and frozen into a tamper-proof namespace, so pattern construction keeps working even if the global `RegExp` is later patched. Effective only when imported before any untrusted code has had a chance to mutate the prototype chain.
+The expressions it returns still use the live `RegExp.prototype` methods, which string methods such as `replace()` also call. Like every `built-in-copy` entry, it holds the originals only if you [import it before untrusted code](https://www.hyperfrontend.dev/docs/guides/harden-code-against-prototype-pollution/).

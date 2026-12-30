@@ -15,7 +15,7 @@ export interface DepsCommandOptions {
   path?: string
   /** Type of dependencies to list */
   type?: 'production' | 'development' | 'peer' | 'optional' | 'all'
-  /** Output format for the results */
+  /** Output format: text (the default) or json */
   format?: OutputFormat
 }
 

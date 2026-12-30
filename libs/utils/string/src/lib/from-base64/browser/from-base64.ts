@@ -8,6 +8,7 @@ import { urlSafeBase64ToBase64 } from '../../utils/url-safe-base64-to-base64'
  *
  * @param base64 - The base64 encoded string to decode
  * @returns The decoded UTF-8 string
+ * @throws {DOMException} An `InvalidCharacterError` when the input is not valid base64
  *
  * @example Standard base64
  * ```typescript

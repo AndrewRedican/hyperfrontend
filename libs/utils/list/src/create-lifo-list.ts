@@ -15,9 +15,9 @@ const isNonPrimitive = (value: unknown): boolean => (typeof value === 'object' &
  * A LIFO (Last-In-First-Out) list interface.
  */
 export interface LifoList<T extends object> {
-  /** Adds an item to the list */
+  /** Adds an item to the top of the list. An item the list already holds is ignored and keeps its place. */
   push(item: T): void
-  /** Removes and returns the last item in the list */
+  /** Removes and returns the last item in the list, or undefined when the list is empty */
   pull(): T | undefined
   /** Maps each item using the provided callback */
   map<U>(callback: (item: T) => U): U[]
@@ -49,23 +49,32 @@ export interface LifoList<T extends object> {
  * history.pull() // => { url: '/about', timestamp: 2 }
  * history.pull() // => { url: '/home', timestamp: 1 }
  * ```
+ * @throws {Error} When the pushed item is a primitive rather than an object.
  */
 export function createLifoList<T extends object>(): LifoList<T> {
   const list: Set<T> = createSet()
+  // why: pull() pops this push order instead of copying the set; remove() leaves stale entries that pull() skips
+  let order: T[] = []
 
   const push = (item: T): void => {
     if (!isNonPrimitive(item)) {
       throw createError('A lifo list only supports non-primitive values')
     }
+    if (list.has(item)) {
+      return
+    }
     list.add(item)
+    order.push(item)
   }
 
   const pull = (): T | undefined => {
-    const lastItem = from(list).pop()
-    if (lastItem) {
-      list.delete(lastItem)
+    while (order.length > 0) {
+      const item = order.pop() as T
+      if (list.delete(item)) {
+        return item
+      }
     }
-    return lastItem
+    return undefined
   }
 
   const map = <U>(callback: (item: T) => U): U[] => {
@@ -76,7 +85,13 @@ export function createLifoList<T extends object>(): LifoList<T> {
     list.forEach(callback)
   }
 
-  const remove = (item: T): boolean => list.delete(item)
+  const remove = (item: T): boolean => {
+    const removed = list.delete(item)
+    if (removed && order.length > list.size * 2) {
+      order = from(list)
+    }
+    return removed
+  }
 
   const has = (item: T): boolean => list.has(item)
 
@@ -84,6 +99,7 @@ export function createLifoList<T extends object>(): LifoList<T> {
 
   const clear = (): void => {
     list.clear()
+    order = []
   }
 
   const result: LifoList<T> = {

@@ -5,18 +5,21 @@
  *
  * @example
  * ```typescript
- * import { discoverPackages, calculateCascadeBumps, applyBumps } from '@hyperfrontend/versioning'
+ * import { createTree, commitChanges } from '@hyperfrontend/project-scope'
+ * import { applyBumps, calculateCascadeBumps, createWorkspaceFromDisk } from '@hyperfrontend/versioning'
  *
- * // Discover workspace packages
- * const { projects, projectMap, workspaceRoot } = discoverPackages()
+ * // Discover the workspace's packages and their dependency graph
+ * const workspace = createWorkspaceFromDisk({ workspaceRoot: '/repo' })
  *
- * // Calculate cascade bumps for a package update
+ * // Plan a bump and the bumps it cascades to dependents
  * const cascadeResult = calculateCascadeBumps(workspace, [
  *   { name: 'lib-utils', bumpType: 'minor' }
  * ])
  *
- * // Apply the bumps
- * const updateResult = applyBumps(workspace, cascadeResult.bumps)
+ * // Apply the bumps to a buffered tree, then write them
+ * const tree = createTree('/repo')
+ * const updateResult = applyBumps(tree, workspace, cascadeResult.bumps)
+ * if (updateResult.success) commitChanges(tree)
  * ```
  */
 

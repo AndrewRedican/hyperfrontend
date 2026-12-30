@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to release libraries from their commits",
   "problem": "Versions and changelogs written by hand drift from what the commits changed, and nothing stops a push whose versions are wrong.",
+  "description": "Version, changelog and release monorepo libraries from their conventional commits, with a CI check that refuses a push whose versions do not match.",
   "outcome": "Libraries versioned, changelogged and committed from their conventional commits, a version check CI runs on every push, and a publish that skips versions already on the registry.",
   "priority": "P1",
   "packages": ["@hyperfrontend/workspace", "@hyperfrontend/versioning"],

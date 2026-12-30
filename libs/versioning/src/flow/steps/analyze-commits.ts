@@ -23,6 +23,7 @@ import { parseConventionalCommit } from '../../commits/parse/message'
 import { createStep } from '../models/step'
 import { DEFAULT_SCOPE_FILTERING_CONFIG } from '../models/types'
 
+/** Id of the step that collects the commits since the published release; other steps name it in `dependsOn` */
 export const ANALYZE_COMMITS_STEP_ID = 'analyze-commits'
 
 /**
@@ -72,7 +73,8 @@ function readBoundedRange(
  *
  * State updates:
  * - effectiveBaseCommit: The verified base commit (null if fallback was used)
- * - commits: Array of parsed conventional commits (for backward compatibility)
+ * - commits: Parsed conventional commits attributed to the project, scopes adjusted for the changelog
+ * - directCommits: The same, without indirect dependency and infrastructure commits
  * - classificationResult: Full classification result with source attribution
  *
  * @returns A FlowStep that analyzes commits

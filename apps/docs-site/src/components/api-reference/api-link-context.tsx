@@ -9,8 +9,8 @@ import { getExternalTypeHref } from './external-links'
 export interface PackageSymbolLinks {
   /** The package's docs page, with a trailing slash */
   href: string
-  /** Exported symbol names that have an `api-<name>` anchor on that page */
-  symbols: Record<string, true>
+  /** Exported symbol names, each with the page that anchors it as `api-<name>`, trailing slash included */
+  symbols: Record<string, string>
 }
 
 /** Package name → docs page and linkable exported symbols. */
@@ -22,6 +22,8 @@ interface ApiLinkContextValue {
   index: ApiLinkIndex
   /** Package the current page documents, for references TypeDoc left unattributed */
   currentPackage?: string
+  /** Names of the current package anchored on the current page, linked in place */
+  pageSymbols?: Readonly<Record<string, true>>
 }
 
 const ApiLinkContext = createContext<ApiLinkContextValue>({ index: {} })
@@ -32,6 +34,8 @@ export interface ApiLinkProviderProps {
   index: ApiLinkIndex
   /** Package the current page documents */
   currentPackage?: string
+  /** Names of the current package anchored on the current page, linked in place rather than to the page documenting them */
+  pageSymbols?: Readonly<Record<string, true>>
   /** The API reference subtree that should link its type names */
   children: ReactNode
 }
@@ -43,11 +47,12 @@ export interface ApiLinkProviderProps {
  * @param props - Component props
  * @param props.index - Hyperfrontend packages whose exports can be linked
  * @param props.currentPackage - Package the current page documents
+ * @param props.pageSymbols - Names of the current package anchored on the current page
  * @param props.children - The API reference subtree that should link its type names
  * @returns The provider wrapping the given children
  */
-export function ApiLinkProvider({ index, currentPackage, children }: ApiLinkProviderProps) {
-  const value = useMemo(() => ({ index, currentPackage }), [index, currentPackage])
+export function ApiLinkProvider({ index, currentPackage, pageSymbols, children }: ApiLinkProviderProps) {
+  const value = useMemo(() => ({ index, currentPackage, pageSymbols }), [index, currentPackage, pageSymbols])
   return <ApiLinkContext.Provider value={value}>{children}</ApiLinkContext.Provider>
 }
 
@@ -58,20 +63,23 @@ export function ApiLinkProvider({ index, currentPackage, children }: ApiLinkProv
  * @returns The resolver used by type renderers to link type names
  */
 export function useTypeLinkResolver(): TypeLinkResolver {
-  const { index, currentPackage } = useContext(ApiLinkContext)
+  const { index, currentPackage, pageSymbols } = useContext(ApiLinkContext)
   return useMemo<TypeLinkResolver>(
     () => (type) => {
       const name = (type.name ?? '').replace(/^globalThis\./, '')
       if (!name) return undefined
       const packageName = type.package ?? (typeof type.target === 'number' ? currentPackage : undefined)
       if (!packageName) return undefined
+      // why: a type the page itself documents is a jump down the page, not a trip to another one
+      if (packageName === currentPackage && pageSymbols?.[name]) return { href: `#api-${name}` }
       const entry = index[packageName]
       if (entry) {
-        return entry.symbols[name] ? { href: `${entry.href}#api-${name}` } : undefined
+        const page = entry.symbols[name]
+        return page ? { href: `${page}#api-${name}` } : undefined
       }
       const external = getExternalTypeHref(packageName, name)
       return external ? { href: external, external: true } : undefined
     },
-    [index, currentPackage]
+    [index, currentPackage, pageSymbols]
   )
 }

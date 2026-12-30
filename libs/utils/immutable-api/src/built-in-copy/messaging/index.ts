@@ -1,7 +1,6 @@
 /**
- * Safe copies of the messaging built-ins, captured at load so later prototype
- * pollution cannot reach them: factories for MessageChannel and
- * BroadcastChannel, whose instances carry a safe `postMessage`.
+ * Safe copies of `structuredClone`, MessageChannel and BroadcastChannel captured
+ * at load, and helpers that post through the target's own `postMessage`.
  *
  * @module @hyperfrontend/immutable-api-utils/built-in-copy/messaging
  */
@@ -61,8 +60,8 @@ export interface PostMessageToWindowOptions {
 }
 
 /**
- * (Safe copy) Posts a message to a Window object using captured postMessage.
- * This is a helper that wraps Window.postMessage for safe messaging.
+ * Posts a message to a Window object, requiring an explicit target origin.
+ * It calls the target's own `postMessage` at call time; nothing is captured.
  *
  * @param target - Destination window, iframe, or popup context.
  * @param message - The data payload to send, must be structured-cloneable.
@@ -81,7 +80,7 @@ export const postMessageToWindow = (target: Window, message: unknown, options: P
 }
 
 /**
- * (Safe copy) Posts a message to a Worker using captured postMessage.
+ * Posts a message to a Worker through the worker's own `postMessage`, looked up at call time.
  *
  * @param target - Web Worker or service worker instance.
  * @param message - The data payload to send, must be structured-cloneable.
@@ -102,7 +101,7 @@ export const postMessageToWorker = (target: Worker, message: unknown, transfer?:
 }
 
 /**
- * (Safe copy) Posts a message to a MessagePort.
+ * Posts a message to a MessagePort through the port's own `postMessage`, looked up at call time.
  *
  * @param port - One end of a two-way communication channel.
  * @param message - The data payload to send, must be structured-cloneable.
@@ -123,7 +122,7 @@ export const postMessageToPort = (port: MessagePort, message: unknown, transfer?
 }
 
 /**
- * (Safe copy) Posts a message to a BroadcastChannel.
+ * Posts a message to a BroadcastChannel through the channel's own `postMessage`, looked up at call time.
  *
  * @param channel - Named broadcast channel for same-origin contexts.
  * @param message - The data payload to send, must be structured-cloneable.

@@ -133,4 +133,4 @@ request method=POST route=sessions.sign-out-everywhere status=303 outcome=sent m
 request method=GET route=me status=401 outcome=sent ms=2 session=revoked failure=session-revoked
 ```
 
-No line holds a key, a key id or a cookie. The [identity annotations](/docs/libraries/server/architecture#identity-annotations-and-reports) list every value of `session`.
+No line holds a key, a key id or a cookie. The [identity annotations](/docs/libraries/server/identity#annotations) list every value of `session`.

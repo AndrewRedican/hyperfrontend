@@ -1,5 +1,5 @@
 # string
 
-Locked, prototype-pollution-resistant copies of the global `String` static methods.
+Copies of `String.fromCharCode`, `String.fromCodePoint` and `String.raw` taken when the module is first evaluated, so a later replacement cannot change them.
 
-References to `String.fromCharCode`, `String.fromCodePoint`, `String.raw`, plus a frozen namespace bundling all of them, are captured at module-load time, so string-construction helpers continue to behave correctly even if the global `String` is later patched. Effective only when imported before any untrusted code has had a chance to mutate the prototype chain.
+Only these statics are captured. Methods called on a string value, such as `slice()` or `replace()`, come from the live `String.prototype`. Like every `built-in-copy` entry, it holds the originals only if you [import it before untrusted code](https://www.hyperfrontend.dev/docs/guides/harden-code-against-prototype-pollution/).

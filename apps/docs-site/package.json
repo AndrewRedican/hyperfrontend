@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "build": "npm run refresh-downloads -- --deployment && npm run refresh-first-party -- --deployment && npm run generate && npm run copy-media && npm run validate-links && npm run validate-sitemap && NODE_OPTIONS='--max-old-space-size=4096' next build --webpack && npm run finish-export",
+    "build": "npm run refresh-downloads -- --deployment && npm run refresh-first-party -- --deployment && npm run generate && npm run copy-media && npm run validate-links && npm run validate-sitemap && NODE_OPTIONS='--max-old-space-size=4096' next build --webpack && npm run validate-metadata && npm run validate-ids && npm run finish-export",
     "start": "next start --port 3000",
     "preview": "node scripts/preview.mjs",
     "check-deployment": "npx tsx scripts/check-deployment.ts",
@@ -14,6 +14,8 @@
     "refresh-downloads": "npx tsx scripts/refresh-npm-downloads.ts",
     "refresh-first-party": "npx tsx scripts/refresh-first-party.ts",
     "validate-links": "npx tsx scripts/validate-links.ts",
+    "validate-ids": "npx tsx scripts/validate-ids.ts",
+    "validate-metadata": "npx tsx scripts/validate-metadata.ts",
     "validate-sitemap": "npx tsx scripts/validate-sitemap.ts",
     "check:decision-framework": "node notes/decision-framework/matrix/check-projection.mjs",
     "test": "vitest run"
@@ -28,7 +30,7 @@
     "@hyperfrontend/immutable-api-utils": "1.0.8",
     "@hyperfrontend/logging": "1.0.6",
     "@hyperfrontend/time-utils": "1.1.3",
-    "glob": "14.0.7",
+    "glob": "15.0.20",
     "mermaid": "12.2.0",
     "next": "16.5.2",
     "react": "19.3.1",

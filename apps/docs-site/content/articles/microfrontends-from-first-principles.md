@@ -1,10 +1,11 @@
 ---
 title: 'Microfrontends from First Principles'
-description: 'An argument from first principles: start with one iframe, press on it until it breaks, and name the five boundaries — origin, trust, contract, lifecycle, and capability — that turn containment into cooperation.'
+description: 'Press one iframe until it breaks, then name the five boundaries (origin, trust, contract, lifecycle, capability) that turn containment into cooperation.'
 date: '2026-07-22'
 author: 'Andrew Redican'
 readingTime: '39 min read'
 heroImage: '/articles/microfrontends-from-first-principles/hero.webp'
+heroAlt: 'Two stick figures agree to just embed their thing inside our app; below, the embedded app is surrounded by questions about styles, data, auth, routing, deploys and talking to each other.'
 category: 'first-principles'
 tags: 'microfrontends, iframes, security, contracts, architecture'
 packages: '@hyperfrontend/features, @hyperfrontend/nexus'

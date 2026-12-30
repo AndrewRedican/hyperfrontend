@@ -150,9 +150,9 @@ export function incrementPrerelease(version: SemVer, id?: string): SemVer {
  * @returns The type of difference, or null if versions are equal
  *
  * @example Calculate the difference type between two versions
- * diff(parseVersion('1.0.0'), parseVersion('2.0.0')) // 'major'
- * diff(parseVersion('1.0.0'), parseVersion('1.1.0')) // 'minor'
- * diff(parseVersion('1.0.0'), parseVersion('1.0.1')) // 'patch'
+ * diff(parseVersionStrict('1.0.0'), parseVersionStrict('2.0.0')) // 'major'
+ * diff(parseVersionStrict('1.0.0'), parseVersionStrict('1.1.0')) // 'minor'
+ * diff(parseVersionStrict('1.0.0'), parseVersionStrict('1.0.1')) // 'patch'
  */
 export function diff(older: SemVer, newer: SemVer): BumpType | null {
   if (older.major !== newer.major) {

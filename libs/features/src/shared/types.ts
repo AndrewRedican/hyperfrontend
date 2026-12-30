@@ -285,7 +285,8 @@ export interface FeatureContract {
    * Optional semver version announcing the contract cut this side holds.
    * Builds canonicalize and bake it into the generated shell; the two sides compare
    * their announcements during the connection handshake and incompatible cuts
-   * are denied before the channel opens. Absent on either side, the check
+   * (a different major, or below `1.0.0` a different minor) are denied before
+   * the channel opens. Absent on either side, the check
    * passes, so unversioned peers keep connecting.
    */
   version?: string

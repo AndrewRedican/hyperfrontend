@@ -2,7 +2,7 @@
  * Filters out empty, null, undefined, and whitespace-only strings from an array.
  *
  * @param values - The array of strings to filter
- * @returns A new array containing only non-empty strings with content
+ * @returns A new array of the strings with content, untrimmed
  * @example Filtering empty strings
  * ```typescript
  * nonEmptyStrings(['hello', '', '  ', 'world', null as unknown as string])

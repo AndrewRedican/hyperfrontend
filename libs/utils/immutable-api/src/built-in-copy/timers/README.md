@@ -1,5 +1,7 @@
 # timers
 
-Locked, prototype-pollution-resistant copies of the global timer and scheduling functions.
+Wrappers around `setTimeout`, `setInterval`, `queueMicrotask` and the other scheduling globals as they were when the module was first evaluated.
 
-`setTimeout`, `setInterval`, `clearTimeout`, `clearInterval`, `queueMicrotask`, and (where available) `requestAnimationFrame` / `cancelAnimationFrame` are captured at module-load time and frozen into a tamper-proof namespace, so scheduled work keeps firing on real host timers even if the globals are later patched. Effective only when imported before any untrusted code has had a chance to mutate the prototype chain.
+[`requestAnimationFrame`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/timers/#api-requestAnimationFrame) and [`cancelAnimationFrame`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/timers/#api-cancelAnimationFrame) are `undefined` where the runtime has no such global, as in Node.js. Because the timers are captured, fake timers a test installs after this module loads do not reach them or the code that calls them: install the fakes first or mock this module.
+
+Like every `built-in-copy` entry, it holds the originals only if you [import it before untrusted code](https://www.hyperfrontend.dev/docs/guides/harden-code-against-prototype-pollution/).

@@ -31,7 +31,9 @@ export const INDEPENDENT_FLOW_CONFIG: FlowConfig = {
  * Creates a step that checks for dependent package bumps.
  *
  * In independent versioning, when a dependency is bumped,
- * dependents may also need version bumps.
+ * dependents may also need version bumps. The step skips unless `trackDeps`
+ * is set and there is a bump, and otherwise succeeds without bumping any
+ * dependent: use `calculateCascadeBumps` from the workspace entry for that.
  *
  * @returns A FlowStep that checks dependent bumps
  *
@@ -42,7 +44,6 @@ export const INDEPENDENT_FLOW_CONFIG: FlowConfig = {
  * const step = createCheckDependentBumpsStep()
  * const result = await step.execute(contextWithTrackDeps)
  *
- * // Result indicates if any dependents need bumps
  * console.log(result.message)
  * ```
  */

@@ -41,7 +41,7 @@
   </a>
 </p>
 
-Production-grade network protocol for secure, real-time cross-window and cross-process communication with a session-keyed authenticated envelope, routing, and message queueing.
+A session-keyed, replay-proof envelope that seals cross-window and cross-process messages on a transport you already have.
 
 • 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/network-protocol/)
 • 👉 See [**API reference**](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-reference)
@@ -49,17 +49,45 @@ Production-grade network protocol for secure, real-time cross-window and cross-p
 
 ## What is @hyperfrontend/network-protocol?
 
-You already have a transport: a WebSocket, `postMessage` to another window or a worker, a Node IPC pipe. What you do not have is the envelope to put on it. That is this library. Hand it a function that transmits bytes, a callback for delivered messages, a protocol provider, and the session the two ends agreed on, and you get a channel back.
+You already have a transport: `postMessage` to a window or a worker, a Node.js worker port, an IPC pipe. This library is the envelope you put on it. The two ends exchange a hello and derive one key per direction. From then on every message is sealed, numbered against replay, and opened on the far side as a typed packet whose fields have already been checked.
 
-The two ends exchange a hello and derive one key per direction for the session. Every message is sealed under the sending key and counted against replay; every inbound frame is opened under the receiving key and arrives as a typed packet with an origin, a target, and a payload that has already been checked for the fields it claims to have.
+Most projects should not start here. For typed, contract-checked messages between windows, use [@hyperfrontend/nexus](https://www.hyperfrontend.dev/docs/libraries/nexus/), which builds on this library and owns the handshake, the origin policy and the connection lifecycle. To compose whole applications into a host page, use [@hyperfrontend/features](https://www.hyperfrontend.dev/docs/libraries/features/). Come here when you own the transport and want the envelope on your own terms.
 
-Two protocols share that wire format. [`v3`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-V3) keys the session from the agreement alone, which defeats anything that can only listen. [`v4`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-V4) mixes a pre-shared key into the schedule, stretched once per session, so a script without the key can neither read frames nor produce frames the counterpart accepts.
+### Key Features
 
-Outbound and inbound are each one FIFO stage that finishes a frame before pulling the next, so the async crypto cannot reorder your sends, and either direction can be stopped and resumed. A frame that fails to open (replayed, forged, malformed, from another session) is dropped inside its stage, reported through [`onDrop`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-ChannelOptions-prop-onDrop) with a machine-readable code, and leaves the rest of the pipeline running.
+- **[Session-keyed sealing](https://www.hyperfrontend.dev/docs/libraries/network-protocol/architecture/#protocol)** - One ephemeral P-256 agreement per session, expanded into an AES-GCM key per direction, with origin and target sealed inside each frame
+- **[Two protocols, one wire format](https://www.hyperfrontend.dev/docs/libraries/network-protocol/architecture/#what-each-protocol-claims)** - [`v3`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/v3/) defeats anything that can only listen; [`v4`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/v4/) mixes in a pre-shared key, so the counterpart is authenticated
+- **[Replay rejection before decryption](https://www.hyperfrontend.dev/docs/libraries/network-protocol/architecture/#wire-format)** - A frame whose counter is not above the last one accepted is refused before any key is touched
+- **[Ordered pipelines](https://www.hyperfrontend.dev/docs/libraries/network-protocol/channel/#ordering-and-flow-control)** - Async crypto cannot reorder your sends, and each direction can be paused, drained and measured
+- **[Drops reported, never thrown](https://www.hyperfrontend.dev/docs/libraries/network-protocol/security/)** - A replayed, forged or malformed frame reaches [`onDrop`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-ChannelOptions-prop-onDrop) with a machine-readable code, and the channel keeps running
+- **[Same code in browsers and Node.js](#platforms)** - The browser and Node.js entries export the same API, and the two sides of one session may run on different platforms
+- **[Schema fingerprint](https://www.hyperfrontend.dev/docs/libraries/network-protocol/data/)** - Each message carries the hash of a JSON Schema inferred from it, so a receiver can notice a change of shape
 
-Most projects should not start here. For typed, contract-checked messages between windows, use [@hyperfrontend/nexus](https://www.hyperfrontend.dev/docs/libraries/nexus/), which registers this library's exports as a security provider and owns the handshake, the origin policy, the hello retries, and the connection lifecycle. To compose whole applications into a host page, use [@hyperfrontend/features](https://www.hyperfrontend.dev/docs/libraries/features/), which sits above nexus. Come here directly when you own the transport and want the envelope on your own terms.
+### Architecture Highlights
 
-At a glance, the page side of a page-to-worker link:
+The key schedule binds both nonces, both public keys, the protocol and both identities into the keys, so a frame from any other session fails to authenticate. Keying costs one handshake per session; after that, each message costs one AES-GCM operation in each direction. The [architecture guide](https://www.hyperfrontend.dev/docs/libraries/network-protocol/architecture/) specifies the hello exchange, the wire format and what each protocol claims.
+
+## Why Use @hyperfrontend/network-protocol?
+
+### You own the transport and do not want to invent the envelope
+
+Raw `postMessage` and IPC give you bytes. Everything above them is yours to build: a key exchange, a framing format, replay protection, ordering across async crypto calls, and a shape check before a payload reaches a handler. That layer is small and easy to get subtly wrong. This library ships it and nothing else. Your socket, window or pipe stays yours, and so does carrying the hellos and the two identities to the other side.
+
+### You choose the guarantee
+
+[`v3`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/v3/) stops eavesdroppers: a script that can only listen can neither read nor forge frames. It does not authenticate the peer, so a script that can post its own hello in the peer's place can complete the handshake. [`v4`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/v4/) closes that gap with a pre-shared key: without it, nobody can read frames or produce frames your side accepts. The key must be generated, 128 bits or more, never chosen by a person. Neither protocol hides the hello, which is public by design. The [architecture guide](https://www.hyperfrontend.dev/docs/libraries/network-protocol/architecture/#what-each-protocol-claims) lists every claim side by side.
+
+## Installation
+
+```bash
+npm install @hyperfrontend/network-protocol
+```
+
+## Quick Start
+
+The two ends of a session agree on two things before it starts: which side is the [`initiator`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-SessionRole) and which the [`responder`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-SessionRole), and the two identities. One side's [`localId`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-ProtocolSession-prop-localId) is the other's [`peerId`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-ProtocolSession-prop-peerId). Both are bound into the keys. Identities are public, so here the page picks them and passes them to the worker in its URL.
+
+The page:
 
 ```typescript
 import { logger } from '@hyperfrontend/logging'
@@ -67,13 +95,13 @@ import { createChannel } from '@hyperfrontend/network-protocol/browser/channel'
 import { createData, deserializeData } from '@hyperfrontend/network-protocol/browser/data'
 import { createProtocol } from '@hyperfrontend/network-protocol/browser/v3'
 
-const worker = new Worker('./peer.js')
 const pageId = crypto.randomUUID()
 const workerId = crypto.randomUUID()
+const worker = new Worker(`./peer.js?page=${pageId}&worker=${workerId}`, { type: 'module' })
 
 const channel = createChannel('worker-bridge', {
   send: (frame) => worker.postMessage(frame, [frame.buffer]), // your transport, outbound
-  receive: (packet) => render(packet.origin, packet.data.message), // opened, validated, in order
+  receive: (packet) => console.log(packet.data.message), // opened, checked, in order
   protocolProvider: createProtocol(logger),
   session: {
     protocol: 'v3',
@@ -88,182 +116,71 @@ worker.addEventListener('message', ({ data }) => {
     channel.acceptHello(data) // the worker's public material keys the session
   else channel.receive(data) // everything else is a sealed frame
 })
-worker.postMessage(await channel.hello()) // this side's public material, in the clear by design
+worker.postMessage(await channel.hello()) // public material, in the clear by design
 
-// pid is a UUID v4 naming the conversation, 1 is the step number within it
-const pid = crypto.randomUUID()
-const data = deserializeData(await createData(pid, 1, { type: 'PING' }))
-channel.send(pageId, workerId, data) // waits inside the seal stage until the worker's hello has arrived
+// a conversation id, the step within it, and the message
+const envelope = await createData(crypto.randomUUID(), 1, { type: 'PING' })
+const data = deserializeData(envelope)
+channel.send(pageId, workerId, data) // waits in the seal stage until the worker's hello arrives
 ```
 
-The worker mirrors this with `role: 'responder'` and the two identities swapped; how the identities reach it is up to your transport (nexus carries them in its handshake).
-
-### Key Features
-
-- **[Session-keyed authenticated envelope](https://www.hyperfrontend.dev/docs/libraries/network-protocol/protocol/)** - Each session is keyed from an ephemeral P-256 agreement, expanded with HKDF-SHA256 into one AES-GCM-256 key per direction; every frame carries its header as additional authenticated data
-- **[Two protocols, one wire format](https://www.hyperfrontend.dev/docs/libraries/network-protocol/architecture/#wire-format)** - [`v3`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-V3) keys the session from the agreement alone; [`v4`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-V4) mixes in a pre-shared key stretched once per session with PBKDF2-SHA256 (600,000 iterations)
-- **[Replay rejection before decryption](https://www.hyperfrontend.dev/docs/libraries/network-protocol/architecture/#what-each-protocol-claims)** - Frame counters start at 1 and must increase; a frame whose counter is not above the last accepted one is refused before any key is touched
-- **[One-shot sessions](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-HelloExchange)** - The first hello keys the session, a repeat of it is a duplicate, anything else is rejected, and a live session is never rekeyed
-- **Isomorphic design** - Identical APIs for browser (`postMessage`) and Node.js (IPC); a browser-composed side and a Node-composed side produce identical frames and interoperate
-- **[Ordered pipelines](https://www.hyperfrontend.dev/docs/libraries/network-protocol/queue/)** - One seal stage outbound and one open stage inbound, each finishing a frame before pulling the next, with independent stop/resume
-- **[Drop reporting](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-PacketDrop)** - [`onDrop`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-ChannelOptions-prop-onDrop) receives every packet either stage discards, with the direction, the stage, the reason, and the protocol error that caused it
-- **[Machine-readable errors](https://www.hyperfrontend.dev/docs/libraries/network-protocol/security/#api-ProtocolErrorCode)** - Six protocol error codes (`unsupported-version`, [`replayed`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/security/#api-ProtocolErrorCode), `authentication-failed`, [`malformed`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/security/#api-ProtocolErrorCode), `counter-exhausted`, `invalid-session`) survive the drop report
-- **[Topic-based routing](https://www.hyperfrontend.dev/docs/libraries/network-protocol/routing/)** - Pub/sub message distribution with dynamic subscription resolution
-- **[Channel management](https://www.hyperfrontend.dev/docs/libraries/network-protocol/channel/)** - Named channels with UUID tracking, lifecycle control (stop/resume), and per-direction queue depth
-- **[Schema validation](https://www.hyperfrontend.dev/docs/libraries/network-protocol/data/)** - Each message carries a generated JSON Schema and a hash of it, so the receiver can check the shape it was sent
-
-### Architecture Highlights
-
-The key schedule binds both nonces, both public keys, the protocol id, and both identities into the derived keys, so a frame from any other session fails to authenticate. Keying costs one handshake per session, the [`v4`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-V4) stretch included; traffic costs one AES-GCM operation per message in each direction.
-
-The [architecture guide](https://www.hyperfrontend.dev/docs/libraries/network-protocol/architecture/) works through the hello exchange, the wire format, the injected platform primitives, and what each protocol does and does not claim.
-
-## Why Use @hyperfrontend/network-protocol?
-
-### You own the transport and do not want to invent the envelope
-
-Raw `postMessage` and IPC give you bytes and nothing else. Everything above them is yours to build: a key exchange, a framing format, replay protection, something that stops two overlapping crypto calls from delivering your messages out of order, and a shape check so a malformed payload never reaches a handler. That layer is small enough to write and easy to get subtly wrong. It is the part this library ships, and it is the only part it ships. Your socket, your window, your pipe stays yours.
-
-### A real key schedule, and you can read all of it
-
-Nothing in the key schedule is bespoke or hidden: an ephemeral agreement, a standard key derivation and an authenticated cipher whose nonce is the frame counter, unique by construction. What each protocol promises is stated claim by claim in the [architecture guide](https://www.hyperfrontend.dev/docs/libraries/network-protocol/architecture/); neither hides the hello, because public keys and nonces are public by design.
-
-### Ordering and backpressure come from the queues, not from a promise
-
-Each direction is one FIFO stage that awaits one frame before pulling the next, so crypto timing cannot shuffle your sends and the replay counter stays exact. `channel.stop()` pauses both directions, `channel.resume()` drains them, and [`channel.outbound.queue.size`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-Channel-prop-outbound) tells you how far behind you are. Failures are contained: a packet that will not seal or a frame that will not open fails inside its stage, goes to the logger you injected and to [`onDrop`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-ChannelOptions-prop-onDrop), and the channel keeps running.
-
-### The same code in a browser and in Node
-
-`/browser/*` and `/node/*` export the same functions with the same signatures. Only the crypto and text-codec injection differ, so an Electron main process and its renderer, or a page and a worker, can share channel and routing code and swap one import. A session keyed by a browser-composed initiator and a Node-composed responder works, because both sides derive the same keys from the same bytes.
-
-## Installation
-
-```bash
-npm install @hyperfrontend/network-protocol
-```
-
-## Requirements
-
-- **Node.js:** 22.24.0 or higher
-- **npm:** 8.0.0 or higher
-- **Browser:** Modern browsers with Web Crypto API support
-
-## Quick Start
-
-A session needs two things agreed before it starts: which side is the [`initiator`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-SessionRole) and which the [`responder`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-SessionRole), and the two identities ([`localId`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-ProtocolSession-prop-localId) on one side is [`peerId`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-ProtocolSession-prop-peerId) on the other). Both are bound into the derived keys. Identities are public; here the host picks them and tells the guest in plaintext.
-
-### Browser: cross-window messages with v4
-
-The host, in the top window:
+The worker, `peer.js`, is the mirror image:
 
 ```typescript
 import { logger } from '@hyperfrontend/logging'
 import { createChannel } from '@hyperfrontend/network-protocol/browser/channel'
-import { createData, deserializeData } from '@hyperfrontend/network-protocol/browser/data'
-import { createProtocol } from '@hyperfrontend/network-protocol/browser/v4'
+import { createProtocol } from '@hyperfrontend/network-protocol/browser/v3'
 
-const guest = document.querySelector('iframe').contentWindow
-const guestOrigin = 'https://app.example.com'
-const hostId = crypto.randomUUID()
-const guestId = crypto.randomUUID()
+const params = new URL(self.location.href).searchParams
+const pageId = params.get('page')!
+const workerId = params.get('worker')!
 
-// createProtocol(logger, sharedKey) returns a provider; the key must be at least 16 characters and should be generated, not chosen
-const channel = createChannel('window-link', {
-  send: (frame) => guest.postMessage(frame, guestOrigin, [frame.buffer]),
-  receive: (packet) => console.log('from', packet.origin, packet.data.message),
-  protocolProvider: createProtocol(logger, sharedKey),
+const channel = createChannel('worker-bridge', {
+  send: (frame) => self.postMessage(frame, { transfer: [frame.buffer] }),
+  receive: (packet) => console.log(packet.data.message),
+  protocolProvider: createProtocol(logger),
   session: {
-    protocol: 'v4',
-    role: 'initiator',
-    localId: hostId,
-    peerId: guestId,
+    protocol: 'v3',
+    role: 'responder',
+    localId: workerId,
+    peerId: pageId,
   },
 })
 
-window.addEventListener('message', ({ origin, data }) => {
-  if (origin !== guestOrigin) return
+self.addEventListener('message', ({ data }) => {
   if (channel.isHello(data)) channel.acceptHello(data)
   else channel.receive(data)
 })
-
-guest.postMessage({ hostId, guestId }, guestOrigin) // identities, in the clear
-guest.postMessage(await channel.hello(), guestOrigin) // public material, in the clear
-
-// the pid stays the same across the steps of one conversation, the sequence number counts them
-const pid = crypto.randomUUID()
-const data = deserializeData(await createData(pid, 1, { greeting: 'Hello' }))
-channel.send(hostId, guestId, data) // sealed once the guest's hello has keyed the session
-
-// pause and drain either direction
-channel.stop()
-channel.resume()
+self.postMessage(await channel.hello())
 ```
 
-The guest, inside the iframe:
+For [`v4`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/v4/), both sides import from [`/browser/v4`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/browser/v4/), call `createProtocol(logger, sharedKey)` with the same generated key, and declare `protocol: 'v4'`. A side holding a different key has every frame refused with `authentication-failed` in its peer's [`onDrop`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-ChannelOptions-prop-onDrop), and nothing is delivered. Between windows, also name the target origin when you post, and check the message event's origin before you hand its data to the channel; the [cross-window guide](https://www.hyperfrontend.dev/docs/guides/seal-messages-between-a-page-and-an-embedded-frame/) walks through the whole setup.
 
-```typescript
-import type { Channel } from '@hyperfrontend/network-protocol/browser/channel'
-import { logger } from '@hyperfrontend/logging'
-import { createChannel } from '@hyperfrontend/network-protocol/browser/channel'
-import { createProtocol } from '@hyperfrontend/network-protocol/browser/v4'
-
-const hostOrigin = 'https://host.example.com'
-let channel: Channel | null = null
-
-window.addEventListener('message', ({ origin, data }) => {
-  if (origin !== hostOrigin) return
-  if (channel === null) {
-    // the first message carries the identities; everything after it is a frame
-    const { hostId, guestId } = data
-    channel = createChannel('window-link', {
-      send: (frame) => window.parent.postMessage(frame, hostOrigin, [frame.buffer]),
-      receive: (packet) => console.log('from', packet.origin, packet.data.message),
-      protocolProvider: createProtocol(logger, sharedKey),
-      session: {
-        protocol: 'v4',
-        role: 'responder',
-        localId: guestId,
-        peerId: hostId,
-      },
-    })
-    channel.hello().then((hello) => window.parent.postMessage(hello, hostOrigin))
-    return
-  }
-  if (channel.isHello(data)) channel.acceptHello(data)
-  else channel.receive(data)
-})
-```
-
-A guest holding a different key derives different keys: every frame from the host fails to authenticate and is reported through [`onDrop`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-ChannelOptions-prop-onDrop) with code `authentication-failed`, and nothing is delivered.
-
-### Node.js
-
-The [`/node`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/node/) entry points export the same names with the same signatures; its page shows the worker-thread equivalent.
+In Node.js the same code runs over a `worker_threads` port, with the imports taken from the `/node/*` entries ([Node.js guide](https://www.hyperfrontend.dev/docs/guides/seal-messages-between-node-processes-and-worker-threads/)).
 
 ## API Overview
 
-Nothing is exported from the package root: every import names a subpath, and the subpaths sit on two axes. One is the platform that supplies the crypto and text primitives, [`/browser`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/browser/) or [`/node`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/node/). The other is the protocol version that keys the session, [`/v3`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/browser/v3/) or [`/v4`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/browser/v4/).
+Nothing is exported from the package root: every import names an entry. A link needs three of them, a protocol, a channel and the data envelope.
 
-Two calls get a link running. [`createProtocol`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/browser/v3/#api-createProtocol) takes your logger, and on [`/v4`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/browser/v4/) the pre-shared key as well, and hands back a provider. [`createChannel`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/browser/channel/#api-createChannel) takes a label and an options object holding the [`send`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-ChannelOptions-prop-send) and [`receive`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-ChannelOptions-prop-receive) callbacks that reach your transport, that provider, and the session the two ends agreed on.
+| Entry                                                                                                                                                                      | What it holds                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [`/v3`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/v3/), [`/v4`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/v4/)                     | The protocol provider that keys a session, and the pre-shared key check for v4    |
+| [`/channel`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/channel/)                                                                                       | The channel: the hello exchange, sending, delivery, drop reports and flow control |
+| [`/data`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/data/)                                                                                             | The message envelope: a conversation id, a step number and the schema hash        |
+| [`/packet`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/packet/)                                                                                         | Packet and frame types, their builders and validators, and the drop report        |
+| [`/sender`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/sender/), [`/receiver`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/receiver/) | One pipeline half each, for assembling your own around a protocol                 |
+| [`/security`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/security/)                                                                                     | The session types and the six error codes a drop can carry                        |
+| [`/queue`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/queue/)                                                                                           | The one-at-a-time queue both pipelines are built from                             |
+| [`/topic`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/topic/), [`/routing`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/routing/)     | Building blocks for delivering by topic over channels you manage                  |
 
-```typescript
-const channel = createChannel(label, {
-  send,
-  receive,
-  protocolProvider,
-  session,
-  onDrop,
-})
-// session: { protocol: 'v3' | 'v4', role: 'initiator' | 'responder', localId, peerId }
-```
+The first five rows are imported per platform, from `/browser/*` or `/node/*`. The last three hold no crypto and name no platform. Every option, type and validator is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-reference).
 
-What comes back is a [`Channel`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/browser/channel/#api-Channel), and for most code it is the only object in play: the hello exchange your transport carries, `send(origin, target, data)` for traffic, [`stop`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-StopResumeControl-prop-stop) and [`resume`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-StopResumeControl-prop-resume) for both directions at once, and [`outbound`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-Channel-prop-outbound) and [`inbound`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-Channel-prop-inbound) for per-direction queue depth.
+## Platforms
 
-The version is the security decision, and it is the only thing that differs between [`/v3`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/browser/v3/) and [`/v4`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/browser/v4/). [`/v4`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/browser/v4/) carries two extra exports for its pre-shared key, [`isValidSharedKey`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/browser/v4/#api-isValidSharedKey) and [`MIN_SHARED_KEY_LENGTH`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-MIN_SHARED_KEY_LENGTH), and otherwise mirrors [`/v3`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/browser/v3/); what each protocol defeats is stated above. Both are built on the same [session protocol](https://www.hyperfrontend.dev/docs/libraries/network-protocol/protocol/): the hello exchange, the key schedule, and the seal and open pipeline.
+The browser and Node.js entries export the same names with the same signatures. Only the protocol and data entries contain platform code, and a browser side and a Node.js side derive the same keys, so they can share a session.
 
-Four subpaths name no platform because they hold no crypto. [`/queue`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/queue/) is the FIFO stage both pipelines are built from, [`/routing`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/routing/) and [`/topic`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/topic/) are the pub/sub layer that names message categories and decides which channels a topic's messages reach, and [`/security`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/security/) holds the session types and the six [`ProtocolErrorCode`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/security/#api-ProtocolErrorCode) values a drop can carry. The remaining per-platform subpaths are for taking one piece rather than a whole channel: [`/data`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/data/) builds the message envelope, stamping a conversation id, a sequence number and a schema hash onto your payload, [`/packet`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/packet/) holds the packet builders and validators, and [`/sender`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/sender/) and [`/receiver`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/receiver/) are the outbound and inbound halves on their own.
-
-Every option, type and validator is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-reference).
+- **[Browser](https://www.hyperfrontend.dev/docs/libraries/network-protocol/browser/)**: Web Crypto, which exists only in a secure context (HTTPS or localhost). On a page served over plain HTTP, `hello()` rejects.
+- **[Node.js](https://www.hyperfrontend.dev/docs/libraries/network-protocol/node/)**: `node:crypto`. A `worker_threads` port carries frames intact; fork a child process with `serialization: 'advanced'`, because the default JSON serialization turns a frame into an object.
 
 ## Compatibility
 
@@ -296,25 +213,16 @@ The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend
 
 ### CDN Usage
 
-This library provides **separate bundles for each protocol**; the package's default CDN file is the [`v4`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-V4) UMD bundle:
+Each protocol has its own bundle. The package's default CDN file is the v4 UMD bundle:
 
 ```html
-<!-- v4 (the package default) -->
 <script src="https://unpkg.com/@hyperfrontend/network-protocol/bundle/v4/index.umd.min.js"></script>
-
-<!-- v3 -->
-<script src="https://unpkg.com/@hyperfrontend/network-protocol/bundle/v3/index.umd.min.js"></script>
-
 <script>
-  // v4
-  const { createProtocol: createV4 } = HyperfrontendNetworkProtocolV4
-
-  // v3
-  const { createProtocol: createV3 } = HyperfrontendNetworkProtocolV3
+  const { createProtocol } = HyperfrontendNetworkProtocolV4
 </script>
 ```
 
-**Global variables:** [`HyperfrontendNetworkProtocolV3`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/browser/v3/), [`HyperfrontendNetworkProtocolV4`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/browser/v4/)
+**Global variables:** [`HyperfrontendNetworkProtocolV3`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/browser/v3/) for `bundle/v3`, [`HyperfrontendNetworkProtocolV4`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/browser/v4/) for `bundle/v4`
 
 ## Part of hyperfrontend
 

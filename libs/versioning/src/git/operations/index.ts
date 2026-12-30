@@ -1,5 +1,5 @@
 /**
- * Git shell command wrappers for log, tag, commit, staging, status, and diff operations.
+ * Git command wrappers for log, tag, commit, staging, status, and diff operations, run without a shell.
  *
  * @module @hyperfrontend/versioning/git/operations
  */

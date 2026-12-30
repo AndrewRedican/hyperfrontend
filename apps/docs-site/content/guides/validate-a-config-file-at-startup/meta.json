@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to validate a config file at startup",
   "problem": "A wrong value in a config file does not fail where it is written, it fails hours later somewhere unrelated, and fixing one mistake only reveals the next one.",
+  "description": "Validate a config file against a JSON Schema at startup, refuse to boot on a bad value and report every problem at once with its path.",
   "outcome": "A schema derived from a config you already trust and tightened by hand, a boot that refuses a bad file and names every problem in it at once with the path to each, and the same check reusable for payloads that arrive later.",
   "priority": "P0",
   "packages": ["@hyperfrontend/json-utils"],

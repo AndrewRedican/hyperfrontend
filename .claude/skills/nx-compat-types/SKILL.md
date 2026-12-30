@@ -1,11 +1,11 @@
 ---
 name: nx-compat-types
-description: Regenerate, check and extend the @nx/devkit-compatible declarations in libs/integrations/nx/src/compat, generated from Nx's sources by the types-extract tool in tools/pipeline. Use when bumping nx or @nx/devkit, when types-extract-check fails, when an executor needs an Nx type the compat entry lacks, when REPORT.md shows a new substitution, when a typecheck error names compat/, or when the features e2e nx lane's nx-types spec fails.
+description: Regenerate, check and extend the @nx/devkit-compatible declarations in libs/integrations/nx/src/compat, generated from Nx's sources by the types-extract tool in tools/pipeline. Use when bumping nx or @nx/devkit, when types-extract-check fails, when the declarations need an Nx type they lack, when REPORT.md shows a new substitution, when a typecheck error names compat/, or when the features e2e nx lane's nx-types spec fails.
 ---
 
 # Nx compat types
 
-Generated files. **Never edit by hand**; change the config and regenerate. Nothing Nx is installed at the root: `compat` is the contract the workspace's executors and the owned task runner are written against, and the `ref` in the config, with the e2e lane's `NX_VERSION`, are the only Nx versions the repo holds.
+Generated files. **Never edit by hand**; change the config and regenerate. Nothing Nx is installed at the root, and no project imports `compat`: the workspace's executors take their types from `@hyperfrontend/workspace/runner`, and the features Nx plugin keeps its own mirror. The declarations exist to be checked against a real `@nx/devkit` in the features e2e `nx` lane. The `ref` in the config, with the e2e lane's `NX_VERSION`, are the only Nx versions the repo holds.
 
 ## Paths
 
@@ -19,7 +19,7 @@ Generated files. **Never edit by hand**; change the config and regenerate. Nothi
 | Generated barrel, report, notice | `libs/integrations/nx/src/compat/{index.ts,REPORT.md,NOTICE.md}`                                        |
 | Drift probe against real devkit  | `apps/package-e2e/features/src/nx-types.spec.ts` + `src/support/nx-types-probe.ts` (e2e `nx` lane)      |
 | Features' hand-mirrored subset   | `libs/features/src/nx/model.ts`, probed through the published generators and executors in the same lane |
-| Consumers                        | `tools/{app,package,workspace}/src/executors/**`, version `lib/*`                                       |
+| Checked against a real devkit    | The features e2e `nx` lane's nx-types spec                                                              |
 
 ## Gate
 
@@ -54,7 +54,7 @@ npx hf run-many -t typecheck,test \
 CI=1 npx hf run-many -t e2e -p e2e-lib-features
 ```
 
-Add a type an executor needs:
+Add a declaration:
 
 ```ts
 // tools/pipeline/types-extract.config.ts → requests[]

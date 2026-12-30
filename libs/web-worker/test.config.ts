@@ -3,8 +3,8 @@ import type { TestConfig } from '@hyperfrontend/testing/runner'
 /**
  * How the web-worker library is tested.
  *
- * The former Jest configuration asked for a DOM, but nothing here touches one: the
- * library is a single placeholder export. It runs under plain Node.
+ * Nothing here touches a DOM: the library is a single placeholder export, so it runs
+ * under plain Node.
  *
  * `src/index.ts` is measured rather than excluded as a barrel would be. It declares the
  * library's only behaviour, so exempting it would leave the project with nothing to

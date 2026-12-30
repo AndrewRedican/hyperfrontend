@@ -12,8 +12,8 @@ export const EMPTY_STAGING_MESSAGE = 'No staged changes; stage something first.'
  * Non-prompt step that computes the candidate scope list and default scope.
  *
  * Calls `config.stagedPathsProvider()` → `discoverScopes` → `defaultScope` and
- * writes the results into the context. Cancels the session when the staging
- * area is empty (decision E1a).
+ * writes the results into the context. Cancels the session with an error
+ * when the staging area is empty.
  *
  * @example Populating the context from staged files
  * ```typescript

@@ -41,7 +41,7 @@
   </a>
 </p>
 
-Secure cross-window communication library for micro-frontends with contract-validated messaging, origin-based security policies, and connection lifecycle management.
+Contract-validated messaging for micro-frontends: each channel agrees the message types both sides accept in a handshake and drops the rest.
 
 • 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/nexus/)
 
@@ -51,106 +51,32 @@ Secure cross-window communication library for micro-frontends with contract-vali
 
 ## What is @hyperfrontend/nexus?
 
-Two windows talking over `postMessage` share a string and nothing else: no agreement on which message types exist, no way to tell whether anyone is listening, no signal when the other side goes away. Nexus puts a broker in front of that. One broker per app manages a channel per counterpart window or frame, and every channel carries a contract, the message types each side sends and accepts, exchanged during a three-way handshake. Types outside the contract are dropped, messages from an origin other than the pinned one are ignored, and the connection state is something you subscribe to instead of infer.
+Two windows talking over `postMessage` share a string and nothing else: no agreement on which message types exist, no way to tell whether anyone is listening, no signal when the other side goes away. Nexus gives each window a broker, and the broker opens a channel to each counterpart window or frame. Every channel starts with a handshake: the two sides exchange contracts, which list the message types each one sends and accepts, and pin each other's origin. From then on, a type outside the contract fails at `send()` or is dropped on arrival, and the state of the connection is an event you subscribe to.
 
-```typescript
-import { createBroker } from '@hyperfrontend/nexus'
-
-const broker = createBroker({
-  name: 'host-app',
-  contract: { emitted: [{ type: 'THEME_CHANGED' }], accepted: [{ type: 'CART_UPDATED' }] },
-  settings: { whitelist: ['https://cart.example.com'] },
-})
-
-const cart = broker.addChannel('cart', cartFrame.contentWindow)
-cart.on('open', () => cart.send('THEME_CHANGED', { theme: 'dark' }))
-cart.onMessage(({ type, data }) => console.log(type, data))
-cart.connect()
-```
+Nexus checks each message's type and passes its payload through. A contract entry can carry a JSON Schema for the layer above to apply: [@hyperfrontend/features](https://www.hyperfrontend.dev/docs/libraries/features/), which is built on nexus, validates payloads against it and adds the frames, display modes and sizing needed to embed whole applications.
 
 ### Key Features
 
-- **[Contract-Validated Messaging](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-IChannelContract)**: define accepted and emitted message types, with optional JSON Schemas carried for consumers to validate payloads against
-- **[Broker-Channel Architecture](https://www.hyperfrontend.dev/docs/libraries/nexus/architecture/#architecture-overview)**: a central broker manages multiple independent channels to different windows
-- **[Origin-Based Security](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-BrokerSettings)**: whitelist/blacklist filtering plus custom security policy functions
-- **[Connection Lifecycle Management](https://www.hyperfrontend.dev/docs/libraries/nexus/architecture/#protocol-design)**: full state machine for connect, disconnect, cancel, deny, and destroy operations
-- **[Event Subscription System](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-ChannelEvent)**: subscribe to lifecycle events (open, close, cancel, deny, invalid, connect-timeout, security events) and user messages
-- **Message Queueing**: messages sent before a channel is active are queued, not lost
-- **[Contract Extension & Merging](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-mergeContracts)**: extend contracts at runtime or merge several into one
-- **Functional API Design**: factory functions with closure-based encapsulation, no class hierarchy to subclass
+- **[Contracts agreed in a handshake](https://www.hyperfrontend.dev/docs/libraries/nexus/architecture/#contracts)**: a send outside your contract throws, and an inbound type outside it is dropped
+- **[Origins pinned per channel](https://www.hyperfrontend.dev/docs/libraries/nexus/architecture/#what-reaches-your-handler)**: origin lists and a policy function vet each handshake, and afterwards only the pinned origin is heard
+- **[Every attempt ends in one event](https://www.hyperfrontend.dev/docs/libraries/nexus/architecture/#how-connections-end)**: [`open`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-ChannelEvent), [`deny`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-ChannelEvent), [`cancel`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-ChannelEvent) or `connect-timeout`, and a refusal names its reason
+- **[Optional encryption](https://www.hyperfrontend.dev/docs/libraries/nexus/architecture/#encryption)**: a channel can negotiate a sealed envelope from @hyperfrontend/network-protocol, with or without a pre-shared key
+- **[Reloads detected](https://www.hyperfrontend.dev/docs/libraries/nexus/architecture/#reloads)**: when a frame reloads, its session ends with a reason and the channel connects to the new document
+- **Sends queued until open**: messages sent before the handshake completes leave in order once it does
 
 ## Why Use @hyperfrontend/nexus?
 
-Micro-frontend integrations fail where two teams assumed different message shapes. A contract makes the assumption a value both sides exchange and the runtime enforces:
+The alternative is a [`message`](https://developer.mozilla.org/en-US/docs/Web/API/Window/message_event) listener with a `switch` over whatever arrives, and an origin check every handler has to remember. Nexus replaces that convention with an agreement both sides exchange and the runtime enforces.
 
-```typescript
-const contract: IChannelContract = {
-  emitted: [{ type: 'USER_UPDATED', schema: userJsonSchema }, { type: 'NAVIGATION_REQUEST' }],
-  accepted: [{ type: 'USER_DATA' }, { type: 'NAVIGATION_COMPLETE' }],
-}
-```
+**Contracts can change one side at a time.** An unknown type is dropped, not fatal. Only an accepted type marked [`required`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-IActionDescription-prop-required) blocks the handshake, when the counterpart does not emit it. Either team can add types before the other upgrades.
 
-Unknown inbound types are dropped and logged, and an [`accepted`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-IChannelContract-prop-accepted) entry marked `required: true` denies the handshake outright when the counterpart cannot emit it. Adding actions stays backward compatible either way.
+**Failures are events you can branch on.** Raw `postMessage` cannot tell a refusal from a frame that never loaded. A channel can: a refusal is [`deny`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-ChannelEvent) with a [`reason`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-DenyEventData-prop-reason), an unanswered handshake is `connect-timeout`, and a reload is [`close`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-ChannelEvent) with `reason: 'peer-reload'`.
 
-Origin checks come with it. A [`whitelist`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-BrokerSettings-prop-whitelist)/[`blacklist`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-BrokerSettings-prop-blacklist) pair on the broker settings, or `broker.setSecurityPolicy((event) => event.origin.endsWith('.example.com'))`, vets requests before the channel opens, so no message handler has to remember to test [`event.origin`](https://developer.mozilla.org/en-US/docs/Web/API/MessageEvent/origin) itself.
+**One broker serves many frames.** Each channel runs its own handshake, so a frame that never answers cannot hold up the others.
 
-One broker holds many channels, which is what a host coordinating several micro-apps needs: call [`addChannel`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-BrokerHandle) per frame, then loop the handles to connect or broadcast. Each channel runs its own handshake and lifecycle, so a frame that never answers cannot stall the others, and messages sent before a channel goes active are queued rather than dropped.
+**You choose how strict encryption is.** A channel can ask for a sealed envelope from [@hyperfrontend/network-protocol](https://www.hyperfrontend.dev/docs/libraries/network-protocol/). [`v3`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-SecurityProtocolVersion) keeps out scripts that can only listen, without authenticating the peer; [`v4`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-SecurityProtocolVersion) binds the session to a pre-shared key. By default, a counterpart that cannot provide the protocol still connects, in plaintext and with a warning, so the two sides can upgrade one at a time. Set `mode: 'fail-closed'` to refuse it instead.
 
-Handlers stay small. Subscribe to a single lifecycle event with `channel.on('open', handler)`, or replace a switch over message types with one filtered subscription per type:
-
-```typescript
-import { byType, compose, createMessageFilter } from '@hyperfrontend/nexus'
-
-channel.onMessage(byType('USER_LOGIN')(handleLogin))
-channel.onMessage(byType('USER_LOGOUT')(handleLogout))
-channel.onMessage(byType('DATA_SYNC')(handleSync))
-
-// compose narrows a single subscription: a message must pass every filter
-channel.onMessage(
-  compose(
-    byType('DATA_SYNC'),
-    createMessageFilter((message) => message.data?.priority === 'high')
-  )(handleUrgentSync)
-)
-```
-
-Handshake states, denial reasons, queue behaviour, and the encrypted-envelope negotiation are worked through in the [architecture documentation](https://www.hyperfrontend.dev/docs/libraries/nexus/architecture/).
-
-## Protocol Overview
-
-Nexus implements a **three-way handshake protocol** (REQUEST → ACCEPT → OPEN) for establishing connections, with graceful disconnection, cancellation, denial, and timeout handling. The summaries below map the territory; the [Architecture Documentation](https://www.hyperfrontend.dev/docs/libraries/nexus/architecture/) covers every flow in depth.
-
-### Connection Handshake
-
-Initiation is symmetric: either side may call `connect()` first, and simultaneous requests resolve deterministically via a broker-id tie-break. Pending handshake messages are re-sent every [`requestRetryMs`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-IChannelSettings-prop-requestRetryMs) (default 500 ms) until answered, and a handshake unanswered past [`connectTimeoutMs`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-IChannelSettings-prop-connectTimeoutMs) (default 10 000 ms) fires `connect-timeout`, leaving the channel inactive and reconnectable with its queued messages retained. Each side pins the counterpart's origin during the handshake, and inbound messages from any other origin are dropped. See [Protocol Design](https://www.hyperfrontend.dev/docs/libraries/nexus/architecture/#protocol-design).
-
-### Contract Compatibility
-
-Contracts are exchanged during the handshake, but vocabulary differences never gate the connection: only [`accepted`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-IChannelContract-prop-accepted) entries flagged `required: true` do (each must appear in the counterpart's [`emitted`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-IChannelContract-prop-emitted) list), so additive contract evolution stays non-breaking in both directions. A contract may also carry an optional [`version`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-IChannelContract-prop-version) string that nexus attaches no semantics to; a [`contractCompat`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-IChannelSettings-prop-contractCompat) rule in the channel settings can compare the two contracts and deny the pair before it opens. When the responder's rule rejects an incoming request, the [`deny`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-ChannelEvent) event fires with the rule's reason and `reason: 'incompatible-contract'` on both the denying responder and the denied initiator. See [Contract Compatibility](https://www.hyperfrontend.dev/docs/libraries/nexus/architecture/#contract-compatibility).
-
-### Security Negotiation
-
-Channels can negotiate a sealed envelope during the handshake: register a security provider on the broker (via `broker.registerProtocol(version, provider)` or the [`settings.security.protocols`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-BrokerSettings-prop-security) bag) and opt the channel in with `security: { protocol: 'v3' }` or `security: { protocol: 'v4' }`. The initiator's REQUEST advertises that protocol with plaintext as the fallback, the responder's ACCEPT answers with the outcome, and the initiator's OPEN confirms it; a channel that selected a protocol accepts that protocol or plaintext and nothing else.
-
-Product traffic, including sends queued before the handshake, leaves as `Uint8Array` frames sealed under the session keys, while the handshake actions themselves stay plaintext.
-
-The first inbound frame that authenticates confirms the counterpart and fires `security-ready`; a session nothing confirms within [`connectTimeoutMs`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-IChannelSettings-prop-connectTimeoutMs) fires `security-error` with code `security-unconfirmed` and closes with `reason: 'security-unconfirmed'`. Negotiation fails open by default, falling back to plaintext with a warning when the counterpart cannot provide the protocol; `mode: 'fail-closed'` denies the connection instead with `reason: 'security-unavailable'`.
-
-The transport seam is public: [`createSecurityTransport`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-createSecurityTransport) plus the [`SecurityTransport`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-SecurityTransport) and [`SecurityProvider`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-SecurityProvider) types define the boundary a security package implements, and [`@hyperfrontend/network-protocol`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/) ([`v3`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-SecurityProtocolVersion): ephemeral session keys agreed over the wire, defeating scripts that can only listen; [`v4`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-SecurityProtocolVersion): the same keys bound to a pre-shared key, defeating any script without the key) satisfies it directly. See [Security Model](https://www.hyperfrontend.dev/docs/libraries/nexus/architecture/#security-model).
-
-### Disconnection & Cancellation
-
-An active channel closes gracefully through a CLOSE/CLOSE_ACKNOWLEDGED exchange, firing [`close`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-ChannelEvent) on both sides; a pending connection can be abandoned by either party through CANCEL/CANCEL_ACKNOWLEDGED, firing [`cancel`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-ChannelEvent). Denials (DENY_CONNECTION) and protocol violations (INVALID_REQUEST) round out the failure verbs. See [Protocol Design](https://www.hyperfrontend.dev/docs/libraries/nexus/architecture/#protocol-design).
-
-### Security Policies
-
-What these gates are worth, and which controls sit outside the protocol entirely (`frame-ancestors`, backend authorisation, the pre-shared key), is stated in the [Security Model](https://www.hyperfrontend.dev/docs/core-concepts/security).
-
-Connection-time access control runs before a channel opens: origin [`whitelist`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-BrokerSettings-prop-whitelist)/[`blacklist`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-BrokerSettings-prop-blacklist) settings filter every inbound message (a non-empty whitelist takes precedence), and a custom policy function, `broker.setSecurityPolicy((event: MessageEvent) => boolean)`, vets requests during handshake handling, with rejected requests answered by DENY_CONNECTION. See [Security Model](https://www.hyperfrontend.dev/docs/libraries/nexus/architecture/#security-model).
-
-### Logging
-
-All internal output routes through a [`Logger`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-Logger) from [`@hyperfrontend/logging`](https://www.hyperfrontend.dev/docs/libraries/logging/). Set verbosity with the [`logLevel`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-BrokerSettings-prop-logLevel) setting or inject a custom logger (Winston, Pino, etc.) via [`settings.logger`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-BrokerSettings-prop-logger); channels inherit the broker's logger, exposed as [`broker.logger`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-BrokerHandle-prop-logger). See [Logging System](https://www.hyperfrontend.dev/docs/libraries/nexus/architecture/#logging-system).
+What the origin checks are worth, and which controls belong outside the protocol (`frame-ancestors`, backend authorisation, the pre-shared key), is set out in the [Security Model](https://www.hyperfrontend.dev/docs/core-concepts/security).
 
 ## Installation
 
@@ -160,69 +86,66 @@ npm install @hyperfrontend/nexus
 
 ## Quick Start
 
+The host page declares what it sends and accepts, and opens a channel to its frame:
+
 ```typescript
-import { createBroker } from '@hyperfrontend/nexus'
+import { byType, createBroker } from '@hyperfrontend/nexus'
 
-// Define communication contract
-const contract = {
-  emitted: [{ type: 'PING' }],
-  accepted: [{ type: 'PONG' }],
-}
-
-// Create broker
 const broker = createBroker({
-  name: 'main-app',
-  contract,
-  settings: { logLevel: 'debug' },
+  name: 'host-app',
+  contract: { emitted: [{ type: 'THEME_CHANGED' }], accepted: [{ type: 'CART_UPDATED' }] },
+  settings: { whitelist: ['https://cart.example.com'] },
 })
 
-// Add channel to iframe
-const iframe = document.querySelector('iframe')
-const channel = broker.addChannel('child-app', iframe.contentWindow)
+const frame = document.querySelector('iframe')
+if (!frame?.contentWindow) throw new Error('No frame to talk to')
 
-// Subscribe to messages
-channel.onMessage((message) => {
-  console.log('Received:', message.type, message.data)
-})
-
-// Connect and send
-channel.connect()
-channel.send('PING', { timestamp: Date.now() })
+const cart = broker.addChannel('cart', frame.contentWindow)
+cart.onMessage(byType('CART_UPDATED')(({ data }) => console.log('cart', data)))
+cart.send('THEME_CHANGED', { theme: 'dark' }) // queued until the channel opens
+cart.connect()
 ```
 
-### Using the Default Broker
-
-For quick prototyping, use the pre-configured singleton broker:
+The frame mirrors the contract and opens a channel to its parent:
 
 ```typescript
-import { defaultBroker } from '@hyperfrontend/nexus'
+import { byType, createBroker } from '@hyperfrontend/nexus'
 
-const channel = defaultBroker.addChannel('my-channel', targetWindow)
-channel.connect()
-channel.send('MESSAGE', { hello: 'world' })
+const broker = createBroker({
+  name: 'cart-app',
+  contract: { emitted: [{ type: 'CART_UPDATED' }], accepted: [{ type: 'THEME_CHANGED' }] },
+  settings: { whitelist: ['https://host.example.com'] },
+})
+
+const host = broker.addChannel('host', window.parent)
+host.onMessage(byType('THEME_CHANGED')(({ data }) => console.log('theme', data)))
+host.on('open', () => host.send('CART_UPDATED', { items: 3 }))
+host.connect()
 ```
+
+Both sides call `connect()`, in either order, and queued messages leave once [`open`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-ChannelEvent) fires. The [first cross-window connection](https://www.hyperfrontend.dev/docs/guides/first-cross-window-connection/) tutorial builds this up step by step, through to a polite close.
 
 ## API Overview
 
-Everything starts at [`createBroker`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-createBroker). One broker per app: it owns the single [`message`](https://developer.mozilla.org/en-US/docs/Web/API/Window/message_event) listener on your window, holds the contract every channel inherits, and carries the origin whitelist and security policy that apply to all of them. Channels are what you actually hold, one per counterpart window, handed out by `addChannel(name, targetWindow, settings?)` as a [`ChannelHandle`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-ChannelHandle). [`defaultBroker`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-defaultBroker) is a ready-made singleton for a prototype that only ever talks to one frame.
+[`createBroker`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-createBroker) makes the one broker a window needs. It holds the contract its channels inherit and the [`BrokerSettings`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-BrokerSettings) they share: origin lists, the security policy, logging and encryption providers. `addChannel(name, targetWindow, settings?)` returns a [`ChannelHandle`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-ChannelHandle) for one counterpart. Its [`IChannelSettings`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-IChannelSettings) can pin an origin, change the timeouts, add a compatibility rule or ask for encryption.
 
-A channel does nothing until `connect()`, which starts the three-way handshake. That handshake is where the three things worth having get settled at once: the two [`IChannelContract`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-IChannelContract) values (an [`emitted`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-IChannelContract-prop-emitted) list and an [`accepted`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-IChannelContract-prop-accepted) list of action types) are exchanged, each side pins the counterpart's origin, and the broker's gates vet the request before anything opens. After that the day-to-day surface is two calls. `send(type, data)` throws at the call site for any type outside your own [`emitted`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-IChannelContract-prop-emitted) list, so a typo never travels. `onMessage(handler)` delivers only the types in your own [`accepted`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-IChannelContract-prop-accepted) list; anything else arrives, is logged, and stops there, which is not an event you can subscribe to.
+A channel is used through `connect()`, `send(type, data)`, `onMessage(handler)`, `on(event, handler)` and `disconnect()`. Each subscription returns a function that ends it. [`onMessage`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-ChannelHandle-method-onMessage) receives the accepted types the counterpart sends, and your own messages as they leave. [`byType`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-byType) narrows a handler to one type, and [`compose`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-compose) combines filters.
 
-Connection state is an event stream rather than a flag you poll. `channel.on(event, handler)` subscribes to one [`ChannelEvent`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-ChannelEvent) and `channel.on(handler)` to all of them; both return an unsubscribe function. Every connection attempt ends in exactly one of [`open`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-ChannelEvent), [`close`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-ChannelEvent), [`cancel`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-ChannelEvent), [`deny`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-ChannelEvent) or `connect-timeout`, and a denial (or a close neither side asked for) carries a machine-readable [`reason`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-DenyEventData) beside its message, so a failure is something you branch on rather than parse.
+[`mergeContracts`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-mergeContracts) folds several contracts into one. [`defaultBroker`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-defaultBroker) is a ready-made broker with a generic contract, for prototypes. [`createSecurityTransport`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-createSecurityTransport) and the [`SecurityProvider`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-SecurityProvider) type are the seam an encryption package implements.
 
-The rest is opt-in. [`byType`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-byType) and [`compose`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-compose) replace a switch over message types with one narrow subscription per type; [`mergeContracts`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-mergeContracts) folds several contracts into one; and [`createSecurityTransport`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-createSecurityTransport) with the [`SecurityProvider`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-SecurityProvider) type is the seam a security package implements, which is how [`@hyperfrontend/network-protocol`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/) supplies the sealed [`v3`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-SecurityProtocolVersion) and [`v4`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-SecurityProtocolVersion) session envelope.
-
-Every setting, event payload, deny reason and security type is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-reference).
+Every setting, event payload and reason is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-reference). How the handshake, refusals, reloads and encryption behave is explained in the [architecture guide](https://www.hyperfrontend.dev/docs/libraries/nexus/architecture/).
 
 ## Compatibility
 
-<!-- hf:media start id="runtimes" scene="runtimes-nexus" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 22 or later, evergreen browsers and web workers" -->
+Nexus connects windows and frames, so it runs wherever there is a `Window`. In Node.js, pass one to [`createBroker`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-createBroker), such as a DOM emulator's in tests. Between a page and a worker, put [@hyperfrontend/network-protocol](https://www.hyperfrontend.dev/docs/libraries/network-protocol/) on the worker's own `postMessage`.
+
+<!-- hf:media start id="runtimes" scene="runtimes-nexus" asset="runtimes" docs="#compatibility" alt="Runs in evergreen browsers, with partial support in Node.js 22 or later; not a target for web workers" -->
 
 | Environment     | Supported |
 | --------------- | :-------: |
-| Node.js >= 22   |    ✅     |
+| Node.js >= 22   |    ⚠️     |
 | Modern Browsers |    ✅     |
-| Web Workers     |    ✅     |
+| Web Workers     |    ❌     |
 
 <!-- hf:media end -->
 
@@ -261,9 +184,9 @@ The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend
 
 ### Peer Dependencies
 
-| Package                         | Version | Type     |
-| ------------------------------- | ------- | -------- |
-| @hyperfrontend/network-protocol | 2.0.0   | Optional |
+| Package                         | Type     |
+| ------------------------------- | -------- |
+| @hyperfrontend/network-protocol | Optional |
 
 ## Part of hyperfrontend
 
@@ -271,7 +194,7 @@ This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyp
 
 **📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/nexus)**
 
-- Optionally uses [@hyperfrontend/network-protocol](https://github.com/AndrewRedican/hyperfrontend/tree/main/libs/network-protocol) for the sealed [`v3`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-SecurityProtocolVersion)/[`v4`](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-SecurityProtocolVersion) session envelope
+- Optionally uses [@hyperfrontend/network-protocol](https://github.com/AndrewRedican/hyperfrontend/tree/main/libs/network-protocol) for the sealed session envelope
 
 ## License
 

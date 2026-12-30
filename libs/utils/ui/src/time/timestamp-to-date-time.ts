@@ -1,9 +1,22 @@
 import { createDate } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 
+/** The parts of `navigator` that name the user's language. */
+interface LanguageFields {
+  /** The user's preferred language */
+  language?: string
+  /** The language older Internet Explorer versions report instead */
+  userLanguage?: string
+}
+
+/** The global object, which has no `navigator` in Node.js before version 21. */
+interface LanguageGlobal {
+  /** The browser's navigator, when there is one */
+  navigator?: LanguageFields
+}
+
 const SHORT = 'short'
 const D2 = '2-digit'
 
-/* lint-disable typescript/no-explicit-any */
 /**
  * Converts a Unix timestamp to a formatted date-time string.
  *
@@ -32,6 +45,7 @@ export function timestampToDateTime(timestamp: number): string {
     hourCycle: 'h23',
   }
 
-  const userLanguage = navigator.language || (navigator as any).userLanguage
-  return date.toLocaleString(userLanguage, options)
+  // compat: node<21 has no navigator; the runtime's default locale stands in for it.
+  const navigator = (globalThis as LanguageGlobal).navigator
+  return date.toLocaleString(navigator?.language || navigator?.userLanguage, options)
 }

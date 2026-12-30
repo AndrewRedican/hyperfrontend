@@ -18,12 +18,10 @@ import { getProjectDependencies } from './heuristics/dependencies'
 import { discoverEntryPoints } from './heuristics/entry-points'
 import { detectProjectType } from './heuristics/project-type'
 import { isNxWorkspace, findNxWorkspaceRoot } from './nx'
+import { packageVersion } from './package-version'
 import { detectConfigs } from './project/config'
 import { readPackageJsonIfExists } from './project/package'
 import { detectAll } from './tech'
-
-/** Library version for metadata */
-const VERSION = '0.1.0'
 
 /** Logger for analysis operations */
 const analyzeLogger = /*#__PURE__*/ createScopedLogger('project-scope:analyze')
@@ -131,7 +129,7 @@ function normalizeConfigFormat(format: string): 'json' | 'yaml' | 'js' | 'ts' | 
 /**
  * Analyze a project for frameworks, build tools, and structure.
  *
- * This is the main entry point for comprehensive project analysis.
+ * This is the main entry point for project analysis.
  * It orchestrates all detection modules and returns a unified result.
  *
  * @param projectPath - Path to project directory
@@ -262,7 +260,7 @@ export function analyzeProject(projectPath: string, options?: AnalyzeOptions): A
   const metadata: AnalysisMetadata = {
     timestamp: createDate(),
     durationMs: dateNow() - startTime,
-    version: VERSION,
+    version: packageVersion(),
   }
 
   analyzeLogger.info('Analysis complete', {

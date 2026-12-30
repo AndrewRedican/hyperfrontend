@@ -41,49 +41,28 @@
   </a>
 </p>
 
-Structured logging with configurable severity levels and error-resilient execution.
+Levelled logging over any console-like sink, with a level you can change while the process runs.
 
 • 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/logging/)
 • 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Flogging)
 
 ## What is @hyperfrontend/logging?
 
-@hyperfrontend/logging provides a production-grade logging abstraction that wraps console-like log functions from any backend (console, Winston, Bunyan) with runtime log level control and automatic error handling. Unlike basic console wrappers, this library enables dynamic severity filtering without code changes or environment restarts - adjust verbosity in running production systems via the `setLogLevel()` API.
+@hyperfrontend/logging is a small logger that sits between your code and whatever writes the lines. You give it one function per level, and it decides at run time which calls reach them.
 
-The core `createLogger()` factory accepts custom log functions for each severity level (error, warn, log, info, debug), wrapping them with conditional execution based on current log level and automatic error suppression to prevent logging failures from crashing applications. A pre-configured [`logger`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-logger) instance using console methods is available for immediate use.
+It suits a library whose consumers bring their own backend, and a service whose verbosity has to change without a redeploy.
 
 ### Key Features
 
-- **[Runtime Log Level Control](https://www.hyperfrontend.dev/docs/libraries/logging/#api-Logger-prop-setLogLevel)** - Adjust logging verbosity dynamically via `setLogLevel()` without restarting processes
-- **[Priority-Based Filtering](https://www.hyperfrontend.dev/docs/libraries/logging/#api-LogLevel)** - Log levels follow standard hierarchy (error > warn > log > info > debug) with automatic filtering
-- **Error-Resilient Execution** - All log functions wrapped with error handlers to prevent logging failures from propagating
-- **[Console Abstraction](https://www.hyperfrontend.dev/docs/libraries/logging/#api-createLogger)** - Accepts one console-like function per level, from console, Winston, Bunyan or a custom implementation
-- **Conditional Execution** - Log functions only execute when current severity meets or exceeds configured threshold
-- **Frozen Interfaces** - Logger instances are immutable to prevent runtime modification
-- **Zero External Dependencies** - Self-contained implementation with no third-party runtime dependencies
-- **Type-Safe API** - Full TypeScript support with strongly-typed log functions and levels
+- **[Level set at run time](https://www.hyperfrontend.dev/docs/libraries/logging/#api-Logger-prop-setLogLevel)** - Turn verbosity up on a running process from a flag, an admin endpoint or a signal handler
+- **[Any function is a sink](https://www.hyperfrontend.dev/docs/libraries/logging/#api-createLogger)** - Console, Winston, Bunyan, a file writer or a test mock; call sites stay the same
+- **Sinks cannot crash the caller** - A sink that throws or rejects is silenced, so a dead transport never fails the code that logged
+- **[Channels](https://www.hyperfrontend.dev/docs/libraries/logging/#api-Logger-prop-channel)** - Sub-loggers that tag each line with a nestable prefix such as `[build:rollup]`
+- **[Timed calls](https://www.hyperfrontend.dev/docs/libraries/logging/#api-Logger-prop-timed)** - Log a call's duration, or its failure, without changing what it returns or throws
 
 ## Why Use @hyperfrontend/logging?
 
-### Production Observability Without Restarts
-
-Debugging production issues requires adjusting log verbosity on running systems without downtime. Traditional logging requires environment variable changes and process restarts, delaying issue resolution. This library exposes `setLogLevel()` APIs that adjust verbosity at runtime - increase debug output during incidents, then return to error-only logging once resolved. Integrate with admin endpoints or monitoring tools to control logging remotely.
-
-### Prevent Logging Failures from Cascading
-
-Logging operations can fail (network issues for remote transports, serialization errors for complex objects, disk space for file logs). A sink that throws would otherwise crash the caller in the middle of a log call. This library wraps every log function with error suppression - if logging fails, the error is swallowed and execution continues. Your application stays stable even when logging infrastructure fails.
-
-### Uniform Logging Interface Across Environments
-
-Applications often use different logging libraries in different environments (console in development, Winston in Node.js production, browser-specific loggers in frontend). This creates environment-specific code branches and inconsistent log formats. Pass any backend's log functions to `createLogger()` and receive a uniform API across all environments. Switch underlying implementations without changing application code.
-
-### Testable Logging Logic with Dependency Injection
-
-Testing code with direct `console.log()` calls requires mocking global objects or capturing stdout, creating brittle tests. This library uses dependency injection - pass mock functions to `createLogger()` during tests to capture log output programmatically. Verify log messages, assert call counts, and test conditional logging behavior without environment manipulation.
-
-### Minimize Production Log Volume Costs
-
-Cloud logging services charge per log entry and storage volume. Applications using `console.log()` everywhere generate excessive logs, inflating costs without proportional debugging value. Set default log level to 'error' in production to capture only critical issues, then selectively enable verbose logging during investigations.
+Calling `console` directly leaves no level to turn down, and calling Winston or Bunyan everywhere ties every module to that backend. This package puts one small logger between the two: the sinks are plain functions you swap without touching a call site, and a test passes mock functions instead of patching globals. It formats nothing beyond channel prefixes and has no transports or persistence; those stay with the backend you wrap.
 
 ## Installation
 
@@ -93,129 +72,40 @@ npm install @hyperfrontend/logging
 
 ## Quick Start
 
-### Using the Pre-Configured Logger
-
-```typescript
-import { logger } from '@hyperfrontend/logging'
-
-// Default level is 'error' - only error logs execute
-logger.error('Critical failure', { code: 500 }) // ✅ Logged
-logger.warn('Deprecation notice') // ❌ Filtered
-logger.info('Request completed') // ❌ Filtered
-
-// Increase verbosity at runtime
-logger.setLogLevel('info')
-logger.info('Request completed') // ✅ Now logged
-
-// Check current level
-console.log(logger.getLogLevel()) // 'info'
-
-// Disable all logging
-logger.setLogLevel('none')
-```
-
-### Creating Custom Loggers
-
-```typescript
-import { createLogger } from '@hyperfrontend/logging'
-import winston from 'winston'
-
-// Wrap Winston logger
-const winstonLogger = createLogger(
-  winston.error.bind(winston),
-  winston.warn.bind(winston),
-  (...args) => winston.log('info', ...args),
-  winston.info.bind(winston),
-  winston.debug.bind(winston)
-)
-
-// Custom logger with structured output
-const structuredLogger = createLogger(
-  (msg, meta) => console.error(JSON.stringify({ level: 'error', msg, meta })),
-  (msg, meta) => console.warn(JSON.stringify({ level: 'warn', msg, meta })),
-  (msg, meta) => console.log(JSON.stringify({ level: 'log', msg, meta })),
-  (msg, meta) => console.info(JSON.stringify({ level: 'info', msg, meta })),
-  (msg, meta) => console.debug(JSON.stringify({ level: 'debug', msg, meta }))
-)
-```
-
-### Dynamic Log Level Control
-
-```typescript
-import { createLogger } from '@hyperfrontend/logging'
-import express from 'express'
-
-const { error, warn, log, info, debug } = console
-const logger = createLogger(error, warn, log, info, debug)
-
-// Admin endpoint to control log level
-const app = express()
-app.post('/admin/log-level', (req, res) => {
-  const { level } = req.body
-  logger.setLogLevel(level)
-  res.json({ level: logger.getLogLevel() })
-})
-
-// Automatically increase verbosity during errors
-process.on('uncaughtException', () => {
-  logger.setLogLevel('debug') // Enable debug logs for debugging
-})
-```
-
-### Testing Logging Behavior
-
-```typescript
-import { createLogger } from '@hyperfrontend/logging'
-
-test('logs only errors at error level', () => {
-  const error = jest.fn()
-  const warn = jest.fn()
-  const logger = createLogger(error, warn)
-
-  logger.setLogLevel('error')
-  logger.error('Critical')
-  logger.warn('Warning')
-
-  expect(error).toHaveBeenCalledWith('Critical')
-  expect(warn).not.toHaveBeenCalled()
-})
-```
-
-### Channels and Timing
-
 ```typescript
 import { createLogger } from '@hyperfrontend/logging'
 
 const { error, warn, log, info, debug } = console
 const logger = createLogger(error, warn, log, info, debug)
+
+logger.info('cache warmed') // dropped: a new logger starts at 'error'
+
 logger.setLogLevel('debug')
+const db = logger.channel('db')
+db.info('cache warmed') // [db] cache warmed
 
-// channel() returns a sub-logger that prepends `[prefix]` to every emission.
-// Nested channels chain with `:`; channel('build').channel('rollup') emits `[build:rollup]`.
-const build = logger.channel('build')
-build.info('starting') // [build] starting
-build.channel('rollup').warn(':') // [build:rollup] :
-
-// timed() wraps a sync call: success -> debug "<label> completed in Nms",
-// failure -> error "<label> failed after Nms: <message>" then rethrows.
-const value = build.timed('compute', () => expensiveSync())
-
-// timedAsync() does the same for promise-returning calls and additionally
-// dumps the stack trace to debug on rejection.
-await build.timedAsync('bundle', async () => bundleAsync())
+const rows = await db.timedAsync('query', () => fetchRows())
+// [db] query completed in 12ms
+// a rejection logs "[db] query failed after 12ms: <message>" at error, then rethrows
 ```
+
+Any function that takes console-style arguments is a sink: bind a Winston or Bunyan logger's methods, or pass mock functions in a test. Only the error sink is required; a level you leave out is a no-op.
+
+For plain console output, import the ready-made [`logger`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-logger). It holds the console methods captured when it loads, so a spy set on `console` afterwards never sees its output: give a test a logger of its own.
+
+[Build a CLI with a --verbose mode](https://www.hyperfrontend.dev/docs/guides/instrument-a-cli-with-logging/) puts levels, channels and timing to work in a real command.
 
 ## API Overview
 
-One factory and one ready-made instance. [`createLogger`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-createLogger) takes five plain sink functions in severity order (error, warn, log, info, debug) and hands back a frozen logger; only the first is required, and the rest fall back to no-ops. Each sink you pass is wrapped twice on the way in: once so that a sink which throws (a dead socket, an unserializable object) can never surface at your call site, and once by a level check shared with every other method on the logger. The exported [`logger`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-logger) is that same factory already applied to the console methods, for when you do not need your own sinks.
+[`createLogger`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-createLogger) builds a logger from your sinks, and [`logger`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-logger) is one already built on the console.
 
-Verbosity is one dial rather than a build-time constant. [`setLogLevel`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-Logger-prop-setLogLevel) and [`getLogLevel`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-Logger-prop-getLogLevel) read and write state shared by the whole logger, so an admin endpoint or a signal handler can open the tap on a running process. A [`LogLevel`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-LogLevel) is one of `'none'`, `'error'`, `'warn'`, `'log'`, `'info'` or `'debug'`, and setting one admits it plus everything more severe. Note that [`log`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-LogLevel) outranks [`info`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-LogLevel) here, so a logger at `'log'` still prints warnings and summaries while dropping the play-by-play. A fresh logger starts at `'error'`.
+A [`LogLevel`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-LogLevel) admits itself and every level more severe, from error through warn, log and info to debug; `'none'` silences everything. Note that `'log'` sits above `'info'`, so a logger at `'log'` keeps warnings and summaries and drops the play-by-play. Channels share their root's level, so one [`setLogLevel`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-Logger-prop-setLogLevel) governs them all.
 
-Two affordances do the structuring. [`channel`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-Logger-prop-channel) returns a sub-logger that prepends `[prefix]` as its own leading argument; channels nest and join with a colon, so `logger.channel('release').channel('npm')` emits `[release:npm]`. [`timed`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-Logger-prop-timed) and [`timedAsync`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-Logger-prop-timedAsync) wrap a call and return whatever it returned, emitting `<label> completed in <n>ms` at debug on success and `<label> failed after <n>ms: <message>` at error on failure before rethrowing, so timing instrumentation never changes control flow. On a rejection [`timedAsync`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-Logger-prop-timedAsync) also sends the stack trace to debug.
+[`timed`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-Logger-prop-timed) and [`timedAsync`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-Logger-prop-timedAsync) report success at debug and failure at error, and [`timedAsync`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-Logger-prop-timedAsync) adds the stack trace at debug.
 
-Beside those sit two predicates and a lower-level piece: [`isValidLogger`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-isValidLogger) and [`isValidLogLevel`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-isValidLogLevel) for guarding values that arrive from configuration or a request body, and [`createLogLevelConfig`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-createLogLevelConfig) when you want the priority machinery on its own without any sinks attached.
+[`isValidLogLevel`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-isValidLogLevel) and [`isValidLogger`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-isValidLogger) guard values that arrive from configuration or a request body. [`createLogLevelConfig`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-createLogLevelConfig) is the level logic without any sinks.
 
-Every type, parameter and return shape is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/logging/#api-reference).
+Every type and signature is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/logging/#api-reference).
 
 ## Compatibility
 
@@ -266,7 +156,7 @@ This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyp
 
 **📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/logging)**
 
-- Built on [@hyperfrontend/function-utils](https://github.com/AndrewRedican/hyperfrontend/tree/main/libs/utils/function) for error-resilient execution
+- [@hyperfrontend/nexus](https://www.hyperfrontend.dev/docs/libraries/nexus/) and [@hyperfrontend/network-protocol](https://www.hyperfrontend.dev/docs/libraries/network-protocol/) take a [`Logger`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-Logger) for their diagnostics
 
 ## License
 

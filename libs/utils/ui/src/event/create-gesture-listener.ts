@@ -1,12 +1,17 @@
 import { sqrt } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 
+/** How much further apart two fingers must spread before it counts as a pinch-out, ignoring small jitter. */
+const PINCH_OUT_RATIO = 1.2
+
 /** Callback function invoked when a gesture is detected. */
 export type Callback = () => void
 
 /**
- * Creates a gesture listener that detects mouse/touch interactions and keyboard events with a cleanup function.
+ * Calls back when the user presses Escape or spreads two fingers at least 20% further apart,
+ * the gestures that usually dismiss an overlay. Escape pressed to cancel text composition, as in
+ * an input method editor, is ignored. The touch listeners are passive, so they never delay scrolling.
  *
- * @param callback - The function to execute when a gesture is detected (Escape key or pinch gesture)
+ * @param callback - The function to execute when a gesture is detected (Escape key or pinch-out gesture)
  * @returns A cleanup function to remove all event listeners
  *
  * @example Detecting gestures for overlay
@@ -26,7 +31,7 @@ export function createGestureListener(callback: Callback) {
   let initialDistance: number | null = null
 
   const handleKeyDown = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && !event.isComposing) {
       callback()
     }
   }
@@ -45,7 +50,7 @@ export function createGestureListener(callback: Callback) {
       const touch2 = event.touches[1]
       const currentDistance = getDistance(touch1, touch2)
 
-      if (currentDistance > initialDistance) {
+      if (currentDistance >= initialDistance * PINCH_OUT_RATIO) {
         callback()
         initialDistance = null
       }
@@ -63,15 +68,18 @@ export function createGestureListener(callback: Callback) {
     return sqrt(dx * dx + dy * dy)
   }
 
+  const passive = { passive: true }
   document.addEventListener('keydown', handleKeyDown)
-  document.addEventListener('touchstart', handleTouchStart)
-  document.addEventListener('touchmove', handleTouchMove)
-  document.addEventListener('touchend', handleTouchEnd)
+  document.addEventListener('touchstart', handleTouchStart, passive)
+  document.addEventListener('touchmove', handleTouchMove, passive)
+  document.addEventListener('touchend', handleTouchEnd, passive)
+  document.addEventListener('touchcancel', handleTouchEnd, passive)
 
   return () => {
     document.removeEventListener('keydown', handleKeyDown)
     document.removeEventListener('touchstart', handleTouchStart)
     document.removeEventListener('touchmove', handleTouchMove)
     document.removeEventListener('touchend', handleTouchEnd)
+    document.removeEventListener('touchcancel', handleTouchEnd)
   }
 }

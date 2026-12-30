@@ -69,16 +69,7 @@ export const logger = createLogger(nxLogger.error, nxLogger.warn, nxLogger.log, 
 
 ## Available APIs from @hyperfrontend/logging
 
-The rule dynamically reads the public API from `@hyperfrontend/logging`. Common exports include:
-
-| Export                 | Description                                                               |
-| ---------------------- | ------------------------------------------------------------------------- |
-| `createLogger`         | Factory function to create custom logger instances                        |
-| `logger`               | Pre-configured logger instance using console methods                      |
-| `createLogLevelConfig` | Create log level configuration with filtering                             |
-| `isValidLogger`        | Validate if an object is a proper logger                                  |
-| `Logger`               | TypeScript type for logger interface                                      |
-| `LogLevel`             | Log level type: 'none' \| 'error' \| 'warn' \| 'log' \| 'info' \| 'debug' |
+The rule reads the public API from `@hyperfrontend/logging` when it runs, so a call to any of its exports is allowed. The [logging API reference](https://www.hyperfrontend.dev/docs/libraries/logging/) lists them.
 
 ## Options
 
@@ -92,5 +83,5 @@ This rule has no configurable options.
 
 ## Related Rules
 
-- [no-async-fs-api](./no-async-fs-api.md) - Similar pattern of prohibiting certain APIs
-- [require-node-protocol](./require-node-protocol.md) - Consistent import patterns
+- [no-async-fs-api](../../../../libs/linter/docs/rules/no-async-fs-api.md) - Similar pattern of prohibiting certain APIs
+- [require-node-protocol](../../../../libs/linter/docs/rules/require-node-protocol.md) - Consistent import patterns

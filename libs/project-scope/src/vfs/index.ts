@@ -1,5 +1,5 @@
 /**
- * Virtual filesystem with transactional tree operations, diff generation, and commit/rollback support.
+ * Virtual filesystem: a tree that buffers file changes in memory, with diffs, commit and rollback.
  *
  * @module @hyperfrontend/project-scope/vfs
  */

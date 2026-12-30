@@ -7,19 +7,5 @@ export function generateMetadata(): Metadata {
 }
 
 export default function DataUtilsPage() {
-  return (
-    <LibraryDocPage
-      title="Data Utils"
-      packageName="@hyperfrontend/data-utils"
-      slug="data"
-      category="utils"
-      fallbackDescription="Data manipulation utilities for transforming and validating data structures."
-      fallbackFeatures={[
-        'Data transformation functions',
-        'Object manipulation utilities',
-        'Data validation helpers',
-        'Type-safe data operations',
-      ]}
-    />
-  )
+  return <LibraryDocPage title="Data Utils" packageName="@hyperfrontend/data-utils" slug="data" category="utils" />
 }

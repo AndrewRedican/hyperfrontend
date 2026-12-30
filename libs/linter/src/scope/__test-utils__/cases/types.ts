@@ -4,6 +4,7 @@
  * @module scope/__test-utils__/cases/types
  */
 
+/** File name, source text and the scopes the reference scope manager records for this case */
 export const TYPES = {
   name: 'types.ts',
   source: `type Q1 = typeof value

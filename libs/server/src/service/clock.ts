@@ -2,7 +2,7 @@ import { dateNow } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { clearTimeout, setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 
-/** Time as the kernel reads it, injected so every timer branch is driven by a spec. */
+/** Time as the service reads it, injected so a test can drive every timer. */
 export interface ServiceClock {
   /** Milliseconds on any monotonic or wall scale; only differences are used. The identity entry needs Unix time in milliseconds here and refuses a clock that gives anything else. */
   now(): number

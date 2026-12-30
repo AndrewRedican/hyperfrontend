@@ -48,7 +48,10 @@ export interface GitClientConfig {
   /** Default timeout in milliseconds */
   readonly timeout?: number
 
-  /** Whether to throw on errors */
+  /**
+   * Whether to throw on errors. `createGitClient` does not read it: each operation
+   * documents whether it throws or returns an empty result.
+   */
   readonly throwOnError?: boolean
 }
 

@@ -45,6 +45,7 @@ describe('docsIndex', () => {
     expect([...alpha.entries.values()].map((entry) => `${entry.subpath}=${entry.route}`)).toEqual([
       '=/docs/libraries/alpha/',
       'sub=/docs/libraries/alpha/sub/',
+      'deep=/docs/libraries/alpha/deep/',
       'deep/inner=/docs/libraries/alpha/deep/inner/',
       'dir=/docs/libraries/alpha/dir/',
     ])

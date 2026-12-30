@@ -20,7 +20,7 @@ export interface ResolvedServiceOptions {
   readonly headersTimeoutMs: number
   /** Time allowed to receive one whole request once its head has arrived, in milliseconds. */
   readonly requestTimeoutMs: number
-  /** How long the kernel may wait on the client for the next byte of a body it is reading, in milliseconds. */
+  /** How long the listener may wait on the client for the next byte of a body it is reading, in milliseconds. */
   readonly readIdleTimeoutMs: number
   /** How long an idle kept-alive connection stays open, in milliseconds. */
   readonly keepAliveTimeoutMs: number

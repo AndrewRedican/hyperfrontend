@@ -169,9 +169,9 @@ function assertIntervalVariable(name: string): void {
  * import { formatFiles, updateJson } from '@hyperfrontend/workspace/generators'
  *
  * await serviceGenerator(tree, { name: 'api', skipFormat: true })
- * updateJson<{ metadata?: object }>(tree, 'apps/api/project.json', (project) => ({
+ * updateJson<{ tags?: string[] }>(tree, 'apps/api/project.json', (project) => ({
  *   ...project,
- *   metadata: { deploy: { provider: 'railway', service: 'api', kind: 'service' } },
+ *   tags: ['type:service'],
  * }))
  * await formatFiles(tree)
  * ```

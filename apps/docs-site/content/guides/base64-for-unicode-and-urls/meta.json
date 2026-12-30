@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to base64 text that survives Unicode and URLs",
   "problem": "btoa either throws on emoji or quietly mangles accented text, and the base64 it does produce comes back percent-escaped when it travels in a query parameter.",
+  "description": "Encode any string to base64 without btoa breaking on emoji or accents, plus a URL-safe form for query parameters, in the browser and in Node.",
   "outcome": "Encoding and decoding that round-trips any string, plus a URL-safe form that passes through query parameters and redirects unchanged, from the same API in the browser and in Node.",
   "priority": "P1",
   "packages": ["@hyperfrontend/string-utils"],

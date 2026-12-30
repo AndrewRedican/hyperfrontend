@@ -30,6 +30,8 @@ export interface SchemaProperty {
   readonly type?: string
   /** The value the option takes when a run leaves it unset. */
   readonly default?: unknown
+  /** What each entry of a list holds, for an option whose type is `array`. */
+  readonly items?: SchemaProperty
 }
 
 /** An executor's options schema, as far as the runner reads it. */

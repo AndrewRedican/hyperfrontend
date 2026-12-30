@@ -22,4 +22,17 @@ describe('rgbToHex', () => {
   ])('converts the boundary channels %p, %p, %p to the hex %p', (r: number, g: number, b: number, hex: string) => {
     expect(rgbToHex(r, g, b)).toBe(hex)
   })
+
+  it('rounds fractional channels to the nearest integer', () => {
+    expect(rgbToHex(127.5, 0.4, 254.6)).toBe('#8000ff')
+  })
+
+  it.each([
+    [256, 0, 0, undefined, 'Invalid red'],
+    [0, -1, 0, undefined, 'Invalid green'],
+    [0, 0, NaN, undefined, 'Invalid blue'],
+    [0, 0, 0, 1.5, 'Invalid alpha'],
+  ])('throws for the out-of-range input %p, %p, %p, %p', (r: number, g: number, b: number, a: number | undefined, message: string) => {
+    expect(() => rgbToHex(r, g, b, a)).toThrow(message)
+  })
 })

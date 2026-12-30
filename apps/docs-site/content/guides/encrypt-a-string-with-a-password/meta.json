@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to encrypt and decrypt a string with a password",
   "problem": "I need to store an API key, a token, or a note encrypted under a password, and I do not want to hand-roll key derivation, salts, and initialisation vectors around the Web Crypto API.",
+  "description": "Encrypt an API key or token under a password with AES-GCM and PBKDF2 over Web Crypto, store it as base64 text, and handle a wrong password by name.",
   "outcome": "A value encrypted under a password, stored as base64 text, decrypted back in a separate process, with the wrong-password case handled by name rather than by message text.",
   "priority": "P0",
   "packages": ["@hyperfrontend/cryptography", "@hyperfrontend/string-utils"],

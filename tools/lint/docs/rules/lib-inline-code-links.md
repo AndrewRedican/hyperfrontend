@@ -46,11 +46,7 @@ Applies to every markdown file under a publishable library (a project whose `pro
 
 ## Options
 
-| Option         | Type     | Default                         | Description                                                                             |
-| -------------- | -------- | ------------------------------- | --------------------------------------------------------------------------------------- |
-| `siteUrl`      | `string` | `https://www.hyperfrontend.dev` | Origin of the documentation site; every resolved link is published under it.            |
-| `docsSiteRoot` | `string` | `apps/docs-site`                | The site's project, relative to the workspace root, whose routes say which pages exist. |
-| `repoUrl`      | `string` | the workspace manifest's        | Browsable repository URL, for links to declaring source files.                          |
+This rule has no options. Links resolve against the documentation site at `https://www.hyperfrontend.dev`, whose routes the rule reads from `apps/docs-site`, and against the repository URL the workspace's root manifest declares; without one, repository links are not checked.
 
 ## Examples
 

@@ -4,6 +4,7 @@
  * @module scope/__test-utils__/cases/script
  */
 
+/** File name, source text and the scopes the reference scope manager records for this case */
 export const SCRIPT = {
   name: 'script.ts',
   source: `var top = 1

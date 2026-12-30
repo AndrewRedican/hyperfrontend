@@ -4,6 +4,7 @@
  * @module scope/__test-utils__/cases/export-assignment
  */
 
+/** File name, source text and the scopes the reference scope manager records for this case */
 export const EXPORT_ASSIGNMENT = {
   name: 'export-assignment.ts',
   source: `const something = 1

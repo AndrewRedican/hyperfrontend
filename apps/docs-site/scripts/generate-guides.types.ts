@@ -64,6 +64,24 @@ export interface GuideRelated {
 }
 
 /**
+ * A place in this repository where what a guide sets up runs for real, as a `meta.json` names it.
+ */
+export interface GuideSourceLink {
+  /** Short label naming what the code is, e.g. 'Log service' */
+  label: string
+  /** Workspace-relative path of the file or directory, forward slashes */
+  path: string
+}
+
+/**
+ * A {@link GuideSourceLink} with the address its path has on the repository's host.
+ */
+export interface ResolvedGuideSourceLink extends GuideSourceLink {
+  /** Absolute address of the file or directory page on the main branch */
+  href: string
+}
+
+/**
  * Guide metadata schema (guide-meta v1), authored as `meta.json` beside `guide.md`.
  */
 export interface GuideMeta {
@@ -86,6 +104,8 @@ export interface GuideMeta {
   title: string
   /** The reader problem this guide solves; primary index and discovery text */
   problem: string
+  /** The sentence a search result and a link card show under the guide's title: what the reader gets from it, written to be read alone, within the snippet budget of src/lib/page-description.ts */
+  description: string
   /** What the reader has working at the end */
   outcome: string
   /** Editorial priority */
@@ -98,6 +118,8 @@ export interface GuideMeta {
   snippetSources?: string[]
   /** Slug of the shipped demo this guide is built on, for demo-backed guides */
   demo?: string
+  /** Code of this repository that runs what the guide sets up, as a worked example to read beside it */
+  sourceLinks?: GuideSourceLink[]
   /** Reader skill level */
   complexity?: 'beginner' | 'intermediate' | 'advanced'
   /** Estimated completion time in minutes */
@@ -154,6 +176,8 @@ export interface GuideIndexEntry {
   title: string
   /** The reader problem this guide solves */
   problem: string
+  /** The guide's search and link-card description */
+  description: string
   /** What the reader has working at the end */
   outcome: string
   /** Editorial priority */
@@ -164,6 +188,8 @@ export interface GuideIndexEntry {
   verification: GuideVerification
   /** Slug of the shipped demo this guide is built on, if any */
   demo?: string
+  /** Code of this repository that runs what the guide sets up, each with its address */
+  sourceLinks?: ResolvedGuideSourceLink[]
   /** Reader skill level */
   complexity?: GuideMeta['complexity']
   /** Estimated completion time in minutes */

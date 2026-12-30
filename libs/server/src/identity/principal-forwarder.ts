@@ -33,7 +33,7 @@ export interface PrincipalForwarderOptions {
 export interface PrincipalForwarder {
   /**
    * The header's value for one request. Rejects with a `TypeError` for a principal outside the alphabets and bounds of one, a method outside its rule,
-   * a target the kernel would refuse, or a value longer than 8192 characters.
+   * a target the listener would refuse, or a value longer than 8192 characters.
    */
   sign(principal: Principal, request: ForwardedRequest): Promise<string>
 }
@@ -65,7 +65,7 @@ function forwarderProblems(given: Readonly<Record<string, unknown>>, clock: Serv
 /**
  * Builds the signer a gateway forwards a verified caller with. Each value is good for one request of one receiving service: it is signed with HMAC-SHA-256
  * under a key derived from the ring's first secret for that service's name, and bound to the method, the canonical path and the query of the request, for a short time.
- * The path and the query are what the kernel's own target reading makes of the target, the same function the receiving listener runs, so the two cannot spell one path two ways.
+ * The path and the query are what the listener's reading of a target makes of it, the same function the receiving listener runs, so the two cannot spell one path two ways.
  * The body of the request is not bound, with or without a store on the receiving side.
  * The key is symmetric and the trust pairwise: one ring per receiving service, held by that service and its gateway, and by nobody else.
  * Whoever can verify can also sign, so a receiving service that is taken over can forge callers towards itself, and towards a neighbour as well when the two share a ring.
@@ -112,7 +112,7 @@ export function createPrincipalForwarder(options: PrincipalForwarderOptions, dep
       }
       const canonical = typeof target === 'string' ? canonicalTarget(target) : null
       if (canonical === null) {
-        throw createTypeError('sign: the target must be a request target the kernel accepts.')
+        throw createTypeError('sign: the target must be a request target the listener accepts.')
       }
       const key = keys(keyId)
       if (key === null) {

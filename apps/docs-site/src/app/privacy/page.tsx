@@ -9,7 +9,7 @@ import Link from 'next/link'
 export const metadata = getPageMetadata({
   title: 'Privacy',
   description:
-    'What this site stores and measures, and what Forge, the Git host at git.hyperfrontend.dev, does with the data Google sign-in gives it: what is kept, where, for how long, and who sees it.',
+    'What this site stores and measures, and what Forge, the Git host at git.hyperfrontend.dev, keeps from Google sign-in: where, for how long, and who sees it.',
   path: '/privacy/',
 })
 

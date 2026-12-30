@@ -41,55 +41,31 @@
   </a>
 </p>
 
-Comprehensive data structure manipulation with circular reference handling and custom class support.
+Walk, compare, clone and search nested data, following circular references and classes you register, such as Map or your own models.
 
 • 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/data/)
 • 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fdata-utils)
 
 ## What is @hyperfrontend/data-utils?
 
-@hyperfrontend/data-utils provides industrial-strength utilities for inspecting, transforming, and comparing complex JavaScript data structures. Unlike basic utility libraries that fail on circular references or treat custom classes as generic objects, this library handles self-referential structures safely and allows registration of custom classes (Maps, Sets, domain models) with specialized traversal logic.
-
-The library centers around a powerful `traverse()` function that recursively walks any data structure with configurable depth control, executing callbacks at each node. Built on this foundation are specialized utilities: deep equality comparison ([`isIdentical`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-isIdentical)), selective cloning with filtering ([`selectiveCopy`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-selectiveCopy)), circular reference detection ([`hasCircularReference`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-hasCircularReference)), path-based searches ([`locateKey`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-locateKey), [`locateText`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-locateText)), and structural transformations ([`renameKey`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-renameKey), [`removeKey`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-removeKey), [`replaceText`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-replaceText)). An enhanced type system via `getType()` distinguishes null, arrays, and custom classes beyond native `typeof`.
+@hyperfrontend/data-utils walks, compares, clones and edits nested JavaScript data. It can follow self-referential structures without overflowing the stack, and it can be taught to look inside classes, such as a `Map` or your own domain model, so they are walked, compared and cloned like plain objects.
 
 ### Key Features
 
-- **[Circular Reference Detection](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-locateCircularReference)** - Identify and locate self-referential structures without stack overflow
-- **[Custom Class Registration](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-registerIterableClass)** - Teach utilities how to traverse Maps, Sets, or domain-specific classes with custom operators
-- **[Deep Data Traversal](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-traverse)** - Walk nested structures with depth control, callbacks, and early exit support
-- **[Structural Deep Equality](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-isIdentical)** - Compare objects with circular references using position-aware reference tracking
-- **[Selective Deep Cloning](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-selectiveCopy)** - Copy data structures with predicate filtering and circular reference preservation
-- **[Path-Based Search](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-locateKey)** - Locate keys or text values anywhere in nested structures with regex support
-- **[In-Place Transformations](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-renameKey)** - Rename keys, remove properties, or replace text throughout data trees
-- **[Enhanced Type Detection](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-getType)** - Distinguish null, arrays, and registered classes beyond standard typeof
-- **Zero External Dependencies** - Self-contained implementation with no third-party runtime dependencies
-- **Prototype Pollution Protection** - Automatically filters `__proto__` during cloning operations
+- **[Custom class registration](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-registerIterableClass)** - register a class once and every function walks, compares and clones inside its instances
+- **[Cycle location](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-locateCircularReference)** - the path of every back reference, not only a yes or no
+- **[Deep equality across cycles](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-isIdentical)** - two self-referential graphs are equal when their loops point back to the same places
+- **[Selective cloning](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-selectiveCopy)** - drop values by predicate, get a list of what was left out, and keep the loops; `__proto__` keys are never copied
+- **[Path search and in-place edits](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-locateKey)** - find keys or text by string or regex, then rename, remove or replace them
+- **[Type detection](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-getType)** - tells `null`, arrays and registered classes apart where `typeof` says `'object'`
 
 ### Architecture Highlights
 
-Custom types are taught to the library through [`registerIterableClass`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-registerIterableClass), which takes a class plus four operators ([`getKeys`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-IterableOperators-prop-getKeys), [`read`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-IterableOperators-prop-read), [`write`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-IterableOperators-prop-write), [`remove`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-IterableOperators-prop-remove)) and an optional [`instantiate`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-RegisteredIterableClassEntry-prop-instantiate). Once registered, a class is traversed, compared, and cloned by the same functions that handle plain objects. Circular references are found by tracking the references actually visited, not by capping depth, so a deep but acyclic structure is never mistaken for a loop.
+A cycle is a value that contains itself. It is found by tracking the references on the current path, not by capping depth, so a deep structure is never mistaken for a loop, and an object shared by two branches is not a cycle.
 
 ## Why Use @hyperfrontend/data-utils?
 
-### Handle Real-World Data Structures with Circular References
-
-Production applications frequently encounter circular references in DOM nodes, framework state (React, Vue), ORM models with bidirectional relationships, and graph structures. Standard `JSON.stringify()` throws on circular references, and naive recursive algorithms cause stack overflow. This library detects circular dependencies safely and handles them appropriately - `isIdentical()` compares structures with matching circular patterns, `selectiveCopy()` preserves or breaks cycles as needed, and `hasCircularReference()` validates data before serialization.
-
-### Work with Custom Classes Beyond Plain Objects
-
-Generic utility libraries treat all objects identically, failing to traverse Maps, Sets, or custom data structures correctly. If your application uses `Map` for caching, `Set` for unique collections, or domain classes (User, Order, Graph nodes), generic utilities miss their internal state. Register custom classes once with `registerIterableClass()`, defining how to read keys, access values, and create instances - then every utility ([`traverse`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-traverse), [`isIdentical`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-isIdentical), [`selectiveCopy`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-selectiveCopy)) automatically handles your custom types.
-
-### Deep Equality Without Manual Implementation
-
-Implementing reliable deep equality is deceptively complex - must handle primitives, nested objects, arrays, functions, dates, circular references, and custom classes. Testing frameworks often provide basic deep equality that fails on edge cases. This library's `isIdentical()` handles all JavaScript types correctly, compares functions by string representation, tracks circular reference positions (not just existence), and works with registered custom classes. Replace brittle manual comparisons with battle-tested equality checking.
-
-### Surgical Data Transformations Without Manual Recursion
-
-Common operations like "rename all 'id' keys to '\_id'" or "remove all null values from nested config" require recursive tree walking with careful state management. Manual implementations are error-prone (stack overflow, circular references, prototype pollution). Functions like `renameKey()`, `removeKey()`, and `replaceText()` handle recursion, depth control, and edge cases automatically. Transform deeply nested API responses, sanitize user data, or migrate data structures without writing custom traversal logic.
-
-### Type-Safe Data Inspection for Runtime Validation
-
-Runtime type validation requires distinguishing null from objects, arrays from plain objects, and custom classes from generic objects - but `typeof null === 'object'` and `typeof []  === 'object'`. The `getType()` function returns precise types ('null', 'array', 'CustomClassName') and integrates with class registration. Use it to build robust runtime validators, safely access properties, or implement multi-method dispatch based on actual runtime types.
+`JSON.stringify` throws on a cycle. Lodash's isEqual and cloneDeep, and `structuredClone`, cope with cycles, but they answer only yes, no or a copy. This package also tells you where: [`locateCircularReference`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-locateCircularReference) returns the path of each back reference, and the searches and edits return the paths they matched or changed. It also sees inside any class you register, through operators you supply, so a model that keeps its data behind methods is compared and cloned by its contents. In return, an object it was not taught, such as a `Date`, is handled as a plain object (see [Limitations](#limitations)).
 
 ## Installation
 
@@ -99,64 +75,25 @@ npm install @hyperfrontend/data-utils
 
 ## Quick Start
 
-### Enhanced Type Detection
+### Cyclic data
 
 ```typescript
-import { getType, registerClassTypes } from '@hyperfrontend/data-utils'
+import { isIdentical, locateCircularReference, selectiveCopy, setConfig } from '@hyperfrontend/data-utils'
 
-getType(null) // 'null' (not 'object')
-getType([1, 2, 3]) // 'array' (not 'object')
-getType(new Map()) // 'object' (unless registered)
+const user: Record<string, unknown> = { name: 'Ada' }
+user['cart'] = { owner: user }
 
-// After registering custom class
-class User {}
-registerClassTypes(User)
-getType(new User()) // 'User'
-```
+// One back reference, from ['cart', 'owner'] to the root
+locateCircularReference(user, '*')
 
-### Deep Equality with Circular References
-
-```typescript
-import { isIdentical, setConfig } from '@hyperfrontend/data-utils'
-
-const obj1 = { a: 1, b: { c: 2 } }
-const obj2 = { a: 1, b: { c: 2 } }
-isIdentical(obj1, obj2) // true (deep equality)
-
-// Circular references need reference tracking; without it the comparison recurses until the stack overflows
+// Comparing or cloning cyclic data needs tracking on, or the stack overflows
 setConfig({ detectCircularReferences: true })
 
-const circular1 = { name: 'node' }
-circular1.self = circular1
-const circular2 = { name: 'node' }
-circular2.self = circular2
-isIdentical(circular1, circular2) // true (circular patterns match)
+const { clone } = selectiveCopy(user) // a copy with its own loop
+isIdentical(user, clone) // true
 ```
 
-### Traverse Data Structures
-
-```typescript
-import { traverse } from '@hyperfrontend/data-utils'
-
-const data = { user: { name: 'Alice', age: 30 }, settings: { theme: 'dark' } }
-
-// Collect all string values
-const strings = []
-traverse(
-  data,
-  (key, value, path, state) => {
-    if (typeof value === 'string') state.strings.push(value)
-  },
-  { depth: [0, '*'] },
-  { strings }
-)
-// strings: ['Alice', 'dark']
-
-// Search with depth limits
-traverse(data, callback, { depth: [0, 2] }, state) // Only 2 levels deep
-```
-
-### Selective Deep Cloning
+### Cloning without some fields
 
 ```typescript
 import { selectiveCopy } from '@hyperfrontend/data-utils'
@@ -166,119 +103,51 @@ const data = {
   settings: { theme: 'dark' },
 }
 
-// Clone without sensitive fields
-const { clone: sanitized, skipped } = selectiveCopy(data, {
+const { clone, skipped } = selectiveCopy(data, {
   include: (value, path, key) => key !== 'password',
 })
-// sanitized: { user: { id: 1, name: 'Alice' }, settings: { theme: 'dark' } }
-// skipped: [{ target: 'secret', path: ['user', 'password'], key: 'password', dataType: 'string' }]
-
-// Clone only specific paths
-const { clone: partial } = selectiveCopy(data, {
-  include: (value, path) => path[0] === 'user',
-})
-// partial: { user: { id: 1, name: 'Alice', password: 'secret' } }
+// clone: { user: { id: 1, name: 'Alice' }, settings: { theme: 'dark' } }
+// skipped: the password, with its path ['user', 'password']
 ```
 
-### Detect and Locate Circular References
-
-```typescript
-import { hasCircularReference, locateCircularReference } from '@hyperfrontend/data-utils'
-
-const obj = { a: 1 }
-obj.self = obj
-
-hasCircularReference(obj) // true
-
-const locations = locateCircularReference(obj)
-// locations: [CircularReference { location: { path: ['self'] }, target: { path: [] } }]
-// Meaning: path ['self'] references the root object
-// One result by default: pass '*' as the second argument to get every cycle in the graph
-```
-
-### Search for Keys and Values
-
-```typescript
-import { locateKey, locateText } from '@hyperfrontend/data-utils'
-
-const data = {
-  user: { userId: 1, name: 'Alice' },
-  admin: { userId: 2, name: 'Bob' },
-}
-
-// Find all paths containing 'userId'
-locateKey(data, 'userId')
-// [['user', 'userId'], ['admin', 'userId']]
-
-// Find keys matching pattern
-locateKey(data, /user/i)
-// [['user'], ['user', 'userId'], ['admin', 'userId']]
-
-// Find values containing text
-locateText(data, 'Alice')
-// [['user', 'name']]
-```
-
-### Transform Data In-Place
-
-```typescript
-import { renameKey, removeKey, replaceText } from '@hyperfrontend/data-utils'
-
-const data = { user_id: 1, user_name: 'Alice' }
-
-// Rename keys throughout structure
-renameKey(data, 'user_id', 'userId')
-// { userId: 1, user_name: 'Alice' }
-
-// Replace text in all string values
-replaceText(data, 'Alice', 'Bob')
-// { userId: 1, user_name: 'Bob' }
-
-// Remove keys by pattern
-removeKey(data, /^user_/)
-// { userId: 1 } (removes keys starting with 'user_')
-```
-
-### Register Custom Classes
+### Your own classes
 
 ```typescript
 import { isIdentical, registerIterableClass, selectiveCopy } from '@hyperfrontend/data-utils'
 
 class Graph {
-  nodes = new Map()
-  addNode(id, value) {
-    this.nodes.set(id, value)
-  }
+  nodes = new Map<string, unknown>()
 }
 
-// Register as traversable type
 registerIterableClass(
   Graph,
-  (graph) => Array.from(graph.nodes.keys()).map(String), // getKeys
-  (graph, key) => graph.nodes.get(key), // read
-  (graph, value, key) => graph.nodes.set(key, value), // write
-  (graph, key) => graph.nodes.delete(key), // remove
-  () => new Graph() // instantiate
+  (graph) => Array.from(graph.nodes.keys()), // getKeys
+  (graph, key) => graph.nodes.get(String(key)), // read
+  (graph, value, key) => graph.nodes.set(String(key), value), // write
+  (graph, key) => graph.nodes.delete(String(key)) // remove
 )
 
-// Now all utilities work with Graph instances
 const g1 = new Graph()
-g1.addNode('a', 1)
-const { clone: g2 } = selectiveCopy(g1) // Deep clone works, and g2 is a Graph
+g1.nodes.set('a', { x: 1 })
+
+const { clone: g2 } = selectiveCopy(g1) // a Graph, with its node copied
 isIdentical(g1, g2) // true
 ```
 
 ## API Overview
 
-There is one walker. [`traverse`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-traverse) recurses through anything iterable and calls your callback at every data point with `(key, value, path, state, parent)`, where [`path`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-traverse) is the list of keys that got there and [`state`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-traverse) is an object you hand in and get back. Most of the rest of the package is a callback over it: [`locateKey`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-locateKey), [`locateText`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-locateText), [`renameKey`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-renameKey), [`removeKey`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-removeKey) and [`replaceText`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-replaceText) differ only in what their callback does at each node, and all five return the same `string[][]` of paths they acted on. The factory behind it, [`createTraversal`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-createTraversal), is exported too, so a walk with a different admission rule is one call away.
+Everything is built on one walker. [`traverse`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-traverse) calls your callback at every value with its key, the value and its path from the root, and returns the state object you pass in. [`locateKey`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-locateKey), [`locateText`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-locateText), [`renameKey`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-renameKey), [`removeKey`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-removeKey) and [`replaceText`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-replaceText) are callbacks over it, and each returns the paths it matched or changed. [`createTraversal`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-createTraversal) builds a walker that calls back only where your condition holds.
 
-Back references are opt in, because tracking them costs. [`setConfig`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-setConfig) with `{ detectCircularReferences: true }` swaps that plain recursion for one that keeps a stack of the references on the path down to the value it is visiting, which is what lets [`isIdentical`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-isIdentical) compare two self-referential graphs and [`selectiveCopy`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-selectiveCopy) rebuild the loops inside its clone. With the flag off both assume an acyclic structure, and a cycle overflows the stack.
+Cycle tracking is off by default, because it costs. Turn it on with [`setConfig`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-setConfig) before [`isIdentical`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-isIdentical), [`selectiveCopy`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-selectiveCopy) or a walk meets cyclic data; without it, a cycle overflows the stack. [`hasCircularReference`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-hasCircularReference) and [`locateCircularReference`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-locateCircularReference) turn it on for their own call, so they are safe on any value.
 
-Two functions never need the flag, because they set it for the length of their own call: [`hasCircularReference`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-hasCircularReference) answers yes or no, and [`locateCircularReference`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-locateCircularReference) reports where each cycle was found and what it points back to, one by default and all of them if you pass `'*'`. Note that [`selectiveCopy`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-selectiveCopy) resolves to `{ clone, skipped }`, so the data points it left out stay inspectable instead of vanishing.
-
-Out of the box only arrays and plain objects are traversable; everything else is a leaf the walk stops at. [`registerIterableClass`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-registerIterableClass) is how that list grows. Give it a class plus four operators ([`getKeys`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-IterableOperators-prop-getKeys), [`read`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-IterableOperators-prop-read), [`write`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-IterableOperators-prop-write), [`remove`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-IterableOperators-prop-remove)) and an optional [`instantiate`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-RegisteredIterableClassEntry-prop-instantiate), and from that point every function above reads and writes inside its instances exactly as it does a plain object: [`getType`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-getType) reports the class name rather than `'object'`, searches descend into it, and [`selectiveCopy`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-selectiveCopy) rebuilds a real instance rather than an object literal. One registration is what turns a `Map`, a `Set` or your own domain model into a first-class traversable type.
+Out of the box the package knows arrays and plain objects. [`registerIterableClass`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-registerIterableClass) adds a class with four operators and an optional factory for new instances. From then on [`getType`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-getType) reports the class name, searches and edits reach inside it, and [`selectiveCopy`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-selectiveCopy) returns a real instance. [`registerClassTypes`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-registerClassTypes) names a class for [`getType`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-getType) alone: its instances are compared and copied by reference.
 
 Every option, callback signature and result type is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-reference).
+
+## Limitations
+
+- **Objects it was not taught are plain objects.** Any object that is not an array, a plain object or a registered class is read by its own enumerable keys. [`isIdentical`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-isIdentical) therefore finds two different dates, or a filled `Map` and `{}`, equal, and [`selectiveCopy`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-selectiveCopy) clones a `Date` as `{}` and a class instance as an object literal. Register the class with [`registerIterableClass`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-registerIterableClass) to compare and clone its contents, or with [`registerClassTypes`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-registerClassTypes) to keep its instances by reference.
+- **Configuration and registrations are module-wide.** [`setConfig`](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-setConfig) and the register functions change behaviour for every caller of the package in the same runtime.
 
 ## Compatibility
 
@@ -325,7 +194,7 @@ Every option, callback signature and result type is in the [API reference](https
 
 ### Dependencies
 
-None: zero external dependencies.
+One runtime dependency, [`@hyperfrontend/immutable-api-utils`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/); nothing from outside hyperfrontend.
 
 ## Part of hyperfrontend
 

@@ -34,8 +34,8 @@ The rule scans the configured `libraryDirectories` for library-type projects (th
 
 Path mappings that don't correspond to a library's `exports` field are preserved as long as the source file exists. This allows:
 
-- **Nx plugins**: Plugins that use `generators`/`executors` fields instead of `exports`
-- **Legacy packages**: Packages that predate the `exports` convention
+- **Plugins**: Packages read through `executors.json` or `generators.json` rather than an `exports` map
+- **Packages without an `exports` map**
 - **Custom mappings**: Any valid path where the file exists
 
 Only mappings pointing to non-existent files are flagged for removal.
@@ -126,7 +126,7 @@ The rule detects stale path mappings where the source file no longer exists:
 }
 ```
 
-Note: A path mapping for an "unknown" package (one without `exports` in `package.json`) is preserved if the source file exists. This supports Nx plugins and other packages that don't use the `exports` convention.
+Note: A path mapping for an "unknown" package (one without `exports` in `package.json`) is preserved if the source file exists. This supports plugins and other packages without an `exports` map.
 
 ## Autofix
 
@@ -139,9 +139,9 @@ This rule provides automatic fixing:
 
 ## Options
 
-### `libraryDirectories` (required)
+### `libraryDirectories`
 
-An array of directory paths (relative to workspace root) to scan for library-type projects. Each directory is recursively searched for projects with `projectType: "library"` in their `project.json`.
+An array of directory paths (relative to workspace root) to scan for library-type projects. It defaults to an empty list, with which the rule finds no library and checks nothing. Each directory is recursively searched for projects with `projectType: "library"` in their `project.json`.
 
 ### `excludePatterns` (optional)
 
@@ -155,7 +155,7 @@ export default [
   {
     files: ['tsconfig.base.json'],
     rules: {
-      '@hyperfrontend/lib-tsconfig-paths': [
+      'workspace/lib-tsconfig-paths': [
         'error',
         {
           libraryDirectories: ['libs', 'plugins', 'tools'],

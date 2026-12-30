@@ -57,8 +57,8 @@ The architecture is composed of specialized libraries that layer on top of each 
 
 `@hyperfrontend/nexus` implements a session protocol over the browser's `postMessage` API. It provides secure, contract-validated messaging between browser contexts (iframes, windows, tabs).
 
-> **Canonical protocol story.** The session model described here — wire handshake, pinned
-> origins, versioned contracts, the four-state heartbeat, and polite teardown — is the
+> **Canonical protocol story.** The session model described here (wire handshake, pinned
+> origins, versioned contracts, the four-state heartbeat, and polite teardown) is the
 > canonical description of the shipped runtime. The article
 > [Microfrontends from first principles](apps/docs-site/content/articles/microfrontends-from-first-principles.md)
 > derives the same model from scratch and is the canonical rationale; the per-library
@@ -114,7 +114,7 @@ flowchart TB
 
 ### Connection Protocol
 
-Channels establish sessions through a wire handshake — REQUEST, ACCEPT, OPEN — and nothing
+Channels establish sessions through a wire handshake (REQUEST, ACCEPT, OPEN), and nothing
 opens without it:
 
 ```mermaid

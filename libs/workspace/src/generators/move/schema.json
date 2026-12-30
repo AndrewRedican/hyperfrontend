@@ -1,45 +1,47 @@
 {
   "$schema": "http://json-schema.org/schema",
+  "description": "Relocate a project under another directory and bring its names, aliases and references along.",
   "type": "object",
   "properties": {
     "project": {
+      "description": "The project moved",
       "type": "string",
-      "description": "The project name to move",
       "$default": {
         "$source": "argv",
         "index": 0
       }
     },
     "destination": {
+      "description": "The directory the project's directory moves under, relative to the root, such as `libs/utils`",
       "type": "string",
-      "description": "Destination directory relative to workspace root (e.g., 'libs/utils')",
       "$default": {
         "$source": "argv",
         "index": 1
       }
     },
     "newName": {
-      "type": "string",
-      "description": "New name for the project's directory. Defaults to the current directory name."
+      "description": "The new name of the project's directory; the current one when unset",
+      "type": "string"
     },
     "projectName": {
-      "type": "string",
-      "description": "The project's new name, when the names are updated. Defaults to the directory's name."
+      "description": "The project's new name, when the names are updated; the directory's name when unset",
+      "type": "string"
     },
     "packageName": {
-      "type": "string",
-      "description": "The package's new name, when the names are updated. Defaults to the directory's name under the package's current scope."
+      "description": "The package's new name, when the names are updated; the directory's name under the package's current scope when unset",
+      "type": "string"
     },
     "updateName": {
+      "description": "Whether the project's and the package's names follow the new location",
       "type": "boolean",
-      "description": "Update the project name and the package name to follow the new location",
       "default": true
     },
     "skipFormat": {
-      "type": "boolean",
       "description": "Skip formatting the generated files",
+      "type": "boolean",
       "default": false
     }
   },
-  "required": ["project", "destination"]
+  "required": ["project", "destination"],
+  "additionalProperties": false
 }

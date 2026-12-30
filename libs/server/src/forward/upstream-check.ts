@@ -109,7 +109,7 @@ const LONGEST_NAME = 253
  *
  * @example Telling a host name from an address and a pattern
  * ```typescript
- * isHostName('run-state.railway.internal') // true
+ * isHostName('runs.svc.internal') // true
  * isHostName('10.0.0.1') // false
  * isHostName('*.example') // false
  * ```
@@ -135,8 +135,8 @@ export function isHostName(value: unknown): value is string {
  *
  * @example Admitting the names under a private domain
  * ```typescript
- * admitsPlainHttp(['.railway.internal'], 'run-state.railway.internal') // true
- * admitsPlainHttp(['.railway.internal'], 'railway.internal') // false
+ * admitsPlainHttp(['.svc.internal'], 'runs.svc.internal') // true
+ * admitsPlainHttp(['.svc.internal'], 'svc.internal') // false
  * ```
  */
 export function admitsPlainHttp(entries: readonly string[], host: string): boolean {
@@ -274,7 +274,7 @@ function rangeIssues(value: unknown, member: string, code: string, lowest: numbe
  *
  * @example Judging an upstream on the private network
  * ```typescript
- * upstreamIssues({ origin: 'http://run-state.railway.internal:8080', name: 'runs', plainHttpHosts: ['.railway.internal'] }) // []
+ * upstreamIssues({ origin: 'http://runs.svc.internal:8080', name: 'runs', plainHttpHosts: ['.svc.internal'] }) // []
  * upstreamIssues({ origin: 'http://run-state.example', name: 'runs' }).map((found) => found.code) // ['origin-plain-http']
  * ```
  */

@@ -13,4 +13,8 @@ describe('getLastKeyInMap', () => {
 
     expect({ afterFirstSet, afterSecondSet }).toEqual({ afterFirstSet: 'hello', afterSecondSet: 'world' })
   })
+
+  it('returns undefined for an empty map', () => {
+    expect(getLastKeyInMap(new Map())).toBeUndefined()
+  })
 })

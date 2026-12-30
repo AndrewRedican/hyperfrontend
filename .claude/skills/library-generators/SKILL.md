@@ -60,7 +60,7 @@ Besides the project's own files and the E2E project, the generator registers the
 | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `.github/workflows/ci-main.yml`                            | `"flag:path"` in the `LIBS` array, alphabetical within the libs group or the utils group                         |
 | `README.md`                                                | Row in the Packages table after the package the ecosystem hierarchy places before it; summary count              |
-| `apps/docs-site/scripts/generate-docs.ts`                  | `LIBRARIES` entry; `LIBRARY_SLUGS` entry for a core or supporting package                                        |
+| `apps/docs-site/scripts/generate-docs.ts`                  | `LIBRARIES` entry                                                                                                |
 | `apps/docs-site/src/lib/content.ts`                        | `LIBRARIES` entry with every export's entry point and the architecture document when `ARCHITECTURE.md` exists    |
 | `apps/docs-site/src/lib/navigation.ts`                     | Entry in the section's array at its alphabetical position, its secondary exports nested by path segment          |
 | `apps/docs-site/src/lib/ecosystem.ts`                      | Package appended to the `--ecosystemTier` level of `ECOSYSTEM_TIERS`                                             |

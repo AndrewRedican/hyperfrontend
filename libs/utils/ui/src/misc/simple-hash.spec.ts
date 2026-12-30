@@ -1,29 +1,28 @@
+import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import { simpleHash } from './simple-hash'
 
 describe('simpleHash function', () => {
   it('produces the same hash for the same input', () => {
-    const input1 = 'Hello, world!'
-    const hash1 = simpleHash(input1)
-    const input2 = 'Hello, world!'
-    const hash2 = simpleHash(input2)
-
-    expect(hash1).toBe(hash2)
+    expect(simpleHash('Hello, world!')).toBe(simpleHash('Hello, world!'))
   })
 
-  it('produces a 6 character hash', () => {
-    const input = 'Hello, world!'
-    const hash = simpleHash(input)
-
-    expect(hash.length).toBe(6)
+  it('produces six lowercase base-36 characters', () => {
+    const inputs = ['', 'a', 'Hello, world!', 'user@example.com', '-', 'x'.repeat(1000)]
+    expect(inputs.filter((input) => !/^[0-9a-z]{6}$/.test(simpleHash(input)))).toEqual([])
   })
 
   it('produces different hashes for different inputs', () => {
-    const input1 = 'Hello, world!'
-    const hash1 = simpleHash(input1)
-    const input2 = 'Hello, OpenAI!'
-    const hash2 = simpleHash(input2)
+    expect(simpleHash('Hello, world!')).not.toBe(simpleHash('Hello, OpenAI!'))
+  })
 
-    expect(hash1).not.toBe(hash2)
+  it('keeps inputs that differ only in their last character apart', () => {
+    const hashes = createSet<string>()
+    for (let i = 0; i < 2000; i++) hashes.add(simpleHash(`user-${i}`))
+    expect(hashes.size).toBe(2000)
+  })
+
+  it('returns the documented value', () => {
+    expect([simpleHash('user-1'), simpleHash('user-2')]).toEqual(['x69b70', 'e3z26p'])
   })
 })

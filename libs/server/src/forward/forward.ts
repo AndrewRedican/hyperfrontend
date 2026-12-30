@@ -68,7 +68,7 @@ interface Target {
   readonly clock: ServiceClock
 }
 
-// note: The defaults of an upstream's bounds: a request of a minute, and a body of 1 MiB, more than the kernel's buffered default since it streams.
+// note: The defaults of an upstream's bounds: a request of a minute, and a body of 1 MiB, more than the default cap of a buffered body read since it streams.
 const DEFAULT_ANSWER_TIMEOUT_MS = 60000
 const DEFAULT_MAX_BODY_BYTES = 1048576
 
@@ -106,7 +106,7 @@ function errorCode(error: NodeJS.ErrnoException): string {
 }
 
 /**
- * Reads how a request's body is framed, as the kernel admitted it: a declared length above 0, chunked, or none.
+ * Reads how a request's body is framed, as the listener admitted it: a declared length above 0, chunked, or none.
  *
  * @param request - The client's request.
  * @returns The framing to send upstream.
@@ -120,7 +120,7 @@ function framingOf(request: ServiceRequest): Framing {
 
 /**
  * Sends one request upstream and answers with what comes back. The request's head goes out with the forwarder's framing; a body waits for
- * the upstream's `100 Continue` and is then piped from the kernel's stream. A final head becomes the response, its body streamed through a
+ * the upstream's `100 Continue` and is then piped from the request's body stream. A final head becomes the response, its body streamed through a
  * `PassThrough`. Every wait on the upstream is bounded by `answerTimeoutMs`, and the context's abort destroys everything.
  *
  * @param target - What the step settled when it was built.
@@ -181,7 +181,7 @@ function relay(target: Target, request: ServiceRequest, context: BaseContext): P
       try {
         claimed = request.body.stream(target.maxBodyBytes)
       } catch {
-        // why: the entry's check cannot see a body read after it, by a step that called next() and then read, nor judge one without the kernel's member; the throw would otherwise escape Node's parser callback, which calls this listener
+        // why: the entry's check cannot see a body read after it, by a step that called next() and then read, nor judge one without the member the listener puts on a body; the throw would otherwise escape Node's parser callback, which calls this listener
         fail(httpError(500, 'body-already-read'))
         return
       }
@@ -300,7 +300,7 @@ function relay(target: Target, request: ServiceRequest, context: BaseContext): P
 }
 
 /**
- * Builds a forward step on an injected transport: the kernel's specs drive the requests it starts.
+ * Builds a forward step on an injected transport: the tests drive the requests it starts.
  *
  * @param upstream - The upstream and the bounds of the requests it is sent.
  * @param deps - The clock; the system clock when omitted.
@@ -370,13 +370,13 @@ export function createForward<Needs extends object = NoContext>(
 }
 
 /**
- * Builds a step that sends the request it is given to one upstream and answers with what comes back, bodies streamed both ways with the
- * kernel's backpressure. The method and the target pass as received; the framing is always the forwarder's own, with `Expect: 100-continue`
+ * Builds a step that sends the request it is given to one upstream and answers with what comes back, bodies streamed both ways with
+ * backpressure on both sides. The method and the target pass as received; the framing is always the forwarder's own, with `Expect: 100-continue`
  * for every body, which is claimed only on the upstream's `100 Continue`; the hop-by-hop headers are removed both ways, `Host` becomes the
  * origin's, and `X-Forwarded-For` is one entry, the client's address as this service read it. The upstream's bounds reach the listener as a
  * route's do. An upstream that cannot be reached, closes before a head or answers wrongly is a 502; one that keeps the forwarder waiting past
  * `answerTimeoutMs` is a 504; a body past `maxBodyBytes` is a 413. An upstream that refuses mid-body reaches the client when it holds its
- * connection open while it answers, as a kernel service of this release does; one that resets it may reach the client as a 502.
+ * connection open while it answers, as a service built on this package does; one that resets it may reach the client as a 502.
  * Nothing is retried and nothing is cached. Every request event is annotated `upstream` with the name, and with the status and the time of
  * the upstream's head when one arrived. The step must be the first to read a body: a request with a body an earlier step read is
  * answered 500 `body-already-read` at once, before any connection. A request whose client left before the step ran is not sent at all.
@@ -392,9 +392,9 @@ export function createForward<Needs extends object = NoContext>(
  * import { forward } from '@hyperfrontend/server/forward'
  *
  * const runs = forward({
- *   origin: 'http://run-state.railway.internal:8080',
+ *   origin: 'http://runs.svc.internal:8080',
  *   name: 'runs',
- *   plainHttpHosts: ['.railway.internal'],
+ *   plainHttpHosts: ['.svc.internal'],
  *   key: asSecret({ minLength: 32 }).read(process.env['GATEWAY_KEY'] ?? ''),
  *   keyHeader: 'x-gateway-key',
  *   maxBodyBytes: 8388608,

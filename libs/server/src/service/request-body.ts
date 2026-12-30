@@ -12,9 +12,9 @@ import { cutStream, listen, readWhole, streamBody } from './body-readers'
 import { BODY_UNREAD } from './body-state'
 import { httpError } from './http-error'
 
-/** The kernel's own handle on a body, beside the frozen body steps receive. */
+/** The listener's own handle on a body, beside the frozen body steps receive. */
 export interface BodyControl {
-  /** Whether the kernel waits on the client for the next byte now: the request is unfinished, the kernel is taking the body and asked the client for it, and the exchange has no outcome. */
+  /** Whether the listener waits on the client for the next byte now: the request is unfinished, the listener is taking the body and asked the client for it, and the exchange has no outcome. */
   readonly waiting: boolean
   /** How many waits on the client began, so a reader of two moments can tell whether one began between them. */
   readonly waits: number
@@ -23,18 +23,18 @@ export interface BodyControl {
   /** Takes a body nobody read: the request is resumed and each chunk dropped as it arrives, and a later read fails. It does nothing to a body a reader claimed. */
   discard(): void
   /**
-   * Sets the one watcher of the body: it is called with `false` whenever `waiting` changes and with `true` for every chunk of at least one byte the kernel takes.
+   * Sets the one watcher of the body: it is called with `false` whenever `waiting` changes and with `true` for every chunk of at least one byte the listener takes.
    *
    * @param watcher - What to call; it must not throw.
    */
   watch(watcher: (chunk: boolean) => void): void
 }
 
-/** A body as the kernel builds it: the frozen body steps receive, and the control the kernel keeps. */
+/** A body as the listener builds it: the frozen body steps receive, and the control the listener keeps. */
 export interface RequestBodyParts {
   /** The body a request carries. */
   readonly body: RequestBody
-  /** The kernel's own handle on it. */
+  /** The listener's own handle on it. */
   readonly control: BodyControl
 }
 
@@ -52,7 +52,7 @@ const DISCARDED = 'body: the body was discarded when the response began; claim i
 const ignoreRejection = (): undefined => undefined
 
 /**
- * Gives a promise a rejection handler of the kernel's own, so a read a handler started and dropped is never an unhandled rejection.
+ * Gives a promise a rejection handler of the package's own, so a read a handler started and dropped is never an unhandled rejection.
  *
  * @param promise - The promise a reader hands out.
  * @returns The same promise; whoever awaits it still receives the failure.
@@ -77,7 +77,7 @@ function isByteLimit(value: unknown): value is number {
  * an earlier one on its connection sends the interim answer when it gets the socket, unless its head was written or its exchange ended first.
  * `bytes()` buffers under a cap and remembers its outcome, `json()` parses those bytes on each call, and `stream()` hands
  * the raw chunks out once, in place of the other two. Every failure a client caused is an `HttpError`, and every promise
- * handed out has a rejection handler of the kernel's own. Beside the body the kernel keeps its control: whether it waits on the client
+ * handed out has a rejection handler of the package's own. Beside the body the listener keeps its control: whether it waits on the client
  * and how many such waits began, read by the request's idle bound and the stream's, and the discard of a body still unread when a stream
  * answers, after which a read fails with a plain error.
  *
@@ -85,7 +85,7 @@ function isByteLimit(value: unknown): value is number {
  * @param res - Node's response, which answers `100 Continue`.
  * @param exchange - The exchange of the request: its end cuts a read short, and its outcome ends a wait on the client.
  * @param bodyBytes - The cap of `bytes()` and `json()` when a call gives none.
- * @returns The frozen body a request carries, and the kernel's control of it.
+ * @returns The frozen body a request carries, and the listener's control of it.
  *
  * @example Reading a signed JSON body once for the check and again for the parse
  * ```typescript

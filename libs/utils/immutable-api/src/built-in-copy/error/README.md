@@ -1,5 +1,5 @@
 # error
 
-Locked, prototype-pollution-resistant copies of the global `Error` constructor and its subclasses.
+Factories for `Error` and its standard subclasses, captured when the module is first evaluated, so the errors you throw are genuine instances.
 
-`Error`, `TypeError`, `RangeError`, `ReferenceError`, `SyntaxError`, `URIError`, `EvalError`, and `AggregateError` constructors are wrapped in `create*Error` factories at module-load time and frozen into a tamper-proof namespace, so error construction keeps producing genuine instances even if the global error constructors are later patched. Effective only when imported before any untrusted code has had a chance to mutate the prototype chain.
+Each factory takes the constructor's arguments: a message and options, and for [`createAggregateError`](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/built-in-copy/error/#api-createAggregateError) the errors first. Like every `built-in-copy` entry, it holds the originals only if you [import it before untrusted code](https://www.hyperfrontend.dev/docs/guides/harden-code-against-prototype-pollution/).

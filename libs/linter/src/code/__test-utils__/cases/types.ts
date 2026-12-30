@@ -4,6 +4,7 @@
  * @module code/__test-utils__/cases/types
  */
 
+/** File name, source text and reference parser tree of this case */
 export const TYPES = {
   name: 'types.ts',
   source: `type Keywords = [any, unknown, never, void, undefined, null, string, number, boolean, bigint, symbol, object, this]

@@ -57,12 +57,16 @@ export function createValueCreator(
         throw createError('Value is required.')
       }
       const encryptedValue = await encrypt(value, password)
+      // why: the vault may close while the value is encrypted, and a closed vault keeps nothing
+      if (isVaultClosed) {
+        throw createError('Vault is closed.')
+      }
       storage.set(label, encryptedValue)
     }
 
     /**
      * Reads and decrypts a value from the vault using the provided label and password.
-     * In single-use mode, reading a value will close the vault.
+     * In single-use mode, reading a value will close the vault, so of two concurrent reads only one resolves to it.
      *
      * @param label - The label/key of the value to retrieve
      * @param password - The password to decrypt the value
@@ -84,6 +88,10 @@ export function createValueCreator(
         return null
       }
       const result = await decrypt(encryptedValue, password)
+      // why: the vault may close while the value is decrypted, by the caller or by a concurrent read of a single-use vault, and a closed vault hands nothing out
+      if (isVaultClosed) {
+        throw createError('Vault is closed.')
+      }
       if (singleUse) {
         close()
       }
@@ -110,9 +118,12 @@ export function createValueCreator(
 
     /**
      * Closes the vault and securely clears all stored data and the password from memory.
-     * Once closed, the vault cannot be reopened or accessed.
+     * Once closed, the vault cannot be reopened or accessed; closing it again does nothing.
      */
     function close(): void {
+      if (isVaultClosed) {
+        return
+      }
       storage.clear()
       ;(storage as any) = null
       ;(password as any) = null

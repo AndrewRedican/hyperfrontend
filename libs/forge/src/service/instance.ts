@@ -47,10 +47,13 @@ export interface InstanceLeaseDeps {
   readonly holder?: string
 }
 
-/** The lease's name, its time, how often it is renewed, and how long a start tries for it. */
+/** Name of the lease a running instance holds, so that only one process serves the data directory at a time. */
 export const LEASE_NAME = 'instance'
+/** How long a lease lasts after it was taken or last renewed. */
 export const LEASE_TTL_MS = 30000
+/** How often the holder renews the lease, well inside its time. */
 export const LEASE_RENEW_MS = 10000
+/** How long a start tries to take the lease before it gives up. */
 const LEASE_WAIT_MS = 45000
 const LEASE_TRY_MS = 1000
 

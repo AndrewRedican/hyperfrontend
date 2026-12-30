@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to collect the logs of every service",
   "problem": "My log lines are spread over several services and deployments, and finding out what happened means opening each one, if the old output is still there at all.",
+  "description": "Run one private service that keeps a week of log lines from all your services, searchable by time, service and text, with a key and a limit per sender.",
   "outcome": "One private service that keeps the lines of all the others for a week and answers by time, service and text, with a key for each sender and a limit that stops one noisy service from pushing out the rest.",
   "priority": "P1",
   "packages": ["@hyperfrontend/server"],
@@ -11,6 +12,10 @@
     "verifiedAgainst": "@hyperfrontend/server@0.7.0",
     "verifiedOn": "2026-12-16"
   },
+  "sourceLinks": [
+    { "label": "Log service", "path": "apps/logs" },
+    { "label": "A service that sends its lines", "path": "apps/forge/src/lines.ts" }
+  ],
   "complexity": "intermediate",
   "estMinutes": 20,
   "apis": [

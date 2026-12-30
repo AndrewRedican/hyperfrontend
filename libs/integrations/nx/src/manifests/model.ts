@@ -1,6 +1,6 @@
 /**
  * The manifests Nx discovers in a plugin package: `executors.json` and `generators.json`, as far
- * as Nx reads them and the workspace writes them.
+ * as Nx reads them.
  *
  * @module manifests/model
  */

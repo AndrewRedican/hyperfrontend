@@ -85,7 +85,7 @@ export const keyProblem: ArgumentRule = /*#__PURE__*/ textRule(/^[A-Za-z0-9._:/@
 /** The rule of a collection and of a queue: a lower-case letter, then up to 62 of `a-z 0-9 -`. */
 export const nameProblem: ArgumentRule = /*#__PURE__*/ textRule(/^[a-z][a-z0-9-]{0,62}$/, false)
 
-/** The rule of the name of a schedule or of a rate limit, which is the kernel's rule of a route's name: a letter or a digit, then up to 63 of `A-Z a-z 0-9 . _ : -`. */
+/** The rule of the name of a schedule or of a rate limit, which is the router's rule of a route's name: a letter or a digit, then up to 63 of `A-Z a-z 0-9 . _ : -`. */
 export const routeNameProblem: ArgumentRule = /*#__PURE__*/ textRule(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/, false)
 
 /** The rule of a digest: the SHA-256 of the bytes as 64 lower-case hexadecimal characters. */

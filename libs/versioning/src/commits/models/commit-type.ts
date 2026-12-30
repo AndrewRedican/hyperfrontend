@@ -14,6 +14,9 @@ export type CommitType =
   | 'revert'
   | string
 
+/**
+ * Every conventional commit type the versioning harness knows, with its description and the version bump it causes
+ */
 export const COMMIT_TYPES = {
   feat: { description: 'A new feature', semverBump: 'minor' },
   fix: { description: 'A bug fix', semverBump: 'patch' },
@@ -29,8 +32,11 @@ export const COMMIT_TYPES = {
   revert: { description: 'Revert a previous commit', semverBump: 'patch' },
 } as const
 
+/** Commit types that release a new version: every type whose bump is minor or patch */
 export const RELEASE_TYPES = ['feat', 'fix', 'security', 'perf', 'revert'] as const
+/** Commit types that bump the minor version */
 export const MINOR_TYPES = ['feat'] as const
+/** Commit types that bump the patch version */
 export const PATCH_TYPES = ['fix', 'security', 'perf', 'revert'] as const
 
 /**

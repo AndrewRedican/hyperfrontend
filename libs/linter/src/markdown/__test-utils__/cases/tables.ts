@@ -4,6 +4,7 @@
  * @module markdown/__test-utils__/cases/tables
  */
 
+/** File name, document text and reference parser tree of this case */
 export const TABLES = {
   name: 'tables.md',
   source: `| h |\t

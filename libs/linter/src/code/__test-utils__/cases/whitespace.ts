@@ -4,6 +4,7 @@
  * @module code/__test-utils__/cases/whitespace
  */
 
+/** File name, source text and reference parser tree of this case */
 export const WHITESPACE = {
   name: 'whitespace.ts',
   source: `const\ttab\t=\t1

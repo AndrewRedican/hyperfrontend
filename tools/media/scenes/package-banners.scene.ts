@@ -40,7 +40,7 @@ const TAGLINES: Record<string, string> = {
   [`${SCOPE}features`]: 'Embed another team’s app in yours over a typed, supervised channel: the micro-frontend SDK, CLI and dev server.',
   [`${SCOPE}forge`]: 'Host your own Git repositories, control who has access, and mirror them to GitHub or any other host.',
   [`${SCOPE}linter`]: 'Lints TypeScript, JavaScript, JSON and Markdown with parsers of its own, and installs no dependencies.',
-  [`${SCOPE}logging`]: 'Structured, levelled logging with channels and timers; how much survives is decided at run time.',
+  [`${SCOPE}logging`]: 'Levelled logging over any sink, with channels and timers; how much survives is decided at run time.',
   [`${SCOPE}network-protocol`]: 'A session-keyed, replay-proof envelope for cross-window and cross-process messages, on any transport.',
   [`${SCOPE}nexus`]: 'Contract-validated messaging between windows, frames and workers, over a real handshake.',
   [`${SCOPE}project-scope`]: 'Reads a repository it has never seen, scores what it finds, and stages writes until you commit them.',
@@ -52,12 +52,12 @@ const TAGLINES: Record<string, string> = {
   [`${SCOPE}workspace`]: 'Runs, selects and versions the projects of a monorepo from a graph of what reaches what.',
   [`${SCOPE}data-utils`]: 'Walk, compare and repair data structures, circular references included.',
   [`${SCOPE}function-utils`]: 'Wrappers that change what a call does without changing what it looks like.',
-  [`${SCOPE}immutable-api-utils`]: 'Built-ins captured before untrusted code runs, and objects nothing can tamper with after.',
+  [`${SCOPE}immutable-api-utils`]: 'Built-ins captured before untrusted code runs, and properties no later code can reassign.',
   [`${SCOPE}json-utils`]: 'JSON Schema validation that reports every violation at once, with the pointer that found it.',
   [`${SCOPE}list-utils`]: 'FIFO and LIFO lists of objects held by reference, with the filtering and iteration to match.',
   [`${SCOPE}random-generator-utils`]: 'Seeded, reproducible random draws from real distributions, plus UUIDs.',
   [`${SCOPE}string-utils`]: 'Base64 and friends that encode UTF-8 first, identical in the browser and in Node.js.',
-  [`${SCOPE}time-utils`]: 'Timers that can be paused and resumed, intervals, and time normalisation.',
+  [`${SCOPE}time-utils`]: 'Timers that pause and resume, one clock for many subscribers, and a sleep a signal can cut short.',
   [`${SCOPE}ui-utils`]: 'DOM utilities that hand back their own teardown: styles, gestures, element lifecycle, colour.',
 }
 

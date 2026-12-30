@@ -174,7 +174,7 @@ function isIntegratedRepo(nxJson: NxJson): boolean {
 }
 
 /**
- * Get comprehensive NX workspace information.
+ * Get Nx workspace information.
  *
  * @param workspacePath - Workspace root path
  * @returns Workspace info or null if not an NX workspace

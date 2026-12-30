@@ -7,6 +7,7 @@ import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { entries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { analyzeProject } from '../../analyze'
+import { isDirectory } from '../../core/fs'
 
 /**
  * Options for the analyze CLI command.
@@ -14,13 +15,13 @@ import { analyzeProject } from '../../analyze'
 export interface AnalyzeCommandOptions {
   /** Target directory path to analyze */
   path?: string
-  /** Output format (json, table, etc.) */
+  /** Output format: text (the default), json or yaml */
   format?: OutputFormat
-  /** Analysis depth level */
+  /** Analysis depth level; basic skips technology detection when classifying the project */
   depth?: 'basic' | 'full' | 'deep'
-  /** Glob patterns to include */
+  /** Analyses to run, of frameworks, buildTools, testing, entryPoints, configs and dependencies */
   include?: string[]
-  /** Glob patterns to exclude */
+  /** Analyses to skip, of the same names as include */
   exclude?: string[]
 }
 
@@ -260,13 +261,16 @@ function parseAnalyzeArgs(args: string[]): AnalyzeCommandOptions {
  *   path: './apps/frontend',
  *   format: 'json',
  *   depth: 'deep',
- *   exclude: ['node_modules', 'dist'],
+ *   exclude: ['dependencies', 'entryPoints'],
  * })
  * // => { exitCode: 0, output: '{"type":"application",...}' }
  * ```
  */
 export function analyzeCommand(options: AnalyzeCommandOptions): CommandResult {
   const projectPath = options.path ? resolve(options.path) : process.cwd()
+  if (!isDirectory(projectPath)) {
+    return { exitCode: 1, error: `Analysis failed: Directory not found: ${projectPath}` }
+  }
 
   try {
     const analyzeOpts: AnalyzeOptions = {

@@ -2,6 +2,53 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.0](https://github.com/AndrewRedican/hyperfrontend/compare/a96ed18f21cce5d110ba03d41a1ff6a0821dc62d...f7a86a23a6540d775bed017eaaab42a7cad2edff) - 2026-12-30
+
+### Breaking Changes
+
+- **BREAKING** sync the border box and leave position alone
+- **BREAKING** hide elements from clicks and assistive tech
+- **BREAKING** reject out-of-range channels in rgbToHex
+- **BREAKING** spread simpleHash output over all six characters
+- **BREAKING** reject style values that can end a declaration
+- **BREAKING** **lib-list-utils:** include undefined in the last map key return type
+
+### Security
+
+- validate selector names and escape line breaks
+- **BREAKING** reject style values that can end a declaration
+
+### Features
+
+- abandon setupAudio with an abort signal
+- keep synced elements in place through scrolling
+
+### Bug Fixes
+
+- unlock audio on touchend, resume a suspended context
+- listen for touches passively and on touchcancel
+- ignore pinch jitter and escape during composition
+- press clickAtPosition on the element under the point
+- **BREAKING** sync the border box and leave position alone
+- **BREAKING** hide elements from clicks and assistive tech
+- attach and detach by direct parent only
+- parse rgb strings with css spacing and a bare alpha
+- **BREAKING** reject out-of-range channels in rgbToHex
+- drop the null hexToRgb never returns from its type
+- recognise iPadOS as a mobile device
+- read the navigator only where there is one
+- **BREAKING** spread simpleHash output over all six characters
+- spell the stylesheet and selector errors correctly
+
+### Performance
+
+- look for an element before the first poll interval
+
+### Dependency Updates
+
+- **BREAKING** **lib-list-utils:** include undefined in the last map key return type
+- **lib-list-utils:** pop lifo pulls instead of copying the list
+
 ## [0.0.17](https://github.com/AndrewRedican/hyperfrontend/compare/47ed6807d2c979c2aef0a873419b6d9a3ce12baf...43aba60ed62340048b50b1ad27e3e9344236c49a) - 2026-12-27
 
 ### Dependency Updates

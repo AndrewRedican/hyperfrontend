@@ -1,6 +1,6 @@
 # forge
 
-What a program outside a Forge instance needs to work with it: the push event a webhook delivers, with a check of its shape and of its signature, and the capabilities of the forge contracts that Forge does not have, each absent with its reason.
+Check the push event a Forge instance's webhook delivers, by its shape and its signature, from a program outside the instance.
 
 The delivery contract below is complete, so a receiver in any language verifies a delivery with its own standard library. [`checkPushEvent`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-checkPushEvent) and [`verifyPushSignature`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-verifyPushSignature) are its reference in JavaScript. The entry runs on Node.js only, since the signature check uses `node:crypto`.
 
@@ -97,11 +97,11 @@ esac
 
 A shell comparison does not take constant time, so use it to check a delivery by hand, not in a receiver.
 
-[`verifyForgeWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-verifyForgeWebhook) does the first step for a receiver: given the request's headers, it reads `X-Forge-Signature-256` itself, compares every value in constant time over Web Crypto and refuses an empty secret, and it runs wherever `crypto.subtle` exists. [`verifyPushSignature`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-verifyPushSignature) stays for a caller on Node.js that has the header in hand.
+[`verifyForgeWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-verifyForgeWebhook) does the first step for a receiver: given the request's headers, it reads `X-Forge-Signature-256` itself, compares every value in constant time over Web Crypto and refuses an empty secret, and it runs wherever `crypto.subtle` exists. [`verifyPushSignature`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-verifyPushSignature) serves a caller on Node.js that has the header in hand.
 
 ### Rotating a secret
 
-While a secret is being rotated, the instance sends two values: one under the new secret and one under the previous. Set the hook secret's previous variable to the old value and its variable to the new one, move the receiver to the new secret, then remove the previous variable. A receiver holding either secret accepts every delivery throughout, so there is no moment when both sides must change at once.
+While a secret is being rotated, the instance signs with both the new and the previous one. Set the hook secret's previous variable to the old value and its variable to the new one, move the receiver to the new secret, then remove the previous variable. Neither side has to change at the same moment as the other.
 
 ### The schema never grows
 
@@ -109,40 +109,13 @@ No member is ever added to schema 1. [`checkPushEvent`](https://www.hyperfronten
 
 ## Reading a delivery
 
-[`readForgeWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-readForgeWebhook) verifies a delivery as [`verifyForgeWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-verifyForgeWebhook) does, then reads it into a [`WebhookEvent`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-WebhookEvent), the same on every host, over Web Crypto alone.
+[`readForgeWebhook`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-readForgeWebhook) verifies a delivery over Web Crypto, then reads it into the [`WebhookEvent`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-WebhookEvent) every host shares, so one receiver takes Forge's webhooks beside GitHub's, GitLab's and Forgejo's.
 
-```typescript
-import { readForgeWebhook } from '@hyperfrontend/forge/forge'
-import { httpError, jsonResponse, route } from '@hyperfrontend/server'
-
-const secret = process.env.HOOK_SECRET ?? ''
-
-const forgeEvents = route('POST', '/hooks/forge', async (request) => {
-  const body = await request.body.bytes(8192)
-  const reading = await readForgeWebhook(request.headers, body, secret)
-  if (reading.problem === 'signature') throw httpError(401, 'signature-invalid')
-  const { event, problem, member } = reading
-  if (event === null) return jsonResponse(422, { problem: member ?? problem })
-  return jsonResponse(202, { type: event.type, delivery: event.delivery })
-})
-```
-
-- **A push and a tag are read as a ref event**, and any other `X-Forge-Event` as another event, its body not parsed. Forge sends no run events, so a receiver waiting for Forge's runs waits for ever.
-- **The body's [`event`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-PushEvent-prop-event) must equal `X-Forge-Event`**, or the delivery is refused with the member `/event`. Then the whole body must pass [`checkPushEvent`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-checkPushEvent): Forge is strict where the other hosts are loose, because its event is versioned, and a failed check names no member.
-- **The key is the body's [`delivery`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-PushEvent-prop-delivery)**, a UUID the same on every attempt and inside the signed body. A signed body resent under another `X-Forge-Event` is another event, keyed by the SHA-256 of the body.
-- **The signature carries no time.** The reader does not read [`at`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-PushEvent-prop-at): a receiver that bounds replays past its memory of keys reads it from the body itself.
+- **A push and a tag are read as a ref event.** Forge sends no run events.
+- **The whole body must pass [`checkPushEvent`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-checkPushEvent)**, and its [`event`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-PushEvent-prop-event) must equal `X-Forge-Event`. Forge is strict where the other hosts are loose, because its event is versioned.
+- **The key is the body's [`delivery`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-PushEvent-prop-delivery)**, the same on every attempt and inside the signed body.
+- **The reader does not check [`at`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-PushEvent-prop-at).** A receiver that refuses old deliveries reads it from the body itself.
 
 ## Capabilities Forge lacks
 
-Forge holds repositories and serves them; the jobs of the forge contracts it does not do are factories that answer [`absent`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-absent) with the reason, so a composition root that takes them from Forge prints why instead of calling a stand-in.
-
-| Factory                 | Reason                                                                   |
-| ----------------------- | ------------------------------------------------------------------------ |
-| `forgeChangeRequests()` | Forge v0 has no change requests; they are on the mirror's host           |
-| `forgeCiHost()`         | Forge v0 has no runners; runs happen on the mirror's host                |
-| `forgeRunStatus()`      | Forge v0 shows no run state                                              |
-| `forgeRunRecords()`     | Forge v0 shows no run state                                              |
-| `forgeRunSink()`        | Forge v0 shows no run state                                              |
-| `forgeReleases()`       | Forge v0 has no release pages; the artifact host holds release manifests |
-
-A push event is the trigger a CI host starts a run from: [`after`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-PushEvent-prop-after) is the commit, [`ref`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/#api-PushEvent-prop-ref) the ref, and the pusher's name or profile the actor.
+Forge has no change requests, runners, run state or release pages, and its change requests and runs live on the host it mirrors to. For each of those contracts the entry has a factory that answers [`absent`](https://www.hyperfrontend.dev/docs/libraries/forge/#api-absent) with the reason, so a composition root that takes them from Forge says why instead of calling a stand-in.

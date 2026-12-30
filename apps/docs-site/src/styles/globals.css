@@ -2686,6 +2686,15 @@
      stop over it, and the sentences keep their size, because prose is where
      the folding belongs. The kind badge is a label and steps down with the
      code-language label. */
+  /* A deep link to a symbol, a member, a parameter or a section of the reference lands
+     below the sticky header, the 4rem bar plus a stop of air, rather than under it. */
+  [id^='api-'],
+  [id^='scoped-api-'],
+  [id^='module-'],
+  #entry-points {
+    scroll-margin-top: 5rem;
+  }
+
   .api-symbol {
     font-family: var(--font-mono);
     font-size: 1rem;

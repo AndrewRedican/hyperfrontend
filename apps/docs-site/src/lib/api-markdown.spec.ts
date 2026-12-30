@@ -125,6 +125,30 @@ const OPTIONS: TypeDocNode = {
       type: { type: 'intrinsic', name: 'string' },
     },
     {
+      id: 44,
+      name: 'target',
+      variant: 'declaration',
+      kind: 1024,
+      flags: { isOptional: true },
+      comment: {
+        summary: [{ kind: 'text', text: 'Where it goes' }],
+        blockTags: [
+          { tag: '@default', content: [{ kind: 'code', text: "```ts\n['a',\n  'b']\n```" }] },
+          { tag: '@positional', content: [{ kind: 'text', text: '2' }] },
+        ],
+      },
+      type: { type: 'array', elementType: { type: 'intrinsic', name: 'string' } },
+    },
+    {
+      id: 45,
+      name: 'quote',
+      variant: 'declaration',
+      kind: 1024,
+      flags: { isOptional: true },
+      comment: { summary: [], blockTags: [{ tag: '@defaultValue', content: [{ kind: 'text', text: '`x`' }] }] },
+      type: { type: 'intrinsic', name: 'string' },
+    },
+    {
       id: 42,
       name: 'resize',
       variant: 'declaration',
@@ -378,6 +402,14 @@ describe('renderApiReferenceMarkdown', () => {
 
     it('renders an optional property in the table', () => {
       expect(markdown).toContain('| `label?` | `string` | A name to show. |')
+    })
+
+    it("adds a property's default and its position on the command line to its description", () => {
+      expect(markdown).toContain("| `target?` | `string[]` | Where it goes. Default: `['a', 'b']`. Positional argument 2. |")
+    })
+
+    it('writes a default holding backticks in a longer code span', () => {
+      expect(markdown).toContain('| `quote?` | `string` | Default: `` `x` ``. |')
     })
 
     it('renders a method signature as a method entry', () => {

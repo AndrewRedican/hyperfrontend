@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to migrate from v1 and v2 to v3 and v4",
   "problem": "My host and feature pin protocol v1 or v2, and the current releases only build and negotiate v3 and v4. I need to move both sides without losing the mode I had, and know what the app will observe once the channel is keyed per session.",
+  "description": "Upgrade a host and a feature from protocol v1 or v2 to v3 or v4, keep the keyless or keyed mode you had, and handle refused handshakes and dropped frames.",
   "outcome": "A host and a feature that open on v3 or v4 with the same keyless or keyed mode they had before, a generated shared key where v4 needs one, and an error handler that recognises a refused handshake, a dropped frame, and a session that did not confirm.",
   "priority": "P0",
   "packages": ["@hyperfrontend/features", "@hyperfrontend/nexus", "@hyperfrontend/network-protocol"],

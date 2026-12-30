@@ -19,6 +19,8 @@ const slow = route('GET', '/slow', async () => {
 
 Every transcript comes from Node.js 24 on Linux, in a shell that exports the service's variables.
 
+The links marked "example" lead to the services of this project and the platform file that deploys them.
+
 ## 1. Start it with `node` and nothing in between
 
 Make the supervisor's start command the Node.js binary and the main file:
@@ -26,6 +28,8 @@ Make the supervisor's start command the Node.js binary and the main file:
 ```bash
 node dist/main.js
 ```
+
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/.railway/railway.ts#L198-L201)
 
 The runner acts on the signals that reach its own process, so the service has to be the process the supervisor signals. A package script, such as `"start": "node dist/main.js"`, puts npm and a shell in front of it. With npm 11, a terminate signal sent to the script ends npm at once and never reaches the service:
 
@@ -90,6 +94,8 @@ const ready = readiness({
 })
 ```
 
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/run-state/src/run-state.ts#L230-L232)
+
 ## 4. Point the platform's probes at `health` and `readiness`
 
 Keep [`health`](/docs/libraries/server#api-health) and `readiness` first among the [`steps`](/docs/libraries/server#api-ServiceOptions-prop-steps), ahead of any step that checks identity or limits requests, so that a probe is answered whatever else is going on:
@@ -97,6 +103,8 @@ Keep [`health`](/docs/libraries/server#api-health) and `readiness` first among t
 ```ts
 steps: [health(), ready, router({ greet, slow })],
 ```
+
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/logs/src/logs.ts#L132-L139)
 
 Then configure two probes on the platform, one per path:
 
@@ -151,6 +159,8 @@ A stop has three deadlines, one inside the other. The service lets requests in f
 ```text
 graceMs < stopTimeoutMs < the supervisor's wait - 2 seconds
 ```
+
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/.railway/railway.ts#L213-L214)
 
 The [defaults](/docs/libraries/server/architecture#bounds) are 10 and 15 seconds, which need a supervisor that waits more than 17. Look up what yours waits:
 
@@ -213,11 +223,13 @@ keepAliveTimeoutMs: 65000,
 trustedProxyHops: 1,
 ```
 
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/.railway/railway.ts#L405-L407)
+
 The option decides what a step reads as the caller's [`address`](/docs/libraries/server#api-ClientInfo-prop-address): with the default of 0 that is the socket's peer, which behind a proxy is the proxy; with 1 it is the last entry of the header, the one your proxy wrote. A request that arrives with `X-Forwarded-For: 198.51.100.1, 203.0.113.7` then reads as `203.0.113.7`, whatever the client put in front. Count exactly: one hop too many believes an entry the client wrote. Count the entries the proxy writes, which can be more than one: Railway's edge replaces the header with the client's address followed by its own, so a service there sets 2.
 
 ## 10. On Windows, stop it through its console or an IPC channel
 
-Windows delivers no terminate signal, and a process ended by another one stops at once. [Two things begin a graceful stop there](/docs/libraries/server/architecture#signals-by-platform): Ctrl+C or Ctrl+Break in the console the service runs in, and the close of the process's IPC channel. Under a supervisor that offers no console, start the service from a launcher that opens the channel with [`'ipc'`](https://nodejs.org/api/child_process.html#optionsstdio) and closes it with [`disconnect()`](https://nodejs.org/api/child_process.html#subprocessdisconnect) when it is asked to stop:
+Windows delivers no terminate signal, and a process ended by another one stops at once. [Two things begin a graceful stop there](/docs/libraries/server/architecture#causes-to-stop): Ctrl+C or Ctrl+Break in the console the service runs in, and the close of the process's IPC channel. Under a supervisor that offers no console, start the service from a launcher that opens the channel with [`'ipc'`](https://nodejs.org/api/child_process.html#optionsstdio) and closes it with [`disconnect()`](https://nodejs.org/api/child_process.html#subprocessdisconnect) when it is asked to stop:
 
 ```js
 // launch.mjs

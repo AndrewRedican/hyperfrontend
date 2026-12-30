@@ -1,49 +1,27 @@
 #!/usr/bin/env node
-import type { AnchorSplitResult, MarkdownLinkResult, TransformLinkResult, ContentExtractionResult } from './generate-docs.types'
+import type { ContentExtractionResult } from './generate-docs.types'
 import type { PackageCompatibility, PackageOutput } from './package-facts.types'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { resolve, join, dirname } from 'node:path'
+import { OptionDefaults } from 'typedoc'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { createDate } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { parse, stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { entries, values } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
-import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
 import { logger } from '@hyperfrontend/logging'
+import { transformDocumentLinks } from '../src/lib/document-links'
+import { assertEntryModules } from './entry-modules'
 import { generateGuides } from './generate-guides'
 import { generateMachineReadableDocs } from './generate-machine-readable'
 import { generateSearchIndex } from './generate-search-index'
 import { readPackageFacts } from './package-facts'
-import { SOURCE_LINK_TEMPLATE, repoDirectory, repoFile } from './repo'
+import { SOURCE_LINK_TEMPLATE } from './repo'
 import { ruleCatalogue } from './rule-catalogue'
 
 logger.setLogLevel('log')
-
-/**
- * Checks if a line contains a URL pointing to the docs site (www.hyperfrontend.dev).
- * Uses proper URL parsing to validate the host instead of substring matching.
- *
- * @param line - Text line to check for docs URLs
- * @returns True if the line contains a valid docs site URL
- */
-function containsDocsUrl(line: string): boolean {
-  const urlPattern = /https?:\/\/[^\s)>\]"']+/g
-  const urls = line.match(urlPattern) ?? []
-
-  for (const url of urls) {
-    try {
-      const parsed = createURL(url)
-      if (parsed.host === 'www.hyperfrontend.dev' || parsed.host === 'hyperfrontend.dev') {
-        return true
-      }
-    } catch {
-      // Invalid URL, skip
-    }
-  }
-  return false
-}
 
 const WORKSPACE_ROOT = resolve(__dirname, '../../..')
 const DOCS_SITE_ROOT = resolve(__dirname, '..')
@@ -52,6 +30,12 @@ const DOCS_OUTPUT = join(OUTPUT_DIR, 'docs')
 const API_OUTPUT = join(OUTPUT_DIR, 'api')
 // why: the launcher in node_modules/.bin is a shell script on POSIX and a .cmd shim on Windows, so TypeDoc's own entry script runs on the current Node binary instead
 const TYPEDOC_SCRIPT = join(DOCS_SITE_ROOT, 'node_modules', 'typedoc', 'bin', 'typedoc')
+
+/**
+ * The block tags TypeDoc reads: its own, and `@positional`, which marks a generator option of
+ * `@hyperfrontend/workspace` as a positional argument and which the API reference renders.
+ */
+const BLOCK_TAGS: readonly string[] = [...OptionDefaults.blockTags, '@positional']
 
 /** Configuration for a library to document */
 interface LibraryConfig {
@@ -246,207 +230,6 @@ function ensureDir(dir: string) {
   }
 }
 
-/** Workspace-relative directory holding the published articles, which render at `/articles/<slug>`. */
-const ARTICLES_CONTENT_DIR = 'apps/docs-site/content/articles/'
-
-/**
- * Library slug mappings for link transformation
- */
-const LIBRARY_SLUGS: Record<string, string> = {
-  nexus: 'nexus',
-  'network-protocol': 'network-protocol',
-  cryptography: 'cryptography',
-  features: 'features',
-  'project-scope': 'project-scope',
-  builder: 'builder',
-  'state-machine': 'state-machine',
-  logging: 'logging',
-  questions: 'questions',
-  'web-worker': 'web-worker',
-  versioning: 'versioning',
-  testing: 'testing',
-  linter: 'linter',
-  workspace: 'workspace',
-  server: 'server',
-  forge: 'forge',
-}
-
-/**
- * Normalize a relative link target by removing leading `./` and `../` segments.
- *
- * @param target - The link target to normalize
- * @returns The normalized filename (basename)
- */
-function normalizeRelativeLink(target: string): string {
-  let normalized = target
-  if (normalized.startsWith('./')) {
-    normalized = normalized.slice(2)
-  }
-  while (normalized.startsWith('../')) {
-    normalized = normalized.slice(3)
-  }
-  return normalized
-}
-
-/**
- * Split a link into its path and its trailing `#anchor`, if any.
- *
- * Mapping rules match on the path alone, so a link that carries an anchor
- * resolves to the same page as its anchorless twin and keeps the fragment.
- *
- * @param url - The original URL from the markdown link
- * @returns The path and the anchor (empty string when the link carries none)
- */
-function splitAnchor(url: string): AnchorSplitResult {
-  const anchorIndex = url.indexOf('#')
-  if (anchorIndex === -1) return { path: url, anchor: '' }
-  return { path: url.slice(0, anchorIndex), anchor: url.slice(anchorIndex) }
-}
-
-/**
- * Extract link text and URL from a markdown link segment.
- * Given a segment that starts after `[`, extracts the text and URL.
- *
- * @param segment - Text starting with link text, e.g., "click here](https://example.com) more text"
- * @returns Object with linkText, url, and remainder, or null if not a valid link
- */
-function extractMarkdownLink(segment: string): MarkdownLinkResult | null {
-  const linkEndIndex = segment.indexOf('](')
-  if (linkEndIndex === -1) return null
-
-  const linkText = segment.slice(0, linkEndIndex)
-  const afterBracket = segment.slice(linkEndIndex + 2)
-
-  const urlEndIndex = afterBracket.indexOf(')')
-  if (urlEndIndex === -1) return null
-
-  const url = afterBracket.slice(0, urlEndIndex)
-  const remainder = afterBracket.slice(urlEndIndex + 1)
-
-  return { linkText, url, remainder }
-}
-
-/**
- * Transform a single markdown link URL based on transformation rules.
- *
- * @param url - The original URL from the markdown link
- * @param sourceContext - Where this content came from ('root' | 'library')
- * @param librarySlug - URL slug of the library the content came from, when `sourceContext` is 'library'
- * @returns Object with transformed URL (or null to remove the link entirely)
- */
-function transformLinkUrl(url: string, sourceContext: 'root' | 'library', librarySlug?: string): TransformLinkResult {
-  const { path: target, anchor } = splitAnchor(url)
-  const normalized = normalizeRelativeLink(target)
-
-  // why: A library's own README.md and ARCHITECTURE.md share their filenames with the workspace-root documents; without the slug they would resolve to the site's root pages instead of this library's.
-  if (sourceContext === 'library' && librarySlug) {
-    if (normalized === 'ARCHITECTURE.md') {
-      return { url: `/docs/libraries/${librarySlug}/architecture${anchor}`, keepAsText: false }
-    }
-    if (normalized === 'README.md') {
-      return { url: `/docs/libraries/${librarySlug}${anchor}`, keepAsText: false }
-    }
-  }
-
-  const rootDocMappings: Record<string, string> = {
-    'README.md': '/',
-    'ARCHITECTURE.md': '/architecture',
-    'CONTRIBUTING.md': '/docs/contributing',
-    'MANIFESTO.md': '/docs/manifesto',
-    'NODE_SUPPORT.md': '/docs/node-support',
-    'ACKNOWLEDGMENTS.md': '/docs/acknowledgments',
-    'REGARDING_AI.md': '/docs/regarding-ai',
-    'CODE_OF_CONDUCT.md': repoFile('CODE_OF_CONDUCT.md'),
-    'LICENSE.md': repoFile('LICENSE.md'),
-    'SECURITY.md': repoFile('SECURITY.md'),
-    'FUNDING.md': repoFile('FUNDING.md'),
-  }
-
-  if (rootDocMappings[normalized]) {
-    return { url: `${rootDocMappings[normalized]}${anchor}`, keepAsText: false }
-  }
-
-  if (normalized.startsWith('roadmap/') && normalized.endsWith('.md')) {
-    return { url: repoFile(normalized), keepAsText: false }
-  }
-
-  if (normalized.startsWith(ARTICLES_CONTENT_DIR) && normalized.endsWith('.md')) {
-    const slug = normalized.slice(ARTICLES_CONTENT_DIR.length, -'.md'.length)
-    return { url: `/articles/${slug}${anchor}`, keepAsText: false }
-  }
-
-  // why: a hidden directory, the host's own among them, is not published on the site, so a link into one goes to its page on the host
-  if (normalized.startsWith('.') && !normalized.startsWith('..')) {
-    return { url: repoDirectory(normalized), keepAsText: false }
-  }
-
-  if (normalized.startsWith('libs/') && normalized.endsWith('/ARCHITECTURE.md')) {
-    const parts = normalized.split('/')
-    if (parts.length >= 3) {
-      const libName = parts[1]
-      const slug = LIBRARY_SLUGS[libName]
-      if (slug) {
-        return { url: `/docs/libraries/${slug}/architecture${anchor}`, keepAsText: false }
-      }
-    }
-  }
-
-  if (sourceContext === 'library') {
-    if (normalized.startsWith('src/') || normalized === 'src') {
-      return { url: null, keepAsText: true }
-    }
-  }
-
-  return { url, keepAsText: false }
-}
-
-/**
- * Transform links in markdown content for the docs site context.
- *
- * Handles:
- * - A library's own README.md / ARCHITECTURE.md → that library's pages
- * - Root document links (README.md, LICENSE.md, etc.) → docs site pages
- * - Library architecture links (libs/X/ARCHITECTURE.md) → library architecture pages
- * - Internal src/ links → removes or transforms
- * - Addresses on the repository's host → preserves as external links
- *
- * @param content - Markdown content to transform
- * @param sourceContext - Where this content came from ('root' | 'library')
- * @param librarySlug - URL slug of the library the content came from, when `sourceContext` is 'library'
- * @returns Transformed markdown content
- */
-function transformLinks(content: string, sourceContext: 'root' | 'library', librarySlug?: string): string {
-  const transformed = content
-    .split(/\r?\n/)
-    .filter((line) => !(line.includes('👉 See') && containsDocsUrl(line)))
-    .join('\n')
-
-  const parts = transformed.split('[')
-  const result: string[] = [parts[0]]
-
-  for (let i = 1; i < parts.length; i++) {
-    const segment = parts[i]
-    const linkInfo = extractMarkdownLink(segment)
-
-    if (linkInfo) {
-      const { linkText, url, remainder } = linkInfo
-      const transformation = transformLinkUrl(url, sourceContext, librarySlug)
-
-      if (transformation.url === null && transformation.keepAsText) {
-        result.push(linkText + remainder)
-      } else if (transformation.url !== url) {
-        result.push(`[${linkText}](${transformation.url})${remainder}`)
-      } else {
-        result.push(`[${segment}`)
-      }
-    } else {
-      result.push(`[${segment}`)
-    }
-  }
-
-  return result.join('')
-}
-
 /**
  * Extract README.md content from a library
  *
@@ -462,7 +245,7 @@ function extractReadme(lib: LibraryConfig): ContentExtractionResult {
   }
 
   const content = readFileSync(readmePath, 'utf-8')
-  const transformedContent = transformLinks(content, 'library', lib.slug)
+  const transformedContent = transformDocumentLinks(content, 'library', lib.slug)
   return { content: transformedContent, exists: true }
 }
 
@@ -480,7 +263,7 @@ function extractArchitecture(lib: LibraryConfig): ContentExtractionResult {
   }
 
   const content = readFileSync(archPath, 'utf-8')
-  const transformedContent = transformLinks(content, 'library', lib.slug)
+  const transformedContent = transformDocumentLinks(content, 'library', lib.slug)
   return { content: transformedContent, exists: true }
 }
 
@@ -587,6 +370,7 @@ function generateTypeDoc(lib: LibraryConfig): void {
       WORKSPACE_ROOT,
       '--sourceLinkTemplate',
       SOURCE_LINK_TEMPLATE,
+      ...BLOCK_TAGS.flatMap((tag) => ['--blockTags', tag]),
     ]
 
     if (hasTsconfig) {
@@ -603,6 +387,9 @@ function generateTypeDoc(lib: LibraryConfig): void {
     // why: a library whose API bundle failed must fail the whole generation; returning quietly left the previous bundle on disk and the site shipped stale API pages
     throw createError(`TypeDoc failed for ${lib.name}: ${errorMsg}`, { cause: error })
   }
+
+  // why: an exported entry the bundle has no module for would publish a page with no reference, so the build stops instead
+  assertEntryModules(outputPath, libPath, lib.name, lib.packageName)
 }
 
 /** Generated documentation for a library */
@@ -709,7 +496,7 @@ function generateDocs() {
     if (rules !== null) {
       const rulesOutput = join(DOCS_OUTPUT, lib.slug, 'rules.md')
       ensureDir(dirname(rulesOutput))
-      writeFileSync(rulesOutput, transformLinks(rules, 'library', lib.slug))
+      writeFileSync(rulesOutput, transformDocumentLinks(rules, 'library', lib.slug))
     }
 
     libraryDocs.push({
@@ -737,7 +524,7 @@ function generateDocs() {
   const rootArchPath = join(WORKSPACE_ROOT, 'ARCHITECTURE.md')
   if (existsSync(rootArchPath)) {
     const archContent = readFileSync(rootArchPath, 'utf-8')
-    const transformedArchContent = transformLinks(archContent, 'root')
+    const transformedArchContent = transformDocumentLinks(archContent, 'root')
     writeFileSync(join(DOCS_OUTPUT, 'architecture.md'), transformedArchContent)
     logger.log('  ✓ Root architecture document extracted\n')
   }
@@ -746,7 +533,7 @@ function generateDocs() {
   const contributingPath = join(WORKSPACE_ROOT, 'CONTRIBUTING.md')
   if (existsSync(contributingPath)) {
     const contributingContent = readFileSync(contributingPath, 'utf-8')
-    const transformedContributingContent = transformLinks(contributingContent, 'root')
+    const transformedContributingContent = transformDocumentLinks(contributingContent, 'root')
     writeFileSync(join(DOCS_OUTPUT, 'contributing.md'), transformedContributingContent)
     logger.log('  ✓ Contributing guide extracted\n')
   }

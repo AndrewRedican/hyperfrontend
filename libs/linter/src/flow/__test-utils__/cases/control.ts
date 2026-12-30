@@ -4,6 +4,7 @@
  * @module flow/__test-utils__/cases/control
  */
 
+/** File name, source text and the code paths and segments recorded for this case */
 export const CONTROL = {
   name: 'control.ts',
   source: `if (a) b()

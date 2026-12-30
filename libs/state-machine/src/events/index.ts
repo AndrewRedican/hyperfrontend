@@ -1,5 +1,5 @@
 /**
- * Event-driven state management with pub/sub patterns.
+ * Edge-triggered events that fire when a derived lifecycle state turns on.
  *
  * @module @hyperfrontend/state-machine/events
  */

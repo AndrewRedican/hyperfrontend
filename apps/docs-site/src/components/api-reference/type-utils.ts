@@ -1,5 +1,6 @@
 import type { TypeRef, TextBlock, Comment, Signature, TypeDocOutput, TypeDocNode } from './types'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
+import { max } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { ReflectionKind } from './types'
 
@@ -251,6 +252,67 @@ export function getReturnsDescription(comment: Comment | undefined): string {
   return stripLeadingDashSeparator(renderTextBlocks(returnsTag.content))
 }
 
+/** A fenced code block: its opening fence with any language, its code, its closing fence. */
+const FENCED = /^```[^\n]*\n([\s\S]*?)\n?```$/
+
+/**
+ * Extract the value an `@default` tag gives
+ *
+ * @param comment - The comment to read
+ * @returns The value as written, on one line, without the fence TypeDoc puts around it; empty when the comment has no `@default`
+ */
+export function getDefaultValue(comment: Comment | undefined): string {
+  const tag = comment?.blockTags?.find((candidate) => candidate.tag === '@default' || candidate.tag === '@defaultValue')
+  if (!tag) return ''
+  const text = renderTextBlocks(tag.content).trim()
+  return (FENCED.exec(text)?.[1] ?? text)
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join(' ')
+}
+
+/**
+ * Extract the position an `@positional` tag gives
+ *
+ * @param comment - The comment to read
+ * @returns The position on the command line, counted from 1; empty when the comment has no `@positional`
+ */
+export function getPositional(comment: Comment | undefined): string {
+  const tag = comment?.blockTags?.find((candidate) => candidate.tag === '@positional')
+  return tag ? renderTextBlocks(tag.content).trim() : ''
+}
+
+/**
+ * Text as an inline code span, its fence longer than any run of backticks inside it
+ *
+ * @param text - The literal shown
+ * @returns The literal between backtick fences
+ */
+function codeSpan(text: string): string {
+  const fence = '`'.repeat(max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length)) + 1)
+  return fence.length > 1 ? `${fence} ${text} ${fence}` : `\`${text}\``
+}
+
+/**
+ * The description of a property followed by what its tags add: the value it takes when unset and
+ * its position on a command line
+ *
+ * @param comment - The comment TypeDoc read from the property
+ * @returns Markdown, empty when the comment says nothing
+ */
+export function getPropertyDescription(comment: Comment | undefined): string {
+  const description = getDescription(comment).trim()
+  const value = getDefaultValue(comment)
+  const position = getPositional(comment)
+  if (!value && !position) return description
+  // why: each note follows as a sentence of its own, so a description written without a closing stop gets one
+  const summary = description && !/[.!?]$/.test(description) ? `${description}.` : description
+  return [summary, value ? `Default: ${codeSpan(value)}.` : '', position ? `Positional argument ${position}.` : '']
+    .filter(Boolean)
+    .join(' ')
+}
+
 /** An example block with optional label */
 export interface Example {
   /** Optional label for the example (e.g., "6-digit hex") */
@@ -353,30 +415,94 @@ export function resolveReference(node: TypeDocNode, lookup: Map<number, TypeDocN
   return node
 }
 
+/** Kinds whose declarations a consumer imports as values rather than as types. */
+const VALUE_KINDS = createSet<number>([ReflectionKind.Variable, ReflectionKind.Function, ReflectionKind.Class, ReflectionKind.Enum])
+
 /**
- * Resolves a module's exports to their declarations, each declaration once.
+ * A declaration as one entry exports it: under the exported name, with the name it is
+ * declared under kept when the two differ.
  *
- * A module that exports a symbol both by name and as its default carries two
- * references to one declaration, and a reference lists as its target: rendered
- * as they come, the symbol appears twice under one module, with one anchor
- * and one key between the two copies.
+ * @param declaration - The declaration, references resolved
+ * @param name - The name the entry exports it under
+ * @returns A copy carrying the exported name
+ */
+function exportedAs(declaration: TypeDocNode, name: string): TypeDocNode {
+  return name === declaration.name ? { ...declaration } : { ...declaration, name, declaredName: declaration.name }
+}
+
+/**
+ * Resolves a module's exports to the names a consumer imports, each name and each
+ * declaration once.
+ *
+ * TypeDoc records one declaration per symbol, under the name it has in the first module it
+ * converts, and every other module refers to it. A page renders the name its own entry
+ * exports, so each declaration is copied under the module's name for it:
+ *
+ * - `export { a as b }` renders as `b`, with `declaredName` set to `a`.
+ * - `export { a as default }` beside `a` marks `a` as the default export; a default with no
+ *   named twin keeps the declaration's name.
+ * - A second name for the same declaration is listed in `exportAliases`.
+ * - A value and a type sharing one name are one entry, the value first, the type as its
+ *   `partner`, so the name carries one anchor.
  *
  * @param exports - A module's child nodes, references included
  * @param lookup - Map of node IDs to TypeDocNodes
- * @returns The resolved declarations in export order, without repeats
+ * @returns The exported declarations in export order, one per name
  * @example
  * ```typescript
  * resolveUniqueExports(moduleNode.children ?? [], buildNodeLookup(data))
  * ```
  */
 export function resolveUniqueExports(exports: TypeDocNode[], lookup: Map<number, TypeDocNode>): TypeDocNode[] {
-  const seen = createSet<number>()
   const resolved: TypeDocNode[] = []
+  const byName = createMap<string, TypeDocNode>()
+  const byId = createMap<number, TypeDocNode>()
+  const defaults: TypeDocNode[] = []
   for (const node of exports) {
     const declaration = resolveReference(node, lookup)
-    if (seen.has(declaration.id)) continue
-    seen.add(declaration.id)
-    resolved.push(declaration)
+    if (node.name === 'default' && declaration.name !== 'default') {
+      defaults.push(declaration)
+      continue
+    }
+    const known = byId.get(declaration.id)
+    if (known !== undefined) {
+      if (known.name !== node.name) known.exportAliases = [...(known.exportAliases ?? []), node.name]
+      continue
+    }
+    const named = byName.get(node.name)
+    if (named === undefined) {
+      const entry = exportedAs(declaration, node.name)
+      resolved.push(entry)
+      byName.set(node.name, entry)
+      byId.set(declaration.id, entry)
+      continue
+    }
+    // why: a value and a type of one name are one import to a consumer, so they share an entry and its anchor; the value leads because it is what runs
+    if (VALUE_KINDS.has(declaration.kind) && !VALUE_KINDS.has(named.kind)) {
+      const entry: TypeDocNode = {
+        ...exportedAs(declaration, node.name),
+        partner: { ...named, exportAliases: undefined, isDefaultExport: undefined },
+        exportAliases: named.exportAliases,
+        isDefaultExport: named.isDefaultExport,
+      }
+      resolved[resolved.indexOf(named)] = entry
+      byName.set(node.name, entry)
+      byId.set(named.id, entry)
+      byId.set(declaration.id, entry)
+    } else {
+      named.partner = exportedAs(declaration, node.name)
+      byId.set(declaration.id, named)
+    }
+  }
+  for (const declaration of defaults) {
+    const known = byId.get(declaration.id)
+    if (known !== undefined) {
+      known.isDefaultExport = true
+      continue
+    }
+    const entry: TypeDocNode = { ...declaration, isDefaultExport: true }
+    resolved.push(entry)
+    byId.set(declaration.id, entry)
   }
   return resolved
 }

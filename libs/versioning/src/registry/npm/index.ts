@@ -1,5 +1,5 @@
 /**
- * NPM registry client with package escaping and in-memory caching.
+ * NPM registry client with input validation and in-memory caching.
  *
  * @module @hyperfrontend/versioning/registry/npm
  */

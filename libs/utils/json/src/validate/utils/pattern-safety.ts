@@ -1,33 +1,4 @@
-/**
- * Result of a pattern safety check.
- */
-export interface PatternSafetyResult {
-  /** Whether the pattern is considered safe */
-  safe: boolean
-  /** Reason if unsafe (for error reporting) */
-  reason?: string
-}
-
-/**
- * Function type for custom pattern safety checkers.
- * Users can provide their own implementation (e.g., using safe-regex2).
- *
- * @param pattern - The regex pattern string to check
- * @returns Result indicating if the pattern is safe
- *
- * @example
- * ```typescript
- * import safeRegex from 'safe-regex2'
- *
- * const checker: PatternSafetyChecker = (pattern) => ({
- *   safe: safeRegex(pattern),
- *   reason: 'Pattern may cause catastrophic backtracking'
- * })
- *
- * validate(data, schema, { patternSafetyChecker: checker })
- * ```
- */
-export type PatternSafetyChecker = (pattern: string) => PatternSafetyResult
+import type { PatternSafetyResult } from '../../types/validation'
 
 /**
  * Extracts the upper bound from a quantifier like {n,m}.
@@ -58,11 +29,12 @@ function extractQuantifierUpperBound(pattern: string): number | null {
  * Detects common ReDoS-vulnerable patterns without external dependencies.
  *
  * This is a best-effort implementation that catches obvious cases:
- * - Nested quantifiers: (a+)+, (a*)*,  (a+)*, etc.
- * - Overlapping alternations with repetition: (a|a)+
- * - Quantified groups followed by overlapping content: (.+)*x
+ * - Nested quantifiers, bounded or not: `(a+)+`, `(a*)*`, `([a-z]+){2,}`
+ * - Repeated alternation of identical branches: `(a|a)+`
+ * - More than one unbounded wildcard: `.*.*`
+ * - Very large repetition bounds and very long patterns
  *
- * For comprehensive protection, use a dedicated library like safe-regex2.
+ * For stronger protection, use a dedicated library like safe-regex2.
  *
  * @param pattern - The regex pattern string to check
  * @returns Result indicating if the pattern is safe

@@ -63,18 +63,18 @@ export type TestConfig = {
   clearMocks?: boolean
   /** Clears calls and drops implementations on every mock before each test, like Jest's `resetMocks`. */
   resetMocks?: boolean
-  /** Restores every spy and replaced property before each test, like Jest's `restoreMocks`. */
+  /** Restores every spy, replaced property, stubbed environment variable and stubbed global before each test, like Jest's `restoreMocks`. */
   restoreMocks?: boolean
 }
+
+// note: The longest timeout Node takes for a test: a 32-bit timer.
+const LONGEST_TEST_TIMEOUT = 2_147_483_647
 
 /**
  * Spec files are never part of what coverage measures, and neither is the configuration
  * that selects them. Every project inherits these exclusions so no project has to repeat
  * them.
  */
-// note: The longest timeout Node takes for a test: a 32-bit timer.
-const LONGEST_TEST_TIMEOUT = 2_147_483_647
-
 export const BASELINE_COVERAGE_EXCLUDE = ['**/*.spec.ts', '**/*.spec.tsx', '**/*.d.ts', 'test.config.ts']
 
 /**

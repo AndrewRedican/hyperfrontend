@@ -30,6 +30,7 @@ export const createURL = (url: string | URL, base?: string | URL): URL => _Refle
 /**
  * (Safe copy) Returns whether the provided string is a valid URL.
  * Use this instead of `URL.canParse()`.
+ * Note: `undefined` where the runtime has no `URL.canParse` (Node.js before 18.17).
  *
  * @param url - The URL string to validate.
  * @param base - Optional base URL for relative URLs.
@@ -66,6 +67,7 @@ export const revokeObjectURL: (typeof globalThis.URL)['revokeObjectURL'] =
 /**
  * (Safe copy) Parses a URL string and returns a URL object, or null if invalid.
  * Use this instead of `URL.parse()`.
+ * Note: `undefined` where the runtime has no `URL.parse` (Node.js before 22.1).
  *
  * @param url - The URL string to parse.
  * @param base - Optional base URL for relative URLs.

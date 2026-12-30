@@ -32,7 +32,7 @@ npm run preview -- --demos   # + deployed demos on 4280 (clock), 4281 (heartbeat
 
 - Run it in the background; ready once the log prints `Ready`. First load of a page compiles it (slow once).
 - Hand over `http://localhost:3200/<path>`. **Never 3201**: that is the dev server alone, with no services.
-- Edits reload live. Stop it when the review ends.
+- Edits to READMEs, `ARCHITECTURE.md` files and the root documents reload live. A guide needs `npm run generate:guides`, and a JSDoc change needs `npm run generate`, which rebuilds every library's API reference. Stop the preview when the review ends.
 - `PREVIEW_PORT=3300` moves the pair to 3300/3301.
 
 **A demo's local changes:** omit `--demos` and serve that demo on its port instead.

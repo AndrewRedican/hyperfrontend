@@ -4,6 +4,7 @@
  * @module scope/__test-utils__/cases/declarations
  */
 
+/** File name, source text and the scopes the reference scope manager records for this case */
 export const DECLARATIONS = {
   name: 'declarations.ts',
   source: `import def, { named, type TypeOnly, other as aliased } from 'mod'

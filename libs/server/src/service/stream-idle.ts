@@ -6,14 +6,14 @@ export type StreamIdleExchange = Pick<Exchange, 'reading' | 'bounds'>
 
 /** The timer on a stream body's silence, which the pump starts and stops. */
 export interface StreamIdle {
-  /** Starts a period of the exchange's stream bound, noting whether the kernel waits on the client for the body and how many such waits began; a running period is stopped first. */
+  /** Starts a period of the exchange's stream bound, noting whether the listener waits on the client for the body and how many such waits began; a running period is stopped first. */
   start(): void
   /** Stops the running period, if any. */
   stop(): void
 }
 
 /**
- * Builds the timer on a stream body's silence. A period that passes cuts only when the kernel waited on the client for the request body
+ * Builds the timer on a stream body's silence. A period that passes cuts only when the listener waited on the client for the request body
  * neither at its start nor at its end and began no such wait during it; otherwise the period starts again. So the client's upload, which the
  * request ceiling and the body idle bound watch, never makes the source look silent, and a body the service's own reader holds back does not hide a stalled source.
  *

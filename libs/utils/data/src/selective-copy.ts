@@ -77,7 +77,9 @@ export const selectiveCopyRecursive = <T extends Record<string, unknown>>(
  *
  * @example Copying with circular reference handling
  * ```typescript
- * selectiveCopyForCircularReferencesRecursive(obj, [], () => true, false, () => {}, referenceStack(), [], true)
+ * selectiveCopyForCircularReferencesRecursive(
+ *   obj, [], () => true, false, () => {}, referenceStack(), [], true
+ * )
  * ```
  */
 export const selectiveCopyForCircularReferencesRecursive = <T extends Record<string, unknown>>(
@@ -162,9 +164,10 @@ export const selectiveCopyForCircularReferencesRecursive = <T extends Record<str
 /**
  * Creates a clone of the target. Options can be provided to selectively copy values.
  * Due to JavaScript language limitations context of bound functions is not known, thus functions cannot be reliably cloned.
- * This algorithm instead copies function references by default instead. For the same reason getters and setters are not replicate, only their
+ * This algorithm instead copies function references by default. For the same reason getters and setters are not replicated, only their
  * return values. This algorithm can replicate circular references, when configured.
  * It supports other iterable data types, provided these have been made known using registerIterableClass.
+ * Any other object is copied as a plain object by its own enumerable keys, so a `Date` becomes `{}`.
  *
  * @param target - The value to clone
  * @param options - Configuration options for selective copying

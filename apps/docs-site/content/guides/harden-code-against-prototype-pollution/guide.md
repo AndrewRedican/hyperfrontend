@@ -82,4 +82,6 @@ Built with `{}` instead, `handlers['toString']` is a function, and `if (handlers
 
 ## Check it worked
 
-Write a scratch module that pollutes `Object.prototype` and reassigns `Array.isArray`, and import it after your captured copies. The copied `isArray` still rejects `{}`, `hasOwn` still reports `false` for the injected key, and your dispatch table still misses on `toString`. Then move the polluting import above the copies and run it again: every one of those flips, which is the whole reason the import sits where it does.
+Write a scratch module that pollutes `Object.prototype` and reassigns `Array.isArray`, and import it after your captured copies. The copied `isArray` still rejects `{}`, `hasOwn` still reports `false` for the injected key, and your dispatch table still misses on `toString`.
+
+Then move the polluting import above the copies and run it again. Now `isArray` accepts `{}`, because it captured the replacement: that is the whole reason the import sits where it does. `hasOwn` and the dispatch table still hold, because the scratch module replaced neither `hasOwnProperty` nor `Object.create`. Steps 3 and 4 defend against a polluted prototype; the copies from step 1 defend against a replaced built-in.

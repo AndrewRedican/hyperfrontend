@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "type": "how-to",
+  "title": "How to let CI jobs write to your service without a stored secret",
+  "problem": "My CI jobs need to write to a service of mine, and a key stored in the CI host can be read by any workflow that sees it and works until someone rotates it.",
+  "description": "Let named GitHub Actions, GitLab CI or Forgejo Actions jobs write to your service with the short-lived OIDC token their host signs, and no stored secret.",
+  "outcome": "A service that admits only the jobs it names, by repository id, branch and workflow file, through the short-lived token each job's host signs, and a job script that asks for that token on GitHub Actions, GitLab CI or Forgejo Actions.",
+  "priority": "P1",
+  "packages": ["@hyperfrontend/server", "@hyperfrontend/forge"],
+  "verification": {
+    "kind": "authored",
+    "verifiedAgainst": "@hyperfrontend/server@0.9.2",
+    "verifiedOn": "2026-12-29"
+  },
+  "sourceLinks": [
+    { "label": "Statistics service", "path": "apps/statistics/src/identity/claims.ts" },
+    { "label": "Run-state service", "path": "apps/run-state/src/identity/claims.ts" },
+    { "label": "Artifact host", "path": "apps/artifact-host/src/identity" },
+    { "label": "Main workflow", "path": ".github/workflows/ci-main.yml" }
+  ],
+  "complexity": "intermediate",
+  "estMinutes": 25,
+  "apis": [
+    { "package": "@hyperfrontend/server", "symbol": "createTokenVerifier" },
+    { "package": "@hyperfrontend/server", "symbol": "pinnedClaimMapper" },
+    { "package": "@hyperfrontend/server", "symbol": "PinnedClaimMapperOptions" },
+    { "package": "@hyperfrontend/server", "symbol": "bearerToken" },
+    { "package": "@hyperfrontend/server", "symbol": "requireIdentity" },
+    { "package": "@hyperfrontend/server", "symbol": "requireRole" },
+    { "package": "@hyperfrontend/forge", "symbol": "ciHostOf" },
+    { "package": "@hyperfrontend/forge", "symbol": "CiHost" },
+    { "package": "@hyperfrontend/forge", "symbol": "CiHostOptions" }
+  ],
+  "prerequisites": {
+    "knowledge": [
+      "Services on @hyperfrontend/server defined with defineService and run through runService",
+      "A pipeline on GitHub Actions, GitLab CI or Forgejo Actions whose workflow files you can change",
+      "Your service reachable over https from the CI host's runners"
+    ]
+  },
+  "related": {
+    "guides": ["put-routes-behind-an-identity-check", "make-a-tool-work-with-any-git-host", "one-coverage-comment-on-every-pull-request"],
+    "reference": ["/docs/libraries/server/identity", "/docs/libraries/forge/any-host"],
+    "explanation": ["/docs/libraries/server/architecture"]
+  },
+  "keywords": [
+    "OIDC",
+    "OpenID Connect",
+    "workload identity",
+    "id token",
+    "id-token: write",
+    "GitHub Actions token",
+    "GitLab id_tokens",
+    "keyless",
+    "secretless",
+    "CI credentials",
+    "trusted publishing",
+    "JWT"
+  ]
+}

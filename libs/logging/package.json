@@ -1,7 +1,7 @@
 {
   "name": "@hyperfrontend/logging",
   "version": "1.0.8",
-  "description": "Structured logging with configurable severity levels and error-resilient execution.",
+  "description": "Levelled logging over any console-like sink, with a level you can change while the process runs.",
   "license": "MIT",
   "sideEffects": false,
   "engines": {

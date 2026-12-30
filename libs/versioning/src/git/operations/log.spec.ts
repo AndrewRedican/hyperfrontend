@@ -575,12 +575,16 @@ describe('escapeGitPath', () => {
     expect(() => escapeGitPath(longPath)).toThrow('exceeds maximum length')
   })
 
-  it.each(['path;rm -rf', 'path`cmd`', 'path$(cmd)', 'path|pipe', 'path&bg', "path'quote", 'path\nnewline'])(
-    'throws for the invalid character in %p',
+  it.each(['path;rm -rf', 'path`cmd`', 'path$(cmd)', 'path|pipe', 'path&bg', "path'quote", 'packages/@acme/[id].ts', 'café.ts'])(
+    'passes the path %p unchanged, since no shell reads it',
     (path) => {
-      expect(() => escapeGitPath(path)).toThrow('Invalid character')
+      expect(escapeGitPath(path)).toBe(path)
     }
   )
+
+  it.each(['path\nnewline', 'path\u0000nul', 'path\u007Fdel'])('throws for the control character in %p', (path) => {
+    expect(() => escapeGitPath(path)).toThrow('Invalid character')
+  })
 })
 
 describe('escapeGitArg', () => {

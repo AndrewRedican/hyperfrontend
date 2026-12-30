@@ -93,7 +93,7 @@ interface LoggerCore {
  * @param info - Function to handle info-level logs (optional, defaults to noop)
  * @param debug - Function to handle debug-level logs (optional, defaults to noop)
  * @returns A frozen logger object with log methods, level control, channel, and timing helpers
- * @throws {ErrorLevelFn} When any provided log function is invalid
+ * @throws {Error} When any provided log function is not a function
  *
  * @example Creating a logger with log level filtering
  * ```typescript

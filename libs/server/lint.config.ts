@@ -10,6 +10,11 @@ export default [
     },
   },
   {
+    // why: an entry of a service library documents what an operator must know of it (its failures, limits, durability and what it lets through), which has no other home in the package
+    files: ['src/**/README.md'],
+    rules: { 'workspace/lib-submodule-readme-length': ['error', { maxProseWords: 2000 }] },
+  },
+  {
     files: ['**/*.json'],
     rules: {
       'projects/dependency-checks': [

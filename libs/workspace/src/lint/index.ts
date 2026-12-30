@@ -10,6 +10,7 @@ import type { RuleFamily } from '@hyperfrontend/linter'
 import commandLines from './command-lines'
 import dependencyChecks from './dependency-checks'
 import moduleBoundaries from './module-boundaries'
+import optionsSchema from './options-schema'
 
 export type { CommandLinesOptions } from './command-lines'
 export type { DependencyChecksOptions } from './dependency-checks'
@@ -33,4 +34,5 @@ export const PROJECTS_FAMILY: RuleFamily = {
   'command-lines': commandLines,
   'dependency-checks': dependencyChecks,
   'module-boundaries': moduleBoundaries,
+  'options-schema': optionsSchema,
 }

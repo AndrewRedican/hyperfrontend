@@ -4,6 +4,7 @@
  * @module scope/__test-utils__/cases/default-class
  */
 
+/** File name, source text and the scopes the reference scope manager records for this case */
 export const DEFAULT_CLASS = {
   name: 'default-class.ts',
   source: `export default class {}

@@ -26,6 +26,7 @@ export type Context =
   | 'exported-default-class'
   | 'exported-arrow-variable'
   | 'exported-function-variable'
+  | 'exported-variable'
   | 'interface'
   | 'type-alias'
   | 'property-signature'
@@ -86,6 +87,23 @@ function isExportedVariable(node: Node): boolean {
 }
 
 /**
+ * Whether an export declares variables none of which holds a function: `export const limit = 10`,
+ * `export const encrypt = createEncrypt(subtle)`. A function value is left to the two contexts
+ * that name it, so no declaration is reported twice.
+ *
+ * @param node - The export declaration
+ * @returns Whether it declares only variables that hold no function
+ */
+function isExportedValue(node: Node): boolean {
+  const declaration = node.declaration as Node | null
+  if (declaration?.kind !== 'VariableDeclaration') return false
+  return (declaration.declarations as readonly Node[]).every((declarator) => {
+    const kind = (declarator.init as Node | null)?.kind
+    return kind !== 'ArrowFunctionExpression' && kind !== 'FunctionExpression'
+  })
+}
+
+/**
  * Whether a class member is public: not marked private, not named by a private identifier.
  *
  * @param member - The class member tested
@@ -116,6 +134,7 @@ const CONTEXTS: Readonly<Record<Context, ContextTest>> = {
   'exported-default-class': { kind: 'ClassDeclaration', test: (node) => parentIs(node, 'ExportDefaultDeclaration') },
   'exported-arrow-variable': { kind: 'ArrowFunctionExpression', test: isExportedVariable },
   'exported-function-variable': { kind: 'FunctionExpression', test: isExportedVariable },
+  'exported-variable': { kind: 'ExportNamedDeclaration', test: isExportedValue },
   interface: { kind: 'TSInterfaceDeclaration', test: () => true },
   'type-alias': { kind: 'TSTypeAliasDeclaration', test: () => true },
   'property-signature': { kind: 'TSPropertySignature', test: () => true },

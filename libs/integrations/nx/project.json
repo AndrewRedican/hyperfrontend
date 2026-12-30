@@ -1,6 +1,6 @@
 {
   "name": "lib-integration-nx",
-  "description": "The workspace's Nx boundary: generated upstream-compatible declarations, the owned configuration vocabulary, the manifest shapes Nx discovers, and the only adapters that call Nx.",
+  "description": "Nx's executor, graph, tree and plugin contracts without installing Nx: generated @nx/devkit-compatible declarations, a configuration vocabulary, manifest validators and a devkit loader.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "library",
   "tags": ["type:integration", "scope:internal"],

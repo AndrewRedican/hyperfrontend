@@ -72,7 +72,8 @@ const runTsc = (tscScript: string, args: string[], cwd: string): Promise<Generat
 
 /**
  * Generates `.d.ts` and `.d.ts.map` files for every entry point in the project
- * by running the workspace-local TypeScript compiler's entry script on the current Node binary,
+ * by running the `tsc` entry script of the TypeScript the builder depends on (the workspace
+ * root's when the builder's own cannot be resolved) on the current Node binary,
  * which needs neither a shell nor the platform-specific `node_modules/.bin` shim.
  *
  * After tsc finishes, calls `flattenDeclarationPaths` to relocate the nested
@@ -82,7 +83,7 @@ const runTsc = (tscScript: string, args: string[], cwd: string): Promise<Generat
  * @param context - Resolved build context. Provides project root, output path, tsconfig path,
  * workspace root, and entry point discovery for the flatten step.
  * @returns Promise resolving with tsc's exit status, captured stdout, and captured stderr.
- * @throws {Error} When TypeScript cannot be resolved from the workspace root, or tsc exits with a non-zero status or fails to spawn.
+ * @throws {Error} When TypeScript resolves neither beside the builder nor from the workspace root, or tsc exits with a non-zero status or fails to spawn.
  *
  * @example Generating declarations as part of a custom build
  * ```typescript

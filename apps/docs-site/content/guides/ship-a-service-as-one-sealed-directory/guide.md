@@ -4,6 +4,8 @@ You will build a service into one directory that starts with `node` and nothing 
 
 The [`service`](/docs/libraries/workspace/executors/service) executor of [`@hyperfrontend/workspace`](/docs/libraries/workspace) does the build, and the runner of [`@hyperfrontend/server`](/docs/libraries/server) checks the directory each time the service starts. The steps use a service named `hello`; use your own name throughout.
 
+The links marked "example" lead to the log service of this project, which is built and shipped this way.
+
 ## 1. Generate the service
 
 ```bash
@@ -20,6 +22,8 @@ Replace `apps/hello/service.config.ts` with the settings that should never diffe
 /** The configuration the hello service is built with. */
 export default { immutable: { greeting: 'Hello' } }
 ```
+
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/logs/service.config.ts#L10-L24)
 
 The [`immutable`](/docs/libraries/workspace/executors/service#api-ServiceConfig) section holds JSON values only. The build reads the file and the running service reads it again, so it must give the same value both times: a value taken from the clock or the environment makes every build refuse to boot. Anything that changes per deployment, such as the port, stays in the service's environment.
 
@@ -90,6 +94,8 @@ dist/apps/hello/
   assets/notice.txt
 ```
 
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/apps/logs/project.json#L15-L37)
+
 The `release` digest names exactly these bytes. Built again from the same sources, the service gets the same digest.
 
 ## 5. Deploy the directory as it is
@@ -99,6 +105,8 @@ Copy `dist/apps/hello` to the server whole, and start it with Node.js directly, 
 ```bash
 node hello/main.cjs
 ```
+
+[(example)](https://github.com/AndrewRedican/hyperfrontend/blob/main/.railway/railway.ts#L323-L328)
 
 ```text
 started port=8080 release=de4f0884…

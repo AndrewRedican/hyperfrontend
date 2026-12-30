@@ -27,7 +27,7 @@ Must include the following badges in a centered paragraph block:
 | Node version   | `https://stats.hyperfrontend.dev/v1/badges/<package>/node.svg`                   |
 | Tree-shakeable | `https://stats.hyperfrontend.dev/v1/badges/<package>/tree-shaking.svg`           |
 
-A tooling package (`TOOLING_PACKAGES` in `tools/package/src/readme/badges.ts`: the builder, features, forge, the linter, versioning and the workspace engine) brings a command line or a build with it, so its block carries one more badge after those ten, what an install writes to disk for the package itself:
+A tooling package (one listed in `TOOLING_PACKAGES` in `tools/package/src/readme/badges.ts`) brings a command line or a build with it, so its block carries one more badge after those ten, what an install writes to disk for the package itself:
 
 | Badge         | Image                                                              |
 | ------------- | ------------------------------------------------------------------ |
@@ -114,9 +114,8 @@ The explanation may be introduced by a colon or a dash, or may continue the labe
 `- **Value picker** for cyclical iteration` reads better than the same sentence with
 punctuation forced into the middle of it, and both leave the reader the same explanation.
 
-The bounds are set from the READMEs already published: their lists run from 5 to 11 features,
-their longest label is 36 characters and their shortest explanation is 22, so the limits catch
-a list that has stopped being a summary rather than one that is merely long.
+The bounds are loose on purpose: they catch a list that has stopped being a summary, not one
+that is merely long.
 
 ### Why?
 
@@ -283,10 +282,21 @@ import { utility } from '@hyperfrontend/utils'
 
 ## Compatibility
 
-| Platform | Support |
-| -------- | :-----: |
-| Browser  |   ✅    |
-| Node.js  |   ✅    |
+<!-- hf:media start id="runtimes" scene="runtimes-utils" asset="runtimes" docs="#compatibility" alt="Runs in Node.js 18 or later, evergreen browsers and web workers" -->
+
+| Environment     | Supported |
+| --------------- | :-------: |
+| Node.js >= 18   |    ✅     |
+| Modern Browsers |    ✅     |
+| Web Workers     |    ✅     |
+
+<!-- hf:media end -->
+
+| Operating System | Supported |
+| ---------------- | :-------: |
+| Linux            |    ✅     |
+| macOS            |    ✅     |
+| Windows          |    ✅     |
 ```
 
 A README that has no architecture worth stating leaves the **Architecture Highlights** section

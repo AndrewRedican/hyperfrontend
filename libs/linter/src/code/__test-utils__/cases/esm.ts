@@ -4,6 +4,7 @@
  * @module code/__test-utils__/cases/esm
  */
 
+/** File name, source text and reference parser tree of this case */
 export const ESM = {
   name: 'esm.mjs',
   source: `import { readFileSync } from 'node:fs'

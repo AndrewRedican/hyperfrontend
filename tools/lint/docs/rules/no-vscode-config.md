@@ -27,20 +27,19 @@ The walk never descends into `node_modules`, `.git`, `dist`, `coverage`, `tmp`, 
 
 ### Why?
 
-- **One source of truth.** Extensions and settings described in two places drift, and this workspace
-  had already reached the point where a root `.vscode/settings.json` duplicated a `files.watcherExclude`
-  block the devcontainer also declared.
+- **One source of truth.** Extensions and settings described in two places drift: a root
+  `.vscode/settings.json` ends up duplicating a `files.watcherExclude` block the devcontainer also
+  declares.
 - **No decision to make.** A single owning file means nobody has to work out which file a new setting
   belongs in. That decision is the entire recurring cost of a split source of truth.
 - **Scaffold resistance.** `npm create vite` and `create-vue` both write a `.vscode/extensions.json`
-  per project. Thirteen scaffolded projects produced twelve of them, every one recommending a test
-  explorer for projects that have no tests.
+  per project, recommending extensions such as a test explorer whether or not the project has tests.
 
 ### Trade-off
 
 `customizations.vscode.settings` applies when the folder is opened in the container. Someone opening
-the repository outside the devcontainer does not receive them. Both keys this workspace moved across
-are explorer conveniences, so nothing builds, tests or lints differently, and `CONTRIBUTING.md` leads
+the repository outside the devcontainer does not receive them. The settings the devcontainer holds are editor
+conveniences, so nothing builds, tests or lints differently, and `CONTRIBUTING.md` leads
 with the Codespaces path.
 
 ## Options

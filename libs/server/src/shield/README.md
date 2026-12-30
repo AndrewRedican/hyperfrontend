@@ -1,6 +1,8 @@
 # shield
 
-Keeps hostile clients out of a service: it refuses the addresses a shield excludes, catches the requests only a scanner sends, and reports clients that keep going past a rate limit. Every exclusion carries stable reason codes with what was seen, and one policy decides how long it holds.
+Keep hostile clients out of a service: refuse excluded addresses, catch requests only a scanner sends, and report clients that keep going past a rate limit.
+
+Every exclusion carries stable reason codes with what was seen, and one policy decides how long it holds.
 
 ```ts
 import { health, readiness, route, router, startService, jsonResponse } from '@hyperfrontend/server'
@@ -32,7 +34,7 @@ The steps share one [`Shield`](https://www.hyperfrontend.dev/docs/libraries/serv
 import { connectShield } from '@hyperfrontend/server/shield'
 
 const shield = connectShield(
-  { origin: 'http://shield.railway.internal:8080', key: process.env.SHIELD_KEY ?? '', service: 'statistics' },
+  { origin: 'http://shield.svc.internal:8080', key: process.env.SHIELD_KEY ?? '', service: 'hello' },
   { report: context.report }
 )
 ```
@@ -43,16 +45,16 @@ Behind a proxy, set [`trustedProxyHops`](https://www.hyperfrontend.dev/docs/libr
 
 ## Reasons and the policy
 
-Every exclusion holds one or more causes: a reason code, when it was last found, what was seen (method, path, service) and an operator's note. Codes are lowercase dotted words such as scan.wordpress, never renamed or reused. [`defineReasons`](https://www.hyperfrontend.dev/docs/libraries/server/shield/#api-defineReasons) builds the catalog from the kernel's [`KNOWN_REASONS`](https://www.hyperfrontend.dev/docs/libraries/server/shield/#api-KNOWN_REASONS) and a service's own, and [`describeExclusion`](https://www.hyperfrontend.dev/docs/libraries/server/shield/#api-describeExclusion) renders an exclusion as a sentence:
+Every exclusion holds one or more causes: a reason code, when it was last found, what was seen (method, path, service) and an operator's note. Codes are lowercase dotted words such as scan.wordpress, never renamed or reused. [`defineReasons`](https://www.hyperfrontend.dev/docs/libraries/server/shield/#api-defineReasons) builds the catalog from the built-in [`KNOWN_REASONS`](https://www.hyperfrontend.dev/docs/libraries/server/shield/#api-KNOWN_REASONS) and a service's own, and [`describeExclusion`](https://www.hyperfrontend.dev/docs/libraries/server/shield/#api-describeExclusion) renders an exclusion as a sentence:
 
 ```text
-203.0.113.7/32 is excluded indefinitely, since 2026-12-09 03:53 UTC. Asked for a WordPress path (scan.wordpress): GET /wp-login.php on statistics, 2026-12-09 03:53 UTC.
+203.0.113.7/32 is excluded indefinitely, since 2026-12-09 03:53 UTC. Asked for a WordPress path (scan.wordpress): GET /wp-login.php on hello, 2026-12-09 03:53 UTC.
 ```
 
 [`exclusionUntil`](https://www.hyperfrontend.dev/docs/libraries/server/shield/#api-exclusionUntil) is the policy every shield applies:
 
-1. A [`definite`](https://www.hyperfrontend.dev/docs/libraries/server/shield/#api-ReasonCertainty) reason (nothing of ours could ever send it) against an address that is not kin excludes indefinitely.
-2. Anything else, a [`dubious`](https://www.hyperfrontend.dev/docs/libraries/server/shield/#api-ReasonCertainty) reason or an address a range of ours may hold, gets the reason's window. A repeat while the window is open doubles it, up to thirty days.
+1. A [`definite`](https://www.hyperfrontend.dev/docs/libraries/server/shield/#api-ReasonCertainty) reason (no client of yours would send it) against an address outside your own ranges excludes indefinitely.
+2. Anything else, a [`dubious`](https://www.hyperfrontend.dev/docs/libraries/server/shield/#api-ReasonCertainty) reason or an address that may be your own (a local shield's [`kin`](https://www.hyperfrontend.dev/docs/libraries/server/shield/#api-LocalShieldOptions-prop-kin) test says which), gets the reason's window. A repeat while the window is open doubles it, up to thirty days.
 3. An exclusion never shrinks, and never becomes indefinite but by rule 1.
 
 A reason may also need repeated offences: rate.exceeded takes sixty refused requests within ten minutes, which a client that honours `Retry-After` never reaches. Only a central shield counts them, so with [`localShield`](https://www.hyperfrontend.dev/docs/libraries/server/shield/#api-localShield) a reported refusal excludes nobody.

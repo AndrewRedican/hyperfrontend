@@ -4,6 +4,7 @@
  * @module markdown/__test-utils__/cases/containers
  */
 
+/** File name, document text and reference parser tree of this case */
 export const CONTAINERS = {
   name: 'containers.md',
   source: `> outer

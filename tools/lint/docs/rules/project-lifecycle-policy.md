@@ -28,7 +28,7 @@ attaches to it.
 | --------- | ----------------------------------------------------------------------------------- |
 | `planned` | The slot is reserved and the demo is catalogued, but nothing is implemented         |
 | `active`  | Under development, full rigour. **The default when `metadata.lifecycle` is absent** |
-| `frozen`  | Complete and deployed. Do not add process, do not modify without the owner's say-so |
+| `frozen`  | Complete and deployed. Add no process, and change it only deliberately              |
 | `retired` | Kept for reference, not deployed, not built                                         |
 
 `active` being the absent value is what keeps the rule cheap: a project that declares no lifecycle
@@ -49,7 +49,7 @@ projects declaring it. A state with no entry is unconstrained.
 
 | Option                  | Type       | Applies to     | Description                                                            |
 | ----------------------- | ---------- | -------------- | ---------------------------------------------------------------------- |
-| `forbiddenTargets`      | `string[]` | `project.json` | Nx target names the project must not declare. `*` wildcards allowed    |
+| `forbiddenTargets`      | `string[]` | `project.json` | Target names the project must not declare. `*` wildcards allowed       |
 | `forbiddenScripts`      | `string[]` | `package.json` | Script names the project must not declare. `*` wildcards allowed       |
 | `forbiddenDependencies` | `string[]` | `package.json` | Package names forbidden in any dependency field. `*` wildcards allowed |
 | `forbiddenFiles`        | `string[]` | `project.json` | Project-relative globs that must not exist. `*` and `**` supported     |
@@ -63,7 +63,7 @@ the same violation twice under a path nobody edits.
 
 It checks three things and nothing else:
 
-- no `publish`, `version` or `version-check` Nx target
+- no `publish`, `version` or `version-check` target
 - `package.json` sets `"private": true`
 - `package.json` declares no `publishConfig`
 
@@ -74,7 +74,7 @@ inspected.
 
 ## Fixes and suggestions
 
-The rule declares `hasSuggestions` and deliberately **not** `fixable`. Its purpose is to make a
+The rule offers suggestions and is deliberately **not** fixable. Its purpose is to make a
 person stop and think about a project that was declared finished, which an autofix silently
 rewriting the manifest would defeat.
 
@@ -129,7 +129,8 @@ A frozen project's `package.json` carrying a test runner:
 ## Configuration
 
 Enabled from the root `lint.config.ts`, because the projects it governs deliberately have no lint
-target of their own:
+target of their own. The policies there are `FROZEN_PROJECT_POLICY` and `PLANNED_PROJECT_POLICY`;
+abbreviated, the frozen one reads:
 
 ```js
 {
@@ -140,8 +141,8 @@ target of their own:
         frozen: {
           forbiddenTargets: ['lint', 'test', 'e2e'],
           forbiddenScripts: ['lint', 'lint:*', 'test', 'test:*'],
-          forbiddenDependencies: ['eslint', 'oxlint', 'vitest', 'jest'],
-          forbiddenFiles: ['**/*.spec.*', 'eslint.config.*'],
+          forbiddenDependencies: ['eslint', 'oxlint', 'vitest', /* ... */],
+          forbiddenFiles: ['**/*.spec.*', 'lint.config.*', /* ... */],
           forbidNpmPublishing: true,
         },
       },
@@ -150,9 +151,9 @@ target of their own:
 }
 ```
 
-The root lint target must also list the manifests in its `lintFilePatterns`. The linter's flat config matching
-(ESLint 9's) will not expand a `**` glob onto a non-JS extension, so those patterns are single-star and
-depth-explicit (`apps/*/project.json`, `apps/*/*/project.json`, and so on).
+The root project's `lint` target names those manifests in its command, by depth-explicit patterns
+(`apps/*/project.json`, `apps/*/*/project.json`, and so on), so a project nested deeper than the
+patterns reach needs a pattern added there.
 
 ## Related Rules
 

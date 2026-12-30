@@ -1,7 +1,7 @@
 {
   "name": "@hyperfrontend/questions",
   "version": "0.4.3",
-  "description": "Terminal prompting library with composable, functional API for text, select, confirm, and multiselect prompts",
+  "description": "Composable terminal prompts that resolve to a submitted or cancelled outcome, so Ctrl+C is a value you branch on instead of an exception to catch.",
   "license": "MIT",
   "exports": {
     ".": "./src/index.js",

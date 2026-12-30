@@ -4,6 +4,7 @@
  * @module code/__test-utils__/cases/default-class
  */
 
+/** File name, source text and reference parser tree of this case */
 export const DEFAULT_CLASS = {
   name: 'default-class.ts',
   source: `@decorator

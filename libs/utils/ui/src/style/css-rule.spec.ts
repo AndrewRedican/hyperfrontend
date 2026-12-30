@@ -18,14 +18,14 @@ describe('cssRule', () => {
   })
 
   it('throws error for invalid selector', () => {
-    expect(() => cssRule('', 'color: red;')).toThrow('A valid css select must be provided')
+    expect(() => cssRule('', 'color: red;')).toThrow('A valid css selector must be provided')
   })
 
   it('throws error for empty css string', () => {
-    expect(() => cssRule('.class', '')).toThrow('A valid string value must be provided to add in styleesheet.')
+    expect(() => cssRule('.class', '')).toThrow('A valid string value must be provided to add in a stylesheet.')
   })
 
   it('throws error for non-string non-object css', () => {
-    expect(() => cssRule('.class', 123 as unknown as string)).toThrow('A valid string value must be provided to add in styleesheet.')
+    expect(() => cssRule('.class', 123 as unknown as string)).toThrow('A valid string value must be provided to add in a stylesheet.')
   })
 })

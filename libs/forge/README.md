@@ -56,18 +56,17 @@ Host your own Git repositories, control who has access, and mirror them to GitHu
 
 It is also the library to reach for when a tool has to work with other people's hosts. Give it a Git remote and it writes the correct link to a commit, a file or a pull request on whichever host that is, and it opens and finds pull requests on GitHub, GitLab and Forgejo through one interface.
 
-The host keeps and shares code. Issues, pull requests of its own, CI and SSH access are not part of it, so a team that reviews on GitHub keeps reviewing there, on the mirror.
+The host keeps and shares code. Issues, pull requests of its own, CI and SSH access are not part of it: a team that reviews on GitHub keeps reviewing there, on the mirror.
 
 ### Key Features
 
-- **Your repositories, on your server** - Clone, fetch and push over HTTP with any Git client, with a web page for every file, commit and comparison
-- **Access you decide** - Public and private repositories, collaborators who read or write, sign-in through a provider you choose such as Google, and tokens with a scope and an end date
-- **Mirrors both ways** - Follow a repository hosted elsewhere, or send yours on to GitHub after every push, tried again while GitHub is down
-- **Backups that restore** - Every repository and the database on a schedule, to a directory or any S3-compatible store, each object checked by its digest before a restore uses it
-- **A signed webhook for each push** - So your CI or your deployment can follow your own host, with a function that verifies the signature
-- **Correct links on any host** - From a Git remote to the address of a commit, a comparison, a file at a line or a pull request on GitHub, GitLab or Forgejo, hosted or your own, and fewer of them on Bitbucket and Azure DevOps
-- **Pull requests through one interface** - The same code opens, finds and annotates them on GitHub, GitLab and Forgejo, and a CI job reaches its own repository's with nothing declared
-- **Webhooks verified and read on every host** - One call checks a delivery from GitHub, GitLab, Forgejo or Forge in constant time, then reads a push or a CI run into the same event on every host
+- **Your repositories, on your server** - Clone, fetch and push over HTTP with any Git client, and read every file, commit and comparison as a web page
+- **Access you decide** - Public and private repositories, collaborators who read or write, sign-in through a provider such as Google, and tokens with a scope and an end date
+- **Mirrors both ways** - Follow a repository hosted elsewhere, or push yours on to GitHub after every push, retried while GitHub is down
+- **Backups that restore** - Every repository and the database on a schedule, to a directory or an S3-compatible store, each object checked by its digest before a restore uses it
+- **Correct links on any host** - From a Git remote to a commit, a comparison, a file at a line or a pull request on GitHub, GitLab or Forgejo, hosted or your own, and fewer on Bitbucket and Azure DevOps
+- **One interface for pull requests and releases** - The same code opens and annotates pull requests and publishes releases on GitHub, GitLab and Forgejo, and a CI job reaches its own repository's with nothing declared
+- **Webhooks you can trust** - Forge signs one for each push, and one call verifies and reads a delivery from GitHub, GitLab, Forgejo or Forge into the same event
 - **No pretend support** - A thing a host cannot do is null with a one-sentence reason, so nothing quietly does nothing
 
 ### Architecture Highlights
@@ -77,7 +76,7 @@ The host keeps and shares code. Issues, pull requests of its own, CI and SSH acc
 - **Secrets stay out of the settings**: the file names the variable that holds each one, and a token is stored only as its hash.
 - **You load what you import**: the link and pull request entries use no Node.js built-in and bring none of the service with them.
 
-The [service manual](https://www.hyperfrontend.dev/docs/libraries/forge/service/) covers running an instance, and the [architecture guide](https://www.hyperfrontend.dev/docs/libraries/forge/architecture/) how the host contracts are cut.
+The [service manual](https://www.hyperfrontend.dev/docs/libraries/forge/service/) covers running an instance, and the [architecture](https://www.hyperfrontend.dev/docs/libraries/forge/architecture/) how the host contracts are cut.
 
 ## Why Use @hyperfrontend/forge?
 
@@ -193,7 +192,7 @@ Each page lists every export with its types and examples.
 
 ## Compatibility
 
-Support is per entry point. The root entry and the [`/address`](https://www.hyperfrontend.dev/docs/libraries/forge/address/), [`/hosts`](https://www.hyperfrontend.dev/docs/libraries/forge/hosts/), [`/github`](https://www.hyperfrontend.dev/docs/libraries/forge/github/), [`/gitlab`](https://www.hyperfrontend.dev/docs/libraries/forge/gitlab/), [`/forgejo`](https://www.hyperfrontend.dev/docs/libraries/forge/forgejo/), [`/any-host`](https://www.hyperfrontend.dev/docs/libraries/forge/any-host/), [`/runs`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/) and [`/runs/client`](https://www.hyperfrontend.dev/docs/libraries/forge/runs/client/) entries run on Node.js, in a browser and in a web worker, and import no Node.js built-in; verifying a webhook needs `crypto.subtle`, which a browser gives only to a secure context; the run-state client, the three hosts' entries and the CI hosts [`/any-host`](https://www.hyperfrontend.dev/docs/libraries/forge/any-host/) hands back need the global `fetch`, which each of them has. The [`/forge`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/) entry runs on Node.js only, and the [`/service`](https://www.hyperfrontend.dev/docs/libraries/forge/service/) entry on Node.js only, with Git: it loads on the package's floor, and its default stores need Node.js 24. The main entry also ships as IIFE and UMD bundles under the global [`HyperfrontendForge`](https://www.hyperfrontend.dev/docs/libraries/forge/).
+Support is per entry point. Every entry but [`/forge`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/) and [`/service`](https://www.hyperfrontend.dev/docs/libraries/forge/service/) runs on Node.js, in a browser and in a web worker, and imports no Node.js built-in. Verifying a webhook needs `crypto.subtle`, which a browser gives only to a secure context. [`/forge`](https://www.hyperfrontend.dev/docs/libraries/forge/forge/) runs on Node.js only, and so does [`/service`](https://www.hyperfrontend.dev/docs/libraries/forge/service/), which also needs Git, and Node.js 24 for its default stores. The main entry also ships as IIFE and UMD bundles under the global [`HyperfrontendForge`](https://www.hyperfrontend.dev/docs/libraries/forge/).
 
 <!-- hf:media start id="runtimes" scene="runtimes-forge" asset="runtimes" docs="#compatibility" alt="The runtimes @hyperfrontend/forge supports" -->
 

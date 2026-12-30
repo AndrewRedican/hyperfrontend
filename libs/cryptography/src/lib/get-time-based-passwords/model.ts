@@ -1,5 +1,5 @@
 /**
- * Generators for time-based one-time passwords (TOTP).
+ * Generators for the values of the current, previous and next time windows.
  */
 export interface TimeBasedPasswordGenerators {
   /** Generates the password for the current time window. */

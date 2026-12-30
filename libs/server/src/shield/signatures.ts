@@ -85,7 +85,7 @@ const CONFIG_NAMES = /*#__PURE__*/ freeze([
 ])
 
 /**
- * The signatures the kernel knows, most specific first, since the first that matches names the offence: a WordPress PHP script is
+ * The built-in signatures, most specific first, since the first that matches names the offence: a WordPress PHP script is
  * `scan.wordpress`, not `scan.php`, and a `.git` directory is `scan.vcs`, not `scan.dotfile`. `.well-known` is no dotfile: it holds
  * `security.txt`, ACME challenges and discovery documents.
  */

@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to replace commitizen and commitlint with one package",
   "problem": "Guided commit authoring and commit-message linting take four packages and two config files that have to be kept agreeing with each other, and the prompt still offers types the linter rejects.",
+  "description": "Swap commitizen, commitlint and their configs for one package and one config file, keeping a guided conventional commit prompt and a commit-msg check.",
   "outcome": "One dev dependency and one config file driving both halves: a guided cz session whose choices come from your staged files, and a cl check running in the commit-msg hook and again on every pull request.",
   "priority": "P1",
   "packages": ["@hyperfrontend/versioning"],

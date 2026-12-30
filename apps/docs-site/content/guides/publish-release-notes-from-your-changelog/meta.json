@@ -3,6 +3,7 @@
   "type": "how-to",
   "title": "How to publish release notes from your CHANGELOG.md",
   "problem": "My release job has a tag and a CHANGELOG.md, and every attempt to get a release out of them is a regex over markdown headings that breaks the first time an entry carries a compare link, a scope, or a breaking marker, followed by a command that works on one host.",
+  "description": "Publish a GitHub, GitLab or Forgejo release from CI whose body is the tagged version's section of CHANGELOG.md, failing when that version is missing.",
   "outcome": "A CI job that runs on a tag, renders exactly that version's sections as the release body, refuses to publish when the version is missing from the file, flags breaking changes, and publishes the release once, from the same script on GitHub, GitLab and Forgejo.",
   "priority": "P1",
   "packages": ["@hyperfrontend/versioning", "@hyperfrontend/forge"],

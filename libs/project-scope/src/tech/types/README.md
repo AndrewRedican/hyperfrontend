@@ -1,5 +1,5 @@
 # types
 
-Type-system detectors covering the typing approaches found in JavaScript codebases.
+Detect how a JavaScript or TypeScript codebase is typed: with TypeScript, with Flow, or with JSDoc annotations in plain JavaScript.
 
-Covers TypeScript, Flow, and JSDoc-typed JavaScript. [`typescriptDetector`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/types/#api-typescriptDetector), [`flowDetector`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/types/#api-flowDetector), and [`jsdocDetector`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/types/#api-jsdocDetector) each follow the shared [`TypeSystemDetector`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/types/#api-TypeSystemDetector) contract; [`detectTypeSystems`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/types/#api-detectTypeSystems) runs them all and returns the aggregate `TypeSystemDetection[]`. Allows downstream tooling to make type-system-aware decisions without hard-coding "if `tsconfig.json` exists" checks.
+[`detectTypeSystems`](https://www.hyperfrontend.dev/docs/libraries/project-scope/tech/types/#api-detectTypeSystems) runs them all. Unlike the other detectors, the TypeScript and JSDoc ones read file contents: `tsconfig.json`, and for JSDoc up to three `.js` or `.mjs` files directly in `src/`.

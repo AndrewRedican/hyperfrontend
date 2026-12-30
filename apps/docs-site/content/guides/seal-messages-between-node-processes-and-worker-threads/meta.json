@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "type": "how-to",
+  "title": "How to seal messages between Node.js processes and worker threads",
+  "problem": "My main thread exchanges messages with a worker thread or a child process, and I want them encrypted, kept in order and protected against replay without designing the envelope myself.",
+  "description": "Encrypt and order the messages a Node.js main thread exchanges with a worker thread or a forked child process, with failed frames reported, not lost.",
+  "outcome": "A main thread and a worker thread or child process exchanging sealed, numbered messages, with a frame that cannot be opened reported through onDrop.",
+  "priority": "P2",
+  "packages": ["@hyperfrontend/network-protocol", "@hyperfrontend/logging"],
+  "verification": {
+    "kind": "authored",
+    "verifiedAgainst": "@hyperfrontend/network-protocol@3.0.2",
+    "verifiedOn": "2026-12-29"
+  },
+  "complexity": "intermediate",
+  "estMinutes": 10,
+  "apis": [
+    { "package": "@hyperfrontend/network-protocol", "symbol": "createChannel" },
+    { "package": "@hyperfrontend/network-protocol", "symbol": "createProtocol" },
+    { "package": "@hyperfrontend/network-protocol", "symbol": "createData" },
+    { "package": "@hyperfrontend/network-protocol", "symbol": "deserializeData" },
+    { "package": "@hyperfrontend/network-protocol", "symbol": "getProtocolErrorCode" }
+  ],
+  "prerequisites": {
+    "knowledge": ["A Node.js 22 or later project that runs ES modules"]
+  },
+  "related": {
+    "guides": ["seal-messages-between-a-page-and-an-embedded-frame"],
+    "reference": [
+      "/docs/libraries/network-protocol/channel",
+      "/docs/libraries/network-protocol/v3",
+      "/docs/libraries/network-protocol/node",
+      "/docs/libraries/network-protocol/security"
+    ],
+    "explanation": ["/docs/libraries/network-protocol/architecture"]
+  },
+  "keywords": ["worker_threads", "child_process", "fork", "IPC", "advanced serialization", "encrypt", "replay", "v3", "Node.js"]
+}

@@ -10,11 +10,13 @@ interface ClickPageCoordinates {
 export type TMouseEvent = MouseEvent & ClickPageCoordinates
 
 /**
- * Simulates a mouse click at the specified screen coordinates.
- * Dispatches a synthetic mousedown event to the document.
+ * Simulates a mouse press at the specified page coordinates.
+ * Dispatches a bubbling, synthetic `mousedown` `MouseEvent` on the element under that point,
+ * or on the document when nothing is there or the environment cannot hit-test, as jsdom cannot.
+ * Its `pageX` and `pageY` are the coordinates given, so click-outside handlers see a real target.
  *
- * @param x - The x-coordinate for the click position
- * @param y - The y-coordinate for the click position
+ * @param x - The horizontal page coordinate, in CSS pixels from the document's left edge
+ * @param y - The vertical page coordinate, in CSS pixels from the document's top edge
  *
  * @example Simulating click at coordinates
  * ```typescript
@@ -30,8 +32,8 @@ export type TMouseEvent = MouseEvent & ClickPageCoordinates
  * ```
  */
 export function clickAtPosition(x: number, y: number): void {
-  const clickEvent = new Event('mousedown') as TMouseEvent
-  clickEvent.pageX = x
-  clickEvent.pageY = y
-  document.dispatchEvent(clickEvent)
+  const clientX = x - window.scrollX
+  const clientY = y - window.scrollY
+  const target: EventTarget = document.elementFromPoint?.(clientX, clientY) ?? document
+  target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, composed: true, clientX, clientY }))
 }
