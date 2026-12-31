@@ -8,10 +8,13 @@
  * reliable region-resolution mechanism exists and browser locale is not a
  * legal jurisdiction. Persistence is a single localStorage key holding the
  * choice and when it was made — the minimum needed to remember a decision.
+ * A decision, granting or refusing, stands for {@link CONSENT_RENEWAL_MONTHS}
+ * months and then lapses, so the visitor is asked again.
  * Nothing in this module knows about Google; tag vendors adapt on top.
  */
 import { createDate } from '@hyperfrontend/immutable-api-utils/built-in-copy/date'
 import { parse, stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
+import { isNaN } from '@hyperfrontend/immutable-api-utils/built-in-copy/number'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 
 /** The consent categories the site distinguishes. */
@@ -29,12 +32,44 @@ export interface ConsentChoices {
 export interface StoredConsent extends ConsentChoices {
   /** Schema version of the persisted value. */
   version: 1
-  /** ISO timestamp of the decision, for auditability and future expiry policies. */
+  /** ISO timestamp of the decision, which starts its {@link CONSENT_RENEWAL_MONTHS}-month term. */
   decidedAt: string
 }
 
 /** The single localStorage key holding the consent decision. */
 export const CONSENT_STORAGE_KEY = 'hf-consent'
+
+/**
+ * How long a decision stands before the visitor is asked again, in months.
+ *
+ * The Irish Data Protection Commission's cookie guidance asks for consent to be
+ * reaffirmed no later than six months after it was recorded; a refusal lapses
+ * on the same term, so a visitor who said no is not asked on every visit.
+ */
+export const CONSENT_RENEWAL_MONTHS = 6
+
+/**
+ * Judges whether a decision recorded at `decidedAt` still stands at `now`.
+ *
+ * @param decidedAt - ISO timestamp the decision was recorded at.
+ * @param now - ISO timestamp of the moment asked about.
+ * @returns `true` before the decision's term ends; `false` from then on, or when either timestamp does not parse.
+ * @example
+ * ```ts
+ * isConsentCurrent('2026-01-31T00:00:00.000Z', '2026-07-30T00:00:00.000Z') // true
+ * isConsentCurrent('2026-01-31T00:00:00.000Z', '2026-07-31T00:00:00.000Z') // false
+ * ```
+ */
+export function isConsentCurrent(decidedAt: string, now: string): boolean {
+  const decided = createDate(decidedAt)
+  const moment = createDate(now)
+  if (isNaN(decided.getTime()) || isNaN(moment.getTime())) {
+    return false
+  }
+  const lapses = createDate(decided.getTime())
+  lapses.setUTCMonth(lapses.getUTCMonth() + CONSENT_RENEWAL_MONTHS)
+  return moment.getTime() < lapses.getTime()
+}
 
 /** The storage slice the store needs — `localStorage`-shaped, injectable for tests. */
 export interface ConsentStorage {
@@ -84,7 +119,7 @@ export function parseStoredConsent(raw: string | null): StoredConsent | null {
 
 /** The consent store: reads, records, and broadcasts the visitor's decision. */
 export interface ConsentStore {
-  /** Returns the stored decision, or `null` while none has been made. */
+  /** Returns the stored decision, or `null` while none has been made or the last one has lapsed. */
   getDecision(): StoredConsent | null
   /** Reports whether the visitor has decided at all. */
   hasDecision(): boolean
@@ -125,6 +160,9 @@ export function createConsentStore(storage: ConsentStorage | null, now: () => st
   let decision: StoredConsent | null = parseStoredConsent(storage?.getItem(CONSENT_STORAGE_KEY) ?? null)
   const listeners = createSet<() => void>()
 
+  // why: a page left open across the end of a decision's term must stop treating it as standing, so the term is judged on every read, not once at load
+  const current = (): StoredConsent | null => (decision !== null && isConsentCurrent(decision.decidedAt, now()) ? decision : null)
+
   const record = (choices: ConsentChoices): StoredConsent => {
     decision = { version: 1, analytics: choices.analytics, advertising: choices.advertising, decidedAt: now() }
     try {
@@ -139,13 +177,14 @@ export function createConsentStore(storage: ConsentStorage | null, now: () => st
   }
 
   return {
-    getDecision: () => decision,
-    hasDecision: () => decision !== null,
+    getDecision: () => current(),
+    hasDecision: () => current() !== null,
     isGranted(category) {
       if (category === 'necessary') {
         return true
       }
-      return decision === null ? false : decision[category]
+      const standing = current()
+      return standing === null ? false : standing[category]
     },
     decide: (choices) => record(choices),
     withdrawOptional: () => record({ analytics: false, advertising: false }),

@@ -1,6 +1,6 @@
 import type { ConsentStorage } from './consent'
 import { describe, expect, it, vi } from 'vitest'
-import { CONSENT_STORAGE_KEY, createConsentStore, parseStoredConsent } from './consent'
+import { CONSENT_STORAGE_KEY, createConsentStore, isConsentCurrent, parseStoredConsent } from './consent'
 
 /**
  * An in-memory localStorage stand-in.
@@ -134,5 +134,57 @@ describe('createConsentStore', () => {
   it('stamps the decision time', () => {
     const store = createConsentStore(createMemoryStorage(), clock)
     expect(store.decide({ analytics: false, advertising: false }).decidedAt).toBe('2026-08-05T00:00:00.000Z')
+  })
+})
+
+describe('isConsentCurrent', () => {
+  it('stands until the same day six months on', () => {
+    expect(isConsentCurrent('2026-01-31T00:00:00.000Z', '2026-07-30T23:59:59.999Z')).toBe(true)
+  })
+
+  it('lapses six calendar months after the decision', () => {
+    expect(isConsentCurrent('2026-02-05T12:00:00.000Z', '2026-08-05T12:00:00.000Z')).toBe(false)
+  })
+
+  it('treats an unparseable decision time as lapsed', () => {
+    expect(isConsentCurrent('yesterday', '2026-08-05T00:00:00.000Z')).toBe(false)
+  })
+
+  it('treats an unparseable clock as lapsed', () => {
+    expect(isConsentCurrent('2026-08-05T00:00:00.000Z', 'now')).toBe(false)
+  })
+})
+
+describe('the renewal term', () => {
+  it('a decision older than six months asks again', () => {
+    const storage = createMemoryStorage({
+      [CONSENT_STORAGE_KEY]: '{"version":1,"analytics":true,"advertising":true,"decidedAt":"2026-01-01T00:00:00.000Z"}',
+    })
+    const store = createConsentStore(storage, clock)
+    expect([store.hasDecision(), store.getDecision(), store.isGranted('analytics')]).toEqual([false, null, false])
+  })
+
+  it('a refusal lapses on the same term', () => {
+    const storage = createMemoryStorage({
+      [CONSENT_STORAGE_KEY]: '{"version":1,"analytics":false,"advertising":false,"decidedAt":"2026-01-01T00:00:00.000Z"}',
+    })
+    expect(createConsentStore(storage, clock).hasDecision()).toBe(false)
+  })
+
+  it('a page left open past the term stops honouring the decision', () => {
+    let now = '2026-08-05T00:00:00.000Z'
+    const store = createConsentStore(createMemoryStorage(), () => now)
+    store.decide({ analytics: true, advertising: false })
+    now = '2027-02-05T00:00:00.000Z'
+    expect(store.isGranted('analytics')).toBe(false)
+  })
+
+  it('a fresh decision restarts the term', () => {
+    const storage = createMemoryStorage({
+      [CONSENT_STORAGE_KEY]: '{"version":1,"analytics":false,"advertising":false,"decidedAt":"2026-01-01T00:00:00.000Z"}',
+    })
+    const store = createConsentStore(storage, clock)
+    store.decide({ analytics: true, advertising: false })
+    expect(store.isGranted('analytics')).toBe(true)
   })
 })
