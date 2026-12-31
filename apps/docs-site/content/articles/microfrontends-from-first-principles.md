@@ -1285,4 +1285,4 @@ Then the implementations, from the two libraries that carry this article's subje
 - [Network Protocol](/docs/libraries/network-protocol): the envelope the transport can carry
 - [Cryptography](/docs/libraries/cryptography): the primitives beneath the envelope
 - [Immutable-Api](/docs/libraries/utils/immutable-api): locked API surfaces and early-captured built-in copies
-- [Architecture Overview](/architecture): how the layers compose
+- [The runtime stack](/docs/libraries/features/architecture#the-runtime-stack): how the layers compose

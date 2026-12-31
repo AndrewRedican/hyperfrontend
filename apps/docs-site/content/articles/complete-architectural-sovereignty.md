@@ -500,7 +500,7 @@ There's one more advantage to implementing something yourself that doesn't appea
 
 Understanding.
 
-While developing Hyperfrontend's [communication mechanisms](https://www.hyperfrontend.dev/architecture/#communication-layer-nexus), I spent considerable time reasoning about how two independent applications should establish and maintain a trustworthy communication channel.
+While developing Hyperfrontend's [communication mechanisms](https://www.hyperfrontend.dev/docs/libraries/nexus/architecture/), I spent considerable time reasoning about how two independent applications should establish and maintain a trustworthy communication channel.
 
 I needed to think about connection establishment, acknowledgements, retries, timeouts, and what happens when one participant disappears.
 

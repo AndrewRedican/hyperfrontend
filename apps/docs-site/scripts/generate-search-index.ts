@@ -272,7 +272,7 @@ function generateSearchIndex(): void {
       url: '/architecture',
       title: 'Architecture',
       kind: 'architecture',
-      description: 'How the HyperFrontend libraries compose into one system',
+      description: 'How the three products and the focused libraries fit together',
       sections: sectionsFrom('docs/architecture.md'),
     })
   }

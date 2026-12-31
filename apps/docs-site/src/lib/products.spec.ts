@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
+import { parseArchitecture } from './architecture-page'
 import { LIBRARIES } from './content'
 import { libraryRoute } from './library-routes'
 import { getProduct, PRODUCTS, productHref, productsForPackage, UMBRELLA } from './products'
@@ -128,5 +129,44 @@ describe('productsForPackage', () => {
 
   it('returns nothing for a focused library no product claims', () => {
     expect(productsForPackage('@hyperfrontend/list-utils')).toEqual([])
+  })
+})
+
+/** The origin root Markdown links the site at, since it is read on GitHub and npm as well as on the site. */
+const PUBLISHED_ORIGIN = 'https://www.hyperfrontend.dev'
+
+describe('the ecosystem map in the root architecture document', () => {
+  const rows = parseArchitecture(readFileSync(join(WORKSPACE_ROOT, 'ARCHITECTURE.md'), 'utf-8')).products.map
+  const productRows = rows.slice(0, PRODUCTS.length)
+
+  it('lists the products in their declared order, then the focused libraries', () => {
+    expect(rows.map((row) => row.label)).toEqual([...PRODUCTS.map((product) => product.name), 'Focused libraries'])
+  })
+
+  it('names exactly the packages each product is associated with, anchor first', () => {
+    expect(productRows.map((row) => row.packages.map((entry) => entry.name))).toEqual(PRODUCTS.map((product) => [...product.packages]))
+  })
+
+  it('links each product where the site links it today', () => {
+    expect(productRows.map((row) => row.href)).toEqual(PRODUCTS.map((product) => `${PUBLISHED_ORIGIN}${productHref(product)}/`))
+  })
+
+  it('lists every published package no product claims as a focused library', () => {
+    const unclaimed = LIBRARIES.map((library) => library.packageName).filter(
+      (packageName) => !isPrivate(packageName) && productsForPackage(packageName).length === 0
+    )
+
+    expect((rows[PRODUCTS.length]?.packages ?? []).map((entry) => entry.name).sort()).toEqual(unclaimed.sort())
+  })
+
+  it('links every package it names to that package overview', () => {
+    const misdirected = rows
+      .flatMap((row) => row.packages)
+      .filter((entry) => {
+        const library = LIBRARIES.find((candidate) => candidate.packageName === entry.name)
+        return entry.href !== `${PUBLISHED_ORIGIN}/docs/libraries/${library?.slug ?? ''}/`
+      })
+
+    expect(misdirected).toEqual([])
   })
 })
