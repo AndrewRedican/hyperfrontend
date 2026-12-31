@@ -28,7 +28,7 @@ import { SITE_URL } from './site'
  * lives here beside the site's other public addresses rather than in a
  * deployment secret.
  */
-export const DEPLOYED_GA_MEASUREMENT_ID = ''
+export const DEPLOYED_GA_MEASUREMENT_ID = 'G-21WSBXF5M7'
 
 /**
  * GA4 measurement ID (`G-…`) the site reports to: `NEXT_PUBLIC_GA_MEASUREMENT_ID`

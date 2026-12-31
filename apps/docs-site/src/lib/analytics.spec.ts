@@ -98,18 +98,18 @@ describe('where the measurement id comes from', () => {
 
 describe('without a measurement id', () => {
   it('trackEvent sends nothing', async () => {
-    const { trackEvent } = await loadAnalytics()
+    const { trackEvent } = await loadAnalytics('')
     trackEvent('page_view', { page_path: '/' })
     expect(window.dataLayer).toBeUndefined()
   })
 
   it('the google tag never loads', async () => {
-    const { shouldLoadGoogleTag, consentStore } = await loadAnalytics()
+    const { shouldLoadGoogleTag, consentStore } = await loadAnalytics('')
     expect(shouldLoadGoogleTag(consentStore.decide({ analytics: true, advertising: true }))).toBe(false)
   })
 
   it('consent application is inert', async () => {
-    const { applyConsentToGoogleTags, consentStore } = await loadAnalytics()
+    const { applyConsentToGoogleTags, consentStore } = await loadAnalytics('')
     applyConsentToGoogleTags(consentStore.decide({ analytics: true, advertising: true }))
     expect(window.dataLayer).toBeUndefined()
   })

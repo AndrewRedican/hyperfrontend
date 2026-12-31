@@ -653,7 +653,7 @@ build fetches is worth folding back into the repository.
 
 ### Google Analytics (GA4, Google Ads-ready)
 
-Analytics lives in [src/lib/analytics.ts](src/lib/analytics.ts) and the `<Analytics />` component mounted from the root layout. The production measurement ID is public, so it is a constant there, `DEPLOYED_GA_MEASUREMENT_ID`, beside the site's other public addresses. It stays empty until the property exists. The build uses `NEXT_PUBLIC_GA_MEASUREMENT_ID` when it sets one, and the constant otherwise. An empty value renders **nothing**:
+Analytics lives in [src/lib/analytics.ts](src/lib/analytics.ts) and the `<Analytics />` component mounted from the root layout. The production measurement ID is public, so it is a constant there, `DEPLOYED_GA_MEASUREMENT_ID`, beside the site's other public addresses. The build uses `NEXT_PUBLIC_GA_MEASUREMENT_ID` when it sets one, and the constant otherwise. An empty value renders **nothing**:
 
 - **Local development:** [`.env.development`](.env.development) sets it empty.
 - **Review builds:** they set it empty too, unless built with a `G-HFTEST…` test ID (see the [docs-site-preview skill](../../.claude/skills/docs-site-preview/SKILL.md)).
