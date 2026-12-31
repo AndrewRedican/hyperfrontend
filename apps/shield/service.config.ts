@@ -15,6 +15,7 @@ const immutable: ShieldSettings = {
     { name: 'artifact-host', variable: 'SHIELD_KEY_ARTIFACT_HOST', role: 'consumer' },
     { name: 'forge', variable: 'SHIELD_KEY_FORGE', role: 'consumer' },
     { name: 'gateway', variable: 'SHIELD_KEY_GATEWAY', role: 'consumer' },
+    { name: 'feedback', variable: 'SHIELD_KEY_FEEDBACK', role: 'consumer' },
     { name: 'operator', variable: 'SHIELD_KEY_OPERATOR', role: 'operator' },
   ],
   reasons: [

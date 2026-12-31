@@ -118,7 +118,7 @@ export function asCallerKey(): Reader<Secret> {
  * import config from '../service.config'
  *
  * defineEnvironment(environmentShape(config.immutable)).variables.map(({ name }) => name)
- * // => ['PORT', 'HOST', 'SHIELD_DATA_DIR', 'SHIELD_RAILWAY_PROJECT_TOKEN', 'LOGS_ORIGIN', 'LOGS_KEY', 'SHIELD_KEY_STATISTICS', 'SHIELD_KEY_RUN_STATE', 'SHIELD_KEY_ARTIFACT_HOST', 'SHIELD_KEY_FORGE', 'SHIELD_KEY_GATEWAY', 'SHIELD_KEY_OPERATOR']
+ * // => ['PORT', 'HOST', 'SHIELD_DATA_DIR', 'SHIELD_RAILWAY_PROJECT_TOKEN', 'LOGS_ORIGIN', 'LOGS_KEY', 'SHIELD_KEY_STATISTICS', 'SHIELD_KEY_RUN_STATE', 'SHIELD_KEY_ARTIFACT_HOST', 'SHIELD_KEY_FORGE', 'SHIELD_KEY_GATEWAY', 'SHIELD_KEY_FEEDBACK', 'SHIELD_KEY_OPERATOR']
  * ```
  */
 export function environmentShape(settings: ShieldSettings): ShieldEnvironment {
