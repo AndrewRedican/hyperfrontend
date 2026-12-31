@@ -49,36 +49,44 @@ The badges are the ones `tools/package/src/readme/badges.ts` describes, which th
 
 A short descriptive paragraph must appear after the badges block.
 
-### Documentation Link
+### Links Line
 
-Must include a documentation link in format:
+The opening, between the description and the first `##` heading, must hold one line of links to
+the package's pages on the documentation site:
 
-```
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/<name>/)
-```
-
-### Guides Link
-
-Must also link the package's guides and tutorials, filtered to this package:
-
-```
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=<url-encoded package name>)
+```markdown
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/<slug>/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/<slug>/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=<url-encoded package name>)
 ```
 
-The package name is read from `package.json`, so the link is checked against the
-package the README actually ships with rather than the title text. The value is
-URL-encoded exactly as the site's own filter controls encode it
-(`%40hyperfrontend%2Fnexus`), so a link shared from the site and a link written
-in a README are the same URL.
+The rule computes the line and requires it exactly, so it never leads somewhere else:
 
-The link addresses a filter, not a list of guide slugs, which is the point: a
-package with no guides yet still gets a working link, and guides written later
-surface from the already-published README without another release. The filtered
-page has a deliberate empty state that invites a guide request.
+- `<slug>` is the project's path under `libs/`, which is how the site addresses a library:
+  `nexus` for `libs/nexus`, `utils/list` for `libs/utils/list`.
+- The package name comes from `package.json`. It is URL-encoded as the site's own filter
+  controls encode it (`%40hyperfrontend%2Fnexus`). A link shared from the site and a link written
+  in a README are therefore the same URL.
+- A package with an `ARCHITECTURE.md` beside its README ends the line with
+  `· [**Architecture**](https://www.hyperfrontend.dev/docs/libraries/<slug>/architecture/)`.
+  A package without one must not link it, because the site has no page there.
 
-When a project has no `package.json`, this check is skipped: without a package
-name there is nothing to filter on. `lib-pkg-fields` is the rule that requires
-the field.
+The guides link addresses a filter, not a list of guide slugs. A package with no guides yet still
+gets a working link, and the filtered page has a deliberate empty state that invites a guide
+request. Guides written later appear from the already-published README without another release.
+
+The links are text, not badges. An image link fails when the image is blocked or slow behind a
+registry's proxy. A screen reader then hears alt text instead of a destination. The badge rows
+above already report the package's state; this line gives directions.
+
+`tools/package/src/readme/links.ts` writes the line, for this rule and for the `make-publishable`
+generator alike.
+
+The fix writes the line. It replaces the run of lines in the opening that start with `👉`,
+including the `• 👉 See [**documentation**](…)` lines of the earlier convention, or inserts the
+line after the description when there is none.
+
+The check is skipped for a project with no `package.json` name, since there is no filter to link
+(`lib-pkg-fields` requires the field). It is also skipped for a library outside `libs/`, which has
+no page on the site.
 
 ### Required Sections (in order)
 
@@ -135,6 +143,19 @@ that is merely long.
 ## Examples
 
 ### ❌ Incorrect
+
+The links of the earlier convention, and an architecture link for a package with no
+`ARCHITECTURE.md`. The fix rewrites both as the one line:
+
+```markdown
+• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/)
+
+• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Futils)
+```
+
+```markdown
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/utils/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Futils) · [**Architecture**](https://www.hyperfrontend.dev/docs/libraries/utils/architecture/)
+```
 
 Missing title format:
 
@@ -248,9 +269,7 @@ sentence as its label, and the detail hanging off it is nested.
 
 Utility functions for common operations.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/)
-
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Futils)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/utils/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Futils)
 
 ## What is @hyperfrontend/utils?
 

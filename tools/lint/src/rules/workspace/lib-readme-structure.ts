@@ -1,17 +1,18 @@
 /**
  * A publishable library README carries the structure the site and the registry render: the
- * scoped title, the badge block, the opening description, the documentation and guides links,
- * the required sections in order, and a Key Features list shaped as labelled bullets.
+ * scoped title, the badge block, the opening description, the line of links to the package's
+ * pages, the required sections in order, and a Key Features list shaped as labelled bullets.
  *
  * @module rules/workspace/lib-readme-structure
  */
 
 import type { MarkdownNode, RuleContext } from '@hyperfrontend/linter'
-import { basename, dirname } from 'node:path'
-import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
+import { existsSync } from 'node:fs'
+import { basename, dirname, join, posix, relative, sep } from 'node:path'
 import { defineRule } from '@hyperfrontend/linter'
 import { libraryBadges } from '@hyperfrontend/package/readme/badges'
-import { isPublishableLibrary, readPackageFile, readProjectFile } from '@hyperfrontend/workspace/lint'
+import { libraryLinksLine } from '@hyperfrontend/package/readme/links'
+import { isPublishableLibrary, readPackageFile, readProjectFile, workspaceRootOf } from '@hyperfrontend/workspace/lint'
 import { parseGroups } from './shared/isomorphic.ts'
 import { keyFeatureFindings } from './shared/key-features.ts'
 import { badgeBlock, shortDescription, shownBadges } from './shared/readme.ts'
@@ -57,9 +58,7 @@ interface Required {
 }
 
 const SCOPE = '@hyperfrontend/'
-const DOCS_ORIGIN = 'https://www.hyperfrontend.dev'
-const DOCS_PATH = '/docs/'
-const GUIDES_PATH = '/docs/guides/'
+const LIBRARIES_DIR = 'libs'
 
 /** The level-two sections, in order. */
 const REQUIRED_SECTIONS: readonly Required[] = [
@@ -95,44 +94,47 @@ function sectionsOf(lines: readonly string[]): Section[] {
   })
 }
 
-/**
- * The URLs of the Markdown links on a line, parsed; an unparsable one is left out.
- *
- * @param line - The line being read for links
- * @returns The parsed targets
- */
-function linkUrls(line: string): URL[] {
-  const urls: URL[] = []
-  let from = 0
-  for (;;) {
-    const open = line.indexOf('](', from)
-    if (open === -1) return urls
-    const close = line.indexOf(')', open + 2)
-    if (close === -1) return urls
-    try {
-      urls.push(createURL(line.slice(open + 2, close)))
-    } catch {
-      // why: a relative or malformed target is no site link, and the line is read for site links only.
-    }
-    from = close + 1
-  }
+/** A span of lines, 0-based, `end` exclusive. */
+interface LineSpan {
+  /** The first line. */
+  readonly start: number
+  /** The line after the last. */
+  readonly end: number
 }
 
 /**
- * Whether a line is the arrow line linking the documentation site.
+ * Whether a line of the opening is, or was, a line of links to the site: the current form, or
+ * one of the `• 👉 See` lines it replaced.
  *
- * @param line - The line being read for links
- * @param matches - What the linked URL must satisfy
- * @returns True when the line carries the bullet, the arrow and such a link
+ * @param line - The line being read
+ * @returns True when it opens on the pointing hand, bulleted or not
  */
-function isArrowLink(line: string, matches: (url: URL) => boolean): boolean {
-  return line.includes('•') && line.includes('👉') && linkUrls(line).some(matches)
+function isLinkLine(line: string): boolean {
+  const text = line.trim()
+  return (text.startsWith('•') ? text.slice(1).trimStart() : text).startsWith('👉')
+}
+
+/**
+ * Where the links line goes, and what it replaces: the run of link lines the opening already has,
+ * blank lines between them included, or else the point just after the description.
+ *
+ * @param lines - The README's lines
+ * @param descriptionLine - The 1-based line of the description, if there is one
+ * @returns The lines to replace, or null when there is nowhere to put it
+ */
+function linksPlace(lines: readonly string[], descriptionLine: number | null): LineSpan | null {
+  const heading = lines.findIndex((line) => line.startsWith('## '))
+  const opening = heading === -1 ? lines.length : heading
+  const found: number[] = []
+  for (let index = 0; index < opening; index += 1) if (isLinkLine(lines[index])) found.push(index)
+  if (found.length > 0) return { start: found[0], end: found[found.length - 1] + 1 }
+  return descriptionLine === null ? null : { start: descriptionLine, end: descriptionLine }
 }
 
 export default defineRule<undefined, MarkdownNode>({
   id: 'workspace/lib-readme-structure',
   language: 'markdown',
-  fixable: false,
+  fixable: true,
   create(context: RuleContext<undefined, MarkdownNode>) {
     const path = context.file.path
     const root = dirname(path)
@@ -174,33 +176,33 @@ export default defineRule<undefined, MarkdownNode>({
             if (!carried.includes(badge)) report(`The ${badge.name} is not among the badges this package's README carries`)
           }
         }
-        if (shortDescription(content, badges?.endLine ?? 0) === null)
-          report('README must have a short description paragraph after the badges block')
-        if (
-          !lines.some(
-            (line) =>
-              line.includes('**documentation**') &&
-              isArrowLink(line, (url) => url.origin === DOCS_ORIGIN && url.pathname.startsWith(DOCS_PATH))
-          )
-        ) {
-          report(
-            'README must have a documentation link in format: • 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/<name>/)'
-          )
-        }
+        const description = shortDescription(content, badges?.endLine ?? 0)
+        if (description === null) report('README must have a short description paragraph after the badges block')
         const packageName = readPackageFile(root)?.name
-        if (
-          typeof packageName === 'string' &&
-          packageName !== '' &&
-          !lines.some((line) =>
-            isArrowLink(
-              line,
-              (url) => url.origin === DOCS_ORIGIN && url.pathname === GUIDES_PATH && url.searchParams.get('package') === packageName
-            )
-          )
-        ) {
-          report(
-            `README must link its guides and tutorials in format: • 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=${encodeURIComponent(packageName)}). The link stays valid while the package has no guides: it addresses the filter, so guides written later surface without another README change.`
-          )
+        const workspace = workspaceRootOf(root)
+        // why: without a package name there is no guides filter to link and lib-pkg-fields reports the gap; outside libs/ the site has no page to link
+        const slug =
+          typeof packageName === 'string' && packageName !== '' && workspace !== null
+            ? relative(join(workspace, LIBRARIES_DIR), root).split(sep).join(posix.sep)
+            : '..'
+        if (typeof packageName === 'string' && !slug.startsWith('..')) {
+          const expected = libraryLinksLine({ docsSlug: slug, packageName, architecture: existsSync(join(root, 'ARCHITECTURE.md')) })
+          const place = linksPlace(lines, description?.line ?? null)
+          const current = place === null ? [] : lines.slice(place.start, place.end)
+          if (current.length !== 1 || current[0] !== expected) {
+            const message = `README must link the package's pages on the site in one line after its description, reading: ${expected}. Architecture is linked exactly when the package has an ARCHITECTURE.md. Run lint with --fix to write it.`
+            if (place === null) report(message)
+            else {
+              const offsetOf = (line: number): number => lines.slice(0, line).reduce((sum, text) => sum + text.length + 1, 0)
+              const insert = place.start === place.end
+              const fix = {
+                start: offsetOf(place.start),
+                end: insert ? offsetOf(place.start) : offsetOf(place.end) - 1,
+                text: insert ? `\n${expected}\n` : expected,
+              }
+              context.report({ ...whole, message, fix })
+            }
+          }
         }
         const sections = sectionsOf(lines)
         const level2 = sections.filter((section) => section.level === 2)
