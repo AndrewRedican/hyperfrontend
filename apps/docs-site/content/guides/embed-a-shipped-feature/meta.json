@@ -12,7 +12,7 @@
     "source": "apps/docs-site/src/components/demos/demo-wiring.ts"
   },
   "snippetSources": ["apps/docs-site/src/components/demos/demo-embed.tsx"],
-  "demo": "docs-site-gallery",
+  "demo": "clock",
   "complexity": "beginner",
   "estMinutes": 15,
   "apis": [
