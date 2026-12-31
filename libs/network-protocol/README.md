@@ -44,9 +44,7 @@
 
 A session-keyed, replay-proof envelope that seals cross-window and cross-process messages on a transport you already have.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/network-protocol/)
-• 👉 See [**API reference**](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-reference)
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fnetwork-protocol)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/network-protocol/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/network-protocol/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fnetwork-protocol) · [**Architecture**](https://www.hyperfrontend.dev/docs/libraries/network-protocol/architecture/)
 
 ## What is @hyperfrontend/network-protocol?
 
@@ -229,7 +227,7 @@ Each protocol has its own bundle. The package's default CDN file is the v4 UMD b
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/network-protocol)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/network-protocol.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 - Uses [@hyperfrontend/cryptography](https://github.com/AndrewRedican/hyperfrontend/tree/main/libs/cryptography) for the key agreement, key derivation, password stretching, and AES-GCM sealing
 - For simpler cross-window messaging with contracts, see [@hyperfrontend/nexus](https://github.com/AndrewRedican/hyperfrontend/tree/main/libs/nexus)
