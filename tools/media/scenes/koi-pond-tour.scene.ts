@@ -32,13 +32,18 @@ async function openWaterKoi(page: Page): Promise<KoiSpot[]> {
   return page.evaluate(() => {
     // why: no named function may be declared in here: the bundler wraps those in a helper the page lacks
     const spots: RankedSpot[] = []
-    for (const frame of document.querySelectorAll<HTMLIFrameElement>('.koi-layer iframe')) {
+    const frames = document.querySelectorAll<HTMLIFrameElement>('.koi-layer iframe')
+    // why: index loops, not for-of or spread: the lib has no DOM iterables, and imports cannot reach the page
+    for (let index = 0; index < frames.length; index += 1) {
+      const frame = frames[index] as HTMLIFrameElement
       const inner = frame.contentDocument
+      let canvas = inner?.querySelector('canvas') ?? null
       // why: the Lit koi renders inside its element's shadow root, where a document query cannot see
-      const canvas =
-        inner?.querySelector('canvas') ??
-        [...(inner?.querySelectorAll('*') ?? [])].map((element) => element.shadowRoot?.querySelector('canvas')).find((found) => found !== null && found !== undefined)
-      if (canvas !== null && canvas !== undefined) {
+      const elements = canvas === null ? inner?.querySelectorAll('*') : undefined
+      for (let at = 0; elements !== undefined && canvas === null && at < elements.length; at += 1) {
+        canvas = elements[at]?.shadowRoot?.querySelector('canvas') ?? null
+      }
+      if (canvas !== null) {
         const outer = frame.getBoundingClientRect()
         const box = canvas.getBoundingClientRect()
         const spot = { x: outer.left + box.left + box.width / 2, y: outer.top + box.top + box.height / 2 }
