@@ -1,0 +1,2447 @@
+{
+  "schemaVersion": 1,
+  "documents": [
+    {
+      "url": "/architecture",
+      "title": "Architecture",
+      "kind": "architecture",
+      "description": "How the three products and the focused libraries fit together",
+      "sections": [
+        {
+          "title": "Session Key Schedule",
+          "anchor": "session-key-schedule"
+        }
+      ]
+    },
+    {
+      "url": "/articles/microfrontends-from-first-principles",
+      "title": "Microfrontends from First Principles",
+      "kind": "article",
+      "description": "Press one iframe until it breaks, then name the five boundaries (origin, trust, contract, lifecycle, capability) that turn containment into cooperation.",
+      "terms": [
+        "microfrontends",
+        "iframes",
+        "security",
+        "contracts",
+        "architecture",
+        "@hyperfrontend/features",
+        "@hyperfrontend/nexus",
+        "first-principles"
+      ],
+      "sections": [
+        {
+          "title": "The session lifecycle",
+          "anchor": "the-session-lifecycle"
+        }
+      ]
+    },
+    {
+      "url": "/docs/contributing",
+      "title": "Contributing",
+      "kind": "page",
+      "sections": [
+        {
+          "title": "GitHub Actions Workflows",
+          "anchor": "github-actions-workflows"
+        }
+      ]
+    },
+    {
+      "url": "/docs/guides/base64-for-unicode-and-urls",
+      "title": "How to base64 text that survives Unicode and URLs",
+      "kind": "guide",
+      "description": "Encode any string to base64 without btoa breaking on emoji or accents, plus a URL-safe form for query parameters, in the browser and in Node.",
+      "package": "@hyperfrontend/string-utils",
+      "terms": [
+        "@hyperfrontend/string-utils",
+        "base64",
+        "btoa",
+        "atob",
+        "url-safe",
+        "unicode",
+        "emoji",
+        "UTF-8",
+        "encoding",
+        "query parameter",
+        "token"
+      ]
+    },
+    {
+      "url": "/docs/guides/build-a-setup-wizard-for-your-cli",
+      "title": "Build a setup wizard for your CLI",
+      "kind": "guide",
+      "description": "Build an interactive setup wizard for a Node.js CLI with @hyperfrontend/questions: four prompts, validation as you type and a clean exit on Ctrl+C.",
+      "package": "@hyperfrontend/questions",
+      "terms": [
+        "@hyperfrontend/questions",
+        "prompt",
+        "wizard",
+        "interactive CLI",
+        "scaffolding",
+        "select",
+        "multiselect",
+        "confirm",
+        "text input",
+        "validation",
+        "Ctrl+C",
+        "cancellation",
+        "searchable",
+        "terminal"
+      ],
+      "sections": [
+        {
+          "title": "Handle a cancelled session once",
+          "anchor": "handle-a-cancelled-session-once"
+        }
+      ]
+    },
+    {
+      "url": "/docs/guides/detect-unresponsive-feature",
+      "title": "How to detect and handle an unresponsive feature",
+      "kind": "guide",
+      "description": "Notice within seconds when an embedded iframe feature hangs or crashes, show the visitor an honest status, measure latency and recover when it returns.",
+      "package": "@hyperfrontend/features",
+      "terms": [
+        "@hyperfrontend/features",
+        "heartbeat",
+        "liveness",
+        "watchdog",
+        "status",
+        "healthy",
+        "unobservable",
+        "suspect",
+        "gone",
+        "unresponsive",
+        "hang",
+        "crash",
+        "tab throttling",
+        "ping",
+        "pong",
+        "latency",
+        "flatline",
+        "recovery"
+      ],
+      "sections": [
+        {
+          "title": "1. Open the session",
+          "anchor": "1-open-the-session"
+        },
+        {
+          "title": "6. Reset your judgement when the session closes",
+          "anchor": "6-reset-your-judgement-when-the-session-closes"
+        }
+      ]
+    },
+    {
+      "url": "/docs/guides/embed-a-shipped-feature",
+      "title": "How to embed a feature someone else shipped",
+      "kind": "guide",
+      "description": "Embed another team's app in your page from its generated shell package, with a live proof-of-life indicator, a fallback when it goes quiet and a clean teardown.",
+      "package": "@hyperfrontend/features",
+      "terms": [
+        "@hyperfrontend/features",
+        "embed",
+        "shell",
+        "iframe",
+        "proof of life",
+        "silence timeout",
+        "fallback",
+        "degraded",
+        "vendored tarball",
+        "client component",
+        "Next.js",
+        "SSR"
+      ],
+      "sections": [
+        {
+          "title": "5. Open the session and subscribe",
+          "anchor": "5-open-the-session-and-subscribe"
+        }
+      ]
+    },
+    {
+      "url": "/docs/guides/encrypt-a-string-with-a-password",
+      "title": "How to encrypt and decrypt a string with a password",
+      "kind": "guide",
+      "description": "Encrypt an API key or token under a password with AES-GCM and PBKDF2 over Web Crypto, store it as base64 text, and handle a wrong password by name.",
+      "package": "@hyperfrontend/cryptography",
+      "terms": [
+        "@hyperfrontend/cryptography",
+        "@hyperfrontend/string-utils",
+        "encrypt",
+        "decrypt",
+        "password",
+        "AES-GCM",
+        "PBKDF2",
+        "salt",
+        "OperationError",
+        "Web Crypto",
+        "ciphertext"
+      ],
+      "sections": [
+        {
+          "title": "2. Encrypt the secret",
+          "anchor": "2-encrypt-the-secret"
+        },
+        {
+          "title": "5. Handle a password that does not fit",
+          "anchor": "5-handle-a-password-that-does-not-fit"
+        }
+      ]
+    },
+    {
+      "url": "/docs/guides/first-cross-window-connection",
+      "title": "How to make your first cross-window connection",
+      "kind": "guide",
+      "description": "Replace raw postMessage between a page and an iframe with a handshaken session: contract-checked messages, early sends queued and a clean close.",
+      "package": "@hyperfrontend/nexus",
+      "terms": ["@hyperfrontend/nexus", "postMessage", "iframe", "handshake", "contract", "channel", "broker", "cross-window"]
+    },
+    {
+      "url": "/docs/guides/fix-converting-circular-structure-to-json",
+      "title": "How to fix \"Converting circular structure to JSON\"",
+      "kind": "guide",
+      "description": "Find every circular reference behind the JSON.stringify TypeError at once, and get a copy that serialises with path pointers while the original stays intact.",
+      "package": "@hyperfrontend/data-utils",
+      "terms": [
+        "@hyperfrontend/data-utils",
+        "circular structure",
+        "JSON.stringify",
+        "TypeError",
+        "circular reference",
+        "deep clone",
+        "serialisation",
+        "back reference",
+        "object graph"
+      ]
+    },
+    {
+      "url": "/docs/guides/from-an-empty-folder-to-a-released-package",
+      "title": "From an empty folder to a released package",
+      "kind": "guide",
+      "description": "Take a TypeScript library from an empty folder to an npm release with one toolchain in place of nx, changesets, eslint, jest, commitlint and husky.",
+      "package": "@hyperfrontend/workspace",
+      "terms": [
+        "@hyperfrontend/workspace",
+        "@hyperfrontend/versioning",
+        "@hyperfrontend/linter",
+        "@hyperfrontend/testing",
+        "@hyperfrontend/builder",
+        "@hyperfrontend/forge",
+        "monorepo",
+        "first release",
+        "npm publish",
+        "changelog",
+        "release notes",
+        "pull request",
+        "hf push",
+        "git hooks",
+        "conventional commits",
+        "cz",
+        "cl",
+        "affected",
+        "CI",
+        "nx",
+        "turborepo",
+        "changesets",
+        "husky",
+        "commitlint",
+        "eslint",
+        "jest"
+      ],
+      "sections": [
+        {
+          "title": "Merge, then publish with a changelog and release notes",
+          "anchor": "merge-then-publish-with-a-changelog-and-release-notes"
+        }
+      ]
+    },
+    {
+      "url": "/docs/guides/host-your-git-repositories-on-your-own-server",
+      "title": "How to host your Git repositories on your own server",
+      "kind": "guide",
+      "description": "Self-host your Git repositories with @hyperfrontend/forge at your own HTTPS address, with systemd, Caddy, OpenID Connect sign-in and a daily backup.",
+      "package": "@hyperfrontend/forge",
+      "terms": [
+        "@hyperfrontend/forge",
+        "self-hosted Git",
+        "Git server",
+        "Gitea alternative",
+        "GitLab alternative",
+        "GitHub alternative",
+        "systemd",
+        "Caddy",
+        "nginx",
+        "access token",
+        "private repository",
+        "collaborators",
+        "backup",
+        "OpenID Connect"
+      ],
+      "sections": [
+        {
+          "title": "7. Make yourself the owner",
+          "anchor": "7-make-yourself-the-owner"
+        }
+      ]
+    },
+    {
+      "url": "/docs/guides/let-ci-jobs-write-to-your-service-without-a-stored-secret",
+      "title": "How to let CI jobs write to your service without a stored secret",
+      "kind": "guide",
+      "description": "Let named GitHub Actions, GitLab CI or Forgejo Actions jobs write to your service with the short-lived OIDC token their host signs, and no stored secret.",
+      "package": "@hyperfrontend/server",
+      "terms": [
+        "@hyperfrontend/server",
+        "@hyperfrontend/forge",
+        "OIDC",
+        "OpenID Connect",
+        "workload identity",
+        "id token",
+        "id-token: write",
+        "GitHub Actions token",
+        "GitLab id_tokens",
+        "keyless",
+        "secretless",
+        "CI credentials",
+        "trusted publishing",
+        "JWT"
+      ]
+    },
+    {
+      "url": "/docs/guides/make-a-tool-work-with-any-git-host",
+      "title": "How to make a tool work with any Git host",
+      "kind": "guide",
+      "description": "Make a release script or changelog tool read its Git remote and write the right links and pull requests on GitHub, GitLab or Forgejo from one codebase.",
+      "package": "@hyperfrontend/forge",
+      "terms": [
+        "@hyperfrontend/forge",
+        "GitHub",
+        "GitLab",
+        "Forgejo",
+        "Gitea",
+        "Codeberg",
+        "Bitbucket",
+        "pull request",
+        "merge request",
+        "commit link",
+        "permalink",
+        "changelog links",
+        "release script",
+        "bot"
+      ]
+    },
+    {
+      "url": "/docs/guides/migrate-from-jest-to-node-test",
+      "title": "How to migrate a Jest suite to Node's test runner",
+      "kind": "guide",
+      "description": "Move a Jest suite onto node:test with its describe blocks, matchers and jest.mock calls unchanged, the same test count and coverage, and Jest uninstalled.",
+      "package": "@hyperfrontend/testing",
+      "terms": [
+        "@hyperfrontend/testing",
+        "jest",
+        "migration",
+        "node:test",
+        "node --test",
+        "ts-jest",
+        "@nx/jest",
+        "jest.config",
+        "test.config.ts",
+        "jest.mock",
+        "ESM",
+        "coverage threshold",
+        "istanbul",
+        "V8 coverage",
+        "snapshot",
+        "expect.extend",
+        "jsdom",
+        "dependencies",
+        "lockfile"
+      ]
+    },
+    {
+      "url": "/docs/guides/migrate-from-v1-and-v2-to-v3-and-v4",
+      "title": "How to migrate from v1 and v2 to v3 and v4",
+      "kind": "guide",
+      "description": "Upgrade a host and a feature from protocol v1 or v2 to v3 or v4, keep the keyless or keyed mode you had, and handle refused handshakes and dropped frames.",
+      "package": "@hyperfrontend/features",
+      "terms": [
+        "@hyperfrontend/features",
+        "@hyperfrontend/nexus",
+        "@hyperfrontend/network-protocol",
+        "migrate",
+        "upgrade",
+        "v1",
+        "v2",
+        "v3",
+        "v4",
+        "protocol",
+        "sharedKey",
+        "shared key",
+        "session envelope",
+        "fail-closed",
+        "security-unavailable",
+        "security-error",
+        "security-unconfirmed",
+        "hf build",
+        "breaking change"
+      ],
+      "sections": [
+        {
+          "title": "6. Update a direct network-protocol integration",
+          "anchor": "6-update-a-direct-network-protocol-integration"
+        }
+      ]
+    },
+    {
+      "url": "/docs/guides/mirror-a-repository-with-github",
+      "title": "How to mirror a repository with GitHub",
+      "kind": "guide",
+      "description": "Keep one repository on your own Forge server and on GitHub, mirrored in the direction you choose, so an outage on either side does not stop your work.",
+      "package": "@hyperfrontend/forge",
+      "terms": [
+        "@hyperfrontend/forge",
+        "@hyperfrontend/workspace",
+        "mirror",
+        "GitHub mirror",
+        "push mirror",
+        "pull mirror",
+        "replicate",
+        "outage",
+        "migrate from GitHub",
+        "fine-grained token",
+        "diverged"
+      ],
+      "sections": [
+        {
+          "title": "1. Make a token on GitHub",
+          "anchor": "1-make-a-token-on-github"
+        },
+        {
+          "title": "2. Allow Forge to reach GitHub",
+          "anchor": "2-allow-forge-to-reach-github"
+        },
+        {
+          "title": "4. Follow GitHub",
+          "anchor": "4-follow-github"
+        }
+      ]
+    },
+    {
+      "url": "/docs/guides/name-a-build-by-its-content-and-check-every-copy",
+      "title": "How to name a build by its content and check every copy of it",
+      "kind": "guide",
+      "description": "Name each build by the SHA-256 digest of a manifest of its files, and refuse any copy on a server, in a cache or in a download whose files differ.",
+      "package": "@hyperfrontend/server",
+      "terms": [
+        "@hyperfrontend/server",
+        "content addressing",
+        "content hash",
+        "build digest",
+        "reproducible build",
+        "artifact integrity",
+        "release manifest",
+        "checksum",
+        "SHA-256",
+        "verify deployment",
+        "artifact registry",
+        "hf-release.json"
+      ],
+      "sections": [
+        {
+          "title": "4. Receive releases on a service of your own",
+          "anchor": "4-receive-releases-on-a-service-of-your-own"
+        }
+      ]
+    },
+    {
+      "url": "/docs/guides/one-coverage-comment-on-every-pull-request",
+      "title": "One coverage comment on every pull request, on any host",
+      "kind": "guide",
+      "description": "Keep one coverage table per pull request, edited in place on each push and testing only affected projects, from one CI script on GitHub, GitLab and Forgejo.",
+      "package": "@hyperfrontend/forge",
+      "terms": [
+        "@hyperfrontend/forge",
+        "@hyperfrontend/testing",
+        "@hyperfrontend/workspace",
+        "coverage",
+        "coverage comment",
+        "pull request comment",
+        "merge request note",
+        "Codecov alternative",
+        "lcov",
+        "GitHub Actions",
+        "GitLab CI",
+        "Forgejo Actions",
+        "Codeberg",
+        "affected",
+        "job summary",
+        "coverage threshold"
+      ],
+      "sections": [
+        {
+          "title": "GitHub Actions",
+          "anchor": "github-actions"
+        },
+        {
+          "title": "GitLab CI",
+          "anchor": "gitlab-ci"
+        }
+      ]
+    },
+    {
+      "url": "/docs/guides/open-a-pull-request-when-you-push",
+      "title": "How to open a pull request when you push",
+      "kind": "guide",
+      "description": "Push a branch and open its pull request or merge request on GitHub, GitLab or Forgejo with one hf push command, which finds the open one on later pushes.",
+      "package": "@hyperfrontend/workspace",
+      "terms": [
+        "@hyperfrontend/workspace",
+        "@hyperfrontend/forge",
+        "pull request",
+        "merge request",
+        "git push",
+        "hf push",
+        "GitHub",
+        "GitLab",
+        "Forgejo",
+        "Codeberg",
+        "credential helper",
+        "gh pr create"
+      ]
+    },
+    {
+      "url": "/docs/guides/pause-and-resume-a-countdown",
+      "title": "How to pause and resume a countdown",
+      "kind": "guide",
+      "description": "Build an idle timeout that pauses while a dialog is open and resumes from where it stopped, without setTimeout drift, and drives a label that agrees with it.",
+      "package": "@hyperfrontend/time-utils",
+      "terms": [
+        "@hyperfrontend/time-utils",
+        "timer",
+        "countdown",
+        "idle timeout",
+        "pause",
+        "resume",
+        "session expiry",
+        "setTimeout",
+        "clock"
+      ]
+    },
+    {
+      "url": "/docs/guides/publish-release-notes-from-your-changelog",
+      "title": "How to publish release notes from your CHANGELOG.md",
+      "kind": "guide",
+      "description": "Publish a GitHub, GitLab or Forgejo release from CI whose body is the tagged version's section of CHANGELOG.md, failing when that version is missing.",
+      "package": "@hyperfrontend/versioning",
+      "terms": [
+        "@hyperfrontend/versioning",
+        "@hyperfrontend/forge",
+        "release notes",
+        "CHANGELOG.md",
+        "Keep a Changelog",
+        "GitHub release",
+        "GitLab release",
+        "Forgejo release",
+        "Codeberg",
+        "GitHub Actions",
+        "GitLab CI",
+        "Forgejo Actions",
+        "changelog parser",
+        "breaking changes",
+        "compare URL",
+        "CI",
+        "conventional commits"
+      ],
+      "sections": [
+        {
+          "title": "7. Publish the release",
+          "anchor": "7-publish-the-release"
+        },
+        {
+          "title": "GitHub Actions",
+          "anchor": "github-actions"
+        },
+        {
+          "title": "GitLab CI",
+          "anchor": "gitlab-ci"
+        }
+      ]
+    },
+    {
+      "url": "/docs/guides/receive-your-git-hosts-webhooks-safely",
+      "title": "How to receive your Git host's webhooks safely",
+      "kind": "guide",
+      "description": "Receive GitHub, GitLab or Forgejo webhooks with signature checks, a body size limit, rate limiting and redelivery deduplication, and post CI failures to chat.",
+      "package": "@hyperfrontend/forge",
+      "terms": [
+        "@hyperfrontend/forge",
+        "@hyperfrontend/server",
+        "@hyperfrontend/logging",
+        "webhook",
+        "webhook signature",
+        "HMAC",
+        "X-Hub-Signature-256",
+        "X-Forgejo-Signature",
+        "X-Gitlab-Token",
+        "signing token",
+        "Standard Webhooks",
+        "webhook-id",
+        "X-GitHub-Delivery",
+        "redelivery",
+        "replay",
+        "idempotency",
+        "deduplicate",
+        "rate limit",
+        "body size limit",
+        "413",
+        "graceful shutdown",
+        "workflow_run",
+        "pipeline event",
+        "CI failed notification",
+        "Slack",
+        "Mattermost"
+      ]
+    },
+    {
+      "url": "/docs/guides/release-libraries-from-their-commits",
+      "title": "How to release libraries from their commits",
+      "kind": "guide",
+      "description": "Version, changelog and release monorepo libraries from their conventional commits, with a CI check that refuses a push whose versions do not match.",
+      "package": "@hyperfrontend/workspace",
+      "terms": [
+        "@hyperfrontend/workspace",
+        "@hyperfrontend/versioning",
+        "release",
+        "version",
+        "changelog",
+        "conventional commits",
+        "semver",
+        "version-check",
+        "version-batch",
+        "publish",
+        "npm",
+        "CI",
+        "monorepo"
+      ]
+    },
+    {
+      "url": "/docs/guides/replace-a-session-key-without-signing-anybody-out",
+      "title": "How to replace a session key without signing anybody out",
+      "kind": "guide",
+      "description": "Rotate the key that seals session cookies over three rolling deploys while everyone stays signed in, and revoke the sessions that do need to end.",
+      "package": "@hyperfrontend/server",
+      "terms": [
+        "@hyperfrontend/server",
+        "key rotation",
+        "secret rotation",
+        "rotate session secret",
+        "cookie secret",
+        "session cookie",
+        "key ring",
+        "rolling deploy",
+        "zero downtime",
+        "revocation",
+        "revoke session",
+        "sign out everywhere",
+        "log out all devices",
+        "session invalidation",
+        "leaked key",
+        "compromised secret"
+      ],
+      "sections": [
+        {
+          "title": "When a session has to end",
+          "anchor": "when-a-session-has-to-end"
+        }
+      ]
+    },
+    {
+      "url": "/docs/guides/replace-eslint-with-hyperfrontend-linter",
+      "title": "How to replace ESLint with @hyperfrontend/linter",
+      "kind": "guide",
+      "description": "Migrate from ESLint, its parser and plugins to @hyperfrontend/linter, mapping or porting each rule and proving the checks still run before you uninstall.",
+      "package": "@hyperfrontend/linter",
+      "terms": [
+        "@hyperfrontend/linter",
+        "eslint",
+        "migration",
+        "replace eslint",
+        "typescript-eslint",
+        "eslint-plugin-react",
+        "eslint-plugin-jsdoc",
+        "flat config",
+        "eslint-disable",
+        "lint-disable",
+        "dependencies",
+        "supply chain"
+      ]
+    },
+    {
+      "url": "/docs/guides/review-generated-edits-before-they-reach-the-disk",
+      "title": "How to review generated edits before they reach the disk",
+      "kind": "guide",
+      "description": "Stage a generator's or codemod's edits in memory, print them as a patch git apply accepts, then write or discard the whole batch once it is reviewed.",
+      "package": "@hyperfrontend/project-scope",
+      "terms": [
+        "@hyperfrontend/project-scope",
+        "generator",
+        "codemod",
+        "migration script",
+        "dry run",
+        "diff",
+        "unified diff",
+        "patch",
+        "git apply",
+        "virtual file system",
+        "staged changes",
+        "rollback",
+        "scaffolding"
+      ]
+    },
+    {
+      "url": "/docs/guides/run-a-node-service-under-a-supervisor-and-a-proxy",
+      "title": "How to run a Node.js service under a supervisor and a proxy",
+      "kind": "guide",
+      "description": "Deploy a Node.js service so systemd, Docker or Kubernetes can probe it, stop it on SIGTERM without cutting requests, and act on its exit codes behind a proxy.",
+      "package": "@hyperfrontend/server",
+      "terms": [
+        "@hyperfrontend/server",
+        "deploy",
+        "production",
+        "supervisor",
+        "process manager",
+        "systemd",
+        "Docker",
+        "Kubernetes",
+        "container",
+        "PID 1",
+        "npm start",
+        "SIGTERM",
+        "SIGKILL",
+        "graceful shutdown",
+        "drain",
+        "exit code",
+        "78",
+        "137",
+        "143",
+        "restart policy",
+        "restart loop",
+        "CrashLoopBackOff",
+        "liveness probe",
+        "readiness probe",
+        "health check",
+        "terminationGracePeriodSeconds",
+        "reverse proxy",
+        "load balancer",
+        "keep-alive",
+        "idle timeout",
+        "502",
+        "X-Forwarded-For",
+        "Windows",
+        "IPC"
+      ]
+    },
+    {
+      "url": "/docs/guides/run-async-jobs-one-at-a-time",
+      "title": "How to run async jobs one at a time, in order",
+      "kind": "guide",
+      "description": "Build an async FIFO queue that runs jobs one at a time in arrival order, accepts work while draining, survives a job that throws and supports cancelling.",
+      "package": "@hyperfrontend/list-utils",
+      "terms": [
+        "@hyperfrontend/list-utils",
+        "queue",
+        "FIFO",
+        "sequential",
+        "async",
+        "one at a time",
+        "serialize",
+        "outbox",
+        "upload queue",
+        "concurrency 1",
+        "backpressure",
+        "ordering",
+        "cancel",
+        "retry",
+        "drain"
+      ]
+    },
+    {
+      "url": "/docs/guides/run-background-jobs-from-a-queue",
+      "title": "How to run background jobs from a queue",
+      "kind": "guide",
+      "description": "Answer a request with 202 and send the email later from a SQLite-backed job queue, with a worker beside the service, retries with backoff and no broker.",
+      "package": "@hyperfrontend/server",
+      "terms": [
+        "@hyperfrontend/server",
+        "job queue",
+        "background job",
+        "worker",
+        "task queue",
+        "retry",
+        "backoff",
+        "dead letter",
+        "idempotency",
+        "at least once",
+        "async processing",
+        "email",
+        "BullMQ alternative"
+      ]
+    },
+    {
+      "url": "/docs/guides/run-scheduled-work-beside-a-service",
+      "title": "How to run scheduled work beside a service",
+      "kind": "guide",
+      "description": "Run cron-style work on an interval inside a Node.js service, one run at a time, stopped cleanly on shutdown and kept to one replica across restarts.",
+      "package": "@hyperfrontend/server",
+      "terms": [
+        "@hyperfrontend/server",
+        "@hyperfrontend/time-utils",
+        "cron",
+        "scheduled job",
+        "background job",
+        "interval",
+        "setInterval",
+        "periodic task",
+        "polling",
+        "graceful shutdown",
+        "AbortSignal",
+        "readiness probe",
+        "retry",
+        "backoff",
+        "leader election",
+        "lease",
+        "replicas",
+        "restart",
+        "sleep"
+      ],
+      "sections": [
+        {
+          "title": "6. Retry a failed turn sooner, if waiting a whole interval is too long",
+          "anchor": "6-retry-a-failed-turn-sooner-if-waiting-a-whole-interval-is-too-long"
+        }
+      ]
+    },
+    {
+      "url": "/docs/guides/seal-messages-between-a-page-and-an-embedded-frame",
+      "title": "How to seal messages between a page and an embedded frame",
+      "kind": "guide",
+      "description": "Encrypt and authenticate postMessage traffic between a page and a cross-origin frame with a session keyed by a hello exchange and a pre-shared key.",
+      "package": "@hyperfrontend/network-protocol",
+      "terms": [
+        "@hyperfrontend/network-protocol",
+        "@hyperfrontend/logging",
+        "postMessage",
+        "iframe",
+        "cross-origin",
+        "encrypt",
+        "pre-shared key",
+        "v4",
+        "hello",
+        "replay",
+        "authentication-failed",
+        "secure channel"
+      ]
+    },
+    {
+      "url": "/docs/guides/seal-messages-between-node-processes-and-worker-threads",
+      "title": "How to seal messages between Node.js processes and worker threads",
+      "kind": "guide",
+      "description": "Encrypt and order the messages a Node.js main thread exchanges with a worker thread or a forked child process, with failed frames reported, not lost.",
+      "package": "@hyperfrontend/network-protocol",
+      "terms": [
+        "@hyperfrontend/network-protocol",
+        "@hyperfrontend/logging",
+        "worker_threads",
+        "child_process",
+        "fork",
+        "IPC",
+        "advanced serialization",
+        "encrypt",
+        "replay",
+        "v3",
+        "Node.js"
+      ]
+    },
+    {
+      "url": "/docs/guides/serve-a-built-site-with-security-headers",
+      "title": "How to serve a built site with security headers",
+      "kind": "guide",
+      "description": "Serve a Vite or other dist directory from Node.js with frame-ancestors, Permissions-Policy, cross-origin isolation and cache headers checked at startup.",
+      "package": "@hyperfrontend/server",
+      "terms": [
+        "@hyperfrontend/server",
+        "static server",
+        "static files",
+        "dist",
+        "Vite",
+        "security headers",
+        "Content-Security-Policy",
+        "frame-ancestors",
+        "X-Frame-Options",
+        "clickjacking",
+        "Permissions-Policy",
+        "cross-origin isolation",
+        "COOP",
+        "COEP",
+        "SharedArrayBuffer",
+        "Cache-Control",
+        "immutable",
+        "ETag",
+        "304",
+        "brotli",
+        "gzip",
+        "nosniff",
+        "Referrer-Policy",
+        "access log",
+        "health check",
+        "graceful shutdown",
+        "SIGTERM"
+      ],
+      "sections": [
+        {
+          "title": "6. Write the remaining headers as rules",
+          "anchor": "6-write-the-remaining-headers-as-rules"
+        }
+      ]
+    },
+    {
+      "url": "/docs/guides/ship-a-service-as-one-sealed-directory",
+      "title": "How to ship a service as one sealed directory",
+      "kind": "guide",
+      "description": "Build a Node.js service into one directory that starts with node alone, carries its build-time settings, and refuses to start if any file has changed.",
+      "package": "@hyperfrontend/workspace",
+      "terms": [
+        "@hyperfrontend/workspace",
+        "@hyperfrontend/server",
+        "service build",
+        "single file",
+        "bundle",
+        "main.cjs",
+        "release manifest",
+        "hf-release.json",
+        "immutable configuration",
+        "build-time settings",
+        "deploy",
+        "integrity check",
+        "exit code 78",
+        "assets",
+        "node alone"
+      ]
+    },
+    {
+      "url": "/docs/guides/sign-people-in-with-an-openid-connect-provider",
+      "title": "How to sign people in with an OpenID Connect provider",
+      "kind": "guide",
+      "description": "Add OpenID Connect sign-in to a Node.js service: code flow with PKCE, an encrypted session cookie, roles from claims and a sign-out that revokes the session.",
+      "package": "@hyperfrontend/server",
+      "terms": [
+        "@hyperfrontend/server",
+        "OIDC",
+        "OpenID Connect",
+        "OAuth",
+        "single sign-on",
+        "SSO",
+        "login",
+        "sign-in",
+        "sign-out",
+        "logout",
+        "session cookie",
+        "PKCE",
+        "authorization code flow",
+        "id token",
+        "CSRF",
+        "Origin header",
+        "revocation",
+        "key rotation",
+        "groups claim",
+        "roles"
+      ]
+    },
+    {
+      "url": "/docs/guides/test-a-package-the-way-a-consumer-installs-it",
+      "title": "How to test a package the way a consumer installs it",
+      "kind": "guide",
+      "description": "Install your packed npm tarball outside the workspace and check that every exports entry loads with import and require under plain Node before you publish.",
+      "package": "@hyperfrontend/testing",
+      "terms": [
+        "@hyperfrontend/testing",
+        "e2e",
+        "package test",
+        "npm pack",
+        "tarball",
+        "exports map",
+        "ESM",
+        "CommonJS",
+        "require",
+        "import",
+        "dual package",
+        "consumer",
+        "plain Node",
+        "loader hooks",
+        "path aliases",
+        "peer dependency",
+        "engines",
+        "Node 22",
+        "publish"
+      ],
+      "sections": [
+        {
+          "title": "6. Check the oldest Node release you declare",
+          "anchor": "6-check-the-oldest-node-release-you-declare"
+        }
+      ]
+    },
+    {
+      "url": "/docs/guides/test-an-unreleased-package-change-in-the-repository-that-installs-it",
+      "title": "How to test an unreleased change of a package in the repository that installs it",
+      "kind": "guide",
+      "description": "Type check and test a workspace against the sources of a package in a sibling repository before it is released, without npm link, while builds use the release.",
+      "package": "@hyperfrontend/workspace",
+      "terms": [
+        "@hyperfrontend/workspace",
+        "source overrides",
+        "hf.local.json",
+        "sourceOverrides",
+        "sibling repository",
+        "npm link",
+        "unreleased",
+        "private repository",
+        "two repositories",
+        "typecheck",
+        "resolution hook"
+      ]
+    },
+    {
+      "url": "/docs/guides/track-an-async-task-without-loading-flags",
+      "title": "How to track an async task without loading flags",
+      "kind": "guide",
+      "description": "Replace isLoading and error flags with one AsyncOperation that tells a first load, a background refresh, a failure and a retry apart on screen.",
+      "package": "@hyperfrontend/state-machine",
+      "terms": [
+        "@hyperfrontend/state-machine",
+        "isLoading",
+        "loading state",
+        "async",
+        "AsyncOperation",
+        "retry",
+        "refresh",
+        "stale while revalidate",
+        "skeleton",
+        "spinner",
+        "error banner",
+        "state machine",
+        "derived state"
+      ]
+    },
+    {
+      "url": "/docs/guides/troubleshoot-a-secured-channel",
+      "title": "Troubleshooting a secured channel",
+      "kind": "guide",
+      "description": "Match dropped messages, refused handshakes, closed sessions and unfamiliar security error codes on a secured channel to their cause and the one fix.",
+      "package": "@hyperfrontend/features",
+      "terms": [
+        "@hyperfrontend/features",
+        "@hyperfrontend/nexus",
+        "@hyperfrontend/network-protocol",
+        "troubleshoot",
+        "messages dropped",
+        "silent drop",
+        "security-unavailable",
+        "security-error",
+        "authentication-failed",
+        "security-unconfirmed",
+        "replayed",
+        "hello-rejected",
+        "counter-exhausted",
+        "sharedKey",
+        "Invalid protocol",
+        "bundle/v1",
+        "handshake-cancelled",
+        "clock skew"
+      ]
+    },
+    {
+      "url": "/docs/guides/write-focused-tests-with-mocks-and-fake-timers",
+      "title": "How to write focused tests with mocks, fake timers and module replacements",
+      "kind": "guide",
+      "description": "Write unit tests that each check one fact, using jest.fn, spies, jest.mock module replacement, fake timers and promise matchers from @hyperfrontend/testing.",
+      "package": "@hyperfrontend/testing",
+      "terms": [
+        "@hyperfrontend/testing",
+        "unit test",
+        "one assertion per test",
+        "asymmetric matchers",
+        "objectContaining",
+        "arrayContaining",
+        "jest.fn",
+        "jest.spyOn",
+        "jest.mock",
+        "requireActual",
+        "automock",
+        "doMock",
+        "resetModules",
+        "fake timers",
+        "useFakeTimers",
+        "advanceTimersByTime",
+        "runAllTimers",
+        "setSystemTime",
+        "resolves",
+        "rejects",
+        "expect.assertions"
+      ]
+    },
+    {
+      "url": "/docs/libraries/features",
+      "title": "Features",
+      "kind": "library",
+      "description": "Embed another team's app in your page over a typed, supervised channel, with each app shipped as one package a host installs.",
+      "package": "@hyperfrontend/features",
+      "terms": [
+        "micro-frontend",
+        "microfrontend",
+        "micro-frontends",
+        "mfe",
+        "iframe",
+        "iframes",
+        "postmessage",
+        "cross-window",
+        "cross-origin",
+        "messaging",
+        "sdk",
+        "host",
+        "hostee",
+        "shell",
+        "embed",
+        "embedding",
+        "display-modes",
+        "dialog",
+        "popup",
+        "lifecycle",
+        "contract",
+        "contract-validation",
+        "vendor-agnostic",
+        "framework-agnostic",
+        "cli",
+        "dev-server",
+        "nexus",
+        "hyperfrontend",
+        "typescript"
+      ]
+    },
+    {
+      "url": "/docs/libraries/features/architecture",
+      "title": "Features architecture",
+      "kind": "architecture",
+      "package": "@hyperfrontend/features",
+      "sections": [
+        {
+          "title": "Opening a session",
+          "anchor": "opening-a-session"
+        }
+      ]
+    },
+    {
+      "url": "/docs/libraries/features/nx/executors",
+      "title": "@hyperfrontend/features/nx/executors",
+      "kind": "submodule",
+      "description": "nx/executors entry point of @hyperfrontend/features",
+      "package": "@hyperfrontend/features",
+      "terms": ["executors", "nx/executors"]
+    },
+    {
+      "url": "/docs/libraries/features/nx/executors/build",
+      "title": "@hyperfrontend/features/nx/executors/build",
+      "kind": "submodule",
+      "description": "nx/executors/build entry point of @hyperfrontend/features",
+      "package": "@hyperfrontend/features",
+      "terms": ["build", "nx/executors/build"]
+    },
+    {
+      "url": "/docs/libraries/features/nx/executors/serve",
+      "title": "@hyperfrontend/features/nx/executors/serve",
+      "kind": "submodule",
+      "description": "nx/executors/serve entry point of @hyperfrontend/features",
+      "package": "@hyperfrontend/features",
+      "terms": ["serve", "nx/executors/serve"]
+    },
+    {
+      "url": "/docs/libraries/features/nx/generators",
+      "title": "@hyperfrontend/features/nx/generators",
+      "kind": "submodule",
+      "description": "nx/generators entry point of @hyperfrontend/features",
+      "package": "@hyperfrontend/features",
+      "terms": ["generators", "nx/generators"]
+    },
+    {
+      "url": "/docs/libraries/features/nx/generators/feature",
+      "title": "@hyperfrontend/features/nx/generators/feature",
+      "kind": "submodule",
+      "description": "nx/generators/feature entry point of @hyperfrontend/features",
+      "package": "@hyperfrontend/features",
+      "terms": ["feature", "nx/generators/feature"]
+    },
+    {
+      "url": "/docs/libraries/features/nx/generators/init",
+      "title": "@hyperfrontend/features/nx/generators/init",
+      "kind": "submodule",
+      "description": "nx/generators/init entry point of @hyperfrontend/features",
+      "package": "@hyperfrontend/features",
+      "terms": ["init", "nx/generators/init"]
+    },
+    {
+      "url": "/docs/libraries/forge",
+      "title": "Forge",
+      "kind": "library",
+      "description": "Host your own Git repositories, control who has access, and mirror them to GitHub or any other host.",
+      "package": "@hyperfrontend/forge",
+      "terms": [
+        "forge",
+        "git-host",
+        "repository-url",
+        "git-remote",
+        "github",
+        "gitlab",
+        "forgejo",
+        "codeberg",
+        "bitbucket",
+        "azure-devops",
+        "pull-request",
+        "merge-request",
+        "ci",
+        "pipeline",
+        "hyperfrontend",
+        "typescript",
+        "isomorphic"
+      ]
+    },
+    {
+      "url": "/docs/libraries/forge",
+      "anchor": "api-Release",
+      "title": "Release",
+      "kind": "api",
+      "package": "@hyperfrontend/forge"
+    },
+    {
+      "url": "/docs/libraries/forge",
+      "anchor": "api-ReleaseAsset",
+      "title": "ReleaseAsset",
+      "kind": "api",
+      "package": "@hyperfrontend/forge"
+    },
+    {
+      "url": "/docs/libraries/forge",
+      "anchor": "api-Releases",
+      "title": "Releases",
+      "kind": "api",
+      "package": "@hyperfrontend/forge"
+    },
+    {
+      "url": "/docs/libraries/forge/any-host",
+      "anchor": "api-releasesOf",
+      "title": "releasesOf",
+      "kind": "api",
+      "package": "@hyperfrontend/forge"
+    },
+    {
+      "url": "/docs/libraries/forge/any-host",
+      "anchor": "api-ReleasesOfOptions",
+      "title": "ReleasesOfOptions",
+      "kind": "api",
+      "package": "@hyperfrontend/forge"
+    },
+    {
+      "url": "/docs/libraries/forge/github",
+      "title": "@hyperfrontend/forge/github",
+      "kind": "submodule",
+      "description": "github entry point of @hyperfrontend/forge",
+      "package": "@hyperfrontend/forge",
+      "terms": ["github"]
+    },
+    {
+      "url": "/docs/libraries/forge/github",
+      "anchor": "api-githubActionsHost",
+      "title": "githubActionsHost",
+      "kind": "api",
+      "package": "@hyperfrontend/forge"
+    },
+    {
+      "url": "/docs/libraries/forge/github",
+      "anchor": "api-githubChangeRequests",
+      "title": "githubChangeRequests",
+      "kind": "api",
+      "package": "@hyperfrontend/forge"
+    },
+    {
+      "url": "/docs/libraries/forge/github",
+      "anchor": "api-githubEnvironment",
+      "title": "githubEnvironment",
+      "kind": "api",
+      "package": "@hyperfrontend/forge"
+    },
+    {
+      "url": "/docs/libraries/forge/github",
+      "anchor": "api-githubReleases",
+      "title": "githubReleases",
+      "kind": "api",
+      "package": "@hyperfrontend/forge"
+    },
+    {
+      "url": "/docs/libraries/forge/gitlab",
+      "title": "@hyperfrontend/forge/gitlab",
+      "kind": "submodule",
+      "description": "gitlab entry point of @hyperfrontend/forge",
+      "package": "@hyperfrontend/forge",
+      "terms": ["gitlab"]
+    },
+    {
+      "url": "/docs/libraries/forge/gitlab",
+      "anchor": "api-gitlabChangeRequests",
+      "title": "gitlabChangeRequests",
+      "kind": "api",
+      "package": "@hyperfrontend/forge"
+    },
+    {
+      "url": "/docs/libraries/forge/gitlab",
+      "anchor": "api-gitlabCiHost",
+      "title": "gitlabCiHost",
+      "kind": "api",
+      "package": "@hyperfrontend/forge"
+    },
+    {
+      "url": "/docs/libraries/forge/gitlab",
+      "anchor": "api-gitlabEnvironment",
+      "title": "gitlabEnvironment",
+      "kind": "api",
+      "package": "@hyperfrontend/forge"
+    },
+    {
+      "url": "/docs/libraries/linter",
+      "title": "Linter",
+      "kind": "library",
+      "description": "A linter for TypeScript, JavaScript, JSX, JSON and Markdown with its own parsers and no external runtime packages.",
+      "package": "@hyperfrontend/linter",
+      "terms": [
+        "lint",
+        "linter",
+        "static-analysis",
+        "typescript",
+        "javascript",
+        "jsx",
+        "json",
+        "markdown",
+        "jsdoc",
+        "react",
+        "eslint-alternative",
+        "flat-config",
+        "custom-rules",
+        "autofix",
+        "cli",
+        "zero-dependencies",
+        "esm",
+        "hyperfrontend"
+      ]
+    },
+    {
+      "url": "/docs/libraries/linter",
+      "anchor": "api-REACT_RULES",
+      "title": "REACT_RULES",
+      "kind": "api",
+      "package": "@hyperfrontend/linter"
+    },
+    {
+      "url": "/docs/libraries/linter/rules",
+      "title": "Linter rule catalogue",
+      "kind": "page",
+      "package": "@hyperfrontend/linter",
+      "sections": [
+        {
+          "title": "React rules",
+          "anchor": "react-rules"
+        },
+        {
+          "title": "react/display-name",
+          "anchor": "reactdisplay-name"
+        },
+        {
+          "title": "react/jsx-key",
+          "anchor": "reactjsx-key"
+        },
+        {
+          "title": "react/jsx-uses-react",
+          "anchor": "reactjsx-uses-react"
+        },
+        {
+          "title": "react/no-deprecated",
+          "anchor": "reactno-deprecated"
+        },
+        {
+          "title": "React hooks rules",
+          "anchor": "react-hooks-rules"
+        },
+        {
+          "title": "react-hooks/exhaustive-deps",
+          "anchor": "react-hooksexhaustive-deps"
+        },
+        {
+          "title": "react-hooks/rules-of-hooks",
+          "anchor": "react-hooksrules-of-hooks"
+        }
+      ]
+    },
+    {
+      "url": "/docs/libraries/logging",
+      "title": "Logging",
+      "kind": "library",
+      "description": "Levelled logging over any console-like sink, with a level you can change while the process runs.",
+      "package": "@hyperfrontend/logging",
+      "terms": [
+        "logging",
+        "logger",
+        "log-levels",
+        "console",
+        "structured-logging",
+        "observability",
+        "debugging",
+        "production-logging",
+        "error-handling",
+        "runtime-configuration",
+        "dependency-injection",
+        "winston",
+        "bunyan",
+        "zero-dependencies",
+        "typescript"
+      ]
+    },
+    {
+      "url": "/docs/libraries/logging",
+      "anchor": "api-createLogger",
+      "title": "createLogger",
+      "kind": "api",
+      "package": "@hyperfrontend/logging"
+    },
+    {
+      "url": "/docs/libraries/logging",
+      "anchor": "api-isValidLogger",
+      "title": "isValidLogger",
+      "kind": "api",
+      "package": "@hyperfrontend/logging"
+    },
+    {
+      "url": "/docs/libraries/logging",
+      "anchor": "api-logger",
+      "title": "logger",
+      "kind": "api",
+      "package": "@hyperfrontend/logging"
+    },
+    {
+      "url": "/docs/libraries/logging",
+      "anchor": "api-Logger",
+      "title": "Logger",
+      "kind": "api",
+      "package": "@hyperfrontend/logging"
+    },
+    {
+      "url": "/docs/libraries/network-protocol",
+      "title": "Network Protocol",
+      "kind": "library",
+      "description": "A session-keyed, replay-proof envelope that seals cross-window and cross-process messages on a transport you already have.",
+      "package": "@hyperfrontend/network-protocol",
+      "terms": [
+        "network-protocol",
+        "secure-messaging",
+        "cross-window-communication",
+        "postmessage",
+        "ipc",
+        "encryption",
+        "message-queue",
+        "pub-sub",
+        "routing",
+        "isomorphic",
+        "browser",
+        "nodejs",
+        "micro-frontend",
+        "web-worker",
+        "typescript"
+      ],
+      "sections": [
+        {
+          "title": "What is @hyperfrontend/network-protocol?",
+          "anchor": "what-is-hyperfrontendnetwork-protocol"
+        },
+        {
+          "title": "Why Use @hyperfrontend/network-protocol?",
+          "anchor": "why-use-hyperfrontendnetwork-protocol"
+        }
+      ]
+    },
+    {
+      "url": "/docs/libraries/network-protocol",
+      "anchor": "api-createProtocol",
+      "title": "createProtocol",
+      "kind": "api",
+      "package": "@hyperfrontend/network-protocol"
+    },
+    {
+      "url": "/docs/libraries/network-protocol",
+      "anchor": "api-createProtocolProviderStore",
+      "title": "createProtocolProviderStore",
+      "kind": "api",
+      "package": "@hyperfrontend/network-protocol"
+    },
+    {
+      "url": "/docs/libraries/network-protocol",
+      "anchor": "api-isValidProtocol",
+      "title": "isValidProtocol",
+      "kind": "api",
+      "package": "@hyperfrontend/network-protocol"
+    },
+    {
+      "url": "/docs/libraries/network-protocol",
+      "anchor": "api-isValidProtocolProvider",
+      "title": "isValidProtocolProvider",
+      "kind": "api",
+      "package": "@hyperfrontend/network-protocol"
+    },
+    {
+      "url": "/docs/libraries/network-protocol",
+      "anchor": "api-ProtocolProviderEntry",
+      "title": "ProtocolProviderEntry",
+      "kind": "api",
+      "package": "@hyperfrontend/network-protocol"
+    },
+    {
+      "url": "/docs/libraries/network-protocol",
+      "anchor": "api-ProtocolProviderStore",
+      "title": "ProtocolProviderStore",
+      "kind": "api",
+      "package": "@hyperfrontend/network-protocol"
+    },
+    {
+      "url": "/docs/libraries/network-protocol",
+      "anchor": "api-ProtocolSession",
+      "title": "ProtocolSession",
+      "kind": "api",
+      "package": "@hyperfrontend/network-protocol"
+    },
+    {
+      "url": "/docs/libraries/network-protocol",
+      "anchor": "api-SessionCrypto",
+      "title": "SessionCrypto",
+      "kind": "api",
+      "package": "@hyperfrontend/network-protocol"
+    },
+    {
+      "url": "/docs/libraries/network-protocol",
+      "anchor": "api-SessionRole",
+      "title": "SessionRole",
+      "kind": "api",
+      "package": "@hyperfrontend/network-protocol"
+    },
+    {
+      "url": "/docs/libraries/network-protocol",
+      "anchor": "api-ValidProtocolResult",
+      "title": "ValidProtocolResult",
+      "kind": "api",
+      "package": "@hyperfrontend/network-protocol"
+    },
+    {
+      "url": "/docs/libraries/network-protocol/architecture",
+      "title": "Network Protocol architecture",
+      "kind": "architecture",
+      "package": "@hyperfrontend/network-protocol",
+      "sections": [
+        {
+          "title": "Protocol",
+          "anchor": "protocol"
+        },
+        {
+          "title": "What Each Protocol Claims",
+          "anchor": "what-each-protocol-claims"
+        }
+      ]
+    },
+    {
+      "url": "/docs/libraries/network-protocol/channel",
+      "title": "@hyperfrontend/network-protocol/channel",
+      "kind": "submodule",
+      "description": "channel entry point of @hyperfrontend/network-protocol",
+      "package": "@hyperfrontend/network-protocol",
+      "terms": [
+        "channel",
+        "@hyperfrontend/network-protocol/browser/channel",
+        "browser/channel",
+        "@hyperfrontend/network-protocol/node/channel",
+        "node/channel"
+      ]
+    },
+    {
+      "url": "/docs/libraries/network-protocol/data",
+      "title": "@hyperfrontend/network-protocol/data",
+      "kind": "submodule",
+      "description": "data entry point of @hyperfrontend/network-protocol",
+      "package": "@hyperfrontend/network-protocol",
+      "terms": [
+        "data",
+        "@hyperfrontend/network-protocol/browser/data",
+        "browser/data",
+        "@hyperfrontend/network-protocol/node/data",
+        "node/data"
+      ]
+    },
+    {
+      "url": "/docs/libraries/network-protocol/packet",
+      "title": "@hyperfrontend/network-protocol/packet",
+      "kind": "submodule",
+      "description": "packet entry point of @hyperfrontend/network-protocol",
+      "package": "@hyperfrontend/network-protocol",
+      "terms": [
+        "packet",
+        "@hyperfrontend/network-protocol/browser/packet",
+        "browser/packet",
+        "@hyperfrontend/network-protocol/node/packet",
+        "node/packet"
+      ]
+    },
+    {
+      "url": "/docs/libraries/network-protocol/queue",
+      "title": "@hyperfrontend/network-protocol/queue",
+      "kind": "submodule",
+      "description": "queue entry point of @hyperfrontend/network-protocol",
+      "package": "@hyperfrontend/network-protocol",
+      "terms": ["queue"]
+    },
+    {
+      "url": "/docs/libraries/network-protocol/receiver",
+      "title": "@hyperfrontend/network-protocol/receiver",
+      "kind": "submodule",
+      "description": "receiver entry point of @hyperfrontend/network-protocol",
+      "package": "@hyperfrontend/network-protocol",
+      "terms": [
+        "receiver",
+        "@hyperfrontend/network-protocol/browser/receiver",
+        "browser/receiver",
+        "@hyperfrontend/network-protocol/node/receiver",
+        "node/receiver"
+      ]
+    },
+    {
+      "url": "/docs/libraries/network-protocol/routing",
+      "title": "@hyperfrontend/network-protocol/routing",
+      "kind": "submodule",
+      "description": "routing entry point of @hyperfrontend/network-protocol",
+      "package": "@hyperfrontend/network-protocol",
+      "terms": ["routing"]
+    },
+    {
+      "url": "/docs/libraries/network-protocol/security",
+      "title": "@hyperfrontend/network-protocol/security",
+      "kind": "submodule",
+      "description": "security entry point of @hyperfrontend/network-protocol",
+      "package": "@hyperfrontend/network-protocol",
+      "terms": ["security"]
+    },
+    {
+      "url": "/docs/libraries/network-protocol/sender",
+      "title": "@hyperfrontend/network-protocol/sender",
+      "kind": "submodule",
+      "description": "sender entry point of @hyperfrontend/network-protocol",
+      "package": "@hyperfrontend/network-protocol",
+      "terms": [
+        "sender",
+        "@hyperfrontend/network-protocol/browser/sender",
+        "browser/sender",
+        "@hyperfrontend/network-protocol/node/sender",
+        "node/sender"
+      ]
+    },
+    {
+      "url": "/docs/libraries/network-protocol/v3",
+      "title": "@hyperfrontend/network-protocol/v3",
+      "kind": "submodule",
+      "description": "v3 entry point of @hyperfrontend/network-protocol",
+      "package": "@hyperfrontend/network-protocol",
+      "terms": ["v3", "@hyperfrontend/network-protocol/browser/v3", "browser/v3", "@hyperfrontend/network-protocol/node/v3", "node/v3"]
+    },
+    {
+      "url": "/docs/libraries/network-protocol/v4",
+      "title": "@hyperfrontend/network-protocol/v4",
+      "kind": "submodule",
+      "description": "v4 entry point of @hyperfrontend/network-protocol",
+      "package": "@hyperfrontend/network-protocol",
+      "terms": ["v4", "@hyperfrontend/network-protocol/browser/v4", "browser/v4", "@hyperfrontend/network-protocol/node/v4", "node/v4"]
+    },
+    {
+      "url": "/docs/libraries/nexus",
+      "anchor": "api-createBroker",
+      "title": "createBroker",
+      "kind": "api",
+      "package": "@hyperfrontend/nexus"
+    },
+    {
+      "url": "/docs/libraries/nexus",
+      "anchor": "api-createLogger",
+      "title": "createLogger",
+      "kind": "api",
+      "package": "@hyperfrontend/nexus"
+    },
+    {
+      "url": "/docs/libraries/nexus",
+      "anchor": "api-Logger",
+      "title": "Logger",
+      "kind": "api",
+      "package": "@hyperfrontend/nexus"
+    },
+    {
+      "url": "/docs/libraries/project-scope",
+      "title": "Project Scope",
+      "kind": "library",
+      "description": "Reads a JavaScript or TypeScript project from disk: its type, frameworks and tools with confidence scores, and a file tree that buffers edits.",
+      "package": "@hyperfrontend/project-scope",
+      "terms": [
+        "project-analysis",
+        "codebase-analysis",
+        "virtual-filesystem",
+        "vfs",
+        "nx",
+        "monorepo",
+        "framework-detection",
+        "build-tool-detection",
+        "project-topology",
+        "file-traversal",
+        "config-detection",
+        "dependency-graph",
+        "typescript",
+        "zero-dependencies",
+        "node",
+        "code-generation",
+        "scaffolding",
+        "workspace-analysis",
+        "tech-stack",
+        "entry-point-discovery",
+        "transactional-fs",
+        "cli",
+        "static-analysis",
+        "ast"
+      ]
+    },
+    {
+      "url": "/docs/libraries/project-scope/core/logger",
+      "title": "@hyperfrontend/project-scope/core/logger",
+      "kind": "submodule",
+      "description": "core/logger entry point of @hyperfrontend/project-scope",
+      "package": "@hyperfrontend/project-scope",
+      "terms": ["logger", "core/logger"]
+    },
+    {
+      "url": "/docs/libraries/project-scope/core/logger",
+      "anchor": "api-logger",
+      "title": "logger",
+      "kind": "api",
+      "package": "@hyperfrontend/project-scope"
+    },
+    {
+      "url": "/docs/libraries/project-scope/core/logger",
+      "anchor": "api-ScopedLogger",
+      "title": "ScopedLogger",
+      "kind": "api",
+      "package": "@hyperfrontend/project-scope"
+    },
+    {
+      "url": "/docs/libraries/project-scope/nx",
+      "title": "@hyperfrontend/project-scope/nx",
+      "kind": "submodule",
+      "description": "nx entry point of @hyperfrontend/project-scope",
+      "package": "@hyperfrontend/project-scope",
+      "terms": ["nx"]
+    },
+    {
+      "url": "/docs/libraries/project-scope/nx",
+      "anchor": "api-NX_CONFIG_FILES",
+      "title": "NX_CONFIG_FILES",
+      "kind": "api",
+      "package": "@hyperfrontend/project-scope"
+    },
+    {
+      "url": "/docs/libraries/project-scope/nx",
+      "anchor": "api-NX_PROJECT_FILE",
+      "title": "NX_PROJECT_FILE",
+      "kind": "api",
+      "package": "@hyperfrontend/project-scope"
+    },
+    {
+      "url": "/docs/libraries/project-scope/nx",
+      "anchor": "api-NxJson",
+      "title": "NxJson",
+      "kind": "api",
+      "package": "@hyperfrontend/project-scope"
+    },
+    {
+      "url": "/docs/libraries/project-scope/nx",
+      "anchor": "api-NxProjectConfig",
+      "title": "NxProjectConfig",
+      "kind": "api",
+      "package": "@hyperfrontend/project-scope"
+    },
+    {
+      "url": "/docs/libraries/project-scope/nx",
+      "anchor": "api-NxProjectDependency",
+      "title": "NxProjectDependency",
+      "kind": "api",
+      "package": "@hyperfrontend/project-scope"
+    },
+    {
+      "url": "/docs/libraries/project-scope/nx",
+      "anchor": "api-NxProjectGraph",
+      "title": "NxProjectGraph",
+      "kind": "api",
+      "package": "@hyperfrontend/project-scope"
+    },
+    {
+      "url": "/docs/libraries/project-scope/nx",
+      "anchor": "api-NxProjectGraphNode",
+      "title": "NxProjectGraphNode",
+      "kind": "api",
+      "package": "@hyperfrontend/project-scope"
+    },
+    {
+      "url": "/docs/libraries/project-scope/nx",
+      "anchor": "api-NxTargetConfig",
+      "title": "NxTargetConfig",
+      "kind": "api",
+      "package": "@hyperfrontend/project-scope"
+    },
+    {
+      "url": "/docs/libraries/project-scope/tech/frontend",
+      "anchor": "api-reactDetector",
+      "title": "reactDetector",
+      "kind": "api",
+      "package": "@hyperfrontend/project-scope"
+    },
+    {
+      "url": "/docs/libraries/project-scope/tech/frontend",
+      "anchor": "api-vueDetector",
+      "title": "vueDetector",
+      "kind": "api",
+      "package": "@hyperfrontend/project-scope"
+    },
+    {
+      "url": "/docs/libraries/project-scope/tech/monorepo",
+      "anchor": "api-nxDetector",
+      "title": "nxDetector",
+      "kind": "api",
+      "package": "@hyperfrontend/project-scope"
+    },
+    {
+      "url": "/docs/libraries/project-scope/vfs",
+      "title": "@hyperfrontend/project-scope/vfs",
+      "kind": "submodule",
+      "description": "vfs entry point of @hyperfrontend/project-scope",
+      "package": "@hyperfrontend/project-scope",
+      "terms": ["vfs"]
+    },
+    {
+      "url": "/docs/libraries/server",
+      "title": "Server",
+      "kind": "library",
+      "description": "Build Node.js HTTP services that start, stop and fail cleanly, with sign-in, storage and scheduled jobs built in.",
+      "package": "@hyperfrontend/server",
+      "terms": [
+        "http",
+        "http-server",
+        "router",
+        "reverse-proxy",
+        "middleware",
+        "service",
+        "streaming",
+        "health-check",
+        "readiness",
+        "cors",
+        "static-server",
+        "static-files",
+        "nodejs",
+        "compression",
+        "brotli",
+        "gzip",
+        "etag",
+        "conditional-requests",
+        "response-headers",
+        "cross-origin-isolation",
+        "pipeline",
+        "graceful-shutdown",
+        "exit-codes",
+        "environment-variables",
+        "configuration",
+        "release-manifest",
+        "sha256",
+        "authentication",
+        "oidc",
+        "jwt",
+        "sessions",
+        "zero-dependencies",
+        "typescript",
+        "hyperfrontend"
+      ]
+    },
+    {
+      "url": "/docs/libraries/server",
+      "anchor": "api-ResolvedRetryPolicy",
+      "title": "ResolvedRetryPolicy",
+      "kind": "api",
+      "package": "@hyperfrontend/server"
+    },
+    {
+      "url": "/docs/libraries/server",
+      "anchor": "api-resolveRetryPolicy",
+      "title": "resolveRetryPolicy",
+      "kind": "api",
+      "package": "@hyperfrontend/server"
+    },
+    {
+      "url": "/docs/libraries/server",
+      "anchor": "api-retryDelayMs",
+      "title": "retryDelayMs",
+      "kind": "api",
+      "package": "@hyperfrontend/server"
+    },
+    {
+      "url": "/docs/libraries/server",
+      "anchor": "api-RetryPolicy",
+      "title": "RetryPolicy",
+      "kind": "api",
+      "package": "@hyperfrontend/server"
+    },
+    {
+      "url": "/docs/libraries/server/identity",
+      "title": "@hyperfrontend/server/identity",
+      "kind": "submodule",
+      "description": "identity entry point of @hyperfrontend/server",
+      "package": "@hyperfrontend/server",
+      "terms": ["identity"]
+    },
+    {
+      "url": "/docs/libraries/server/identity",
+      "anchor": "api-Session",
+      "title": "Session",
+      "kind": "api",
+      "package": "@hyperfrontend/server"
+    },
+    {
+      "url": "/docs/libraries/server/identity",
+      "anchor": "api-SessionById",
+      "title": "SessionById",
+      "kind": "api",
+      "package": "@hyperfrontend/server"
+    },
+    {
+      "url": "/docs/libraries/server/identity",
+      "anchor": "api-sessionCookie",
+      "title": "sessionCookie",
+      "kind": "api",
+      "package": "@hyperfrontend/server"
+    },
+    {
+      "url": "/docs/libraries/server/identity",
+      "anchor": "api-SessionCookieOptions",
+      "title": "SessionCookieOptions",
+      "kind": "api",
+      "package": "@hyperfrontend/server"
+    },
+    {
+      "url": "/docs/libraries/server/identity",
+      "anchor": "api-SessionReading",
+      "title": "SessionReading",
+      "kind": "api",
+      "package": "@hyperfrontend/server"
+    },
+    {
+      "url": "/docs/libraries/server/identity",
+      "anchor": "api-SessionRoutePaths",
+      "title": "SessionRoutePaths",
+      "kind": "api",
+      "package": "@hyperfrontend/server"
+    },
+    {
+      "url": "/docs/libraries/server/identity",
+      "anchor": "api-sessionRoutes",
+      "title": "sessionRoutes",
+      "kind": "api",
+      "package": "@hyperfrontend/server"
+    },
+    {
+      "url": "/docs/libraries/server/identity",
+      "anchor": "api-SessionRoutes",
+      "title": "SessionRoutes",
+      "kind": "api",
+      "package": "@hyperfrontend/server"
+    },
+    {
+      "url": "/docs/libraries/server/identity",
+      "anchor": "api-Sessions",
+      "title": "Sessions",
+      "kind": "api",
+      "package": "@hyperfrontend/server"
+    },
+    {
+      "url": "/docs/libraries/server/manifest",
+      "anchor": "api-RELEASE_MANIFEST_FILENAME",
+      "title": "RELEASE_MANIFEST_FILENAME",
+      "kind": "api",
+      "package": "@hyperfrontend/server"
+    },
+    {
+      "url": "/docs/libraries/server/manifest",
+      "anchor": "api-ReleaseEntry",
+      "title": "ReleaseEntry",
+      "kind": "api",
+      "package": "@hyperfrontend/server"
+    },
+    {
+      "url": "/docs/libraries/server/manifest",
+      "anchor": "api-ReleaseFile",
+      "title": "ReleaseFile",
+      "kind": "api",
+      "package": "@hyperfrontend/server"
+    },
+    {
+      "url": "/docs/libraries/server/manifest",
+      "anchor": "api-ReleaseManifest",
+      "title": "ReleaseManifest",
+      "kind": "api",
+      "package": "@hyperfrontend/server"
+    },
+    {
+      "url": "/docs/libraries/server/store",
+      "anchor": "api-RetryOutcome",
+      "title": "RetryOutcome",
+      "kind": "api",
+      "package": "@hyperfrontend/server"
+    },
+    {
+      "url": "/docs/libraries/state-machine",
+      "title": "State Machine",
+      "kind": "library",
+      "description": "A store for the lifecycle of an async operation that derives states like retrying and restarting, which a lone isLoading flag cannot tell apart.",
+      "package": "@hyperfrontend/state-machine",
+      "terms": [
+        "state-management",
+        "redux",
+        "flux",
+        "store",
+        "actions",
+        "reducers",
+        "async-operations",
+        "lifecycle",
+        "event-driven",
+        "functional",
+        "typescript",
+        "zero-dependencies",
+        "tree-shakeable",
+        "immutable",
+        "process-state"
+      ]
+    },
+    {
+      "url": "/docs/libraries/state-machine/selectors",
+      "anchor": "api-retrying",
+      "title": "retrying",
+      "kind": "api",
+      "package": "@hyperfrontend/state-machine"
+    },
+    {
+      "url": "/docs/libraries/utils/immutable-api/built-in-copy/string",
+      "title": "@hyperfrontend/immutable-api-utils/immutable-api/built-in-copy/string",
+      "kind": "submodule",
+      "description": "immutable-api/built-in-copy/string entry point of @hyperfrontend/immutable-api-utils",
+      "package": "@hyperfrontend/immutable-api-utils",
+      "terms": ["string", "immutable-api/built-in-copy/string"]
+    },
+    {
+      "url": "/docs/libraries/utils/immutable-api/built-in-copy/string",
+      "anchor": "api-String",
+      "title": "String",
+      "kind": "api",
+      "package": "@hyperfrontend/immutable-api-utils"
+    },
+    {
+      "url": "/docs/libraries/utils/immutable-api/built-in-copy/symbol",
+      "anchor": "api-symbolToStringTag",
+      "title": "symbolToStringTag",
+      "kind": "api",
+      "package": "@hyperfrontend/immutable-api-utils"
+    },
+    {
+      "url": "/docs/libraries/utils/list",
+      "title": "List Utils",
+      "kind": "library",
+      "description": "FIFO queues and LIFO stacks of objects, each held once by reference, with a few small array helpers alongside.",
+      "package": "@hyperfrontend/list-utils",
+      "terms": [
+        "list",
+        "array",
+        "queue",
+        "fifo",
+        "lifo",
+        "stack",
+        "collections",
+        "iterator",
+        "round-robin",
+        "deduplication",
+        "string-sanitization",
+        "typescript",
+        "immutable",
+        "functional",
+        "zero-dependencies"
+      ]
+    },
+    {
+      "url": "/docs/libraries/utils/string",
+      "title": "String Utils",
+      "kind": "library",
+      "description": "Base64 that encodes text as UTF-8 first, plus text-to-bytes conversions, with the same functions in the browser and Node.js.",
+      "package": "@hyperfrontend/string-utils",
+      "terms": [
+        "base64",
+        "encoding",
+        "utf8",
+        "string-conversion",
+        "uint8array",
+        "arraybuffer",
+        "url-safe-base64",
+        "isomorphic",
+        "cross-platform",
+        "browser",
+        "nodejs",
+        "zero-dependencies",
+        "typescript",
+        "tree-shaking",
+        "text-encoder",
+        "binary-data",
+        "@hyperfrontend/string-utils/browser",
+        "@hyperfrontend/string-utils/node"
+      ],
+      "sections": [
+        {
+          "title": "What is @hyperfrontend/string-utils?",
+          "anchor": "what-is-hyperfrontendstring-utils"
+        },
+        {
+          "title": "Why Use @hyperfrontend/string-utils?",
+          "anchor": "why-use-hyperfrontendstring-utils"
+        }
+      ]
+    },
+    {
+      "url": "/docs/libraries/utils/string",
+      "anchor": "api-arrayBufferToUtf8String",
+      "title": "arrayBufferToUtf8String",
+      "kind": "api",
+      "package": "@hyperfrontend/string-utils"
+    },
+    {
+      "url": "/docs/libraries/utils/string",
+      "anchor": "api-uint8ArrayToUtf8String",
+      "title": "uint8ArrayToUtf8String",
+      "kind": "api",
+      "package": "@hyperfrontend/string-utils"
+    },
+    {
+      "url": "/docs/libraries/utils/string",
+      "anchor": "api-utf8StringToUint8Array",
+      "title": "utf8StringToUint8Array",
+      "kind": "api",
+      "package": "@hyperfrontend/string-utils"
+    },
+    {
+      "url": "/docs/libraries/utils/ui/color",
+      "anchor": "api-rgbStringToHex",
+      "title": "rgbStringToHex",
+      "kind": "api",
+      "package": "@hyperfrontend/ui-utils"
+    },
+    {
+      "url": "/docs/libraries/utils/ui/color",
+      "anchor": "api-rgbToString",
+      "title": "rgbToString",
+      "kind": "api",
+      "package": "@hyperfrontend/ui-utils"
+    },
+    {
+      "url": "/docs/libraries/utils/ui/element",
+      "anchor": "api-ElementRefOrString",
+      "title": "ElementRefOrString",
+      "kind": "api",
+      "package": "@hyperfrontend/ui-utils"
+    },
+    {
+      "url": "/docs/libraries/versioning",
+      "title": "Versioning",
+      "kind": "library",
+      "description": "Turns conventional commits into the next version and changelog entry, and ships the cz and cl commands that write and check those commits.",
+      "package": "@hyperfrontend/versioning",
+      "terms": [
+        "versioning",
+        "changelog",
+        "conventional-commits",
+        "semver",
+        "semantic-versioning",
+        "release",
+        "release-automation",
+        "monorepo",
+        "npm",
+        "npm-registry",
+        "git",
+        "github",
+        "gitlab",
+        "bitbucket",
+        "azure-devops",
+        "keep-a-changelog",
+        "ci-cd",
+        "automation",
+        "version-management",
+        "state-machine",
+        "no-regex",
+        "typescript",
+        "zero-dependencies"
+      ],
+      "sections": [
+        {
+          "title": "Work out a release",
+          "anchor": "work-out-a-release"
+        }
+      ]
+    },
+    {
+      "url": "/docs/libraries/versioning/changelog",
+      "title": "@hyperfrontend/versioning/changelog",
+      "kind": "submodule",
+      "description": "changelog entry point of @hyperfrontend/versioning",
+      "package": "@hyperfrontend/versioning",
+      "terms": ["changelog"]
+    },
+    {
+      "url": "/docs/libraries/versioning/changelog/compare",
+      "title": "@hyperfrontend/versioning/changelog/compare",
+      "kind": "submodule",
+      "description": "changelog/compare entry point of @hyperfrontend/versioning",
+      "package": "@hyperfrontend/versioning",
+      "terms": ["compare", "changelog/compare"]
+    },
+    {
+      "url": "/docs/libraries/versioning/changelog/compare",
+      "anchor": "api-ChangelogDiff",
+      "title": "ChangelogDiff",
+      "kind": "api",
+      "package": "@hyperfrontend/versioning"
+    },
+    {
+      "url": "/docs/libraries/versioning/changelog/models",
+      "title": "@hyperfrontend/versioning/changelog/models",
+      "kind": "submodule",
+      "description": "changelog/models entry point of @hyperfrontend/versioning",
+      "package": "@hyperfrontend/versioning",
+      "terms": ["models", "changelog/models"]
+    },
+    {
+      "url": "/docs/libraries/versioning/changelog/models",
+      "anchor": "api-Changelog",
+      "title": "Changelog",
+      "kind": "api",
+      "package": "@hyperfrontend/versioning"
+    },
+    {
+      "url": "/docs/libraries/versioning/changelog/models",
+      "anchor": "api-ChangelogEntry",
+      "title": "ChangelogEntry",
+      "kind": "api",
+      "package": "@hyperfrontend/versioning"
+    },
+    {
+      "url": "/docs/libraries/versioning/changelog/models",
+      "anchor": "api-ChangelogFormat",
+      "title": "ChangelogFormat",
+      "kind": "api",
+      "package": "@hyperfrontend/versioning"
+    },
+    {
+      "url": "/docs/libraries/versioning/changelog/models",
+      "anchor": "api-ChangelogHeader",
+      "title": "ChangelogHeader",
+      "kind": "api",
+      "package": "@hyperfrontend/versioning"
+    },
+    {
+      "url": "/docs/libraries/versioning/changelog/models",
+      "anchor": "api-ChangelogItem",
+      "title": "ChangelogItem",
+      "kind": "api",
+      "package": "@hyperfrontend/versioning"
+    },
+    {
+      "url": "/docs/libraries/versioning/changelog/models",
+      "anchor": "api-ChangelogLink",
+      "title": "ChangelogLink",
+      "kind": "api",
+      "package": "@hyperfrontend/versioning"
+    },
+    {
+      "url": "/docs/libraries/versioning/changelog/models",
+      "anchor": "api-ChangelogMetadata",
+      "title": "ChangelogMetadata",
+      "kind": "api",
+      "package": "@hyperfrontend/versioning"
+    },
+    {
+      "url": "/docs/libraries/versioning/changelog/operations",
+      "title": "@hyperfrontend/versioning/changelog/operations",
+      "kind": "submodule",
+      "description": "changelog/operations entry point of @hyperfrontend/versioning",
+      "package": "@hyperfrontend/versioning",
+      "terms": ["operations", "changelog/operations"]
+    },
+    {
+      "url": "/docs/libraries/versioning/changelog/parse",
+      "title": "@hyperfrontend/versioning/changelog/parse",
+      "kind": "submodule",
+      "description": "changelog/parse entry point of @hyperfrontend/versioning",
+      "package": "@hyperfrontend/versioning",
+      "terms": ["parse", "changelog/parse"]
+    },
+    {
+      "url": "/docs/libraries/versioning/changelog/serialize",
+      "title": "@hyperfrontend/versioning/changelog/serialize",
+      "kind": "submodule",
+      "description": "changelog/serialize entry point of @hyperfrontend/versioning",
+      "package": "@hyperfrontend/versioning",
+      "terms": ["serialize", "changelog/serialize"]
+    },
+    {
+      "url": "/docs/libraries/versioning/commits/models",
+      "anchor": "api-RELEASE_TYPES",
+      "title": "RELEASE_TYPES",
+      "kind": "api",
+      "package": "@hyperfrontend/versioning"
+    },
+    {
+      "url": "/docs/libraries/versioning/flow/models",
+      "anchor": "api-Logger",
+      "title": "Logger",
+      "kind": "api",
+      "package": "@hyperfrontend/versioning"
+    },
+    {
+      "url": "/docs/libraries/versioning/git",
+      "title": "@hyperfrontend/versioning/git",
+      "kind": "submodule",
+      "description": "git entry point of @hyperfrontend/versioning",
+      "package": "@hyperfrontend/versioning",
+      "terms": ["git"]
+    },
+    {
+      "url": "/docs/libraries/versioning/git",
+      "anchor": "api-GitClient",
+      "title": "GitClient",
+      "kind": "api",
+      "package": "@hyperfrontend/versioning"
+    },
+    {
+      "url": "/docs/libraries/versioning/git/models",
+      "title": "@hyperfrontend/versioning/git/models",
+      "kind": "submodule",
+      "description": "git/models entry point of @hyperfrontend/versioning",
+      "package": "@hyperfrontend/versioning",
+      "terms": ["models", "git/models"]
+    },
+    {
+      "url": "/docs/libraries/versioning/git/models",
+      "anchor": "api-GitCommit",
+      "title": "GitCommit",
+      "kind": "api",
+      "package": "@hyperfrontend/versioning"
+    },
+    {
+      "url": "/docs/libraries/versioning/git/models",
+      "anchor": "api-GitRef",
+      "title": "GitRef",
+      "kind": "api",
+      "package": "@hyperfrontend/versioning"
+    },
+    {
+      "url": "/docs/libraries/versioning/git/models",
+      "anchor": "api-GitTag",
+      "title": "GitTag",
+      "kind": "api",
+      "package": "@hyperfrontend/versioning"
+    },
+    {
+      "url": "/docs/libraries/versioning/git/operations",
+      "title": "@hyperfrontend/versioning/git/operations",
+      "kind": "submodule",
+      "description": "git/operations entry point of @hyperfrontend/versioning",
+      "package": "@hyperfrontend/versioning",
+      "terms": ["operations", "git/operations"]
+    },
+    {
+      "url": "/docs/libraries/versioning/workspace/discovery",
+      "anchor": "api-CHANGELOG_NAMES",
+      "title": "CHANGELOG_NAMES",
+      "kind": "api",
+      "package": "@hyperfrontend/versioning"
+    },
+    {
+      "url": "/docs/libraries/workspace",
+      "title": "Workspace",
+      "kind": "library",
+      "description": "Runs the tasks of a TypeScript monorepo and releases its packages from a graph of what reaches what.",
+      "package": "@hyperfrontend/workspace",
+      "terms": [
+        "hyperfrontend",
+        "workspace",
+        "monorepo",
+        "task-runner",
+        "affected",
+        "generators",
+        "executors",
+        "services",
+        "typescript",
+        "nodejs"
+      ]
+    },
+    {
+      "url": "/docs/libraries/workspace/git-hooks",
+      "title": "@hyperfrontend/workspace/git-hooks",
+      "kind": "submodule",
+      "description": "git-hooks entry point of @hyperfrontend/workspace",
+      "package": "@hyperfrontend/workspace",
+      "terms": ["git-hooks"]
+    },
+    {
+      "url": "/docs/libraries/workspace/git-hooks",
+      "anchor": "api-Git",
+      "title": "Git",
+      "kind": "api",
+      "package": "@hyperfrontend/workspace"
+    },
+    {
+      "url": "/docs/libraries/workspace/git-hooks",
+      "anchor": "api-GIT_HOOKS",
+      "title": "GIT_HOOKS",
+      "kind": "api",
+      "package": "@hyperfrontend/workspace"
+    },
+    {
+      "url": "/docs/libraries/workspace/git-hooks",
+      "anchor": "api-GitHook",
+      "title": "GitHook",
+      "kind": "api",
+      "package": "@hyperfrontend/workspace"
+    },
+    {
+      "url": "/docs/libraries/workspace/git-hooks",
+      "anchor": "api-gitIn",
+      "title": "gitIn",
+      "kind": "api",
+      "package": "@hyperfrontend/workspace"
+    }
+  ]
+}

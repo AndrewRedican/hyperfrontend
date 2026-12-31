@@ -232,8 +232,13 @@ npm run generate:guides
 API symbols, submodules, guides, articles, architecture pages, and their section anchors)
 into `public/search-index.json`. The serialized shape is the contract in
 `src/lib/search/search-contract.ts`; the client (`src/components/search/search-dialog.tsx`,
-Ctrl/Cmd+K) fetches it lazily and matches with exact substring AND semantics via
-`src/lib/search/search-engine.ts`. The producer is replaceable: a future
+Ctrl/Cmd+K) fetches it lazily and searches it with `src/lib/search/search-engine.ts`:
+every query word must match, by whole word, word start, or inside a word of four letters or
+more. Results come in groups: packages, guides, pages, sections, API. A package leads when its
+keywords name the query; an exact symbol name no package claims leads with the symbol.
+`src/lib/search/search-benchmark.ts` holds the benchmark queries.
+`src/lib/search/search-relevance.spec.ts` checks them against a frozen slice of the index, and
+`scripts/search-benchmark.ts` against a full one. The producer is replaceable: a future
 `@hyperfrontend/indexer` can emit the same contract without touching the consumer.
 Section anchors reproduce the page's own id algorithm (`src/lib/slug.ts`), so every
 search destination resolves.

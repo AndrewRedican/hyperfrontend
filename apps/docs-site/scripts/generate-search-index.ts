@@ -1,7 +1,7 @@
 import type { TypeDocOutput } from '../src/components/api-reference/types'
 import type { SearchDocument, SearchIndex } from '../src/lib/search/search-contract'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { parse, stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
@@ -14,6 +14,7 @@ import { getAllArticles } from '../src/lib/articles'
 import { libraryRoute } from '../src/lib/library-routes'
 import { docsNavigation, mainNavLinks } from '../src/lib/navigation'
 import { preparePackageReadme } from '../src/lib/package-readme'
+import { PRODUCTS } from '../src/lib/products'
 import { extractMarkdownSections } from '../src/lib/slug'
 import { SUPPORT_ROUTE } from '../src/lib/support'
 
@@ -169,13 +170,16 @@ function collectNavDocuments(
 
 /**
  * Compile the omni-search index over libraries, API symbols, submodules,
- * guides, articles, and hand-authored pages, and emit it to
- * `public/search-index.json`.
+ * guides, articles, product pages and hand-authored pages, and emit it to
+ * `public/search-index.json`, or to another file for a review that must not
+ * write the shared output.
  *
  * The output honors the contract in `src/lib/search/search-contract.ts`:
  * deterministic ordering, no timestamps, every entry addressable.
+ *
+ * @param outputPath - Where to write the index; the site's public copy by default
  */
-function generateSearchIndex(): void {
+function generateSearchIndex(outputPath: string = PUBLIC_INDEX): void {
   logger.log('🔍 Compiling search index...')
 
   const documents: SearchDocument[] = []
@@ -244,7 +248,8 @@ function generateSearchIndex(): void {
         url: guide.route,
         title: guide.title,
         kind: 'guide',
-        description: guide.problem,
+        // why: the description is the guide's one-line summary, which reads as a result's context line and names its subject in the corpus's own terms; the problem statement is first-person prose a reader's words match by accident
+        description: guide.description || guide.problem,
         package: guide.packages[0],
         terms: [...guide.packages, ...guide.keywords],
         sections: sectionsFrom(`guides/${guide.slug}/guide.md`),
@@ -317,18 +322,35 @@ function generateSearchIndex(): void {
     terms: ['contact', 'help', 'email', 'mail', 'question', 'feedback', 'get help', 'contribute'],
   })
 
+  // why: a product page is indexed only once it is published; until then the product's links lead to its package, which is already indexed
+  for (const product of PRODUCTS) {
+    if (product.page !== 'live') continue
+    seen.add(product.route)
+    documents.push({
+      url: product.route,
+      title: product.name,
+      kind: 'page',
+      description: product.proposition,
+      package: product.packageName,
+      terms: ['product', product.id],
+    })
+  }
+
   collectNavDocuments(docsNavigation as NavNode[], seen, undefined, documents, mirrorTerms)
   collectNavDocuments(mainNavLinks as NavNode[], seen, undefined, documents, mirrorTerms)
 
   documents.sort((a, b) => a.url.localeCompare(b.url) || (a.anchor ?? '').localeCompare(b.anchor ?? '') || a.title.localeCompare(b.title))
 
   const index: SearchIndex = { schemaVersion: 1, documents }
-  writeFileSync(PUBLIC_INDEX, stringify(index))
-  logger.log(`  ${documents.length} documents indexed → public/search-index.json\n`)
+  writeFileSync(outputPath, stringify(index))
+  logger.log(`  ${documents.length} documents indexed → ${relative(process.cwd(), outputPath)}\n`)
 }
 
 if (require.main === module) {
-  generateSearchIndex()
+  // why: `--out <file>` lets a review or benchmark compile the index without overwriting the copy a running site serves
+  const outFlag = process.argv.indexOf('--out')
+  logger.setLogLevel('log')
+  generateSearchIndex(outFlag > 0 && process.argv[outFlag + 1] ? resolve(process.argv[outFlag + 1]) : PUBLIC_INDEX)
 }
 
 export { generateSearchIndex }
