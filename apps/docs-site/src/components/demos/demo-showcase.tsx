@@ -289,7 +289,7 @@ interface ShowcaseAmbientProps {
 /**
  * The ambient light behind the showcase frame: each demo's accent hue glows
  * out from the stage centre and crossfades as rotation hands the stage to the
- * next demo — the landing-page cousin of the demos-page deck glow, clipped to
+ * next demo — the landing-page cousin of a demo page's stage glow, clipped to
  * the showcase's own container so it never bleeds into the rest of the hero.
  * @param root0
  * @param root0.entries

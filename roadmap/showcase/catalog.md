@@ -204,6 +204,5 @@ New slots the core/§2 introduce: `stock`, `auth`, `nested` (re-uses `events`), 
 1. **[06](06-demo-2-and-generator.md) generator** — proven by reproducing the heartbeat demo's shape; unblocks cheap repeatable demos.
 2. **Breadth, parallelized:** [08](08-breadth-boundary-respecting.md) (Stock, Auth, Payments, gallery-features) ∥ [09](09-breadth-pattern.md) (Russian-doll, Framework chess, chat/whiteboard) ∥ [10](10-breadth-spectacle-plugin.md) (Colourcopia, Drag, Terminal, Voice) — build the rest of P0, then P1, then P2 as budget allows.
 3. **[11](11-flagship-composed-app.md) Flagship** — composes the core as its windows (Omni-bar, Navbar, Footer, Terminal become its furniture).
-4. **[12](12-gallery-docs-integration.md) gallery residue** — every shipped demo registered live as it lands (invariant #3), plus the per-demo how-to guides.
 
 The P3 long tail (§3) is reachable through the generator at any point but gates nothing.

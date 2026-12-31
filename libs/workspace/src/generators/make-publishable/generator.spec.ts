@@ -297,7 +297,6 @@ describe('makePublishableGenerator', () => {
     await makePublishableGenerator(tree, { project: 'lib-a', formats: ['esm', 'umd'], skipFormat: true })
     expect(readJson(tree, 'e2e/a/project.json')).toEqual({
       name: 'e2e-lib-a',
-      description: 'E2E tests for @acme/a package outputs',
       sourceRoot: '{projectRoot}/src',
       projectType: 'application',
       targets: {

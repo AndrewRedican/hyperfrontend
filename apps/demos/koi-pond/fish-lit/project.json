@@ -1,6 +1,5 @@
 {
   "name": "demo-koi-fish-lit",
-  "description": "Koi pond — the Lit koi, a standalone hostee feature rendering one fish inside a host-owned transparent full-viewport frame.",
   "sourceRoot": "apps/demos/koi-pond/fish-lit/src",
   "projectType": "application",
   "tags": ["type:demo", "role:feature", "scope:standalone"],

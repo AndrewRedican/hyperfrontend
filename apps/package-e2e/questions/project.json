@@ -1,6 +1,5 @@
 {
   "name": "e2e-lib-questions",
-  "description": "E2E tests for @hyperfrontend/questions package outputs",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "application",
   "tags": ["type:e2e", "scope:internal"],

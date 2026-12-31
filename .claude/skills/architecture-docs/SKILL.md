@@ -25,6 +25,10 @@ Use the sections the design needs, in this order. A small library may need three
 6. **Operator contracts**: bounds, exit codes, wire formats, file layouts and other facts with no other home.
 7. **Links**: the README and any guide that applies the design.
 
+## Product documents
+
+`libs/workspace`, `libs/forge` and `libs/features` are the three products. The site sets their architecture as designed pages and draws a figure in place of each Mermaid diagram, while GitHub keeps the diagram. Adding, removing or moving a diagram in one of them fails the docs-site build until its figure is drawn or moved to match: the figures and the section each one belongs to are listed in `PRODUCT_ARCHITECTURE_FIGURES` (`apps/docs-site/src/lib/product-architecture.ts`).
+
 ## What stays out
 
 - Installation, usage walkthroughs and project directory trees.

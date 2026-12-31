@@ -1,6 +1,5 @@
 {
   "name": "service-logs",
-  "description": "Keeps every service's lines for a bounded time in one private place: sent by the services as they write them, each under the name of its own key, and read by the operator.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "service",
   "tags": ["type:app", "scope:internal"],

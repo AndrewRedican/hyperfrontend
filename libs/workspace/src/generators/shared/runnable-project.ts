@@ -135,7 +135,6 @@ export function writeRunnableProject(
   })
   writeJson(tree, joinPathFragments(plan.projectRoot, 'project.json'), {
     name: plan.projectName,
-    description: plan.description,
     sourceRoot: '{projectRoot}/src',
     // why: the kind is always stated, so the project is read the same under any directory
     projectType: plan.kind,

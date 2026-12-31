@@ -1,6 +1,5 @@
 {
   "name": "e2e-lib-random-generator-utils",
-  "description": "E2E tests for @hyperfrontend/random-generator-utils package outputs",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "application",
   "tags": ["type:e2e", "scope:internal"],

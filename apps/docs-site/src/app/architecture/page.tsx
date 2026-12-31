@@ -1,13 +1,17 @@
+import { ArchitectureAnchorForward } from '@/components/architecture-anchor-forward'
+import { ArchitectureView } from '@/components/architecture/architecture-view'
 import { DocsChrome } from '@/components/docs-chrome'
-import { MarkdownDocPage } from '@/components/document/markdown-doc-page'
+import { DocumentShell } from '@/components/document/document-shell'
+import { parseArchitecture } from '@/lib/architecture-page'
 import { getRootArchitecture } from '@/lib/docs-loader'
 import { documentSubject } from '@/lib/document-model'
 import { getPageMetadata } from '@/lib/metadata'
+import { extractMarkdownSections } from '@/lib/slug'
 
 export const metadata = getPageMetadata({
   title: 'Architecture',
   description:
-    'Layered architecture for runtime micro-frontend integration enabling frameworks to communicate through secure, contract-validated messaging.',
+    "How the HyperFrontend ecosystem fits together: three products, the focused libraries beside them, and where each product's own architecture is described.",
   path: '/architecture/',
   markdown: true,
 })
@@ -26,15 +30,19 @@ export default async function ArchitecturePage() {
 
   return (
     <DocsChrome>
-      <MarkdownDocPage
-        markdown={content}
+      <ArchitectureAnchorForward />
+      {/* why: the words are the root ARCHITECTURE.md's, parsed into the parts the page draws, so the Markdown counterpart and the index name exactly what the page shows */}
+      <DocumentShell
         descriptor={{
           route: '/architecture',
           title: 'Architecture',
-          subject: documentSubject('page', 'the HyperFrontend architecture'),
+          subject: documentSubject('page', 'the HyperFrontend ecosystem architecture'),
           kind: 'page',
         }}
-      />
+        sections={extractMarkdownSections(content)}
+      >
+        <ArchitectureView page={parseArchitecture(content)} />
+      </DocumentShell>
     </DocsChrome>
   )
 }

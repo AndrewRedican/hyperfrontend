@@ -1,0 +1,11 @@
+{
+  "name": "@hyperfrontend/feedback",
+  "version": "0.0.0",
+  "description": "Takes the ratings and problem reports visitors choose to send about the website and its pages, keeps them for a bounded time and answers only the operator.",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@hyperfrontend/immutable-api-utils": "1.0.10",
+    "@hyperfrontend/server": "0.9.4"
+  }
+}

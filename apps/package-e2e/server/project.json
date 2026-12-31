@@ -1,6 +1,5 @@
 {
   "name": "e2e-lib-server",
-  "description": "E2E tests for @hyperfrontend/server package outputs",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "application",
   "tags": ["type:e2e", "scope:internal"],

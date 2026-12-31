@@ -1,6 +1,5 @@
 {
   "name": "e2e-lib-nexus",
-  "description": "E2E tests for @hyperfrontend/nexus package outputs",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "application",
   "tags": ["type:e2e", "scope:internal"],

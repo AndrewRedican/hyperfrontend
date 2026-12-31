@@ -1,6 +1,5 @@
 {
   "name": "demo-views",
-  "description": "Views demonstration.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "application",
   "tags": ["type:demo", "scope:standalone"],

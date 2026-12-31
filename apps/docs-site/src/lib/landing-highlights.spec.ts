@@ -1,6 +1,8 @@
+import type { EcosystemLibrary } from './ecosystem'
 import type { GuideIndexEntry } from './guides'
 import { describe, expect, it } from 'vitest'
-import { selectFeaturedGuides } from './landing-highlights'
+import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
+import { isProductPackage, orderPackagesByDownloads, selectFeaturedGuides } from './landing-highlights'
 
 /**
  * Build a guide index entry with only the fields the landing selection reads.
@@ -76,5 +78,52 @@ describe('selectFeaturedGuides', () => {
 
   it('returns nothing for an uncompiled corpus', () => {
     expect(selectFeaturedGuides([], 4)).toEqual([])
+  })
+})
+
+/**
+ * A documented library carrying only the fields the strip's order reads.
+ *
+ * @param packageName - npm package name
+ * @param isPrivate - Whether it is withheld from the registry
+ * @returns A library with just those two fields set
+ */
+function library(packageName: string, isPrivate = false): EcosystemLibrary {
+  return { packageName, isPrivate } as EcosystemLibrary
+}
+
+describe('orderPackagesByDownloads', () => {
+  const libraries = [
+    library('@hyperfrontend/list-utils'),
+    library('@hyperfrontend/features'),
+    library('@hyperfrontend/versioning'),
+    library('@hyperfrontend/forge'),
+    library('@hyperfrontend/workspace'),
+    library('@hyperfrontend/secret', true),
+  ]
+  const totals = createMap([
+    ['@hyperfrontend/versioning', 900],
+    ['@hyperfrontend/list-utils', 50],
+    ['@hyperfrontend/features', 10],
+  ])
+
+  it('names the products first in product order, then the most installed', () => {
+    expect(orderPackagesByDownloads(libraries, totals).map((entry) => entry.packageName)).toEqual([
+      '@hyperfrontend/workspace',
+      '@hyperfrontend/forge',
+      '@hyperfrontend/features',
+      '@hyperfrontend/versioning',
+      '@hyperfrontend/list-utils',
+    ])
+  })
+})
+
+describe('isProductPackage', () => {
+  it('marks a product package', () => {
+    expect(isProductPackage('@hyperfrontend/forge')).toBe(true)
+  })
+
+  it('leaves a focused library unmarked', () => {
+    expect(isProductPackage('@hyperfrontend/list-utils')).toBe(false)
   })
 })

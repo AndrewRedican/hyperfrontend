@@ -1,6 +1,5 @@
 {
   "name": "e2e-lib-function-utils",
-  "description": "E2E tests for @hyperfrontend/function-utils package outputs",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "application",
   "tags": ["type:e2e", "scope:internal"],

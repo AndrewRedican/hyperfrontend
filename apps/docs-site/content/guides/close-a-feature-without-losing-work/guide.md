@@ -2,7 +2,7 @@
 
 You will make a close a negotiation rather than a `remove()`: the feature tells the host when it is holding work worth protecting, the host takes that into account before it starts a teardown, and the feature gets one last window on a live channel to flush.
 
-The two sides of an embed disagree about who owns the close. The host owns the frame and can drop it at any moment; only the feature knows whether a draft, an armed timer, or an unsent edit is inside. Tear the frame out and that knowledge dies with it, silently, because removing an [`iframe`](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/iframe) fires nothing the feature can act on. The [`@hyperfrontend/features`](/docs/libraries/features) session carries both directions of that conversation. The snippets come from the Vue clock in this site's [demo gallery](/demos), whose armed alarms are the unsaved work and whose host console drives the close.
+The two sides of an embed disagree about who owns the close. The host owns the frame and can drop it at any moment; only the feature knows whether a draft, an armed timer, or an unsent edit is inside. Tear the frame out and that knowledge dies with it, silently, because removing an [`iframe`](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/iframe) fires nothing the feature can act on. The [`@hyperfrontend/features`](/docs/libraries/features) session carries both directions of that conversation. The snippets come from this site's [Vue clock demo](/demos/clock/), whose armed alarms are the unsaved work and whose host console drives the close.
 
 ## 1. Report unsaved work from the feature
 

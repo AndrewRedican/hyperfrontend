@@ -15,7 +15,7 @@ export interface ServiceGeneratorOptions {
   directory?: string
   /** The project's name, as tasks address it; the service's name when unset */
   projectName?: string
-  /** A description of the service, written to both manifests */
+  /** A description of the service, written to its package.json */
   description?: string
   /** The tags the module boundaries read; comma-separated on the command line, such as `type:app,scope:internal` */
   tags?: string[]

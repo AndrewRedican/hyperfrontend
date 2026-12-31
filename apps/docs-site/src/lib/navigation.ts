@@ -430,7 +430,6 @@ const supportingLibraries: NavItem[] = [
       },
     ],
   },
-  { slug: 'web-worker', packageName: '@hyperfrontend/web-worker', href: '/docs/libraries/web-worker' },
   {
     slug: 'workspace',
     packageName: '@hyperfrontend/workspace',

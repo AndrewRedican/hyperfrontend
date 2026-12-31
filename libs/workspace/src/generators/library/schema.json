@@ -29,7 +29,7 @@
       "type": "string"
     },
     "description": {
-      "description": "A description of the library, written to both manifests",
+      "description": "A description of the library, written to its package.json",
       "type": "string"
     },
     "tags": {

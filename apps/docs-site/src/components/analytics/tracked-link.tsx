@@ -1,8 +1,9 @@
 'use client'
 
-import type { DemoOpenMode, DocsCta, RepoLinkLocation } from '@/lib/analytics-events'
+import type { DemoOpenMode, DocsCta, ProductCtaDestination, RepoLinkLocation } from '@/lib/analytics-events'
+import type { ProductId } from '@/lib/products'
 import type { ReactNode } from 'react'
-import { trackDocsCta, trackNpmVisit, trackRepoVisit } from '@/lib/analytics-events'
+import { trackDocsCta, trackNpmVisit, trackProductCta, trackRepoVisit } from '@/lib/analytics-events'
 import Link from 'next/link'
 
 /** A primary documentation call-to-action activation. */
@@ -29,8 +30,18 @@ export interface NpmLinkEvent {
   packageName: string
 }
 
+/** A product page's call to action. */
+export interface ProductCtaLinkEvent {
+  /** Discriminator. */
+  kind: 'product'
+  /** The product whose page holds the link. */
+  product: ProductId
+  /** What kind of destination the link leads to. */
+  destination: ProductCtaDestination
+}
+
 /** The campaign event a tracked link reports when activated. */
-export type TrackedLinkEvent = DocsCtaLinkEvent | RepoLinkEvent | NpmLinkEvent
+export type TrackedLinkEvent = DocsCtaLinkEvent | RepoLinkEvent | NpmLinkEvent | ProductCtaLinkEvent
 
 /** Props for {@link TrackedLink}. */
 export interface TrackedLinkProps {
@@ -57,6 +68,8 @@ function report(event: TrackedLinkEvent): void {
     trackDocsCta(event.cta)
   } else if (event.kind === 'repo') {
     trackRepoVisit(event.location)
+  } else if (event.kind === 'product') {
+    trackProductCta(event.product, event.destination)
   } else {
     trackNpmVisit(event.packageName)
   }
@@ -92,4 +105,4 @@ export function TrackedLink({ href, event, external = false, className, ariaLabe
 }
 
 /** Re-exported so call sites can type their descriptors without a second import path. */
-export type { DemoOpenMode, DocsCta, RepoLinkLocation }
+export type { DemoOpenMode, DocsCta, ProductCtaDestination, RepoLinkLocation }

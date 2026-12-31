@@ -4,7 +4,7 @@ Another team's app runs inside your page, tells you honestly whether it is alive
 
 Their app is not yours to learn. It arrives as a package, ships on its own schedule, and can be down while your page is up, so what you build is a contract and a liveness judgement.
 
-You install one thing: the shell package their build produced with [`@hyperfrontend/features`](/docs/libraries/features), which bundles the host SDK and declares no dependencies of its own. The snippets come from this site's [demo gallery](/demos), a Next.js host embedding a separately deployed Vue clock.
+You install one thing: the shell package their build produced with [`@hyperfrontend/features`](/docs/libraries/features), which bundles the host SDK and declares no dependencies of its own. The snippets come from this site's [clock demo](/demos/clock/): a Next.js host embedding a separately deployed Vue clock.
 
 ## 1. Install the shell package
 

@@ -1,6 +1,5 @@
 {
   "name": "e2e-lib-immutable-api-utils",
-  "description": "E2E tests for @hyperfrontend/immutable-api-utils package outputs",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "application",
   "tags": ["type:e2e", "scope:internal"],

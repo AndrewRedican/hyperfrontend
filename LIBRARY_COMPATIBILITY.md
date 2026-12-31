@@ -271,4 +271,4 @@ flowchart TB
 | `@hyperfrontend/time-utils` | `1.1.5` |
 | `@hyperfrontend/ui-utils` | `1.0.0` |
 | `@hyperfrontend/versioning` | `0.15.0` |
-| `@hyperfrontend/workspace` | `0.15.1` |
+| `@hyperfrontend/workspace` | `0.15.2` |

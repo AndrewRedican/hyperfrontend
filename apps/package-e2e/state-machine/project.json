@@ -1,6 +1,5 @@
 {
   "name": "e2e-lib-state-machine",
-  "description": "E2E tests for @hyperfrontend/state-machine package outputs",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "application",
   "tags": ["type:e2e", "scope:internal"],

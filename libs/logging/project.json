@@ -1,6 +1,5 @@
 {
   "name": "lib-logging",
-  "description": "Structured logging utilities for applications.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "library",
   "tags": ["type:util", "scope:public"],

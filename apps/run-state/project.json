@@ -1,6 +1,5 @@
 {
   "name": "service-run-state",
-  "description": "Holds the state of the pipeline's runs: written by the runs as they go, read by the pipeline, the docs site and the badges.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "service",
   "tags": ["type:app", "scope:internal"],

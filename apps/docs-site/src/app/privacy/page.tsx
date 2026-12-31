@@ -1,7 +1,9 @@
 import { ConsentSettingsButton } from '@/components/consent/consent-settings-button'
 import { Footer } from '@/components/footer'
 import { Header } from '@/components/header'
-import { GA_MEASUREMENT_ID, GOOGLE_ADS_ID } from '@/lib/analytics'
+import { ADVERTISING_AVAILABLE, GA_DATA_RETENTION_MONTHS, GA_MEASUREMENT_ID } from '@/lib/analytics'
+import { CAMPAIGN_VALUE_MAX } from '@/lib/analytics-url'
+import { CONSENT_RENEWAL_MONTHS } from '@/lib/consent/consent'
 import { getPageMetadata } from '@/lib/metadata'
 import { SUPPORT_EMAIL } from '@/lib/site'
 import Link from 'next/link'
@@ -26,13 +28,12 @@ const LINK = 'font-medium text-primary-600 underline-offset-2 hover:underline da
 
 export default function PrivacyPage() {
   const analyticsConfigured = Boolean(GA_MEASUREMENT_ID)
-  const adsConfigured = Boolean(GOOGLE_ADS_ID)
   return (
     <div className="flex min-h-screen flex-col">
       <Header />
       <main id="main-content" className="mx-auto w-full max-w-3xl flex-1 px-4 py-16 sm:px-6">
         <h1 className="font-display text-3xl font-bold text-slate-900 dark:text-white">Privacy</h1>
-        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Last updated 23 December 2026.</p>
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Last updated 31 December 2026.</p>
         <p className={BODY}>
           This page describes exactly what this site stores in your browser and what, if anything, it measures, and what{' '}
           <a href="#forge" className={LINK}>
@@ -49,28 +50,69 @@ export default function PrivacyPage() {
 
         <h2 className={SECTION_HEADING}>Storage this site always uses</h2>
         <p className={BODY}>
-          The site sets no cookies. It uses three <code>localStorage</code> entries, all in the <strong>necessary</strong> category, because
-          they only remember choices you made on this device: <code>theme</code> (your light/dark preference),{' '}
+          The site itself sets no cookies. It uses three <code>localStorage</code> entries, all in the <strong>necessary</strong> category,
+          because they only remember choices you made on this device: <code>theme</code> (your light/dark preference),{' '}
           <code>docs-sidebar-collapsed</code> (your sidebar preference), and <code>hf-consent</code> (your privacy choice itself, including
-          when you made it). They stay until you change them, withdraw them, or clear your browser storage, and they are never transmitted
-          anywhere.
+          when you made it). They are never transmitted anywhere. The first two stay until you change them or clear your browser storage;
+          the privacy choice lapses after {CONSENT_RENEWAL_MONTHS} months, when the site asks again.
         </p>
 
         <h2 className={SECTION_HEADING}>Optional measurement and consent</h2>
         {analyticsConfigured ? (
-          <p className={BODY}>
-            This deployment has Google Analytics 4 configured. It runs under Google Consent Mode v2 in <em>basic</em> mode with two separate
-            optional categories: <strong>analytics</strong> (controls Google Analytics measurement: page views and a small set of product
-            events such as opening a demo or following a documentation link) and <strong>advertising</strong> (controls Google Ads
-            conversion measurement, advertising storage, advertising user data, and ad personalization
-            {adsConfigured ? '' : '; no Google Ads account is currently configured, so nothing in this category is active even if granted'}
-            ). Both categories default to denied for every visitor, worldwide: the site deliberately applies the conservative default
-            globally instead of guessing your legal region. Until you grant a category, the Google tag library is not even loaded: no
-            analytics or advertising request leaves the page, cookieless or otherwise. If you grant analytics, Google Analytics may set its
-            own identifiers and receives page paths, event names with their fixed parameters (demo slugs, package names, link locations;
-            never anything you type), and standard request metadata. You can change or withdraw your choice at any time from the Privacy
-            settings control in the footer; withdrawal stops all future optional collection immediately.
-          </p>
+          <>
+            <p className={BODY}>
+              This deployment has Google Analytics 4 configured
+              {ADVERTISING_AVAILABLE ? ' and Google Ads conversion measurement' : ''}. Each is a separate optional category, denied by
+              default for every visitor worldwide: the site applies the conservative default everywhere instead of guessing your legal
+              region. Until you grant a category, the Google tag library is not even loaded, so no analytics or advertising request leaves
+              the page, cookieless or otherwise.
+            </p>
+            <p className={BODY}>If you grant analytics, Google Analytics receives:</p>
+            <ul className={LIST}>
+              <li>
+                <strong>The page you view:</strong> its address without the query string or the part after <code>#</code>, so what you type
+                into a search box never leaves the page. Only the campaign tags a link was published with (<code>utm_source</code>,{' '}
+                <code>utm_medium</code>, <code>utm_campaign</code>, <code>utm_term</code>, <code>utm_content</code>, <code>utm_id</code>)
+                are kept, and a short <code>ref</code> mark is passed on as the campaign it names. They say which link brought you, not who
+                you are: a tag longer than {CAMPAIGN_VALUE_MAX} characters, or one holding an email address, is dropped. Also the
+                page&apos;s title, and the page you came from, reduced to its address without its query string.
+              </li>
+              <li>
+                <strong>A few deliberate actions</strong> with fixed public identifiers: opening a live demo (its name and how it opened),
+                following a call to action (which one), leaving for the repository or npm (which link, which package), opening search (never
+                the query), and sharing a page (which page, which service).
+              </li>
+              <li>
+                <strong>What every web request carries:</strong> your network address, browser and device type, and language. Google uses
+                the address to estimate a coarse location.
+              </li>
+            </ul>
+            <p className={BODY}>
+              To recognise a returning browser, Google Analytics sets its own cookies on this site, <code>_ga</code> and <code>_ga_</code>{' '}
+              followed by an id. That makes the measurement pseudonymous, not anonymous: it does not name you, but it does tell one browser
+              from another. Google keeps the records of individual visits and actions for at most {GA_DATA_RETENTION_MONTHS} months, then
+              deletes them. What remains are aggregated totals, such as how many visits a page had, which hold no record of any one browser
+              and are kept for as long as the site measures. Google processes this data on its own infrastructure, as described in{' '}
+              <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer" className={LINK}>
+                how Google uses information from sites that use its services
+              </a>
+              .
+            </p>
+            {ADVERTISING_AVAILABLE ? (
+              <p className={BODY}>
+                If you grant advertising, the Google Ads tag may set cookies whose names start with <code>_gcl_</code>, and an ad click id
+                in the address (<code>gclid</code>, <code>gbraid</code>, <code>wbraid</code>) is passed on. It controls Google Ads
+                conversion measurement, advertising storage, advertising user data and ad personalization. Analytics events are never sent
+                to the Ads tag.
+              </p>
+            ) : null}
+            <p className={BODY}>
+              Your choice stands for {CONSENT_RENEWAL_MONTHS} months; then the site asks again. You can change or withdraw it at any time
+              from the Privacy settings control in the footer. Withdrawing stops all optional measurement in the open page at once, switches
+              the Google Analytics tag off, and deletes the Google cookies on this site. What was already sent stays with Google until its
+              retention ends.
+            </p>
+          </>
         ) : (
           <p className={BODY}>
             In this deployment <strong>no analytics or advertising is active at all</strong>. The measurement integration exists in the code
@@ -80,6 +122,10 @@ export default function PrivacyPage() {
             active configuration.
           </p>
         )}
+
+        {/* Feedback: the site-wide rating and report feature is a separate dataset, independent of the consent above. Its section (what is
+            submitted, where it is kept, for how long, who reads it, how to ask for deletion) is written by the feedback workstreams and
+            goes here, between optional measurement and embedded demos. */}
 
         <h2 className={SECTION_HEADING}>Embedded demos</h2>
         <p className={BODY}>

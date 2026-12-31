@@ -1,6 +1,5 @@
 {
   "name": "demo-koi-lib",
-  "description": "Shared koi model, contract, and geometry consumed by the pond host and the seven fish apps as a packed tarball.",
   "sourceRoot": "apps/demos/koi-pond/lib/src",
   "projectType": "library",
   "tags": ["type:demo", "role:shared", "scope:standalone"],

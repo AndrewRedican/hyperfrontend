@@ -1,6 +1,5 @@
 {
   "name": "e2e-lib-project-scope",
-  "description": "E2E tests for @hyperfrontend/project-scope package outputs",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "application",
   "tags": ["type:e2e", "scope:internal"],

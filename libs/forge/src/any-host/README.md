@@ -2,7 +2,7 @@
 
 Reach every host's adapters from a composition root: verify any host's webhook, find the CI host a job runs on, and reach its change requests and releases.
 
-Import it only at the composition root, the one place that chooses a host. Where the host is known when you write the code, import that host's own entry instead. [How the hosts differ](https://www.hyperfrontend.dev/docs/libraries/forge/architecture/#7-a-hosts-difference-is-said-never-smoothed-over) compares what each one answers.
+Import it only at the composition root, the one place that chooses a host. Where the host is known when you write the code, import that host's own entry instead. [How the hosts differ](https://www.hyperfrontend.dev/docs/libraries/forge/architecture/#where-hosts-differ) compares what each one answers.
 
 ## Which CI host a job runs on
 

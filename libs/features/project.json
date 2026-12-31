@@ -1,6 +1,5 @@
 {
   "name": "lib-features",
-  "description": "Embed another team's app in your page over a typed, supervised channel, with each app shipped as one package a host installs.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "library",
   "tags": ["type:protocol", "scope:public"],

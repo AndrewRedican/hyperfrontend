@@ -9,7 +9,7 @@ import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { requestAnimationFrame, setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { AnchorLink } from '../anchor-link'
 import { ApiAnchors, useApiAnchor } from './api-anchors'
-import { landingModel } from './api-entries'
+import { landingModel, moduleSubpath } from './api-entries'
 import { collectModules, groupByKind, moduleImportPath } from './api-exports'
 import { hasPlatformDeclarations } from './api-isomorphic'
 import { CopyButton } from './copy-button'
@@ -22,6 +22,8 @@ import { ReflectionKind } from './types'
 
 interface ModuleGroupedViewProps {
   data: TypeDocOutput
+  /** The package's landing page, trailing slash included, which each entry's page sits below */
+  libraryHref: string
   searchQuery?: string
   initialHash?: string
 }
@@ -47,10 +49,11 @@ const MODULE_ATTRIBUTE = 'data-module'
  * by name under every other module exporting it, so each `api-` id is on the page once.
  * @param props - Component props
  * @param props.data - TypeDoc output data to render
+ * @param props.libraryHref - The package's landing page, which each entry's page sits below
  * @param props.searchQuery - Optional search query to filter exports
  * @param props.initialHash - Optional URL hash to auto-expand module and scroll to element
  */
-export function ModuleGroupedView({ data, searchQuery = '', initialHash }: ModuleGroupedViewProps) {
+export function ModuleGroupedView({ data, libraryHref, searchQuery = '', initialHash }: ModuleGroupedViewProps) {
   const [expandedModules, setExpandedModules] = useState<Set<string>>(createSet())
 
   const pages = useMemo(() => landingModel(collectModules(data)), [data])
@@ -175,6 +178,7 @@ export function ModuleGroupedView({ data, searchQuery = '', initialHash }: Modul
           const fullImportPath = moduleImportPath(data.name, module.name)
           const importStatement = `import {} from '${fullImportPath}'`
           const moduleId = `module-${module.name.replace(/\//g, '-')}`
+          const subpath = moduleSubpath(data.name, module.name)
 
           return (
             <div key={module.name} className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden" id={moduleId}>
@@ -219,8 +223,21 @@ export function ModuleGroupedView({ data, searchQuery = '', initialHash }: Modul
                     namespaces={groups.namespaces.length}
                     listed={listed.length}
                   />
-                  {/* why: a shared module is no specifier of its own; its contents open with each platform's */}
-                  {!module.mirrors && <CopyButton text={importStatement} size="sm" />}
+                  <div className="flex items-center gap-2">
+                    {/* why: a shared module is no specifier of its own; its contents open with each platform's */}
+                    {!module.mirrors && <CopyButton text={importStatement} size="sm" />}
+                    {/* why: the package page is the page above every entry's, so each card links down to the entry it summarises and a crawler reaches every entry page from here; the root entry is this page */}
+                    {subpath !== '' && (
+                      <a
+                        href={`${libraryHref}${subpath}/`}
+                        aria-label={`${fullImportPath} page`}
+                        className="flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-primary-600 transition-colors hover:bg-slate-200 dark:bg-slate-800 dark:text-primary-400 dark:hover:bg-slate-700"
+                      >
+                        Page
+                        <span aria-hidden="true">→</span>
+                      </a>
+                    )}
+                  </div>
                 </div>
               </div>
 

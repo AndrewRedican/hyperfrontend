@@ -184,7 +184,7 @@ const CORNER_LABELS: Record<FallbackStatus, string> = {
   built: 'going live soon',
   connecting: 'live demo',
   offline: 'live demo',
-  idle: 'center to activate',
+  idle: 'live demo',
 }
 
 /** Outline icon paths per demo, 24×24 viewBox. */
@@ -207,9 +207,18 @@ const FALLBACK_ICON_PATH =
   'M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z'
 
 /**
+ * The outline glyph a demo is drawn with where it has no still to show.
+ * @param slug - The demo slug.
+ * @returns The icon's path data, 24×24 viewBox; a generic sparkle for slugs without a dedicated glyph.
+ */
+export function demoIconPath(slug: string): string {
+  return ICON_PATHS[slug] ?? FALLBACK_ICON_PATH
+}
+
+/**
  * The one fallback surface every demo shares — shown while a demo is in
  * planning, while a live demo is connecting or offline, and on a live demo's
- * non-centered gallery card.
+ * card that is not holding the stage.
  *
  * Always fills its parent (`h-full w-full`), so the parent owns the aspect
  * ratio, and only the status pill and corner label change between states.
@@ -254,7 +263,7 @@ export function DemoFallbackCard({ entry, status = 'planned' }: DemoFallbackCard
         <div className="relative flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center">
           <span className={`inline-flex rounded-lg p-2.5 ${theme.chip}`}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="h-7 w-7" aria-hidden>
-              <path strokeLinecap="round" strokeLinejoin="round" d={ICON_PATHS[entry.slug] ?? FALLBACK_ICON_PATH} />
+              <path strokeLinecap="round" strokeLinejoin="round" d={demoIconPath(entry.slug)} />
             </svg>
           </span>
           <h3 className="font-display text-xl font-semibold text-slate-900 dark:text-white">{entry.title}</h3>

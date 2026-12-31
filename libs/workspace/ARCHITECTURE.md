@@ -19,10 +19,10 @@ flowchart TD
     Runner --> Modules["executors and generators<br/><i>loaded by name</i>"]
 ```
 
-The command line finds the workspace root and builds the graph once per process. It then takes one of two paths:
+The command line finds the workspace root, then takes one of two paths:
 
-- It runs one task in place through the runner.
-- It selects tasks through the affected analysis, and runs each one as a child process of itself.
+- It runs one task in place through the runner, with no graph.
+- It builds the graph once, selects tasks through the affected analysis, and runs each one as a child process of itself.
 
 An executor or generator is a module that a manifest names. It is resolved from the workspace's own projects first, then from the installed packages, and called in the same process. The lint rules read the same graph.
 
@@ -40,7 +40,7 @@ An executor or generator is a module that a manifest names. It is resolved from 
 
 ## Data Flow
 
-The affected run. Every other command takes a subset of this path.
+This is the affected run; every other command takes part of its path.
 
 ```mermaid
 ---

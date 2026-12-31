@@ -1,6 +1,5 @@
 {
   "name": "lib-nexus",
-  "description": "Window messaging utilities for cross-frame communication.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "library",
   "tags": ["type:protocol", "scope:public"],

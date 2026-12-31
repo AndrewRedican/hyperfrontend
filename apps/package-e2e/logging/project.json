@@ -1,6 +1,5 @@
 {
   "name": "e2e-lib-logging",
-  "description": "E2E tests for @hyperfrontend/logging package outputs",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "application",
   "tags": ["type:e2e", "scope:internal"],

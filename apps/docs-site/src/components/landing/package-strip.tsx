@@ -10,8 +10,8 @@ export interface PackagePill {
   name: string
   /** Route to the package's documentation */
   href: string
-  /** Whether this is the package the hierarchy opens on */
-  flagship: boolean
+  /** Whether this is one of the products' own packages */
+  product: boolean
   /** Tracked npm downloads, or null when none have been collected for it */
   downloads: number | null
 }
@@ -72,10 +72,10 @@ interface PackageTagProps {
 }
 
 /**
- * One named package. The flagship keeps the shape of every other tag and gains
- * the page's own colour, which is the whole difference the strip needs: the
- * order already put it first, so the tag only has to say that the package
- * leading the row is leading it for a reason.
+ * One named package. A product's own package keeps the shape of every other
+ * tag and gains the page's own colour, which is the whole difference the strip
+ * needs: the order already put the products first, so the tag only has to say
+ * that the packages leading the row are leading it for a reason.
  * @param props - See {@link PackageTagProps}.
  * @param props.pill - The package the tag names
  * @param props.ref - The anchor element
@@ -88,7 +88,7 @@ function PackageTag({ pill, ref }: PackageTagProps) {
       href={canonicalHref(pill.href)}
       title={pill.downloads === null ? undefined : `${formatExactCount(pill.downloads)} downloads so far`}
       className={
-        pill.flagship
+        pill.product
           ? 'inline-flex items-center rounded-full bg-primary-50 px-2.5 py-1 text-xs font-semibold text-primary-700 ring-1 ring-inset ring-primary-200 transition-colors hover:bg-primary-100 dark:bg-primary-950/60 dark:text-primary-300 dark:ring-primary-800 dark:hover:bg-primary-900/50'
           : 'inline-flex items-center rounded-full bg-white/80 px-2.5 py-1 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-200 transition-colors hover:bg-slate-50 hover:text-primary-600 hover:ring-primary-200 dark:bg-slate-800/80 dark:text-slate-300 dark:ring-slate-700 dark:hover:bg-slate-700 dark:hover:text-primary-400 dark:hover:ring-primary-500/50'
       }

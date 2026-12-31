@@ -1,6 +1,5 @@
 {
   "name": "lib-network-protocol",
-  "description": "Network protocol implementation with channels, routing, and security.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "library",
   "tags": ["type:protocol", "scope:public"],

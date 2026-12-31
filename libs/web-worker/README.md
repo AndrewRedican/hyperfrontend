@@ -11,13 +11,11 @@
 
 Reserves the @hyperfrontend/web-worker name for Web Worker utilities; the package currently exports a single no-op function.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/web-worker/)
+The package is private and unpublished: its project carries the `scope:reserved` tag, so it has no page on the documentation site until it is released.
 
 ## Part of hyperfrontend
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
-
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/web-worker)**
 
 ## License
 

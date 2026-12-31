@@ -133,7 +133,6 @@ export const ECOSYSTEM_TIERS: readonly EcosystemTier[] = [
       '@hyperfrontend/string-utils',
       '@hyperfrontend/list-utils',
       '@hyperfrontend/function-utils',
-      '@hyperfrontend/web-worker',
     ],
   },
 ]

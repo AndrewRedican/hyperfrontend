@@ -1,7 +1,7 @@
 import type { GuideIndexEntry } from '@/lib/guides'
 import type { DiscoveryContent, DiscoveryGuide } from './landing/discovery-model'
 import { getAllArticles } from '@/lib/articles'
-import { BOUNDARY_LABELS, DEMO_MANIFEST } from '@/lib/demo-manifest'
+import { BOUNDARY_LABELS, DEMO_MANIFEST, demoHref } from '@/lib/demo-manifest'
 import { buildGuidesHref } from '@/lib/guide-filters'
 import { getGuideIndex } from '@/lib/guides'
 import { rankGuidesByAltitude, selectFeaturedGuides } from '@/lib/landing-highlights'
@@ -48,6 +48,7 @@ export function LandingDiscoverySection() {
         description: entry.description,
         stack: entry.stack,
         boundary: BOUNDARY_LABELS[entry.boundary],
+        route: demoHref(entry),
       })),
       planned: DEMO_MANIFEST.filter((entry) => entry.featureUrl === undefined).map((entry) => ({
         slug: entry.slug,
@@ -55,6 +56,7 @@ export function LandingDiscoverySection() {
         description: entry.description,
         stack: entry.stack,
         boundary: BOUNDARY_LABELS[entry.boundary],
+        route: demoHref(entry),
       })),
       href: '/demos',
     },

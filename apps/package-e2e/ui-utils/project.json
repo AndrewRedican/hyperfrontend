@@ -1,6 +1,5 @@
 {
   "name": "e2e-lib-ui-utils",
-  "description": "E2E tests for @hyperfrontend/ui-utils package outputs",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "application",
   "tags": ["type:e2e", "scope:internal"],

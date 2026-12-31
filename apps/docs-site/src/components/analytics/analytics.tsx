@@ -10,10 +10,9 @@ import { RouteTracker } from './route-tracker'
  * — it loads nothing and contacts no one. The gtag.js library is added by
  * {@link ConsentGatedTags} only after the visitor grants an optional
  * category, so before consent there are no analytics or advertising
- * requests, not even cookieless pings. Renders nothing at all when
- * `NEXT_PUBLIC_GA_MEASUREMENT_ID` is unset at build time — that env var is
- * the production gate, so development, preview, and test builds ship zero
- * analytics.
+ * requests, not even cookieless pings. Renders nothing at all when the
+ * build's measurement ID is empty, as development and review builds set it,
+ * so they ship no analytics; see `GA_MEASUREMENT_ID`.
  */
 export function Analytics() {
   if (!GA_MEASUREMENT_ID) return null

@@ -3,9 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "build": "npm run refresh-downloads -- --deployment && npm run refresh-first-party -- --deployment && npm run generate && npm run copy-media && npm run generate-article-cards && npm run validate-links && npm run validate-sitemap && NODE_OPTIONS='--max-old-space-size=4096' next build --webpack && npm run validate-metadata && npm run validate-ids && npm run validate-discoverability && npm run finish-export",
+    "build": "npm run refresh-downloads -- --deployment && npm run refresh-first-party -- --deployment && npm run generate && npm run copy-media && npm run generate-article-cards && npm run validate-links && npm run validate-sitemap && npm run validate-search && NODE_OPTIONS='--max-old-space-size=4096' next build --webpack && npm run validate-metadata && npm run validate-ids && npm run validate-discoverability && npm run finish-export",
     "start": "next start --port 3000",
-    "preview": "node scripts/preview.mjs",
+    "preview": "npx tsx scripts/preview.ts",
     "check-deployment": "npx tsx scripts/check-deployment.ts",
     "copy-media": "npx tsx scripts/copy-media.ts",
     "generate-article-cards": "npx tsx scripts/generate-article-cards.ts",
@@ -19,6 +19,7 @@
     "validate-discoverability": "npx tsx scripts/validate-discoverability.ts",
     "validate-metadata": "npx tsx scripts/validate-metadata.ts",
     "validate-sitemap": "npx tsx scripts/validate-sitemap.ts",
+    "validate-search": "npx tsx scripts/search-benchmark.ts",
     "check:decision-framework": "node notes/decision-framework/matrix/check-projection.mjs",
     "test": "vitest run"
   },

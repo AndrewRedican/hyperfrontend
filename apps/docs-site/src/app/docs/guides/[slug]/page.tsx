@@ -5,6 +5,7 @@ import { GuideTypeBadge, VerificationBadge } from '@/components/guides/guide-bad
 import { PackagePill } from '@/components/guides/package-pill'
 import { packageAccentHue } from '@/components/package/package-accents'
 import { ShareMenu } from '@/components/share/share-menu'
+import { demoHref, liveDemos } from '@/lib/demo-manifest'
 import { documentSubject } from '@/lib/document-model'
 import { buildGuidesHref } from '@/lib/guide-filters'
 import { getAllGuideSlugs, getGuide, getGuideIndex } from '@/lib/guides'
@@ -51,6 +52,8 @@ export default async function GuidePage({ params }: GuidePageProps) {
   }
 
   const index = getGuideIndex()
+  // why: a guide names its demo by manifest slug, so the badge links that demo's own page and calls it by its title; the manifest spec holds every named slug to a live demo
+  const demo = liveDemos().find((entry) => entry.slug === guide.demo)
   const prerequisiteGuides = (guide.prerequisites?.guides ?? []).flatMap((ref) => index.filter((entry) => entry.slug === ref))
   const relatedGuides = (guide.related?.guides ?? []).flatMap((ref) => index.filter((entry) => entry.slug === ref))
   // why: Prerequisites are authored sentences, so an API they name can carry its own reference link instead of going bare
@@ -83,9 +86,9 @@ export default async function GuidePage({ params }: GuidePageProps) {
                 </span>
               ) : null}
               {guide.estMinutes ? <span className="text-xs text-slate-500 dark:text-slate-400">~{guide.estMinutes} min</span> : null}
-              {guide.demo ? (
-                <Link href="/demos" className="text-xs text-primary-600 hover:underline dark:text-primary-400">
-                  Built on the {guide.demo} demo →
+              {demo ? (
+                <Link href={demoHref(demo)} className="text-xs text-primary-600 hover:underline dark:text-primary-400">
+                  Built on the {demo.title} demo →
                 </Link>
               ) : null}
               <span className="ml-auto">

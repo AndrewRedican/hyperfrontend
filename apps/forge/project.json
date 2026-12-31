@@ -1,6 +1,5 @@
 {
   "name": "service-forge",
-  "description": "This repository's own Forge: its Git repositories, served, mirrored and backed up.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "service",
   "tags": ["type:app", "scope:internal"],

@@ -31,20 +31,19 @@ Each demo has its own specific intent, but all serve that thesis. Boundary-_resp
 
 D = discovery-heavy · E = execution-heavy · ⭐ = special, prominent handling
 
-| #   | Plan                                                                        | Type | Depends on | Scope                                                                       |
-| --- | --------------------------------------------------------------------------- | ---- | ---------- | --------------------------------------------------------------------------- |
-| 00  | [Strategy](00-strategy.md)                                                  | —    | —          | North star, thesis, journeys, sequencing rationale                          |
-| 05  | [Plugin system — notional remainder](05-plugin-system.md)                   | D    | —          | Plugin taxonomy + showcase-internal debug/inspection plugin (exploratory)   |
-| 06  | [Nx demo generator](06-demo-2-and-generator.md)                             | D+E  | —          | Internal generator; proven when it can reproduce the heartbeat demo's shape |
-| 07  | [Legacy distillation](07-legacy-distillation.md)                            | D    | —          | Extract-then-delete the untracked `_/` legacy subtrees; runs parallel       |
-| 08  | [Breadth — boundary-respecting batch](08-breadth-boundary-respecting.md)    | E    | 06         | Enterprise/gallery features (some warranting real backends)                 |
-| 09  | [Breadth — pattern batch](09-breadth-pattern.md)                            | E    | 06         | Russian-doll nesting, cross-framework, many:many topologies                 |
-| 10  | [Breadth — spectacle batch](10-breadth-spectacle-plugin.md)                 | E    | 06         | Colourcopia, drag default handling, terminal, voice                         |
-| 11  | [Flagship composed app](11-flagship-composed-app.md)                        | E    | 08–10      | The composed centerpiece (e.g. fake desktop/OS)                             |
-| 12  | [Gallery / docs-site integration — residue](12-gallery-docs-integration.md) | E    | 08–11      | Per-demo how-to guides; register future demos as they land                  |
-| 13  | [v2 release — residue](13-v2-release.md)                                    | E    | —          | Docs refresh; verify live embeds after the next main-merge redeploy         |
+| #   | Plan                                                                     | Type | Depends on | Scope                                                                       |
+| --- | ------------------------------------------------------------------------ | ---- | ---------- | --------------------------------------------------------------------------- |
+| 00  | [Strategy](00-strategy.md)                                               | —    | —          | North star, thesis, journeys, sequencing rationale                          |
+| 05  | [Plugin system — notional remainder](05-plugin-system.md)                | D    | —          | Plugin taxonomy + showcase-internal debug/inspection plugin (exploratory)   |
+| 06  | [Nx demo generator](06-demo-2-and-generator.md)                          | D+E  | —          | Internal generator; proven when it can reproduce the heartbeat demo's shape |
+| 07  | [Legacy distillation](07-legacy-distillation.md)                         | D    | —          | Extract-then-delete the untracked `_/` legacy subtrees; runs parallel       |
+| 08  | [Breadth — boundary-respecting batch](08-breadth-boundary-respecting.md) | E    | 06         | Enterprise/gallery features (some warranting real backends)                 |
+| 09  | [Breadth — pattern batch](09-breadth-pattern.md)                         | E    | 06         | Russian-doll nesting, cross-framework, many:many topologies                 |
+| 10  | [Breadth — spectacle batch](10-breadth-spectacle-plugin.md)              | E    | 06         | Colourcopia, drag default handling, terminal, voice                         |
+| 11  | [Flagship composed app](11-flagship-composed-app.md)                     | E    | 08–10      | The composed centerpiece (e.g. fake desktop/OS)                             |
+| 13  | [v2 release — residue](13-v2-release.md)                                 | E    | —          | Docs refresh; verify live embeds after the next main-merge redeploy         |
 
-> **Numbering convention.** Plans that complete are removed and their numbers are never reused (01, 02, 04, 14, and the koi pond's 15 and 16 are gone this way; 03 was folded into [00-strategy.md](00-strategy.md#deployment-and-the-origin-boundary-layer)).
+> **Numbering convention.** Plans that complete are removed and their numbers are never reused (01, 02, 04, 12, 14, and the koi pond's 15 and 16 are gone this way; 03 was folded into [00-strategy.md](00-strategy.md#deployment-and-the-origin-boundary-layer)).
 
 **Parallelism**: 07 runs alongside anything; the breadth batches (08–10) parallelize once 06 lands.
 

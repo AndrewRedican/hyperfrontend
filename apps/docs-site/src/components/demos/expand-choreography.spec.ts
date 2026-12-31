@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CARD_SESSION, stageHandover, stageScene } from './expand-choreography'
+import { CARD_SESSION, stageScene } from './expand-choreography'
 
 describe('staging a demo in a scene', () => {
   it('opens a fresh session for the overlay when the demo reopens', () => {
@@ -20,15 +20,5 @@ describe('staging a demo in a scene', () => {
 
   it('starts every surface on a card session', () => {
     expect(CARD_SESSION).toEqual({ scene: 'card', generation: 0 })
-  })
-})
-
-describe('handing the stage to another demo', () => {
-  it('drops the overlay without opening a replacement for the stage being lost', () => {
-    expect(stageHandover({ scene: 'full', generation: 3 })).toEqual({ scene: 'card', generation: 3 })
-  })
-
-  it('leaves a demo that never expanded exactly as it stands', () => {
-    expect(stageHandover(CARD_SESSION)).toBe(CARD_SESSION)
   })
 })

@@ -16,8 +16,14 @@ export default [
     },
   },
   {
-    // Ensure all publishable libraries are documented in content.ts and generate-docs.ts
-    files: ['src/lib/content.ts', 'scripts/generate-docs.ts'],
+    // The site documents exactly the publishable libraries: content.ts and generate-docs.ts list each one, and no listing names a package npm does not serve
+    files: [
+      'src/lib/content.ts',
+      'scripts/generate-docs.ts',
+      'src/lib/ecosystem.ts',
+      'src/lib/navigation.ts',
+      'src/app/docs/libraries/**/page.tsx',
+    ],
     rules: {
       'workspace/docs-site-libraries': 'error',
     },
@@ -130,7 +136,6 @@ export default [
             '@hyperfrontend/string-utils',
             '@hyperfrontend/time-utils',
             '@hyperfrontend/ui-utils',
-            '@hyperfrontend/web-worker',
             // The demo shells are installed from the artifact host by URL, outside the workspace project graph,
             // so dependency-checks would auto-remove them; exact names required — list
             // each demo shell here

@@ -18,7 +18,7 @@ export interface LibraryGeneratorOptions {
   projectName?: string
   /** The package's name; the library's name under the scope when unset */
   packageName?: string
-  /** A description of the library, written to both manifests */
+  /** A description of the library, written to its package.json */
   description?: string
   /** The tags the module boundaries read; comma-separated on the command line, such as `type:util,scope:internal` */
   tags?: string[]

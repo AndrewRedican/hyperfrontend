@@ -91,7 +91,6 @@ describe('writeRunnableProject', () => {
     writeRunnableProject(tree, templates.path, planRunnableProject(tree, { name: 'api', tags: ['scope:internal'] }, 'service'), TARGETS)
     expect(readJson(tree, 'apps/api/project.json')).toEqual({
       name: 'api',
-      description: 'Api service.',
       sourceRoot: '{projectRoot}/src',
       projectType: 'service',
       tags: ['scope:internal'],

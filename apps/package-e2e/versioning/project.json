@@ -1,6 +1,5 @@
 {
   "name": "e2e-lib-versioning",
-  "description": "E2E tests for @hyperfrontend/versioning package outputs",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "application",
   "tags": ["type:e2e", "scope:internal"],

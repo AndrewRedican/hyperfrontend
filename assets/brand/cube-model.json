@@ -1,0 +1,86 @@
+{
+  "$comment": "The hyperfrontend mark as a 3D object, shared by the documentation site and any other renderer of the brand. Units are the published mark's 800-unit viewBox (assets/logo/hf-*.svg). Y points up. The established view is true isometric: a world point (x, y, z) lands at screen x = origin.x + cos30 * (x - z), y = origin.y + (x + z) / 2 - y, and the viewer looks along -(1, 1, 1). Each face is a plate of the closed cube (centre = normal * halfEdge, half extents = half) moved by rest.offset and grown by rest.grow at explode 1, the published pose; a renderer interpolates for other explode amounts. The three hidden faces are invented: each takes the role, and so the colours, of the face opposite it, as on a die. The inlay is the core tile set flush into a face, in that face's u, v coordinates. A spec in the documentation site holds the rest pose to the published polygons.",
+  "origin": [400, 409],
+  "halfEdge": 98,
+  "faces": [
+    {
+      "id": "top",
+      "role": "top",
+      "normal": [0, 1, 0],
+      "u": [1, 0, 0],
+      "v": [0, 0, 1],
+      "half": [98, 98],
+      "rest": { "offset": [0, 3, 0], "grow": [0, 0] }
+    },
+    {
+      "id": "left",
+      "role": "left",
+      "normal": [0, 0, 1],
+      "u": [1, 0, 0],
+      "v": [0, 1, 0],
+      "half": [98, 98],
+      "rest": { "offset": [0, -10.35, 23.2], "grow": [0, 3] }
+    },
+    {
+      "id": "right",
+      "role": "right",
+      "normal": [1, 0, 0],
+      "u": [0, 0, 1],
+      "v": [0, 1, 0],
+      "half": [98, 98],
+      "rest": { "offset": [23.2, -10.35, 0], "grow": [0, 3] }
+    },
+    {
+      "id": "back-x",
+      "role": "right",
+      "normal": [-1, 0, 0],
+      "u": [0, 0, 1],
+      "v": [0, 1, 0],
+      "half": [98, 98],
+      "rest": { "offset": [-23.2, -10.35, 0], "grow": [0, 3] }
+    },
+    {
+      "id": "back-z",
+      "role": "left",
+      "normal": [0, 0, -1],
+      "u": [1, 0, 0],
+      "v": [0, 1, 0],
+      "half": [98, 98],
+      "rest": { "offset": [0, -10.35, -23.2], "grow": [0, 3] }
+    },
+    {
+      "id": "bottom",
+      "role": "top",
+      "normal": [0, -1, 0],
+      "u": [1, 0, 0],
+      "v": [0, 0, 1],
+      "half": [98, 98],
+      "rest": { "offset": [0, -23.7, 0], "grow": [0, 0] }
+    }
+  ],
+  "inlay": { "face": "top", "at": [60, 60], "half": 30, "inset": 0.727 },
+  "products": { "workspace": "top", "forge": "left", "features": "right" },
+  "dots": [
+    { "face": "top", "at": [-1, -1], "tone": "light" },
+    { "face": "top", "at": [1, -1], "tone": "light" },
+    { "face": "top", "at": [-1, 1], "tone": "light" },
+    { "face": "left", "at": [1, -1], "tone": "left" },
+    { "face": "right", "at": [1, -1], "tone": "right" }
+  ],
+  "palettes": {
+    "light": {
+      "outline": "#FFFFFF",
+      "top": { "stops": ["#4A5568", "#1A202C"], "direction": "down" },
+      "left": { "stops": ["#0A2540", "#0063F7"], "direction": "up-right" },
+      "right": { "stops": ["#4F46E5", "#06B6D4"], "direction": "down-right" },
+      "dots": { "light": "#FFFFFF", "left": "#06B6D4", "right": "#4F46E5" }
+    },
+    "dark": {
+      "outline": "#030305",
+      "top": { "stops": ["#FFFFFF", "#8A9BA8"], "direction": "down" },
+      "left": { "stops": ["#0052D4", "#4364F7", "#6FB1FC"], "direction": "up-right" },
+      "right": { "stops": ["#00F2FE", "#4FACFE"], "direction": "down-right" },
+      "dots": { "light": "#FFFFFF", "left": "#00F2FE", "right": "#4FACFE" }
+    }
+  }
+}

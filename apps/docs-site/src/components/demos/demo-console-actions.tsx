@@ -24,7 +24,7 @@ export interface ExtraShellOptions {
 
 /** Props every demo's console action section receives. */
 export interface DemoConsoleActionsProps {
-  /** The centered demo's live shell handle, or `null` while none is mounted. */
+  /** The demo's live shell handle, or `null` while none is mounted. */
   shell: DemoShell | null
   /** URL of the demo's deployed feature app. */
   featureUrl: string | undefined

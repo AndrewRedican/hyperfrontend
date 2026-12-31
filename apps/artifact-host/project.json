@@ -1,6 +1,5 @@
 {
   "name": "service-artifact-host",
-  "description": "Holds released packages by the digest of their manifests: published by CI, read by anyone a release is visible to, selected by range.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "service",
   "tags": ["type:app", "scope:internal"],
