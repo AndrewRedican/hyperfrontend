@@ -1,0 +1,56 @@
+{
+  "slug": "heartbeat-flatline",
+  "asset": "hero.gif",
+  "generatedAt": "2026-12-31T01:12:07.153Z",
+  "sceneHash": "adb594ce26f0c90e",
+  "sourceUrl": "http://127.0.0.1:45963/host/",
+  "viewport": {
+    "width": 720,
+    "height": 394
+  },
+  "record": {
+    "settleMs": 4000,
+    "durationMs": 14000
+  },
+  "startMs": 4750.116487,
+  "gif": {
+    "width": 560,
+    "fps": 10,
+    "colours": 64,
+    "lossy": 60,
+    "dither": true,
+    "loop": 0,
+    "maxBytes": 1200000
+  },
+  "encoder": "ffmpeg",
+  "toolVersions": [
+    {
+      "name": "ffmpeg",
+      "version": "ffmpeg version 7.1.6-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers"
+    }
+  ],
+  "bytes": 1178210,
+  "frames": 140,
+  "stills": [
+    {
+      "asset": "poster.webp",
+      "bytes": 7366,
+      "maxBytes": 60000
+    }
+  ],
+  "browser": {
+    "name": "chromium",
+    "version": "156.0.8078.4"
+  },
+  "determinism": {
+    "navigator": {
+      "hardwareConcurrency": 4,
+      "deviceMemory": 8
+    }
+  },
+  "console": {
+    "errors": 0,
+    "warnings": 0,
+    "pageErrors": 0
+  }
+}
