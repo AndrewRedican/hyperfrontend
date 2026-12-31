@@ -238,7 +238,7 @@ more. Results come in groups: packages, guides, pages, sections, API. A package 
 keywords name the query; an exact symbol name no package claims leads with the symbol.
 `src/lib/search/search-benchmark.ts` holds the benchmark queries.
 `src/lib/search/search-relevance.spec.ts` checks them against a frozen slice of the index, and
-`scripts/search-benchmark.ts` against a full one. The producer is replaceable: a future
+`scripts/search-benchmark.ts` against the generated one, as `npm run validate-search` in every build. The producer is replaceable: a future
 `@hyperfrontend/indexer` can emit the same contract without touching the consumer.
 Section anchors reproduce the page's own id algorithm (`src/lib/slug.ts`), so every
 search destination resolves.
@@ -536,9 +536,10 @@ This runs:
 
 1. `npm run generate` — Generate TypeDoc and extract markdown
 2. `npm run validate-links` — Check for broken internal links
-3. `next build` — Build the Next.js application
-4. `npm run validate-metadata` — Hold every rendered page's metadata to the standard (see [Page metadata](#page-metadata))
-5. `npm run finish-export` — In a deployment's build, make the export what a release takes (see [Build Output](#build-output))
+3. `npm run validate-search` — Hold the generated search index to the benchmark (see [Search index](#search-index))
+4. `next build` — Build the Next.js application
+5. `npm run validate-metadata` — Hold every rendered page's metadata to the standard (see [Page metadata](#page-metadata))
+6. `npm run finish-export` — In a deployment's build, make the export what a release takes (see [Build Output](#build-output))
 
 ### Link Validation
 
