@@ -43,8 +43,7 @@
 
 FIFO queues and LIFO stacks of objects, each held once by reference, with a few small array helpers alongside.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/list/)
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Flist-utils)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/list/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/utils/list/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Flist-utils)
 
 ## What is @hyperfrontend/list-utils?
 
@@ -156,7 +155,7 @@ Every signature, type parameter and thrown error is in the [API reference](https
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/utils/list)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/utils/list.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 ## License
 
