@@ -8937,3 +8937,52 @@
   }
 }
 
+/* The hero's lattice: a wash of light behind the copy and the tesseract over
+   it, bleeding past the copy's column and feathered out before the cube. */
+.hero-lattice {
+  position: absolute;
+  inset: -5rem -1.5rem auto;
+  z-index: -1;
+  height: 36rem;
+  pointer-events: none;
+  mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 45%, transparent 100%);
+}
+
+@media (min-width: 64rem) {
+  .hero-lattice {
+    inset: -16vh -14% -12vh -26%;
+    height: auto;
+  }
+}
+
+.hero-lattice__wash,
+.hero-lattice__art {
+  position: absolute;
+  inset: 0;
+}
+
+/* Constellation: a shaft of light falling across the copy from the top left. */
+.hero-lattice--constellation .hero-lattice__wash {
+  background:
+    linear-gradient(112deg, transparent 38%, rgb(99 102 241 / 0.06) 52%, transparent 68%),
+    radial-gradient(ellipse 40% 40% at 50% 50%, rgb(56 189 248 / 0.05), transparent 70%);
+}
+
+.dark .hero-lattice--constellation .hero-lattice__wash {
+  background:
+    linear-gradient(112deg, transparent 38%, rgb(129 140 248 / 0.1) 52%, transparent 68%),
+    radial-gradient(ellipse 40% 40% at 50% 50%, rgb(56 189 248 / 0.08), transparent 70%);
+}
+
+/* Echo: the original diving lattice, in a soft pool of indigo. */
+.hero-lattice--echo .hero-lattice__wash {
+  background: radial-gradient(ellipse 46% 42% at 50% 48%, rgb(99 102 241 / 0.07), transparent 70%);
+}
+
+.dark .hero-lattice--echo .hero-lattice__wash {
+  background: radial-gradient(ellipse 46% 42% at 50% 48%, rgb(99 102 241 / 0.13), transparent 70%);
+}
+
+.hero-lattice--echo .hero-lattice__art {
+  mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 35%, transparent 100%);
+}

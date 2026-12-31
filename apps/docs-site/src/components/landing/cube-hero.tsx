@@ -9,6 +9,7 @@ import { ADDRESSES } from '@/lib/repository'
 import Link from 'next/link'
 import { fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { CubeStage } from './cube-stage'
+import { HeroLattice } from './hero-lattice'
 import { ProductCallout } from './product-callout'
 
 /** How long the resting drawing may stay hidden if the construction never starts, in seconds. */
@@ -58,7 +59,8 @@ export function CubeHero() {
         <div className="lg:order-2 lg:col-span-7">
           <CubeStage />
         </div>
-        <div className="lg:order-1 lg:col-span-5 lg:pb-10">
+        <div className="relative isolate lg:order-1 lg:col-span-5 lg:pb-10">
+          <HeroLattice />
           <p className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
             <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-primary-500" />
             Open source · MIT · TypeScript
