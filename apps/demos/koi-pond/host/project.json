@@ -1,6 +1,5 @@
 {
   "name": "demo-koi-pond",
-  "description": "Koi pond demonstration — a vanilla-TS host compositing seven independently implemented koi features into one continuous scene, and itself a hostee for the docs-site gallery.",
   "sourceRoot": "apps/demos/koi-pond/host/src",
   "projectType": "application",
   "tags": ["type:demo", "role:feature", "scope:standalone"],

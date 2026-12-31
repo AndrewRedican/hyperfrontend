@@ -1,6 +1,5 @@
 {
   "name": "lib-list-utils",
-  "description": "List and array manipulation utilities.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "library",
   "tags": ["type:util", "scope:public"],

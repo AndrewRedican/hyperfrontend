@@ -1,6 +1,5 @@
 {
   "name": "demo-events",
-  "description": "Events demonstration.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "application",
   "tags": ["type:demo", "scope:standalone"],

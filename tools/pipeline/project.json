@@ -1,6 +1,5 @@
 {
   "name": "tool-pipeline",
-  "description": "This repository's pipeline and the tools around it: the compatibility document, the generated Nx-compatible declarations, artifact drift and the lint report.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "library",
   "tags": ["type:util", "scope:internal"],

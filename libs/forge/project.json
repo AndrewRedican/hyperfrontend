@@ -1,6 +1,5 @@
 {
   "name": "lib-forge",
-  "description": "Host your own Git repositories, control who has access, and mirror them to GitHub or any other host.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "library",
   "tags": ["type:util", "scope:public"],

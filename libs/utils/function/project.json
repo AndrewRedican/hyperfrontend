@@ -1,6 +1,5 @@
 {
   "name": "lib-function-utils",
-  "description": "Function composition and manipulation utilities.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "library",
   "tags": ["type:util", "scope:public"],

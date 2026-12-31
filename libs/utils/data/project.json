@@ -1,6 +1,5 @@
 {
   "name": "lib-data-utils",
-  "description": "Data manipulation and transformation utilities.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "library",
   "tags": ["type:util", "scope:public"],

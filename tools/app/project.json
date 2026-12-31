@@ -1,6 +1,5 @@
 {
   "name": "tool-app",
-  "description": "Executors for hyperfrontend application projects with self-contained dependencies, run through the workspace's hf command line.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "library",
   "tags": ["type:util", "scope:internal"],

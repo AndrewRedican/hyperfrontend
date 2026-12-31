@@ -1,6 +1,5 @@
 {
   "name": "demo-koi-fish-vue",
-  "description": "Koi pond — the Vue koi, a standalone hostee feature rendering one fish inside a host-owned transparent full-viewport frame.",
   "sourceRoot": "apps/demos/koi-pond/fish-vue/src",
   "projectType": "application",
   "tags": ["type:demo", "role:feature", "scope:standalone"],

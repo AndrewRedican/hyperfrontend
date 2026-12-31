@@ -1,6 +1,5 @@
 {
   "name": "e2e-lib-json-utils",
-  "description": "E2E tests for @hyperfrontend/json-utils package outputs",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "application",
   "tags": ["type:e2e", "scope:internal"],

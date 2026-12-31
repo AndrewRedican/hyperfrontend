@@ -1,6 +1,5 @@
 {
   "name": "lib-string-utils",
-  "description": "Base64 and UTF-8 encoding utilities for browser and Node.js environments.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "library",
   "tags": ["type:util", "scope:public"],

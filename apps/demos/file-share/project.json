@@ -1,6 +1,5 @@
 {
   "name": "demo-file-share",
-  "description": "File sharing demonstration.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "application",
   "tags": ["type:demo", "scope:standalone"],

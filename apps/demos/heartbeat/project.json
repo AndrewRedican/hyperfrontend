@@ -1,6 +1,5 @@
 {
   "name": "demo-heartbeat",
-  "description": "Heartbeat demonstration — an anatomical heart built as a self-contained hyperfrontend feature (React), observed same-origin by a vanilla-TS ECG host page.",
   "sourceRoot": "apps/demos/heartbeat/src",
   "projectType": "application",
   "tags": ["type:demo", "role:feature", "scope:standalone"],

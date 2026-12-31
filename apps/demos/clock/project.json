@@ -1,6 +1,5 @@
 {
   "name": "demo-clock",
-  "description": "Clock demonstration — a spinnable clock coin built as a self-contained hyperfrontend feature (Vue 3).",
   "sourceRoot": "apps/demos/clock/src",
   "projectType": "application",
   "tags": ["type:demo", "role:feature", "scope:standalone"],

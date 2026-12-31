@@ -1,6 +1,5 @@
 {
   "name": "demo-koi-fish-vanilla",
-  "description": "Koi pond — the vanilla-TS koi, a standalone hostee feature rendering one fish inside a host-owned transparent full-viewport frame.",
   "sourceRoot": "apps/demos/koi-pond/fish-vanilla/src",
   "projectType": "application",
   "tags": ["type:demo", "role:feature", "scope:standalone"],
