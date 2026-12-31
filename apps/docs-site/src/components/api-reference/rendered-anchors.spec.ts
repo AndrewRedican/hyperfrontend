@@ -23,7 +23,7 @@ const model = entryModel(BUNDLE, PACKAGE, 'bundle') as EntryModel
 const entryHtml = renderToStaticMarkup(
   createElement(ScopedApiReference, { model, packageName: PACKAGE, libraryHref: '/docs/libraries/pkg/', entries: [] })
 )
-const landingHtml = renderToStaticMarkup(createElement(ModuleGroupedView, { data: BUNDLE }))
+const landingHtml = renderToStaticMarkup(createElement(ModuleGroupedView, { data: BUNDLE, libraryHref: '/docs/libraries/pkg/' }))
 
 describe('rendered entry page', () => {
   it('carries exactly the ids its model names, the ones the link checks accept', () => {
@@ -75,5 +75,14 @@ describe('rendered landing page', () => {
 
   it('gives no id twice, though both twins are documented', () => {
     expect(duplicateIds(landingHtml)).toEqual([])
+  })
+
+  it('links each entry below the root to its page, and the root to none', () => {
+    expect([...landingHtml.matchAll(/<a href="([^"#]+)" aria-label="[^"]+ page"/g)].map((match) => match[1])).toEqual([
+      '/docs/libraries/pkg/browser/twin/',
+      '/docs/libraries/pkg/bundle/',
+      '/docs/libraries/pkg/bundle/worker/',
+      '/docs/libraries/pkg/node/twin/',
+    ])
   })
 })

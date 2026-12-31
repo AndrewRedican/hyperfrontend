@@ -15,9 +15,11 @@ type ViewMode = 'flat' | 'grouped'
 
 interface ApiReferenceProps {
   data: TypeDocOutput
+  /** The package's landing page, trailing slash included, which each entry's page sits below */
+  libraryHref: string
 }
 
-export function ApiReference({ data }: ApiReferenceProps) {
+export function ApiReference({ data, libraryHref }: ApiReferenceProps) {
   const [searchQuery, setSearchQuery] = useState('')
   const [filters, setFilters] = useState<ApiFilterState>(defaultFilters)
   const [initialHash, setInitialHash] = useState('')
@@ -117,7 +119,7 @@ export function ApiReference({ data }: ApiReferenceProps) {
           />
         </div>
 
-        <ModuleGroupedView data={data} searchQuery={searchQuery} initialHash={initialHash} />
+        <ModuleGroupedView data={data} libraryHref={libraryHref} searchQuery={searchQuery} initialHash={initialHash} />
       </div>
     )
   }
