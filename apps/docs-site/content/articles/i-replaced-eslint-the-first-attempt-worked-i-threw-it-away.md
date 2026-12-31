@@ -52,7 +52,7 @@ The compiler arrangement finally made that impossible to ignore. It was too larg
 
 I kept that working implementation as a reference and started again.
 
-<!-- media: mid-article illustration "Ownership without simplification" goes here. Same palette: an engineer beside an enormous reconstructed machine filling a small workshop, holding a tiny blank ownership plaque, with a modest hand-drawn mechanism on the workbench. Suggested caption: "The machine was mine. So was everything required to keep it running." Approved asset not yet supplied. -->
+![A small house-shaped workshop filled to the roof by a machine of stacked modules, pipes and gears, its chimney forced up through the roof and keys on several of its panels; beside it a stick-figure engineer holds up a tiny blank plaque, and on a workbench sits a modest mechanism of two gears and a crank](/media/eslint-article-workshop/figure.webp)
 
 ## This time, count the requirements
 
@@ -70,7 +70,7 @@ The new scanner and recursive-descent parser started at roughly 4,300 lines. Its
 
 The engine became equally direct: parse a file once, group applicable rule listeners by node kind, walk the tree once, collect diagnostics, and apply fixes. If fixes changed the text, repeat, with a ten-pass limit. Load only the rules that configuration enables for that file.
 
-<!-- media: optional precise vector diagram "One traversal, many rules" goes here, in place of an illustration: configuration selects applicable rules (lazy loading at selection); source enters a language parser; the tree feeds one traversal with listeners grouped by node kind; reports and fixes come out; changed text loops back to parsing, capped at ten passes. Six main elements at most, the fix loop visually distinct, no implication that scope or control-flow analysis is never needed. Suggested caption: "Rules share the traversal. Only the configured behaviour is loaded." -->
+![One lint run: the configuration selects the enabled rules, which load only when selected; the source file goes through a parser for its language into one traversal, where each node kind carries the listeners of the rules that asked for it, with scope and control flow on request; reports and fixes come out, and fixed text loops back to the parser, at most ten passes](/media/eslint-article-traversal/figure.webp)
 
 The complexity that remained had a job I could name.
 
