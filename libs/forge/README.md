@@ -46,9 +46,7 @@
 
 Host your own Git repositories, control who has access, and mirror them to GitHub or any other host.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/forge/)
-
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fforge)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/forge/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/forge/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fforge) · [**Architecture**](https://www.hyperfrontend.dev/docs/libraries/forge/architecture/)
 
 ## What is @hyperfrontend/forge?
 
@@ -216,7 +214,7 @@ The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/forge)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/forge.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 ## License
 
