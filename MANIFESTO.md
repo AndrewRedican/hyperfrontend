@@ -69,12 +69,12 @@ which one to bake in.
 
 The session model underneath — gated handshake, pinned origins, versioned contracts, schema
 validation on both ends, four-state liveness, and flush-then-confirm teardown — is described in the
-[Architecture Guide](ARCHITECTURE.md) and derived from scratch in
+[Features architecture](libs/features/ARCHITECTURE.md) and derived from scratch in
 [Microfrontends from first principles](https://www.hyperfrontend.dev/articles/microfrontends-from-first-principles).
 
 ### Security Layer
 
-A sealed session envelope is integrated directly into the broker. See the [Architecture Guide](ARCHITECTURE.md#security-layer-network-protocol) for details, and the
+A sealed session envelope is integrated directly into the broker. See the [network protocol architecture](libs/network-protocol/ARCHITECTURE.md) for details, and the
 [Security Model](https://www.hyperfrontend.dev/docs/core-concepts/security) for what it is worth
 against which adversary.
 

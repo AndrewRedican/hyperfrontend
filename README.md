@@ -55,12 +55,12 @@ Your React app, the Angular one next door, and that jQuery thing from 2014 can s
 ## How it works
 
 <p align="center">
-  <a href="https://www.hyperfrontend.dev/architecture">
+  <a href="https://www.hyperfrontend.dev/docs/libraries/features/architecture/#the-runtime-stack">
     <img width="832" src="https://github.com/AndrewRedican/hyperfrontend/blob/main/assets/media/readme-anatomy/figure.png?raw=true" alt="A host application at app.example.com loads a feature shell, which draws an isolation boundary, a browsing context, around the feature application served from checkout.team-b.dev; contract messages cross between them. Four numbered ideas: runtime loading, isolation boundary, typed validated contract, independent deployment. Below, a cross-section of the channel shows its layers: features for the shell, display modes and session lifecycle; nexus for the handshake, contract and heartbeat; network-protocol for the sealed session envelope; cryptography for AES-GCM, ECDH and HKDF at the core.">
   </a>
 </p>
 
-The [architecture guide](ARCHITECTURE.md) walks the seam in depth: the handshake, the four-state liveness watchdog, and the polite teardown. The [security model](https://www.hyperfrontend.dev/docs/core-concepts/security) says what the sealed envelope is worth against which adversary, and which controls stay yours.
+The [Features architecture](libs/features/ARCHITECTURE.md) walks the seam in depth: the handshake, the four-state liveness watchdog, and the polite teardown. The [security model](https://www.hyperfrontend.dev/docs/core-concepts/security) says what the sealed envelope is worth against which adversary, and which controls stay yours.
 
 ## See it running
 
@@ -150,7 +150,7 @@ Every package is published on its own and documented on the [libraries index](ht
 ## Documentation
 
 - [hyperfrontend.dev](https://www.hyperfrontend.dev): the API reference generated from every library, the guides, the demos, site-wide search, and the [articles](https://www.hyperfrontend.dev/articles/) with an [Atom feed](https://www.hyperfrontend.dev/feed.xml)
-- [Architecture](ARCHITECTURE.md): how the libraries compose, and why the seams sit where they do
+- [Architecture](ARCHITECTURE.md): how the products and the focused libraries fit together
 - [Library compatibility](LIBRARY_COMPATIBILITY.md): where every package runs and what it publishes, generated from the manifests
 - [Node.js support](NODE_SUPPORT.md): which Node.js releases the packages support, when the floor rises, and how the policy is held
 - [Manifesto](MANIFESTO.md): why this exists, where it is going, and what it will not build
