@@ -88,7 +88,7 @@ describe('planReview', () => {
   })
 
   it('refuses an upstream for a service the site does not read', () => {
-    expect(() => plan({ upstreams: { feedback: 'http://127.0.0.1:4310' } })).toThrow('No service is named feedback')
+    expect(() => plan({ upstreams: { logs: 'http://127.0.0.1:4310' } })).toThrow('No service is named logs')
   })
 
   it('silences every measurement variable the site reads', () => {

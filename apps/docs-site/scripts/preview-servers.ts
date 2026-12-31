@@ -18,7 +18,7 @@ import { relayAddress } from '../src/lib/site-preview/relay-address'
 export const LOOPBACK = '127.0.0.1'
 
 /** What an answer keeps on its way back. A demo's own headers say who may frame it, which is the deployed site alone, so they stay behind. */
-const KEPT_HEADERS = ['content-type', 'cache-control', 'etag', 'last-modified', 'location']
+const KEPT_HEADERS = ['content-type', 'cache-control', 'etag', 'last-modified', 'location', 'retry-after']
 
 /** What a request passes on beyond its method: what it accepts, the type of what it sends, and its validator. */
 const PASSED_HEADERS = ['accept', 'content-type', 'if-none-match']
