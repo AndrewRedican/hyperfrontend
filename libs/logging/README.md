@@ -43,8 +43,7 @@
 
 Levelled logging over any console-like sink, with a level you can change while the process runs.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/logging/)
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Flogging)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/logging/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/logging/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Flogging)
 
 ## What is @hyperfrontend/logging?
 
@@ -154,7 +153,7 @@ Every type and signature is in the [API reference](https://www.hyperfrontend.dev
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/logging)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/logging.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 - [@hyperfrontend/nexus](https://www.hyperfrontend.dev/docs/libraries/nexus/) and [@hyperfrontend/network-protocol](https://www.hyperfrontend.dev/docs/libraries/network-protocol/) take a [`Logger`](https://www.hyperfrontend.dev/docs/libraries/logging/#api-Logger) for their diagnostics
 
