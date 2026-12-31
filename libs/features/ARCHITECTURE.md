@@ -47,7 +47,7 @@ The feature team builds its app with the hostee SDK and runs `hf build`, which w
 
 ## The runtime stack
 
-A session runs on four packages, and each documents its own layer. A shell bundles the top three, so a host installs none of them by name.
+A session runs on four packages, and each documents its own layer. A shell bundles the layers its session uses, so a host installs none of them by name.
 
 ```mermaid
 ---
