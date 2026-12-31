@@ -31,8 +31,8 @@ function primaryPackage(guide: GuideIndexEntry): string {
 /**
  * Order guides by the altitude of the package each one is about.
  *
- * The flagship SDK's material leads, then the levels beneath it in order;
- * editorial priority orders a level's own guides, and the title settles the
+ * The complete solutions' material leads, then the levels beneath them in
+ * order; editorial priority orders a level's own guides, and the title settles the
  * rest. This is the one order every landing surface reads guides in, so a
  * shelf that shows a whole small corpus and one that features a few of a
  * large one agree about what comes first.
@@ -59,8 +59,8 @@ export function rankGuidesByAltitude(guides: GuideIndexEntry[]): GuideIndexEntry
  *
  * The landing page is the site's most valuable navigation, so what it offers
  * first is decided by the package hierarchy rather than by whichever guides
- * happen to sort first: the flagship SDK's material leads, then the levels
- * beneath it in order. Editorial priority orders a level's own guides, the
+ * happen to sort first: the complete solutions' material leads, then the
+ * levels beneath them in order. Editorial priority orders a level's own guides, the
  * title settles the rest, and no package may fill the band on its own.
  *
  * @param guides - Every compiled guide's index entry
@@ -70,7 +70,7 @@ export function rankGuidesByAltitude(guides: GuideIndexEntry[]): GuideIndexEntry
  * @example Featuring four entry points
  * ```typescript
  * selectFeaturedGuides(getGuideIndex(), 4).map((guide) => guide.packages[0])
- * // ['@hyperfrontend/features', '@hyperfrontend/features', '@hyperfrontend/nexus', '@hyperfrontend/builder']
+ * // ['@hyperfrontend/workspace', '@hyperfrontend/workspace', '@hyperfrontend/forge', '@hyperfrontend/forge']
  * ```
  */
 export function selectFeaturedGuides(guides: GuideIndexEntry[], limit: number): GuideIndexEntry[] {

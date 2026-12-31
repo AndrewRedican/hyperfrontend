@@ -5,8 +5,9 @@ import type { SpineSegment } from '@/lib/ecosystem-spine'
 import { TrackedLink } from '@/components/analytics/tracked-link'
 import { Breadcrumb } from '@/components/breadcrumb'
 import { H1 } from '@/components/heading-with-anchor'
+import { HuedPackageMark } from '@/components/package/hued-package-mark'
 import { PackageIcon } from '@/components/package/package-icon'
-import { buildEcosystem } from '@/lib/ecosystem'
+import { buildEcosystem, ECOSYSTEM_ALTITUDES, levelAnchor } from '@/lib/ecosystem'
 import { computeSpine } from '@/lib/ecosystem-spine'
 import Link from 'next/link'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -21,6 +22,8 @@ interface LibrariesPageContentProps {
 interface EcosystemLevelSectionProps {
   /** The level to draw, with the packages placed on it */
   level: EcosystemLevel
+  /** Whether the level opens its altitude, and so carries the altitude's heading */
+  opensAltitude: boolean
 }
 
 /** Props for {@link PackageCard}. */
@@ -55,6 +58,12 @@ const COLUMN_CLASSES = {
   2: 'grid-cols-1 sm:grid-cols-2',
   3: 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3',
 } as const
+
+/**
+ * The complete solutions are always three, so they go from one column straight
+ * to three, never leaving one of them alone on a second row of two.
+ */
+const APEX_COLUMNS = 'grid-cols-1 md:grid-cols-3'
 
 /** Attribute the spine finds the cards by, whatever level they sit on. */
 const CARD_ATTRIBUTE = 'data-ecosystem-card'
@@ -138,15 +147,15 @@ interface EmphasisStyle {
  */
 const EMPHASIS_STYLES: Record<EcosystemEmphasis, EmphasisStyle> = {
   apex: {
-    card: `${CARD_BASE} package-card--apex rounded-xl p-6 sm:p-8`,
+    card: `${CARD_BASE} package-card--apex rounded-xl p-5`,
     title:
-      'font-display text-xl font-bold tracking-tight text-slate-900 group-hover:text-primary-600 dark:text-white dark:group-hover:text-primary-400 sm:text-2xl',
-    description: 'mt-3 text-base text-slate-600 dark:text-slate-300',
-    mark: 'right-0 h-16 w-16 sm:h-36 sm:w-36',
-    gutter: 'pr-10 sm:pr-40',
-    bottomGutter: 'pr-16 sm:pr-40',
-    arrowAt: 'right-6 top-6 sm:right-8 sm:top-8',
-    versionAt: 'right-6 bottom-6 sm:right-8 sm:bottom-8',
+      'font-display text-xl font-bold tracking-tight text-slate-900 group-hover:text-primary-600 dark:text-white dark:group-hover:text-primary-400',
+    description: 'mt-2 text-sm text-slate-600 dark:text-slate-300',
+    mark: '',
+    gutter: 'pr-6',
+    bottomGutter: 'pr-16',
+    arrowAt: 'right-5 top-5',
+    versionAt: 'right-5 bottom-5',
   },
   strong: {
     card: `${CARD_BASE} rounded-lg p-5`,
@@ -185,12 +194,13 @@ const EMPHASIS_STYLES: Record<EcosystemEmphasis, EmphasisStyle> = {
 /**
  * The library index, drawn as the ecosystem rather than as a list.
  *
- * The page is one vertical axis. `@hyperfrontend/features` sits at the top
- * because it is what a visitor came for, and every level below it is a step
- * further from that problem and closer to the machinery. The axis is an axis
- * of abstraction, not a dependency graph: nothing here claims that a package
- * imports the one above it, which is why the spine is drawn from the
- * flagship's lower edge to the last card in its path and never into one.
+ * The page is one vertical axis, in three altitudes a reader can name: the
+ * complete solutions at the top, because they solve a whole problem; the
+ * focused libraries, each solving one part of one; and the single-purpose
+ * utilities at the base. The axis is an axis of abstraction, not a dependency
+ * graph: nothing here claims that a package imports the one above it, which is
+ * why the spine is drawn from the first card's lower edge to the last card in
+ * its path and never into one.
  *
  * Search filters the packages and rebuilds the hierarchy from what survives,
  * so a query narrows the map instead of replacing it with a flat list.
@@ -318,8 +328,12 @@ function EcosystemMap({ levels }: EcosystemMapProps) {
         />
       )}
       <div className="relative space-y-12">
-        {levels.map((level) => (
-          <EcosystemLevelSection key={level.tier.id} level={level} />
+        {levels.map((level, index) => (
+          <EcosystemLevelSection
+            key={level.tier.id}
+            level={level}
+            opensAltitude={index === 0 || levels[index - 1].tier.altitude !== level.tier.altitude}
+          />
         ))}
       </div>
     </div>
@@ -327,39 +341,48 @@ function EcosystemMap({ levels }: EcosystemMapProps) {
 }
 
 /**
- * One level of the hierarchy: its marker, then the packages sitting on it.
+ * One level of the hierarchy: its markers, then the packages sitting on it.
  *
- * The marker is an opaque bead that breaks the spine, so the axis reads as a
- * sequence of named altitudes. The apex has no bead because nothing runs above
- * it to interrupt; it gets a plain eyebrow instead, and the spine begins below
- * its card rather than above its label.
+ * A level that opens an altitude carries the altitude's heading and its one
+ * line of promise; a level that shares its altitude with others carries its
+ * own label as a bead beneath. Both are opaque and break the spine, so the
+ * axis reads as a sequence of named altitudes rather than a line behind a
+ * grid.
  * @param props - Component props
  * @param props.level - The level to draw
+ * @param props.opensAltitude - Whether the level carries its altitude's heading
  * @returns The rendered level
  */
-function EcosystemLevelSection({ level }: EcosystemLevelSectionProps) {
+function EcosystemLevelSection({ level, opensAltitude }: EcosystemLevelSectionProps) {
+  const altitude = ECOSYSTEM_ALTITUDES[level.tier.altitude]
   const isApex = level.tier.emphasis === 'apex'
+  const hasLabel = level.tier.label !== ''
 
   return (
-    <section aria-labelledby={levelHeadingId(level.tier)}>
-      {isApex ? (
-        <h2
-          id={levelHeadingId(level.tier)}
-          className="mb-3 text-center text-xs font-semibold uppercase tracking-widest text-primary-600 dark:text-primary-400"
-        >
-          {level.tier.label}
-        </h2>
-      ) : (
-        <div className="mb-6 flex justify-center">
+    <section aria-labelledby={levelHeadingId(level.tier)} id={levelAnchor(level.tier)} className="scroll-mt-24">
+      {opensAltitude ? (
+        <div className="mb-5 flex flex-col items-center text-center">
+          {/* why: a level the altitude heading already names is labelled by that heading; a labelled level is labelled by its bead below */}
           <h2
+            id={hasLabel ? undefined : levelHeadingId(level.tier)}
+            className="bg-white px-3 text-xs font-semibold uppercase tracking-widest text-primary-600 dark:bg-slate-900 dark:text-primary-400"
+          >
+            {altitude.heading}
+          </h2>
+          <p className="mt-1 bg-white px-3 text-sm text-slate-500 dark:bg-slate-900 dark:text-slate-400">{altitude.description}</p>
+        </div>
+      ) : null}
+      {hasLabel ? (
+        <div className="mb-6 flex justify-center">
+          <h3
             id={levelHeadingId(level.tier)}
             className="rounded-full border border-slate-200 bg-white px-3 py-1 text-center text-xs font-medium tracking-wide text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400"
           >
             {level.tier.label}
-          </h2>
+          </h3>
         </div>
-      )}
-      <ul className={`grid gap-4 ${COLUMN_CLASSES[level.tier.columns]}`} role="list">
+      ) : null}
+      <ul className={`grid gap-4 ${isApex ? APEX_COLUMNS : COLUMN_CLASSES[level.tier.columns]}`} role="list">
         {level.cards.map((card) => (
           <li key={card.packageName} className="flex">
             <PackageCard card={card} emphasis={level.tier.emphasis} />
@@ -401,8 +424,13 @@ function PackageCard({ card, emphasis }: PackageCardProps) {
 
   return (
     <article className={`${style.card} w-full`} {...{ [CARD_ATTRIBUTE]: '' }}>
-      {/* why: first in the DOM and unpositioned content after it, so the mark paints behind every line of the card without a z-index to keep in step with the rest of the site's layering */}
-      <PackageIcon packageName={card.packageName} className={`${CARD_MARK} ${style.mark}`} />
+      {/* why: a complete solution's mark stands in its own hue above its name, where three cards side by side have no room for a watermark; every other card carries it as a watermark behind its text */}
+      {isApex ? (
+        <HuedPackageMark packageName={card.packageName} className="mb-3 h-8 w-8" />
+      ) : (
+        // why: first in the DOM and unpositioned content after it, so the mark paints behind every line of the card without a z-index to keep in step with the rest of the site's layering
+        <PackageIcon packageName={card.packageName} className={`${CARD_MARK} ${style.mark}`} />
+      )}
 
       <div className={`min-w-0 ${style.gutter}`}>
         <h3 className={style.title}>

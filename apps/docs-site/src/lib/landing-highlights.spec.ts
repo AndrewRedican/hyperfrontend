@@ -44,7 +44,7 @@ describe('selectFeaturedGuides', () => {
       guide('builder-a', '@hyperfrontend/builder'),
     ]
 
-    expect(selectFeaturedGuides(guides, 4).map((entry) => entry.slug)).toEqual(['features-a', 'nexus-a', 'builder-a', 'utils-a'])
+    expect(selectFeaturedGuides(guides, 4).map((entry) => entry.slug)).toEqual(['features-a', 'builder-a', 'nexus-a', 'utils-a'])
   })
 
   it('lets no package fill the band on its own', () => {

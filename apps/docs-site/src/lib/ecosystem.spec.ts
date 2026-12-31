@@ -2,7 +2,8 @@ import type { EcosystemLibrary } from './ecosystem'
 import { describe, expect, it } from 'vitest'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { LIBRARIES } from './content'
-import { buildEcosystem, ecosystemRank, ECOSYSTEM_TIERS, FLAGSHIP_PACKAGE, selectTopics } from './ecosystem'
+import { buildEcosystem, ecosystemAltitude, ecosystemRank, ECOSYSTEM_ALTITUDES, ECOSYSTEM_TIERS, selectTopics } from './ecosystem'
+import { PRODUCTS } from './products'
 
 /**
  * Build a library with only the fields the ecosystem model reads.
@@ -47,8 +48,26 @@ describe('ECOSYSTEM_TIERS', () => {
     }
   })
 
-  it('opens on the flagship SDK alone', () => {
-    expect(ECOSYSTEM_TIERS[0].packages).toEqual(['@hyperfrontend/features'])
+  it('opens on the complete solutions', () => {
+    expect(ECOSYSTEM_TIERS[0].altitude).toBe('solution')
+  })
+
+  it('lists the complete solutions in the order the products are presented', () => {
+    expect(ECOSYSTEM_TIERS[0].packages).toEqual(PRODUCTS.map((product) => product.packageName))
+  })
+
+  it('descends through the altitudes without returning to one it has left', () => {
+    const order = Object.keys(ECOSYSTEM_ALTITUDES)
+    const seen = ECOSYSTEM_TIERS.map((tier) => order.indexOf(tier.altitude))
+
+    expect(seen).toEqual([...seen].sort((a, b) => a - b))
+  })
+
+  it('places exactly the utility packages at the utility altitude', () => {
+    const utilities = LIBRARIES.filter((lib) => lib.category === 'utils').map((lib) => lib.packageName)
+    const placed = ECOSYSTEM_TIERS.filter((tier) => tier.altitude === 'utility').flatMap((tier) => tier.packages)
+
+    expect([...placed].sort()).toEqual([...utilities].sort())
   })
 
   it('draws the opening level with the apex emphasis', () => {
@@ -63,9 +82,10 @@ describe('ECOSYSTEM_TIERS', () => {
     }
   })
 
-  it('labels every level below the apex', () => {
-    for (const tier of ECOSYSTEM_TIERS.slice(1)) {
-      expect(tier.label).not.toBe('')
+  it('labels every level that shares its altitude with another', () => {
+    for (const tier of ECOSYSTEM_TIERS) {
+      const siblings = ECOSYSTEM_TIERS.filter((other) => other.altitude === tier.altitude)
+      if (siblings.length > 1) expect(tier.label).not.toBe('')
     }
   })
 
@@ -75,16 +95,30 @@ describe('ECOSYSTEM_TIERS', () => {
 })
 
 describe('ecosystemRank', () => {
-  it('ranks the flagship above everything else', () => {
-    expect(ecosystemRank(FLAGSHIP_PACKAGE)).toBe(0)
+  it('ranks the first complete solution above everything else', () => {
+    expect(ecosystemRank(PRODUCTS[0].packageName)).toBe(0)
   })
 
   it('ranks a package by where its level sits, not by where the level lists it', () => {
-    expect(ecosystemRank('@hyperfrontend/network-protocol')).toBeLessThan(ecosystemRank('@hyperfrontend/builder'))
+    expect(ecosystemRank('@hyperfrontend/questions')).toBeLessThan(ecosystemRank('@hyperfrontend/nexus'))
   })
 
   it('sinks a package no level names below every placed one', () => {
     expect(ecosystemRank('@hyperfrontend/not-a-package')).toBeGreaterThan(ecosystemRank('@hyperfrontend/function-utils'))
+  })
+})
+
+describe('ecosystemAltitude', () => {
+  it('reads the altitude of the level that places a package', () => {
+    expect(['@hyperfrontend/forge', '@hyperfrontend/nexus', '@hyperfrontend/list-utils'].map(ecosystemAltitude)).toEqual([
+      'solution',
+      'library',
+      'utility',
+    ])
+  })
+
+  it('counts a package no level names as a focused library', () => {
+    expect(ecosystemAltitude('@hyperfrontend/not-a-package')).toBe('library')
   })
 })
 
@@ -135,7 +169,7 @@ describe('buildEcosystem', () => {
       library('@hyperfrontend/nexus'),
     ])
 
-    expect(levels.map((level) => level.tier.id)).toEqual(['sdk', 'messaging', 'utilities'])
+    expect(levels.map((level) => level.tier.id)).toEqual(['solutions', 'messaging', 'utilities'])
   })
 
   it('orders the packages within a level as the model declares them', () => {
@@ -145,7 +179,7 @@ describe('buildEcosystem', () => {
   })
 
   it('drops a level nothing lands on, so a filtered view collapses cleanly', () => {
-    expect(buildEcosystem([library('@hyperfrontend/features')]).map((level) => level.tier.id)).toEqual(['sdk'])
+    expect(buildEcosystem([library('@hyperfrontend/features')]).map((level) => level.tier.id)).toEqual(['solutions'])
   })
 
   it('shows a package no level claims rather than losing it', () => {
@@ -160,7 +194,7 @@ describe('buildEcosystem', () => {
 
     expect({ features: levels[0].cards[0].topics.length, logging: levels[1].cards[0].topics.length }).toEqual({
       features: ECOSYSTEM_TIERS[0].topicLimit,
-      logging: ECOSYSTEM_TIERS[4].topicLimit,
+      logging: ECOSYSTEM_TIERS.find((tier) => tier.id === 'runtime')?.topicLimit,
     })
   })
 
