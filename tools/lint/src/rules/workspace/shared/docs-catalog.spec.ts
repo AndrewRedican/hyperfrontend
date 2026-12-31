@@ -32,6 +32,7 @@ describe('docsIndex', () => {
       '@hyperfrontend/gamma',
       '@ws/alpha',
       '@ws/beta-utils',
+      '@ws/twin',
       'epsilon',
       'nameless',
     ])

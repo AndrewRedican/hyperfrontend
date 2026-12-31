@@ -61,6 +61,8 @@ export interface PackageFacts {
   isPrivate: boolean
   /** Declared runtime compatibility, absent for a package that declares none */
   compatibility: PackageCompatibility | null
+  /** Whether any of its entry points is isomorphic: one API per platform, each from an implementation of its own */
+  isomorphic: boolean
   /** Formats the build target emits, in presentation order */
   outputs: PackageOutput[]
 }

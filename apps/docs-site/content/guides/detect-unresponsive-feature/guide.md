@@ -35,7 +35,7 @@ Product silence is yours to define, from two inputs: the feature's own admission
 
 <!-- snippet: product-silence -->
 
-<!-- TODO(asset): short capture of the live host page while holding the heart to flatline: ECG going flat, skull materialising, FLATLINE flag on, and the Connection panel still reading healthy with zero missed beats -->
+![The heartbeat demo's host page while the heart is held: the ECG trace runs flat, the FLATLINE flag lights, the bpm tile drops to 0 and a skull rises over the heart, while the Connection panel below keeps reading healthy with 0 missed beats](/media/heartbeat-flatline-host/hero.gif)
 
 ## 5. Measure the round trip
 

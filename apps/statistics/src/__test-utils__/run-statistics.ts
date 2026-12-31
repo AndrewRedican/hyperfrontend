@@ -30,6 +30,7 @@ export const GATEWAY_SECRET = 'a-gateway-key-the-specs-know-it-by-00040'
 /** The settings a spec's service is built with: the tracked packages of the real ones, read from the fakes' addresses. */
 export const SETTINGS: StatisticsSettings = {
   packages: config.immutable.packages,
+  isomorphic: config.immutable.isomorphic,
   repository: 'https://github.com/acme/app',
   upstream: { npmRegistry: 'https://registry.test', npmDownloads: 'https://downloads.test', repositoryApi: GITHUB_API },
   issuers: [

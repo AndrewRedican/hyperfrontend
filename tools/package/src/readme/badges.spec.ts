@@ -89,6 +89,20 @@ describe('libraryBadges', () => {
   it('gives any other package the library badges', () => {
     expect(libraryBadges('@hyperfrontend/nexus')).toBe(LIBRARY_BADGES)
   })
+
+  it('closes the badges of an isomorphic package on the isomorphic badge', () => {
+    expect([
+      libraryBadges('@hyperfrontend/string-utils', true)
+        .map((badge) => badge.name)
+        .slice(-2),
+      libraryBadges('@hyperfrontend/builder', true)
+        .map((badge) => badge.name)
+        .slice(-2),
+    ]).toEqual([
+      ['Tree-shakeable badge', 'Isomorphic badge'],
+      ['Unpacked size badge', 'Isomorphic badge'],
+    ])
+  })
 })
 
 describe('badgeImage', () => {
@@ -182,6 +196,16 @@ describe('libraryBadgeBlock', () => {
       '  <a href="https://www.hyperfrontend.dev/docs/sizes/builder/">',
       '    <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/builder/unpacked.svg" alt="Unpacked size">',
       '  </a>',
+      '</p>',
+    ])
+  })
+
+  it("closes an isomorphic package's second row on the isomorphic badge, which links nowhere", () => {
+    expect(
+      libraryBadgeBlock({ project: 'lib-string-utils', packageName: '@hyperfrontend/string-utils' }, true, true).split(/\r?\n/).slice(-3)
+    ).toEqual([
+      '  </a>',
+      '  <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/string-utils/isomorphic.svg" alt="Isomorphic">',
       '</p>',
     ])
   })

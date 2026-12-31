@@ -325,7 +325,7 @@ const CONTROL_BUTTON_CLASSES =
 /** The gallery link every showcase caption ends with. */
 function AllDemosLink() {
   return (
-    <a href="/demos" className="font-medium text-primary-600 hover:text-primary-500 dark:text-primary-400">
+    <a href="/demos/" className="font-medium text-primary-600 hover:text-primary-500 dark:text-primary-400">
       All demos →
     </a>
   )

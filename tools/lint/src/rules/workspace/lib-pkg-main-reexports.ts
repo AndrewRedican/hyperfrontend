@@ -1,6 +1,7 @@
 /**
  * The main entry of a publishable library with a barrel topology re-exports every secondary
- * entry its manifest declares, by the entry's top-level directory.
+ * entry its manifest declares, by the entry's top-level directory. The platform entries of an
+ * isomorphic group are left out: each mirrors the others, so no single main entry can carry them.
  *
  * @module rules/workspace/lib-pkg-main-reexports
  */
@@ -11,11 +12,12 @@ import { keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { defineRule } from '@hyperfrontend/linter'
 import { isPublishableLibrary, projectRootOf, readPackageFile } from '@hyperfrontend/workspace/lint'
+import { isomorphicGroups } from './shared/isomorphic.ts'
 
 /** The rule's options. */
 export interface MainReexportsOptions {
   /** How the library's API is laid out; only a barrel is checked. */
-  readonly topology?: 'barrel' | 'isomorphic' | 'fragmented'
+  readonly topology?: 'barrel' | 'fragmented'
   /** Export keys never expected in the main entry. */
   readonly exclude?: readonly string[]
 }
@@ -60,11 +62,15 @@ export default defineRule<MainReexportsOptions | undefined, Node>({
     const map = exports as Readonly<Record<string, unknown>>
     const main = targetOf(map['.'])
     if (main === null || resolve(root, posix.normalize(main).replace(/\.(m?js|cjs)$/, '.ts')) !== resolve(context.file.path)) return {}
-    const excluded = ['./package.json', ...(context.options?.exclude ?? [])]
+    const excluded = createSet([
+      './package.json',
+      ...(context.options?.exclude ?? []),
+      ...isomorphicGroups(root).flatMap(({ entries }) => entries.flatMap(({ mirrors }) => mirrors.map(({ subpath }) => subpath))),
+    ])
     const expected = [
       ...createSet(
         keys(map)
-          .filter((key) => key !== '.' && !excluded.includes(key))
+          .filter((key) => key !== '.' && !excluded.has(key))
           .map((key) => (key.startsWith('./') ? topDirectory(key) : (key.split('/')[0] as string)))
       ),
     ]

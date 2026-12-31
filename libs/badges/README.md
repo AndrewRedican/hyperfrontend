@@ -15,7 +15,7 @@ The library is never published. The run-state and statistics services bundle it 
 
 ## What it draws
 
-- **Badges**: build, coverage, version, monthly downloads, licence, Node.js floor, tree-shakeable, size, unpacked size, stars and contributors, each in a library README's look and in the root README's dark one.
+- **Badges**: build, coverage, version, monthly downloads, licence, Node.js floor, tree-shakeable, isomorphic, size, unpacked size, stars and contributors, each in a library README's look and in the root README's dark one.
 - **One look**: 20 units high, two flat parts, Verdana at 11 units measured from the font's own advance widths, with GitHub's mark on the build badge, npm's on the dark version badge and Node.js's on the Node.js floor badge.
 - **Values checked before drawing**: a version, licence, Node.js range or count from outside is drawn only in its expected shape, escaped, and shown as `invalid` otherwise.
 

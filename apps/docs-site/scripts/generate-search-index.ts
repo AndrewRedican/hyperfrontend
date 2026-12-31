@@ -4,10 +4,12 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { parse, stringify } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
+import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { entries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { logger } from '@hyperfrontend/logging'
-import { symbolRoutes } from '../src/components/api-reference/api-entries'
+import { moduleSubpath, symbolRoutes } from '../src/components/api-reference/api-entries'
+import { collectModules } from '../src/components/api-reference/api-exports'
 import { getAllArticles } from '../src/lib/articles'
 import { libraryRoute } from '../src/lib/library-routes'
 import { docsNavigation, mainNavLinks } from '../src/lib/navigation'
@@ -100,6 +102,32 @@ function collectApiSymbols(slug: string, packageName: string, route: string): Ar
 }
 
 /**
+ * The platform entry points each shared page of an isomorphic library documents, as search
+ * terms, so a search for `@hyperfrontend/network-protocol/browser/channel` finds the shared
+ * reference that page renders.
+ *
+ * @param slug - Generated-content library slug
+ * @param packageName - The library's npm name
+ * @param route - The library's landing route, without a trailing slash
+ * @returns Each shared page's route, without a trailing slash, with its platforms' import paths and nested subpaths
+ */
+function collectMirrorTerms(slug: string, packageName: string, route: string): Map<string, string[]> {
+  const terms = createMap<string, string[]>()
+  const apiPath = join(OUTPUT_DIR, 'api', slug, 'api.json')
+  if (!existsSync(apiPath)) return terms
+  for (const module of collectModules(parse(readFileSync(apiPath, 'utf-8')) as TypeDocOutput)) {
+    if (!module.mirrors) continue
+    const subpath = moduleSubpath(packageName, module.name)
+    // why: a platform root's own subpath, `browser` or `node`, names no entry a reader would search for, so only a nested one is a term
+    const mirrorTerms = module.mirrors.flatMap((mirror) =>
+      mirror.subpath.includes('/') ? [mirror.importPath, mirror.subpath] : [mirror.importPath]
+    )
+    terms.set(subpath === '' ? route : `${route}/${subpath}`, mirrorTerms)
+  }
+  return terms
+}
+
+/**
  * Walk the navigation tree, emitting one document per linked route that no
  * richer source already covers.
  *
@@ -107,8 +135,15 @@ function collectApiSymbols(slug: string, packageName: string, route: string): Ar
  * @param seen - Routes already emitted by richer sources
  * @param parentPackage - Nearest ancestor package name
  * @param documents - Accumulator
+ * @param mirrorTerms - The platform import paths of each shared page of an isomorphic library, by route
  */
-function collectNavDocuments(nodes: NavNode[], seen: Set<string>, parentPackage: string | undefined, documents: SearchDocument[]): void {
+function collectNavDocuments(
+  nodes: NavNode[],
+  seen: Set<string>,
+  parentPackage: string | undefined,
+  documents: SearchDocument[],
+  mirrorTerms: ReadonlyMap<string, string[]> = createMap()
+): void {
   for (const node of nodes) {
     const ownPackage = node.packageName ?? parentPackage
     if (node.href && !seen.has(node.href)) {
@@ -123,11 +158,11 @@ function collectNavDocuments(nodes: NavNode[], seen: Set<string>, parentPackage:
         kind: isSubmodule ? 'submodule' : 'page',
         description: isSubmodule && ownPackage ? `${subpath} entry point of ${ownPackage}` : undefined,
         package: isSubmodule ? ownPackage : undefined,
-        terms: isSubmodule ? [node.slug, subpath] : undefined,
+        terms: isSubmodule ? [...createSet([node.slug, subpath, ...(mirrorTerms.get(node.href) ?? [])])] : undefined,
       })
     }
     if (node.children) {
-      collectNavDocuments(node.children, seen, ownPackage, documents)
+      collectNavDocuments(node.children, seen, ownPackage, documents, mirrorTerms)
     }
   }
 }
@@ -149,16 +184,20 @@ function generateSearchIndex(): void {
   const manifestPath = join(OUTPUT_DIR, 'manifest.json')
   const manifest: DocsManifest = existsSync(manifestPath) ? parse(readFileSync(manifestPath, 'utf-8')) : { libraries: [] }
 
+  const mirrorTerms = createMap<string, string[]>()
   for (const library of manifest.libraries) {
     const route = libraryRoute(library.slug, library.category)
     seen.add(route)
+    for (const [page, terms] of collectMirrorTerms(library.slug, library.packageName, route)) mirrorTerms.set(page, terms)
+    const keywords = isArray(library.keywords) ? library.keywords : []
+    const landingTerms = [...keywords, ...(mirrorTerms.get(route) ?? [])]
     documents.push({
       url: route,
       title: library.name,
       kind: 'library',
       description: library.description || undefined,
       package: library.packageName,
-      terms: isArray(library.keywords) && library.keywords.length > 0 ? library.keywords : undefined,
+      terms: landingTerms.length > 0 ? landingTerms : undefined,
       sections: sectionsFrom(`docs/${library.slug}/readme.md`, renderedPackageReadme),
     })
 
@@ -278,8 +317,8 @@ function generateSearchIndex(): void {
     terms: ['contact', 'help', 'email', 'mail', 'question', 'feedback', 'get help', 'contribute'],
   })
 
-  collectNavDocuments(docsNavigation as NavNode[], seen, undefined, documents)
-  collectNavDocuments(mainNavLinks as NavNode[], seen, undefined, documents)
+  collectNavDocuments(docsNavigation as NavNode[], seen, undefined, documents, mirrorTerms)
+  collectNavDocuments(mainNavLinks as NavNode[], seen, undefined, documents, mirrorTerms)
 
   documents.sort((a, b) => a.url.localeCompare(b.url) || (a.anchor ?? '').localeCompare(b.anchor ?? '') || a.title.localeCompare(b.title))
 

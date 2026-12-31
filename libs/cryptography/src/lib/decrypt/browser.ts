@@ -4,7 +4,7 @@ import { subtle } from '../subtle/browser'
 import { createDecrypt } from './create-decrypt'
 
 /**
- * Decrypts the output of `encrypt`, from either binding, with the password it was encrypted under (browser implementation).
+ * Decrypts the output of `encrypt`, from either binding, with the password it was encrypted under.
  *
  * AES-GCM authenticates the whole message before decrypting it, so a wrong password and modified
  * bytes fail the same way.

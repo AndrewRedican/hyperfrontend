@@ -7,6 +7,7 @@ import { setTimeout, clearTimeout } from '@hyperfrontend/immutable-api-utils/bui
 import { useHashNavigation } from '../hooks/use-hash-navigation'
 import { injectLanguageLabels } from '../lib/code-block-dom'
 import { createHeadingSlugger } from '../lib/slug'
+import { useRuntimeCodeIn } from './api-reference/runtime-context'
 import { CONTENT_ANCHORS_EVENT } from './document/content-anchors'
 import { MermaidDiagram } from './mermaid-diagram'
 
@@ -113,7 +114,7 @@ function injectCopyButtons(container: HTMLElement): () => void {
 }
 
 /**
- * Injects anchor IDs and clickable anchor links into all headings within a container.
+ * Injects clickable anchor links into all headings within a container, and an id into any heading the server rendered without one.
  * Clicking the anchor copies the link and updates the URL hash.
  * @param container - The container element with rendered HTML content
  * @param slugger - Document-wide slugger, so ids stay unique and stable across every prose container on the page
@@ -125,7 +126,9 @@ function injectHeadingAnchors(container: HTMLElement, slugger: (text: string) =>
   headings.forEach((heading) => {
     if (heading.querySelector('[data-anchor-link]')) return
 
-    const id = slugger(heading.textContent ?? '')
+    // why: the server writes each heading's id with the same slugger, so one already there is kept and only a heading without one is given one here
+    const served = heading.id
+    const id = served || slugger(heading.textContent ?? '')
 
     heading.id = id
 
@@ -201,7 +204,7 @@ function injectHeadingAnchors(container: HTMLElement, slugger: (text: string) =>
       anchor.removeEventListener('click', handleClick)
       if (copiedTimer) clearTimeout(copiedTimer)
       anchor.remove()
-      heading.removeAttribute('id')
+      if (!served) heading.removeAttribute('id')
       heading.classList.remove('group', 'flex', 'items-center', 'gap-2')
     })
   })
@@ -237,6 +240,8 @@ type ReadmePart = ReadmeHtmlPart | ReadmeMermaidPart | ReadmeSlotPart
 
 export function ReadmeContent({ html, mermaidDiagrams, slots }: ReadmeContentProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  // why: a README's code imports one platform's entry point, and on a page of an isomorphic package it follows the runtime the page shows
+  useRuntimeCodeIn(containerRef)
 
   // why: Build diagram lookup map for efficient access during rendering
   const diagramMap = useMemo(() => createMap(mermaidDiagrams.map((d) => [d.id, d.chart])), [mermaidDiagrams])

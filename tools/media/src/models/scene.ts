@@ -139,6 +139,16 @@ export interface BrowserSceneInput extends SceneCommon {
   record: RecordWindow
   /** Conditions the ready page must satisfy before it is encoded. */
   assert?: SceneAssertions
+  /**
+   * Interaction driven against the ready page before the settle period opens.
+   *
+   * Nothing it does is in shot, so it is where the page is put where the take
+   * begins rather than performed: scrolling the subject into a viewport sized
+   * to it, which a {@link choreograph} would show as a jump on the first kept
+   * frame, or navigating again so a boot the readiness gate sat through off
+   * camera happens a second time on it.
+   */
+  prepare?: Choreography
   /** Interaction driven against the ready page. */
   choreograph?: Choreography
 }

@@ -1,11 +1,15 @@
 import type { Metadata } from 'next'
 import type { Article } from './articles'
+import type { SocialCard } from './social-cards'
+import { GUIDES_CATALOGUE } from './catalogues'
 import { getLibraryArchitecture, getLibraryRules, getManifest, getSubmoduleReadme } from './docs-loader'
 import { markdownPathFor } from './document-model'
 import { hasSubmoduleCounterpart } from './document-sources'
 import { getGuideIndex } from './guides'
+import { sharedPageRoute } from './mirror-routes'
 import { leadDescription } from './page-description'
 import { SIZES_ROUTE, sizeSlugs } from './size/slugs'
+import { articleCard, packageCard } from './social-cards'
 
 /** The title a page that sets none of its own is given, the home page's. */
 export const DEFAULT_TITLE = 'HyperFrontend - Micro-Frontend Architecture'
@@ -74,14 +78,6 @@ export function markdownAlternate(route: string, title: string): Record<string, 
   return { 'text/markdown': [{ url: markdownPathFor(route), title: `${title} as Markdown` }] }
 }
 
-/** An image a page is shared with in place of the site's own card. */
-interface CardImage {
-  /** Site-relative URL of the image */
-  url: string
-  /** What the image shows, for a reader who cannot see it */
-  alt: string
-}
-
 /**
  * What a page needs to be shared as a piece of writing rather than as a
  * destination.
@@ -105,12 +101,14 @@ interface SocialOptions {
   description: string | undefined
   /** Site-relative page path with a trailing slash */
   path: string
+  /** The site-relative path of the page this one is a view of, when it is not its own canonical page */
+  canonical?: string
   /** Present when the page is a piece of writing, so it is shared as an article rather than as a website */
   article?: SocialArticleOptions
   /** Whether the page is rendered from a markdown source, and so has a counterpart to advertise */
   hasMarkdown?: boolean
   /** The image the page is shared with, when it has one of its own */
-  image?: CardImage
+  image?: SocialCard
 }
 
 /**
@@ -125,22 +123,23 @@ interface SocialOptions {
  * @param options.title - Page title without the site suffix
  * @param options.description - Page description
  * @param options.path - Site-relative page path with a trailing slash
+ * @param options.canonical - The path of the page this one is a view of, which its canonical address and card name instead of its own
  * @param options.article - Present when the page is shared as an article rather than as a website
  * @param options.hasMarkdown - Whether the page has a Markdown counterpart to advertise
  * @param options.image - The image the page is shared with, when it has one of its own
  * @returns Metadata slice with alternates, openGraph, and twitter populated
  */
-function buildSocialMetadata({ title, description, path, article, hasMarkdown = false, image }: SocialOptions): Metadata {
+function buildSocialMetadata({ title, description, path, canonical = path, article, hasMarkdown = false, image }: SocialOptions): Metadata {
   const common = {
     title,
     description,
-    url: path,
+    url: canonical,
     siteName: SITE_NAME,
     locale: SITE_LOCALE,
     images: [image ?? DEFAULT_OG_IMAGE],
   }
   return {
-    alternates: { canonical: path, types: hasMarkdown ? markdownAlternate(path, title) : undefined },
+    alternates: { canonical, types: hasMarkdown ? markdownAlternate(path, title) : undefined },
     openGraph: article
       ? {
           ...common,
@@ -254,7 +253,13 @@ export function getLibraryMetadata(slug: string): Metadata {
     title: library.name,
     description: library.description,
     keywords: library.keywords,
-    ...buildSocialMetadata({ title: library.name, description: library.description, path, hasMarkdown: true }),
+    ...buildSocialMetadata({
+      title: library.name,
+      description: library.description,
+      path,
+      hasMarkdown: true,
+      image: packageCard(library.packageName, library.description),
+    }),
   }
 }
 
@@ -295,7 +300,15 @@ export function getSubmoduleMetadata(options: SubmoduleMetadataOptions): Metadat
     title,
     description,
     // why: the alternate link must name a file that is written, and the counterpart's own predicate is the one rule for that
-    ...buildSocialMetadata({ title, description, path, hasMarkdown: hasSubmoduleCounterpart(librarySlug, submodulePath, packageName) }),
+    ...buildSocialMetadata({
+      title,
+      description,
+      path,
+      // why: a platform's page of an isomorphic API is a view of the shared page, which search engines and link cards should name instead
+      canonical: sharedPageRoute(path) ?? path,
+      hasMarkdown: hasSubmoduleCounterpart(librarySlug, submodulePath, packageName),
+      image: packageCard(packageName, library?.description ?? description),
+    }),
   }
 }
 
@@ -305,13 +318,12 @@ export function getSubmoduleMetadata(options: SubmoduleMetadataOptions): Metadat
  * @returns Metadata object with title, description, canonical, and social cards
  */
 export function getGuidesIndexMetadata(): Metadata {
-  const description =
-    'Tutorials and how-to guides for the HyperFrontend packages. Every code example is extracted from running source or run against a named version.'
+  const { title, description, route } = GUIDES_CATALOGUE
 
   return {
-    title: 'Guides & Tutorials',
+    title,
     description,
-    ...buildSocialMetadata({ title: 'Guides & Tutorials', description, path: '/docs/guides/' }),
+    ...buildSocialMetadata({ title, description, path: `${route}/`, hasMarkdown: true }),
   }
 }
 
@@ -367,7 +379,7 @@ export function getSizeMetadata(slug: string): Metadata {
   return {
     title,
     description,
-    ...buildSocialMetadata({ title, description, path: `${SIZES_ROUTE}/${slug}/` }),
+    ...buildSocialMetadata({ title, description, path: `${SIZES_ROUTE}/${slug}/`, image: packageCard(entry.packageName, description) }),
   }
 }
 
@@ -389,7 +401,13 @@ export function getArchitectureMetadata(librarySlug: string): Metadata {
   return {
     title,
     description,
-    ...buildSocialMetadata({ title, description, path: `/docs/libraries/${librarySlug}/architecture/`, hasMarkdown: doc !== null }),
+    ...buildSocialMetadata({
+      title,
+      description,
+      path: `/docs/libraries/${librarySlug}/architecture/`,
+      hasMarkdown: doc !== null,
+      image: packageCard(packageName, library?.description ?? description),
+    }),
   }
 }
 
@@ -412,6 +430,7 @@ export function getRulesMetadata(librarySlug: string): Metadata {
       description,
       path: `/docs/libraries/${librarySlug}/rules/`,
       hasMarkdown: getLibraryRules(librarySlug) !== null,
+      image: packageCard(packageName, library?.description ?? description),
     }),
   }
 }
@@ -435,7 +454,7 @@ export function getChangelogMetadata(librarySlug: string): Metadata {
   return {
     title,
     description,
-    ...buildSocialMetadata({ title, description, path }),
+    ...buildSocialMetadata({ title, description, path, image: packageCard(packageName, library?.description ?? description) }),
   }
 }
 
@@ -474,8 +493,8 @@ export function getFitAssessmentMetadata(lastReviewed: string): Metadata {
 
 /**
  * Generate metadata for an article. An article is shared as a piece of
- * writing: dated, credited, tagged, and shown with its own hero image when it
- * has one.
+ * writing: dated, credited, tagged, and shown with the card the build draws
+ * from its hero image.
  *
  * @param article - The article, as its frontmatter declares it
  * @returns Metadata with title, description, authors, keywords, canonical, both alternates, and social cards
@@ -492,7 +511,7 @@ export function getArticleMetadata(article: Article): Metadata {
       authors: [article.author],
       tags: article.tags,
     },
-    image: article.heroImage ? { url: article.heroImage, alt: article.heroAlt } : undefined,
+    image: article.heroImage ? articleCard(article.slug, article.heroAlt) : undefined,
   })
   return {
     title: article.title,

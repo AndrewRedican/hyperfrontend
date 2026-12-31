@@ -1,5 +1,6 @@
 'use client'
 
+import { canonicalHref } from '@/lib/canonical-href'
 import { formatExactCount } from '@/lib/downloads-route'
 import { useEffect, useRef, useState } from 'react'
 
@@ -84,7 +85,7 @@ function PackageTag({ pill, ref }: PackageTagProps) {
   return (
     <a
       ref={ref}
-      href={pill.href}
+      href={canonicalHref(pill.href)}
       title={pill.downloads === null ? undefined : `${formatExactCount(pill.downloads)} downloads so far`}
       className={
         pill.flagship

@@ -1,13 +1,14 @@
 import { randomBytes } from 'node:crypto'
-import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { createUint8Array } from '@hyperfrontend/immutable-api-utils/built-in-copy/typed-arrays'
+import { assertByteLength } from './assert-byte-length'
 
 /**
- * Generates cryptographically secure random values using Node.js crypto module.
+ * Generates cryptographically secure random values.
  *
- * @param byteLength - The number of random bytes to generate
+ * @param byteLength - The number of random bytes to generate, a whole number from 1 to 2³¹ − 1
  * @returns A Uint8Array containing the random bytes
  * @throws {Error} When byteLength is not provided or is zero
+ * @throws {RangeError} When byteLength is not a whole number from 1 to 2³¹ − 1
  *
  * @example Generating random bytes
  * ```typescript
@@ -16,8 +17,6 @@ import { createUint8Array } from '@hyperfrontend/immutable-api-utils/built-in-co
  * ```
  */
 export function getRandomValues(byteLength: number): Uint8Array<ArrayBuffer> {
-  if (!byteLength) {
-    throw createError('Cannot generate random values without a byte length.')
-  }
+  assertByteLength(byteLength)
   return createUint8Array(randomBytes(byteLength))
 }

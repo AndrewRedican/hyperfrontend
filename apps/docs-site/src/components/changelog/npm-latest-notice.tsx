@@ -47,7 +47,10 @@ export function NpmLatestNotice({ packageName, newestListed }: NpmLatestNoticePr
 
   if (newer === null) return null
 
-  const href = npmVersionUrl({ version: newer.version, isPrivate: false, license: '', compatibility: null, outputs: [] }, packageName)
+  const href = npmVersionUrl(
+    { version: newer.version, isPrivate: false, license: '', compatibility: null, isomorphic: false, outputs: [] },
+    packageName
+  )
   const publishedOn = newer.publishedAt === null ? null : formatArticleDate(newer.publishedAt.slice(0, 10))
 
   return (

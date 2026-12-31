@@ -1,7 +1,21 @@
+import type { ImageFacts } from './image-facts'
 import { describe, expect, it } from 'vitest'
 import { auditPages, readHead } from './page-metadata-audit'
 
-const CONTEXT = { siteUrl: 'https://www.hyperfrontend.dev', defaultTitle: 'HyperFrontend - Micro-Frontend Architecture' }
+/** The images the fixture site serves, by path. */
+const IMAGES: Record<string, ImageFacts> = {
+  '/opengraph-image.png': { format: 'png', width: 1200, height: 630 },
+  '/twitter-image.png': { format: 'png', width: 1200, height: 600 },
+  '/cards/own.png': { format: 'png', width: 1200, height: 630 },
+  '/articles/a/hero.webp': { format: 'webp', width: 1536, height: 1024 },
+}
+
+const CONTEXT = {
+  siteUrl: 'https://www.hyperfrontend.dev',
+  defaultTitle: 'HyperFrontend - Micro-Frontend Architecture',
+  defaultImage: '/opengraph-image.png',
+  readImage: (path: string): ImageFacts | null => IMAGES[path] ?? null,
+}
 const DESCRIPTION = 'Get a micro-frontend feature running in under five minutes, from installing the SDK to a host page.'
 
 /**
@@ -23,7 +37,9 @@ function page(route: string, overrides: Record<string, string | undefined> = {})
     'og:site_name': 'HyperFrontend',
     'og:locale': 'en_US',
     'og:type': 'website',
-    'og:image': `${CONTEXT.siteUrl}/opengraph-image.png`,
+    'og:image': `${CONTEXT.siteUrl}/cards/own.png`,
+    'og:image:width': '1200',
+    'og:image:height': '630',
     'og:image:alt': 'HyperFrontend &amp; friends',
     'twitter:card': 'summary_large_image',
     'twitter:title': 'Quick Start',
@@ -80,6 +96,43 @@ describe('auditPages', () => {
       'its Open Graph description differs from its description',
       'its Twitter description differs from its description',
       'twitter:card is summary, not summary_large_image',
+    ])
+  })
+
+  it('lets a page name a self-canonical page as canonical, and leaves it out of the comparison with others', () => {
+    const shared = `${CONTEXT.siteUrl}/docs/libraries/x/channel/`
+    const pages = [
+      readHead(page('/docs/libraries/x/channel/'), '/docs/libraries/x/channel/'),
+      readHead(page('/docs/libraries/x/browser/channel/', { canonical: shared, 'og:url': shared }), '/docs/libraries/x/browser/channel/'),
+    ]
+    expect(auditPages(pages, CONTEXT)).toEqual([])
+  })
+
+  it('reports a view whose card links to its own address, and a canonical page that does not name itself', () => {
+    const shared = `${CONTEXT.siteUrl}/docs/libraries/x/channel/`
+    const view = `${CONTEXT.siteUrl}/docs/libraries/x/browser/channel/`
+    const other = `${DESCRIPTION} More.`
+    const pages = [
+      readHead(page('/docs/libraries/x/channel/', { title: 'Channel' }), '/docs/libraries/x/channel/'),
+      readHead(page('/docs/libraries/x/browser/channel/', { canonical: shared }), '/docs/libraries/x/browser/channel/'),
+      readHead(
+        page('/docs/libraries/x/node/channel/', {
+          title: 'Node',
+          canonical: view,
+          'og:url': view,
+          description: other,
+          'og:description': other,
+          'twitter:description': other,
+        }),
+        '/docs/libraries/x/node/channel/'
+      ),
+    ]
+    expect(auditPages(pages, CONTEXT)).toEqual([
+      { page: '/docs/libraries/x/browser/channel/', problems: [`its card links to ${view}, not its canonical page ${shared}`] },
+      {
+        page: '/docs/libraries/x/node/channel/',
+        problems: [`canonical is ${view}, not the page's own address`, `its card links to ${view}, not the page's own address`],
+      },
     ])
   })
 
@@ -153,5 +206,53 @@ describe('auditPages', () => {
       null
     )
     expect(auditPages([own], CONTEXT)).toEqual([])
+  })
+
+  it('reports a card image hosted elsewhere', () => {
+    const html = page('/docs/quick-start/', { 'og:image': 'https://cdn.example.com/card.png' })
+    expect(auditPages([readHead(html, '/docs/quick-start/')], CONTEXT)).toEqual([
+      { page: '/docs/quick-start/', problems: ['its og:image https://cdn.example.com/card.png is not served by the site'] },
+    ])
+  })
+
+  it('reports a card image the site does not serve', () => {
+    const html = page('/docs/quick-start/', { 'twitter:image': `${CONTEXT.siteUrl}/missing.png?v=2` })
+    expect(auditPages([readHead(html, '/docs/quick-start/')], CONTEXT)).toEqual([
+      { page: '/docs/quick-start/', problems: ['its twitter:image /missing.png is not an image the site serves'] },
+    ])
+  })
+
+  it('reports a card image in a format not every link preview reads', () => {
+    const html = page('/articles/a/', { 'og:image': `${CONTEXT.siteUrl}/articles/a/hero.webp` })
+    expect(auditPages([readHead(html, '/articles/a/')], CONTEXT)).toEqual([
+      { page: '/articles/a/', problems: ['its og:image is webp, which not every link preview reads: use PNG or JPEG'] },
+    ])
+  })
+
+  it('reports a card that states a size other than its image has', () => {
+    const html = page('/docs/quick-start/', { 'og:image:height': '600' })
+    expect(auditPages([readHead(html, '/docs/quick-start/')], CONTEXT)).toEqual([
+      { page: '/docs/quick-start/', problems: ['its card states its image as 1200x600, but the file is 1200x630'] },
+    ])
+  })
+
+  it.each(['/articles/a/', '/docs/libraries/utils/data/'])("reports %s when it is shared with the site's own card", (route) => {
+    const html = page(route, { 'og:image': `${CONTEXT.siteUrl}/opengraph-image.png` })
+    expect(auditPages([readHead(html, route)], CONTEXT)).toEqual([
+      { page: route, problems: ["its card is the site's own: an article or a package page is shared with a card of its own"] },
+    ])
+  })
+
+  it("passes an article with a card of its own, and a catalogue with the site's", () => {
+    const other = `${DESCRIPTION} Every utility, listed.`
+    const catalogue = page('/docs/libraries/utils/', {
+      title: 'Utils',
+      description: other,
+      'og:description': other,
+      'twitter:description': other,
+      'og:image': `${CONTEXT.siteUrl}/opengraph-image.png`,
+    })
+    const pages = [readHead(page('/articles/a/'), '/articles/a/'), readHead(catalogue, '/docs/libraries/utils/')]
+    expect(auditPages(pages, CONTEXT)).toEqual([])
   })
 })

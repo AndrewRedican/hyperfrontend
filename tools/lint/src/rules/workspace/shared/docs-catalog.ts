@@ -17,6 +17,7 @@ import { entries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { isPublishableProject, readPackageFile, readProjectFile, resolveModule } from '@hyperfrontend/workspace/lint'
 import { listSources, readDeclarations, readSymbols } from './docs-api.ts'
+import { isomorphicGroups } from './isomorphic.ts'
 
 /** The package a route sits under, and the entry whose page it is. */
 export interface RouteOwner {
@@ -42,6 +43,19 @@ export interface DocsEntry {
   readonly source: string
   /** What the entry exports, by name. */
   readonly symbols: ReadonlyMap<string, DocsSymbol>
+  /**
+   * Where the site documents the entry's API: its own page, or for one platform's entry point of
+   * an isomorphic group, the shared page of the mirrored entry.
+   */
+  readonly documented: DocumentedPlace
+}
+
+/** A page of a package that documents an entry's API. */
+export interface DocumentedPlace {
+  /** The subpath after the package name, empty for the landing page. */
+  readonly subpath: string
+  /** The site route of the page, with a trailing slash. */
+  readonly route: string
 }
 
 /** A publishable library the site documents. */
@@ -174,6 +188,15 @@ function libraryDirectories(directory: string, found: string[] = []): string[] {
  */
 function readEntries(directory: string, route: string, exportsField: unknown, root: string): Map<string, DocsEntry> {
   const read = createMap<string, DocsEntry>()
+  // why: the site documents each platform's entry point of a mirrored entry once, on the shared page
+  const sharedOf = createMap(
+    isomorphicGroups(directory).flatMap(({ entries: mirrored }) =>
+      mirrored.flatMap(({ shared, mirrors }) =>
+        mirrors.map(({ subpath }) => [subpath.slice(2), shared === '.' ? '' : shared.slice(2)] as const)
+      )
+    )
+  )
+  const placeOf = (subpath: string): DocumentedPlace => ({ subpath, route: subpath === '' ? route : `${route}${subpath}/` })
   const manifest = join(directory, 'package.json')
   for (const [key, value] of entries(typeof exportsField === 'object' && exportsField !== null ? exportsField : {})) {
     if (key !== '.' && (!key.startsWith('./') || key.includes('*') || key === './package.json')) continue
@@ -184,7 +207,12 @@ function readEntries(directory: string, route: string, exportsField: unknown, ro
     const source = typeof target === 'string' ? resolveModule(manifest, target) : null
     if (source === null || !SOURCE.test(source)) continue
     const subpath = key === '.' ? '' : key.slice(2)
-    read.set(subpath, { subpath, route: subpath === '' ? route : `${route}${subpath}/`, source, symbols: readSymbols(source, root) })
+    read.set(subpath, {
+      ...placeOf(subpath),
+      source,
+      symbols: readSymbols(source, root),
+      documented: placeOf(sharedOf.get(subpath) ?? subpath),
+    })
   }
   return read
 }

@@ -20,6 +20,7 @@ public/llms.txt
 
 # Copied from the workspace assets/media directory at build time
 public/media/
+public/cards/
 
 # Local env files
 .env.local

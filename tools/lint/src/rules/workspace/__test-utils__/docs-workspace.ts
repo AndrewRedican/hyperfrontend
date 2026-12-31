@@ -1,6 +1,6 @@
 /**
  * A disposable workspace for the documentation-link rules: two publishable libraries with
- * entries, symbols, members and bundle globals, a utilities library, the site's pages, a guide,
+ * entries, symbols, members and bundle globals, an isomorphic library, a utilities library, the site's pages, a guide,
  * an article, a root document and committed media.
  *
  * @module rules/workspace/__test-utils__/docs-workspace
@@ -37,6 +37,17 @@ const FILES: Readonly<Record<string, string>> = {
   'package.json': stringify({ name: 'ws', repository: { url: 'git+https://github.com/org/repo.git' } }),
   'ARCHITECTURE.md': '# Architecture\n\n## Layers\n',
   'libs/alpha/project.json': PUBLISHABLE,
+  'libs/twin/project.json': stringify({
+    projectType: 'library',
+    targets: { build: {}, publish: {} },
+    metadata: { isomorphic: [{ browser: './browser', node: './node' }] },
+  }),
+  'libs/twin/package.json': stringify({
+    name: '@ws/twin',
+    exports: { './browser/wire': './src/browser/wire/index.js', './node/wire': './src/node/wire/index.js' },
+  }),
+  'libs/twin/src/browser/wire/index.ts': '/** Sends over the wire. */\nexport function twinSend(): void {}\n',
+  'libs/twin/src/node/wire/index.ts': '/** Sends over the wire. */\nexport function twinSend(): void {}\n',
   'libs/alpha/package.json': stringify({
     name: '@ws/alpha',
     exports: {

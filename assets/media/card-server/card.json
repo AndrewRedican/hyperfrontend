@@ -1,0 +1,53 @@
+{
+  "slug": "card-server",
+  "asset": "card.dark.png",
+  "generatedAt": "2026-12-31T01:03:52.238Z",
+  "sceneHash": "c73833992a1a3f4e",
+  "sourceUrl": "stage:card",
+  "profile": {
+    "id": "card",
+    "intent": "the image a shared link to a package page is previewed with",
+    "width": 1200,
+    "height": 630,
+    "scale": 2,
+    "fps": 4
+  },
+  "viewport": {
+    "width": 1200,
+    "height": 630
+  },
+  "record": {
+    "settleMs": 0,
+    "durationMs": 0
+  },
+  "startMs": 0,
+  "stills": [
+    {
+      "asset": "card.dark.png",
+      "bytes": 119385,
+      "maxBytes": 300000
+    }
+  ],
+  "variants": [
+    {
+      "theme": "dark",
+      "stills": [
+        {
+          "asset": "card.dark.png",
+          "bytes": 119385,
+          "maxBytes": 300000
+        }
+      ]
+    }
+  ],
+  "browser": {
+    "name": "chromium",
+    "version": "156.0.8078.4"
+  },
+  "determinism": {},
+  "console": {
+    "errors": 0,
+    "warnings": 0,
+    "pageErrors": 0
+  }
+}

@@ -77,4 +77,34 @@ describe('markdownToHtml', () => {
     },
     RENDER_TIMEOUT_MS
   )
+
+  it(
+    'marks a cell of one word, which no width could fold',
+    async () => {
+      const html = await markdownToHtml(['| Exit code | When |', '| --- | --- |', '| 78 | The settings file cannot be used |'].join('\n'))
+
+      expect(html).toContain('<td data-cell="word">78</td>')
+    },
+    RENDER_TIMEOUT_MS
+  )
+
+  it(
+    'leaves a cell of several words unmarked, so it keeps the floor of a sentence',
+    async () => {
+      const html = await markdownToHtml(['| Exit code | When |', '| --- | --- |', '| 78 | The settings file cannot be used |'].join('\n'))
+
+      expect(html).toContain('<td>The settings file cannot be used</td>')
+    },
+    RENDER_TIMEOUT_MS
+  )
+
+  it(
+    'marks a cell of code as code rather than as a word',
+    async () => {
+      const html = await markdownToHtml(['| Code | Means |', '| --- | --- |', '| `backup-off` | No target is set |'].join('\n'))
+
+      expect(html).toContain('<td data-cell="code">')
+    },
+    RENDER_TIMEOUT_MS
+  )
 })

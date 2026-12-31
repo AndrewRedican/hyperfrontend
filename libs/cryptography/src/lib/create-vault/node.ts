@@ -4,7 +4,7 @@ import { getRandomValues } from '../get-random-values/node'
 import { createValueCreator } from './create-value-creator'
 
 /**
- * Creates a vault that keeps labelled strings encrypted in memory under a password it generates (Node.js implementation).
+ * Creates a vault that keeps labelled strings encrypted in memory under a password it generates.
  *
  * `getPassword` hands the password out once. In single-use mode, the first read that finds a value
  * closes the vault. The password lives in the same process, so a vault keeps values out of debugger

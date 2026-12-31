@@ -459,7 +459,12 @@ export function resolveUniqueExports(exports: TypeDocNode[], lookup: Map<number,
   const byId = createMap<number, TypeDocNode>()
   const defaults: TypeDocNode[] = []
   for (const node of exports) {
-    const declaration = resolveReference(node, lookup)
+    const target = resolveReference(node, lookup)
+    // why: a shared module of an isomorphic package says on its reference which platforms declare the export, and the page renders that with the declaration
+    const declaration =
+      node.platforms === undefined || target === node
+        ? target
+        : { ...target, platforms: node.platforms, ...(node.exclusive ? { exclusive: true } : {}) }
     if (node.name === 'default' && declaration.name !== 'default') {
       defaults.push(declaration)
       continue

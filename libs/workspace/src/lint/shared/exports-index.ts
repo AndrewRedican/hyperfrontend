@@ -181,8 +181,8 @@ function declare(statement: Node, file: string, exported: boolean, found: Declar
 }
 
 /**
- * The top-level declarations of a module, in source order; a name exported through a list is
- * marked exported.
+ * The top-level declarations of a module, in source order; a name exported through a list under
+ * its own name is marked exported, and one the list renames is not.
  *
  * @param file - The absolute path
  * @returns The declarations, none when the file is missing or does not parse
@@ -192,8 +192,10 @@ function declare(statement: Node, file: string, exported: boolean, found: Declar
  * // const helper = () => 1
  * // export const { a, b } = pair
  * // export { helper }
+ * // const hidden = 2
+ * // export { hidden as shown }
  * moduleDeclarations('/repo/libs/features/src/util.ts').map(({ name, kind, exported }) => ({ name, kind, exported }))
- * // => [{ name: 'helper', kind: 'variable', exported: true }, { name: 'a', kind: 'variable', exported: true }, { name: 'b', kind: 'variable', exported: true }]
+ * // => [{ name: 'helper', kind: 'variable', exported: true }, { name: 'a', kind: 'variable', exported: true }, { name: 'b', kind: 'variable', exported: true }, { name: 'hidden', kind: 'variable', exported: false }]
  * ```
  */
 export function moduleDeclarations(file: string): readonly Declaration[] {
@@ -211,7 +213,10 @@ export function moduleDeclarations(file: string): readonly Declaration[] {
   const listed = createSet<string>()
   for (const statement of statements) {
     if (statement.kind !== 'ExportNamedDeclaration' || statement.source !== null) continue
-    for (const specifier of statement.specifiers as readonly Node[]) listed.add((specifier.local as Node).name as string)
+    for (const specifier of statement.specifiers as readonly Node[]) {
+      const local = (specifier.local as Node).name as string
+      if (nameOf(specifier.exported as Node) === local) listed.add(local)
+    }
   }
   const declarations = found.map((declaration) => (listed.has(declaration.name) ? { ...declaration, exported: true } : declaration))
   declarationsByFile.set(file, declarations)

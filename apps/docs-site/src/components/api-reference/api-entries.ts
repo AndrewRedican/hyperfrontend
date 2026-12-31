@@ -114,7 +114,7 @@ export function folderEntries(modules: ApiModule[], packageName: string, subpath
  * @returns The module, or undefined when the bundle has none for it
  */
 export function findModule(modules: ApiModule[], packageName: string, subpath: string): ApiModule | undefined {
-  return modules.find((module) => module.name === `${packageName}/${subpath}` || module.name === subpath)
+  return modules.find((module) => moduleSubpath(packageName, module.name) === subpath)
 }
 
 /**
@@ -336,7 +336,8 @@ export function pageAnchors(data: TypeDocOutput, packageName: string, subpath: s
     if (hasModules(data)) return landingAnchors(landingModel(collectModules(data)))
     return createSet(resolveUniqueExports(data.children ?? [], buildNodeLookup(data)).flatMap(declarationAnchors))
   }
-  const model = entryModel(data, packageName, subpath)
+  // why: a platform's page of a mirrored entry renders the shared module's reference
+  const model = entryModel(data, packageName, mirrorPage(data, packageName, subpath)?.shared ?? subpath)
   return model === null ? null : entryAnchors(model)
 }
 
@@ -352,10 +353,62 @@ export function pageAnchors(data: TypeDocOutput, packageName: string, subpath: s
 export function missingEntryModules(data: TypeDocOutput, packageName: string, subpaths: string[]): string[] {
   // why: a package with one entry point is converted as that entry's declarations, with no module to name
   if (!hasModules(data)) return subpaths.length > 1 ? subpaths : []
-  const modules = collectModules(data)
-  return subpaths.filter((subpath) =>
-    subpath === ''
-      ? !modules.some((module) => moduleSubpath(packageName, module.name) === '')
-      : findModule(modules, packageName, subpath) === undefined
+  // why: a platform's module of a mirrored entry is an entry point's module, though the reference documents it through the shared module
+  const subpathsWithModules = createSet(
+    (data.children ?? []).filter((child) => child.kind === ReflectionKind.Module).map((child) => moduleSubpath(packageName, child.name))
   )
+  return subpaths.filter((subpath) => !subpathsWithModules.has(subpath))
+}
+
+/** Where a platform's entry point is documented. */
+export interface MirrorPage {
+  /** The shared subpath, empty for the package root */
+  shared: string
+  /** The platform the entry point is for */
+  runtime: string
+}
+
+/**
+ * Whether a subpath is one platform's entry point of a mirrored entry, and which.
+ *
+ * @param data - TypeDoc output for the package, folded
+ * @param packageName - The package's npm name
+ * @param subpath - The entry's subpath beneath the package
+ * @returns The shared subpath and the runtime, or null for an entry point no group mirrors
+ */
+export function mirrorPage(data: TypeDocOutput, packageName: string, subpath: string): MirrorPage | null {
+  for (const child of data.children ?? []) {
+    if (child.mirrorOf === undefined || moduleSubpath(packageName, child.name) !== subpath) continue
+    const shared = (data.children ?? []).find((candidate) => candidate.mirrors?.some((mirror) => mirror.subpath === subpath))
+    const runtime = shared?.mirrors?.find((mirror) => mirror.subpath === subpath)?.runtime
+    return runtime === undefined ? null : { shared: child.mirrorOf, runtime }
+  }
+  return null
+}
+
+/**
+ * The shared subpath a subpath at or below a platform's root stands for: the place the roots'
+ * parent gives what lies below the root. It covers the platform entry points and the folders
+ * holding them alike, so every page under a root can name the shared page it is a view of.
+ *
+ * @param data - TypeDoc output for the package, folded
+ * @param subpath - A subpath beneath the package, such as `browser/channel`
+ * @returns The shared subpath, empty for the package root, or null for a subpath under no platform's root
+ *
+ * @example
+ * ```typescript
+ * sharedPlace(networkProtocolApi, 'browser/channel') // 'channel'
+ * sharedPlace(networkProtocolApi, 'browser') // ''
+ * sharedPlace(networkProtocolApi, 'queue') // null
+ * ```
+ */
+export function sharedPlace(data: TypeDocOutput, subpath: string): string | null {
+  for (const child of data.children ?? []) {
+    for (const { root } of child.mirrors ?? []) {
+      if (subpath !== root && !subpath.startsWith(`${root}/`)) continue
+      const parent = root.includes('/') ? root.slice(0, root.lastIndexOf('/')) : ''
+      return [parent, subpath.slice(root.length + 1)].filter((part) => part !== '').join('/')
+    }
+  }
+  return null
 }

@@ -2,7 +2,7 @@ import { getTimeBasedPassword } from '../get-time-based-password/browser'
 import { createTimeBasedPasswords } from './create-get-time-based-passwords'
 
 /**
- * Derives the values of the current, previous and next UTC time windows (browser implementation).
+ * Derives the values of the current, previous and next UTC time windows.
  * The adjacent windows let a receiver accept a peer whose clock is one window out of step.
  *
  * The value comes from the clock alone, with no secret mixed in, so it is not an RFC 6238 TOTP:

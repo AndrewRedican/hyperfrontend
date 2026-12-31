@@ -3,6 +3,10 @@
 Eight frameworks, eight separately built and separately deployed applications, swimming in
 one continuous scene a visitor stocks by hand.
 
+<p align="center">
+  <img width="672" height="378" src="https://www.hyperfrontend.dev/media/koi-pond-tour/poster.webp" alt="Eight koi from eight framework apps in one pond, one of them, the React koi, held under its identity card while the shoal panel lists a koi for every framework">
+</p>
+
 <!-- TODO(asset): short capture of a stocked pond, koi from several frameworks crossing, one held to its card, ripples crossing frames -->
 
 A vanilla-TS **host** owns the pond: the bed, the surface water, the pointer, the depth

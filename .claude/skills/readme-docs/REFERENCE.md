@@ -90,7 +90,7 @@ A utility package's page sits one level down: `https://www.hyperfrontend.dev/doc
 
 The first paragraph after the badges block that does not start with `<`. `lib-pkg-description` mirrors it into `package.json` `description`; write it in the README and let `--fix` copy it. The same text is the package page's search result and link-card description, so it is 70 to 160 characters and reads alone; the docs site's build fails past either bound. Offer 3 to 4 candidates with different angles before settling one.
 
-The banner does not read it: every package has a `TAGLINES` entry and the description is only the fallback. Update the entry when the description's idea changes, and keep it to two banner lines (preview it; a third line means rewrite, never shrink the type).
+The banner and the package's link card do not read it: every package has a `TAGLINES` entry and the description is only the fallback. Update the entry when the description's idea changes, and keep it to two banner lines (preview it; a third line means rewrite, never shrink the type).
 
 ### Key Features
 

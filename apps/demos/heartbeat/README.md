@@ -2,7 +2,9 @@
 
 An anatomical heart that beats: a flat-vector heart (React) whose every contraction is contract traffic, embedded same-origin by a framework-free host page that draws the rhythm as a red ECG sweep across the stage. Tap the heart for an extra pulse and the host pops a toast sticker off it; hold to pause the rhythm; keep holding to flatline it and a skull materialises over the heart until the next beat; then release and watch it recover.
 
-<!-- TODO(asset): short capture of the goo heart beating while the host ECG sweeps, then flatlining when the feature is killed -->
+<p align="center">
+  <img width="560" height="306" src="https://www.hyperfrontend.dev/media/heartbeat-flatline/hero.gif" alt="The red heart beats at 72 bpm while the host's ECG trace sweeps across the stage behind it; a press holds the heart, the rhythm stops, the trace runs flat, the FLATLINE flag lights and a pixel skull rises over the dimmed heart; on release the first beat clears the skull and the rhythm climbs back through RECOVERING">
+</p>
 
 The split is the point: the **feature owns the rhythm and renders the heart**; the **host owns every effect drawn over or around the heart**: the ECG sweep, the toast stickers (which drift past the feature's boundary, because they never lived inside it), the flatline skull, and the approval-gated heartbeat sound. Both sides display a **measured** rate derived from the beats they actually observe: the configured `set-rate` target is pacing input, never the readout.
 

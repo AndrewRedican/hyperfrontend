@@ -9,7 +9,7 @@ import { buildGuidesHref, filterGuides, GUIDE_FILTER_ALL, readGuideFilter } from
 import { GUIDE_TYPE_GROUPS } from '@/lib/guide-labels'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { useMemo } from 'react'
+import { Suspense, useMemo } from 'react'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 
 interface GuidesIndexListProps {
@@ -18,6 +18,9 @@ interface GuidesIndexListProps {
   /** Every documented package, including those without guides yet */
   packageOptions: GuidePackageOption[]
 }
+
+/** The view a reader who arrives without a query string sees: the whole corpus, unnarrowed. */
+const WHOLE_CORPUS: GuideFilter = { package: GUIDE_FILTER_ALL, type: GUIDE_FILTER_ALL, query: '' }
 
 /**
  * Problem-first guide browser: a search over the corpus, chips and pills that
@@ -34,11 +37,43 @@ interface GuidesIndexListProps {
  * @param props.packageOptions - Every documented package, including those without guides yet
  * @returns The rendered filterable guide list
  */
-export function GuidesIndexList({ guides, packageOptions }: GuidesIndexListProps) {
-  const searchParams = useSearchParams()
-  // why: A fresh filter object per render would defeat the memo below, and the params only change on navigation
-  const filter = useMemo(() => readGuideFilter(searchParams), [searchParams])
+export function GuidesIndexList(props: GuidesIndexListProps) {
+  return (
+    // why: the facets live in the query string, and useSearchParams needs a boundary to stream past during the static build; the page as built is the whole corpus, so that is what the boundary shows until the link is read, and every guide is a link in the HTML a crawler fetches
+    <Suspense fallback={<GuidesIndexView {...props} filter={WHOLE_CORPUS} />}>
+      <RoutedGuidesIndex {...props} />
+    </Suspense>
+  )
+}
 
+/**
+ * The guide browser narrowed to the view the current URL's query string names.
+ * @param props - Component props
+ * @param props.guides - Every compiled guide's index entry
+ * @param props.packageOptions - Every documented package, including those without guides yet
+ * @returns The browser for the URL's view
+ */
+function RoutedGuidesIndex(props: GuidesIndexListProps) {
+  const searchParams = useSearchParams()
+  // why: A fresh filter object per render would defeat the memo in the view, and the params only change on navigation
+  const filter = useMemo(() => readGuideFilter(searchParams), [searchParams])
+  return <GuidesIndexView {...props} filter={filter} />
+}
+
+interface GuidesIndexViewProps extends GuidesIndexListProps {
+  /** The facets the view is narrowed to */
+  filter: GuideFilter
+}
+
+/**
+ * The guide browser narrowed to one view.
+ * @param props - Component props
+ * @param props.guides - Every compiled guide's index entry
+ * @param props.packageOptions - Every documented package, including those without guides yet
+ * @param props.filter - The facets the view is narrowed to
+ * @returns The browser for that view
+ */
+function GuidesIndexView({ guides, packageOptions, filter }: GuidesIndexViewProps) {
   const presentTypes = useMemo(() => [...createSet(guides.map((guide) => guide.type))], [guides])
   const visible = useMemo(() => filterGuides(guides, filter), [guides, filter])
 

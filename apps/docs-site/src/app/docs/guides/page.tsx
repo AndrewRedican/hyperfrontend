@@ -5,7 +5,6 @@ import { JsonLd } from '@/components/json-ld'
 import { getGuideIndex, getGuidePackageOptions } from '@/lib/guides'
 import { getGuidesIndexMetadata } from '@/lib/metadata'
 import { SITE_URL } from '@/lib/site'
-import { Suspense } from 'react'
 
 export const metadata: Metadata = getGuidesIndexMetadata()
 
@@ -32,10 +31,7 @@ export default function GuidesPage() {
       />
       <h1 className="font-display text-4xl font-bold tracking-tight text-slate-900 dark:text-white">Guides &amp; Tutorials</h1>
       <div className="mt-6">
-        {/* why: The facets live in the query string, and useSearchParams needs a boundary to stream past during the static build */}
-        <Suspense fallback={<p className="text-slate-600 dark:text-slate-400">Loading guides…</p>}>
-          <GuidesIndexList guides={guides} packageOptions={packageOptions} />
-        </Suspense>
+        <GuidesIndexList guides={guides} packageOptions={packageOptions} />
       </div>
     </div>
   )

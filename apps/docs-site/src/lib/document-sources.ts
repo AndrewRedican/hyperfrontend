@@ -3,11 +3,13 @@ import type { DocumentDescriptor, DocumentKind } from './document-model'
 import type { NavItem } from './navigation'
 import { findModule, folderEntries } from '@/components/api-reference/api-entries'
 import { collectModules } from '@/components/api-reference/api-exports'
+import { importPathsPhrase } from '@/components/api-reference/api-isomorphic'
 import { entryPointLinks } from '@/components/api-reference/entry-points'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { entryPointsMarkdown, renderApiReferenceMarkdown } from './api-markdown'
 import { getAllArticles } from './articles'
+import { catalogueDocuments } from './catalogue-documents'
 import { changelogRouteFor, changelogTitleFor, getChangelogMarkdown } from './changelog'
 import { LIBRARIES, removeBadges, transformLinks } from './content'
 import {
@@ -203,8 +205,9 @@ function submoduleBody(librarySlug: string, submodulePath: string, packageName: 
   const describeEntry = (subpath: string) => getSubmoduleLead(librarySlug, subpath)
   const reference =
     api === null ? null : renderApiReferenceMarkdown(api, { packageName, subpath: submodulePath, libraryHref, describeEntry })
-  const isEntry = api !== null && findModule(collectModules(api), packageName, submodulePath) !== undefined
-  const below = api === null || isEntry ? [] : folderEntries(collectModules(api), packageName, submodulePath)
+  const module = api === null ? undefined : findModule(collectModules(api), packageName, submodulePath)
+  const isEntry = module !== undefined
+  const below = api === null || isEntry ? [] : folderEntries(collectModules(api, true), packageName, submodulePath)
   const listing =
     below.length === 0
       ? null
@@ -213,18 +216,18 @@ function submoduleBody(librarySlug: string, submodulePath: string, packageName: 
   const importPath = `${packageName}/${submodulePath}`
   const body = readme ? transformLinks(removeBadges(readme), { librarySlug, submodulePath }) : NO_SUBMODULE_README
   // why: the page heads an entry with the specifier it is imported by, and a folder that is no entry point with none
-  return withApiReference(isEntry ? withImportLine(body, importPath) : body, reference ?? listing)
+  const importLine = module?.mirrors ? `Import from ${importPathsPhrase(module.mirrors)}.` : `Import from \`${importPath}\`.`
+  return withApiReference(isEntry ? withImportLine(body, importLine) : body, reference ?? listing)
 }
 
 /**
- * A document body with the line naming the specifier it is imported by, after its title.
+ * A document body with the line naming the specifiers it is imported by, after its title.
  *
  * @param body - The document body
- * @param importPath - The import specifier
+ * @param line - The sentence naming the specifiers
  * @returns The body with the line after its H1, or at its top when it has none
  */
-function withImportLine(body: string, importPath: string): string {
-  const line = `Import from \`${importPath}\`.`
+function withImportLine(body: string, line: string): string {
   if (!body.startsWith('# ')) return `${line}\n\n${body}`
   const end = body.indexOf('\n')
   return end === -1 ? `${body}\n\n${line}` : `${body.slice(0, end)}\n\n${line}\n${body.slice(end)}`
@@ -462,8 +465,8 @@ function collectDownloadsDocument(): DocumentSource[] {
  * Pages authored directly in TSX are deliberately absent. They have no
  * markdown source, and reconstructing one from the rendered output would
  * invent a second version of the same page that nobody edits. The downloads
- * page is the one drawn from data, and its counterpart is written from that
- * data by the functions the page itself uses.
+ * page and the catalogues are drawn from data, and each counterpart is written
+ * from the data its page lists.
  *
  * @returns Every markdown-backed document, route-sorted
  */
@@ -478,6 +481,7 @@ export function collectDocuments(): DocumentSource[] {
   ]
 
   collectSubmoduleDocuments(docsNavigation, undefined, documents)
+  documents.push(...catalogueDocuments(documents))
 
   return documents.sort((a, b) => a.route.localeCompare(b.route))
 }

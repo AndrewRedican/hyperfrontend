@@ -17,7 +17,7 @@ describe('fromBase64 (node)', () => {
     expect(fromBase64(EMPTY.ENCODED)).toBe(EMPTY.DECODED)
   })
 
-  it('skips a character outside the alphabet instead of throwing', () => {
-    expect(fromBase64('SGV$sbG8=')).toBe('Hello')
+  it('throws a SyntaxError on a character outside the alphabet', () => {
+    expect(() => fromBase64('SGV$bG8=')).toThrow(SyntaxError)
   })
 })

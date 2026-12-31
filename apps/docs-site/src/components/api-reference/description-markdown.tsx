@@ -1,6 +1,7 @@
 'use client'
 
 import { CODE_WRAP_ATTRIBUTE, CODE_WRAP_FOLD, isFoldableCodeSpan } from '@/lib/code-span'
+import { useRuntimeCode } from './runtime-context'
 
 /**
  * Simple markdown-to-HTML converter for JSDoc descriptions.
@@ -117,9 +118,11 @@ interface DescriptionMarkdownProps {
  * ```
  */
 export function DescriptionMarkdown({ text, className = '', inline = false }: DescriptionMarkdownProps) {
-  if (!text) return null
+  // why: the code of a description imports one platform's entry point, and on a page of an isomorphic package it follows the runtime the page shows; its prose keeps naming paths as written
+  const shown = useRuntimeCode(text, true)
+  if (!shown) return null
 
-  const html = simpleMarkdownToHtml(text)
+  const html = simpleMarkdownToHtml(shown)
 
   // why: a description beside a property name is part of that line, and a block element inside it is not what the markup says it is
   if (inline) {

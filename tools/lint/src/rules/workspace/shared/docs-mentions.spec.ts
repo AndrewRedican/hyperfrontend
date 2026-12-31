@@ -95,6 +95,10 @@ describe('resolveMention', () => {
     ]).toEqual([`package ${ALPHA}`, `entry ${ALPHA}sub/`, `entry ${ALPHA}extra/`, 'unknown', `entry ${ALPHA}sub/`, 'exempt'])
   })
 
+  it("resolves a twin each platform of an isomorphic group declares to the mirrored entry's shared page", () => {
+    expect(resolved('twinSend', join(root, 'libs/twin/notes.md'))).toBe('symbol https://site/docs/libraries/twin/wire/#api-twinSend')
+  })
+
   it('resolves symbols at their deepest entry, or the package page when several are deepest, a lower-case name within its own entry', () => {
     expect([resolved('Widget'), resolved('sharedName'), resolved('both', SUB), resolved('Options'), resolved('both')]).toEqual([
       `symbol ${ALPHA}#api-Widget`,

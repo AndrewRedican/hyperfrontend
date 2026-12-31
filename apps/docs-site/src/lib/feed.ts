@@ -1,4 +1,5 @@
 import type { Article } from './articles'
+import { articleCard } from './social-cards'
 
 /**
  * Escape a string for use in XML text or attribute content.
@@ -55,6 +56,12 @@ export function buildArticlesFeed(articles: Article[], siteUrl: string): string 
         `    <updated>${toRfc3339(article.updated || article.date)}</updated>`,
         `    <author><name>${escapeXml(article.author)}</name></author>`,
         `    <summary>${escapeXml(article.description)}</summary>`,
+        // why: a feed reader that shows a picture beside an entry takes it from an image enclosure, and the card is framed for exactly that slot
+        ...(article.heroImage
+          ? [
+              `    <link rel="enclosure" type="image/jpeg" href="${escapeXml(`${siteUrl}${articleCard(article.slug, article.heroAlt).url}`)}"/>`,
+            ]
+          : []),
         ...(categories ? [categories] : []),
         '  </entry>',
       ].join('\n')

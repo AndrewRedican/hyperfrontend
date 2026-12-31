@@ -12,6 +12,7 @@ import { DefaultExportBadge, ExportNames } from './export-notes'
 import { headingTag } from './heading-level'
 import { HighlightMatch } from './highlight-match'
 import { ParameterList } from './parameter-list'
+import { PlatformBadge, SourceLinks } from './platform-notes'
 import { PartnerDeclaration } from './type-definition'
 import { TypeLink, TypeSegmentsText } from './type-link'
 import { getDescription, getReturnsDescription, getExamples, getParamDescriptions, signatureSegments } from './type-utils'
@@ -23,6 +24,13 @@ interface FunctionSignatureProps {
   level?: ApiHeadingLevel
 }
 
+/**
+ *
+ * @param root0
+ * @param root0.node
+ * @param root0.searchQuery
+ * @param root0.level
+ */
 export function FunctionSignature({ node, searchQuery = '', level = 3 }: FunctionSignatureProps) {
   const resolve = useTypeLinkResolver()
   const id = useApiAnchor(`api-${node.name}`)
@@ -49,6 +57,7 @@ export function FunctionSignature({ node, searchQuery = '', level = 3 }: Functio
           function
         </span>
         <DefaultExportBadge node={node} />
+        <PlatformBadge node={node} />
         {/* why: a signature folds at its own spaces; breaking it anywhere split identifiers across lines */}
         <Symbol className="api-symbol min-w-0 flex-auto text-slate-900 dark:text-white">
           <HighlightMatch text={node.name} query={searchQuery} />
@@ -87,19 +96,7 @@ export function FunctionSignature({ node, searchQuery = '', level = 3 }: Functio
 
       {node.partner && <PartnerDeclaration node={node.partner} level={level} />}
 
-      {/* Source link if available */}
-      {node.sources?.[0]?.url && (
-        <div className="mt-3">
-          <a
-            href={node.sources[0].url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-xs text-slate-500 hover:text-primary-600 dark:hover:text-primary-400"
-          >
-            View source →
-          </a>
-        </div>
-      )}
+      <SourceLinks node={node} />
     </div>
   )
 }

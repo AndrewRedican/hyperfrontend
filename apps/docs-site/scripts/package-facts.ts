@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { isArray } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
+import { isomorphicEntries } from './isomorphic-entries'
 
 /** The runtimes a compatibility row reports, in the order the row shows them. */
 const ENVIRONMENT_ORDER: readonly EnvironmentId[] = ['node', 'browser', 'webWorker']
@@ -253,6 +254,7 @@ export function readPackageFacts(libraryRoot: string, packageName: string): Pack
     version: manifest.version ?? '',
     isPrivate,
     compatibility,
+    isomorphic: isomorphicEntries(libraryRoot, packageName).length > 0,
     outputs: deriveOutputs(project.targets?.['build']?.options, manifest.sideEffects === false),
   }
 }

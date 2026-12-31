@@ -25,6 +25,7 @@
 {"package":"@hyperfrontend/builder","version":"0.8.2","publishedAt":"2026-12-24T11:46:58.317Z"}
 {"package":"@hyperfrontend/builder","version":"0.8.3","publishedAt":"2026-12-25T17:53:10.780Z"}
 {"package":"@hyperfrontend/builder","version":"0.8.4","publishedAt":"2026-12-27T11:23:52.457Z"}
+{"package":"@hyperfrontend/builder","version":"0.8.5","publishedAt":"2026-12-30T17:39:56.255Z"}
 {"package":"@hyperfrontend/cryptography","version":"0.0.1","publishedAt":"2026-02-15T07:25:23.530Z"}
 {"package":"@hyperfrontend/cryptography","version":"0.0.2","publishedAt":"2026-02-26T08:11:55.962Z"}
 {"package":"@hyperfrontend/cryptography","version":"0.0.3","publishedAt":"2026-03-02T07:35:17.591Z"}
@@ -45,6 +46,7 @@
 {"package":"@hyperfrontend/cryptography","version":"2.0.1","publishedAt":"2026-12-21T05:34:15.430Z"}
 {"package":"@hyperfrontend/cryptography","version":"2.0.2","publishedAt":"2026-12-25T17:49:19.958Z"}
 {"package":"@hyperfrontend/cryptography","version":"2.0.3","publishedAt":"2026-12-27T11:22:05.113Z"}
+{"package":"@hyperfrontend/cryptography","version":"2.0.4","publishedAt":"2026-12-30T17:33:16.807Z"}
 {"package":"@hyperfrontend/data-utils","version":"0.0.1","publishedAt":"2026-02-15T07:25:12.849Z"}
 {"package":"@hyperfrontend/data-utils","version":"0.0.2","publishedAt":"2026-02-26T08:11:14.132Z"}
 {"package":"@hyperfrontend/data-utils","version":"0.0.3","publishedAt":"2026-03-02T07:34:48.664Z"}
@@ -96,6 +98,7 @@
 {"package":"@hyperfrontend/features","version":"0.15.3","publishedAt":"2026-12-24T11:50:09.055Z"}
 {"package":"@hyperfrontend/features","version":"0.15.4","publishedAt":"2026-12-25T17:55:18.923Z"}
 {"package":"@hyperfrontend/features","version":"0.15.5","publishedAt":"2026-12-27T11:25:03.897Z"}
+{"package":"@hyperfrontend/features","version":"0.15.6","publishedAt":"2026-12-30T17:40:02.678Z"}
 {"package":"@hyperfrontend/forge","version":"0.0.0-stage","publishedAt":"2026-12-07T11:29:28.885Z"}
 {"package":"@hyperfrontend/forge","version":"0.1.0","publishedAt":"2026-12-07T11:32:07.933Z"}
 {"package":"@hyperfrontend/forge","version":"0.2.0","publishedAt":"2026-12-08T05:41:56.186Z"}
@@ -114,6 +117,7 @@
 {"package":"@hyperfrontend/forge","version":"0.13.0","publishedAt":"2026-12-26T03:44:53.125Z"}
 {"package":"@hyperfrontend/forge","version":"0.13.1","publishedAt":"2026-12-26T16:03:48.184Z"}
 {"package":"@hyperfrontend/forge","version":"0.13.2","publishedAt":"2026-12-27T11:24:17.878Z"}
+{"package":"@hyperfrontend/forge","version":"0.13.3","publishedAt":"2026-12-30T17:37:22.958Z"}
 {"package":"@hyperfrontend/function-utils","version":"0.0.1","publishedAt":"2026-02-15T07:25:12.850Z"}
 {"package":"@hyperfrontend/function-utils","version":"0.0.2","publishedAt":"2026-02-26T08:11:20.071Z"}
 {"package":"@hyperfrontend/function-utils","version":"0.0.3","publishedAt":"2026-03-02T07:34:58.568Z"}
@@ -177,6 +181,7 @@
 {"package":"@hyperfrontend/linter","version":"0.4.1","publishedAt":"2026-12-21T05:36:40.739Z"}
 {"package":"@hyperfrontend/linter","version":"0.4.2","publishedAt":"2026-12-25T17:50:15.689Z"}
 {"package":"@hyperfrontend/linter","version":"0.5.0","publishedAt":"2026-12-27T11:24:30.817Z"}
+{"package":"@hyperfrontend/linter","version":"0.6.0","publishedAt":"2026-12-30T17:36:35.093Z"}
 {"package":"@hyperfrontend/list-utils","version":"0.0.1","publishedAt":"2026-02-15T07:25:18.147Z"}
 {"package":"@hyperfrontend/list-utils","version":"0.0.2","publishedAt":"2026-02-26T08:11:35.037Z"}
 {"package":"@hyperfrontend/list-utils","version":"0.0.3","publishedAt":"2026-03-02T07:35:07.917Z"}
@@ -191,6 +196,7 @@
 {"package":"@hyperfrontend/list-utils","version":"0.1.6","publishedAt":"2026-12-21T05:32:50.210Z"}
 {"package":"@hyperfrontend/list-utils","version":"0.1.7","publishedAt":"2026-12-25T17:50:56.671Z"}
 {"package":"@hyperfrontend/list-utils","version":"0.1.8","publishedAt":"2026-12-27T11:21:38.933Z"}
+{"package":"@hyperfrontend/list-utils","version":"0.2.0","publishedAt":"2026-12-30T17:33:13.254Z"}
 {"package":"@hyperfrontend/logging","version":"0.0.1","publishedAt":"2026-02-15T07:25:22.160Z"}
 {"package":"@hyperfrontend/logging","version":"0.0.2","publishedAt":"2026-02-26T08:11:45.916Z"}
 {"package":"@hyperfrontend/logging","version":"0.0.3","publishedAt":"2026-03-02T07:35:26.976Z"}
@@ -225,6 +231,7 @@
 {"package":"@hyperfrontend/network-protocol","version":"3.0.1","publishedAt":"2026-12-21T05:36:22.213Z"}
 {"package":"@hyperfrontend/network-protocol","version":"3.0.2","publishedAt":"2026-12-25T17:49:25.770Z"}
 {"package":"@hyperfrontend/network-protocol","version":"3.0.3","publishedAt":"2026-12-27T11:21:10.024Z"}
+{"package":"@hyperfrontend/network-protocol","version":"3.0.4","publishedAt":"2026-12-30T17:33:41.526Z"}
 {"package":"@hyperfrontend/nexus","version":"0.1.0","publishedAt":"2026-02-15T07:25:27.423Z"}
 {"package":"@hyperfrontend/nexus","version":"0.1.1","publishedAt":"2026-02-26T08:12:17.219Z"}
 {"package":"@hyperfrontend/nexus","version":"1.0.0","publishedAt":"2026-03-02T07:35:43.075Z"}
@@ -248,6 +255,7 @@
 {"package":"@hyperfrontend/nexus","version":"4.0.2","publishedAt":"2026-12-21T05:32:56.117Z"}
 {"package":"@hyperfrontend/nexus","version":"4.0.3","publishedAt":"2026-12-25T17:49:30.621Z"}
 {"package":"@hyperfrontend/nexus","version":"4.0.4","publishedAt":"2026-12-27T11:21:14.855Z"}
+{"package":"@hyperfrontend/nexus","version":"4.0.5","publishedAt":"2026-12-30T17:36:18.742Z"}
 {"package":"@hyperfrontend/project-scope","version":"0.1.0","publishedAt":"2026-03-08T17:43:46.043Z"}
 {"package":"@hyperfrontend/project-scope","version":"0.2.0","publishedAt":"2026-03-16T07:10:36.455Z"}
 {"package":"@hyperfrontend/project-scope","version":"0.2.1","publishedAt":"2026-04-06T19:14:06.478Z"}
@@ -270,6 +278,7 @@
 {"package":"@hyperfrontend/project-scope","version":"0.7.1","publishedAt":"2026-12-21T05:33:56.888Z"}
 {"package":"@hyperfrontend/project-scope","version":"0.7.2","publishedAt":"2026-12-25T17:49:31.333Z"}
 {"package":"@hyperfrontend/project-scope","version":"0.7.3","publishedAt":"2026-12-27T11:25:47.082Z"}
+{"package":"@hyperfrontend/project-scope","version":"0.7.4","publishedAt":"2026-12-30T17:35:07.720Z"}
 {"package":"@hyperfrontend/questions","version":"0.1.0","publishedAt":"2026-04-20T22:07:29.211Z"}
 {"package":"@hyperfrontend/questions","version":"0.2.0","publishedAt":"2026-04-25T03:31:04.353Z"}
 {"package":"@hyperfrontend/questions","version":"0.2.1","publishedAt":"2026-06-23T10:01:35.768Z"}
@@ -310,6 +319,7 @@
 {"package":"@hyperfrontend/server","version":"0.9.0","publishedAt":"2026-12-24T11:47:17.742Z"}
 {"package":"@hyperfrontend/server","version":"0.9.1","publishedAt":"2026-12-25T17:49:57.243Z"}
 {"package":"@hyperfrontend/server","version":"0.9.2","publishedAt":"2026-12-27T11:22:12.017Z"}
+{"package":"@hyperfrontend/server","version":"0.9.3","publishedAt":"2026-12-30T17:35:16.344Z"}
 {"package":"@hyperfrontend/state-machine","version":"0.0.1","publishedAt":"2026-02-15T07:25:32.035Z"}
 {"package":"@hyperfrontend/state-machine","version":"0.0.2","publishedAt":"2026-02-26T08:12:21.712Z"}
 {"package":"@hyperfrontend/state-machine","version":"0.0.3","publishedAt":"2026-03-02T07:35:38.151Z"}
@@ -392,6 +402,7 @@
 {"package":"@hyperfrontend/ui-utils","version":"0.0.15","publishedAt":"2026-12-21T05:32:59.803Z"}
 {"package":"@hyperfrontend/ui-utils","version":"0.0.16","publishedAt":"2026-12-25T17:48:14.634Z"}
 {"package":"@hyperfrontend/ui-utils","version":"0.0.17","publishedAt":"2026-12-27T11:19:57.316Z"}
+{"package":"@hyperfrontend/ui-utils","version":"1.0.0","publishedAt":"2026-12-30T17:33:39.602Z"}
 {"package":"@hyperfrontend/versioning","version":"0.1.0","publishedAt":"2026-03-16T07:10:48.846Z"}
 {"package":"@hyperfrontend/versioning","version":"0.2.0","publishedAt":"2026-03-20T00:36:53.722Z"}
 {"package":"@hyperfrontend/versioning","version":"0.3.0","publishedAt":"2026-03-21T03:46:25.526Z"}
@@ -424,6 +435,7 @@
 {"package":"@hyperfrontend/versioning","version":"0.14.1","publishedAt":"2026-12-25T17:53:39.973Z"}
 {"package":"@hyperfrontend/versioning","version":"0.14.2","publishedAt":"2026-12-27T11:23:23.287Z"}
 {"package":"@hyperfrontend/versioning","version":"0.14.3","publishedAt":"2026-12-29T06:01:59.610Z"}
+{"package":"@hyperfrontend/versioning","version":"0.15.0","publishedAt":"2026-12-30T17:36:27.900Z"}
 {"package":"@hyperfrontend/workspace","version":"0.0.0-stage","publishedAt":"2026-11-08T19:08:42.377Z"}
 {"package":"@hyperfrontend/workspace","version":"0.1.0","publishedAt":"2026-11-08T19:34:03.091Z"}
 {"package":"@hyperfrontend/workspace","version":"0.1.1","publishedAt":"2026-11-10T03:48:34.790Z"}
@@ -454,3 +466,4 @@
 {"package":"@hyperfrontend/workspace","version":"0.13.7","publishedAt":"2026-12-27T11:25:01.200Z"}
 {"package":"@hyperfrontend/workspace","version":"0.13.8","publishedAt":"2026-12-28T00:14:32.476Z"}
 {"package":"@hyperfrontend/workspace","version":"0.14.0","publishedAt":"2026-12-29T06:04:11.624Z"}
+{"package":"@hyperfrontend/workspace","version":"0.15.0","publishedAt":"2026-12-30T17:39:58.928Z"}

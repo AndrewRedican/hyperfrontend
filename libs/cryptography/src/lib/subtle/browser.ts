@@ -13,9 +13,9 @@ const resolveSubtle = (): SubtleCrypto => {
 }
 
 /**
- * The Web Crypto `SubtleCrypto` interface, resolved from `globalThis.crypto` on
- * every access, so importing this entry never needs the global to exist and a
- * runtime without it fails at the first primitive call with a descriptive error.
+ * The runtime's Web Crypto `SubtleCrypto` interface, for the primitives this package does not
+ * wrap. A runtime that lacks Web Crypto fails at the first call, with an error naming the
+ * remedy, rather than when the entry point is imported.
  */
 export const subtle: SubtleCrypto = /*#__PURE__*/ new Proxy({} as SubtleCrypto, {
   get: (_target, property) => {

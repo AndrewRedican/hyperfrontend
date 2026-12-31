@@ -6,7 +6,7 @@ Require main entry point to re-export all secondary entry points for barrel topo
 
 This rule ensures that publishable packages with barrel topology properly re-export all secondary entry points from their main entry. This prevents APIs from being silently missing when consumers use the main entry point.
 
-It runs on the file the `.` export of the package's manifest names (its `.ts` source). Every other export key, less `./package.json` and the `exclude` option's keys, is reduced to its top-level directory (`./changelog/parse` to `changelog`), and the main entry must hold at least one `export ... from './<directory>...'` for each. Any re-export from the directory counts, named or not.
+It runs on the file the `.` export of the package's manifest names (its `.ts` source). Every other export key, less `./package.json`, the `exclude` option's keys and the platform entries of an isomorphic group, is reduced to its top-level directory (`./changelog/parse` to `changelog`), and the main entry must hold at least one `export ... from './<directory>...'` for each. Any re-export from the directory counts, named or not.
 
 ### Why?
 
@@ -18,11 +18,14 @@ It runs on the file the `.` export of the package's manifest names (its `.ts` so
 
 The `topology` option says how the library's API is laid out. Only `barrel`, the default, is checked:
 
-| Topology     | Description                                             | Checked                      |
-| ------------ | ------------------------------------------------------- | ---------------------------- |
-| `barrel`     | The main entry re-exports every secondary entry         | Yes                          |
-| `isomorphic` | Platform-specific entries such as `./browser`, `./node` | No: the rule reports nothing |
-| `fragmented` | Independent entry points                                | No: the rule reports nothing |
+| Topology     | Description                                     | Checked                      |
+| ------------ | ----------------------------------------------- | ---------------------------- |
+| `barrel`     | The main entry re-exports every secondary entry | Yes                          |
+| `fragmented` | Independent entry points                        | No: the rule reports nothing |
+
+### Isomorphic groups
+
+The platform entries of an [isomorphic group](./lib-isomorphic-entries.md), the export keys at or below the roots the library's project.json declares in `metadata.isomorphic`, are never expected in the main entry. Each mirrors the others, so one main entry cannot carry them all. A package whose exports are all platform entries has no main entry, and the rule then reports nothing.
 
 ## Examples
 
@@ -72,21 +75,28 @@ export { on, off } from './events'
 
 The rule's message suggests `export * from`, but `workspace/no-barrel-star-export` reports a star export in an `index.ts`, so name the exports.
 
-### ✅ Correct (isomorphic topology)
+### ✅ Correct (isomorphic group)
 
-With `topology: 'isomorphic'` the rule checks nothing, so a package with no main entry passes:
+With `"metadata": { "isomorphic": [{ "browser": "./browser", "node": "./node" }] }` in project.json, the main entry re-exports `./events` and leaves the platform entries out:
 
 **package.json:**
 
 ```json
 {
   "exports": {
+    ".": "./src/index.js",
+    "./events": "./src/events/index.js",
     "./browser": "./src/browser/index.js",
     "./node": "./src/node/index.js",
-    "./common": "./src/common/index.js",
     "./package.json": "./package.json"
   }
 }
+```
+
+**src/index.ts:**
+
+```typescript
+export { on, off } from './events'
 ```
 
 ## Options
@@ -97,7 +107,7 @@ interface RuleOptions {
    * API topology mode; only 'barrel' is checked.
    * @default 'barrel'
    */
-  topology?: 'barrel' | 'isomorphic' | 'fragmented'
+  topology?: 'barrel' | 'fragmented'
 
   /**
    * Export keys never expected in the main entry.
@@ -113,12 +123,6 @@ interface RuleOptions {
 
 ```javascript
 'workspace/lib-pkg-main-reexports': 'error'
-```
-
-**Isomorphic package:**
-
-```javascript
-'workspace/lib-pkg-main-reexports': ['error', { topology: 'isomorphic' }]
 ```
 
 **Barrel with exclusions:**
@@ -140,7 +144,6 @@ interface RuleOptions {
 
 - **Single entry point libraries**: If your package only has `.` and `./package.json` exports
 - **Intentionally fragmented APIs**: When entry points are designed to be independent
-- **Platform-specific libraries**: Set `isomorphic` topology, which switches the check off for the package
 
 ## Nested Entry Points
 

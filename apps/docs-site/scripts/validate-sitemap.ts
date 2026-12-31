@@ -6,6 +6,7 @@ import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
 import { logger } from '@hyperfrontend/logging'
 import sitemap from '../src/app/sitemap'
 import { getPendingChangelogRoutes } from '../src/lib/changelog'
+import { sharedPageRoute } from '../src/lib/mirror-routes'
 
 logger.setLogLevel('log')
 
@@ -58,11 +59,26 @@ async function validateSitemap(): Promise<void> {
   const pendingReleases = createSet(getPendingChangelogRoutes().map((route) => `${route}/`))
 
   const routes = await collectFilesystemRoutes()
-  const missing = routes.filter((route) => !sitemapPaths.has(route) && !SITEMAP_EXEMPT_ROUTES.has(route) && !pendingReleases.has(route))
+  // why: a platform's page of an isomorphic API names its shared page as canonical, and a sitemap lists canonical pages only
+  const views = routes.filter((route) => sharedPageRoute(route) !== null)
+  const missing = routes.filter(
+    (route) => !sitemapPaths.has(route) && !SITEMAP_EXEMPT_ROUTES.has(route) && !pendingReleases.has(route) && !views.includes(route)
+  )
+  const listedViews = views.filter((route) => sitemapPaths.has(route))
 
   logger.log(`📄 Filesystem routes: ${routes.length}`)
   logger.log(`🔗 Sitemap URLs:      ${sitemapPaths.size}`)
-  logger.log(`⏳ Awaiting a release: ${pendingReleases.size}\n`)
+  logger.log(`⏳ Awaiting a release: ${pendingReleases.size}`)
+  logger.log(`🪞 Shared-page views: ${views.length}\n`)
+
+  if (listedViews.length > 0) {
+    logger.error('❌ Pages listed in the sitemap that name another page as canonical:')
+    for (const route of listedViews) {
+      logger.error(`  ${route} → ${sharedPageRoute(route)}`)
+    }
+    logger.error('\nList the shared page instead: remove the route from the navigation data or the static page list in src/app/sitemap.ts.')
+    process.exit(1)
+  }
 
   if (missing.length > 0) {
     logger.error('❌ Routes missing from the sitemap:')

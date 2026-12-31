@@ -17,6 +17,9 @@ Generators create compliant configs (the `library` generator writes `package.jso
 | `lib-project-version-targets` | Publishable has `version` + `version-check` targets                                                                     |
 | `lib-project-bundle-config`   | IIFE/UMD have both `entry` + `globalName`                                                                               |
 | `lib-project-compatibility`   | Publishable libs declare metadata.compatibility with legal environments and operating systems the pipeline runs them on |
+| `lib-isomorphic-entries`      | `metadata.isomorphic` groups are well formed; every entry point below a group's roots has its mirror on each platform   |
+| `lib-isomorphic-exports`      | Mirrors export the same names, each type declared once; `src/isomorphic-types.spec.ts` proves each value's type is one  |
+| `lib-isomorphic-docs`         | Every platform's declaration of an isomorphic export carries the same JSDoc                                             |
 | `lib-project-readme-media`    | `namedInputs.readmeMedia` lists the media records the build reads for the README: the banner's and each region's scene  |
 | `lib-pkg-fields`              | name, description, license, sideEffects, engines, keywords                                                              |
 | `lib-pkg-inherited-fields`    | No `repository`, `bugs`, `homepage` or `author`: the build writes them from the root manifest, adding `directory`       |
@@ -54,6 +57,23 @@ Generators create compliant configs (the `library` generator writes `package.jso
 ```
 
 Each entry point `index.ts` requires a `@module` JSDoc header — see `lib-require-module-header`.
+
+### Isomorphic entry points
+
+A library offering one API through a separate implementation per runtime declares the platforms in `project.json`:
+
+```json
+{ "metadata": { "isomorphic": [{ "browser": "./browser", "node": "./node" }] } }
+```
+
+- Runtimes are `browser`, `node` and `webWorker`. Roots are sibling export keys.
+- Every export at or below one root needs its mirror at the same place below every other root, at any depth: `./browser/channel` needs `./node/channel`.
+- The docs site documents the pair once, under the shared subpath (`./channel`; `.` for the roots). No entry point may take that key.
+- A type is declared once, in shared code, and re-exported by each platform. A value may be declared per platform, with the same name and the same JSDoc. Platform-specific facts go in the entry module's `@module` header.
+- Create an empty `src/isomorphic-types.spec.ts`, then run `node tools/lint/bin/lint.ts <library> --fix` to write the type proof. Run it again whenever a mirrored value is added or renamed.
+- Behaviour the types cannot prove, such as equal outputs and equal errors, belongs in a spec that runs both platforms, like `libs/cryptography/src/isomorphic-contract.spec.ts`.
+
+The rule docs under `tools/lint/docs/rules/lib-isomorphic-*.md` hold the details.
 
 ---
 

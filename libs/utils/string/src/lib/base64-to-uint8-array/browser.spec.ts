@@ -32,7 +32,7 @@ describe('base64ToUint8Array (browser)', () => {
     expect(base64ToUint8Array(NON_ASCII.ENCODED).buffer).not.toBe(first.buffer)
   })
 
-  it('throws an InvalidCharacterError on a character outside the alphabet', () => {
-    expect(() => base64ToUint8Array('SGV$bG8=')).toThrow(expect.objectContaining({ name: 'InvalidCharacterError' }))
+  it('throws a SyntaxError on a character outside the alphabet', () => {
+    expect(() => base64ToUint8Array('SGV$bG8=')).toThrow(SyntaxError)
   })
 })

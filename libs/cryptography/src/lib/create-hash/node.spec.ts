@@ -14,4 +14,8 @@ describe('createHash (node)', () => {
   it('throws error for unsupported algorithm', async () => {
     await expect(createHash(testData, 'unsupported-algorithm' as any)).rejects.toThrow('Error creating hash')
   })
+
+  it('throws error for data that is not a string', async () => {
+    await expect(createHash(42 as any)).rejects.toThrow('Error creating hash')
+  })
 })

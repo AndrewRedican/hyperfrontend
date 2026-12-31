@@ -1,5 +1,6 @@
 import { codeLayoutTransformer } from '@/lib/code-layout'
 import { CODE_WRAP_ATTRIBUTE, CODE_WRAP_FOLD, isFoldableCodeSpan } from '@/lib/code-span'
+import { rehypeCanonicalLinks, rehypeHeadingIds } from '@/lib/rehype-discoverable'
 import { CODE_THEMES } from '@/lib/shiki-theme'
 import {
   findThemedVariants,
@@ -20,7 +21,7 @@ import { isFinite as isFiniteNumber } from '@hyperfrontend/immutable-api-utils/b
 /** Class the scroll box around a rendered table carries; sized in `globals.css`. */
 const TABLE_SCROLL_CLASS = 'table-scroll'
 
-/** Attribute a table cell carries when it holds nothing but code spans, so the stylesheet can keep it on one line. */
+/** Attribute a table cell carries when it holds nothing but code spans (`code`) or a single word (`word`), so the stylesheet can size it as the name or value it is. */
 const CODE_CELL_ATTRIBUTE = 'data-cell'
 
 /**
@@ -45,7 +46,9 @@ const CODE_CELL_ATTRIBUTE = 'data-cell'
  * lets it fold, where every other span is held to one line. A picture that
  * points at a committed media asset whose record lists dark and light
  * variants becomes a pair of images the stylesheet chooses between by theme,
- * so a light page never shows a dark recording.
+ * so a light page never shows a dark recording. Every heading carries the id
+ * its section is linked by, and every link to a page of the site is written
+ * in the trailing-slash form the page names canonical.
  *
  * @param markdown - The markdown string to convert
  * @returns A promise that resolves to the HTML string
@@ -61,6 +64,8 @@ export async function markdownToHtml(markdown: string): Promise<string> {
     .use(rehypeCodeCells)
     .use(rehypeFoldableCodeSpans)
     .use(rehypeThemedMedia)
+    .use(rehypeHeadingIds)
+    .use(rehypeCanonicalLinks)
     .use(rehypeShiki, {
       themes: CODE_THEMES,
       defaultColor: false,
@@ -181,7 +186,8 @@ function wrapTables(node: WrappableNode): void {
 }
 
 /**
- * Rehype plugin that marks table cells made only of code spans.
+ * Rehype plugin that marks table cells made only of code spans, and cells of a
+ * single word.
  *
  * A reference table's identifier column (a handler name, an event, a path) is
  * the column a reader scans, and it is the one the browser squeezes hardest
@@ -190,6 +196,10 @@ function wrapTables(node: WrappableNode): void {
  * is known: a cell whose children are code elements, and at most the
  * whitespace and punctuation between them, is one identifier or a short list
  * of them.
+ *
+ * A cell of one word (an exit code, a default, a mark in a support matrix)
+ * cannot fold, so the floor the stylesheet gives a prose cell on a phone only
+ * widens its column; it is marked so the floor passes it by.
  *
  * @returns The tree transformer
  */
@@ -209,8 +219,9 @@ function markCodeCells(node: WrappableNode): void {
     return
   }
   for (const child of node.children) {
-    if (child.type === 'element' && (child.tagName === 'td' || child.tagName === 'th') && isCodeOnly(child)) {
-      child.properties = { ...child.properties, [CODE_CELL_ATTRIBUTE]: 'code' }
+    if (child.type === 'element' && (child.tagName === 'td' || child.tagName === 'th')) {
+      const kind = isCodeOnly(child) ? 'code' : isOneWord(child) ? 'word' : null
+      if (kind !== null) child.properties = { ...child.properties, [CODE_CELL_ATTRIBUTE]: kind }
     }
     markCodeCells(child)
   }
@@ -245,6 +256,16 @@ function isCodeOnly(cell: WrappableNode): boolean {
     return false
   }
   return codeSpans > 0
+}
+
+/**
+ * Whether a cell's text is one word: something, and no whitespace inside it.
+ *
+ * @param cell - The table cell being judged
+ * @returns True for a cell no width could fold
+ */
+function isOneWord(cell: WrappableNode): boolean {
+  return /^\S+$/.test(textOf(cell).trim())
 }
 
 /**
@@ -395,7 +416,13 @@ function swapThemedMedia(node: WrappableNode): void {
  */
 export async function markdownToInlineHtml(markdown: string): Promise<string> {
   // why: a sentence's code spans are held to one line by the same rule a document's are, so a long one is marked the same way
-  const result = await remark().use(remarkGfm).use(remarkRehype).use(rehypeFoldableCodeSpans).use(rehypeStringify).process(markdown)
+  const result = await remark()
+    .use(remarkGfm)
+    .use(remarkRehype)
+    .use(rehypeFoldableCodeSpans)
+    .use(rehypeCanonicalLinks)
+    .use(rehypeStringify)
+    .process(markdown)
   return result
     .toString()
     .trim()

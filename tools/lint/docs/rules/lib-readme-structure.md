@@ -35,6 +35,14 @@ A tooling package (one listed in `TOOLING_PACKAGES` in `tools/package/src/readme
 
 The badge in any other README is reported: `The Unpacked size badge is not among the badges this package's README carries`.
 
+An isomorphic package, one whose project.json declares at least one well-formed group in `metadata.isomorphic` (see [lib-isomorphic-entries](./lib-isomorphic-entries.md)), closes its block on one more badge, linked nowhere. A package counts once any of its entry points is isomorphic:
+
+| Badge      | Image                                                                |
+| ---------- | -------------------------------------------------------------------- |
+| Isomorphic | `https://stats.hyperfrontend.dev/v1/badges/<package>/isomorphic.svg` |
+
+The badge in the README of a package that declares no isomorphic entry points is reported: `The Isomorphic badge is not among the badges this package's README carries`. The statistics service marks the packages its `isomorphic` list names, which [statistics-packages](./statistics-packages.md) keeps in step with the same declaration.
+
 The badges are the ones `tools/package/src/readme/badges.ts` describes, which the generator writes. A build or coverage badge must name the README's own project, and a package badge the README's own package, so a block copied from another README, or a rename that missed a badge, is reported: `The npm version badge names @hyperfrontend/other; this README's package is @hyperfrontend/utils`.
 
 ### Short Description

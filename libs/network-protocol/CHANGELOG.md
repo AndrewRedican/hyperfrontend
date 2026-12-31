@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [3.0.5](https://github.com/AndrewRedican/hyperfrontend/compare/b116187d1eaa8d44674db1a8b25586ba2dc173a1...bdb3cd7ef738bbf8409fc435b239870d671765b9) - 2026-12-31
+
+### Breaking Changes
+
+- **BREAKING** **lib-string-utils:** throw a syntax error on malformed base64 on every platform
+
+### Dependency Updates
+
+- **lib-cryptography:** accept and refuse the same inputs on every platform
+- **BREAKING** **lib-string-utils:** throw a syntax error on malformed base64 on every platform
+
 ## [3.0.4](https://github.com/AndrewRedican/hyperfrontend/compare/a96ed18f21cce5d110ba03d41a1ff6a0821dc62d...f7a86a23a6540d775bed017eaaab42a7cad2edff) - 2026-12-30
 
 ### Dependency Updates

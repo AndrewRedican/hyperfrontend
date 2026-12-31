@@ -64,6 +64,36 @@ export interface TypeDocNode {
    * that name, documented with it under one anchor. Set by the site.
    */
   partner?: TypeDocNode
+  /**
+   * The platforms of an isomorphic package that export the declaration, each with its own
+   * import path and source: every platform for an isomorphic export, one for an export only
+   * that platform has. Set by the site on the shared module of a mirrored entry.
+   */
+  platforms?: PlatformDeclaration[]
+  /** Whether only the platforms in `platforms` export the declaration, not every platform of its entry. Set by the site. */
+  exclusive?: boolean
+  /** On a platform's module of a mirrored entry: the subpath of the shared module documenting it. Set by the site. */
+  mirrorOf?: string
+  /** On the shared module of a mirrored entry: the platform modules it stands for, in the order the group names them. Set by the site. */
+  mirrors?: IsomorphicMirror[]
+}
+
+/** One platform's entry point of a mirrored entry. */
+export interface IsomorphicMirror {
+  /** The runtime: `browser`, `node` or `webWorker` */
+  runtime: string
+  /** The subpath beneath the package of the root the group declares for this runtime, such as `browser` */
+  root: string
+  /** The entry's subpath beneath the package, such as `browser/channel` */
+  subpath: string
+  /** The specifier a consumer imports it by */
+  importPath: string
+}
+
+/** One platform's declaration of an export of a mirrored entry. */
+export interface PlatformDeclaration extends IsomorphicMirror {
+  /** Where this platform declares it */
+  sources?: Source[]
 }
 
 /** Function or method signature */

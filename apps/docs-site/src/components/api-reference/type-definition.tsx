@@ -11,6 +11,7 @@ import { DefaultExportBadge, ExportNames, ExtendsNote } from './export-notes'
 import { headingTag } from './heading-level'
 import { HighlightMatch } from './highlight-match'
 import { AccessorEntry, ConstructorEntry, MethodEntry, PropertyEntry } from './member-list'
+import { PlatformBadge, SourceLinks } from './platform-notes'
 import { TYPE_EXPRESSION_ATTRIBUTES, TypeLink } from './type-link'
 import { getDescription, getExamples } from './type-utils'
 import { ReflectionKind } from './types'
@@ -77,6 +78,13 @@ export function PartnerDeclaration({ node, level }: PartnerDeclarationProps) {
   )
 }
 
+/**
+ *
+ * @param root0
+ * @param root0.node
+ * @param root0.searchQuery
+ * @param root0.level
+ */
 export function TypeDefinition({ node, searchQuery = '', level = 3 }: TypeDefinitionProps) {
   const id = useApiAnchor(`api-${node.name}`)
   const Symbol = headingTag(level)
@@ -99,6 +107,7 @@ export function TypeDefinition({ node, searchQuery = '', level = 3 }: TypeDefini
         {id && <AnchorLink id={id} />}
         <span className={`api-kind px-2 py-0.5 font-medium rounded-sm ${kindColor} shrink-0`}>{kindLabel}</span>
         <DefaultExportBadge node={node} />
+        <PlatformBadge node={node} />
         <Symbol className="api-symbol min-w-0 flex-auto text-slate-900 dark:text-white">
           <HighlightMatch text={node.name} query={searchQuery} />
         </Symbol>
@@ -190,19 +199,7 @@ export function TypeDefinition({ node, searchQuery = '', level = 3 }: TypeDefini
 
       {node.partner && <PartnerDeclaration node={node.partner} level={level} />}
 
-      {/* Source link if available */}
-      {node.sources?.[0]?.url && (
-        <div className="mt-3">
-          <a
-            href={node.sources[0].url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-xs text-slate-500 hover:text-primary-600 dark:hover:text-primary-400"
-          >
-            View source →
-          </a>
-        </div>
-      )}
+      <SourceLinks node={node} />
     </div>
   )
 }

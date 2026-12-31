@@ -78,27 +78,41 @@ async function ask(path: string, signal: AbortSignal): Promise<unknown> {
 }
 
 /**
- * The shape of the page while its first answer is on the way.
- * @returns Placeholder blocks where the figures and the first rows will be.
+ * The shape of the page while its first answer is on the way: each section's heading, with the
+ * id the index links it by, over placeholder blocks where its figures and rows will be. The
+ * headings are served in the page's HTML, so the index's links resolve before the answer does.
+ * @returns The section headings, each over its placeholder blocks.
  */
 function Placeholder() {
   return (
-    <div className="size-placeholder" aria-hidden="true">
-      <div className="size-placeholder__row">
-        <span />
-        <span />
-      </div>
-      <div className="size-placeholder__cards">
-        <span />
-        <span />
-      </div>
-      <div className="size-placeholder__lines">
-        <span />
-        <span />
-        <span />
-        <span />
-      </div>
-    </div>
+    <>
+      {SECTIONS.map((section, index) => (
+        <section key={section.anchor} className="size-section">
+          <H2 id={section.anchor} className={HEADING}>
+            {section.title}
+          </H2>
+          <div className="size-placeholder" aria-hidden="true">
+            {index === 0 ? (
+              <>
+                <div className="size-placeholder__row">
+                  <span />
+                  <span />
+                </div>
+                <div className="size-placeholder__cards">
+                  <span />
+                  <span />
+                </div>
+              </>
+            ) : (
+              <div className="size-placeholder__lines">
+                <span />
+                <span />
+              </div>
+            )}
+          </div>
+        </section>
+      ))}
+    </>
   )
 }
 

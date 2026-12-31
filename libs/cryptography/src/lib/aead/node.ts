@@ -3,7 +3,7 @@ import { createOpen } from './create-open'
 import { createSeal } from './create-seal'
 
 /**
- * Seals a plaintext with AES-GCM under a caller-supplied key and nonce (Node.js implementation).
+ * Seals a plaintext with AES-GCM under a caller-supplied key and nonce.
  *
  * @param key - An AES-GCM key permitted to encrypt
  * @param nonce - A 12-byte nonce never reused under this key
@@ -14,7 +14,7 @@ import { createSeal } from './create-seal'
 export const seal = /*#__PURE__*/ createSeal(subtle)
 
 /**
- * Opens a sealed message with AES-GCM under a caller-supplied key and nonce (Node.js implementation).
+ * Opens a sealed message with AES-GCM under a caller-supplied key and nonce.
  *
  * @param key - An AES-GCM key permitted to decrypt
  * @param nonce - The 12-byte nonce the message was sealed with

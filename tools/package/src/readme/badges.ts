@@ -144,6 +144,9 @@ const TREE_SHAKING = packageBadge(
   (subject) => `${sizePage(subject.packageName)}#exports`
 )
 
+/** Whether a package gives one API on more than one platform, each from an implementation of its own. */
+const ISOMORPHIC = packageBadge('Isomorphic badge', 'Isomorphic', 'isomorphic', () => null)
+
 /** What an install writes to disk for a package itself. */
 const UNPACKED = packageBadge('Unpacked size badge', 'Unpacked size', 'unpacked', (subject) => sizePage(subject.packageName))
 
@@ -164,22 +167,26 @@ export const TOOLING_PACKAGES: readonly string[] = freeze([
 export const TOOLING_BADGES: readonly ReadmeBadge[] = freeze([...SHARED_BADGES, TREE_SHAKING, UNPACKED])
 
 /** Every badge a library README may carry, which is what an image is recognised among. */
-export const KNOWN_BADGES: readonly ReadmeBadge[] = freeze([...SHARED_BADGES, TREE_SHAKING, UNPACKED])
+export const KNOWN_BADGES: readonly ReadmeBadge[] = freeze([...SHARED_BADGES, TREE_SHAKING, UNPACKED, ISOMORPHIC])
 
 /**
- * The badges the README of a package carries: a library's, and for a tooling package its unpacked size after them.
+ * The badges the README of a package carries: a library's, for a tooling package its unpacked size after them, and for an isomorphic
+ * package the isomorphic badge last.
  *
  * @param packageName - The package's full name
+ * @param isomorphic - Whether its library declares isomorphic entry points in its project.json
  * @returns The badges, in the order of the README's two rows
  *
  * @example
  * ```typescript
  * libraryBadges('@hyperfrontend/builder').at(-1)?.name // => 'Unpacked size badge'
  * libraryBadges('@hyperfrontend/nexus').at(-1)?.name // => 'Tree-shakeable badge'
+ * libraryBadges('@hyperfrontend/string-utils', true).at(-1)?.name // => 'Isomorphic badge'
  * ```
  */
-export function libraryBadges(packageName: string): readonly ReadmeBadge[] {
-  return TOOLING_PACKAGES.includes(packageName) ? TOOLING_BADGES : LIBRARY_BADGES
+export function libraryBadges(packageName: string, isomorphic = false): readonly ReadmeBadge[] {
+  const badges = TOOLING_PACKAGES.includes(packageName) ? TOOLING_BADGES : LIBRARY_BADGES
+  return isomorphic ? [...badges, ISOMORPHIC] : badges
 }
 
 /** How many badges a library's first row holds. */
@@ -261,6 +268,7 @@ function badgeMarkup(badge: ReadmeBadge, subject: BadgeSubject): string[] {
  *
  * @param subject - The project and package
  * @param published - Whether npm has the package
+ * @param isomorphic - Whether its library declares isomorphic entry points in its project.json
  * @returns The block's markup, without a trailing line break
  *
  * @example
@@ -268,7 +276,7 @@ function badgeMarkup(badge: ReadmeBadge, subject: BadgeSubject): string[] {
  * libraryBadgeBlock({ project: 'lib-web-worker', packageName: '@hyperfrontend/web-worker' }, false).split('\n')[0] // => '<p align="center">'
  * ```
  */
-export function libraryBadgeBlock(subject: BadgeSubject, published: boolean): string {
+export function libraryBadgeBlock(subject: BadgeSubject, published: boolean, isomorphic = false): string {
   const row = (badges: readonly ReadmeBadge[]): string[] => [
     '<p align="center">',
     ...badges.flatMap((badge) => {
@@ -283,7 +291,7 @@ export function libraryBadgeBlock(subject: BadgeSubject, published: boolean): st
     }),
     '</p>',
   ]
-  const badges = libraryBadges(subject.packageName)
+  const badges = libraryBadges(subject.packageName, isomorphic)
   const rows = published ? [row(badges.slice(0, FIRST_ROW)), row(badges.slice(FIRST_ROW))] : [row(UNPUBLISHED_BADGES)]
   return rows.flat().join('\n')
 }

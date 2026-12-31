@@ -11,11 +11,12 @@ const ICON_SOURCES: Record<NavIconKind, IconSourcePair> = {
   package: { light: '/nav/package-light.svg', dark: '/nav/package-dark.svg' },
   architecture: { light: '/nav/architecture-light.svg', dark: '/nav/architecture-dark.svg' },
   submodule: { light: '/nav/submodule-light.svg', dark: '/nav/submodule-dark.svg' },
+  isomorphic: { light: '/nav/isomorphic-light.svg', dark: '/nav/isomorphic-dark.svg' },
 }
 
 /** Props for {@link NavItemIcon}. */
 interface NavItemIconProps {
-  /** Whether the entry is a published package, an architecture document, or a nested submodule. */
+  /** Whether the entry is a published package, an architecture document, a nested submodule, or the shared page of an isomorphic entry. */
   kind: NavIconKind
   /** Sizing classes for the icon. Defaults to `h-5 w-5`. */
   className?: string

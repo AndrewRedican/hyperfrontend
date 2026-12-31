@@ -1,11 +1,11 @@
 {
   "name": "@hyperfrontend/server",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "description": "Build Node.js HTTP services that start, stop and fail cleanly, with sign-in, storage and scheduled jobs built in.",
   "license": "MIT",
   "type": "module",
   "dependencies": {
-    "@hyperfrontend/cryptography": "2.0.4",
+    "@hyperfrontend/cryptography": "2.0.5",
     "@hyperfrontend/immutable-api-utils": "1.0.10",
     "@hyperfrontend/project-scope": "0.7.4"
   },

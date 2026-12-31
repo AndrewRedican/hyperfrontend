@@ -152,7 +152,7 @@ export function defineStatistics(deps: StatisticsDeps): ServiceDefinition<typeof
               downloads: route('GET', '/v1/downloads', (request) => answerDownloads(held.history, request.query.get('since'))),
               packages: route('GET', '/v1/packages', () => answerPackages(settings.packages, held)),
               releases: route('GET', '/v1/releases', () => answerReleases(settings.packages, held.facts)),
-              ...badgeRoutes({ packages: settings.packages, held }),
+              ...badgeRoutes({ packages: settings.packages, isomorphic: settings.isomorphic, held }),
               ...sizeRoutes({
                 packages: settings.packages,
                 held,

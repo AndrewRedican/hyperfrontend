@@ -52,15 +52,16 @@ export interface Library {
 }
 
 /**
- * Every publishable library in the workspace, in a stable order.
+ * Every library in the workspace, published or withheld, in a stable order.
  *
  * Read from the workspace rather than listed by hand, so a package added to
- * `libs/` gets its banner and its compatibility strip on the next recording
- * without anyone remembering to add it here.
+ * `libs/` gets its assets on the next recording without anyone remembering to
+ * add it here. A withheld package has no registry page for a banner to top,
+ * but the documentation site may still give it pages of its own.
  *
  * @returns The libraries, sorted by directory.
  */
-export function publishableLibraries(): readonly Library[] {
+export function workspaceLibraries(): readonly Library[] {
   const dirs: string[] = []
   // why: a directory under libs/ that carries a manifest is a library; one that does not (libs/utils, libs/integrations) holds libraries one level down
   const collect = (parent: string): void => {
@@ -84,5 +85,15 @@ export function publishableLibraries(): readonly Library[] {
       const shortName = manifest.name.startsWith(SCOPE) ? manifest.name.slice(SCOPE.length) : manifest.name
       return { dir, manifest, project, shortName }
     })
-    .filter((library) => library.manifest.private !== true)
+}
+
+/**
+ * Every publishable library in the workspace, in a stable order: the ones
+ * with a registry page, which is where a banner and a compatibility strip are
+ * shown.
+ *
+ * @returns The libraries, sorted by directory.
+ */
+export function publishableLibraries(): readonly Library[] {
+  return workspaceLibraries().filter((library) => library.manifest.private !== true)
 }

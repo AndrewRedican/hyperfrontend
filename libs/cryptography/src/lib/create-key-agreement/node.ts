@@ -2,7 +2,7 @@ import { subtle } from '../subtle/node'
 import { createKeyAgreementFactory } from './create-key-agreement'
 
 /**
- * Creates an ephemeral P-256 key agreement backed by the Node.js crypto module.
+ * Creates an ephemeral P-256 key agreement.
  *
  * @returns A fresh agreement exposing this side's public key and `deriveSecret`
  */

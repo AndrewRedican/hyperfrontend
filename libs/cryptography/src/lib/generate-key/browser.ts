@@ -4,7 +4,7 @@ import { createKeyGenerator } from './create-key-generator'
 
 /**
  * Derives the non-extractable AES-GCM-256 key that `encrypt` and `decrypt` use from a password and a salt,
- * with PBKDF2 under `keyStretchingConfig` (browser implementation).
+ * with PBKDF2 under `keyStretchingConfig`.
  *
  * @param password - The password; a non-empty string
  * @param salt - The salt, such as the first 16 bytes of an `encrypt` result

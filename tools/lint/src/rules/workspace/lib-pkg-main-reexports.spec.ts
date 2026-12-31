@@ -18,14 +18,19 @@ let count = 0
  * @param exports - The manifest's exports, or undefined for none
  * @param publishable - Whether the project file makes it publishable
  * @param manifest - Whether it has a manifest
+ * @param metadata - The project file's metadata, or undefined for none
  * @returns The library's root
  */
-function library(exports: unknown, publishable = true, manifest = true): string {
+function library(exports: unknown, publishable = true, manifest = true, metadata?: unknown): string {
   count += 1
   const name = `lib${count}`
   DIR.write(
     `${name}/project.json`,
-    JSON.stringify({ projectType: 'library', targets: publishable ? { build: {}, publish: {} } : { build: {} } })
+    JSON.stringify({
+      projectType: 'library',
+      targets: publishable ? { build: {}, publish: {} } : { build: {} },
+      ...(metadata === undefined ? {} : { metadata }),
+    })
   )
   if (manifest) DIR.write(`${name}/package.json`, JSON.stringify(exports === undefined ? { name: 'x' } : { name: 'x', exports }))
   return DIR.resolve(name)
@@ -78,6 +83,20 @@ function missing(name: string, root: string, text: string, missing: readonly str
 
 const barrel = library(BARREL)
 
+/** A barrel library with an isomorphic group: its platform entries, at any depth, are mirrors. */
+const isomorphic = library(
+  {
+    ...BARREL,
+    './browser': './src/browser/index.js',
+    './node': './src/node/index.js',
+    './browser/wire': './src/browser/wire/index.js',
+    './node/wire': './src/node/wire/index.js',
+  },
+  true,
+  true,
+  { isomorphic: [{ browser: './browser', node: './node' }] }
+)
+
 testRule(rule, {
   valid: [
     lint(
@@ -85,6 +104,12 @@ testRule(rule, {
       barrel,
       'src/index.ts',
       "export * from './actions'\nexport { a } from './events/deep'"
+    ),
+    lint(
+      'a main entry leaving out the platform entries of an isomorphic group',
+      isomorphic,
+      'src/index.ts',
+      "export * from './actions'\nexport * from './events'"
     ),
     lint('a secondary entry', barrel, 'src/actions/index.ts', "export * from './create'"),
     lint('another topology', barrel, 'src/index.ts', 'export const v = 1', { topology: 'fragmented' }),
@@ -122,6 +147,7 @@ testRule(rule, {
   ],
   invalid: [
     missing('a missing re-export', barrel, "export * from './actions'", ['events']),
+    missing('a missing re-export beside an isomorphic group', isomorphic, "export * from './actions'", ['events']),
     missing('every re-export missing, external re-exports ignored', barrel, "export * from 'lodash'", ['actions', 'events']),
     missing('a re-export named without a source', barrel, 'const a = 1\nexport { a }', ['actions', 'events']),
     missing(
@@ -131,7 +157,7 @@ testRule(rule, {
       ['extra']
     ),
   ].map((item, index) =>
-    index >= 2 ? { ...item, errors: item.errors.map((error) => ({ ...error, endLine: 2, endColumn: index === 2 ? 13 : 19 })) } : item
+    index >= 3 ? { ...item, errors: item.errors.map((error) => ({ ...error, endLine: 2, endColumn: index === 3 ? 13 : 19 })) } : item
   ),
 })
 

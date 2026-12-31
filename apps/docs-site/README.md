@@ -262,6 +262,11 @@ is the case worth remembering: the workspace has a CONTRIBUTING.md, but that pag
 hand-written and says something shorter, so publishing the file there would hand a reader
 a different document from the one they were looking at.
 
+The catalogues (the guides, the articles, the libraries and the utilities) are drawn from data,
+as the downloads page is, so [src/lib/catalogue-documents.ts](src/lib/catalogue-documents.ts)
+writes each counterpart from the list its page shows. Each catalogue's title and description are
+declared once, in [src/lib/catalogues.ts](src/lib/catalogues.ts), for its page and its counterpart.
+
 ### Package changelogs
 
 Every published package's `CHANGELOG.md` is rendered at `/docs/libraries/<slug>/releases`
@@ -632,13 +637,13 @@ build fetches is worth folding back into the repository.
 
 Analytics lives in [src/lib/analytics.ts](src/lib/analytics.ts) and the `<Analytics />` component mounted from the root layout. It renders **nothing** unless `NEXT_PUBLIC_GA_MEASUREMENT_ID` is set at build time — that env var is the production gate: only the build that is deployed would be given it, in the environment of the `Run` step of `.github/workflows/ci-main.yml`, so development and pull request builds ship zero analytics code.
 
-| Env var                                | Purpose                                                               |
-| -------------------------------------- | --------------------------------------------------------------------- |
-| `NEXT_PUBLIC_GA_MEASUREMENT_ID`        | GA4 measurement ID (`G-…`). Setting it enables analytics.             |
-| `NEXT_PUBLIC_GOOGLE_ADS_ID`            | Optional Google Ads account ID (`AW-…`) enabling conversion tracking. |
-| `NEXT_PUBLIC_SITE_URL`                 | Canonical origin override; defaults to `https://hyperfrontend.dev`.   |
-| `NEXT_PUBLIC_STATISTICS_ORIGIN`        | Statistics service origin override; defaults to the deployed service. |
-| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | Optional Google Search Console verification token.                    |
+| Env var                                | Purpose                                                                 |
+| -------------------------------------- | ----------------------------------------------------------------------- |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID`        | GA4 measurement ID (`G-…`). Setting it enables analytics.               |
+| `NEXT_PUBLIC_GOOGLE_ADS_ID`            | Optional Google Ads account ID (`AW-…`) enabling conversion tracking.   |
+| `NEXT_PUBLIC_SITE_URL`                 | Canonical origin override; defaults to `https://www.hyperfrontend.dev`. |
+| `NEXT_PUBLIC_STATISTICS_ORIGIN`        | Statistics service origin override; defaults to the deployed service.   |
+| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | Optional Google Search Console verification token.                      |
 
 ### Consent Mode v2, basic mode
 
@@ -666,6 +671,8 @@ Both helpers no-op when analytics is not configured, so call sites never need en
 
 `npm run validate-sitemap` (part of `npm run build`) enumerates every static `src/app/**/page.tsx` route and fails the build when one is missing from `sitemap.xml`. Pages the sidebar navigation does not link must be added to the static list in [src/app/sitemap.ts](src/app/sitemap.ts); deliberate exclusions go in the commented allowlist in [scripts/validate-sitemap.ts](scripts/validate-sitemap.ts).
 
+A URL carries `lastmod` only where its content carries a date: a guide's verification day, an article's last update, a changelog's newest release. The build's own time would mark every page changed by every deploy.
+
 ### Page metadata
 
 Every page's title, description, canonical address and link cards are composed in [src/lib/metadata.ts](src/lib/metadata.ts): a hand-written page calls `getPageMetadata({ title, description, path })`, every other kind of page has its own helper, and `workspace/docs-site-page-metadata` reports a page that writes its metadata out by hand. A page's description is written for the search result and the link card that show it: one or two whole sentences of 70 to 160 characters that read alone, never cut. Where each page's comes from:
@@ -679,7 +686,21 @@ Every page's title, description, canonical address and link cards are composed i
 | Entry point, architecture       | The opening sentences of the README or `ARCHITECTURE.md` it renders    |
 | Changelog, size, rule catalogue | A sentence its helper writes from the package name                     |
 
-`npm run validate-metadata` (part of `npm run build`, after `next build`) reads every prerendered page under `.next/server/app`, so it checks a pull request's server build as well as a deployment's export. It fails when an indexed page lacks its own title, description or canonical address, has a description outside the bounds or cut short, carries an incomplete or mismatched Open Graph or Twitter card, or shares its title or description with another page. A `noindex` page and the not-found page are held only to their own title and address. The standard is stated once, in [src/lib/page-description.ts](src/lib/page-description.ts) and [src/lib/page-metadata-audit.ts](src/lib/page-metadata-audit.ts).
+`npm run validate-metadata` (part of `npm run build`, after `next build`) reads every prerendered page under `.next/server/app`, so it checks a pull request's server build as well as a deployment's export. It fails when an indexed page lacks its own title, description or canonical address, has a description outside the bounds or cut short, carries an incomplete or mismatched Open Graph or Twitter card, or shares its title or description with another page. A card's images must be served by the site as PNG or JPEG (the formats every link preview documents), at the size the card states, and an article or a package page must not borrow the site's own card. An article's card is drawn on every build by [scripts/generate-article-cards.ts](scripts/generate-article-cards.ts), which fits the article's `heroImage` whole into the preview frame over a blurred spread of itself, so a card never falls behind its hero. A package's card is recorded by the media tool from the same identity as its readme banner (`scenes/package-cards.scene.ts` in `tools/media`), and [src/lib/social-cards.ts](src/lib/social-cards.ts) names both addresses. A `noindex` page and the not-found page are held only to their own title and address. The standard is stated once, in [src/lib/page-description.ts](src/lib/page-description.ts) and [src/lib/page-metadata-audit.ts](src/lib/page-metadata-audit.ts).
+
+### Discoverability guard
+
+`npm run validate-discoverability` (part of `npm run build`, after `validate-ids`) reads the same prerendered pages and the prerendered `sitemap.xml`, and fails the build when what a crawler fetches disagrees with itself:
+
+- a link leads to no page, to a file the site does not serve, or to an element id the target page does not render;
+- a link to a page is not written in the trailing-slash form the page names canonical, or goes through the bare domain;
+- the sitemap lists a page that is missing, `noindex` or canonical elsewhere, or leaves out an indexed page that names itself canonical;
+- a listed page is not linked from the nearest listed page above it in the served HTML, so a list a page renders only in the browser fails;
+- an indexed page has no `<h1>` or more than one;
+- JSON-LD does not parse, or a breadcrumb trail or item list in it names something that is not an indexed page;
+- a page advertises a Markdown alternate the site does not serve.
+
+Markdown is rendered with each heading's id and each page link's canonical form already written ([src/lib/rehype-discoverable.ts](src/lib/rehype-discoverable.ts)). The breadcrumb links only the steps where a page answers and names them as the navigation does ([src/lib/breadcrumb-trail.ts](src/lib/breadcrumb-trail.ts)). The standard is stated in [src/lib/discoverability-audit.ts](src/lib/discoverability-audit.ts).
 
 ---
 

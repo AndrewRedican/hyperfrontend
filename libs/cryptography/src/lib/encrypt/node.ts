@@ -5,7 +5,7 @@ import { subtle } from '../subtle/node'
 import { createEncrypt } from './create-encrypt'
 
 /**
- * Encrypts a string under a password with AES-GCM (Node.js implementation).
+ * Encrypts a string under a password with AES-GCM.
  *
  * The key is derived from the password with PBKDF2 under a random salt, using `keyStretchingConfig`,
  * and every call draws a new IV. Both travel in the result, so the password is all `decrypt` needs,

@@ -1,14 +1,14 @@
 {
   "name": "@hyperfrontend/network-protocol",
-  "version": "3.0.4",
+  "version": "3.0.5",
   "description": "A session-keyed, replay-proof envelope that seals cross-window and cross-process messages on a transport you already have.",
   "dependencies": {
-    "@hyperfrontend/cryptography": "2.0.4",
+    "@hyperfrontend/cryptography": "2.0.5",
     "@hyperfrontend/data-utils": "1.0.8",
     "@hyperfrontend/json-utils": "1.1.9",
     "@hyperfrontend/logging": "1.0.8",
     "@hyperfrontend/random-generator-utils": "0.2.8",
-    "@hyperfrontend/string-utils": "1.0.9",
+    "@hyperfrontend/string-utils": "2.0.0",
     "@hyperfrontend/immutable-api-utils": "1.0.10"
   },
   "exports": {
