@@ -1,20 +1,14 @@
-import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
 import { LIBRARIES } from '@/lib/content'
-import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 
 /**
  * Where each published package's size analysis lives on the site.
  *
  * A size page is addressed by the package name without its scope, the one
  * name that is a single path segment for every published package; a library's
- * docs slug may hold a slash (`utils/data`). Read at build time from the
- * repository, so a package whose manifest is private, which npm never had,
- * gets no page.
+ * docs slug may hold a slash (`utils/data`). The site lists only packages npm
+ * serves, which the `docs-site-libraries` lint rule holds `LIBRARIES` to, so
+ * every listed library has a size page and nothing else does.
  */
-
-/** The workspace root, two directories above the site. */
-const WORKSPACE_ROOT = resolve(process.cwd(), '../..')
 
 /** Where every size page sits. */
 export const SIZES_ROUTE = '/docs/sizes'
@@ -29,30 +23,13 @@ export interface SizeSlug {
   readonly name: string
 }
 
-/** A manifest, as far as the mapping reads it. */
-interface Manifest {
-  /** Whether the package is withheld from the registry. */
-  readonly private?: unknown
-}
-
-/**
- * Whether the manifest beside a README withholds its package from npm.
- *
- * @param readmePath - The README's workspace-relative path
- * @returns True for a private manifest; false where none is found
- */
-function isPrivatePackage(readmePath: string): boolean {
-  const manifest = join(WORKSPACE_ROOT, dirname(readmePath), 'package.json')
-  return existsSync(manifest) && (parse(readFileSync(manifest, 'utf8')) as Manifest).private === true
-}
-
 /**
  * Every published package with a size page, in the order the site lists libraries.
  *
  * @returns The packages, each with its page's segment
  */
 export function sizeSlugs(): SizeSlug[] {
-  return LIBRARIES.filter((library) => !isPrivatePackage(library.readmePath)).map((library) => ({
+  return LIBRARIES.map((library) => ({
     slug: library.packageName.slice(library.packageName.indexOf('/') + 1),
     packageName: library.packageName,
     name: library.name,

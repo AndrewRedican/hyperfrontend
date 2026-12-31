@@ -78,14 +78,6 @@ export const LIBRARIES: LibraryInfo[] = [
     category: 'supporting',
   },
   {
-    name: 'Web Worker',
-    packageName: '@hyperfrontend/web-worker',
-    slug: 'web-worker',
-    readmePath: 'libs/web-worker/README.md',
-    entryPoints: ['libs/web-worker/src/index.ts'],
-    category: 'supporting',
-  },
-  {
     name: 'Project Scope',
     packageName: '@hyperfrontend/project-scope',
     slug: 'project-scope',

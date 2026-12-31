@@ -416,26 +416,27 @@ visible label.
 
 ## Libraries Documented
 
-All 16 library packages generate TypeDoc API documentation:
+The site documents exactly the publishable libraries: the projects tagged `scope:public`, whose
+`package.json` is not private and whose `project.json` has `build` and `publish` targets. The
+`LIBRARIES` arrays in [src/lib/content.ts](src/lib/content.ts) and
+[scripts/generate-docs.ts](scripts/generate-docs.ts) list them. Two lint rules hold that list
+to the workspace:
 
-| Library                | Package Name                            | Entry Points | Category   |
-| ---------------------- | --------------------------------------- | ------------ | ---------- |
-| Nexus                  | `@hyperfrontend/nexus`                  | 1            | core       |
-| Network Protocol       | `@hyperfrontend/network-protocol`       | 18           | core       |
-| Cryptography           | `@hyperfrontend/cryptography`           | 3            | core       |
-| State Machine          | `@hyperfrontend/state-machine`          | 11           | supporting |
-| Logging                | `@hyperfrontend/logging`                | 1            | supporting |
-| Web Worker             | `@hyperfrontend/web-worker`             | 1            | supporting |
-| Data Utils             | `@hyperfrontend/data-utils`             | 1            | utils      |
-| Function Utils         | `@hyperfrontend/function-utils`         | 1            | utils      |
-| Immutable API Utils    | `@hyperfrontend/immutable-api-utils`    | 1            | utils      |
-| JSON Utils             | `@hyperfrontend/json-utils`             | 1            | utils      |
-| List Utils             | `@hyperfrontend/list-utils`             | 1            | utils      |
-| Random Generator Utils | `@hyperfrontend/random-generator-utils` | 1            | utils      |
-| String Utils           | `@hyperfrontend/string-utils`           | 2            | utils      |
-| Time Utils             | `@hyperfrontend/time-utils`             | 1            | utils      |
-| UI Utils               | `@hyperfrontend/ui-utils`               | 10           | utils      |
-| Features               | `@hyperfrontend/features`               | 5            | core       |
+- [`workspace/docs-site-libraries`](../../tools/lint/docs/rules/docs-site-libraries.md) reports
+  a publishable library the site leaves out. It also reports any package the site names that
+  npm does not serve: in those arrays, in the ecosystem hierarchy, in the navigation, or on a
+  library page.
+- [`workspace/project-publication`](../../tools/lint/docs/rules/project-publication.md) keeps
+  each project's `scope:` tag in step with whether its package publishes.
+
+A reserved package (`scope:reserved`) holds its name for a later release. It keeps its README
+in the repository and gets no page, search entry, sitemap entry or `llms.txt` line until it
+publishes.
+
+Everything a page states about a package comes from that package's own manifests, through the
+generated documentation manifest: its description, version, licence, compatibility and outputs.
+[scripts/package-facts.ts](scripts/package-facts.ts) reads them, so a page cannot fall behind a
+release.
 
 ---
 

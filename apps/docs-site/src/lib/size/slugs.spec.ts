@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { getSizeRoutes, sizeRouteOf, sizeSlugs } from './slugs'
 
 describe('sizeSlugs', () => {
-  it('gives every published package one single-segment slug, its name without the scope, and leaves out the private web-worker', () => {
+  it('gives every published package one single-segment slug, its name without the scope, and none for a package the site does not list', () => {
     const slugs = sizeSlugs().map((entry) => entry.slug)
     expect({
       count: slugs.length,
@@ -19,7 +19,7 @@ describe('sizeSlugs', () => {
 })
 
 describe('sizeRouteOf', () => {
-  it('routes a published package to its page and a private one nowhere', () => {
+  it('routes a published package to its page and an unlisted one nowhere', () => {
     expect([sizeRouteOf('@hyperfrontend/data-utils'), sizeRouteOf('@hyperfrontend/web-worker')]).toEqual(['/docs/sizes/data-utils', null])
   })
 })

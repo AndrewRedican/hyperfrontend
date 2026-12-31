@@ -84,7 +84,7 @@ describe('ecosystemRank', () => {
   })
 
   it('sinks a package no level names below every placed one', () => {
-    expect(ecosystemRank('@hyperfrontend/not-a-package')).toBeGreaterThan(ecosystemRank('@hyperfrontend/web-worker'))
+    expect(ecosystemRank('@hyperfrontend/not-a-package')).toBeGreaterThan(ecosystemRank('@hyperfrontend/function-utils'))
   })
 })
 
@@ -123,7 +123,7 @@ describe('selectTopics', () => {
   })
 
   it('returns nothing for a package that lists no keywords', () => {
-    expect(selectTopics([], '@hyperfrontend/web-worker', 3)).toEqual([])
+    expect(selectTopics([], '@hyperfrontend/function-utils', 3)).toEqual([])
   })
 })
 
