@@ -43,11 +43,7 @@
 
 Contract-validated messaging for micro-frontends: each channel agrees the message types both sides accept in a handshake and drops the rest.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/nexus/)
-
-• 👉 See [**API reference**](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-reference)
-
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fnexus)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/nexus/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/nexus/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fnexus) · [**Architecture**](https://www.hyperfrontend.dev/docs/libraries/nexus/architecture/)
 
 ## What is @hyperfrontend/nexus?
 
@@ -192,7 +188,7 @@ The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/nexus)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/nexus.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 - Optionally uses [@hyperfrontend/network-protocol](https://github.com/AndrewRedican/hyperfrontend/tree/main/libs/network-protocol) for the sealed session envelope
 
