@@ -1,5 +1,6 @@
 'use client'
 
+import type { GuideAreaCount } from '@/lib/guide-areas'
 import type { GuideFilter } from '@/lib/guide-filters'
 import type { GuidePackageOption } from '@/lib/guides'
 import { PackagePill } from '@/components/guides/package-pill'
@@ -21,6 +22,8 @@ type IconProps = { className?: string }
 interface GuideFilterBarProps {
   /** The view's current facets, as read from the URL */
   filter: GuideFilter
+  /** Every problem area with how many guides choosing it would show */
+  areaCounts: readonly GuideAreaCount[]
   /** Every documented package with the number of guides that involve it */
   packageOptions: GuidePackageOption[]
   /** The document types the corpus actually holds */
@@ -33,7 +36,8 @@ interface GuideFilterBarProps {
 
 /**
  * The guides index's discovery controls: a search over the corpus, the
- * document-type chips, and one clickable pill per package.
+ * problem-area chips, the document-type chips, and one clickable pill per
+ * package.
  *
  * Every control is a link carrying the whole view in its href, so a narrowed
  * view can be shared, opened in a new tab, and walked back through with the
@@ -42,13 +46,14 @@ interface GuideFilterBarProps {
  * never costs a history entry.
  * @param props - Component props
  * @param props.filter - The view's current facets
+ * @param props.areaCounts - Every problem area with its guide count
  * @param props.packageOptions - Every documented package with its guide count
  * @param props.presentTypes - The document types the corpus actually holds
  * @param props.resultCount - How many guides the current view shows
  * @param props.totalCount - How many guides the corpus holds in total
  * @returns The rendered filter bar
  */
-export function GuideFilterBar({ filter, packageOptions, presentTypes, resultCount, totalCount }: GuideFilterBarProps) {
+export function GuideFilterBar({ filter, areaCounts, packageOptions, presentTypes, resultCount, totalCount }: GuideFilterBarProps) {
   const router = useRouter()
   const [draft, setDraft] = useState(filter.query)
   const [showEveryPackage, setShowEveryPackage] = useState(false)
@@ -68,10 +73,10 @@ export function GuideFilterBar({ filter, packageOptions, presentTypes, resultCou
     const timer = setTimeout(() => {
       written.current = draft.trim()
       // why: replace rather than push, or every keystroke would become a step the reader has to walk back through
-      router.replace(buildGuidesHref({ package: filter.package, type: filter.type, query: draft }), { scroll: false })
+      router.replace(buildGuidesHref({ area: filter.area, package: filter.package, type: filter.type, query: draft }), { scroll: false })
     }, SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(timer)
-  }, [draft, filter.package, filter.type, router])
+  }, [draft, filter.area, filter.package, filter.type, router])
 
   // why: The active package leads so a filter chosen from deep in the list stays visible once the rest collapse
   const offered = packageOptions
@@ -82,7 +87,8 @@ export function GuideFilterBar({ filter, packageOptions, presentTypes, resultCou
       return aActive - bActive || b.guideCount - a.guideCount || a.packageName.localeCompare(b.packageName)
     })
   const shown = showEveryPackage ? offered : offered.slice(0, VISIBLE_PACKAGE_LIMIT)
-  const narrowed = filter.package !== GUIDE_FILTER_ALL || filter.type !== GUIDE_FILTER_ALL || filter.query !== ''
+  const narrowed =
+    filter.area !== GUIDE_FILTER_ALL || filter.package !== GUIDE_FILTER_ALL || filter.type !== GUIDE_FILTER_ALL || filter.query !== ''
 
   return (
     <div className="space-y-3">
@@ -98,11 +104,39 @@ export function GuideFilterBar({ filter, packageOptions, presentTypes, resultCou
         />
       </div>
 
+      {/* why: the area is the question a reader arrives with, so its chips lead; on a phone they scroll sideways in one row rather than stacking three rows deep above the first guide */}
+      <div
+        className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0"
+        role="group"
+        aria-label="Filter guides by problem area"
+      >
+        <FacetChip
+          label="Every area"
+          href={buildGuidesHref({ ...filter, area: GUIDE_FILTER_ALL })}
+          active={filter.area === GUIDE_FILTER_ALL}
+        />
+        {areaCounts
+          .filter(({ area, count }) => count > 0 || filter.area === area.id)
+          .map(({ area, count }) => (
+            <FacetChip
+              key={area.id}
+              label={area.chip}
+              count={count}
+              href={buildGuidesHref({ ...filter, area: filter.area === area.id ? GUIDE_FILTER_ALL : area.id })}
+              active={filter.area === area.id}
+            />
+          ))}
+      </div>
+
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter guides by type">
-          <TypeChip label="All" href={buildGuidesHref({ ...filter, type: GUIDE_FILTER_ALL })} active={filter.type === GUIDE_FILTER_ALL} />
+          <FacetChip
+            label="Every type"
+            href={buildGuidesHref({ ...filter, type: GUIDE_FILTER_ALL })}
+            active={filter.type === GUIDE_FILTER_ALL}
+          />
           {GUIDE_TYPE_GROUPS.filter((group) => presentTypes.includes(group.value) || filter.type === group.value).map((group) => (
-            <TypeChip
+            <FacetChip
               key={group.value}
               label={group.chip}
               href={buildGuidesHref({ ...filter, type: group.value })}
@@ -150,27 +184,30 @@ export function GuideFilterBar({ filter, packageOptions, presentTypes, resultCou
   )
 }
 
-interface TypeChipProps {
+interface FacetChipProps {
   /** Chip label */
   label: string
+  /** How many guides choosing the chip would show, when worth saying */
+  count?: number
   /** The view this chip selects */
   href: string
   /** Whether this chip is the active filter */
   active: boolean
 }
 
-function TypeChip({ label, href, active }: TypeChipProps) {
+function FacetChip({ label, count, href, active }: FacetChipProps) {
   return (
     <Link
       href={href}
       aria-current={active ? 'true' : undefined}
-      className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
+      className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
         active
           ? 'bg-primary-600 text-white dark:bg-primary-500'
           : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
       }`}
     >
       {label}
+      {count === undefined ? null : <span className="ml-1.5 opacity-60">{count}</span>}
     </Link>
   )
 }

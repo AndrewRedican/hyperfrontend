@@ -5,7 +5,9 @@ import type { GuideIndexEntry, GuidePackageOption } from '@/lib/guides'
 import { GuideCard } from '@/components/guides/guide-card'
 import { GuideFilterBar } from '@/components/guides/guide-filter-bar'
 import { SuggestGuideLink } from '@/components/guides/suggest-guide-link'
-import { buildGuidesHref, filterGuides, GUIDE_FILTER_ALL, readGuideFilter } from '@/lib/guide-filters'
+import { HuedPackageMark } from '@/components/package/hued-package-mark'
+import { GUIDE_AREAS, groupGuidesByArea } from '@/lib/guide-areas'
+import { buildGuidesHref, filterGuides, GUIDE_FILTER_ALL, NO_GUIDE_FILTER, readGuideFilter } from '@/lib/guide-filters'
 import { GUIDE_TYPE_GROUPS } from '@/lib/guide-labels'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -20,7 +22,13 @@ interface GuidesIndexListProps {
 }
 
 /** The view a reader who arrives without a query string sees: the whole corpus, unnarrowed. */
-const WHOLE_CORPUS: GuideFilter = { package: GUIDE_FILTER_ALL, type: GUIDE_FILTER_ALL, query: '' }
+const WHOLE_CORPUS: GuideFilter = NO_GUIDE_FILTER
+
+/** How many guides an area shows in the unfiltered index before the rest are a link away: two rows of the grid on a wide screen. */
+const AREA_PREVIEW = 4
+
+/** How many package marks an area's heading carries before it stops. */
+const AREA_MARK_LIMIT = 5
 
 /**
  * Problem-first guide browser: a search over the corpus, chips and pills that
@@ -28,10 +36,14 @@ const WHOLE_CORPUS: GuideFilter = { package: GUIDE_FILTER_ALL, type: GUIDE_FILTE
  *
  * Every facet lives in the URL rather than in component state, so a narrowed
  * view can be shared, bookmarked, linked from a package README, and walked
- * back through with the browser's own history. Browsing keeps the corpus
- * split by document type, because a tutorial and a how-to guide are different
- * promises to the reader; a search flattens the split, because relevance has
- * already answered the question the grouping was there to answer.
+ * back through with the browser's own history. Browsing groups the corpus by
+ * problem area, the question a reader arrives with, and the unfiltered index
+ * shows the first few guides of each area with a link to the rest, so the
+ * whole map fits in a few screens however large the corpus grows. Inside one
+ * area the guides are split by document type, because a tutorial and a how-to
+ * guide are different promises to the reader. A search flattens every split,
+ * because relevance has already answered the question the grouping was there
+ * to answer.
  * @param props - Component props
  * @param props.guides - Every compiled guide's index entry
  * @param props.packageOptions - Every documented package, including those without guides yet
@@ -77,13 +89,28 @@ function GuidesIndexView({ guides, packageOptions, filter }: GuidesIndexViewProp
   const presentTypes = useMemo(() => [...createSet(guides.map((guide) => guide.type))], [guides])
   const visible = useMemo(() => filterGuides(guides, filter), [guides, filter])
 
+  // why: each facet's counts are taken over the view the other facets leave, so a chip says how many guides choosing it would show
+  const areaCounts = useMemo(() => {
+    const scope = filterGuides(guides, { ...filter, area: GUIDE_FILTER_ALL, query: '' })
+    return GUIDE_AREAS.map((area) => ({ area, count: filterGuides(scope, { area: area.id }).length }))
+  }, [guides, filter])
+  const scopedPackageOptions = useMemo(() => {
+    const scope = filterGuides(guides, { ...filter, package: GUIDE_FILTER_ALL, query: '' })
+    return packageOptions.map((option) => ({
+      ...option,
+      guideCount: scope.filter((guide) => guide.packages.includes(option.packageName)).length,
+    }))
+  }, [guides, packageOptions, filter])
+
   const activePackage = filter.package === GUIDE_FILTER_ALL ? undefined : filter.package
+  const narrowed = filter.area !== GUIDE_FILTER_ALL || filter.package !== GUIDE_FILTER_ALL || filter.type !== GUIDE_FILTER_ALL
 
   return (
     <div>
       <GuideFilterBar
         filter={filter}
-        packageOptions={packageOptions}
+        areaCounts={areaCounts}
+        packageOptions={scopedPackageOptions}
         presentTypes={presentTypes}
         resultCount={visible.length}
         totalCount={guides.length}
@@ -94,7 +121,9 @@ function GuidesIndexView({ guides, packageOptions, filter }: GuidesIndexViewProp
           <EmptyGuides packageName={activePackage} query={filter.query} />
         ) : (
           <>
-            {filter.query === '' ? (
+            {filter.query !== '' ? (
+              <GuideGrid guides={visible} filter={filter} />
+            ) : filter.area !== GUIDE_FILTER_ALL ? (
               GUIDE_TYPE_GROUPS.map((group) => {
                 const inGroup = visible.filter((guide) => guide.type === group.value)
                 return inGroup.length > 0 ? (
@@ -102,7 +131,15 @@ function GuidesIndexView({ guides, packageOptions, filter }: GuidesIndexViewProp
                 ) : null
               })
             ) : (
-              <GuideGrid guides={visible} filter={filter} />
+              groupGuidesByArea(visible).map((group) => (
+                <AreaSection
+                  key={group.area.id}
+                  group={group}
+                  areaCount={areaCounts.find((entry) => entry.area.id === group.area.id)?.count ?? group.guides.length}
+                  filter={filter}
+                  preview={narrowed ? null : AREA_PREVIEW}
+                />
+              ))
             )}
             <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-slate-200 pt-6 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-400">
               Not what you were looking for?
@@ -112,6 +149,66 @@ function GuidesIndexView({ guides, packageOptions, filter }: GuidesIndexViewProp
         )}
       </div>
     </div>
+  )
+}
+
+interface AreaSectionProps {
+  /** The area and its guides */
+  group: ReturnType<typeof groupGuidesByArea>[number]
+  /** How many guides the area's own view holds, the ones overrides file here as well included */
+  areaCount: number
+  /** The view the section sits in */
+  filter: GuideFilter
+  /** How many guides to show before linking to the rest, or null to show them all */
+  preview: number | null
+}
+
+/**
+ * One problem area: its heading, the marks of the packages its guides are
+ * about, and its guides, cut to a preview when the index is unfiltered.
+ * @param props - Component props
+ * @param props.group - The area and its guides
+ * @param props.areaCount - How many guides the area's own view holds
+ * @param props.filter - The view the section sits in
+ * @param props.preview - How many guides to show before linking to the rest
+ * @returns The rendered area
+ */
+function AreaSection({ group, areaCount, filter, preview }: AreaSectionProps) {
+  const { area, guides } = group
+  const shown = preview === null ? guides : guides.slice(0, preview)
+  const areaHref = buildGuidesHref({ ...filter, area: area.id })
+  const marks = [...createSet(guides.map((guide) => guide.packages[0]))].slice(0, AREA_MARK_LIMIT)
+  const headingId = `guide-area-${area.id}`
+
+  return (
+    <section className="mb-10" aria-labelledby={headingId}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id={headingId} className="flex items-center gap-2 text-xl font-bold text-slate-900 dark:text-white">
+          <Link href={areaHref} className="hover:text-primary-600 dark:hover:text-primary-400">
+            {area.title}
+          </Link>
+          <span className="text-sm font-normal text-slate-500 dark:text-slate-400">{areaCount}</span>
+        </h2>
+        <span className="flex items-center gap-1.5" aria-hidden="true">
+          {marks.map((packageName) => (
+            <HuedPackageMark key={packageName} packageName={packageName} className="h-4 w-4" />
+          ))}
+        </span>
+      </div>
+      <div className="mt-4">
+        <GuideGrid guides={shown} filter={filter} />
+      </div>
+      {shown.length < areaCount ? (
+        <Link
+          href={areaHref}
+          className="mt-3 inline-flex min-h-[44px] items-center gap-1 text-sm font-medium text-primary-600 hover:underline dark:text-primary-400"
+        >
+          All {areaCount} guides in this area
+          <span className="sr-only">: {area.title}</span>
+          <span aria-hidden="true">→</span>
+        </Link>
+      ) : null}
+    </section>
   )
 }
 

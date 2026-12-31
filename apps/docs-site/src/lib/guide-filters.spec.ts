@@ -55,6 +55,10 @@ describe('buildGuidesHref', () => {
     )
   })
 
+  it('carries the area ahead of the other facets', () => {
+    expect(buildGuidesHref({ type: 'tutorial', area: 'release' })).toBe('/docs/guides/?area=release&type=tutorial')
+  })
+
   it('carries the search after the facets that narrow', () => {
     expect(buildGuidesHref({ type: 'tutorial', query: 'cross window' })).toBe('/docs/guides/?type=tutorial&q=cross+window')
   })
@@ -66,12 +70,18 @@ describe('buildGuidesHref', () => {
 
 describe('readGuideFilter', () => {
   it('falls back to the all-value for both facets and an empty search on a bare URL', () => {
-    expect(readGuideFilter(createURLSearchParams())).toEqual({ package: GUIDE_FILTER_ALL, type: GUIDE_FILTER_ALL, query: '' })
+    expect(readGuideFilter(createURLSearchParams())).toEqual({
+      area: GUIDE_FILTER_ALL,
+      package: GUIDE_FILTER_ALL,
+      type: GUIDE_FILTER_ALL,
+      query: '',
+    })
   })
 
   it('round-trips a href built for a package and type', () => {
     const query = buildGuidesHref({ package: '@hyperfrontend/nexus', type: 'tutorial' }).split('?')[1] ?? ''
     expect(readGuideFilter(createURLSearchParams(query))).toEqual({
+      area: GUIDE_FILTER_ALL,
       package: '@hyperfrontend/nexus',
       type: 'tutorial',
       query: '',
@@ -81,10 +91,20 @@ describe('readGuideFilter', () => {
   it('round-trips a href built for a search', () => {
     const query = buildGuidesHref({ query: 'cross window' }).split('?')[1] ?? ''
     expect(readGuideFilter(createURLSearchParams(query))).toEqual({
+      area: GUIDE_FILTER_ALL,
       package: GUIDE_FILTER_ALL,
       type: GUIDE_FILTER_ALL,
       query: 'cross window',
     })
+  })
+
+  it('round-trips a href built for an area', () => {
+    const query = buildGuidesHref({ area: 'hosting', type: 'how-to' }).split('?')[1] ?? ''
+    expect(readGuideFilter(createURLSearchParams(query))).toMatchObject({ area: 'hosting', type: 'how-to' })
+  })
+
+  it('reads an area no group declares as all, so a mistyped link shows every guide', () => {
+    expect(readGuideFilter(createURLSearchParams('area=nowhere')).area).toBe(GUIDE_FILTER_ALL)
   })
 })
 
@@ -110,6 +130,24 @@ describe('filterGuides', () => {
       'c-nexus-how-to',
       'b-crosses-into-nexus',
     ])
+  })
+
+  it('narrows to an area by the primary package of each guide', () => {
+    expect(filterGuides(CORPUS, { area: 'composition' }).map((entry) => entry.slug)).toEqual(CORPUS.map((entry) => entry.slug))
+  })
+
+  it('returns nothing for an area no guide is filed under', () => {
+    expect(filterGuides(CORPUS, { area: 'hosting' })).toEqual([])
+  })
+
+  const spanning = guide('open-a-pull-request-when-you-push', 'how-to', ['@hyperfrontend/workspace', '@hyperfrontend/forge'])
+
+  it('finds a guide under its own area', () => {
+    expect(filterGuides([spanning], { area: 'release' })).toEqual([spanning])
+  })
+
+  it('finds a guide again under an area an override adds', () => {
+    expect(filterGuides([spanning], { area: 'hosting' })).toEqual([spanning])
   })
 
   it('returns nothing for a package no guide involves', () => {

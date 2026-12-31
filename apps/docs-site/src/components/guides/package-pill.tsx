@@ -1,7 +1,7 @@
+import { HuedPackageMark } from '@/components/package/hued-package-mark'
+import { PackageIcon } from '@/components/package/package-icon'
 import { shortPackageName } from '@/lib/guide-labels'
 import Link from 'next/link'
-
-type IconProps = { className?: string }
 
 interface PackagePillProps {
   /** Full npm package name; the shared npm scope is dropped from the label */
@@ -16,8 +16,11 @@ interface PackagePillProps {
 
 /**
  * A package as a filter you can click: the npm package a guide involves,
- * shown without the scope every HyperFrontend package shares, carrying a box
- * glyph so it reads as a package rather than as the guide's type or status.
+ * shown without the scope every HyperFrontend package shares, carrying the
+ * package's own mark in its hue so it reads as a package rather than as the
+ * guide's type or status, and as the same package a reader met in the
+ * navigation and on its card. The active pill draws the mark in its text
+ * colour, because a hue on the filled chip would lose its contrast.
  *
  * It is a link rather than a button so it can be opened in a new tab, and so
  * a package's guides stay reachable by following the page.
@@ -40,21 +43,13 @@ export function PackagePill({ packageName, href, active = false, count }: Packag
           : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-100'
       }`}
     >
-      <PackageIcon className="h-3 w-3 opacity-70" />
+      {active ? (
+        <PackageIcon packageName={packageName} className="h-3.5 w-3.5" />
+      ) : (
+        <HuedPackageMark packageName={packageName} className="h-3.5 w-3.5" />
+      )}
       {shortPackageName(packageName)}
       {count === undefined ? null : <span className="opacity-60">{count}</span>}
     </Link>
-  )
-}
-
-function PackageIcon({ className }: IconProps) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"
-      />
-    </svg>
   )
 }
