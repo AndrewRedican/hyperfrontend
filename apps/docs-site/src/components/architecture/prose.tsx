@@ -2,7 +2,7 @@ import { markdownToHtml } from '@/lib/markdown'
 
 /** How links and inline code read inside the page's prose, in both themes. */
 const PROSE =
-  'leading-relaxed text-slate-600 dark:text-slate-300 [&_a]:font-medium [&_a]:text-primary-600 [&_a]:underline-offset-4 hover:[&_a]:underline dark:[&_a]:text-primary-400 [&_code]:rounded [&_code]:bg-slate-100 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.85em] [&_code]:text-slate-800 dark:[&_code]:bg-slate-800 dark:[&_code]:text-slate-200 [&_p+p]:mt-4'
+  'leading-relaxed text-slate-600 dark:text-slate-300 [&_a]:font-medium [&_a]:text-primary-600 [&_a]:underline-offset-4 [&_a:hover]:underline dark:[&_a]:text-primary-400 [&_code]:rounded [&_code]:bg-slate-100 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.85em] [&_code]:text-slate-800 dark:[&_code]:bg-slate-800 dark:[&_code]:text-slate-200 [&_p+p]:mt-4'
 
 /** Props for {@link Prose}. */
 export interface ProseProps {
