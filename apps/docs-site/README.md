@@ -647,37 +647,82 @@ build fetches is worth folding back into the repository.
 
 ### Google Analytics (GA4, Google Ads-ready)
 
-Analytics lives in [src/lib/analytics.ts](src/lib/analytics.ts) and the `<Analytics />` component mounted from the root layout. It renders **nothing** unless `NEXT_PUBLIC_GA_MEASUREMENT_ID` is set at build time — that env var is the production gate: only the build that is deployed would be given it, in the environment of the `Run` step of `.github/workflows/ci-main.yml`, so development and pull request builds ship zero analytics code.
+Analytics lives in [src/lib/analytics.ts](src/lib/analytics.ts) and the `<Analytics />` component mounted from the root layout. The production measurement ID is public, so it is a constant there, `DEPLOYED_GA_MEASUREMENT_ID`, beside the site's other public addresses. It stays empty until the property exists. The build uses `NEXT_PUBLIC_GA_MEASUREMENT_ID` when it sets one, and the constant otherwise. An empty value renders **nothing**:
 
-| Env var                                | Purpose                                                                 |
-| -------------------------------------- | ----------------------------------------------------------------------- |
-| `NEXT_PUBLIC_GA_MEASUREMENT_ID`        | GA4 measurement ID (`G-…`). Setting it enables analytics.               |
-| `NEXT_PUBLIC_GOOGLE_ADS_ID`            | Optional Google Ads account ID (`AW-…`) enabling conversion tracking.   |
-| `NEXT_PUBLIC_SITE_URL`                 | Canonical origin override; defaults to `https://www.hyperfrontend.dev`. |
-| `NEXT_PUBLIC_STATISTICS_ORIGIN`        | Statistics service origin override; defaults to the deployed service.   |
-| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | Optional Google Search Console verification token.                      |
+- **Local development:** [`.env.development`](.env.development) sets it empty.
+- **Review builds:** they set it empty too, unless built with a `G-HFTEST…` test ID (see the [docs-site-preview skill](../../.claude/skills/docs-site-preview/SKILL.md)).
+- **In the browser:** measurement and its consent experience run only on the origin `NEXT_PUBLIC_SITE_URL` names, so a build served anywhere else reports nothing.
+
+| Env var                                | Purpose                                                                              |
+| -------------------------------------- | ------------------------------------------------------------------------------------ |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID`        | Overrides `DEPLOYED_GA_MEASUREMENT_ID`; empty turns analytics off.                   |
+| `NEXT_PUBLIC_GOOGLE_ADS_ID`            | Optional Google Ads account ID (`AW-…`). Setting it offers the advertising category. |
+| `NEXT_PUBLIC_SITE_URL`                 | Canonical origin override; defaults to `https://www.hyperfrontend.dev`.              |
+| `NEXT_PUBLIC_STATISTICS_ORIGIN`        | Statistics service origin override; defaults to the deployed service.                |
+| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | Optional Google Search Console verification token.                                   |
+
+The property's own settings matter as much as the code; see [Configuring the GA4 property](#configuring-the-ga4-property).
 
 ### Consent Mode v2, basic mode
 
-Measurement is consent-gated end to end. The inline bootstrap queues the Consent Mode v2 signals (`analytics_storage`, `ad_storage`, `ad_user_data`, `ad_personalization`) as `denied` before anything else can run, and — the _basic-mode_ point — gtag.js itself is only added to the page after the visitor grants an optional category, so before consent there are no Google requests at all, not even cookieless pings. The provider-agnostic consent model lives in [src/lib/consent/consent.ts](src/lib/consent/consent.ts) (categories `necessary` / `analytics` / `advertising`, persisted as the single `hf-consent` localStorage key); the Google adapter mapping those categories onto the v2 signal fields is [src/lib/consent/google-consent.ts](src/lib/consent/google-consent.ts); the banner and preferences dialog are `<ConsentBanner />`, which renders only when a measurement ID is configured — a dormant integration shows no banner, and configuring an ID activates the consent experience automatically. The optional-category default is denied for every visitor worldwide: no region-resolution mechanism exists, and browser locale is not a legal jurisdiction, so the conservative default applies globally. The footer's **Privacy settings** control reopens the dialog at any time; withdrawing pushes a denied consent update and stops future optional collection. What the visitor sees is documented on [/privacy](src/app/privacy/page.tsx), which is written against this implementation.
+Measurement is consent-gated end to end:
 
-Page views are reported manually (`send_page_view: false`): the route tracker fires each path's `page_view` exactly once — on load, on every App Router navigation, or the moment analytics consent arrives mid-visit — and never before the analytics grant.
+- **Before consent:** the inline bootstrap queues the Consent Mode v2 signals (`analytics_storage`, `ad_storage`, `ad_user_data`, `ad_personalization`) as `denied`. gtag.js itself is added only after the visitor grants an optional category, so there are no Google requests at all, not even cookieless pings.
+- **The model:** [src/lib/consent/consent.ts](src/lib/consent/consent.ts) holds the categories `necessary`, `analytics` and `advertising`, persisted as the single `hf-consent` localStorage key. The default is denied for every visitor worldwide, because browser locale is not a legal jurisdiction.
+- **The term:** a decision, granting or refusing, lapses after `CONSENT_RENEWAL_MONTHS`, whose comment cites the Irish DPC guidance behind it, and the banner asks again.
+- **The Google adapter:** [src/lib/consent/google-consent.ts](src/lib/consent/google-consent.ts) maps the categories onto the v2 signal fields.
+- **The banner:** `<ConsentBanner />` offers accept and reject with equal weight, and the advertising category only when an Ads ID gives it something to control. It renders only where measurement can run. The footer's **Privacy settings** control reopens it at any time.
+- **Withdrawal:** pushes a denied update, sets gtag's `ga-disable-<ID>` switch so the loaded tag sends nothing more, and deletes Google's cookies on the site ([src/lib/consent/google-cookies.ts](src/lib/consent/google-cookies.ts)). The same cleanup runs on every load without a standing grant, so a lapsed decision leaves no cookies behind.
 
-### Recording events and conversions
+What the visitor sees is documented on [/privacy](src/app/privacy/page.tsx), which is written against this implementation.
 
-Product events are **centralized** in [src/lib/analytics-events.ts](src/lib/analytics-events.ts) — a deliberately small campaign taxonomy (`demo_open`, `docs_cta`, `repo_visit`, `npm_visit`) limited to interactions that exist today, carrying only fixed public identifiers (slugs, package names, link locations), deduped per page life for demo opens, and consent-gated through `trackEvent`. Components report through the taxonomy helpers or the `<TrackedLink>` primitive rather than calling `gtag` directly; the embedded demo apps ship no analytics of their own, so the host is the single reporter and no session double-counts.
+### Page views and addresses
 
-```ts
-import { trackConversion, trackEvent } from '@/lib/analytics'
+Page views are reported manually (`send_page_view: false`): the route tracker fires each path's `page_view` exactly once, on load, on every App Router navigation, or the moment analytics consent arrives mid-visit, and never before the analytics grant. Query-only changes are not new pages.
 
-// GA4 event, attributed to the current page — silently dropped until the visitor grants analytics
-trackEvent('select_content', { content_type: 'demo', item_id: 'clock' })
+Every hit's address is reduced by [src/lib/analytics-url.ts](src/lib/analytics-url.ts) to origin and path plus `utm_*` campaign tags, with ad click ids only under the advertising grant. The guides index and the demos catalogue keep their search text in `?q=`, which therefore never reaches Google. The reduced address, referrer and title are pushed with `gtag('set')` rather than `config`, because a `config` value would outrank every later navigation's.
 
-// Google Ads conversion — the label comes from the Ads tag setup UI; requires the advertising grant
-trackConversion('AbC-D_efGhIjKlMnOp', { value: 1, currency: 'USD' })
+### Tagged links
+
+To learn which link brought visitors, tag it. Google Analytics attributes the session to the tags on its first page, and the [operator report](#operator-report) lists them under campaigns.
+
+- **Full tags**, for newsletters, posts and ads: `https://www.hyperfrontend.dev/products/forge/?utm_source=mastodon&utm_medium=social&utm_campaign=forge-launch`. Add `utm_content` to tell two links of one campaign apart. Google's [campaign URL builder](https://ga-dev-tools.google/ga4/campaign-url-builder/) writes them.
+- **A short mark**, for slides, QR codes and chat: `https://www.hyperfrontend.dev/?ref=talk-2027-01`. It is reported as campaign `talk-2027-01`, source `ref`, medium `link`. Use lower-case letters, digits and hyphens, at most 40 characters. A link with its own `utm_source` ignores its mark.
+
+A tag value longer than `CAMPAIGN_VALUE_MAX` or holding `@` is dropped, so a mailing tool that writes the recipient's address into a tag sends nothing. Only visitors who allow analytics are counted. For ads, use tags rather than Google Ads auto-tagging: the `gclid` it adds is kept only under the advertising grant, which the site does not offer.
+
+### Recording events
+
+Events are **centralized** in [src/lib/analytics-events.ts](src/lib/analytics-events.ts): a small taxonomy (`demo_open`, `product_cta`, `docs_cta`, `repo_visit`, `npm_visit`, `search_open`, `share`) whose table there says what each answers. Parameters are fixed public identifiers only, never search text, feedback or personal data. Events go to the GA4 tag alone (`send_to`), never to the Ads tag. Components report through the taxonomy helpers or the `<TrackedLink>` primitive rather than calling `gtag` directly. The embedded demo apps ship no analytics of their own, so the host is the single reporter and no session double-counts.
+
+```tsx
+<TrackedLink href={product.docsRoute} event={{ kind: 'product', product: 'forge', destination: 'documentation' }}>
+  Read the docs
+</TrackedLink>
 ```
 
-Both helpers no-op when analytics is not configured, so call sites never need environment guards.
+Product interest needs no event: a product page's views are its `page_view`s. A new event is a helper in the taxonomy plus its name in `MEASURED_EVENT_NAMES`; a spec holds the two together, and the operator report asks for every listed name.
+
+### Operator report
+
+[scripts/analytics-report.ts](scripts/analytics-report.ts) reads the property through the Google Analytics Data API, read-only, and prints visits, product interest, actions, top pages, sources by medium and campaigns for a range of days:
+
+```bash
+HF_GA_PROPERTY_ID=<numeric id> HF_GA_CREDENTIALS=~/keys/ga-report.json npx tsx scripts/analytics-report.ts --since 7d
+npx tsx scripts/analytics-report.ts --help
+```
+
+The key file must live outside the checkout; the command refuses one inside it, and never prints the key, the token or Google's raw answers. Labels Google returns are made printable before they reach the terminal, since anyone can send hits to a measurement ID. The counts cover consented visitors only.
+
+### Configuring the GA4 property
+
+These settings live in Google's admin console, not in the repository:
+
+1. **Data stream → Enhanced measurement:** turn off _page changes based on browser history events_ (the route tracker sends those page views, so leaving it on counts each twice), _site search_ and _form interactions_. Outbound clicks repeat `repo_visit` and `npm_visit`.
+2. **Data retention:** set to the value of `GA_DATA_RETENTION_MONTHS` in [src/lib/analytics.ts](src/lib/analytics.ts), which `/privacy` states.
+3. **Custom definitions:** register event-scoped custom dimensions for `demo_slug`, `demo_mode`, `product`, `destination`, `cta`, `link_location`, `package_name` and `share_platform`. Until they exist, the report marks the sections that need them as unavailable.
+4. **Google signals** and **ads personalization:** leave off. The site shows no ads and its advertising category stays unoffered.
+5. **Report access:** give a service account the Viewer role on the property only (Admin → Property access management), with the Google Analytics Data API enabled in its Cloud project.
 
 ### Sitemap coverage guard
 
