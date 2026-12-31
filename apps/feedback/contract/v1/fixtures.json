@@ -1,0 +1,256 @@
+{
+  "schema": 1,
+  "ratings": [
+    {
+      "name": "page usefulness",
+      "request": {
+        "schema": 1,
+        "question": "usefulness",
+        "surface": "/docs/libraries/server",
+        "stars": 4
+      },
+      "status": 201,
+      "answer": {
+        "schema": 1
+      }
+    },
+    {
+      "name": "website satisfaction",
+      "request": {
+        "schema": 1,
+        "question": "satisfaction",
+        "stars": 5
+      },
+      "status": 201,
+      "answer": {
+        "schema": 1
+      }
+    },
+    {
+      "name": "the home page",
+      "request": {
+        "schema": 1,
+        "question": "usefulness",
+        "surface": "/",
+        "stars": 3
+      },
+      "status": 201,
+      "answer": {
+        "schema": 1
+      }
+    },
+    {
+      "name": "a demo",
+      "request": {
+        "schema": 1,
+        "question": "usefulness",
+        "surface": "/demos/koi-pond",
+        "stars": 5
+      },
+      "status": 201,
+      "answer": {
+        "schema": 1
+      }
+    },
+    {
+      "name": "satisfaction never names a surface",
+      "request": {
+        "schema": 1,
+        "question": "satisfaction",
+        "surface": "/docs",
+        "stars": 5
+      },
+      "status": 400,
+      "answer": {
+        "schema": 1,
+        "code": "member-unknown",
+        "member": "surface"
+      }
+    },
+    {
+      "name": "usefulness always names one",
+      "request": {
+        "schema": 1,
+        "question": "usefulness",
+        "stars": 5
+      },
+      "status": 400,
+      "answer": {
+        "schema": 1,
+        "code": "member-invalid",
+        "member": "surface"
+      }
+    },
+    {
+      "name": "a surface keeps no trailing slash",
+      "request": {
+        "schema": 1,
+        "question": "usefulness",
+        "surface": "/docs/libraries/server/",
+        "stars": 4
+      },
+      "status": 400,
+      "answer": {
+        "schema": 1,
+        "code": "member-invalid",
+        "member": "surface"
+      }
+    },
+    {
+      "name": "stars are whole, one to five",
+      "request": {
+        "schema": 1,
+        "question": "satisfaction",
+        "stars": 4.5
+      },
+      "status": 400,
+      "answer": {
+        "schema": 1,
+        "code": "member-invalid",
+        "member": "stars"
+      }
+    },
+    {
+      "name": "another schema",
+      "request": {
+        "schema": 2,
+        "question": "satisfaction",
+        "stars": 5
+      },
+      "status": 400,
+      "answer": {
+        "schema": 1,
+        "code": "body-invalid",
+        "member": null
+      }
+    }
+  ],
+  "reports": [
+    {
+      "name": "a problem with a page",
+      "request": {
+        "schema": 1,
+        "kind": "problem",
+        "surface": "/docs/guides/collect-the-logs-of-every-service",
+        "text": "Step 3 fails."
+      },
+      "status": 201,
+      "answer": {
+        "schema": 1,
+        "reference": "fb-mxci7eo0-k7q2m9xw4t",
+        "deletionCode": "fb-mxci7eo0-k7q2m9xw4t-0123456789abcdefghjkmnpqrs"
+      }
+    },
+    {
+      "name": "a suggestion about the whole site, with an address to be answered at",
+      "request": {
+        "schema": 1,
+        "kind": "suggestion",
+        "text": "A dark logo would help.",
+        "contact": "reader@example.org"
+      },
+      "status": 201,
+      "answer": {
+        "schema": 1,
+        "reference": "fb-mxci7eo0-k7q2m9xw4t",
+        "deletionCode": "fb-mxci7eo0-k7q2m9xw4t-0123456789abcdefghjkmnpqrs"
+      }
+    },
+    {
+      "name": "a report needs text",
+      "request": {
+        "schema": 1,
+        "kind": "problem",
+        "surface": "/docs",
+        "text": "   "
+      },
+      "status": 400,
+      "answer": {
+        "schema": 1,
+        "code": "member-invalid",
+        "member": "text"
+      }
+    },
+    {
+      "name": "a blank contact is left out, never sent empty",
+      "request": {
+        "schema": 1,
+        "kind": "problem",
+        "text": "x",
+        "contact": ""
+      },
+      "status": 400,
+      "answer": {
+        "schema": 1,
+        "code": "member-invalid",
+        "member": "contact"
+      }
+    },
+    {
+      "name": "nothing beyond the schema",
+      "request": {
+        "schema": 1,
+        "kind": "problem",
+        "text": "x",
+        "userAgent": "Firefox"
+      },
+      "status": 400,
+      "answer": {
+        "schema": 1,
+        "code": "member-unknown",
+        "member": "userAgent"
+      }
+    }
+  ],
+  "deletions": [
+    {
+      "name": "the code a report was answered with",
+      "request": {
+        "schema": 1,
+        "code": "fb-mxci7eo0-k7q2m9xw4t-0123456789abcdefghjkmnpqrs"
+      },
+      "status": 204,
+      "answer": null
+    },
+    {
+      "name": "a code whose report is gone, or whose secret is wrong",
+      "request": {
+        "schema": 1,
+        "code": "fb-mxci7eo0-k7q2m9xw4t-0123456789abcdefghjkmnpqrs"
+      },
+      "status": 404,
+      "answer": {
+        "schema": 1,
+        "code": "report-unknown",
+        "member": null
+      }
+    },
+    {
+      "name": "a reference without its secret",
+      "request": {
+        "schema": 1,
+        "code": "fb-mxci7eo0-k7q2m9xw4t"
+      },
+      "status": 400,
+      "answer": {
+        "schema": 1,
+        "code": "member-invalid",
+        "member": "code"
+      }
+    },
+    {
+      "name": "another member",
+      "request": {
+        "schema": 1,
+        "code": "fb-mxci7eo0-k7q2m9xw4t-0123456789abcdefghjkmnpqrs",
+        "reference": "fb-mxci7eo0-k7q2m9xw4t"
+      },
+      "status": 400,
+      "answer": {
+        "schema": 1,
+        "code": "member-unknown",
+        "member": "reference"
+      }
+    }
+  ]
+}
