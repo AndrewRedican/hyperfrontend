@@ -4,8 +4,10 @@ import { Header } from '@/components/header'
 import { ADVERTISING_AVAILABLE, GA_DATA_RETENTION_MONTHS, GA_MEASUREMENT_ID } from '@/lib/analytics'
 import { CAMPAIGN_VALUE_MAX } from '@/lib/analytics-url'
 import { CONSENT_RENEWAL_MONTHS } from '@/lib/consent/consent'
+import { readFeedbackPolicy } from '@/lib/feedback/feedback-policy'
+import { FEEDBACK_DELETION_ROUTE, FEEDBACK_PRIVACY_ANCHOR } from '@/lib/feedback/feedback-routes'
 import { getPageMetadata } from '@/lib/metadata'
-import { SUPPORT_EMAIL } from '@/lib/site'
+import { FEEDBACK_ORIGIN, SUPPORT_EMAIL } from '@/lib/site'
 import Link from 'next/link'
 
 export const metadata = getPageMetadata({
@@ -28,6 +30,7 @@ const LINK = 'font-medium text-primary-600 underline-offset-2 hover:underline da
 
 export default function PrivacyPage() {
   const analyticsConfigured = Boolean(GA_MEASUREMENT_ID)
+  const policy = readFeedbackPolicy()
   return (
     <div className="flex min-h-screen flex-col">
       <Header />
@@ -123,9 +126,50 @@ export default function PrivacyPage() {
           </p>
         )}
 
-        {/* Feedback: the site-wide rating and report feature is a separate dataset, independent of the consent above. Its section (what is
-            submitted, where it is kept, for how long, who reads it, how to ask for deletion) is written by the feedback workstreams and
-            goes here, between optional measurement and embedded demos. */}
+        <h2 id={FEEDBACK_PRIVACY_ANCHOR} className={`${SECTION_HEADING} scroll-mt-24`}>
+          Feedback you choose to send
+        </h2>
+        {FEEDBACK_ORIGIN === '' ? (
+          <p className={BODY}>In this deployment feedback is switched off: no rating or report control is shown, and nothing is sent.</p>
+        ) : (
+          <>
+            <p className={BODY}>
+              Pages ask whether they were useful, and offer to report a problem or a suggestion. Feedback is a separate dataset from the
+              measurement above: it works whatever you chose there, and none of it is sent to analytics. It needs no personal information.
+              There is no name field, and an email address is asked for only if you tick the optional &ldquo;I&apos;d like a reply&rdquo;,
+              which starts unticked.
+            </p>
+            <ul className={LIST}>
+              <li>
+                <strong>What is sent:</strong> a rating&apos;s stars and the page it is about (none for the website as a whole); or a
+                report&apos;s kind, its page, what you wrote, and an address only if you asked for a reply.
+              </li>
+              <li>
+                <strong>What is not kept:</strong> your network address. The feedback service counts it in memory against abuse, and writes
+                it nowhere. No cookie, account or identifier is used, so a rating cannot be tied to you or to your other ratings.
+              </li>
+              <li>
+                <strong>How long:</strong> ratings are kept {policy.retention.ratingsDays} days and reports {policy.retention.reportsDays}{' '}
+                days. An address given for a reply is removed after {policy.retention.contactDays} days, before its report. Feedback is not
+                backed up, so what is deleted is gone.
+              </li>
+              <li>
+                <strong>Who reads it:</strong> the site&apos;s maintainer only, from the service itself. Nothing is published.
+              </li>
+              <li>
+                <strong>Deleting a report:</strong> a report is answered with a deletion code. Use it on the{' '}
+                <Link href={FEEDBACK_DELETION_ROUTE} className={LINK}>
+                  deletion page
+                </Link>{' '}
+                to delete the report at once. Without the code, email{' '}
+                <a href={`mailto:${SUPPORT_EMAIL}`} className={LINK}>
+                  {SUPPORT_EMAIL}
+                </a>{' '}
+                with when you sent it. Ratings hold nothing about who sent them, so they have no code.
+              </li>
+            </ul>
+          </>
+        )}
 
         <h2 className={SECTION_HEADING}>Embedded demos</h2>
         <p className={BODY}>

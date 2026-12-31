@@ -72,6 +72,7 @@
         "default",
         "documented",
         "{workspaceRoot}/.all-contributorsrc",
+        "{workspaceRoot}/apps/feedback/service.config.ts",
         "{workspaceRoot}/assets/media/**",
         "{workspaceRoot}/plugins/**/*.md",
         "{workspaceRoot}/plugins/**/src/**/*.ts"
