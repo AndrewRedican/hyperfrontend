@@ -46,8 +46,7 @@
 
 Turns conventional commits into the next version and changelog entry, and ships the cz and cl commands that write and check those commits.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/versioning/)
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fversioning)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/versioning/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/versioning/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fversioning) · [**Architecture**](https://www.hyperfrontend.dev/docs/libraries/versioning/architecture/)
 
 ## What is @hyperfrontend/versioning?
 
@@ -170,7 +169,7 @@ The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/versioning)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/versioning.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 - Uses [@hyperfrontend/questions](https://github.com/AndrewRedican/hyperfrontend/tree/main/libs/questions) to power the interactive [`cz`](https://www.hyperfrontend.dev/docs/libraries/versioning/bin/) authoring session
 - Uses [@hyperfrontend/project-scope](https://github.com/AndrewRedican/hyperfrontend/tree/main/libs/project-scope) for its virtual file system
