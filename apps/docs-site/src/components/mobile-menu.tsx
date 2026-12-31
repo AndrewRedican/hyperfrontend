@@ -3,12 +3,14 @@
 import type { NavIconKind, NavItem as SharedNavItem } from '../lib/navigation'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
+import { cancelAnimationFrame, requestAnimationFrame } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
+import { revealActiveEntry } from '../lib/nav-reveal'
 import { navVisibility } from '../lib/nav-visibility'
-import { docsNavigation, getNavIconKind, getNavLabel, mainNavLinks as sharedMainNavLinks } from '../lib/navigation'
+import { drawerNavigation, getNavIconKind, getNavLabel, mainNavLinks as sharedMainNavLinks, navMarkPackage } from '../lib/navigation'
 import { NavItemIcon } from './nav-item-icon'
 import { ThemeToggle } from './theme-toggle'
 
@@ -17,6 +19,8 @@ interface NavItem {
   href?: string
   children?: NavItem[]
   iconKind?: NavIconKind | null
+  /** The package whose mark a package or product entry is drawn with */
+  markPackage?: string
 }
 
 /**
@@ -33,16 +37,31 @@ function convertToMobileNav(items: SharedNavItem[], insidePackage = false): NavI
     title: getNavLabel(item),
     href: item.href,
     iconKind: getNavIconKind(item, insidePackage),
+    markPackage: navMarkPackage(item),
     children: item.children ? convertToMobileNav(item.children, insidePackage || Boolean(item.packageName)) : undefined,
   }))
 }
 
-const navigation = convertToMobileNav(docsNavigation)
+// why: the drawer stacks the main links above the tree, so it reads the tree without the entries those links already carry and offers each destination once
+const navigation = convertToMobileNav(drawerNavigation)
 
 const mainNavLinks = sharedMainNavLinks.map((item) => ({
   title: item.slug,
   href: item.href ?? '',
 }))
+
+/**
+ * The main link whose section the current page sits in: the one whose route is
+ * the longest prefix of the path, so a guide lights Guides and not Docs as well.
+ *
+ * @param pathname - The current path
+ * @returns The matching link's route, or null outside every section
+ */
+function currentMainLink(pathname: string): string | null {
+  const path = normalizePath(pathname)
+  const matching = mainNavLinks.filter((link) => path === link.href || path.startsWith(link.href + '/'))
+  return matching.sort((a, b) => b.href.length - a.href.length)[0]?.href ?? null
+}
 
 /** Context for managing expanded sections in mobile menu */
 interface MobileNavContextValue {
@@ -224,6 +243,16 @@ export function MobileMenu({ staged = false }: MobileMenuProps = {}) {
     setMounted(true)
   }, [])
 
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  // why: the drawer opens at its top, and a page deep in a package subtree would leave its entry screens below; scrolling it into view as the drawer opens starts the reader where they are
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const frame = requestAnimationFrame(() => revealActiveEntry(scrollerRef.current))
+    return () => cancelAnimationFrame(frame)
+  }, [isOpen])
+
+  const activeMainLink = currentMainLink(pathname)
+
   useEffect(() => {
     setIsOpen(false)
   }, [pathname])
@@ -260,7 +289,7 @@ export function MobileMenu({ staged = false }: MobileMenuProps = {}) {
             className={`mobile-drawer fixed inset-0 top-16 z-60 bg-white dark:bg-slate-900 ${navVisibility.drawer} ${staged ? 'mobile-drawer--staged' : ''}`}
           >
             {/* why: the drawer's inner gutter matches the header's, so its entries start under the wordmark rather than a few pixels off it */}
-            <div className="h-full overflow-y-auto px-4 pb-6 pt-4 sm:px-6">
+            <div ref={scrollerRef} className="h-full overflow-y-auto px-4 pb-6 pt-4 sm:px-6">
               {/* why: the drawer only ever renders below the breakpoint, where the header withholds these destinations, so it always carries them */}
               <div className="mb-6 border-b border-slate-200 pb-6 dark:border-slate-700">
                 <ul className="space-y-1">
@@ -269,18 +298,15 @@ export function MobileMenu({ staged = false }: MobileMenuProps = {}) {
                       <Link
                         href={link.href}
                         onClick={() => setIsOpen(false)}
+                        aria-current={normalizePath(pathname) === link.href ? 'page' : undefined}
                         className={`block rounded-lg px-3 py-2.5 text-base font-medium ${
-                          pathname === link.href || pathname.startsWith(link.href + '/')
+                          activeMainLink === link.href
                             ? 'bg-primary-50 text-primary-600 dark:bg-primary-950/50 dark:text-primary-400'
                             : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
                         }`}
                       >
                         {/* why: the tint clips a gradient to the text, which would also clip the row's hover fill, so the gradient lives on the words alone */}
-                        {pathname === link.href || pathname.startsWith(link.href + '/') ? (
-                          link.title
-                        ) : (
-                          <span className="site-nav-link">{link.title}</span>
-                        )}
+                        {activeMainLink === link.href ? link.title : <span className="site-nav-link">{link.title}</span>}
                       </Link>
                     </li>
                   ))}
@@ -348,7 +374,7 @@ function MobileNavSection({ section, pathname, onClose, path, depth = 0 }: Mobil
         }`}
         aria-current={isActive ? 'page' : undefined}
       >
-        {section.iconKind && <NavItemIcon kind={section.iconKind} />}
+        {section.iconKind && <NavItemIcon kind={section.iconKind} packageName={section.markPackage} />}
         {section.title}
       </Link>
     )
@@ -376,12 +402,12 @@ function MobileNavSection({ section, pathname, onClose, path, depth = 0 }: Mobil
             className="flex flex-1 items-center gap-2 px-3 py-2"
             aria-current={isActive ? 'page' : undefined}
           >
-            {section.iconKind && <NavItemIcon kind={section.iconKind} />}
+            {section.iconKind && <NavItemIcon kind={section.iconKind} packageName={section.markPackage} />}
             {section.title}
           </Link>
         ) : (
           <button onClick={handleToggle} className="flex flex-1 items-center gap-2 px-3 py-2 text-left">
-            {section.iconKind && <NavItemIcon kind={section.iconKind} />}
+            {section.iconKind && <NavItemIcon kind={section.iconKind} packageName={section.markPackage} />}
             {section.title}
           </button>
         )}
@@ -411,7 +437,7 @@ function MobileNavSection({ section, pathname, onClose, path, depth = 0 }: Mobil
                   }`}
                   aria-current={child.href && normalizePath(pathname) === normalizePath(child.href) ? 'page' : undefined}
                 >
-                  {child.iconKind && <NavItemIcon kind={child.iconKind} />}
+                  {child.iconKind && <NavItemIcon kind={child.iconKind} packageName={child.markPackage} />}
                   {child.title}
                 </Link>
               )}

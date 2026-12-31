@@ -1,7 +1,10 @@
 import type { NavItem } from './navigation'
 import { describe, expect, it } from 'vitest'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
-import { docsNavigation, getNavIconKind, mainNavLinks } from './navigation'
+import { LIBRARIES } from './content'
+import { ecosystemAltitude } from './ecosystem'
+import { docsNavigation, drawerNavigation, getNavIconKind, mainNavLinks, navMarkPackage, productNavLinks } from './navigation'
+import { PRODUCTS, productHref } from './products'
 
 /**
  * Walk the whole tree, so an assertion about routes covers nested entries too.
@@ -38,18 +41,54 @@ describe('docsNavigation', () => {
     expect(routed.length).toBe(createSet(routed).size)
   })
 
-  it('lists at least twenty packages under Libraries', () => {
-    const packages = flatten(LIBRARIES_ENTRY?.children ?? []).filter((item) => item.packageName)
+  it('reaches every documented package from exactly one entry', () => {
+    const named = flatten(docsNavigation)
+      .map((item) => item.packageName)
+      .filter((name): name is string => Boolean(name))
 
-    expect(packages.length).toBeGreaterThanOrEqual(20)
+    expect([...named].sort()).toEqual(LIBRARIES.map((library) => library.packageName).sort())
   })
 
-  it('reaches every package page from under Libraries', () => {
-    const packages = flatten(LIBRARIES_ENTRY?.children ?? []).filter((item) => item.packageName)
-
-    for (const item of packages) {
+  it('reaches every package page at its documentation route', () => {
+    for (const item of flatten(docsNavigation).filter((entry) => entry.packageName)) {
       expect(item.href).toMatch(/^\/docs\/libraries\//)
     }
+  })
+
+  it('names the products in presentation order', () => {
+    expect(docsNavigation.filter((item) => item.product).map((item) => item.slug)).toEqual(PRODUCTS.map((product) => product.name))
+  })
+
+  it('links each product through productHref', () => {
+    expect(docsNavigation.filter((item) => item.product).map((item) => item.href)).toEqual(PRODUCTS.map(productHref))
+  })
+
+  it('lists the products ahead of Libraries', () => {
+    expect(docsNavigation.findIndex((item) => item.product)).toBeLessThan(docsNavigation.indexOf(LIBRARIES_ENTRY as NavItem))
+  })
+
+  it('keeps the products’ anchor packages out of Libraries, so each has one entry', () => {
+    const underLibraries = flatten(LIBRARIES_ENTRY?.children ?? []).map((item) => item.packageName)
+
+    for (const product of PRODUCTS) expect(underLibraries).not.toContain(product.packageName)
+  })
+
+  it('groups exactly the utility packages under Utilities', () => {
+    const utilities = LIBRARIES_ENTRY?.children?.find((item) => item.slug === 'Utilities')
+    const grouped = (utilities?.children ?? []).map((item) => item.packageName)
+    const expected = LIBRARIES.map((library) => library.packageName).filter((name) => ecosystemAltitude(name) === 'utility')
+
+    expect({ href: utilities?.href, packages: [...grouped].sort() }).toEqual({
+      href: '/docs/libraries/utils',
+      packages: [...expected].sort(),
+    })
+  })
+
+  it('lists the Features introductory pages under Features as pages of prose', () => {
+    const features = docsNavigation.find((item) => item.product === 'features')
+    const pages = (features?.children ?? []).filter((item) => item.page)
+
+    expect(pages.map((item) => item.href)).toEqual(['/docs/quick-start', '/docs/core-concepts', '/docs/core-concepts/security'])
   })
 
   it('leaves an entry without children or a route out of the tree', () => {
@@ -63,6 +102,40 @@ describe('docsNavigation', () => {
   })
 })
 
+describe('drawerNavigation', () => {
+  it('offers every destination once across the main links and the tree', () => {
+    const routes = [...mainNavLinks.map((link) => link.href), ...flatten(drawerNavigation).map((item) => item.href)].filter(Boolean)
+
+    expect(routes.length).toBe(createSet(routes).size)
+  })
+
+  it('keeps the products in the tree', () => {
+    expect(drawerNavigation.filter((item) => item.product).map((item) => item.product)).toEqual(PRODUCTS.map((product) => product.id))
+  })
+})
+
+describe('productNavLinks', () => {
+  it('lists every product through productHref with its anchor package', () => {
+    expect(productNavLinks.map((link) => [link.id, link.href, link.packageName])).toEqual(
+      PRODUCTS.map((product) => [product.id, productHref(product), product.packageName])
+    )
+  })
+})
+
+describe('navMarkPackage', () => {
+  it('draws a package with its own mark', () => {
+    expect(navMarkPackage({ slug: 'nexus', packageName: '@hyperfrontend/nexus' })).toBe('@hyperfrontend/nexus')
+  })
+
+  it('draws a product with its anchor package’s mark', () => {
+    expect(navMarkPackage({ slug: 'Forge', product: 'forge' })).toBe('@hyperfrontend/forge')
+  })
+
+  it('draws nothing for an entry that is neither', () => {
+    expect(navMarkPackage({ slug: 'Libraries' })).toBeUndefined()
+  })
+})
+
 describe('getNavIconKind', () => {
   it('marks an entry carrying a package name as a package', () => {
     expect(getNavIconKind({ slug: 'nexus', packageName: '@hyperfrontend/nexus' }, false)).toBe('package')
@@ -70,6 +143,14 @@ describe('getNavIconKind', () => {
 
   it('marks the reserved architecture entry inside a package', () => {
     expect(getNavIconKind({ slug: 'architecture' }, true)).toBe('architecture')
+  })
+
+  it('marks a product as a package, so it carries its anchor’s mark', () => {
+    expect(getNavIconKind({ slug: 'Forge', product: 'forge' }, false)).toBe('package')
+  })
+
+  it('marks a page of prose apart from the entry points beside it', () => {
+    expect(getNavIconKind({ slug: 'Quick start', page: true }, true)).toBe('page')
   })
 
   it('marks any other entry inside a package as a submodule', () => {
