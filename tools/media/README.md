@@ -88,6 +88,8 @@ export default defineBrowserScene({
 | `record`       | Video capture starts when the browser opens, so a page with a long boot has that boot in the file. Both values are measured from the readiness gate and the encoder trims to them. |
 | `determinism`  | Pins the clock and the reported device capability, so the same scene records the same way on every machine.                                                                        |
 | `assert`       | Conditions the ready page must satisfy before anything is encoded. A page can pass its readiness gate and still be visibly wrong.                                                  |
+| `prepare`      | Drives the ready page before the settle period, so nothing it does is in shot: scroll the subject into a viewport sized to it, or navigate again to film a boot.                   |
+| `choreograph`  | Drives the page while the window is open, so everything it does is in shot: a press, a drag, a click on the water.                                                                 |
 | `gif.maxBytes` | A finished asset above this fails the run rather than landing.                                                                                                                     |
 | `stills`       | Frames captured inside the record window, at offsets measured from the first kept frame. Each takes its own `format`, `quality`, `width`, `maxBytes` and `omitBackground`.         |
 | `outputs`      | What the scene is for. A scene that does not list `gif` records no video and encodes nothing.                                                                                      |

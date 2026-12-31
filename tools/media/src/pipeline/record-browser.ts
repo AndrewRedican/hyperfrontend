@@ -61,6 +61,7 @@ export async function recordBrowserScene(
       readyTimeoutMs: config.browser.readyTimeoutMs,
     })
     await assertScene(session.page, scene.assert, session.consoleRecord)
+    await scene.prepare?.(session.page)
 
     const recorded = await recordWindow(session, scene.record, scene.stills ?? [], scene.choreograph)
     const outcome =
