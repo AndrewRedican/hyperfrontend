@@ -1,47 +1,23 @@
 'use client'
 
 import { JsonLd } from '@/components/json-ld'
+import { breadcrumbTrail } from '@/lib/breadcrumb-trail'
 import { SITE_URL } from '@/lib/site'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
-const pathLabels: Record<string, string> = {
-  docs: 'Documentation',
-  libraries: 'Libraries',
-  api: 'API Reference',
-  contributing: 'Contributing',
-  'quick-start': 'Quick Start',
-  'core-concepts': 'Core Concepts',
-  guides: 'Guides & Tutorials',
-  architecture: 'Architecture',
-  nexus: '@hyperfrontend/nexus',
-  'network-protocol': '@hyperfrontend/network-protocol',
-  cryptography: '@hyperfrontend/cryptography',
-  'state-machine': '@hyperfrontend/state-machine',
-  'web-worker': '@hyperfrontend/web-worker',
-  utils: '@hyperfrontend/utils',
-  logging: '@hyperfrontend/logging',
-  features: '@hyperfrontend/features',
-  'project-scope': '@hyperfrontend/project-scope',
-  versioning: '@hyperfrontend/versioning',
-  releases: 'Changelog',
-  downloads: 'Downloads',
-  'node-support': 'Node.js Support',
-}
-
+/**
+ * The trail from Home down to the page being read, as links and as the `BreadcrumbList` search
+ * engines read. A step links only where a page answers, and is named the way the navigation
+ * names it (see {@link breadcrumbTrail}).
+ *
+ * @returns The trail, or nothing on the home page
+ */
 export function Breadcrumb() {
   const pathname = usePathname()
-  const segments = pathname.split('/').filter(Boolean)
+  const breadcrumbs = breadcrumbTrail(pathname)
 
-  if (segments.length === 0) return null
-
-  const breadcrumbs = segments.map((segment, index) => {
-    const href = '/' + segments.slice(0, index + 1).join('/')
-    const label = pathLabels[segment] || segment.charAt(0).toUpperCase() + segment.slice(1).replace(/-/g, ' ')
-    const isLast = index === segments.length - 1
-
-    return { href, label, isLast }
-  })
+  if (breadcrumbs.length === 0) return null
 
   return (
     <nav className="mb-6 text-sm" aria-label="Breadcrumb">
@@ -49,15 +25,11 @@ export function Breadcrumb() {
         data={{
           '@context': 'https://schema.org',
           '@type': 'BreadcrumbList',
+          // why: every step of the list must name a page, so a folder that has none is left out of it and the reader's trail alone shows it
           itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
-            ...breadcrumbs.map((crumb, index) => ({
-              '@type': 'ListItem',
-              position: index + 2,
-              name: crumb.label,
-              item: `${SITE_URL}${crumb.href}/`,
-            })),
-          ],
+            { name: 'Home', href: '/' },
+            ...breadcrumbs.flatMap((crumb) => (crumb.href ? [{ name: crumb.label, href: crumb.href }] : [])),
+          ].map((step, index) => ({ '@type': 'ListItem', position: index + 1, name: step.name, item: `${SITE_URL}${step.href}` })),
         }}
       />
       <ol className="flex flex-wrap items-center gap-2">
@@ -66,15 +38,17 @@ export function Breadcrumb() {
             Home
           </Link>
         </li>
-        {breadcrumbs.map((crumb) => (
-          <li key={crumb.href} className="flex items-center gap-2">
+        {breadcrumbs.map((crumb, index) => (
+          <li key={crumb.href ?? crumb.label} className="flex items-center gap-2">
             <ChevronIcon className="h-4 w-4 text-slate-400 dark:text-slate-500" />
-            {crumb.isLast ? (
+            {index === breadcrumbs.length - 1 ? (
               <span className="font-medium text-slate-900 dark:text-white">{crumb.label}</span>
-            ) : (
+            ) : crumb.href ? (
               <Link href={crumb.href} className="text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200">
                 {crumb.label}
               </Link>
+            ) : (
+              <span className="text-slate-500 dark:text-slate-400">{crumb.label}</span>
             )}
           </li>
         ))}
