@@ -22,7 +22,6 @@ import { getLibraryReadme, getLibraryApi, getApiLinkIndex } from '@/lib/docs-loa
 import { documentSubject } from '@/lib/document-model'
 import { getPackageDownloads } from '@/lib/downloads'
 import { buildGuidesHref } from '@/lib/guide-filters'
-import { getGuidesForPackage } from '@/lib/guides'
 import { readKeyFeatures } from '@/lib/key-features'
 import { markdownToHtml } from '@/lib/markdown'
 import { extractMermaidBlocks } from '@/lib/mermaid-utils'
@@ -71,7 +70,6 @@ export async function LibraryDocPage({ title, packageName, slug, category }: Lib
   const apiData = getLibraryApi(slug) as TypeDocOutput | null
   const rootModel = apiData === null ? null : entryModel(apiData, packageName, '')
   const rootMirrors = rootModel?.module.mirrors
-  const guides = getGuidesForPackage(packageName)
   // why: The same canonical destination the package README points at, so both entry points land on one filtered view
   const guidesHref = buildGuidesHref({ package: packageName })
 
@@ -91,7 +89,7 @@ export async function LibraryDocPage({ title, packageName, slug, category }: Lib
   const downloads = facts.isPrivate ? null : (getPackageDownloads(packageName)?.total ?? null)
   // why: a size page exists only for a package npm has, so a private one offers no pill
   const sizeHref = sizeRouteOf(packageName)
-  const related = buildRelatedReading({ packageName, slug, readme: processed })
+  const related = buildRelatedReading({ packageName, slug, route: libraryDocRoute(slug, category), readme: processed })
 
   // why: the run is drawn only for a section the parser could read, so a README stating its features some other way keeps the rendering it already had
   const features = await readKeyFeatures(processed)
@@ -175,10 +173,11 @@ export async function LibraryDocPage({ title, packageName, slug, category }: Lib
           <RelatedReading
             anchor={RELATED_READING_ANCHOR}
             title={RELATED_READING_TITLE}
-            entries={related}
+            entries={related.entries}
             packageName={packageName}
             guidesHref={guidesHref}
-            hasGuides={guides.length > 0}
+            guideCount={related.guideCount}
+            unshownGuides={related.unshownGuides}
           />
         </DocumentShell>
       </RuntimeProvider>
