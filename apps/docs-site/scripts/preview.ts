@@ -227,10 +227,13 @@ async function start(options: StartOptions): Promise<void> {
     startedAt: createDate().toISOString(),
   })
   process.on('exit', () => {
+    // why: a review ended by a crash would otherwise leave its dev server or build holding its ports, though none is listed
+    for (const child of children) if (!child.killed) child.kill()
     endBuildTurn(BUILD_TURN, process.pid)
     releaseReview(RECORDS, name, process.pid)
   })
-  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  // why: SIGHUP, the terminal closing, ends a process without its exit handler unless it is handled
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
     process.on(signal, () => {
       for (const child of children) child.kill(signal)
       process.exit(0)
