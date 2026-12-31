@@ -90,12 +90,11 @@ describe('serviceGenerator', () => {
     ])
   })
 
-  it('states the kind in the project, with its description and its tags', async () => {
+  it('states the kind in the project, with its tags', async () => {
     const tree = createMemoryTree(ROOT_FILES)
     await serviceGenerator(tree, { name: 'api', tags: ['type:service'], skipFormat: true })
     expect(readJson(tree, 'apps/api/project.json')).toEqual({
       name: 'api',
-      description: 'Api service.',
       sourceRoot: '{projectRoot}/src',
       projectType: 'service',
       tags: ['type:service'],

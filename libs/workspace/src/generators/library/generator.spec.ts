@@ -148,15 +148,15 @@ describe('libraryGenerator', () => {
     })
   })
 
-  it('keeps the description as given in the manifests and the README', async () => {
+  it('keeps the description as given in the package.json and the README, and out of the project file', async () => {
     const tree = createMemoryTree(ROOT_FILES)
     await libraryGenerator(tree, { name: 'alpha', description: 'Globs such as src/**/*.ts', skipFormat: true })
     expect({
-      project: readJson<{ description: string }>(tree, 'libs/alpha/project.json').description,
+      project: readJson<{ description?: string }>(tree, 'libs/alpha/project.json').description,
       pkg: readJson<{ description: string }>(tree, 'libs/alpha/package.json').description,
       readme: tree.read('libs/alpha/README.md', 'utf-8'),
     }).toEqual({
-      project: 'Globs such as src/**/*.ts',
+      project: undefined,
       pkg: 'Globs such as src/**/*.ts',
       readme: '# @acme/alpha\n\nGlobs such as src/**/*.ts\n',
     })
@@ -210,7 +210,6 @@ describe('libraryGenerator', () => {
     await libraryGenerator(tree, { name: 'alpha', tags: ['type:util'], skipFormat: true })
     expect(readJson(tree, 'libs/alpha/project.json')).toEqual({
       name: 'alpha',
-      description: 'Alpha library.',
       sourceRoot: '{projectRoot}/src',
       projectType: 'library',
       tags: ['type:util'],

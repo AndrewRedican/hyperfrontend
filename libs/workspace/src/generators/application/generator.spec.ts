@@ -51,7 +51,6 @@ describe('applicationGenerator', () => {
     await applicationGenerator(tree, { name: 'web', tags: ['type:app'], skipFormat: true })
     expect(readJson(tree, 'apps/web/project.json')).toEqual({
       name: 'web',
-      description: 'Web application.',
       sourceRoot: '{projectRoot}/src',
       projectType: 'application',
       tags: ['type:app'],

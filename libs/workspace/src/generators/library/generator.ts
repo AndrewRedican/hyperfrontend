@@ -126,7 +126,6 @@ function writePackageJson(tree: Tree, plan: LibraryPlan): void {
 function writeProjectJson(tree: Tree, plan: LibraryPlan): void {
   writeJson(tree, joinPathFragments(plan.projectRoot, 'project.json'), {
     name: plan.projectName,
-    description: plan.description,
     sourceRoot: '{projectRoot}/src',
     projectType: 'library',
     tags: plan.tags,

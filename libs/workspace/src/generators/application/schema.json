@@ -21,7 +21,7 @@
       "type": "string"
     },
     "description": {
-      "description": "A description of the application, written to both manifests",
+      "description": "A description of the application, written to its package.json",
       "type": "string"
     },
     "tags": {

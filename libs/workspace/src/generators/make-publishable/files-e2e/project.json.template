@@ -1,6 +1,5 @@
 {
   "name": "<%= e2eProjectName %>",
-  "description": "E2E tests for <%= packageName %> package outputs",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "application",
   "targets": {
