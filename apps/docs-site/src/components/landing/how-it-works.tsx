@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react'
 import type { ArchitecturePart } from './architecture-figure'
+import { canonicalHref } from '@/lib/canonical-href'
 import Link from 'next/link'
 import { useState } from 'react'
 import { ArchitectureFigure } from './architecture-figure'
@@ -80,7 +81,7 @@ export function HowItWorks() {
             {SURFACES.map((surface) => (
               <li key={surface.id}>
                 <a
-                  href={surface.href}
+                  href={canonicalHref(surface.href)}
                   data-koi-lit
                   onMouseEnter={() => setHighlight(surface.id)}
                   onMouseLeave={() => setHighlight(null)}
@@ -105,7 +106,7 @@ export function HowItWorks() {
 
         <div className="mt-12 text-center">
           <a
-            href="/architecture"
+            href="/architecture/"
             className="inline-flex items-center gap-2 text-sm font-medium text-primary-600 hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300"
           >
             Read the Architecture Guide
