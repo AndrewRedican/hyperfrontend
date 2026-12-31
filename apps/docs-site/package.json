@@ -3,11 +3,12 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "build": "npm run refresh-downloads -- --deployment && npm run refresh-first-party -- --deployment && npm run generate && npm run copy-media && npm run validate-links && npm run validate-sitemap && NODE_OPTIONS='--max-old-space-size=4096' next build --webpack && npm run validate-metadata && npm run validate-ids && npm run validate-discoverability && npm run finish-export",
+    "build": "npm run refresh-downloads -- --deployment && npm run refresh-first-party -- --deployment && npm run generate && npm run copy-media && npm run generate-article-cards && npm run validate-links && npm run validate-sitemap && NODE_OPTIONS='--max-old-space-size=4096' next build --webpack && npm run validate-metadata && npm run validate-ids && npm run validate-discoverability && npm run finish-export",
     "start": "next start --port 3000",
     "preview": "node scripts/preview.mjs",
     "check-deployment": "npx tsx scripts/check-deployment.ts",
     "copy-media": "npx tsx scripts/copy-media.ts",
+    "generate-article-cards": "npx tsx scripts/generate-article-cards.ts",
     "finish-export": "npx tsx scripts/finish-export.ts",
     "generate": "npx tsx scripts/generate-docs.ts",
     "generate:guides": "npx tsx scripts/generate-docs.ts --guides-only",
@@ -35,7 +36,8 @@
     "mermaid": "12.2.0",
     "next": "16.5.2",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@shikijs/rehype": "4.5.0",

@@ -10,6 +10,7 @@ import { formatArticleDate, getAllArticleSlugs, getArticle } from '@/lib/article
 import { documentSubject } from '@/lib/document-model'
 import { getArticleMetadata } from '@/lib/metadata'
 import { SITE_URL } from '@/lib/site'
+import { articleCard } from '@/lib/social-cards'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
@@ -69,7 +70,10 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
           author: { '@type': 'Person', name: article.author },
           datePublished: article.date,
           ...(article.updated ? { dateModified: article.updated } : {}),
-          ...(article.heroImage ? { image: `${SITE_URL}${article.heroImage}` } : {}),
+          // why: search engines pick whichever image suits the slot they fill, so the preview-framed card goes first and the hero follows at its own shape
+          ...(article.heroImage
+            ? { image: [`${SITE_URL}${articleCard(article.slug, article.heroAlt).url}`, `${SITE_URL}${article.heroImage}`] }
+            : {}),
           mainEntityOfPage: `${SITE_URL}/articles/${article.slug}/`,
           ...(article.tags.length > 0 ? { keywords: article.tags.join(', ') } : {}),
         }}
