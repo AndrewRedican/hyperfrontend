@@ -46,8 +46,7 @@
 
 Composable, vendor-neutral build toolkit for TypeScript libraries, JS bins, and Node SEA native binaries.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/builder/)
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fbuilder)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/builder/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/builder/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fbuilder) · [**Architecture**](https://www.hyperfrontend.dev/docs/libraries/builder/architecture/)
 
 ## What is @hyperfrontend/builder?
 
@@ -184,7 +183,7 @@ The `hf-build` command is a JavaScript bin and runs wherever Node.js does. Most 
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/builder)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/builder.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 ## License
 
