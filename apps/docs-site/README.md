@@ -688,6 +688,20 @@ Every page's title, description, canonical address and link cards are composed i
 
 `npm run validate-metadata` (part of `npm run build`, after `next build`) reads every prerendered page under `.next/server/app`, so it checks a pull request's server build as well as a deployment's export. It fails when an indexed page lacks its own title, description or canonical address, has a description outside the bounds or cut short, carries an incomplete or mismatched Open Graph or Twitter card, or shares its title or description with another page. A `noindex` page and the not-found page are held only to their own title and address. The standard is stated once, in [src/lib/page-description.ts](src/lib/page-description.ts) and [src/lib/page-metadata-audit.ts](src/lib/page-metadata-audit.ts).
 
+### Discoverability guard
+
+`npm run validate-discoverability` (part of `npm run build`, after `validate-ids`) reads the same prerendered pages and the prerendered `sitemap.xml`, and fails the build when what a crawler fetches disagrees with itself:
+
+- a link leads to no page, to a file the site does not serve, or to an element id the target page does not render;
+- a link to a page is not written in the trailing-slash form the page names canonical, or goes through the bare domain;
+- the sitemap lists a page that is missing, `noindex` or canonical elsewhere, or leaves out an indexed page that names itself canonical;
+- a listed page is not linked from the nearest listed page above it in the served HTML, so a list a page renders only in the browser fails;
+- an indexed page has no `<h1>` or more than one;
+- JSON-LD does not parse, or a breadcrumb trail or item list in it names something that is not an indexed page;
+- a page advertises a Markdown alternate the site does not serve.
+
+Markdown is rendered with each heading's id and each page link's canonical form already written ([src/lib/rehype-discoverable.ts](src/lib/rehype-discoverable.ts)). The breadcrumb links only the steps where a page answers and names them as the navigation does ([src/lib/breadcrumb-trail.ts](src/lib/breadcrumb-trail.ts)). The standard is stated in [src/lib/discoverability-audit.ts](src/lib/discoverability-audit.ts).
+
 ---
 
 ## Roadmap
