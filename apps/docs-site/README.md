@@ -666,6 +666,8 @@ Both helpers no-op when analytics is not configured, so call sites never need en
 
 `npm run validate-sitemap` (part of `npm run build`) enumerates every static `src/app/**/page.tsx` route and fails the build when one is missing from `sitemap.xml`. Pages the sidebar navigation does not link must be added to the static list in [src/app/sitemap.ts](src/app/sitemap.ts); deliberate exclusions go in the commented allowlist in [scripts/validate-sitemap.ts](scripts/validate-sitemap.ts).
 
+A URL carries `lastmod` only where its content carries a date: a guide's verification day, an article's last update, a changelog's newest release. The build's own time would mark every page changed by every deploy.
+
 ### Page metadata
 
 Every page's title, description, canonical address and link cards are composed in [src/lib/metadata.ts](src/lib/metadata.ts): a hand-written page calls `getPageMetadata({ title, description, path })`, every other kind of page has its own helper, and `workspace/docs-site-page-metadata` reports a page that writes its metadata out by hand. A page's description is written for the search result and the link card that show it: one or two whole sentences of 70 to 160 characters that read alone, never cut. Where each page's comes from:
