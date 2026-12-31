@@ -43,8 +43,7 @@
 
 Dependency-free JSON Schema Draft v4 validation that reports every violation in one call, each with a JSON Pointer to the failing value.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/json/)
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fjson-utils)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/json/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/utils/json/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fjson-utils)
 
 ## What is @hyperfrontend/json-utils?
 
@@ -213,7 +212,7 @@ validate('hello', schema, { safePatterns: checker })
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/utils/json)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/utils/json.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 ## License
 
