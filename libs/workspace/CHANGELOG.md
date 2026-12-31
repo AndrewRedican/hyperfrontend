@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.15.2](https://github.com/AndrewRedican/hyperfrontend/compare/5abc1fde707cffae64332c04d7e5feb56078d04c...93904c5e5e5a5739e47383fa318aa98ee0ddd358) - 2026-12-31
+
+### Bug Fixes
+
+- write a new project's description to package.json alone
+
 ## [0.15.1](https://github.com/AndrewRedican/hyperfrontend/compare/b116187d1eaa8d44674db1a8b25586ba2dc173a1...bdb3cd7ef738bbf8409fc435b239870d671765b9) - 2026-12-31
 
 ### Bug Fixes
