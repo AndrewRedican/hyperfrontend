@@ -43,9 +43,7 @@
 
 A store for the lifecycle of an async operation that derives states like retrying and restarting, which a lone isLoading flag cannot tell apart.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/state-machine/)
-• 👉 See [**API reference**](https://www.hyperfrontend.dev/docs/libraries/state-machine/#api-reference)
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fstate-machine)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/state-machine/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/state-machine/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fstate-machine) · [**Architecture**](https://www.hyperfrontend.dev/docs/libraries/state-machine/architecture/)
 
 ## What is @hyperfrontend/state-machine?
 
@@ -225,7 +223,7 @@ Every action, selector, event name and type is in the [API reference](https://ww
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/state-machine)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/state-machine.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 ## License
 
