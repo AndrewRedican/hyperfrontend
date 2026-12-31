@@ -45,6 +45,8 @@ export interface DiscoveryDemo {
   stack: string
   /** Human-readable boundary label */
   boundary: string
+  /** Its own page when live, its place in the gallery while planned */
+  route: string
 }
 
 /** A handful of entries from a larger corpus, with the way to the rest of it. */

@@ -159,7 +159,8 @@ interface DemosPanelProps {
 /**
  * A shelf of demos: the live ones as cards in their own accents, and the
  * planned ones as a row of names, so the gallery's whole shape is visible
- * without pretending a plan is a demo.
+ * without pretending a plan is a demo. Each live card opens that demo's own
+ * page; the header leads to the gallery.
  * @param props - See {@link DemosPanelProps}.
  * @param props.live - The demos running on their own origins
  * @param props.planned - The demos still in planning
@@ -174,7 +175,7 @@ function DemosPanel({ live, planned, href }: DemosPanelProps) {
         {live.map((demo) => {
           const theme = getDemoTheme(demo.slug)
           return (
-            <Link key={demo.slug} href={href} data-koi-lit className={CARD_CLASSES}>
+            <Link key={demo.slug} href={demo.route} data-koi-lit className={CARD_CLASSES}>
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-medium ${theme.pill}`}>
                   <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${theme.dot}`} />
