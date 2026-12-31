@@ -4,10 +4,12 @@ import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
 import { request } from 'node:http'
 import { connect } from 'node:net'
 import { join } from 'node:path'
+import { pipeline } from 'node:stream'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { entries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { createUint8Array } from '@hyperfrontend/immutable-api-utils/built-in-copy/typed-arrays'
+import { logger } from '@hyperfrontend/logging'
 import { edgeHeadersFor, parseEdgeRules } from '../src/lib/site-preview/edge-rules'
 import { byteRange, contentTypeOf, exportAnswer } from '../src/lib/site-preview/export-files'
 import { relayAddress } from '../src/lib/site-preview/relay-address'
@@ -23,6 +25,57 @@ const PASSED_HEADERS = ['accept', 'content-type', 'if-none-match']
 
 /** The most a request may send a service on this machine; a review's submissions are a form's worth. */
 const MAX_BODY_BYTES = 1024 * 1024
+
+/**
+ * End an answer that cannot be given whole, and only that answer. While nothing is sent the browser gets a 502 that says why; once
+ * the answer has begun, its connection is cut, so the browser sees that it failed rather than taking the part it got for the whole.
+ *
+ * @param answer - The response being written
+ * @param reason - What the 502 says while nothing is sent yet
+ */
+export function abandon(answer: ServerResponse, reason: string): void {
+  if (answer.headersSent || answer.destroyed) answer.destroy()
+  else answer.writeHead(502, { 'content-type': 'text/plain; charset=utf-8' }).end(reason)
+}
+
+/**
+ * Say in the review's output why the answer for a path broke off after it began, where the cause is otherwise lost with the
+ * connection. Only the first cause is said: what follows it is its consequence.
+ *
+ * @param path - The path asked for
+ * @returns The reporter for that answer
+ */
+export function breakReporter(path: string): (error: Error) => void {
+  let said = false
+  return (error) => {
+    if (said) return
+    said = true
+    logger.warn(`⚠️  ${path} broke off: ${error.message}`)
+  }
+}
+
+/**
+ * Stream a body into an answer so that a failure on either side ends both: an upstream that breaks off cuts the answer instead of
+ * leaving the browser waiting, and a browser that leaves stops the upstream. A break the browser did not cause is reported.
+ *
+ * @param body - What the answer carries
+ * @param answer - The response, its status and headers already written
+ * @param report - Told of a break the browser did not cause
+ */
+export function streamInto(body: NodeJS.ReadableStream, answer: ServerResponse, report: (error: Error) => void): void {
+  // why: an answer closing unfinished before its body fails means the browser left, whose stopping the body fails it too
+  let bodyFailed = false
+  let browserLeft = false
+  body.once('error', () => {
+    bodyFailed = true
+  })
+  answer.once('close', () => {
+    browserLeft = !bodyFailed && !answer.writableFinished
+  })
+  pipeline(body, answer, (error) => {
+    if (error && !browserLeft) report(error)
+  })
+}
 
 /**
  * Read what a request sends, up to the most a review passes on.
@@ -72,28 +125,28 @@ export async function relay(
     answer.writeHead(400).end()
     return
   }
-  const body = reading ? undefined : await bodyOf(asked)
-  if (body === null) {
-    answer.writeHead(413).end()
-    return
-  }
   const headers: Record<string, string> = {}
   for (const name of PASSED_HEADERS) {
     const value = asked.headers[name]
     if (typeof value === 'string') headers[name] = value
   }
   try {
+    const body = reading ? undefined : await bodyOf(asked)
+    if (body === null) {
+      answer.writeHead(413).end()
+      return
+    }
     const upstreamAnswer = await fetch(target, { method, headers, body, redirect: 'manual' })
     const kept: Record<string, string> = {}
     for (const name of KEPT_HEADERS) {
       const value = upstreamAnswer.headers.get(name)
       if (value !== null) kept[name] = value
     }
-    answer.writeHead(upstreamAnswer.status, kept).end(Buffer.from(await upstreamAnswer.arrayBuffer()))
+    // why: the whole body is read before the status is written, so an upstream that breaks off still gets its 502
+    const payload = Buffer.from(await upstreamAnswer.arrayBuffer())
+    answer.writeHead(upstreamAnswer.status, kept).end(payload)
   } catch (error: unknown) {
-    answer
-      .writeHead(502, { 'content-type': 'text/plain; charset=utf-8' })
-      .end(`${upstream} did not answer: ${error instanceof Error ? error.message : String(error)}`)
+    abandon(answer, `${upstream} did not answer: ${error instanceof Error ? error.message : String(error)}`)
   }
 }
 
@@ -143,24 +196,30 @@ export function exportHandler(exportDir: string): (asked: IncomingMessage, answe
       ...(range === null ? {} : { 'content-range': `bytes ${start}-${end}/${size}` }),
     })
     if (asked.method === 'HEAD' || size === 0) answer.end()
-    else createReadStream(absolute, { start, end }).pipe(answer)
+    else streamInto(createReadStream(absolute, { start, end }), answer, breakReporter(path))
   }
 }
 
 /**
- * Pass a request on to the dev server as it came.
+ * Pass a request on to the dev server as it came, and stop asking it once the browser has gone.
  *
  * @param sitePort - The dev server's port
  * @returns The request handler
  */
 export function toSite(sitePort: number): (asked: IncomingMessage, answer: ServerResponse) => void {
   return (asked, answer) => {
+    const report = breakReporter(asked.url ?? '/')
     const forward = request({ host: LOOPBACK, port: sitePort, method: asked.method, path: asked.url, headers: asked.headers }, (served) => {
       answer.writeHead(served.statusCode ?? 502, served.headers)
-      served.pipe(answer)
+      streamInto(served, answer, report)
     })
-    forward.on('error', () => {
-      answer.writeHead(502, { 'content-type': 'text/plain; charset=utf-8' }).end('The site is still starting. Reload in a moment.')
+    forward.on('error', (error) => {
+      if (answer.headersSent && !answer.destroyed) report(error)
+      abandon(answer, 'The site is still starting. Reload in a moment.')
+    })
+    // why: once the dev server's answer has begun, the stream stops it when the browser leaves; before that, nothing else would
+    answer.on('close', () => {
+      if (!answer.headersSent) forward.destroy()
     })
     asked.pipe(forward)
   }
