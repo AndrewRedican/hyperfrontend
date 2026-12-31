@@ -8910,6 +8910,21 @@
   }
 }
 
+/* The player's ambient light: the canvas the player samples the picture
+   into, a few pixels across, blown up and blurred out past the frame. */
+.launch-film__ambient {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  border-radius: 2rem;
+  filter: blur(80px) saturate(1.6);
+  opacity: 0.9;
+  transform: scale(1.12, 1.24);
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .film__glow {
     animation: none;
