@@ -19,11 +19,12 @@ description: Serve apps/docs-site locally for a person to review in a browser wi
 
 ## What a plain local server cannot load
 
-| Page                               | Why                                                           | A review does                                   |
-| ---------------------------------- | ------------------------------------------------------------- | ----------------------------------------------- |
-| `/docs/contributing/pipeline/`     | run state answers browsers on the deployed site's origin only | relays it same-origin under `/__runs`           |
-| `/docs/downloads/`, `/docs/sizes/` | statistics service, same rule                                 | relays it same-origin under `/__stats`          |
-| `/demos/`, landing showcase        | deployed demos let only the deployed site frame them          | `--demos` relays each on a port of the review's |
+| Page                               | Why                                                           | A review does                                                              |
+| ---------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `/docs/contributing/pipeline/`     | run state answers browsers on the deployed site's origin only | relays it same-origin under `/__runs`                                      |
+| `/docs/downloads/`, `/docs/sizes/` | statistics service, same rule                                 | relays it same-origin under `/__stats`                                     |
+| `/demos/`, landing showcase        | deployed demos let only the deployed site frame them          | `--demos` relays each on a port of the review's                            |
+| Feedback controls on every page    | submissions are writes, never sent to production              | relays `/__feedback`; a send fails with 405 unless `--upstream=feedback=…` |
 
 ## Run
 
@@ -45,7 +46,7 @@ npm run preview -- stop <name>                    # stop one review, by its name
 | `--built`                  | `next build` to `tmp/docs-preview/<name>/out/` with the review's variables, then serve that export                                                                                                                                                                                                               |
 | `--demos`                  | Relay the deployed demos; without it, each demo is embedded from its `localPort` in `demo-origins.ts`                                                                                                                                                                                                            |
 | `--reuse`                  | With `--built`: serve the export built before, refused unless it was built for the same ports and demos                                                                                                                                                                                                          |
-| `--upstream=<svc>=<url>`   | Relay `runs` or `stats` from a service on this machine (`http://127.0.0.1:…` only), writes included                                                                                                                                                                                                              |
+| `--upstream=<svc>=<url>`   | Relay `runs`, `stats` or `feedback` from a service on this machine (`http://127.0.0.1:…` only), writes included                                                                                                                                                                                                  |
 | `--analytics-test-id=<id>` | With `--built`: build GA in with a `G-HFTEST…` test ID (`/^G-HFTEST[0-9A-Z]{0,8}$/`, anything else refused), for consent checks in a browser whose harness aborts collection. Ads and verification stay silenced; `list` shows the review as `test-measured`; `--reuse` never mixes it with an unmeasured export |
 
 - Ready when the log prints `Review <name> at …`. A dev review compiles a page on its first load, which is slow once. A built review builds first, which takes minutes.
@@ -54,11 +55,11 @@ npm run preview -- stop <name>                    # stop one review, by its name
 
 ## Ports
 
-| Port        | Serves                                                     |
-| ----------- | ---------------------------------------------------------- |
-| N           | the site and the `/__runs`, `/__stats` relays              |
-| N+1         | `next dev` behind it (dev review only)                     |
-| N+2, N+3, … | one per live demo, in `DEMO_ORIGINS` order, with `--demos` |
+| Port        | Serves                                                       |
+| ----------- | ------------------------------------------------------------ |
+| N           | the site and the `/__runs`, `/__stats`, `/__feedback` relays |
+| N+1         | `next dev` behind it (dev review only)                       |
+| N+2, N+3, … | one per live demo, in `DEMO_ORIGINS` order, with `--demos`   |
 
 Give each concurrent review its own hundred (3200, 3300, 3400). A review refuses a name or a port another running review holds, and names that review.
 
@@ -102,6 +103,8 @@ npx hf run-many -t dev-hosted -p demo-koi-pond   # 4282
 ```
 
 Run `apps/run-state` or `apps/statistics` locally (their READMEs) and pass `--upstream=runs=http://127.0.0.1:<port>` or `--upstream=stats=…`.
+
+`apps/feedback` answers only its gateway, by `X-Gateway-Key`, so `--upstream=feedback=…` names a local gateway that routes to it, not the service itself. `next dev` alone keeps feedback off: `.env.development` blanks `NEXT_PUBLIC_FEEDBACK_ORIGIN`.
 
 A new browser-read service is one row in `SERVICE_ROUTES` of `scripts/preview.ts`, and its origin constant in `site.ts`. A new live demo is one entry in `demo-origins.ts`; the review derives its relay from there.
 
