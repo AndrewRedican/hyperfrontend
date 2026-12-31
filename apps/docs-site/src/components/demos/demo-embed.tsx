@@ -83,7 +83,7 @@ export function DemoEmbed({ entry, className, frameless, onStatus, onShell }: De
     const apply = (next: EmbedStatus) => {
       if (!disposed) {
         if (next === 'live') {
-          // note: Deduped centrally — carousel remounts and reconnects stay one open per page life.
+          // note: Deduped centrally — remounts and reconnects stay one open per page life.
           trackDemoOpen(slug, 'embedded')
         }
         setStatus(next)

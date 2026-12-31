@@ -58,20 +58,3 @@ export function stageScene(current: StagedSession, scene: DemoScene, reopens: bo
   }
   return { scene, generation: reopens ? current.generation + 1 : current.generation }
 }
-
-/**
- * Drops the overlay because another demo is taking the stage.
- *
- * @param current - The session on stage.
- * @returns The session the surface holds while the handover runs.
- *
- * @example Collapsing on the way to a neighbouring demo
- * ```typescript
- * const leaving = stageHandover({ scene: 'full', generation: 3 })
- * // { scene: 'card', generation: 3 }
- * ```
- */
-export function stageHandover(current: StagedSession): StagedSession {
-  // why: This session dies with the handover, so the overlay comes down without a replacement being opened for a stage the demo is in the act of losing.
-  return stageScene(current, 'card', false)
-}

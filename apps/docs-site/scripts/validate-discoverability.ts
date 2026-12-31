@@ -2,7 +2,6 @@
 import type { RenderedPage } from '../src/lib/discoverability-audit'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, posix, relative, resolve, sep } from 'node:path'
-import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { logger } from '@hyperfrontend/logging'
 import { auditDiscoverability, readRenderedPage } from '../src/lib/discoverability-audit'
 import { SITE_URL } from '../src/lib/site'
@@ -14,15 +13,6 @@ const PAGES_DIR = resolve(__dirname, '../.next/server/app')
 
 /** What `next build` copies into the site as it is. */
 const PUBLIC_DIR = resolve(__dirname, '../public')
-
-/**
- * Pages whose fragment names state the page restores, not an element it renders, so a link's
- * fragment is not looked for among their ids. Keep this list minimal: every entry needs a reason.
- */
-const STATE_FRAGMENT_PAGES = createSet([
-  // why: the fragment names the demo the gallery centres, read by its carousel; an element carrying it would make the browser scroll the page instead
-  '/demos/',
-])
 
 /** Pages Next renders for itself rather than for a route of the site. */
 const FRAMEWORK_PAGES = ['_global-error.html']
@@ -78,7 +68,7 @@ function validateDiscoverability(): void {
   }
   const sitemap = [...readFileSync(sitemapFile, 'utf-8').matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1] as string)
   const pages = readPages()
-  const findings = auditDiscoverability(pages, { siteUrl: SITE_URL, sitemap, fileExists, stateFragmentPages: STATE_FRAGMENT_PAGES })
+  const findings = auditDiscoverability(pages, { siteUrl: SITE_URL, sitemap, fileExists })
   logger.log(`📄 Pages: ${pages.length}`)
   logger.log(`🗺️  Sitemap URLs: ${sitemap.length}`)
   if (findings.length === 0) {

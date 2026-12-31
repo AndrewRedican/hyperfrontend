@@ -3,7 +3,7 @@
 import type { DemoShell } from './demo-wiring'
 import type { DemoScene, StagedSession } from './expand-choreography'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CARD_SESSION, stageHandover, stageScene } from './expand-choreography'
+import { CARD_SESSION, stageScene } from './expand-choreography'
 
 /** Inputs for {@link useExpandedEmbed}. */
 export interface ExpandedEmbedOptions {
@@ -11,7 +11,7 @@ export interface ExpandedEmbedOptions {
   expandable: boolean
   /** `true` when the staged demo is opened afresh for each scene instead of carrying one session across them. */
   reopens: boolean
-  /** Identifies the demo currently holding the stage; a change collapses the overlay, whose session is torn down with the handover. */
+  /** Identifies the demo currently holding the stage; a change collapses the overlay, whose session is torn down with the demo leaving. */
   stageKey: number
   /** Also receives the shell handle, after the hook has taken its own subscriptions. */
   onShell?: (shell: DemoShell | null) => void
@@ -27,8 +27,6 @@ export interface ExpandedEmbed {
   expand: () => void
   /** Collapses the overlay back into its frame. */
   collapse: () => void
-  /** Drops the overlay because the stage is passing to another demo. */
-  handOver: () => void
   /** Holds the staged demo's shell handle; pass as the embed's `onShell`. */
   holdShell: (shell: DemoShell | null) => void
 }
@@ -101,7 +99,6 @@ export function useExpandedEmbed({ expandable, reopens, stageKey, onShell }: Exp
 
   const expand = useCallback(() => present('full'), [present])
   const collapse = useCallback(() => present('card'), [present])
-  const handOver = useCallback(() => applyStage(stageHandover(stageRef.current)), [applyStage])
 
   const subscriptions = useRef<readonly (() => void)[]>([])
   const holdShell = useCallback(
@@ -145,5 +142,5 @@ export function useExpandedEmbed({ expandable, reopens, stageKey, onShell }: Exp
     applyStage(CARD_SESSION)
   }, [applyStage, stageKey])
 
-  return { expanded, sessionKey: stage.generation, expand, collapse, handOver, holdShell }
+  return { expanded, sessionKey: stage.generation, expand, collapse, holdShell }
 }

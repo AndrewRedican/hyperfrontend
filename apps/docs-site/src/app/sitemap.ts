@@ -4,6 +4,7 @@ import { getAllArticles } from '@/lib/articles'
 import { changelogRouteFor, getChangelogMarkdown, getChangelogRoutes } from '@/lib/changelog'
 import { parseChangelog } from '@/lib/changelog-parse'
 import { LIBRARIES } from '@/lib/content'
+import { demoHref, liveDemos } from '@/lib/demo-manifest'
 import { DOWNLOADS_ROUTE } from '@/lib/downloads-route'
 import { getGuideIndex } from '@/lib/guides'
 import { docsNavigation, mainNavLinks } from '@/lib/navigation'
@@ -49,6 +50,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/',
     '/architecture',
     '/demos',
+    // why: a live demo's page is reached from its catalogue card, one per live demo in the manifest
+    ...liveDemos().map(demoHref),
     '/privacy',
     '/terms',
     // why: these pages exist but the sidebar navigation does not link them directly; validate-sitemap fails the build if one goes missing here

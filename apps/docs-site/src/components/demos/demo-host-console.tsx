@@ -11,13 +11,11 @@ import { demoWiringFor } from './demo-wiring'
 
 /** Props for {@link DemoHostConsole}. */
 export interface DemoHostConsoleProps {
-  /** The demo currently centered in the gallery. */
+  /** The live demo the console drives. */
   entry: DemoManifestEntry
-  /** The centered live demo's shell handle, or `null` while none is mounted. */
+  /** The demo's shell handle, or `null` while none is mounted. */
   shell: DemoShell | null
-  /** `true` renders the portrait cog widget; `false` renders the landscape inline panel. */
-  floating: boolean
-  /** `true` while the demo is stretched over the viewport, so the widget floats above the scene instead of under it. */
+  /** `true` while the demo is stretched over the viewport, so the console shrinks to a labelled widget floating above the scene; otherwise it is an inline panel. */
   overlaid?: boolean
 }
 
@@ -79,11 +77,11 @@ const DEMO_ACTIONS: Record<string, ComponentType<DemoConsoleActionsProps> | unde
 /** The one-line pitch above each live demo's controls. */
 const DEMO_BLURBS: Record<string, string> = {
   clock:
-    'Everything below drives the centered clock’s real session — the same wire the article describes: liveness states, dirty reports, correlated requests, polite teardown, contract-declared display modes, and a handshake denial.',
+    'Everything below drives this clock’s real session — the same wire the article describes: liveness states, dirty reports, correlated requests, polite teardown, contract-declared display modes, and a handshake denial.',
   heartbeat:
-    'Everything below drives the centered heart’s real session — cardiac beats and rhythm shifts crossing as contract events, a live host-drawn ECG and measured rate, a correlated ping, host-commanded pacing, an approval-gated heartbeat sound, polite teardown, and the contract-declared display modes.',
+    'Everything below drives this heart’s real session — cardiac beats and rhythm shifts crossing as contract events, a live host-drawn ECG and measured rate, a correlated ping, host-commanded pacing, an approval-gated heartbeat sound, polite teardown, and the contract-declared display modes.',
   'koi-pond':
-    'Everything below drives the centered pond’s real session — the outer, gallery-facing contract of a host that is itself a host to eight framework koi. Strike the water without a pointer, watch the connected shoal report itself, and see the pond announce when a scatter has settled — none of which reveals that eight apps compose the scene.',
+    'Everything below drives this pond’s real session — the outer, gallery-facing contract of a host that is itself a host to eight framework koi. Strike the water without a pointer, watch the connected shoal report itself, and see the pond announce when a scatter has settled — none of which reveals that eight apps compose the scene.',
 }
 
 /**
@@ -96,31 +94,29 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * A live host console for whichever demo is centered in the gallery: the
- * session protocol made visible and drivable.
+ * A live host console for the demo on the page: the session protocol made
+ * visible and drivable.
  *
  * For a live demo, everything shown comes off the real wire — the four-state
  * liveness watchdog, the feature's dirty-state reports, the polite close
  * exchange, the contract-declared dialog and popup display modes, and the
  * demo's own contract actions contributed by its action section. For a demo
  * still in planning, the console idles with no controls — there is no session
- * to drive. Centering a different demo resets the console outright, so no
+ * to drive. Handing the console a different demo resets it outright, so no
  * state, log entries, or controls linger from the previous session.
  *
- * The console floats beside the deck as a compact cog anchored to the
- * gallery's top-right corner — the session state stays visible as a dot on
- * the cog, and expanding it opens the full panel next to the embed instead of
- * a block at the bottom of the page. Over a demo stretched across the whole
- * viewport it stays on top of the scene, moves to the free corner opposite the
- * overlay's close control, and names itself, because a bare cog floating on
- * water reads as scene decoration rather than as the host's own instrument.
+ * Beside the stage it is an inline panel. Over a demo stretched across the
+ * whole viewport it shrinks to a cog that stays on top of the scene, in the
+ * corner opposite the overlay's close control; the session state stays
+ * visible as a dot on the cog, and the cog names itself, because a bare cog
+ * floating on water reads as scene decoration rather than as the host's own
+ * instrument.
  * @param root0
  * @param root0.entry
  * @param root0.shell
- * @param root0.floating
  * @param root0.overlaid
  */
-export function DemoHostConsole({ entry, shell, floating, overlaid = false }: DemoHostConsoleProps) {
+export function DemoHostConsole({ entry, shell, overlaid = false }: DemoHostConsoleProps) {
   const [session, setSession] = useState<SessionState>('connecting')
   const [dirty, setDirty] = useState(false)
   const [events, setEvents] = useState<ConsoleEvent[]>([])
@@ -289,7 +285,7 @@ export function DemoHostConsole({ entry, shell, floating, overlaid = false }: De
   const consoleBody = (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className={`font-display font-semibold text-slate-900 dark:text-white ${floating ? 'text-sm' : 'text-lg'}`}>
+        <h2 className={`font-display font-semibold text-slate-900 dark:text-white ${overlaid ? 'text-sm' : 'text-lg'}`}>
           Host console ({entry.title})
         </h2>
         {live ? (
@@ -370,7 +366,7 @@ export function DemoHostConsole({ entry, shell, floating, overlaid = false }: De
     </>
   )
 
-  if (!floating) {
+  if (!overlaid) {
     return (
       <section className="mt-10 w-full max-w-3xl rounded-2xl border border-slate-200 bg-slate-50/60 p-6 text-left dark:border-slate-700 dark:bg-slate-900/40">
         {consoleBody}
@@ -380,23 +376,20 @@ export function DemoHostConsole({ entry, shell, floating, overlaid = false }: De
     )
   }
 
-  // why: Anchored to the gallery, the widget is demo-local chrome and sits in the page's demo-controls band (30) — above the deck it belongs to, below the site header (50) and the navigation drawer (60), because an opened menu is a higher-level surface and a cog for one demo must never float over it. See the layering ladder in styles/globals.css.
-  // why: The expanded overlay is a fixed layer stacked above the whole deck (200), so over it the same widget has to outrank the overlay to stay operable at all — pinned to the viewport, because the page's scroll is locked while a demo owns the screen and an anchor inside the deck could be locked off-screen; it takes the corner opposite the overlay's own close control.
+  // why: The expanded overlay is a fixed layer stacked above the whole page (200), so over it the widget has to outrank the overlay to stay operable at all — pinned to the viewport, because the page's scroll is locked while a demo owns the screen; it takes the corner opposite the overlay's own close control. See the layering ladder in styles/globals.css.
   return (
-    <section
-      className={`pointer-events-none flex flex-col ${overlaid ? 'fixed left-2 top-2 z-210 items-start' : 'absolute right-2 top-2 z-30 items-end'}`}
-    >
+    <section className="pointer-events-none fixed left-2 top-2 z-210 flex flex-col items-start">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-label={open ? 'Collapse the host console' : 'Expand the host console'}
         title={`Host console — session: ${session}`}
-        className={`pointer-events-auto relative flex items-center gap-2 rounded-full border border-slate-200 bg-white/80 text-slate-500 shadow-md backdrop-blur-xs transition-colors hover:text-primary-600 dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-primary-400 ${overlaid ? 'px-3 py-2 shadow-lg' : 'p-2'}`}
+        className={`pointer-events-auto relative flex items-center gap-2 rounded-full border border-slate-200 bg-white/80 text-slate-500 px-3 py-2 shadow-lg backdrop-blur-xs transition-colors hover:text-primary-600 dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-primary-400`}
       >
         <CogIcon className="h-5 w-5" />
         {/* why: Floating over a live scene, an unlabelled cog reads as part of the scene; naming it is what makes it findable as the host's own console. */}
-        {overlaid ? <span className="pr-0.5 text-xs font-medium">Host console</span> : null}
+        <span className="pr-0.5 text-xs font-medium">Host console</span>
         {/* note: The session state stays readable while collapsed — the dot on the cog tracks the liveness pill's color. */}
         {live ? (
           <span
@@ -407,7 +400,7 @@ export function DemoHostConsole({ entry, shell, floating, overlaid = false }: De
       </button>
       {open ? (
         <div
-          className={`pointer-events-auto mt-2 max-h-[70vh] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-slate-200 p-4 text-left shadow-xl backdrop-blur-md dark:border-slate-700 ${overlaid ? 'bg-white/95 dark:bg-slate-900/95' : 'bg-white/90 dark:bg-slate-900/90'} ${SCROLLBAR_CLASSES}`}
+          className={`pointer-events-auto mt-2 max-h-[70vh] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-slate-200 p-4 text-left shadow-xl backdrop-blur-md dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 ${SCROLLBAR_CLASSES}`}
         >
           {consoleBody}
         </div>
