@@ -1,13 +1,15 @@
 import type { TypeDocOutput } from '@/components/api-reference'
 import type { PackageFacts } from '@/lib/package-facts'
 import { ApiLinkProvider, ApiReference } from '@/components/api-reference'
-import { entryModel } from '@/components/api-reference/api-entries'
+import { entryModel, mirrorPage } from '@/components/api-reference/api-entries'
 import { hasPlatformDeclarations, mirrorTable } from '@/components/api-reference/api-isomorphic'
+import { EntryPointList, entryPointLinks } from '@/components/api-reference/entry-points'
 import { PlatformImport } from '@/components/api-reference/platform-notes'
 import { RuntimeProvider } from '@/components/api-reference/runtime-context'
+import { ENTRY_POINTS_ANCHOR } from '@/components/api-reference/scoped-api-reference'
 import { Breadcrumb } from '@/components/breadcrumb'
 import { DocumentShell } from '@/components/document/document-shell'
-import { H1, H2 } from '@/components/heading-with-anchor'
+import { H1, H2, H3 } from '@/components/heading-with-anchor'
 import { ArchitectureNote } from '@/components/package/architecture-note'
 import { KeyFeatures } from '@/components/package/key-features'
 import { packageAccentHue } from '@/components/package/package-accents'
@@ -18,7 +20,7 @@ import { RelatedReading } from '@/components/package/related-reading'
 import { PageAccent } from '@/components/page-accent'
 import { changelogPathFor, changelogRouteFor } from '@/lib/changelog'
 import { removeBadges, transformLinks } from '@/lib/content'
-import { getLibraryReadme, getLibraryApi, getApiLinkIndex } from '@/lib/docs-loader'
+import { getLibraryReadme, getLibraryApi, getApiLinkIndex, getSubmoduleLead } from '@/lib/docs-loader'
 import { documentSubject } from '@/lib/document-model'
 import { getPackageDownloads } from '@/lib/downloads'
 import { buildGuidesHref } from '@/lib/guide-filters'
@@ -71,6 +73,17 @@ export async function LibraryDocPage({ title, packageName, slug, category }: Lib
   const apiData = getLibraryApi(slug) as TypeDocOutput | null
   const rootModel = apiData === null ? null : entryModel(apiData, packageName, '')
   const rootMirrors = rootModel?.module.mirrors
+  // why: the package page is the top of its entry points as an entry page is the top of those below it, so it lists them the same way, each linked, and a crawler reaches every entry page from it; a platform's page of an isomorphic entry is a view of the shared page and is left to the shared page the navigation lists
+  const entryPoints =
+    apiData === null || rootModel === null
+      ? []
+      : entryPointLinks(
+          rootModel.children.filter((module) => mirrorPage(apiData, packageName, module.name.slice(packageName.length + 1)) === null),
+          packageName,
+          `${libraryDocRoute(slug, category)}/`,
+          // why: an entry's README is found by the library's folder, which for a utility sits under `utils/`, as its route does
+          (subpath) => getSubmoduleLead(libraryDocRoute(slug, category).slice('/docs/libraries/'.length), subpath)
+        )
   const guides = getGuidesForPackage(packageName)
   // why: The same canonical destination the package README points at, so both entry points land on one filtered view
   const guidesHref = buildGuidesHref({ package: packageName })
@@ -165,6 +178,14 @@ export async function LibraryDocPage({ title, packageName, slug, category }: Lib
               {rootMirrors !== undefined && (
                 // why: a package whose root entry each platform imports from its own entry point says so where its entry pages do, above the reference, with the runtime the page's code follows
                 <PlatformImport mirrors={rootMirrors} isomorphic={rootModel !== null && hasPlatformDeclarations(rootModel.module)} pin />
+              )}
+              {entryPoints.length > 0 && (
+                <>
+                  <H3 id={ENTRY_POINTS_ANCHOR} className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
+                    Entry points
+                  </H3>
+                  <EntryPointList entries={entryPoints} parent={packageName} />
+                </>
               )}
               <ApiLinkProvider index={getApiLinkIndex(slug, packageName)} currentPackage={packageName}>
                 <ApiReference data={apiData} />
