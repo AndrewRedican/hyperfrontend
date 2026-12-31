@@ -45,6 +45,63 @@ The feature team builds its app with the hostee SDK and runs `hf build`, which w
 
 ---
 
+## The runtime stack
+
+A session runs on four packages, and each documents its own layer. A shell bundles the top three, so a host installs none of them by name.
+
+```mermaid
+---
+config:
+  theme: base
+  themeVariables:
+    fontSize: 12px
+---
+flowchart TB
+    Host["host page<br/>shell handle"] --> Features
+    Feature["feature app<br/>feature handle"] --> Features
+    Features["@hyperfrontend/features<br/>frame · presentation · liveness · closing"]
+    Features --> Nexus["@hyperfrontend/nexus<br/>broker · channel · handshake · contracts"]
+    Nexus -->|"when a protocol is chosen"| Protocol["@hyperfrontend/network-protocol<br/>hello exchange · sealed frames · replay rejection"]
+    Protocol --> Crypto["@hyperfrontend/cryptography<br/>ECDH · HKDF · AES-GCM · PBKDF2"]
+    Nexus --> Wire["postMessage"]
+    Protocol --> Wire
+```
+
+| Package                                                                                             | Owns                                                                                               |
+| --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| [`@hyperfrontend/features`](https://www.hyperfrontend.dev/docs/libraries/features/)                 | The frame and its size, display modes, the watchdog, the close exchange, the shell build           |
+| [`@hyperfrontend/nexus`](https://www.hyperfrontend.dev/docs/libraries/nexus/)                       | One broker per window, one channel per counterpart, the handshake, origin pinning, contract checks |
+| [`@hyperfrontend/network-protocol`](https://www.hyperfrontend.dev/docs/libraries/network-protocol/) | The per-session keys, the wire format, sealing, opening and replay rejection                       |
+| [`@hyperfrontend/cryptography`](https://www.hyperfrontend.dev/docs/libraries/cryptography/)         | The primitives, taken from the platform's Web Crypto API or `node:crypto`                          |
+
+The [Nexus architecture](https://www.hyperfrontend.dev/docs/libraries/nexus/architecture/) and the [network protocol architecture](https://www.hyperfrontend.dev/docs/libraries/network-protocol/architecture/) describe their layers in depth.
+
+With a protocol chosen, every product message crosses the wire sealed, and the handlers on both sides see only plaintext:
+
+```mermaid
+---
+config:
+  theme: base
+  themeVariables:
+    fontSize: 12px
+---
+sequenceDiagram
+    participant Host as HOST
+    participant HostSec as Envelope (host)
+    participant FeatureSec as Envelope (feature)
+    participant Feature as FEATURE
+
+    Host->>HostSec: send('DATA', payload)
+    Note over HostSec: next counter, seal with AES-GCM
+    HostSec->>FeatureSec: postMessage (sealed frame)
+    Note over FeatureSec: reject a replayed counter, open
+    FeatureSec->>Feature: on('DATA', payload)
+```
+
+The envelope and the primitives have browser and Node.js entry points with the same API, so a server-side counterpart can speak the protocol a browser feature speaks.
+
+---
+
 ## Opening a session
 
 <p align="center">
