@@ -202,6 +202,18 @@ function transformLinkUrl(url: string, origin: DocumentOrigin, librarySlug?: str
 }
 
 /**
+ * Whether a line is a README's line of links to its own pages on the site: the one line a
+ * package README opens with, or one of the `• 👉 See` lines it replaced.
+ *
+ * @param line - One line of the README
+ * @returns True when the line opens on the pointing hand, bulleted or not
+ */
+function isSitePointer(line: string): boolean {
+  const text = line.trimStart()
+  return (text.startsWith('•') ? text.slice(1).trimStart() : text).startsWith('👉')
+}
+
+/**
  * Rewrites the links of a repository document for the site, the one transform the page, its
  * markdown counterpart and the search index all read through.
  *
@@ -211,7 +223,7 @@ function transformLinkUrl(url: string, origin: DocumentOrigin, librarySlug?: str
  * - Library architecture links (libs/X/ARCHITECTURE.md) → library architecture pages
  * - Internal src/ links → removes or transforms
  * - Addresses on the repository's host → preserves as external links
- * - The README's own "👉 See" lines to the site → removed, since the reader is already there
+ * - The README's own "👉" line of links to the site → removed, since the reader is already there
  *
  * @param content - Markdown content to transform
  * @param origin - Where this content came from
@@ -227,7 +239,7 @@ function transformLinkUrl(url: string, origin: DocumentOrigin, librarySlug?: str
 export function transformDocumentLinks(content: string, origin: DocumentOrigin, librarySlug?: string): string {
   const transformed = content
     .split(/\r?\n/)
-    .filter((line) => !(line.includes('👉 See') && containsDocsUrl(line)))
+    .filter((line) => !(isSitePointer(line) && containsDocsUrl(line)))
     .join('\n')
 
   const parts = transformed.split('[')
