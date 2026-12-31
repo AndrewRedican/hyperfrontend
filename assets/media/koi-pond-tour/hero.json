@@ -1,0 +1,60 @@
+{
+  "slug": "koi-pond-tour",
+  "asset": "hero.gif",
+  "generatedAt": "2026-12-31T01:33:56.329Z",
+  "sceneHash": "f85b137c5d14ee69",
+  "sourceUrl": "http://127.0.0.1:46405/",
+  "viewport": {
+    "width": 1344,
+    "height": 756
+  },
+  "record": {
+    "settleMs": 6000,
+    "durationMs": 12000
+  },
+  "startMs": 21285.585488,
+  "gif": {
+    "width": 672,
+    "fps": 10,
+    "colours": 256,
+    "lossy": 30,
+    "dither": true,
+    "loop": 0,
+    "maxBytes": 2000000
+  },
+  "encoder": "ffmpeg",
+  "toolVersions": [
+    {
+      "name": "ffmpeg",
+      "version": "ffmpeg version 7.1.6-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers"
+    }
+  ],
+  "bytes": 1499476,
+  "frames": 120,
+  "stills": [
+    {
+      "asset": "poster.webp",
+      "bytes": 11286,
+      "maxBytes": 80000
+    }
+  ],
+  "browser": {
+    "name": "chromium",
+    "version": "156.0.8078.4"
+  },
+  "determinism": {
+    "clock": {
+      "time": "2026-01-01T09:00:00Z",
+      "resume": true
+    },
+    "navigator": {
+      "hardwareConcurrency": 4,
+      "deviceMemory": 8
+    }
+  },
+  "console": {
+    "errors": 0,
+    "warnings": 0,
+    "pageErrors": 0
+  }
+}
