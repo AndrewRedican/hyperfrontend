@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import type { Article } from './articles'
+import { GUIDES_CATALOGUE } from './catalogues'
 import { getLibraryArchitecture, getLibraryRules, getManifest, getSubmoduleReadme } from './docs-loader'
 import { markdownPathFor } from './document-model'
 import { hasSubmoduleCounterpart } from './document-sources'
@@ -316,13 +317,12 @@ export function getSubmoduleMetadata(options: SubmoduleMetadataOptions): Metadat
  * @returns Metadata object with title, description, canonical, and social cards
  */
 export function getGuidesIndexMetadata(): Metadata {
-  const description =
-    'Tutorials and how-to guides for the HyperFrontend packages. Every code example is extracted from running source or run against a named version.'
+  const { title, description, route } = GUIDES_CATALOGUE
 
   return {
-    title: 'Guides & Tutorials',
+    title,
     description,
-    ...buildSocialMetadata({ title: 'Guides & Tutorials', description, path: '/docs/guides/' }),
+    ...buildSocialMetadata({ title, description, path: `${route}/`, hasMarkdown: true }),
   }
 }
 

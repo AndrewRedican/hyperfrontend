@@ -1,11 +1,14 @@
 import { Breadcrumb } from '@/components/breadcrumb'
+import { UTILS_CATALOGUE } from '@/lib/catalogues'
 import { getPageMetadata } from '@/lib/metadata'
 import Link from 'next/link'
 
-const UTILS_DESCRIPTION =
-  'A collection of focused utility libraries providing common functionality across the Hyperfrontend ecosystem. Each package is independently published.'
-
-export const metadata = getPageMetadata({ title: 'Utility Libraries', description: UTILS_DESCRIPTION, path: '/docs/libraries/utils/' })
+export const metadata = getPageMetadata({
+  title: UTILS_CATALOGUE.title,
+  description: UTILS_CATALOGUE.description,
+  path: `${UTILS_CATALOGUE.route}/`,
+  markdown: true,
+})
 
 const utilPackages = [
   {

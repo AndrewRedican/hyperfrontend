@@ -1,12 +1,14 @@
 import { ArticlesIndexList } from '@/components/articles/articles-index-list'
 import { DocsChrome } from '@/components/docs-chrome'
 import { getAllArticles } from '@/lib/articles'
+import { ARTICLES_CATALOGUE } from '@/lib/catalogues'
 import { getPageMetadata } from '@/lib/metadata'
 
 export const metadata = getPageMetadata({
-  title: 'Articles',
-  description: 'Long-form writing on microfrontend architecture, integration boundaries, and the reasoning behind hyperfrontend.',
-  path: '/articles/',
+  title: ARTICLES_CATALOGUE.title,
+  description: ARTICLES_CATALOGUE.description,
+  path: `${ARTICLES_CATALOGUE.route}/`,
+  markdown: true,
   feed: true,
 })
 

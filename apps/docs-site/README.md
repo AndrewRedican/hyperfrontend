@@ -262,6 +262,11 @@ is the case worth remembering: the workspace has a CONTRIBUTING.md, but that pag
 hand-written and says something shorter, so publishing the file there would hand a reader
 a different document from the one they were looking at.
 
+The catalogues (the guides, the articles, the libraries and the utilities) are drawn from data,
+as the downloads page is, so [src/lib/catalogue-documents.ts](src/lib/catalogue-documents.ts)
+writes each counterpart from the list its page shows. Each catalogue's title and description are
+declared once, in [src/lib/catalogues.ts](src/lib/catalogues.ts), for its page and its counterpart.
+
 ### Package changelogs
 
 Every published package's `CHANGELOG.md` is rendered at `/docs/libraries/<slug>/releases`

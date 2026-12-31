@@ -9,6 +9,7 @@ import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { entryPointsMarkdown, renderApiReferenceMarkdown } from './api-markdown'
 import { getAllArticles } from './articles'
+import { catalogueDocuments } from './catalogue-documents'
 import { changelogRouteFor, changelogTitleFor, getChangelogMarkdown } from './changelog'
 import { LIBRARIES, removeBadges, transformLinks } from './content'
 import {
@@ -464,8 +465,8 @@ function collectDownloadsDocument(): DocumentSource[] {
  * Pages authored directly in TSX are deliberately absent. They have no
  * markdown source, and reconstructing one from the rendered output would
  * invent a second version of the same page that nobody edits. The downloads
- * page is the one drawn from data, and its counterpart is written from that
- * data by the functions the page itself uses.
+ * page and the catalogues are drawn from data, and each counterpart is written
+ * from the data its page lists.
  *
  * @returns Every markdown-backed document, route-sorted
  */
@@ -480,6 +481,7 @@ export function collectDocuments(): DocumentSource[] {
   ]
 
   collectSubmoduleDocuments(docsNavigation, undefined, documents)
+  documents.push(...catalogueDocuments(documents))
 
   return documents.sort((a, b) => a.route.localeCompare(b.route))
 }

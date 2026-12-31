@@ -263,7 +263,8 @@ function renderLlmsTxt(documents: DocumentSource[]): string {
     // why: the shared one-liner names the project before the sentence, which the H1 above has already done
     `> ${SITE_ONE_LINER.replace(/^HyperFrontend: (.)/, (_match, first: string) => first.toUpperCase())}`,
     '',
-    'Every documentation page on this site has a Markdown counterpart at its own URL: append `.md` to the page route. The links below point straight at those files.',
+    // why: a page written in TSX has no Markdown source and no counterpart, so the index promises only what is written, and names how a page says it has one
+    'Every page written in Markdown or drawn from data has a Markdown counterpart at its own URL: append `.md` to the page route. Such a page names its counterpart in a `<link rel="alternate" type="text/markdown">`, and the links below point straight at those files.',
     '',
   ]
 
