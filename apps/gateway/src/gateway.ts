@@ -14,6 +14,14 @@ import { noteClient, withClientAndHost } from './request-event'
 import { UNKNOWN_HOST_REASON, unknownHost } from './unknown-host'
 import { upstreamOf } from './upstreams'
 
+/** The variable that names each upstream's host, and the host it names. */
+interface NamedHost {
+  /** The variable, as a refusal names it. */
+  readonly variable: string
+  /** The host. */
+  readonly host: string
+}
+
 /** What the gateway takes from the process it runs in, so a spec can stand in for it. */
 export interface GatewayDeps {
   /** The clock the count of each address's requests and each upstream's budget are kept on, in milliseconds since the epoch. */
@@ -45,7 +53,20 @@ function perAddress(perMinute: number, now: () => number): Step {
 }
 
 /**
- * Define the gateway: the one public door of the run-state and statistics services, which tells them apart by the host a request names and
+ * Refuses hosts of which two are the same, since the host table would hand both services' requests to one of them.
+ *
+ * @param hosts - Each upstream's host, with the variable that names it.
+ * @throws {TypeError} Naming the first two variables that name the same host.
+ */
+function requireDistinctHosts(hosts: readonly NamedHost[]): void {
+  hosts.forEach(({ variable, host }, index) => {
+    const twin = hosts.slice(index + 1).find((other) => other.host === host)
+    if (twin !== undefined) throw createTypeError(`Invalid gateway environment: ${variable} and ${twin.variable} name the same host.`)
+  })
+}
+
+/**
+ * Define the gateway: the one public door of the run-state, statistics and feedback services, which tells them apart by the host a request names and
  * forwards it to that service over the private network, with the gateway's key and the client's address as the gateway read it.
  *
  * The probes answer first. Then a client the shield excludes is refused, every request is counted against its address, and the request is
@@ -55,7 +76,7 @@ function perAddress(perMinute: number, now: () => number): Step {
  *
  * @param deps - See {@link GatewayDeps}
  * @returns The service as the runner runs it
- * @throws {TypeError} At start, when both services are named by the same host.
+ * @throws {TypeError} At start, when two services are named by the same host.
  *
  * @example Running the gateway on the process's clock
  * ```typescript
@@ -69,10 +90,12 @@ export function defineGateway(deps: GatewayDeps): ServiceDefinition<GatewayEnvir
     immutable: config.immutable,
     lines: (values, { report }) => openLines(values.logs, { report }),
     start: async (values, context) => {
-      const { runState, statistics } = values
-      if (runState.GATEWAY_HOST_RUN_STATE === statistics.GATEWAY_HOST_STATISTICS) {
-        throw createTypeError('Invalid gateway environment: GATEWAY_HOST_RUN_STATE and GATEWAY_HOST_STATISTICS name the same host.')
-      }
+      const { runState, statistics, feedback } = values
+      requireDistinctHosts([
+        { variable: 'GATEWAY_HOST_RUN_STATE', host: runState.GATEWAY_HOST_RUN_STATE },
+        { variable: 'GATEWAY_HOST_STATISTICS', host: statistics.GATEWAY_HOST_STATISTICS },
+        { variable: 'GATEWAY_HOST_FEEDBACK', host: feedback.GATEWAY_HOST_FEEDBACK },
+      ])
       const { limits } = values
       const shield = openShield(
         { service: 'gateway', origin: values.shield.SHIELD_ORIGIN, key: values.shield.SHIELD_KEY, reasons: [UNKNOWN_HOST_REASON] },
@@ -88,6 +111,11 @@ export function defineGateway(deps: GatewayDeps): ServiceDefinition<GatewayEnvir
         deps,
         forward(upstreamOf('statistics', { origin: statistics.GATEWAY_ORIGIN_STATISTICS, key: statistics.GATEWAY_KEY_STATISTICS }))
       )
+      const submissions = egressBudget(
+        { upstream: 'feedback', bytesPerHour: limits.GATEWAY_BYTES_PER_HOUR_FEEDBACK },
+        deps,
+        forward(upstreamOf('feedback', { origin: feedback.GATEWAY_ORIGIN_FEEDBACK, key: feedback.GATEWAY_KEY_FEEDBACK }))
+      )
       const handle = await startService(
         {
           port: values.http.PORT,
@@ -99,9 +127,13 @@ export function defineGateway(deps: GatewayDeps): ServiceDefinition<GatewayEnvir
             noteClient(),
             excludedClients(shield),
             reportRefusals(shield, perAddress(limits.GATEWAY_REQUESTS_PER_MINUTE, deps.now)),
-            byHost({ [runState.GATEWAY_HOST_RUN_STATE]: runs, [statistics.GATEWAY_HOST_STATISTICS]: stats }),
+            byHost({
+              [runState.GATEWAY_HOST_RUN_STATE]: runs,
+              [statistics.GATEWAY_HOST_STATISTICS]: stats,
+              [feedback.GATEWAY_HOST_FEEDBACK]: submissions,
+            }),
             tripwire(shield),
-            unknownHost(shield, [runState.GATEWAY_HOST_RUN_STATE, statistics.GATEWAY_HOST_STATISTICS]),
+            unknownHost(shield, [runState.GATEWAY_HOST_RUN_STATE, statistics.GATEWAY_HOST_STATISTICS, feedback.GATEWAY_HOST_FEEDBACK]),
           ],
         },
         { report: (event) => context.report(withClientAndHost(event)) }

@@ -9,7 +9,7 @@ export const GATEWAY_KEY_HEADER = 'x-gateway-key'
 export const PLAIN_HTTP_HOSTS: readonly string[] = freeze(['.railway.internal'])
 
 /** The services behind the gateway, by the name each request event gives the one it was forwarded to. */
-export type UpstreamName = 'run-state' | 'statistics'
+export type UpstreamName = 'run-state' | 'statistics' | 'feedback'
 
 /** Where one upstream is reached, and the key it knows the gateway by. */
 export interface UpstreamAddress {
@@ -19,7 +19,7 @@ export interface UpstreamAddress {
   readonly key: Secret | null
 }
 
-// note: The largest request body either service takes, a run's graph or a size report of 8 MiB, and the minute the kernel gives a request by default, which each service keeps.
+// note: The largest request body any service behind it takes, a run's graph or a size report of 8 MiB, and the minute the kernel gives a request by default, which each service keeps.
 const MAX_BODY_BYTES = 8388608
 const REQUEST_MS = 60000
 
@@ -27,7 +27,7 @@ const REQUEST_MS = 60000
 const IDLE_CLOSE_MS = 3000
 
 /**
- * Describes one upstream as the forward step takes it: its address, the bounds the two services share, and the gateway's key under its own
+ * Describes one upstream as the forward step takes it: its address, the bounds the services share, and the gateway's key under its own
  * header when one is set.
  *
  * @param name - The service, as each request event names it.

@@ -8,6 +8,8 @@ const REQUIRED = {
   GATEWAY_HOST_RUN_STATE: 'runs.example',
   GATEWAY_ORIGIN_STATISTICS: 'http://statistics.railway.internal:8080',
   GATEWAY_HOST_STATISTICS: 'stats.example',
+  GATEWAY_ORIGIN_FEEDBACK: 'http://feedback.railway.internal:8080',
+  GATEWAY_HOST_FEEDBACK: 'feedback.example',
 }
 
 describe('environmentShape', () => {
@@ -19,12 +21,16 @@ describe('environmentShape', () => {
       'GATEWAY_REQUESTS_PER_MINUTE',
       'GATEWAY_BYTES_PER_HOUR_RUN_STATE',
       'GATEWAY_BYTES_PER_HOUR_STATISTICS',
+      'GATEWAY_BYTES_PER_HOUR_FEEDBACK',
       'GATEWAY_ORIGIN_RUN_STATE',
       'GATEWAY_HOST_RUN_STATE',
       'GATEWAY_KEY_RUN_STATE',
       'GATEWAY_ORIGIN_STATISTICS',
       'GATEWAY_HOST_STATISTICS',
       'GATEWAY_KEY_STATISTICS',
+      'GATEWAY_ORIGIN_FEEDBACK',
+      'GATEWAY_HOST_FEEDBACK',
+      'GATEWAY_KEY_FEEDBACK',
       'SHIELD_ORIGIN',
       'SHIELD_KEY',
       'LOGS_ORIGIN',
@@ -36,17 +42,18 @@ describe('environmentShape', () => {
     expect(defineEnvironment(environmentShape()).load(REQUIRED).http).toEqual({ PORT: 8080, HOST: '::', GATEWAY_TRUSTED_PROXY_HOPS: 2 })
   })
 
-  it('lets one address make 1200 requests a minute and each service send 128 MiB an hour unless told otherwise', () => {
+  it('lets one address make 1200 requests a minute, run-state and statistics send 128 MiB an hour and feedback 16 MiB unless told otherwise', () => {
     expect(defineEnvironment(environmentShape()).load(REQUIRED).limits).toEqual({
       GATEWAY_REQUESTS_PER_MINUTE: 1200,
       GATEWAY_BYTES_PER_HOUR_RUN_STATE: 134217728,
       GATEWAY_BYTES_PER_HOUR_STATISTICS: 134217728,
+      GATEWAY_BYTES_PER_HOUR_FEEDBACK: 16777216,
     })
   })
 
   it('forwards without keys until they are set', () => {
-    const { runState, statistics } = defineEnvironment(environmentShape()).load(REQUIRED)
-    expect([runState.GATEWAY_KEY_RUN_STATE, statistics.GATEWAY_KEY_STATISTICS]).toEqual([null, null])
+    const { runState, statistics, feedback } = defineEnvironment(environmentShape()).load(REQUIRED)
+    expect([runState.GATEWAY_KEY_RUN_STATE, statistics.GATEWAY_KEY_STATISTICS, feedback.GATEWAY_KEY_FEEDBACK]).toEqual([null, null, null])
   })
 
   it('names every variable it cannot read, and no value', () => {
@@ -71,6 +78,8 @@ describe('environmentShape', () => {
       'GATEWAY_HOST_RUN_STATE missing',
       'GATEWAY_ORIGIN_STATISTICS missing',
       'GATEWAY_HOST_STATISTICS missing',
+      'GATEWAY_ORIGIN_FEEDBACK missing',
+      'GATEWAY_HOST_FEEDBACK missing',
     ])
   })
 })

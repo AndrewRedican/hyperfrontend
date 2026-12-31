@@ -1,5 +1,6 @@
 import type { ResourceNode, VariableValue } from 'railway/iac'
 import { createRailwayContext, project } from 'railway/iac'
+import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { defineEnvironment } from '@hyperfrontend/server/environment'
 import { describe, expect, it } from '@hyperfrontend/testing'
 import railway from '../../../.railway/railway'
@@ -58,12 +59,14 @@ describe('the Railway configuration of gateway', () => {
     expect(Object.keys(variables).filter((key) => variables[key]?.type === 'preserve')).toEqual([
       'GATEWAY_KEY_RUN_STATE',
       'GATEWAY_KEY_STATISTICS',
+      'GATEWAY_KEY_FEEDBACK',
     ])
   })
 
-  it('names the two services by different hosts', async () => {
+  it('names every service by a host of its own', async () => {
     const environment = deployedEnvironment(await declaredVariables('gateway'))
-    expect(environment['GATEWAY_HOST_RUN_STATE']).not.toBe(environment['GATEWAY_HOST_STATISTICS'])
+    const hosts = [environment['GATEWAY_HOST_RUN_STATE'], environment['GATEWAY_HOST_STATISTICS'], environment['GATEWAY_HOST_FEEDBACK']]
+    expect(createSet(hosts).size).toBe(hosts.length)
   })
 
   it("stays off Railway's CDN, which answers every origin with the one copy it kept of a URL", async () => {
