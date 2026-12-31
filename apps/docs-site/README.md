@@ -29,9 +29,20 @@ deployed site is served from. To review the site with all of it working, serve i
 preview, which relays those services on the site's own port:
 
 ```bash
-npm run preview              # http://localhost:3200/
-npm run preview -- --demos   # also relays the deployed demos, on the ports the dev build embeds them from
+npm run preview                      # dev server, http://localhost:3200/
+npm run preview -- --demos           # also relays the deployed demos, each on a port of the review's
+npm run preview -- --built --demos   # builds a static export for the review and serves it as the edge does
+npm run preview -- list              # the reviews running, by name
+npm run preview -- stop <name>       # stops one of them
 ```
+
+A **built review** is the deployment's `next build`, exported to its own directory under
+`tmp/docs-preview/`. It names the review's origin as canonical, and it carries no analytics
+unless `--analytics-test-id` builds in a `G-HFTEST` test ID.
+It is served with the export's `_headers` rules, as the edge serves the deployed site.
+Several reviews run side by side on their own ports (`--port`, `--name`). The
+[docs-site-preview skill](../../.claude/skills/docs-site-preview/SKILL.md) lists every option
+and the relays' safety rules.
 
 ### Troubleshooting Local Development
 
