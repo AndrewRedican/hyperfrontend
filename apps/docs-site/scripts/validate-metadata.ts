@@ -1,9 +1,11 @@
 #!/usr/bin/env node
+import type { ImageFacts } from '../src/lib/image-facts'
 import type { PageHead } from '../src/lib/page-metadata-audit'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, posix, relative, resolve, sep } from 'node:path'
 import { logger } from '@hyperfrontend/logging'
-import { DEFAULT_TITLE } from '../src/lib/metadata'
+import { imageFacts } from '../src/lib/image-facts'
+import { DEFAULT_OG_IMAGE, DEFAULT_TITLE } from '../src/lib/metadata'
 import { auditPages, readHead } from '../src/lib/page-metadata-audit'
 import { SITE_URL } from '../src/lib/site'
 
@@ -11,6 +13,9 @@ logger.setLogLevel('log')
 
 /** Where `next build` writes every prerendered page, in a server build and in a static export alike. */
 const PAGES_DIR = resolve(__dirname, '../.next/server/app')
+
+/** Where the site's static files are served from. */
+const PUBLIC_DIR = resolve(__dirname, '../public')
 
 /** Pages Next renders for itself rather than for a route of the site. */
 const FRAMEWORK_PAGES = ['_global-error.html']
@@ -25,6 +30,18 @@ function routeOf(file: string): string | null {
   if (file === '_not-found.html') return null
   if (file === 'index.html') return '/'
   return `/${file.slice(0, -'.html'.length)}/`
+}
+
+/**
+ * What the site serves at a path, when it is an image: a static file, or the
+ * body Next prerendered for an image route such as the site's own card.
+ *
+ * @param path - Site-relative path, with a leading slash
+ * @returns The image's format and size, or null when nothing readable is served there
+ */
+function readImage(path: string): ImageFacts | null {
+  const file = [join(PUBLIC_DIR, path), join(PAGES_DIR, `${path}.body`)].find((candidate) => existsSync(candidate))
+  return file === undefined ? null : imageFacts(readFileSync(file))
 }
 
 /**
@@ -52,7 +69,7 @@ function validateMetadata(): void {
     process.exit(1)
   }
   const pages = readPages()
-  const findings = auditPages(pages, { siteUrl: SITE_URL, defaultTitle: DEFAULT_TITLE })
+  const findings = auditPages(pages, { siteUrl: SITE_URL, defaultTitle: DEFAULT_TITLE, defaultImage: DEFAULT_OG_IMAGE.url, readImage })
   logger.log(`📄 Pages: ${pages.length}`)
   if (findings.length === 0) {
     logger.log('✅ Every page describes itself, in full, as itself.')
@@ -73,6 +90,10 @@ function validateMetadata(): void {
       "  a package page: the description line of the package's README, mirrored into its package.json",
       '  an entry point or architecture page: the opening sentences of the README or ARCHITECTURE.md it renders',
       '  any other library page: its helper in src/lib/metadata.ts',
+      '',
+      'Where a card comes from:',
+      '  an article: drawn by scripts/generate-article-cards.ts from the heroImage in its frontmatter',
+      '  a package page: recorded by tools/media/scenes/package-cards.scene.ts (npx hf run tool-media:media --scene=card-<name>)',
       'The standard is described in src/lib/page-description.ts and src/lib/page-metadata-audit.ts.',
     ].join('\n')
   )

@@ -1,3 +1,4 @@
+import type { ImageFacts } from './image-facts'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { descriptionProblems } from './page-description'
@@ -31,6 +32,16 @@ export interface AuditContext {
   siteUrl: string
   /** The title the root layout gives a page that sets none */
   defaultTitle: string
+  /** Site-relative path of the card the root layout gives a page that brings none of its own */
+  defaultImage: string
+  /** What the site serves at a site-relative path, when it serves an image there */
+  readImage: (path: string) => ImageFacts | null
+}
+
+/** A page's head once it is known not to be the not-found page. */
+interface RoutedHead extends PageHead {
+  /** Site-relative route with a trailing slash */
+  route: string
 }
 
 /** The facts gathered from every page that one page is compared with. */
@@ -115,6 +126,58 @@ const CARD_FIELDS = [
   'twitter:image:alt',
 ]
 
+/** Formats every major link preview documents for `og:image`; LinkedIn's names no other still format. */
+const PREVIEW_FORMATS: readonly string[] = ['png', 'jpeg']
+
+/** Section indexes that list pages with cards of their own, and are not themselves one of those pages. */
+const CATALOGUES: readonly string[] = ['/articles/', '/docs/libraries/', '/docs/libraries/utils/']
+
+/**
+ * Whether a page is one a reader shares as itself, and so is shared with a
+ * card of its own rather than the site's: an article, or any page of a package.
+ *
+ * @param route - The page's route
+ * @returns True for an article or a package page
+ */
+function sharesOwnCard(route: string): boolean {
+  return (route.startsWith('/articles/') || route.startsWith('/docs/libraries/')) && !CATALOGUES.includes(route)
+}
+
+/**
+ * What keeps a page's card images from reaching a link preview whole: an image
+ * the site does not serve, in a format a preview may not read, at a size other
+ * than the page states, or the site's own card on a page that has its own.
+ *
+ * @param page - The page's head, with a route
+ * @param context - The site-wide facts
+ * @returns Each problem found
+ */
+function imageProblems(page: RoutedHead, context: SiteFacts): string[] {
+  const problems: string[] = []
+  const pathOf = (url: string): string => url.slice(context.siteUrl.length).split('?')[0] ?? ''
+  for (const field of ['og:image', 'twitter:image']) {
+    const url = page.meta.get(field)
+    if (url === undefined) continue
+    if (!url.startsWith(`${context.siteUrl}/`)) {
+      problems.push(`its ${field} ${url} is not served by the site`)
+      continue
+    }
+    const facts = context.readImage(pathOf(url))
+    if (facts === null) problems.push(`its ${field} ${pathOf(url)} is not an image the site serves`)
+    else if (!PREVIEW_FORMATS.includes(facts.format))
+      problems.push(`its ${field} is ${facts.format}, which not every link preview reads: use PNG or JPEG`)
+    else if (field === 'og:image') {
+      const stated = `${page.meta.get('og:image:width') ?? '?'}x${page.meta.get('og:image:height') ?? '?'}`
+      if (stated !== `${facts.width}x${facts.height}`)
+        problems.push(`its card states its image as ${stated}, but the file is ${facts.width}x${facts.height}`)
+    }
+  }
+  const image = page.meta.get('og:image')
+  if (sharesOwnCard(page.route) && image !== undefined && pathOf(image) === context.defaultImage)
+    problems.push("its card is the site's own: an article or a package page is shared with a card of its own")
+  return problems
+}
+
 /**
  * Whether an indexed page names another page as canonical: a view of that page, such as a
  * platform's page of an isomorphic API, which search engines fold into the page it names.
@@ -170,13 +233,16 @@ function pageProblems(page: PageHead, context: SiteFacts): string[] {
   }
   if (meta.has('twitter:card') && meta.get('twitter:card') !== 'summary_large_image')
     problems.push(`twitter:card is ${meta.get('twitter:card')}, not summary_large_image`)
+  problems.push(...imageProblems({ ...page, route: page.route }, context))
   return problems
 }
 
 /**
  * Hold every rendered page to the site's metadata standard: its own title,
  * description and address, a description written for a search result, a
- * complete link card, and nothing it shares with another indexed page.
+ * complete link card whose images the site serves in a format and at a size
+ * every preview reads, a card of its own on an article or a package page,
+ * and nothing it shares with another indexed page.
  *
  * A page may name another as canonical when that page names itself: the page
  * is then a view of it, its card links to it, and search engines show only
@@ -188,7 +254,12 @@ function pageProblems(page: PageHead, context: SiteFacts): string[] {
  *
  * @example
  * ```typescript
- * auditPages([readHead(html, '/docs/quick-start/')], { siteUrl: 'https://www.hyperfrontend.dev', defaultTitle: 'HyperFrontend' })
+ * auditPages([readHead(html, '/docs/quick-start/')], {
+ *   siteUrl: 'https://www.hyperfrontend.dev',
+ *   defaultTitle: 'HyperFrontend',
+ *   defaultImage: '/opengraph-image.png',
+ *   readImage: (path) => imageFacts(readFileSync(join('public', path))),
+ * })
  * // [] when the page meets the standard
  * ```
  */
