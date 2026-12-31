@@ -49,10 +49,11 @@ interface LibraryPageProps {
 }
 
 /**
- * Heading of the one section a library page ends on, and the id the document
- * index addresses it by. Held together because the index entry is pushed from
- * one place and the heading is rendered in another, and a page whose index
- * names a section that is not there is worse than a page with no index.
+ * Heading of the section a library page sends its reader onward from, and the
+ * id the document index addresses it by. Held together because the index entry
+ * is pushed from one place and the heading is rendered in another, and a page
+ * whose index names a section that is not there is worse than a page with no
+ * index.
  */
 const RELATED_READING_TITLE = 'Related reading'
 
@@ -110,12 +111,12 @@ export async function LibraryDocPage({ title, packageName, slug, category }: Lib
     // why: the note moved to the end of the page, so its index entry moves with it rather than pointing back into the opening section it left
     sections.push({ title: ARCHITECTURE_TITLE, anchor: ARCHITECTURE_SLUG, level: 2 })
   }
+  // why: the index lists sections in the order the page draws them, and onward reading is drawn ahead of the reference
+  sections.push({ title: RELATED_READING_TITLE, anchor: RELATED_READING_ANCHOR, level: 2 })
   if (apiData) {
     // why: the reference is a section of this page with a server-rendered anchor, but its symbols are not; there are hundreds per package and they have their own filter, so the index offers the way in and stops there
     sections.push({ title: 'API Reference', anchor: 'api-reference', level: 2 })
   }
-  // why: the last section of the page is a section of it, and a reader who has reached the reference and wants somewhere to go next should be able to jump there from the index rather than scrolling past every symbol to find out whether there is anything after them
-  sections.push({ title: RELATED_READING_TITLE, anchor: RELATED_READING_ANCHOR, level: 2 })
 
   return (
     <>
@@ -154,6 +155,17 @@ export async function LibraryDocPage({ title, packageName, slug, category }: Lib
 
           {architectureHtml !== null && <ArchitectureNote html={architectureHtml} title={ARCHITECTURE_TITLE} anchor={ARCHITECTURE_SLUG} />}
 
+          {/* why: onward reading goes where a reader finishes the package's own account and before hundreds of symbols, which is where a reader who is not here to look something up stops reading */}
+          <RelatedReading
+            anchor={RELATED_READING_ANCHOR}
+            title={RELATED_READING_TITLE}
+            entries={related.entries}
+            packageName={packageName}
+            guidesHref={guidesHref}
+            guideCount={related.guideCount}
+            unshownGuides={related.unshownGuides}
+          />
+
           {/* API Reference */}
           {apiData && (
             <section className="mt-12 border-t border-slate-200 pt-8 dark:border-slate-700">
@@ -169,16 +181,6 @@ export async function LibraryDocPage({ title, packageName, slug, category }: Lib
               </ApiLinkProvider>
             </section>
           )}
-
-          <RelatedReading
-            anchor={RELATED_READING_ANCHOR}
-            title={RELATED_READING_TITLE}
-            entries={related.entries}
-            packageName={packageName}
-            guidesHref={guidesHref}
-            guideCount={related.guideCount}
-            unshownGuides={related.unshownGuides}
-          />
         </DocumentShell>
       </RuntimeProvider>
     </>
