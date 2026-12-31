@@ -17,7 +17,7 @@ Enforced rules, layout, section jobs, API link forms, banner commands: [REFERENC
 | Calibration cases | `libs/testing/README.md`, `libs/linter/README.md`                  |
 | Enforced rules    | `lint.base.config.ts`, `tools/lint/config/documentation-scopes.ts` |
 | Rule documents    | `tools/lint/docs/rules/*.md`, `libs/linter/docs/rules/*.md`        |
-| Banner tagline    | `TAGLINES` in `tools/media/scenes/package-banners.scene.ts`        |
+| Banner tagline    | `TAGLINES` in `tools/media/scenes/lib/package-lines.ts`            |
 
 ---
 
