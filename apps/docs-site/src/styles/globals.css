@@ -380,6 +380,11 @@
     padding: 1rem var(--code-pad-x);
   }
 
+  /* why: a block takes no margin of its own and is spaced by the paragraphs, lists and headings around it, so two fences written one after the other met edge to edge and read as one sample; the second takes the step a component block takes (`mt-4` on CodeBlock), and no other neighbour of a block changes */
+  .prose pre.shiki + pre.shiki {
+    margin-top: 1rem;
+  }
+
   .dark pre.shiki {
     border-color: rgb(148 163 184 / 0.16);
     /* why: a shade under the page's slate-900 rather than over it, so a block stays the darker thing on a page whose ground lifts as the reader descends, and its ink keeps the contrast it was chosen for */
