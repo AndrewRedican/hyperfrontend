@@ -13,7 +13,7 @@ Generators create compliant configs (the `library` generator writes `package.jso
 
 | Rule                          | Enforces                                                                                                                |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `lib-project-metadata`        | `name` starts with `lib-`, has description + tags                                                                       |
+| `lib-project-metadata`        | `name` starts with `lib-`, has tags                                                                                     |
 | `lib-project-version-targets` | Publishable has `version` + `version-check` targets                                                                     |
 | `lib-project-bundle-config`   | IIFE/UMD have both `entry` + `globalName`                                                                               |
 | `lib-project-compatibility`   | Publishable libs declare metadata.compatibility with legal environments and operating systems the pipeline runs them on |
@@ -120,7 +120,10 @@ The description above `@module` is what a reader sees beside the module in the g
 
 ## Scope Tags
 
-| Tag              | `private: true` | Has build/publish targets |
-| ---------------- | --------------- | ------------------------- |
-| `scope:public`   | ✗               | ✓                         |
-| `scope:internal` | ✓               | ✗                         |
+| Tag              | `private: true` | Has build/publish targets | Documented on the site |
+| ---------------- | --------------- | ------------------------- | ---------------------- |
+| `scope:public`   | ✗               | ✓                         | ✓                      |
+| `scope:reserved` | ✓               | ✗ (a library)             | ✗                      |
+| `scope:internal` | ✓               | ✗                         | ✗                      |
+
+`scope:reserved` marks a library that holds its package name for a later release. `workspace/project-publication` keeps the tag in step with `private` and the targets. `workspace/docs-site-libraries` keeps the docs site to the `scope:public` libraries. A project's description lives in its `package.json` alone, and `workspace/project-description` removes a copy in `project.json`.
