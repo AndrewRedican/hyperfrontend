@@ -1,7 +1,8 @@
 import type { EcosystemLibrary } from './ecosystem'
 import type { GuideIndexEntry } from './guides'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
-import { ecosystemRank, FLAGSHIP_PACKAGE } from './ecosystem'
+import { ecosystemRank } from './ecosystem'
+import { PRODUCTS } from './products'
 
 /**
  * How many guides one package may contribute before the rest of the hierarchy
@@ -89,34 +90,61 @@ export function selectFeaturedGuides(guides: GuideIndexEntry[], limit: number): 
   return featured
 }
 
+/** The products' own packages, in product order: the packages the strip names first. */
+const PRODUCT_PACKAGES: readonly string[] = PRODUCTS.map((product) => product.packageName)
+
+/**
+ * Where a package stands among the products' own packages.
+ *
+ * @param library - A documented library
+ * @returns Its product position, or the number of products when it is none of theirs
+ */
+function productPosition(library: EcosystemLibrary): number {
+  const position = PRODUCT_PACKAGES.indexOf(library.packageName)
+  return position === -1 ? PRODUCT_PACKAGES.length : position
+}
+
 /**
  * Order the published packages the way the landing page names them: the
- * flagship first, then by how often the world has installed each one.
+ * products' own packages first, in product order, then by how often the world
+ * has installed each one.
  *
- * The flagship leads whatever its count says, because the strip exists to
- * show where to start; after it the download history is the honest order,
- * since it reports what readers actually reached for rather than what the
- * hierarchy would like them to. A package with no history yet sorts below
- * every package that has one, and ties fall back to the hierarchy. Packages
- * withheld from the registry are not on npm and so are not named here.
+ * The products lead whatever their counts say, because the strip sits under a
+ * hero that offers those three ways in; after them the download history is
+ * the honest order, since it reports what readers actually reached for rather
+ * than what the hierarchy would like them to. A package with no history yet
+ * sorts below every package that has one, and ties fall back to the
+ * hierarchy. Packages withheld from the registry are not on npm and so are
+ * not named here.
  *
  * @param libraries - Every documented library
  * @param totals - Tracked downloads by package name
- * @returns The published packages, flagship first and then most installed first
+ * @returns The published packages, products first and then most installed first
  *
  * @example Naming the strip
  * ```typescript
  * orderPackagesByDownloads(getAllLibraryData(), totals).map((library) => library.packageName)
- * // ['@hyperfrontend/features', '@hyperfrontend/versioning', '@hyperfrontend/project-scope', ...]
+ * // ['@hyperfrontend/workspace', '@hyperfrontend/forge', '@hyperfrontend/features', '@hyperfrontend/versioning', ...]
  * ```
  */
 export function orderPackagesByDownloads(libraries: EcosystemLibrary[], totals: ReadonlyMap<string, number>): EcosystemLibrary[] {
   const downloadsOf = (library: EcosystemLibrary): number => totals.get(library.packageName) ?? -1
   return libraries
     .filter((library) => !library.isPrivate)
-    .sort((a, b) => {
-      if (a.packageName === FLAGSHIP_PACKAGE) return -1
-      if (b.packageName === FLAGSHIP_PACKAGE) return 1
-      return downloadsOf(b) - downloadsOf(a) || ecosystemRank(a.packageName) - ecosystemRank(b.packageName)
-    })
+    .sort(
+      (a, b) =>
+        productPosition(a) - productPosition(b) ||
+        downloadsOf(b) - downloadsOf(a) ||
+        ecosystemRank(a.packageName) - ecosystemRank(b.packageName)
+    )
+}
+
+/**
+ * Whether a package is one of the products' own, which the strip marks.
+ *
+ * @param packageName - npm package name
+ * @returns True for a product's package
+ */
+export function isProductPackage(packageName: string): boolean {
+  return PRODUCT_PACKAGES.includes(packageName)
 }

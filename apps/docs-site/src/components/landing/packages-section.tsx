@@ -1,7 +1,6 @@
 import { getAllLibraryData } from '@/lib/docs-loader'
 import { getDownloadsSnapshot } from '@/lib/downloads'
-import { FLAGSHIP_PACKAGE } from '@/lib/ecosystem'
-import { orderPackagesByDownloads } from '@/lib/landing-highlights'
+import { isProductPackage, orderPackagesByDownloads } from '@/lib/landing-highlights'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { ArrowGlyph } from './discovery-icons'
 import { PackageStrip } from './package-strip'
@@ -10,9 +9,9 @@ import { PackageStrip } from './package-strip'
 const NAMED_PACKAGE_COUNT = 8
 
 /**
- * The packages strip: the flagship first, then every other published package
- * in the order the world has been installing them, counted from the same
- * download history the downloads page charts.
+ * The packages strip: the products' own packages first, then every other
+ * published package in the order the world has been installing them, counted
+ * from the same download history the downloads page charts.
  * @returns The rendered section.
  */
 export function PackagesSection() {
@@ -20,7 +19,7 @@ export function PackagesSection() {
   const packages = orderPackagesByDownloads(getAllLibraryData(), totals).map((library) => ({
     name: library.packageName,
     href: library.href,
-    flagship: library.packageName === FLAGSHIP_PACKAGE,
+    product: isProductPackage(library.packageName),
     downloads: totals.get(library.packageName) ?? null,
   }))
 
@@ -38,7 +37,7 @@ export function PackagesSection() {
             <div>
               <span className="text-sm font-medium text-slate-900 dark:text-white">Also on npm</span>
               <span className="ml-2 text-sm text-slate-500 dark:text-slate-400">
-                {packages.length} packages, from the SDK down to the single-purpose utilities
+                {packages.length} packages: the three products and the focused libraries they are made from
               </span>
             </div>
           </a>
