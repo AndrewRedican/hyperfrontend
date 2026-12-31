@@ -51,6 +51,15 @@ export function createHeadingSlugger(): (text: string) => string {
   }
 }
 
+/** Private-use character opening the placeholder that holds a code span's place while the heading around it is reduced; no heading types it. */
+const CODE_SPAN_OPEN = '\uE000'
+
+/** Private-use character closing a code span's placeholder. */
+const CODE_SPAN_CLOSE = '\uE001'
+
+/** A code span's placeholder, capturing the span's index. */
+const CODE_SPAN_TOKEN = /\uE000(\d+)\uE001/g
+
 /**
  * Reduce a markdown heading line's inline syntax to the plain text the
  * rendered heading displays.
@@ -59,14 +68,18 @@ export function createHeadingSlugger(): (text: string) => string {
  * @returns Plain display text
  */
 export function stripInlineMarkdown(heading: string): string {
+  // why: a code span shows its text exactly as written, so a tag or a character reference inside one is text the heading displays; each span is set aside while the rest is reduced, then put back
+  const spans: string[] = []
   const withoutMarkdown = heading
+    .replace(/`([^`]*)`/g, (_match, code: string) => `${CODE_SPAN_OPEN}${spans.push(code) - 1}${CODE_SPAN_CLOSE}`)
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^[\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/`([^`]*)`/g, '$1')
     .replace(/\*\*([^*]*)\*\*/g, '$1')
     .replace(/\*([^*]*)\*/g, '$1')
 
-  return decodeEntities(stripHtmlTags(withoutMarkdown)).trim()
+  return decodeEntities(stripHtmlTags(withoutMarkdown))
+    .replace(CODE_SPAN_TOKEN, (_match, index: string) => spans[parseInt(index, 10)] ?? '')
+    .trim()
 }
 
 /** Named character references a heading realistically carries. */
