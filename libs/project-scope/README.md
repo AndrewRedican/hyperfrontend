@@ -43,8 +43,7 @@
 
 Reads a JavaScript or TypeScript project from disk: its type, frameworks and tools with confidence scores, and a file tree that buffers edits.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/project-scope/)
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fproject-scope)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/project-scope/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/project-scope/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fproject-scope) · [**Architecture**](https://www.hyperfrontend.dev/docs/libraries/project-scope/architecture/)
 
 ## What is @hyperfrontend/project-scope?
 
@@ -185,7 +184,7 @@ The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/project-scope)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/project-scope.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 ## License
 
