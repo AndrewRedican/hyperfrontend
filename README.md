@@ -65,12 +65,12 @@ The [Features architecture](libs/features/ARCHITECTURE.md) walks the seam in dep
 ## See it running
 
 <p align="center">
-  <a href="https://www.hyperfrontend.dev/demos/#koi-pond">
+  <a href="https://www.hyperfrontend.dev/demos/koi-pond/">
     <img width="560" height="315" src="https://github.com/AndrewRedican/hyperfrontend/blob/main/assets/media/koi-pond/hero-clip.gif?raw=true" alt="Eight koi swimming in a single pond, each one rendered by a different framework app">
   </a>
 </p>
 
-Eight koi, eight frameworks, eight separately deployed apps, one pond. The [gallery](https://www.hyperfrontend.dev/demos/) also runs [Clock](https://www.hyperfrontend.dev/demos/#clock), a Vue timepiece in a React host across a cross-site boundary, and [Heartbeat](https://www.hyperfrontend.dev/demos/#heartbeat), liveness and latency, and what a host should do when a feature stops answering.
+Eight koi, eight frameworks, eight separately deployed apps, one pond. The [gallery](https://www.hyperfrontend.dev/demos/) also runs [Clock](https://www.hyperfrontend.dev/demos/clock/), a Vue timepiece in a React host across a cross-site boundary, and [Heartbeat](https://www.hyperfrontend.dev/demos/heartbeat/), liveness and latency, and what a host should do when a feature stops answering.
 
 ## Get started
 
