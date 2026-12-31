@@ -338,7 +338,7 @@ Do not add branches that cannot be reached, and avoid defensive branching that a
 
 ## New Library Checklist
 
-- [ ] `project.json` → `name` starts with `lib-`, has `description` and `tags`
+- [ ] `project.json` → `name` starts with `lib-`, has `tags`
 - [ ] `project.json` → targets: `build`, `publish`, `version`, `version-check`
 - [ ] `project.json` → IIFE/UMD outputs include both `entry` and `globalName`
 - [ ] `project.json` → `metadata.compatibility.environments` declares `node`, `browser`, `webWorker` and `metadata.compatibility.operatingSystems` declares `linux`, `macos`, `windows`, each `full` / `partial` / `none` (the `library` and `make-publishable` generators write these; `lib-project-compatibility` enforces them and accepts an operating system only where the pipeline runs the project)
