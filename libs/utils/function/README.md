@@ -43,8 +43,7 @@
 
 Wrap a function so it runs once, runs only while a condition holds, or swallows its errors, and keep the original's parameter types.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/function/)
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Ffunction-utils)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/function/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/utils/function/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Ffunction-utils)
 
 ## What is @hyperfrontend/function-utils?
 
@@ -150,7 +149,7 @@ Signatures and further examples are in the [API reference](https://www.hyperfron
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/utils/function)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/utils/function.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 - Used by [@hyperfrontend/logging](https://github.com/AndrewRedican/hyperfrontend/tree/main/libs/logging) for error suppression and conditional execution
 
