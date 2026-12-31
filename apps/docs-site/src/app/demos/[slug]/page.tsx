@@ -1,14 +1,20 @@
 import type { DemoManifestEntry } from '@/lib/demo-manifest'
+import type { Product } from '@/lib/products'
 import type { Metadata } from 'next'
+import type { CSSProperties } from 'react'
+import { TrackedLink } from '@/components/analytics/tracked-link'
 import { Breadcrumb } from '@/components/breadcrumb'
 import { DemoCompactCard } from '@/components/demos/demo-catalogue-card'
 import { DemoExperience } from '@/components/demos/demo-experience'
 import { getDemoTheme } from '@/components/demos/demo-fallback-card'
 import { Footer } from '@/components/footer'
 import { Header } from '@/components/header'
+import { packageAccentHue } from '@/components/package/package-accents'
+import { PackageIcon } from '@/components/package/package-icon'
 import { moreLiveDemos } from '@/lib/demo-catalogue'
 import { BOUNDARY_LABELS, CAPABILITY_LABELS, DEMO_MANIFEST, DEMOS_ROUTE, demoHref, liveDemos } from '@/lib/demo-manifest'
 import { getPageMetadata } from '@/lib/metadata'
+import { getProduct, productHref } from '@/lib/products'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
@@ -95,25 +101,31 @@ export default async function DemoPage({ params }: DemoPageProps) {
               boundary: {BOUNDARY_LABELS[entry.boundary]}
             </li>
           </ul>
-          {entry.sourceLinks && entry.sourceLinks.length > 0 ? (
-            <div className="mt-6">
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Source</h2>
-              <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                {entry.sourceLinks.map((link) => (
-                  <li key={link.href}>
-                    <a
-                      href={link.href}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="font-medium text-primary-600 hover:text-primary-500 dark:text-primary-400"
-                    >
-                      {link.label} ↗
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
+          <div className="mt-7 grid gap-6 border-t border-slate-200 pt-6 dark:border-slate-800 sm:grid-cols-2">
+            <section>
+              <h2 className={LABEL_CLASSES}>Built with</h2>
+              <BuiltWith product={getProduct('features')} />
+            </section>
+            {entry.sourceLinks && entry.sourceLinks.length > 0 ? (
+              <section>
+                <h2 className={LABEL_CLASSES}>Source</h2>
+                <ul className="mt-3 flex flex-col gap-1.5 text-sm">
+                  {entry.sourceLinks.map((link) => (
+                    <li key={link.href}>
+                      <a
+                        href={link.href}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-medium text-primary-600 hover:text-primary-500 dark:text-primary-400"
+                      >
+                        {link.label} ↗
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </div>
         </DemoExperience>
         {more.length > 0 ? (
           <section aria-labelledby="more-demos" className="mt-16 border-t border-slate-200 pt-8 dark:border-slate-800">
@@ -140,3 +152,52 @@ export default async function DemoPage({ params }: DemoPageProps) {
 
 /** The most other demos a demo's page offers: one balanced pair, however long the catalogue grows. */
 const MORE_DEMOS_LIMIT = 2
+
+/** The small label over each group of onward links beside the demo. */
+const LABEL_CLASSES = 'text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400'
+
+/** Props for {@link BuiltWith}. */
+interface BuiltWithProps {
+  /** The product the demo is built with. */
+  product: Product
+}
+
+/**
+ * The product a demo is built with, as the way on from seeing it work to using
+ * it: the product's package mark in that package's own hue, its name and its
+ * one-sentence proposition, as one link.
+ *
+ * The link follows the product model's rule, the product's page once it is
+ * live and its documentation until then, so it moves by itself when the page
+ * ships. It reports the same campaign event as the product's other ways in.
+ * @param props - See {@link BuiltWithProps}.
+ * @param props.product - The product the demo is built with
+ * @returns The link.
+ */
+function BuiltWith({ product }: BuiltWithProps) {
+  return (
+    <TrackedLink
+      href={productHref(product)}
+      event={{ kind: 'product', product: product.id, destination: product.page === 'live' ? 'get-started' : 'documentation' }}
+      className="group mt-3 flex items-start gap-3 rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500"
+    >
+      {/* note: the hue is the package's own, published as degrees, and takes the lightness the package pages give it in each theme */}
+      <span
+        aria-hidden
+        style={{ '--mark-hue': packageAccentHue(product.packageName) } as CSSProperties}
+        className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[hsl(var(--mark-hue)_62%_48%/0.12)] text-[hsl(var(--mark-hue)_62%_44%)] dark:bg-[hsl(var(--mark-hue)_72%_66%/0.14)] dark:text-[hsl(var(--mark-hue)_72%_66%)]"
+      >
+        <PackageIcon packageName={product.packageName} className="h-5 w-5" />
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="font-display text-base font-semibold text-slate-900 group-hover:text-primary-600 dark:text-white dark:group-hover:text-primary-400">
+          {product.name}
+          <span aria-hidden className="ml-1.5 inline-block text-slate-400 transition-transform motion-safe:group-hover:translate-x-0.5">
+            →
+          </span>
+        </span>
+        <span className="text-sm text-slate-600 dark:text-slate-400">{product.proposition}</span>
+      </span>
+    </TrackedLink>
+  )
+}
