@@ -392,6 +392,7 @@ function toIndexEntry(unit: GuideUnit, meta: GuideMeta, compiled: string): Guide
     outcome: meta.outcome,
     priority: meta.priority,
     packages: meta.packages,
+    apis: meta.apis ?? [],
     verification: meta.verification,
     demo: meta.demo,
     sourceLinks: resolveSourceLinks(meta),
