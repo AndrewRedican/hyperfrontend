@@ -43,8 +43,7 @@
 
 Composable terminal prompts that resolve to a submitted or cancelled outcome, so Ctrl+C is a value you branch on instead of an exception to catch.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/questions/)
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fquestions)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/questions/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/questions/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fquestions)
 
 ## What is @hyperfrontend/questions?
 
@@ -143,7 +142,7 @@ The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/questions)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/questions.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 ## License
 
