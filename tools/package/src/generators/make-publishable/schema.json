@@ -40,8 +40,8 @@
     },
     "ecosystemTier": {
       "type": "string",
-      "enum": ["sdk", "messaging", "tooling", "primitives", "standalone", "utilities"],
-      "description": "Level of the docs-site ecosystem hierarchy the package is appended to, which also fixes its place in the root README's packages table. Defaults to 'utilities' for a package listed under utils and 'standalone' otherwise."
+      "enum": ["solutions", "tooling", "messaging", "runtime", "utilities"],
+      "description": "Level of the docs-site ecosystem hierarchy the package is appended to, which also fixes its place in the root README's packages table. Defaults to 'utilities' for a package listed under utils and 'runtime' otherwise."
     },
     "skipE2E": {
       "type": "boolean",

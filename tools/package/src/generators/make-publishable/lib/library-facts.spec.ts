@@ -77,11 +77,11 @@ describe('defaultDocsCategory', () => {
 })
 
 describe('defaultEcosystemTier', () => {
-  it('places a utility on the utilities level and anything else on the standalone level', () => {
+  it('places a utility on the utilities level and anything else on the runtime level', () => {
     expect([defaultEcosystemTier('utils'), defaultEcosystemTier('core'), defaultEcosystemTier('supporting')]).toEqual([
       'utilities',
-      'standalone',
-      'standalone',
+      'runtime',
+      'runtime',
     ])
   })
 

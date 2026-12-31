@@ -46,8 +46,8 @@
     },
     "ecosystemTier": {
       "type": "string",
-      "enum": ["sdk", "messaging", "tooling", "primitives", "standalone", "utilities"],
-      "description": "Level of the docs-site ecosystem hierarchy the package is appended to, used only when publishable is true. Defaults to 'utilities' for a package under libs/utils and 'standalone' otherwise."
+      "enum": ["solutions", "tooling", "messaging", "runtime", "utilities"],
+      "description": "Level of the docs-site ecosystem hierarchy the package is appended to, used only when publishable is true. Defaults to 'utilities' for a package under libs/utils and 'runtime' otherwise."
     },
     "skipFormat": {
       "type": "boolean",
