@@ -21,7 +21,7 @@ export interface ProductPlateProps {
 }
 
 /** Props for {@link FaceGlyph}. */
-interface FaceGlyphProps {
+export interface FaceGlyphProps {
   /** Whose face */
   product: Product
 }
@@ -34,7 +34,7 @@ interface FaceGlyphProps {
  * @param props.product - Whose face
  * @returns The drawing
  */
-function FaceGlyph({ product }: FaceGlyphProps) {
+export function FaceGlyph({ product }: FaceGlyphProps) {
   const own = PRODUCT_ROLE[product.id]
   const others = (['top', 'left', 'right'] as FaceRole[]).filter((role) => role !== own)
   const gradient = `eco-plate-${product.id}`

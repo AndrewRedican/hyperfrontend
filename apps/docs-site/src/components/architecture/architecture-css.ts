@@ -4,14 +4,18 @@ import { cubePaletteCss } from '@/lib/brand-cube/palette'
 /**
  * Light and dark values for one property, as two rules.
  *
- * @param selector - What the rule applies to
+ * @param selector - What the rule applies to, one selector or a comma-separated list
  * @param property - The CSS property both rules set
  * @param light - Its value in the light theme
  * @param dark - Its value in the dark theme
  * @returns CSS text
  */
-function themed(selector: string, property: string, light: string, dark: string): string {
-  return `${selector}{${property}:${light}}.dark ${selector}{${property}:${dark}}`
+export function themed(selector: string, property: string, light: string, dark: string): string {
+  const darkSelector = selector
+    .split(',')
+    .map((part) => `.dark ${part.trim()}`)
+    .join(',')
+  return `${selector}{${property}:${light}}${darkSelector}{${property}:${dark}}`
 }
 
 /**
