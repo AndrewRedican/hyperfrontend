@@ -58,8 +58,37 @@ export interface DiscoverabilityContext {
   stateFragmentPages?: ReadonlySet<string>
 }
 
-/** A whole script or style block, which a page renders none of. */
-const BLOCKS = /<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi
+/**
+ * A whole script or style block, which a page renders none of, an `<a>` tag's `href`, or the
+ * start of an `<h1>`. A block ends at its first closing tag, as a browser ends it, so a link or
+ * heading quoted inside one is consumed with the block rather than read as markup.
+ */
+const BLOCK_LINK_OR_H1 = /<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>|<a\b[^>]*?\shref="([^"]*)"|<h1\b/gi
+
+/** The links and top-level headings a page renders, outside its script and style blocks. */
+interface RenderedMarkup {
+  /** Every `<a href>`, as written, unescaped */
+  links: string[]
+  /** How many `<h1>` elements there are */
+  h1: number
+}
+
+/**
+ * The links and top-level headings a page renders, outside its script and style blocks.
+ *
+ * @param html - The page as written to disk
+ * @returns Each `href` as written, unescaped, and how many `<h1>` elements there are
+ */
+function renderedLinksAndHeadings(html: string): RenderedMarkup {
+  const links: string[] = []
+  let h1 = 0
+  for (const match of html.matchAll(BLOCK_LINK_OR_H1)) {
+    if (match[1] !== undefined) continue
+    if (match[2] !== undefined) links.push(unescape(match[2]))
+    else h1 += 1
+  }
+  return { links, h1 }
+}
 
 /** Characters HTML escapes in attribute values. */
 const ENTITIES: Readonly<Record<string, string>> = { '&amp;': '&', '&quot;': '"', '&#x27;': "'", '&#39;': "'", '&lt;': '<', '&gt;': '>' }
@@ -89,7 +118,7 @@ export function readRenderedPage(html: string, route: string | null): RenderedPa
   const head = readHead(html, route)
   const end = html.indexOf('</head>')
   const headHtml = end === -1 ? '' : html.slice(0, end)
-  const markup = html.replace(BLOCKS, '')
+  const { links, h1 } = renderedLinksAndHeadings(html)
   const jsonLd = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map((match) => {
     const text = match[1] as string
     try {
@@ -102,9 +131,9 @@ export function readRenderedPage(html: string, route: string | null): RenderedPa
     route,
     noindex: (head.meta.get('robots') ?? '').includes('noindex'),
     canonical: head.canonical,
-    links: [...markup.matchAll(/<a\b[^>]*?\shref="([^"]*)"/g)].map((match) => unescape(match[1] as string)),
+    links,
     ids: createSet(elementIds(html)),
-    h1: [...markup.matchAll(/<h1\b/g)].length,
+    h1,
     jsonLd,
     markdownAlternates: [...headHtml.matchAll(/<link ([^>]*?)\/?>/g)]
       .map((match) => match[1] as string)

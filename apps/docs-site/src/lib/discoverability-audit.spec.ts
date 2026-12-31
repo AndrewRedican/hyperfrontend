@@ -58,6 +58,12 @@ describe('readRenderedPage', () => {
       markdownAlternates: [`${SITE}/docs.md`],
     })
   })
+
+  it('reads a tag a script block splits as the text a browser renders', () => {
+    const html = '<head></head><h<script></script>1>Docs</h1><script><h1>quoted</h1></script><a href="/docs/">Docs</a>'
+    const { links, h1 } = readRenderedPage(html, '/docs/guides/')
+    expect({ links, h1 }).toEqual({ links: ['/docs/'], h1: 0 })
+  })
 })
 
 describe('auditDiscoverability', () => {
