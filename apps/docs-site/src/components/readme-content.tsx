@@ -114,7 +114,7 @@ function injectCopyButtons(container: HTMLElement): () => void {
 }
 
 /**
- * Injects anchor IDs and clickable anchor links into all headings within a container.
+ * Injects clickable anchor links into all headings within a container, and an id into any heading the server rendered without one.
  * Clicking the anchor copies the link and updates the URL hash.
  * @param container - The container element with rendered HTML content
  * @param slugger - Document-wide slugger, so ids stay unique and stable across every prose container on the page
@@ -126,7 +126,9 @@ function injectHeadingAnchors(container: HTMLElement, slugger: (text: string) =>
   headings.forEach((heading) => {
     if (heading.querySelector('[data-anchor-link]')) return
 
-    const id = slugger(heading.textContent ?? '')
+    // why: the server writes each heading's id with the same slugger, so one already there is kept and only a heading without one is given one here
+    const served = heading.id
+    const id = served || slugger(heading.textContent ?? '')
 
     heading.id = id
 
@@ -202,7 +204,7 @@ function injectHeadingAnchors(container: HTMLElement, slugger: (text: string) =>
       anchor.removeEventListener('click', handleClick)
       if (copiedTimer) clearTimeout(copiedTimer)
       anchor.remove()
-      heading.removeAttribute('id')
+      if (!served) heading.removeAttribute('id')
       heading.classList.remove('group', 'flex', 'items-center', 'gap-2')
     })
   })

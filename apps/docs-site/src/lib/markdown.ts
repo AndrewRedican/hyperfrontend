@@ -1,5 +1,6 @@
 import { codeLayoutTransformer } from '@/lib/code-layout'
 import { CODE_WRAP_ATTRIBUTE, CODE_WRAP_FOLD, isFoldableCodeSpan } from '@/lib/code-span'
+import { rehypeCanonicalLinks, rehypeHeadingIds } from '@/lib/rehype-discoverable'
 import { CODE_THEMES } from '@/lib/shiki-theme'
 import {
   findThemedVariants,
@@ -45,7 +46,9 @@ const CODE_CELL_ATTRIBUTE = 'data-cell'
  * lets it fold, where every other span is held to one line. A picture that
  * points at a committed media asset whose record lists dark and light
  * variants becomes a pair of images the stylesheet chooses between by theme,
- * so a light page never shows a dark recording.
+ * so a light page never shows a dark recording. Every heading carries the id
+ * its section is linked by, and every link to a page of the site is written
+ * in the trailing-slash form the page names canonical.
  *
  * @param markdown - The markdown string to convert
  * @returns A promise that resolves to the HTML string
@@ -61,6 +64,8 @@ export async function markdownToHtml(markdown: string): Promise<string> {
     .use(rehypeCodeCells)
     .use(rehypeFoldableCodeSpans)
     .use(rehypeThemedMedia)
+    .use(rehypeHeadingIds)
+    .use(rehypeCanonicalLinks)
     .use(rehypeShiki, {
       themes: CODE_THEMES,
       defaultColor: false,
@@ -411,7 +416,13 @@ function swapThemedMedia(node: WrappableNode): void {
  */
 export async function markdownToInlineHtml(markdown: string): Promise<string> {
   // why: a sentence's code spans are held to one line by the same rule a document's are, so a long one is marked the same way
-  const result = await remark().use(remarkGfm).use(remarkRehype).use(rehypeFoldableCodeSpans).use(rehypeStringify).process(markdown)
+  const result = await remark()
+    .use(remarkGfm)
+    .use(remarkRehype)
+    .use(rehypeFoldableCodeSpans)
+    .use(rehypeCanonicalLinks)
+    .use(rehypeStringify)
+    .process(markdown)
   return result
     .toString()
     .trim()

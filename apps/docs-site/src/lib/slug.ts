@@ -5,8 +5,8 @@ import { fromCodePoint as fromCodePointOf } from '@hyperfrontend/immutable-api-u
 /**
  * Generate a URL-safe slug from heading text, GitHub-style.
  *
- * This is the site's single anchor-id algorithm: the client-side heading
- * injector, hand-authored headings, and the search index all derive ids from
+ * This is the site's single anchor-id algorithm: the markdown renderer,
+ * hand-authored headings, and the search index all derive ids from
  * it, so a deep link produced by one is always resolvable by the others.
  *
  * @param text - The heading text to convert
