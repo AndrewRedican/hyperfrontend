@@ -1,11 +1,12 @@
 import type { DemoManifestEntry } from '@/lib/demo-manifest'
 import type { Metadata } from 'next'
 import { Breadcrumb } from '@/components/breadcrumb'
+import { DemoCompactCard } from '@/components/demos/demo-catalogue-card'
 import { DemoExperience } from '@/components/demos/demo-experience'
 import { getDemoTheme } from '@/components/demos/demo-fallback-card'
 import { Footer } from '@/components/footer'
 import { Header } from '@/components/header'
-import { liveNeighbours } from '@/lib/demo-catalogue'
+import { moreLiveDemos } from '@/lib/demo-catalogue'
 import { BOUNDARY_LABELS, CAPABILITY_LABELS, DEMO_MANIFEST, DEMOS_ROUTE, demoHref, liveDemos } from '@/lib/demo-manifest'
 import { getPageMetadata } from '@/lib/metadata'
 import Link from 'next/link'
@@ -69,7 +70,7 @@ export async function generateMetadata({ params }: DemoPageProps): Promise<Metad
 export default async function DemoPage({ params }: DemoPageProps) {
   const entry = liveDemo((await params).slug)
   if (!entry) notFound()
-  const { previous, next } = liveNeighbours(DEMO_MANIFEST, entry.slug)
+  const more = moreLiveDemos(DEMO_MANIFEST, entry.slug, MORE_DEMOS_LIMIT)
   const theme = getDemoTheme(entry.slug)
 
   return (
@@ -114,48 +115,28 @@ export default async function DemoPage({ params }: DemoPageProps) {
             </div>
           ) : null}
         </DemoExperience>
-        <nav
-          aria-label="More demos"
-          className="mt-14 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-6 text-sm dark:border-slate-800"
-        >
-          {previous ? <NeighbourLink entry={previous} direction="previous" /> : <span />}
-          <Link href={DEMOS_ROUTE} className="font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
-            All demos
-          </Link>
-          {next ? <NeighbourLink entry={next} direction="next" /> : <span />}
-        </nav>
+        {more.length > 0 ? (
+          <section aria-labelledby="more-demos" className="mt-16 border-t border-slate-200 pt-8 dark:border-slate-800">
+            <div className="flex items-baseline justify-between gap-4">
+              <h2 id="more-demos" className="font-display text-xl font-semibold text-slate-900 dark:text-white">
+                More demos
+              </h2>
+              <Link href={DEMOS_ROUTE} className="text-sm font-medium text-primary-600 hover:text-primary-500 dark:text-primary-400">
+                All demos →
+              </Link>
+            </div>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              {more.map((other) => (
+                <DemoCompactCard key={other.slug} entry={other} />
+              ))}
+            </div>
+          </section>
+        ) : null}
       </main>
       <Footer />
     </>
   )
 }
 
-/** Props for {@link NeighbourLink}. */
-interface NeighbourLinkProps {
-  /** The neighbouring live demo. */
-  entry: DemoManifestEntry
-  /** Which side of the current demo it sits on. */
-  direction: 'previous' | 'next'
-}
-
-/**
- * A link to the live demo either side of this one.
- * @param props - See {@link NeighbourLinkProps}.
- * @param props.entry - The neighbouring demo
- * @param props.direction - Which side it sits on
- * @returns The link.
- */
-function NeighbourLink({ entry, direction }: NeighbourLinkProps) {
-  return (
-    <Link
-      href={demoHref(entry)}
-      rel={direction === 'next' ? 'next' : 'prev'}
-      className={`group flex flex-col ${direction === 'next' ? 'items-end text-right' : 'items-start'}`}
-    >
-      <span className="text-xs text-slate-500 dark:text-slate-400">{direction === 'next' ? 'Next demo →' : '← Previous demo'}</span>
-      <span className="font-semibold text-slate-900 group-hover:text-primary-600 dark:text-white dark:group-hover:text-primary-400">
-        {entry.title}
-      </span>
-    </Link>
-  )
-}
+/** The most other demos a demo's page offers: one balanced pair, however long the catalogue grows. */
+const MORE_DEMOS_LIMIT = 2

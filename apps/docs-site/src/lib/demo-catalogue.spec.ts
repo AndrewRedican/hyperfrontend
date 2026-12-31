@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import {
   catalogueShelves,
   legacyHashTarget,
-  liveNeighbours,
   matchesDemo,
+  moreLiveDemos,
   offeredCapabilities,
   readFilter,
   writeFilter,
@@ -133,16 +133,20 @@ describe('an old carousel link', () => {
   })
 })
 
-describe('the live neighbours of a demo', () => {
-  it('wrap around the ends of the live demos', () => {
-    expect(liveNeighbours(ENTRIES, 'clock')).toEqual({ previous: pond, next: heart })
+describe('the demos a demo page offers next', () => {
+  it('start after the demo shown and wrap round to the ones before it', () => {
+    expect(moreLiveDemos(ENTRIES, 'heart', 3)).toEqual([pond, clock])
   })
 
-  it('are absent for a demo with nothing running', () => {
-    expect(liveNeighbours(ENTRIES, 'chess')).toEqual({})
+  it('stop at the limit', () => {
+    expect(moreLiveDemos(ENTRIES, 'clock', 1)).toEqual([heart])
   })
 
-  it('are absent when there is no other live demo to go to', () => {
-    expect(liveNeighbours([clock, chess], 'clock')).toEqual({})
+  it('leave out demos with nothing running', () => {
+    expect(moreLiveDemos(ENTRIES, 'pond', 3)).toEqual([clock, heart])
+  })
+
+  it('are none for a demo with nothing running', () => {
+    expect(moreLiveDemos(ENTRIES, 'chess', 3)).toEqual([])
   })
 })

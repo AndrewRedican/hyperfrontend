@@ -125,6 +125,59 @@ export function PlannedDemoCard({ entry, highlighted = false }: PlannedDemoCardP
   )
 }
 
+/** Props for {@link DemoCompactCard}. */
+export interface DemoCompactCardProps {
+  /** The live demo the card offers. */
+  entry: DemoManifestEntry
+}
+
+/**
+ * A live demo offered from another demo's page: a thumbnail of it running,
+ * its title and its one line, as a single link to its page.
+ *
+ * It is the catalogue card cut down to what someone who has just finished one
+ * demo needs to choose the next: no capability chips or framework list, which
+ * they can read on arrival, and a thumbnail beside the words rather than a
+ * band across the top, so a row of them reads as a short list rather than as
+ * a second catalogue at the foot of the page.
+ * @param props - See {@link DemoCompactCardProps}.
+ * @param props.entry - The live demo the card offers
+ * @returns The card.
+ */
+export function DemoCompactCard({ entry }: DemoCompactCardProps) {
+  const theme = getDemoTheme(entry.slug)
+  const preview = demoPreviewFor(entry.slug)
+  return (
+    <Link
+      href={demoHref(entry)}
+      className="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-3 transition-shadow hover:shadow-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-slate-700 dark:bg-slate-900"
+    >
+      <span
+        aria-hidden
+        className={`relative h-20 w-28 shrink-0 overflow-hidden rounded-xl ring-1 ring-black/5 dark:ring-white/10 bg-linear-to-br ${theme.surface}`}
+      >
+        {preview ? (
+          <img
+            src={preview.src}
+            alt=""
+            width={preview.width}
+            height={preview.height}
+            decoding="async"
+            loading="lazy"
+            className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
+          />
+        ) : null}
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="font-display text-base font-semibold text-slate-900 group-hover:text-primary-600 dark:text-white dark:group-hover:text-primary-400">
+          {entry.title}
+        </span>
+        <span className="line-clamp-2 text-sm text-slate-600 dark:text-slate-400">{entry.summary}</span>
+      </span>
+    </Link>
+  )
+}
+
 /** Props for {@link CardMedia}. */
 interface CardMediaProps {
   /** The demo pictured. */

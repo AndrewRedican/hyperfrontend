@@ -27,14 +27,6 @@ export interface CatalogueShelves {
   planned: DemoManifestEntry[]
 }
 
-/** The live demos either side of one. */
-export interface LiveNeighbours {
-  /** The live demo before it, wrapping round from the first to the last. */
-  previous?: DemoManifestEntry
-  /** The live demo after it, wrapping round from the last to the first. */
-  next?: DemoManifestEntry
-}
-
 /** The query-string keys a filtered catalogue is addressed by. */
 const QUERY_KEY = 'q'
 const SHOWS_KEY = 'shows'
@@ -157,15 +149,22 @@ export function legacyHashTarget(entries: readonly DemoManifestEntry[], hash: st
 }
 
 /**
- * The live demos either side of one, wrapping around, for the onward links on a demo's page.
+ * The other live demos a demo's page offers next: the ones after it first,
+ * wrapping round, so each page leads with a different neighbour rather than
+ * every page leading with the same one.
  *
  * @param entries - The manifest.
  * @param slug - The live demo being shown.
- * @returns The previous and next live demos; both absent when it is the only one.
+ * @param limit - The most demos to offer.
+ * @returns Up to `limit` other live demos; none for a demo with nothing running.
+ * @example
+ * ```typescript
+ * moreLiveDemos(DEMO_MANIFEST, 'clock', 3).map((entry) => entry.slug) // ['heartbeat', 'koi-pond']
+ * ```
  */
-export function liveNeighbours(entries: readonly DemoManifestEntry[], slug: string): LiveNeighbours {
+export function moreLiveDemos(entries: readonly DemoManifestEntry[], slug: string, limit: number): DemoManifestEntry[] {
   const live = entries.filter(isLiveDemo)
   const index = live.findIndex((entry) => entry.slug === slug)
-  if (index === -1 || live.length < 2) return {}
-  return { previous: live[(index - 1 + live.length) % live.length], next: live[(index + 1) % live.length] }
+  if (index === -1) return []
+  return [...live.slice(index + 1), ...live.slice(0, index)].slice(0, limit)
 }
