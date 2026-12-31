@@ -16,7 +16,7 @@ async function loadGrantedTaxonomy() {
 }
 
 /**
- * The queued GA events as [name, params] pairs.
+ * The queued GA events as [name, params] pairs; every one is addressed to the GA4 tag.
  *
  * @returns Every queued event command without its leading keyword.
  */
@@ -40,7 +40,7 @@ describe('demo opens', () => {
     const { trackDemoOpen } = await loadGrantedTaxonomy()
     trackDemoOpen('heartbeat', 'embedded')
     trackDemoOpen('heartbeat', 'embedded')
-    expect(queuedEvents()).toEqual([['demo_open', { demo_slug: 'heartbeat', demo_mode: 'embedded' }]])
+    expect(queuedEvents()).toEqual([['demo_open', { demo_slug: 'heartbeat', demo_mode: 'embedded', send_to: 'G-TEST' }]])
   })
 
   it('reports each presentation mode separately', async () => {
@@ -69,12 +69,12 @@ describe('outbound and cta events', () => {
     trackSearchOpen()
     trackShare('copy-link', '/docs/')
     expect(queuedEvents()).toEqual([
-      ['docs_cta', { cta: 'hero-get-started' }],
-      ['repo_visit', { link_location: 'footer' }],
-      ['npm_visit', { package_name: '@hyperfrontend/features' }],
-      ['product_cta', { product: 'forge', destination: 'live-service' }],
-      ['search_open', {}],
-      ['share', { share_platform: 'copy-link', page_path: '/docs/' }],
+      ['docs_cta', { cta: 'hero-get-started', send_to: 'G-TEST' }],
+      ['repo_visit', { link_location: 'footer', send_to: 'G-TEST' }],
+      ['npm_visit', { package_name: '@hyperfrontend/features', send_to: 'G-TEST' }],
+      ['product_cta', { product: 'forge', destination: 'live-service', send_to: 'G-TEST' }],
+      ['search_open', { send_to: 'G-TEST' }],
+      ['share', { share_platform: 'copy-link', page_path: '/docs/', send_to: 'G-TEST' }],
     ])
   })
 

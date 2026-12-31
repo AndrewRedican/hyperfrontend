@@ -1,7 +1,7 @@
 'use client'
 
 import type { ScrollToTopState } from '@/lib/scroll-to-top'
-import { GA_MEASUREMENT_ID } from '@/lib/analytics'
+import { measurementAvailable } from '@/lib/analytics'
 import { consentStore } from '@/lib/consent/consent'
 import { trackScrollToTop } from '@/lib/scroll-to-top'
 import { useCallback, useEffect, useState } from 'react'
@@ -36,7 +36,7 @@ export function ScrollToTop() {
 
   // why: the consent banner holds the bottom of the screen until a choice is made, and a control tucked behind it is a control nobody can reach
   useEffect(() => {
-    if (!GA_MEASUREMENT_ID) return
+    if (!measurementAvailable()) return
     const sync = (): void => setBannerUp(!consentStore.hasDecision())
     sync()
     return consentStore.subscribe(sync)

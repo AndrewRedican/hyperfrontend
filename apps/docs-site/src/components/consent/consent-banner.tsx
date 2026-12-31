@@ -1,10 +1,11 @@
 'use client'
 
-import { GA_MEASUREMENT_ID } from '@/lib/analytics'
-import { consentStore } from '@/lib/consent/consent'
+import { ADVERTISING_AVAILABLE, measurementAvailable } from '@/lib/analytics'
+import { CONSENT_RENEWAL_MONTHS, consentStore } from '@/lib/consent/consent'
 import { CONSENT_PREFERENCES_EVENT } from '@/lib/consent/consent-ui'
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { from } from '@hyperfrontend/immutable-api-utils/built-in-copy/array'
 
 /** Shared styling for the two decision buttons — accepting and rejecting carry identical visual weight. */
 const DECISION_BUTTON_CLASSES =
@@ -14,15 +15,20 @@ const DECISION_BUTTON_CLASSES =
 const QUIET_BUTTON_CLASSES =
   'rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-primary-400 hover:text-primary-600 dark:border-slate-600 dark:text-slate-200 dark:hover:border-primary-500 dark:hover:text-primary-400'
 
+/** Everything inside the preferences dialog that Tab can reach. */
+const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+
 /**
  * The consent experience: a first-visit banner with equally prominent
- * accept/reject choices plus a preferences dialog with separate analytics and
- * advertising controls, nothing preselected. It renders only when a
- * measurement ID is configured — while the integration is dormant there is
+ * accept/reject choices plus a preferences dialog with a control per optional
+ * category, nothing preselected. It renders only where measurement can run
+ * ({@link measurementAvailable}) — while the integration is dormant there is
  * nothing to consent to, so no banner appears; configuring an ID activates
- * this experience automatically. The dialog stays reachable for the life of
- * the page through {@link CONSENT_PREFERENCES_EVENT}, so choices can always
- * be changed or withdrawn.
+ * this experience automatically. The advertising category is offered only
+ * when an Ads ID gives it something to control. The dialog stays reachable
+ * for the life of the page through {@link CONSENT_PREFERENCES_EVENT}, so
+ * choices can always be changed or withdrawn, and a decision lapses after
+ * {@link CONSENT_RENEWAL_MONTHS} months, which brings the banner back.
  */
 export function ConsentBanner() {
   const [decided, setDecided] = useState(true)
@@ -61,13 +67,29 @@ export function ConsentBanner() {
       if (event.key === 'Escape') {
         setPreferencesOpen(false)
         reopenerRef.current?.focus()
+        return
+      }
+      // why: the dialog is modal, so Tab cycles inside it instead of walking into the page it covers
+      const dialog = dialogRef.current
+      if (event.key !== 'Tab' || dialog === null) {
+        return
+      }
+      const focusable = from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE))
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+        event.preventDefault()
+        last?.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first?.focus()
       }
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [preferencesOpen])
 
-  if (!GA_MEASUREMENT_ID) {
+  if (!measurementAvailable()) {
     return null
   }
 
@@ -77,7 +99,7 @@ export function ConsentBanner() {
   }
 
   const decide = (analytics: boolean, advertising: boolean) => {
-    consentStore.decide({ analytics, advertising })
+    consentStore.decide({ analytics, advertising: advertising && ADVERTISING_AVAILABLE })
     setPreferencesOpen(false)
   }
 
@@ -91,8 +113,10 @@ export function ConsentBanner() {
         >
           <div className="mx-auto flex max-w-5xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-slate-600 dark:text-slate-300">
-              This site uses optional analytics and advertising measurement only with your consent. Nothing optional runs until you allow
-              it.{' '}
+              {ADVERTISING_AVAILABLE
+                ? 'This site uses optional analytics and advertising measurement only with your consent. '
+                : 'This site uses optional analytics only with your consent. '}
+              Nothing optional runs until you allow it, and you can change your mind at any time.{' '}
               <Link href="/privacy" className="underline hover:text-primary-600 dark:hover:text-primary-400">
                 Privacy details
               </Link>
@@ -123,7 +147,8 @@ export function ConsentBanner() {
           >
             <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-white">Privacy preferences</h2>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              Choose which optional measurement may run. Your choice is stored locally and you can change or withdraw it here at any time.
+              Choose which optional measurement may run. Your choice is stored on this device for {CONSENT_RENEWAL_MONTHS} months, and you
+              can change or withdraw it here at any time.
             </p>
             <div className="mt-4 space-y-3">
               <div className="flex items-start justify-between gap-4 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
@@ -139,7 +164,8 @@ export function ConsentBanner() {
                 <span>
                   <span className="block text-sm font-medium text-slate-900 dark:text-white">Analytics</span>
                   <span className="block text-xs text-slate-500 dark:text-slate-400">
-                    Google Analytics: anonymous usage measurement to understand which pages and demos help.
+                    Google Analytics counts which pages and demos are used. Google sets cookies that recognise your browser across visits,
+                    so this is pseudonymous, not anonymous.
                   </span>
                 </span>
                 <input
@@ -149,20 +175,22 @@ export function ConsentBanner() {
                   className="mt-1 h-4 w-4"
                 />
               </label>
-              <label className="flex cursor-pointer items-start justify-between gap-4 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
-                <span>
-                  <span className="block text-sm font-medium text-slate-900 dark:text-white">Advertising</span>
-                  <span className="block text-xs text-slate-500 dark:text-slate-400">
-                    Google Ads conversion measurement and advertising storage. Off unless you allow it.
+              {ADVERTISING_AVAILABLE ? (
+                <label className="flex cursor-pointer items-start justify-between gap-4 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                  <span>
+                    <span className="block text-sm font-medium text-slate-900 dark:text-white">Advertising</span>
+                    <span className="block text-xs text-slate-500 dark:text-slate-400">
+                      Google Ads conversion measurement and advertising storage. Off unless you allow it.
+                    </span>
                   </span>
-                </span>
-                <input
-                  type="checkbox"
-                  checked={advertisingChoice}
-                  onChange={(event) => setAdvertisingChoice(event.target.checked)}
-                  className="mt-1 h-4 w-4"
-                />
-              </label>
+                  <input
+                    type="checkbox"
+                    checked={advertisingChoice}
+                    onChange={(event) => setAdvertisingChoice(event.target.checked)}
+                    className="mt-1 h-4 w-4"
+                  />
+                </label>
+              ) : null}
             </div>
             <div className="mt-5 flex flex-wrap justify-end gap-2">
               <button type="button" className={QUIET_BUTTON_CLASSES} onClick={closePreferences}>
