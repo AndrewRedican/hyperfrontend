@@ -3,6 +3,7 @@
 import type { DocumentDescriptor } from '@/lib/document-model'
 import type { MarkdownSection } from '@/lib/slug'
 import type { ReactNode } from 'react'
+import { PageFeedback, useFeedbackSurface } from '@/components/feedback/page-feedback'
 import { DOC_COLUMN_CLASS } from '@/lib/doc-layout'
 import { MIN_INDEX_SECTIONS } from '@/lib/document-model'
 import { navVisibility } from '@/lib/nav-visibility'
@@ -34,6 +35,10 @@ export interface DocumentShellProps {
  * index behaves identically on all of them and a new document type gets the
  * whole capability by being wrapped in it.
  *
+ * The companion also asks how useful the page was and offers to report a
+ * problem with it, below the actions, so every document carries the same
+ * quiet feedback without a widget floating over the page.
+ *
  * The companion is a floating column from {@link navVisibility.documentRail}
  * up and a disclosure above the document below it. Three columns are not
  * squeezed into a tablet: at those widths the left navigation and a readable
@@ -56,8 +61,9 @@ export interface DocumentShellProps {
 export function DocumentShell({ descriptor, sections = [], actions, note, children }: DocumentShellProps) {
   const indexed = sections.length >= MIN_INDEX_SECTIONS ? sections : []
   const companion = actions ?? (descriptor ? <DocumentActions descriptor={descriptor} /> : null)
+  const feedback = useFeedbackSurface() !== null
 
-  if (indexed.length === 0 && !companion && !note) {
+  if (indexed.length === 0 && !companion && !note && !feedback) {
     return <>{children}</>
   }
 
@@ -65,7 +71,7 @@ export function DocumentShell({ descriptor, sections = [], actions, note, childr
     <div className="flex gap-8">
       {/* why: the column is what a code sample measures its width against, and beside the index it is narrower than the shell's own column */}
       <div className={`min-w-0 flex-1 ${DOC_COLUMN_CLASS}`}>
-        <DocumentToolbar sections={indexed} companion={companion} note={note} />
+        <DocumentToolbar sections={indexed} companion={companion} note={note} feedback={feedback} />
         {children}
       </div>
 
@@ -86,6 +92,14 @@ export function DocumentShell({ descriptor, sections = [], actions, note, childr
               {note ? <p className="px-2 pt-2 text-xs leading-relaxed text-slate-400 dark:text-slate-500">{note}</p> : null}
             </div>
           ) : null}
+
+          {feedback ? (
+            <div
+              className={`shrink-0 ${indexed.length > 0 || companion || note ? 'mt-6 border-t border-slate-200 pt-4 dark:border-slate-800' : ''}`}
+            >
+              <PageFeedback />
+            </div>
+          ) : null}
         </div>
       </aside>
     </div>
@@ -100,6 +114,8 @@ interface DocumentToolbarProps {
   companion: ReactNode
   /** One line explaining a variant's difference */
   note?: string
+  /** Whether the page's feedback is offered */
+  feedback: boolean
 }
 
 /**
@@ -109,9 +125,10 @@ interface DocumentToolbarProps {
  * @param props.sections - Sections to list
  * @param props.companion - The action list
  * @param props.note - One line explaining a variant's difference
+ * @param props.feedback - Whether the page's feedback is offered
  * @returns The disclosure and its panel.
  */
-function DocumentToolbar({ sections, companion, note }: DocumentToolbarProps) {
+function DocumentToolbar({ sections, companion, note, feedback }: DocumentToolbarProps) {
   const [open, setOpen] = useState(false)
   const panelId = useId()
   const label = sections.length > 0 ? 'On this page' : 'Document actions'
@@ -145,6 +162,11 @@ function DocumentToolbar({ sections, companion, note }: DocumentToolbarProps) {
           <div className={sections.length > 0 ? 'mt-4 border-t border-slate-200 pt-3 dark:border-slate-800' : ''}>
             {companion}
             {note ? <p className="px-2 pt-2 text-xs leading-relaxed text-slate-400 dark:text-slate-500">{note}</p> : null}
+          </div>
+        ) : null}
+        {feedback ? (
+          <div className={sections.length > 0 || companion || note ? 'mt-4 border-t border-slate-200 pt-3 dark:border-slate-800' : ''}>
+            <PageFeedback />
           </div>
         ) : null}
       </div>
