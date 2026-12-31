@@ -14,10 +14,12 @@ import { libraryGenerator as createLibrary, planLibrary } from '@hyperfrontend/w
 import { PACKAGE_SCOPE, derivePackageName, deriveProjectNameFromPath } from '../../lib/naming-utils'
 import { makePublishableGenerator } from '../make-publishable/generator'
 
-/** A project.json as far as its targets go. */
+/** A project.json as far as its targets and description go. */
 interface ProjectTargets {
   /** The targets, by name */
   targets?: Record<string, unknown>
+  /** The description the packaged generator copies from the package.json */
+  description?: string
 }
 
 /** A tsconfig as far as its compiler options go. */
@@ -70,8 +72,10 @@ export async function libraryGenerator(tree: Tree, options: LibraryGeneratorSche
   })
   generateFiles(tree, join(tree.root, TEMPLATES), plan.projectRoot, { offsetFromRoot: plan.offsetFromRoot })
   // why: an internal library of this repository is never built; make-publishable adds the build target with the formats when the library is published
+  // why: the package.json holds the library's one description, which the workspace/project-description rule keeps from being copied
   updateJson<ProjectTargets>(tree, join(plan.projectRoot, 'project.json'), (json) => {
     delete json.targets?.['build']
+    delete json.description
     return json
   })
   // why: the specs of this repository reach the sources of the testing library through its alias, and those sources import each other with .ts extensions
