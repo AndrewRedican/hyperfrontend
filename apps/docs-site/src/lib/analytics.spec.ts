@@ -81,7 +81,7 @@ beforeEach(() => {
 describe('where the measurement id comes from', () => {
   it('declares the deployed id as a GA4 measurement id or as empty', async () => {
     const { DEPLOYED_GA_MEASUREMENT_ID } = await loadAnalytics()
-    expect(DEPLOYED_GA_MEASUREMENT_ID === '' || /^G-[A-Z0-9]{4,16}$/.test(DEPLOYED_GA_MEASUREMENT_ID)).toBe(true)
+    expect(DEPLOYED_GA_MEASUREMENT_ID).toMatch(/^$|^G-[A-Z0-9]{4,16}$/)
   })
 
   it('falls back to the deployed id when the build sets none', async () => {
