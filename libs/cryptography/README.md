@@ -44,8 +44,7 @@
 
 Password-based encryption, key agreement and hashing with the same API in the browser and in Node.js.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/cryptography/)
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fcryptography)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/cryptography/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/cryptography/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fcryptography)
 
 ## What is @hyperfrontend/cryptography?
 
@@ -194,7 +193,7 @@ Runs on the Node.js versions the [Node.js support policy](https://www.hyperfront
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/cryptography)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/cryptography.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 - Used by [@hyperfrontend/network-protocol](https://github.com/AndrewRedican/hyperfrontend/tree/main/libs/network-protocol) for secure message encryption
 - Looking for cross-window messaging with built-in encryption? See [@hyperfrontend/nexus](https://github.com/AndrewRedican/hyperfrontend/tree/main/libs/nexus)
