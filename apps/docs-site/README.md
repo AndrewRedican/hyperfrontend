@@ -632,13 +632,13 @@ build fetches is worth folding back into the repository.
 
 Analytics lives in [src/lib/analytics.ts](src/lib/analytics.ts) and the `<Analytics />` component mounted from the root layout. It renders **nothing** unless `NEXT_PUBLIC_GA_MEASUREMENT_ID` is set at build time — that env var is the production gate: only the build that is deployed would be given it, in the environment of the `Run` step of `.github/workflows/ci-main.yml`, so development and pull request builds ship zero analytics code.
 
-| Env var                                | Purpose                                                               |
-| -------------------------------------- | --------------------------------------------------------------------- |
-| `NEXT_PUBLIC_GA_MEASUREMENT_ID`        | GA4 measurement ID (`G-…`). Setting it enables analytics.             |
-| `NEXT_PUBLIC_GOOGLE_ADS_ID`            | Optional Google Ads account ID (`AW-…`) enabling conversion tracking. |
-| `NEXT_PUBLIC_SITE_URL`                 | Canonical origin override; defaults to `https://hyperfrontend.dev`.   |
-| `NEXT_PUBLIC_STATISTICS_ORIGIN`        | Statistics service origin override; defaults to the deployed service. |
-| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | Optional Google Search Console verification token.                    |
+| Env var                                | Purpose                                                                 |
+| -------------------------------------- | ----------------------------------------------------------------------- |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID`        | GA4 measurement ID (`G-…`). Setting it enables analytics.               |
+| `NEXT_PUBLIC_GOOGLE_ADS_ID`            | Optional Google Ads account ID (`AW-…`) enabling conversion tracking.   |
+| `NEXT_PUBLIC_SITE_URL`                 | Canonical origin override; defaults to `https://www.hyperfrontend.dev`. |
+| `NEXT_PUBLIC_STATISTICS_ORIGIN`        | Statistics service origin override; defaults to the deployed service.   |
+| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | Optional Google Search Console verification token.                      |
 
 ### Consent Mode v2, basic mode
 
