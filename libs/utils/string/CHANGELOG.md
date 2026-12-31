@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.0.0](https://github.com/AndrewRedican/hyperfrontend/compare/a96ed18f21cce5d110ba03d41a1ff6a0821dc62d...8ca7ebf1d62e97e1cffac8d1ce6608a91f4da1e6) - 2026-12-31
+
+### Breaking Changes
+
+- **BREAKING** throw a syntax error on malformed base64 on every platform
+
+### Bug Fixes
+
+- **BREAKING** throw a syntax error on malformed base64 on every platform
+
 ## [1.0.9](https://github.com/AndrewRedican/hyperfrontend/compare/47ed6807d2c979c2aef0a873419b6d9a3ce12baf...43aba60ed62340048b50b1ad27e3e9344236c49a) - 2026-12-27
 
 ### Dependency Updates

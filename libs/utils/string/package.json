@@ -1,6 +1,6 @@
 {
   "name": "@hyperfrontend/string-utils",
-  "version": "1.0.9",
+  "version": "2.0.0",
   "description": "Base64 that encodes text as UTF-8 first, plus text-to-bytes conversions, with the same functions in the browser and Node.js.",
   "license": "MIT",
   "sideEffects": false,

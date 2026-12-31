@@ -1,6 +1,6 @@
 {
   "name": "@hyperfrontend/cryptography",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "description": "Password-based encryption, key agreement and hashing with the same API in the browser and in Node.js.",
   "license": "MIT",
   "sideEffects": false,
@@ -37,7 +37,7 @@
   "dependencies": {
     "@hyperfrontend/data-utils": "1.0.8",
     "@hyperfrontend/random-generator-utils": "0.2.8",
-    "@hyperfrontend/string-utils": "1.0.9",
+    "@hyperfrontend/string-utils": "2.0.0",
     "@hyperfrontend/time-utils": "1.1.5",
     "@hyperfrontend/immutable-api-utils": "1.0.10"
   },

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.15.1](https://github.com/AndrewRedican/hyperfrontend/compare/b116187d1eaa8d44674db1a8b25586ba2dc173a1...8ca7ebf1d62e97e1cffac8d1ce6608a91f4da1e6) - 2026-12-31
+
+### Bug Fixes
+
+- export a renamed local only under its new name
+
 ## [0.15.0](https://github.com/AndrewRedican/hyperfrontend/compare/bf0fd35e7e0e1f8592c3b837405296dd1d74c3a9...f7a86a23a6540d775bed017eaaab42a7cad2edff) - 2026-12-30
 
 ### Breaking Changes
