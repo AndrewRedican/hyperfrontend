@@ -1,9 +1,8 @@
 {
   "name": "lib-web-worker",
-  "description": "Web Worker utilities and abstractions.",
   "sourceRoot": "{projectRoot}/src",
   "projectType": "library",
-  "tags": ["type:util", "scope:public"],
+  "tags": ["type:util", "scope:reserved"],
   "targets": {
     "typecheck": {},
     "test": {}
