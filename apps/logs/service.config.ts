@@ -16,6 +16,7 @@ const immutable: LogsSettings = {
     { name: 'shield', variable: 'LOGS_KEY_SHIELD', role: 'writer' },
     { name: 'forge', variable: 'LOGS_KEY_FORGE', role: 'writer' },
     { name: 'gateway', variable: 'LOGS_KEY_GATEWAY', role: 'writer' },
+    { name: 'feedback', variable: 'LOGS_KEY_FEEDBACK', role: 'writer' },
     { name: 'operator', variable: 'LOGS_KEY_OPERATOR', role: 'operator' },
   ],
   retention: { days: 7, lines: 400000 },
