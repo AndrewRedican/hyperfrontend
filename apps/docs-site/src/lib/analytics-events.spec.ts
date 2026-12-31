@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
@@ -6,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
  * @returns The fresh taxonomy module.
  */
 async function loadGrantedTaxonomy() {
+  vi.stubEnv('NEXT_PUBLIC_SITE_URL', window.location.origin)
   vi.stubEnv('NEXT_PUBLIC_GA_MEASUREMENT_ID', 'G-TEST')
   const { consentStore } = await import('@/lib/consent/consent')
   consentStore.decide({ analytics: true, advertising: false })
@@ -58,21 +61,37 @@ describe('demo opens', () => {
 
 describe('outbound and cta events', () => {
   it('maps each helper to its centrally defined event', async () => {
-    const { trackDocsCta, trackNpmVisit, trackRepoVisit } = await loadGrantedTaxonomy()
+    const { trackDocsCta, trackNpmVisit, trackProductCta, trackRepoVisit, trackSearchOpen, trackShare } = await loadGrantedTaxonomy()
     trackDocsCta('hero-get-started')
     trackRepoVisit('footer')
     trackNpmVisit('@hyperfrontend/features')
+    trackProductCta('forge', 'live-service')
+    trackSearchOpen()
+    trackShare('copy-link', '/docs/')
     expect(queuedEvents()).toEqual([
       ['docs_cta', { cta: 'hero-get-started' }],
       ['repo_visit', { link_location: 'footer' }],
       ['npm_visit', { package_name: '@hyperfrontend/features' }],
+      ['product_cta', { product: 'forge', destination: 'live-service' }],
+      ['search_open', {}],
+      ['share', { share_platform: 'copy-link', page_path: '/docs/' }],
     ])
   })
 
   it('sends nothing without the analytics grant', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', window.location.origin)
     vi.stubEnv('NEXT_PUBLIC_GA_MEASUREMENT_ID', 'G-TEST')
     const { trackRepoVisit } = await import('@/lib/analytics-events')
     trackRepoVisit('header')
     expect(window.dataLayer).toBeUndefined()
+  })
+})
+
+describe('the taxonomy list', () => {
+  it('names exactly the events the helpers send, so the operator report asks for every one', async () => {
+    const { MEASURED_EVENT_NAMES } = await import('@/lib/analytics-events')
+    const source = readFileSync(join(__dirname, 'analytics-events.ts'), 'utf8')
+    const sent = [...source.matchAll(/trackEvent\('([a-z_]+)'/g)].map((match) => match[1])
+    expect([...sent].sort()).toEqual([...MEASURED_EVENT_NAMES].sort())
   })
 })

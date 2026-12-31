@@ -1,16 +1,29 @@
 /**
- * The site's campaign-measurement taxonomy — every product event that may
- * ever reach Google Analytics is defined here, and only here. The set is
- * deliberately small and limited to interactions that exist today and could
- * meaningfully measure paid-acquisition effectiveness: opening a live demo,
- * following the primary docs call to action, visiting the repository or an
- * npm package, opening site search, and sharing a page. Parameters carry only fixed public identifiers (slugs,
- * package names, link locations) — never user-entered content or personal
- * data. Delivery rides {@link trackEvent}, so nothing leaves the page without
- * a configured measurement ID and granted analytics consent, and the hostee
- * demo apps ship no analytics at all — the host is the single reporter, so
- * embedded, dialog, and popup sessions cannot double-count.
+ * The site's measurement taxonomy — every event that may ever reach Google
+ * Analytics besides the route tracker's `page_view` is defined here, and only
+ * here. The set is deliberately small: one event per meaningful action, not
+ * one per click.
+ *
+ * | Event         | Parameters                          | Answers                                   |
+ * | ------------- | ----------------------------------- | ----------------------------------------- |
+ * | `demo_open`   | `demo_slug`, `demo_mode`            | which live demos visitors actually run    |
+ * | `product_cta` | `product`, `destination`            | where a product page sends its readers    |
+ * | `docs_cta`    | `cta`                               | whether the primary call to action works  |
+ * | `repo_visit`  | `link_location`                     | who leaves for the source, and from where |
+ * | `npm_visit`   | `package_name`                      | which packages readers go to install      |
+ * | `search_open` | none                                | how often readers reach for search        |
+ * | `share`       | `share_platform`, `page_path`       | which pages readers pass on               |
+ *
+ * Product interest needs no event of its own: a product page's views are its
+ * `page_view`s. Parameters carry only fixed public identifiers (slugs,
+ * product and package names, link locations, site paths) — never user-entered
+ * content such as a search query, feedback text, or personal data. Delivery
+ * rides {@link trackEvent}, so nothing leaves the page without a configured
+ * measurement ID and granted analytics consent, and the hostee demo apps ship
+ * no analytics at all — the host is the single reporter, so embedded, dialog,
+ * and popup sessions cannot double-count.
  */
+import type { ProductEvidenceKind, ProductId } from './products'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { trackEvent } from './analytics'
 
@@ -22,6 +35,22 @@ export type RepoLinkLocation = 'header' | 'hero' | 'value-proposition' | 'footer
 
 /** The primary documentation calls to action the site currently renders. */
 export type DocsCta = 'hero-get-started' | 'value-prop-get-started'
+
+/**
+ * Every event name in the taxonomy, `page_view` aside. The operator report
+ * asks Google Analytics for exactly these, so an event added here is reported
+ * without a second list to keep in step.
+ */
+export const MEASURED_EVENT_NAMES = ['demo_open', 'product_cta', 'docs_cta', 'repo_visit', 'npm_visit', 'search_open', 'share'] as const
+
+/** One event name of the taxonomy. */
+export type MeasuredEventName = (typeof MEASURED_EVENT_NAMES)[number]
+
+/**
+ * Where a product page's call to action leads: a kind of evidence from the
+ * product model, or the getting-started path.
+ */
+export type ProductCtaDestination = ProductEvidenceKind | 'get-started'
 
 /** One demo-open report per (slug, mode) per page life — carousel remounts and reconnects stay one open. */
 const reportedDemoOpens = createSet<string>()
@@ -48,6 +77,16 @@ export function trackDemoOpen(slug: string, mode: DemoOpenMode): void {
  */
 export function trackDocsCta(cta: DocsCta): void {
   trackEvent('docs_cta', { cta })
+}
+
+/**
+ * Reports a product page's call to action being followed.
+ *
+ * @param product - The product whose page holds the call to action.
+ * @param destination - What kind of destination it leads to.
+ */
+export function trackProductCta(product: ProductId, destination: ProductCtaDestination): void {
+  trackEvent('product_cta', { product, destination })
 }
 
 /**
