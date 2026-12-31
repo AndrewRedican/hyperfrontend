@@ -31,10 +31,10 @@ import { trackEvent } from './analytics'
 export type DemoOpenMode = 'embedded' | 'dialog' | 'popup'
 
 /** Where an outbound repository link was activated. */
-export type RepoLinkLocation = 'header' | 'hero' | 'value-proposition' | 'footer'
+export type RepoLinkLocation = 'header' | 'hero' | 'footer'
 
 /** The primary documentation calls to action the site currently renders. */
-export type DocsCta = 'hero-get-started' | 'value-prop-get-started'
+export type DocsCta = 'hero-get-started'
 
 /**
  * Every event name in the taxonomy, `page_view` aside. The operator report
