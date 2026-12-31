@@ -594,7 +594,8 @@ export const docsNavigation: NavItem[] = [
     href: '/docs/libraries',
     children: [
       ...byEcosystemRank([...coreLibraries, ...supportingLibraries]),
-      { slug: 'Utils', children: byEcosystemRank(utilsLibraries) },
+      // why: the utilities have a page of their own that introduces them, so the group's label links to it and its caret expands, the split Libraries itself uses
+      { slug: 'Utils', href: '/docs/libraries/utils', children: byEcosystemRank(utilsLibraries) },
     ],
   },
   {
@@ -616,6 +617,15 @@ export const docsNavigation: NavItem[] = [
   {
     slug: 'Node.js support',
     href: '/docs/node-support',
+  },
+  // why: the download history and the package sizes cover every package at once, so they sit with the other project pages; listed here, the page above them links them, as every documentation page then does
+  {
+    slug: 'Downloads',
+    href: '/docs/downloads',
+  },
+  {
+    slug: 'Package sizes',
+    href: '/docs/sizes',
   },
   {
     slug: 'Acknowledgments',
