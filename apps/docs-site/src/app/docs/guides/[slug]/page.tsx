@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { Breadcrumb } from '@/components/breadcrumb'
 import { MarkdownDocPage } from '@/components/document/markdown-doc-page'
-import { GuideTypeBadge, VerificationBadge } from '@/components/guides/guide-badges'
+import { GuideComplexityBadge, GuideTypeBadge, VerificationBadge } from '@/components/guides/guide-badges'
 import { PackagePill } from '@/components/guides/package-pill'
 import { packageAccentHue } from '@/components/package/package-accents'
 import { ShareMenu } from '@/components/share/share-menu'
@@ -80,15 +80,11 @@ export default async function GuidePage({ params }: GuidePageProps) {
             <div className="mb-6 flex flex-wrap items-center gap-2">
               <GuideTypeBadge type={guide.type} />
               <VerificationBadge verification={guide.verification} />
-              {guide.complexity ? (
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-400">
-                  {guide.complexity}
-                </span>
-              ) : null}
+              {guide.complexity ? <GuideComplexityBadge complexity={guide.complexity} /> : null}
               {guide.estMinutes ? <span className="text-xs text-slate-500 dark:text-slate-400">~{guide.estMinutes} min</span> : null}
               {demo ? (
                 <Link href={demoHref(demo)} className="text-xs text-primary-600 hover:underline dark:text-primary-400">
-                  Built on the {demo.title} demo →
+                  Built on the {demo.title} demo
                 </Link>
               ) : null}
               <span className="ml-auto">
