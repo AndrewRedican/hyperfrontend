@@ -11,6 +11,7 @@ function entry(overrides: Partial<GuideIndexEntry>): GuideIndexEntry {
   return {
     slug: 'mirror-a-repository-with-github',
     route: '/docs/guides/mirror-a-repository-with-github',
+    type: 'how-to',
     title: 'How to mirror a repository with GitHub',
     estMinutes: 15,
     verification: { kind: 'authored', verifiedAgainst: '@hyperfrontend/forge@0.6.0', verifiedOn: '2026-12-19' },
@@ -29,23 +30,17 @@ describe('jobTitle', () => {
 })
 
 describe('guideOffer', () => {
-  it('offers a tested guide with the day its examples last ran', () => {
+  it('offers a guide as its job, its route, its minutes and its kind', () => {
     expect(guideOffer('mirror-a-repository-with-github', [entry({})])).toEqual({
       title: 'Mirror a repository with GitHub',
       href: '/docs/guides/mirror-a-repository-with-github',
       minutes: 15,
-      proof: 'Tested December 19, 2026',
+      kind: 'How-to guide',
     })
   })
 
-  it('names the demo a demo-backed guide runs in', () => {
-    const guide = entry({ verification: { kind: 'demo', source: 'apps/demos/koi-pond/host/src/scene/koi-sessions.ts' }, demo: 'koi-pond' })
-    expect(guideOffer(guide.slug, [guide])?.proof).toBe('Runs in the Koi Pond demo')
-  })
-
-  it('falls back to shipped demo code when the demo is not in the catalogue', () => {
-    const guide = entry({ verification: { kind: 'demo', source: 'apps/demos/elsewhere.ts' } })
-    expect(guideOffer(guide.slug, [guide])?.proof).toBe('Runs in shipped demo code')
+  it('names a tutorial as a tutorial', () => {
+    expect(guideOffer('mirror-a-repository-with-github', [entry({ type: 'tutorial' })])?.kind).toBe('Tutorial')
   })
 
   it('makes no offer when the guide corpus has not been generated', () => {
