@@ -89,7 +89,7 @@ describe('Sidebar', () => {
     const link = button.parentElement?.querySelector('a')
 
     expect({ href: link?.getAttribute('href'), toggleInsideLink: link?.contains(button) }).toEqual({
-      href: '/products/features',
+      href: '/solutions/features',
       toggleInsideLink: false,
     })
   })

@@ -236,7 +236,7 @@ describe('auditPages', () => {
     ])
   })
 
-  it.each(['/articles/a/', '/docs/libraries/utils/data/', '/products/forge/', '/docs/core-concepts/security/', '/demos/clock/'])(
+  it.each(['/articles/a/', '/docs/libraries/utils/data/', '/solutions/forge/', '/docs/core-concepts/security/', '/demos/clock/'])(
     "reports %s when it is shared with the site's own card",
     (route) => {
       const html = page(route, { 'og:image': `${CONTEXT.siteUrl}/opengraph-image.png` })

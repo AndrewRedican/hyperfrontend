@@ -7,7 +7,7 @@ describe('feedbackSurface', () => {
     ['/docs/libraries/server', '/docs/libraries/server'],
     ['/', '/'],
     ['/demos/koi-pond/', '/demos/koi-pond'],
-    ['/products/forge/', '/products/forge'],
+    ['/solutions/forge/', '/solutions/forge'],
     ['/architecture/', '/architecture'],
     ['/articles/microfrontends-from-first-principles/', '/articles/microfrontends-from-first-principles'],
   ])('names %s as %s', (pathname, surface) => {

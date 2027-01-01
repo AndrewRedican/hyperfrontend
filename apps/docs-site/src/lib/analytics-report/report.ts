@@ -211,7 +211,7 @@ function ranked(options: ReportOptions, dimensions: string[], metric: string, fi
  */
 export function reportRequests(options: ReportOptions): Record<ReportSectionName, RunReportRequest> {
   const { top } = options
-  const productPages = { filter: { fieldName: 'pagePath', stringFilter: { matchType: 'BEGINS_WITH', value: '/products/' } } }
+  const productPages = { filter: { fieldName: 'pagePath', stringFilter: { matchType: 'BEGINS_WITH', value: '/solutions/' } } }
   const taxonomy = { filter: { fieldName: 'eventName', inListFilter: { values: [...MEASURED_EVENT_NAMES] } } }
   // why: Google fills the campaign of untagged sessions with placeholders, which are channels, not campaigns
   const tagged = { notExpression: { filter: { fieldName: 'sessionCampaignName', inListFilter: { values: [...UNTAGGED_CAMPAIGNS] } } } }
@@ -304,7 +304,7 @@ function failure(answer: RefusedRequest, needsDimension: string | undefined): st
 /**
  * Groups product page views by product, through each product's route.
  *
- * @param rows - Page views by path under `/products/`.
+ * @param rows - Page views by path under `/solutions/`.
  * @returns One row per product, most viewed first; products with no views are listed at zero.
  */
 export function productInterest(rows: ParsedRow[]): ReportRow[] {

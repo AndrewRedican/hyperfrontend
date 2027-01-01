@@ -42,8 +42,8 @@ describe('PRODUCTS', () => {
     expect(createSet(PRODUCTS.map((product) => product.id)).size).toBe(PRODUCTS.length)
   })
 
-  it('reserves a route under /products named by the product identifier', () => {
-    expect(PRODUCTS.filter((product) => product.route !== `/products/${product.id}`)).toEqual([])
+  it('reserves a route under /solutions named by the product identifier', () => {
+    expect(PRODUCTS.filter((product) => product.route !== `/solutions/${product.id}`)).toEqual([])
   })
 
   it('marks a page live exactly when its route file exists', () => {
@@ -118,7 +118,7 @@ describe('productHref', () => {
   })
 
   it('links a live product to its own page', () => {
-    expect(productHref({ ...product, page: 'live' })).toBe('/products/forge')
+    expect(productHref({ ...product, page: 'live' })).toBe('/solutions/forge')
   })
 })
 

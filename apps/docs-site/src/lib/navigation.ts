@@ -66,7 +66,7 @@ export function getNavIconKind(item: NavItem, insidePackage: boolean): NavIconKi
  *
  * @example
  * ```typescript
- * navMarkPackage({ slug: 'Forge', product: 'forge', href: '/products/forge' }) // '@hyperfrontend/forge'
+ * navMarkPackage({ slug: 'Forge', product: 'forge', href: '/solutions/forge' }) // '@hyperfrontend/forge'
  * ```
  */
 export function navMarkPackage(item: NavItem): string | undefined {

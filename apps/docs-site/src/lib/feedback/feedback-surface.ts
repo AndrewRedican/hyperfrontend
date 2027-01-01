@@ -14,7 +14,7 @@ import { freeze } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
  * contract spec holds this copy to that declaration, so adding a section
  * there without adding it here fails the docs-site tests.
  */
-export const FEEDBACK_SECTIONS: readonly string[] = freeze(['/', '/architecture', '/articles', '/demos', '/docs', '/products'])
+export const FEEDBACK_SECTIONS: readonly string[] = freeze(['/', '/architecture', '/articles', '/demos', '/docs', '/solutions'])
 
 /** The longest surface the service takes, in characters. */
 const LONGEST_SURFACE = 256
