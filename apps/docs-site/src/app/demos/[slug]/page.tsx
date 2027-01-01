@@ -12,7 +12,7 @@ import { Header } from '@/components/header'
 import { packageAccentHue } from '@/components/package/package-accents'
 import { PackageIcon } from '@/components/package/package-icon'
 import { moreLiveDemos } from '@/lib/demo-catalogue'
-import { BOUNDARY_LABELS, CAPABILITY_LABELS, DEMO_MANIFEST, DEMOS_ROUTE, demoHref, liveDemos } from '@/lib/demo-manifest'
+import { BOUNDARY_LABELS, CAPABILITY_LABELS, DEMO_MANIFEST, DEMOS_PRODUCT, DEMOS_ROUTE, demoHref, liveDemos } from '@/lib/demo-manifest'
 import { getPageMetadata } from '@/lib/metadata'
 import { getProduct, productHref } from '@/lib/products'
 import Link from 'next/link'
@@ -104,7 +104,7 @@ export default async function DemoPage({ params }: DemoPageProps) {
           <div className="mt-7 grid gap-6 border-t border-slate-200 pt-6 dark:border-slate-800 sm:grid-cols-2">
             <section>
               <h2 className={LABEL_CLASSES}>Built with</h2>
-              <BuiltWith product={getProduct('features')} />
+              <BuiltWith product={getProduct(DEMOS_PRODUCT)} />
             </section>
             {entry.sourceLinks && entry.sourceLinks.length > 0 ? (
               <section>

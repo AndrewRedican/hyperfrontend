@@ -93,8 +93,8 @@ function validateMetadata(): void {
       '',
       'Where a card comes from:',
       '  an article: drawn by scripts/generate-article-cards.ts from the heroImage in its frontmatter',
-      '  a package page: recorded by tools/media/scenes/package-cards.scene.ts (npx hf run tool-media:media --scene=card-<name>)',
-      '  a solution page: recorded by tools/media/scenes/solution-cards.scene.ts (npx hf run tool-media:media --scene=card-solution-<id>)',
+      '  a package page, or a guide about one package: recorded by tools/media/scenes/package-cards.scene.ts (npx hf run tool-media:media --scene=card-<name>)',
+      '  a page in a solution, or a guide most of whose packages it claims (src/lib/nearest-card.ts): recorded by tools/media/scenes/solution-cards.scene.ts (npx hf run tool-media:media --scene=card-solution-<id>)',
       '  any other page: the site card, recorded by tools/media/scenes/site-card.scene.ts (npx hf run tool-media:media --scene=card-site)',
       'The standard is described in src/lib/page-description.ts and src/lib/page-metadata-audit.ts.',
     ].join('\n')

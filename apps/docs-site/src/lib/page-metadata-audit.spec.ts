@@ -236,14 +236,14 @@ describe('auditPages', () => {
     ])
   })
 
-  it.each(['/articles/a/', '/docs/libraries/utils/data/', '/products/forge/'])(
+  it.each(['/articles/a/', '/docs/libraries/utils/data/', '/products/forge/', '/docs/core-concepts/security/', '/demos/clock/'])(
     "reports %s when it is shared with the site's own card",
     (route) => {
       const html = page(route, { 'og:image': `${CONTEXT.siteUrl}/opengraph-image.png` })
       expect(auditPages([readHead(html, route)], CONTEXT)).toEqual([
         {
           page: route,
-          problems: ["its card is the site's own: an article, a package page or a solution page is shared with a card of its own"],
+          problems: ["its card is the site's own: an article, a package page or a solution's page is shared with a nearer one"],
         },
       ])
     }

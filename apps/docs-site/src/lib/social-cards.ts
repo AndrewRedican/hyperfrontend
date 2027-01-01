@@ -34,7 +34,7 @@ export const SITE_CARD_ALT =
   'hyperfrontend: Build on your own terms. Open-source TypeScript tooling to build, host and compose your code: Workspace for monorepos, Forge for Git hosting and Features for micro-frontends. Beside it, the brand cube with a face in each one’s colour.'
 
 /**
- * The card every page without one of its own is shared with: the claim the
+ * The card a page is shared with when nothing nearer covers it: the claim the
  * home page opens with, the three solutions, and the brand cube, drawn by the
  * media recorder and copied into the site with the rest of `assets/media`.
  */

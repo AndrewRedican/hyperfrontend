@@ -7,6 +7,7 @@ import { markdownPathFor } from './document-model'
 import { hasSubmoduleCounterpart } from './document-sources'
 import { getGuideIndex } from './guides'
 import { sharedPageRoute } from './mirror-routes'
+import { nearestCard } from './nearest-card'
 import { leadDescription } from './page-description'
 import { SIZES_ROUTE, sizeSlugs } from './size/slugs'
 import { articleCard, packageCard, SITE_CARD } from './social-cards'
@@ -27,7 +28,7 @@ export const SITE_LOCALE = 'en_US'
 /** The account a shared card credits. */
 export const TWITTER_CREATOR = '@andrew_redican'
 
-/** Default Open Graph card image shared by every page that does not supply its own. */
+/** The Open Graph card image the root layout gives every page, which a page that is in no solution and names no package keeps. */
 export const DEFAULT_OG_IMAGE = SITE_CARD
 
 /** Atom feed advertisement, repeated on every page a reader might subscribe from. */
@@ -35,7 +36,7 @@ export const ARTICLES_FEED_ALTERNATE = {
   'application/atom+xml': [{ url: '/feed.xml', title: 'HyperFrontend Articles' }],
 }
 
-/** Default X card image shared by every page that does not supply its own: the same card, which keeps clear of the strip a 2:1 preview crops. */
+/** The X card image the root layout gives every page: the same card, which keeps clear of the strip a 2:1 preview crops. */
 export const DEFAULT_TWITTER_IMAGE = SITE_CARD
 
 /** One `rel="alternate"` entry: where the representation lives, and what to call it. */
@@ -100,6 +101,18 @@ interface SocialOptions {
   hasMarkdown?: boolean
   /** The image the page is shared with, when it has one of its own */
   image?: SocialCard
+  /** The packages the page is about, whose card or solution's card it is shared with when it has none of its own */
+  packages?: readonly string[]
+}
+
+/**
+ * What a package is for, as its manifest says it, for its card's alternative text.
+ *
+ * @param packageName - The package's registry name
+ * @returns Its description, or its name when the manifest is not generated
+ */
+function describePackage(packageName: string): string {
+  return getManifest()?.libraries.find((library) => library.packageName === packageName)?.description ?? packageName
 }
 
 /**
@@ -118,16 +131,28 @@ interface SocialOptions {
  * @param options.article - Present when the page is shared as an article rather than as a website
  * @param options.hasMarkdown - Whether the page has a Markdown counterpart to advertise
  * @param options.image - The image the page is shared with, when it has one of its own
+ * @param options.packages - The packages the page is about, which choose its card when it has none of its own
  * @returns Metadata slice with alternates, openGraph, and twitter populated
  */
-function buildSocialMetadata({ title, description, path, canonical = path, article, hasMarkdown = false, image }: SocialOptions): Metadata {
+function buildSocialMetadata({
+  title,
+  description,
+  path,
+  canonical = path,
+  article,
+  hasMarkdown = false,
+  image,
+  packages,
+}: SocialOptions): Metadata {
+  // why: a page without a card of its own is shared with the nearest one that covers it, its solution's or its package's, before the site's
+  const card = image ?? nearestCard({ path, packages }, describePackage)
   const common = {
     title,
     description,
     url: canonical,
     siteName: SITE_NAME,
     locale: SITE_LOCALE,
-    images: [image ?? DEFAULT_OG_IMAGE],
+    images: [card],
   }
   return {
     alternates: { canonical, types: hasMarkdown ? markdownAlternate(path, title) : undefined },
@@ -146,7 +171,7 @@ function buildSocialMetadata({ title, description, path, canonical = path, artic
       title,
       description,
       creator: TWITTER_CREATOR,
-      images: [image ?? DEFAULT_TWITTER_IMAGE],
+      images: [card],
     },
   }
 }
@@ -169,7 +194,7 @@ export interface PageMetadataOptions {
   article?: SocialArticleOptions
   /** Whether search engines should leave the page out of their index, for a page whose content lives only in the reader's browser */
   noindex?: boolean
-  /** The image the page is shared with, when it has one of its own rather than the site's */
+  /** The image the page is shared with, when it has one of its own rather than the one its place in the site chooses */
   image?: SocialCard
 }
 
@@ -351,6 +376,7 @@ export function getGuideMetadata(slug: string): Metadata {
       path: `/docs/guides/${slug}/`,
       article: { modifiedTime: guide.verification.verifiedOn },
       hasMarkdown: true,
+      packages: guide.packages,
     }),
   }
 }
@@ -507,6 +533,7 @@ export function getArticleMetadata(article: Article): Metadata {
       tags: article.tags,
     },
     image: article.heroImage ? articleCard(article.slug, article.heroAlt) : undefined,
+    packages: article.packages,
   })
   return {
     title: article.title,

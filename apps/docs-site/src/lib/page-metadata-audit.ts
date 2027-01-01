@@ -1,6 +1,7 @@
 import type { ImageFacts } from './image-facts'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
+import { solutionOfRoute } from './nearest-card'
 import { descriptionProblems } from './page-description'
 
 /**
@@ -132,19 +133,15 @@ const PREVIEW_FORMATS: readonly string[] = ['png', 'jpeg']
 /** Section indexes that list pages with cards of their own, and are not themselves one of those pages. */
 const CATALOGUES: readonly string[] = ['/articles/', '/docs/libraries/', '/docs/libraries/utils/']
 
-/** The introductory page of each solution, which is shared as itself. */
-const SOLUTION_PAGES = /^\/products\/[^/]+\/$/
-
 /**
- * Whether a page is one a reader shares as itself, and so is shared with a
- * card of its own rather than the site's: an article, any page of a package,
- * or a solution's introductory page.
+ * Whether a page is shared with a card nearer to it than the site's: an
+ * article, any page of a package, or any page that belongs to a solution.
  *
  * @param route - The page's route
- * @returns True for an article, a package page or a solution page
+ * @returns True for an article, a package page or a solution's page
  */
 function sharesOwnCard(route: string): boolean {
-  if (SOLUTION_PAGES.test(route)) return true
+  if (solutionOfRoute(route) !== undefined) return true
   return (route.startsWith('/articles/') || route.startsWith('/docs/libraries/')) && !CATALOGUES.includes(route)
 }
 
@@ -179,7 +176,7 @@ function imageProblems(page: RoutedHead, context: SiteFacts): string[] {
   }
   const image = page.meta.get('og:image')
   if (sharesOwnCard(page.route) && image !== undefined && pathOf(image) === context.defaultImage)
-    problems.push("its card is the site's own: an article, a package page or a solution page is shared with a card of its own")
+    problems.push("its card is the site's own: an article, a package page or a solution's page is shared with a nearer one")
   return problems
 }
 

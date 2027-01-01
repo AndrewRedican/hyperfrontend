@@ -17,7 +17,6 @@ import { liveDemos } from '@/lib/demo-manifest'
 import { getPageMetadata } from '@/lib/metadata'
 import { PRODUCT_PITCHES } from '@/lib/product-pitch'
 import { getProduct, PRODUCTS } from '@/lib/products'
-import { solutionCard } from '@/lib/social-cards'
 import { fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 
 const product = getProduct('features')
@@ -30,7 +29,6 @@ export const metadata = getPageMetadata({
   description:
     'Compose applications that develop and deploy independently: embed another team’s app over a typed, supervised channel, in any framework.',
   path: `${product.route}/`,
-  image: solutionCard('features'),
   keywords: ['micro-frontends', 'microfrontend', 'iframe', 'postMessage', 'Module Federation alternative', 'composable applications'],
 })
 
