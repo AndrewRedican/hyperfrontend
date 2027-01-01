@@ -6,10 +6,12 @@
 
 import type { Catalogue } from './catalogues'
 import type { DocumentSource } from './document-sources'
+import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { getAllArticles } from './articles'
 import { ARTICLES_CATALOGUE, GUIDES_CATALOGUE, LIBRARIES_CATALOGUE, UTILS_CATALOGUE } from './catalogues'
 import { documentSubject } from './document-model'
-import { ecosystemRank } from './ecosystem'
+import { ECOSYSTEM_ALTITUDES, ecosystemAltitude, ecosystemRank } from './ecosystem'
+import { groupGuidesByArea } from './guide-areas'
 import { GUIDE_TYPE_GROUPS } from './guide-labels'
 import { getGuideIndex } from './guides'
 
@@ -42,36 +44,36 @@ function listOf(documents: readonly DocumentSource[]): string {
 }
 
 /**
- * The packages of one group, in the order the library index presents the ecosystem.
+ * The packages at one altitude, in the order the library index presents the ecosystem.
  *
  * @param documents - Every collected document
- * @param utilities - Whether to take the utilities or every other package
- * @returns The group's package documents, flagship first
+ * @param altitude - The altitude to take
+ * @returns The altitude's package documents, in ecosystem order
  */
-function packagesOf(documents: readonly DocumentSource[], utilities: boolean): DocumentSource[] {
+function packagesAt(documents: readonly DocumentSource[], altitude: keyof typeof ECOSYSTEM_ALTITUDES): DocumentSource[] {
   return documents
-    .filter((document) => document.kind === 'package' && document.route.startsWith(`${UTILS_CATALOGUE.route}/`) === utilities)
+    .filter((document) => document.kind === 'package' && ecosystemAltitude(document.subject) === altitude)
     .sort((a, b) => ecosystemRank(a.subject) - ecosystemRank(b.subject))
 }
 
+/** Each document type's singular label, as a guide's line names it. */
+const TYPE_LABEL = createMap(GUIDE_TYPE_GROUPS.map((group): [string, string] => [group.value, group.chip.replace(/s$/, '')]))
+
 /**
- * The guides catalogue, grouped by the kind of help each guide gives, in the order its page shows them.
+ * The guides catalogue, grouped by problem area in the order its page shows them, every guide
+ * listed in full and once, under its own area, with its document type.
  *
  * @returns The catalogue's source
  */
 function guidesCatalogue(): DocumentSource {
-  const guides = getGuideIndex()
   return catalogueSource(
     GUIDES_CATALOGUE,
-    GUIDE_TYPE_GROUPS.flatMap((group) => {
-      const inGroup = guides.filter((guide) => guide.type === group.value)
-      if (inGroup.length === 0) return []
-      return [
-        `## ${group.heading}`,
-        group.description,
-        inGroup.map((guide) => `- [${guide.title}](${guide.route}): ${guide.problem}`).join('\n'),
-      ]
-    })
+    groupGuidesByArea(getGuideIndex()).flatMap(({ area, guides }) => [
+      `## ${area.title}`,
+      guides
+        .map((guide) => `- [${guide.title}](${guide.route}) (${TYPE_LABEL.get(guide.type) ?? guide.type}): ${guide.problem}`)
+        .join('\n'),
+    ])
   )
 }
 
@@ -109,12 +111,16 @@ export function catalogueDocuments(documents: readonly DocumentSource[]): Docume
     guidesCatalogue(),
     articlesCatalogue(),
     catalogueSource(LIBRARIES_CATALOGUE, [
-      '## Packages',
-      listOf(packagesOf(documents, false)),
-      '## Utilities',
+      `## ${ECOSYSTEM_ALTITUDES.solution.heading}`,
+      ECOSYSTEM_ALTITUDES.solution.description,
+      listOf(packagesAt(documents, 'solution')),
+      `## ${ECOSYSTEM_ALTITUDES.library.heading}`,
+      ECOSYSTEM_ALTITUDES.library.description,
+      listOf(packagesAt(documents, 'library')),
+      `## ${ECOSYSTEM_ALTITUDES.utility.heading}`,
       `[${UTILS_CATALOGUE.title}](${UTILS_CATALOGUE.route}): ${UTILS_CATALOGUE.description}`,
-      listOf(packagesOf(documents, true)),
+      listOf(packagesAt(documents, 'utility')),
     ]),
-    catalogueSource(UTILS_CATALOGUE, [listOf(packagesOf(documents, true))]),
+    catalogueSource(UTILS_CATALOGUE, [listOf(packagesAt(documents, 'utility'))]),
   ]
 }

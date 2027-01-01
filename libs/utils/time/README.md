@@ -43,8 +43,7 @@
 
 Timers that pause and resume, one interval shared by many subscribers, and a sleep an abort signal can cut short.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/time/)
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Ftime-utils)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/time/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/utils/time/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Ftime-utils)
 
 ## What is @hyperfrontend/time-utils?
 
@@ -176,7 +175,7 @@ One runtime dependency, [`@hyperfrontend/immutable-api-utils`](https://www.hyper
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/utils/time)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/utils/time.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 - Used by [@hyperfrontend/cryptography](https://github.com/AndrewRedican/hyperfrontend/tree/main/libs/cryptography) for time-window password generation
 

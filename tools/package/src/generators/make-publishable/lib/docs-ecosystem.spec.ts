@@ -7,7 +7,7 @@ const TOOLING =
 const MODULE = [
   'export const ECOSYSTEM_TIERS: readonly EcosystemTier[] = [',
   '  {',
-  "    id: 'sdk',",
+  "    id: 'solutions',",
   "    label: 'Start here',",
   "    packages: ['@hyperfrontend/features'],",
   '  },',
@@ -18,7 +18,7 @@ const MODULE = [
   TOOLING,
   '  },',
   '  {',
-  "    id: 'standalone',",
+  "    id: 'runtime',",
   "    label: 'Standalone runtime libraries',",
   '    packages: [],',
   '  },',
@@ -38,7 +38,7 @@ const SOURCE = MODULE.join('\n')
 
 describe('placeLibraryInEcosystem', () => {
   it('appends to an inline array that still fits and reports the package before it', () => {
-    expect(placeLibraryInEcosystem(SOURCE, '@hyperfrontend/nexus', 'sdk')).toEqual({
+    expect(placeLibraryInEcosystem(SOURCE, '@hyperfrontend/nexus', 'solutions')).toEqual({
       content: SOURCE.replace(
         "    packages: ['@hyperfrontend/features'],",
         "    packages: ['@hyperfrontend/features', '@hyperfrontend/nexus'],"
@@ -71,7 +71,7 @@ describe('placeLibraryInEcosystem', () => {
   })
 
   it('takes the predecessor from the level above when the level is empty', () => {
-    expect(placeLibraryInEcosystem(SOURCE, '@hyperfrontend/logging', 'standalone')).toEqual({
+    expect(placeLibraryInEcosystem(SOURCE, '@hyperfrontend/logging', 'runtime')).toEqual({
       content: SOURCE.replace('    packages: [],', "    packages: ['@hyperfrontend/logging'],"),
       precededBy: '@hyperfrontend/questions',
     })
@@ -79,7 +79,7 @@ describe('placeLibraryInEcosystem', () => {
 
   it('reports no predecessor for a package placed at the top of an empty hierarchy', () => {
     const empty = SOURCE.replace("    packages: ['@hyperfrontend/features'],", '    packages: [],')
-    expect(placeLibraryInEcosystem(empty, '@hyperfrontend/features', 'sdk').precededBy).toBeNull()
+    expect(placeLibraryInEcosystem(empty, '@hyperfrontend/features', 'solutions').precededBy).toBeNull()
   })
 
   it('leaves a placed package where it is and still reports the package before it', () => {
@@ -90,7 +90,7 @@ describe('placeLibraryInEcosystem', () => {
   })
 
   it('reports no predecessor for the package that leads the hierarchy', () => {
-    expect(placeLibraryInEcosystem(SOURCE, '@hyperfrontend/features', 'sdk')).toEqual({ content: SOURCE, precededBy: null })
+    expect(placeLibraryInEcosystem(SOURCE, '@hyperfrontend/features', 'solutions')).toEqual({ content: SOURCE, precededBy: null })
   })
 
   it('refuses a level the hierarchy does not have', () => {
@@ -100,7 +100,7 @@ describe('placeLibraryInEcosystem', () => {
   })
 
   it('refuses packages listed before any level is named', () => {
-    const orphaned = SOURCE.replace("    id: 'sdk',\n", '')
+    const orphaned = SOURCE.replace("    id: 'solutions',\n", '')
     expect(() => placeLibraryInEcosystem(orphaned, '@hyperfrontend/testing', 'tooling')).toThrow(
       'ecosystem.ts lists packages on line 4 before naming a level'
     )

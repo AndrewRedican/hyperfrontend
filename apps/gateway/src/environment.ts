@@ -37,6 +37,8 @@ export type LimitVariables = {
   readonly GATEWAY_BYTES_PER_HOUR_RUN_STATE: Variable<number>
   /** How many bytes of answers the statistics service may send in any sixty minutes. */
   readonly GATEWAY_BYTES_PER_HOUR_STATISTICS: Variable<number>
+  /** How many bytes of answers the feedback service may send in any sixty minutes. */
+  readonly GATEWAY_BYTES_PER_HOUR_FEEDBACK: Variable<number>
 }
 
 /** Where the run-state service is, the public name its requests are sent to, and the key it knows the gateway by. */
@@ -59,6 +61,16 @@ export type StatisticsVariables = {
   readonly GATEWAY_KEY_STATISTICS: Variable<Secret | null>
 }
 
+/** Where the feedback service is, the public name its requests are sent to, and the key it knows the gateway by. */
+export type FeedbackVariables = {
+  /** Its origin. */
+  readonly GATEWAY_ORIGIN_FEEDBACK: Variable<string>
+  /** The host a request for it names. */
+  readonly GATEWAY_HOST_FEEDBACK: Variable<string>
+  /** The key sent to it, or null before one is set. */
+  readonly GATEWAY_KEY_FEEDBACK: Variable<Secret | null>
+}
+
 /** The variables the gateway reads, by group. */
 export type GatewayEnvironment = {
   /** Where it listens. */
@@ -69,6 +81,8 @@ export type GatewayEnvironment = {
   readonly runState: RunStateVariables
   /** The statistics service behind it. */
   readonly statistics: StatisticsVariables
+  /** The feedback service behind it. */
+  readonly feedback: FeedbackVariables
   /** Where its central shield is, and its key there. */
   readonly shield: ShieldVariables
   /** Where its lines are kept beside its standard output, and its key there. */
@@ -200,11 +214,13 @@ export function environmentShape(): GatewayEnvironment {
       GATEWAY_TRUSTED_PROXY_HOPS: optional(asCount(0, 16), 2),
     },
     limits: {
-      // why: one address may read each service 600 times a minute and write run-state 600 times a minute under its credential, so the gateway's count over both lets either service's own limit refuse first and bounds what neither counts, a badge or a path no route claims
+      // why: one address may read each service 600 times a minute and write run-state 600 times a minute under its credential, so the gateway's count over every service lets each one's own limit refuse first and bounds what neither counts, a badge or a path no route claims
       GATEWAY_REQUESTS_PER_MINUTE: optional(asCount(1, 1000000), 1200),
       // why: response bytes are the one cost a flood can raise past the compute ceiling; measured over the seven days to 2026-12-24, the busiest hour of public egress was 22 MB for run-state and 6 MB for statistics, so 128 MiB each leaves a busy day room and bounds a flood at about 3 GiB a day for each
       GATEWAY_BYTES_PER_HOUR_RUN_STATE: optional(asCount(1, 999999999), 134217728),
       GATEWAY_BYTES_PER_HOUR_STATISTICS: optional(asCount(1, 999999999), 134217728),
+      // why: the feedback service takes 1,200 submissions an hour in all and answers each, or its refusal, in a few hundred bytes, so 16 MiB is tens of thousands of answers an hour and bounds a flood at under 400 MiB a day; not measured yet, as nothing had been sent to it when it was set
+      GATEWAY_BYTES_PER_HOUR_FEEDBACK: optional(asCount(1, 999999999), 16777216),
     },
     runState: {
       GATEWAY_ORIGIN_RUN_STATE: required(asUpstreamOrigin()),
@@ -217,6 +233,12 @@ export function environmentShape(): GatewayEnvironment {
       GATEWAY_HOST_STATISTICS: required(asHostName()),
       // why: the service is reached before it requires the key, so the gateway forwards without one until it is set
       GATEWAY_KEY_STATISTICS: optional<Secret | null>(asUpstreamKey(), null),
+    },
+    feedback: {
+      GATEWAY_ORIGIN_FEEDBACK: required(asUpstreamOrigin()),
+      GATEWAY_HOST_FEEDBACK: required(asHostName()),
+      // why: the service is reached before it requires the key, so the gateway forwards without one until it is set
+      GATEWAY_KEY_FEEDBACK: optional<Secret | null>(asUpstreamKey(), null),
     },
     // why: without both variables the gateway keeps its exclusions in the process, as it does in development and under its specs
     shield: shieldVariables(),

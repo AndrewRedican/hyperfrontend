@@ -6,6 +6,7 @@ import { docLayout } from '../lib/doc-layout'
 import { navVisibility } from '../lib/nav-visibility'
 import { mainNavLinks } from '../lib/navigation'
 import { MobileMenu } from './mobile-menu'
+import { ProductsMenu } from './products-menu'
 import { ThemeToggle } from './theme-toggle'
 
 /** Props for {@link Header}. */
@@ -42,6 +43,8 @@ export function Header({ width = docLayout.bar, staged = false }: HeaderProps = 
 
         {/* why: One nav list feeds the header, the mobile menu, and the sitemap, so a new destination cannot reach one and miss the others */}
         <nav aria-label="Main" className={`items-center gap-6 lg:gap-8 ${navVisibility.headerLinks}`}>
+          {/* why: the products lead the row because each is a way in of its own; the drawer lists the same three in its tree below the breakpoint */}
+          <ProductsMenu />
           {mainNavLinks.map((link) => (
             <NavLink key={link.href} href={link.href}>
               {link.slug}

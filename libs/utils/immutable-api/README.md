@@ -43,8 +43,7 @@
 
 Capture built-ins at load so code that replaces them later cannot change what you call, and lock properties and class methods against reassignment.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/)
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fimmutable-api-utils)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fimmutable-api-utils)
 
 ## What is @hyperfrontend/immutable-api-utils?
 
@@ -181,7 +180,7 @@ Every export, on every subpath, is in the [API reference](https://www.hyperfront
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/utils/immutable-api.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 ## License
 

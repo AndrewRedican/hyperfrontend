@@ -9,12 +9,12 @@ export type DocsCategory = 'core' | 'supporting' | 'utils'
 /**
  * One level of the docs-site ecosystem hierarchy, top to bottom.
  */
-export type EcosystemTierId = 'sdk' | 'messaging' | 'tooling' | 'primitives' | 'standalone' | 'utilities'
+export type EcosystemTierId = 'solutions' | 'tooling' | 'messaging' | 'runtime' | 'utilities'
 
 /**
  * Every level of the hierarchy, in the order the index draws them.
  */
-export const ECOSYSTEM_TIER_IDS: readonly EcosystemTierId[] = ['sdk', 'messaging', 'tooling', 'primitives', 'standalone', 'utilities']
+export const ECOSYSTEM_TIER_IDS: readonly EcosystemTierId[] = ['solutions', 'tooling', 'messaging', 'runtime', 'utilities']
 
 /**
  * What is read from a project before it can be registered across the workspace.
@@ -148,10 +148,10 @@ export function defaultDocsCategory(projectRoot: string, tags: readonly string[]
  * The level of the ecosystem hierarchy a package lands on when none is chosen.
  *
  * @param docsCategory - Section of the docs-site index
- * @returns The utilities level for a utility, the standalone level otherwise
+ * @returns The utilities level for a utility, the services and application logic level otherwise
  */
 export function defaultEcosystemTier(docsCategory: DocsCategory): EcosystemTierId {
-  return docsCategory === 'utils' ? 'utilities' : 'standalone'
+  return docsCategory === 'utils' ? 'utilities' : 'runtime'
 }
 
 /**

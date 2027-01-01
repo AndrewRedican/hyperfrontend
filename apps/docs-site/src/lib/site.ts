@@ -31,6 +31,16 @@ export const STATISTICS_ORIGIN = process.env.NEXT_PUBLIC_STATISTICS_ORIGIN || 'h
 export const RUN_STATE_ORIGIN = process.env.NEXT_PUBLIC_RUN_STATE_ORIGIN || 'https://runs.hyperfrontend.dev'
 
 /**
+ * Origin of the feedback service, which takes the ratings and reports visitors
+ * choose to send, without a trailing slash. Overridable via
+ * `NEXT_PUBLIC_FEEDBACK_ORIGIN`. Unlike the other services an empty value is
+ * kept, hence `??`: it switches feedback off, and every feedback control
+ * renders nothing, which is how a local or preview build stays off the
+ * production service and how a rollout is undone.
+ */
+export const FEEDBACK_ORIGIN = process.env.NEXT_PUBLIC_FEEDBACK_ORIGIN ?? 'https://feedback.hyperfrontend.dev'
+
+/**
  * Canonical GitHub repository URL, without a trailing slash. Issue, discussion,
  * and source links compose onto it so the coordinates live in one place.
  */

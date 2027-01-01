@@ -20,7 +20,7 @@ export type DocsCategoryOption = 'core' | 'supporting' | 'utils'
  * is appended to the level it names, and the root README's packages table
  * lists it where that places it.
  */
-export type EcosystemTierOption = 'sdk' | 'messaging' | 'tooling' | 'primitives' | 'standalone' | 'utilities'
+export type EcosystemTierOption = 'solutions' | 'tooling' | 'messaging' | 'runtime' | 'utilities'
 
 /**
  * Schema options for the make-publishable generator.
@@ -38,7 +38,7 @@ export interface MakePublishableGeneratorSchema {
   compatibility?: CompatibilityProfile
   /** Section of the docs-site index; derived from the project's location and type tag when absent */
   docsCategory?: DocsCategoryOption
-  /** Level of the docs-site ecosystem hierarchy; utilities for a utility and standalone otherwise when absent */
+  /** Level of the docs-site ecosystem hierarchy; utilities for a utility and runtime otherwise when absent */
   ecosystemTier?: EcosystemTierOption
   /** Skip creating E2E project */
   skipE2E?: boolean

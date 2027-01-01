@@ -1,5 +1,6 @@
 import type { GuideIndexEntry } from '../../scripts/generate-guides.types'
 import { createURLSearchParams } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
+import { guideAreas, isGuideAreaId } from './guide-areas'
 import { searchGuides } from './guide-search'
 
 /**
@@ -8,6 +9,9 @@ import { searchGuides } from './guide-search'
  * here; there is no second guides destination.
  */
 export const GUIDES_ROUTE = '/docs/guides/'
+
+/** Query parameter naming the problem area a guides view is narrowed to. */
+export const GUIDE_AREA_PARAM = 'area'
 
 /** Query parameter naming the npm package a guides view is narrowed to. */
 export const GUIDE_PACKAGE_PARAM = 'package'
@@ -22,9 +26,11 @@ export const GUIDE_QUERY_PARAM = 'q'
 export const GUIDE_FILTER_ALL = 'all'
 
 /**
- * A guides view's three facets, as they appear in the URL.
+ * A guides view's facets, as they appear in the URL.
  */
 export interface GuideFilter {
+  /** Problem area identifier, or {@link GUIDE_FILTER_ALL} */
+  area: string
   /** npm package name, or {@link GUIDE_FILTER_ALL} */
   package: string
   /** Diátaxis-aligned document type, or {@link GUIDE_FILTER_ALL} */
@@ -36,7 +42,7 @@ export interface GuideFilter {
 /**
  * The unfiltered view: every guide, every type.
  */
-export const NO_GUIDE_FILTER: GuideFilter = { package: GUIDE_FILTER_ALL, type: GUIDE_FILTER_ALL, query: '' }
+export const NO_GUIDE_FILTER: GuideFilter = { area: GUIDE_FILTER_ALL, package: GUIDE_FILTER_ALL, type: GUIDE_FILTER_ALL, query: '' }
 
 /**
  * Anything that can answer `get(name)` for a query parameter: the DOM
@@ -71,6 +77,9 @@ export interface QueryParamSource {
  */
 export function buildGuidesHref(filter: Partial<GuideFilter> = {}): string {
   const params = createURLSearchParams()
+  if (filter.area && filter.area !== GUIDE_FILTER_ALL) {
+    params.set(GUIDE_AREA_PARAM, filter.area)
+  }
   if (filter.package && filter.package !== GUIDE_FILTER_ALL) {
     params.set(GUIDE_PACKAGE_PARAM, filter.package)
   }
@@ -89,10 +98,12 @@ export function buildGuidesHref(filter: Partial<GuideFilter> = {}): string {
  * Read a guides view's facets out of a URL's query string.
  *
  * @param params - The query parameters of the current URL
- * @returns The facets, the two narrowing ones falling back to {@link GUIDE_FILTER_ALL} and the search to an empty query
+ * @returns The facets, the narrowing ones falling back to {@link GUIDE_FILTER_ALL} and the search to an empty query; an area no group declares reads as all
  */
 export function readGuideFilter(params: QueryParamSource): GuideFilter {
+  const area = params.get(GUIDE_AREA_PARAM)
   return {
+    area: area !== null && isGuideAreaId(area) ? area : GUIDE_FILTER_ALL,
     package: params.get(GUIDE_PACKAGE_PARAM) ?? GUIDE_FILTER_ALL,
     type: params.get(GUIDE_TYPE_PARAM) ?? GUIDE_FILTER_ALL,
     query: params.get(GUIDE_QUERY_PARAM) ?? '',
@@ -104,7 +115,8 @@ export function readGuideFilter(params: QueryParamSource): GuideFilter {
  *
  * A guide matches a package filter when it names that package anywhere in its
  * `packages` list, so a cross-cutting guide surfaces for every package it
- * involves. When a package is named, the guides primarily about it sort ahead
+ * involves, and an area filter when the area is its own or one an editorial
+ * override adds. When a package is named, the guides primarily about it sort ahead
  * of the ones that merely involve it; otherwise the corpus keeps the index's
  * slug order. A search then reorders whatever survives by relevance, because
  * the reader's own words outrank the corpus's default ordering.
@@ -116,9 +128,13 @@ export function readGuideFilter(params: QueryParamSource): GuideFilter {
 export function filterGuides(guides: GuideIndexEntry[], filter: Partial<GuideFilter> = {}): GuideIndexEntry[] {
   const packageName = filter.package && filter.package !== GUIDE_FILTER_ALL ? filter.package : null
   const type = filter.type && filter.type !== GUIDE_FILTER_ALL ? filter.type : null
+  const area = filter.area && filter.area !== GUIDE_FILTER_ALL ? filter.area : null
 
   const matching = guides.filter(
-    (guide) => (packageName === null || guide.packages.includes(packageName)) && (type === null || guide.type === type)
+    (guide) =>
+      (packageName === null || guide.packages.includes(packageName)) &&
+      (type === null || guide.type === type) &&
+      (area === null || (guideAreas(guide) as string[]).includes(area))
   )
 
   const ordered =

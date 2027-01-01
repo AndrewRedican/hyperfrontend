@@ -44,8 +44,7 @@
 
 Base64 that encodes text as UTF-8 first, plus text-to-bytes conversions, with the same functions in the browser and Node.js.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/string/)
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fstring-utils)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/string/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/utils/string/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fstring-utils)
 
 ## What is @hyperfrontend/string-utils?
 
@@ -148,7 +147,7 @@ Every signature, parameter and default is in the [API reference](https://www.hyp
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/utils/string)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/utils/string.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 - Used by [@hyperfrontend/cryptography](https://github.com/AndrewRedican/hyperfrontend/tree/main/libs/cryptography) for UTF-8/binary conversions
 

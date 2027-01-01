@@ -46,9 +46,7 @@
 
 A linter for TypeScript, JavaScript, JSX, JSON and Markdown with its own parsers and no external runtime packages.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/linter/)
-
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Flinter)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/linter/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/linter/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Flinter) · [**Architecture**](https://www.hyperfrontend.dev/docs/libraries/linter/architecture/)
 
 ## What is @hyperfrontend/linter?
 
@@ -166,7 +164,7 @@ The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/linter)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/linter.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 ## License
 

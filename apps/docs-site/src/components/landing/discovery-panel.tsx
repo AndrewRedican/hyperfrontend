@@ -4,8 +4,8 @@ import { getDemoTheme } from '@/components/demos/demo-fallback-card'
 import { GuideTypeBadge } from '@/components/guides/guide-badges'
 import { formatArticleDate } from '@/lib/article-format'
 import Link from 'next/link'
-import { ArrowGlyph, PlayGlyph } from './discovery-icons'
-import { LAUNCH_FILM } from './discovery-model'
+import { ArrowGlyph } from './discovery-icons'
+import { FilmPlates } from './film-plates'
 
 /** Props for {@link DiscoveryPanel}. */
 interface DiscoveryPanelProps {
@@ -214,49 +214,15 @@ interface FilmPanelProps {
 }
 
 /**
- * Under the film tile: the film's own poster as a wide frame with the one
- * control that matters on it, and a line saying what the film is. Nothing is
- * invented to fill the shelf; the frame is the film, waiting to be played.
+ * Under the film tile: the film's own poster as composed plates with the one
+ * control that matters on them, and a plate naming the package it is about.
+ * The tile above already says what the film is and how long it runs.
  * @param props - See {@link FilmPanelProps}.
  * @param props.onPlay - Opens the player
- * @returns The frame and its caption.
+ * @returns The frame.
  */
 function FilmPanel({ onPlay }: FilmPanelProps) {
-  return (
-    <div>
-      <div className="flex justify-end">
-        <span className="text-sm text-slate-500 dark:text-slate-400">{LAUNCH_FILM.duration} · with sound</span>
-      </div>
-      <button
-        type="button"
-        onClick={onPlay}
-        aria-label="Play the launch film"
-        data-koi-lit
-        className="discovery-card discovery-card--film group relative mt-4 block aspect-video w-full overflow-hidden rounded-2xl border text-left focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 sm:aspect-[21/9] lg:aspect-[4/1]"
-      >
-        <img
-          src={LAUNCH_FILM.poster}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-lit:scale-[1.025]"
-          loading="lazy"
-          decoding="async"
-        />
-        <span aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-slate-950/75 via-slate-950/10 to-transparent" />
-        <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center">
-          <span className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-white/90 text-primary-700 shadow-xl ring-1 ring-slate-900/10 transition-transform group-lit:scale-105 dark:bg-slate-900/85 dark:text-primary-300 dark:ring-white/15">
-            <PlayGlyph className="ml-1 h-7 w-7" />
-          </span>
-        </span>
-        {/* why: on a phone the frame is barely taller than the play mark, so the caption would run straight through it; the header above already says what the film is */}
-        <span aria-hidden="true" className="absolute inset-x-0 bottom-0 hidden items-end justify-between gap-4 p-5 text-white sm:flex">
-          <span className="max-w-xl text-sm leading-6 text-white/90">
-            Seventy-eight seconds on what HyperFrontend is for, made for the Dev Hunt launch. It plays here, over the page.
-          </span>
-          <span className="rounded-full bg-white/15 px-2.5 py-1 font-mono text-xs backdrop-blur-xs">{LAUNCH_FILM.duration}</span>
-        </span>
-      </button>
-    </div>
-  )
+  return <FilmPlates onPlay={onPlay} />
 }
 
 /** Props for {@link PanelShell}. */

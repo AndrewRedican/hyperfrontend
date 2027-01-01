@@ -43,8 +43,7 @@
 
 A lightweight Jest-like testing library built on native Node capabilities.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/testing/)
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Ftesting)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/testing/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/testing/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Ftesting) · [**Architecture**](https://www.hyperfrontend.dev/docs/libraries/testing/architecture/)
 
 ## What is @hyperfrontend/testing?
 
@@ -185,7 +184,7 @@ The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/testing)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/testing.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 ## License
 

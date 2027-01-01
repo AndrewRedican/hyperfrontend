@@ -9,11 +9,12 @@
 import type { Tree } from '@hyperfrontend/workspace/runner'
 import type { DocsCategory, EcosystemTierId } from './lib/library-facts'
 import type { CompatibilityProfile, MakePublishableGeneratorSchema } from './schema'
-import { join } from 'node:path'
+import { join, posix } from 'node:path'
 import { addressesOf } from '@hyperfrontend/forge/hosts'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { keys } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { HOST_LAYOUT } from '@hyperfrontend/pipeline/host'
+import { normalizePath } from '@hyperfrontend/project-scope/core/path'
 import {
   compactVersion,
   formatFiles,
@@ -30,6 +31,7 @@ import { makePublishableGenerator as publish, planPublishable } from '@hyperfron
 import { E2E_DIRECTORY } from '../../lib/e2e-helpers'
 import { logger } from '../../lib/logger'
 import { libraryBadgeBlock } from '../../readme/badges'
+import { libraryLinksLine, libraryPlainTextLine } from '../../readme/links'
 import { defaultEcosystemTier } from './lib/library-facts'
 import { collectLibraryFacts, registerLibrary } from './registrations'
 
@@ -119,6 +121,9 @@ interface PublishedPackageJson {
   engines?: Record<string, string>
 }
 
+/** The directory under the workspace that holds the libraries, whose paths below it are the documentation site's slugs. */
+const LIBRARIES_DIR = 'libs'
+
 /** The options settled for this repository. */
 interface NormalizedOptions {
   /** Project name (e.g., 'lib-my-utils') */
@@ -127,8 +132,6 @@ interface NormalizedOptions {
   projectRoot: string
   /** npm package name (e.g., '@hyperfrontend/my-utils') */
   packageName: string
-  /** URL-encoded package name for badge URLs */
-  packageNameEncoded: string
   /** Library name without prefix */
   libName: string
   /** Library description */
@@ -175,7 +178,6 @@ function normalizeOptions(tree: Tree, options: MakePublishableGeneratorSchema): 
     projectName: options.project,
     projectRoot: project.root,
     packageName,
-    packageNameEncoded: encodeURIComponent(packageName),
     libName,
     description: pkgInfo.description,
     profile: options.compatibility,
@@ -242,8 +244,17 @@ function generatePublishableReadme(tree: Tree, options: NormalizedOptions): void
   const engines = readJson<PublishedPackageJson>(tree, joinPathFragments(options.projectRoot, 'package.json')).engines ?? {}
   const nodeFloor = nodeFloorOf(engines['node'] ?? '')
   const addresses = addressesOf(HOST_LAYOUT.repository)
+  // why: the site addresses a library by its path under libs/, so a utility at libs/utils/list is documented at utils/list/, never at its package's unscoped name
+  const docsSlug = posix.relative(LIBRARIES_DIR, normalizePath(options.projectRoot))
   const templateOptions = {
     ...options,
+    linksLine: libraryLinksLine({
+      docsSlug,
+      packageName: options.packageName,
+      architecture: tree.exists(joinPathFragments(options.projectRoot, 'ARCHITECTURE.md')),
+    }),
+    plainTextLine: libraryPlainTextLine(docsSlug),
+    repositoryUrl: HOST_LAYOUT.repository.base,
     // why: a project the generator makes publishable is published by its next main run, so its README carries the published block
     badgeBlock: libraryBadgeBlock({ project: options.projectName, packageName: options.packageName }, true),
     licenseUrl: addresses.file({ revision: MAIN, path: 'LICENSE.md' }),

@@ -246,6 +246,37 @@ export default defineRailway(() => {
     // why: the gateway reaches the service on the private network at `run-state.railway.internal`, the name Railway gives a service by default, left undeclared as the shield's is
     replicas: { 'europe-west4-drams3a': 1 },
   })
+  // why: the ratings and reports are one SQLite file that must outlive every deploy, and a built service refuses to boot beside files its build did not write, so the file lives on a volume of its own; it is not copied, so a deletion lives on nowhere
+  const feedbackData = volume('feedback-data', volumeSettings)
+  const feedback = service('feedback', {
+    source: hyperfrontend,
+    build: {
+      buildCommand: 'npm i && npx hf run-many -t build -p service-feedback',
+      buildEnvironment: 'V3',
+      builder: 'RAILPACK',
+      watchPatterns: pipelineOwned,
+    },
+    // why: a built service is started by node itself, so the platform's terminate signal reaches the process and it drains before it exits
+    start: 'node dist/apps/feedback/main.cjs',
+    // why: the readiness probe asks the store, so a deploy is not taken until the file on the volume is open, which takes a moment and waits on nothing outside
+    healthcheck: '/readyz',
+    env: {
+      FEEDBACK_DATA_DIR: '/data',
+      FEEDBACK_ALLOWED_ORIGINS: 'https://www.hyperfrontend.dev',
+      // why: the service refuses a request without the gateway's key, which is the gateway's own variable, referenced so the secret lives in one place
+      FEEDBACK_GATEWAY_KEY: '${{gateway.GATEWAY_KEY_FEEDBACK}}',
+      // why: the operator's key is set by hand and never written here, and a variable this file does not name would be planned for removal, which the provision step refuses
+      FEEDBACK_OPERATOR_KEY: preserve(),
+      ...shieldOf('SHIELD_KEY_FEEDBACK'),
+      ...logsOf('LOGS_KEY_FEEDBACK'),
+    },
+    volumeMounts: { '/data': feedbackData },
+    // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
+    deploy: { drainingSeconds: 20, limitOverride: { containers: { cpu: 0.5, memoryBytes: 500000000 } } },
+    // why: the gateway reaches the service on the private network at `feedback.railway.internal`, the name Railway gives a service by default, left undeclared as the shield's is
+    // why: one SQLite file belongs to one process, so a second replica is never added
+    replicas: { 'europe-west4-drams3a': 1 },
+  })
   // why: the releases are one SQLite file and a directory of blobs that must outlive every deploy, and a built service refuses to boot beside files its build did not write, so both live on a volume of their own
   const artifactHostData = volume('artifact-host-data', volumeSettings)
   const artifactHost = service('artifact-host', {
@@ -299,6 +330,7 @@ export default defineRailway(() => {
       SHIELD_KEY_ARTIFACT_HOST: preserve(),
       SHIELD_KEY_FORGE: preserve(),
       SHIELD_KEY_GATEWAY: preserve(),
+      SHIELD_KEY_FEEDBACK: preserve(),
       SHIELD_KEY_OPERATOR: preserve(),
       SHIELD_RAILWAY_PROJECT_TOKEN: preserve(),
       ...logsOf('LOGS_KEY_SHIELD'),
@@ -333,6 +365,7 @@ export default defineRailway(() => {
       LOGS_KEY_SHIELD: preserve(),
       LOGS_KEY_FORGE: preserve(),
       LOGS_KEY_GATEWAY: preserve(),
+      LOGS_KEY_FEEDBACK: preserve(),
       LOGS_KEY_OPERATOR: preserve(),
     },
     volumeMounts: { '/data': logsData },
@@ -410,15 +443,18 @@ export default defineRailway(() => {
       GATEWAY_HOST_RUN_STATE: 'runs.hyperfrontend.dev',
       GATEWAY_ORIGIN_STATISTICS: 'http://statistics.railway.internal:8080',
       GATEWAY_HOST_STATISTICS: 'stats.hyperfrontend.dev',
+      GATEWAY_ORIGIN_FEEDBACK: 'http://feedback.railway.internal:8080',
+      GATEWAY_HOST_FEEDBACK: 'feedback.hyperfrontend.dev',
       // why: the keys the upstreams know the gateway by are set by hand and never written here, and a variable this file does not name would be planned for removal, which the provision step refuses
       GATEWAY_KEY_RUN_STATE: preserve(),
       GATEWAY_KEY_STATISTICS: preserve(),
+      GATEWAY_KEY_FEEDBACK: preserve(),
       ...shieldOf('SHIELD_KEY_GATEWAY'),
       ...logsOf('LOGS_KEY_GATEWAY'),
     },
     // why: left unset, Railway kills the process 10 seconds after the terminate signal, and the runner's stop may take 15 with 2 more to flush its output; 20 leaves that room
     deploy: { drainingSeconds: 20, limitOverride: { containers: { cpu: 0.5, memoryBytes: 256000000 } } },
-    // why: no `cdn`, unlike the demos: Railway's CDN keeps one copy of a URL and answers every origin with it, whatever `Vary: Origin` says, and the two services grant origins by list, so a page of the site would be handed an answer granted to another origin or to none and its browser would refuse it
+    // why: no `cdn`, unlike the demos: Railway's CDN keeps one copy of a URL and answers every origin with it, whatever `Vary: Origin` says, and the services grant origins by list, so a page of the site would be handed an answer granted to another origin or to none and its browser would refuse it
     // why: the count of each address's requests is kept in the process's memory, so a second replica would double what one address may send
     replicas: { 'europe-west4-drams3a': 1 },
   })
@@ -446,6 +482,8 @@ export default defineRailway(() => {
       statistics,
       runStateData,
       runState,
+      feedbackData,
+      feedback,
       artifactHostData,
       artifactHost,
       shieldData,

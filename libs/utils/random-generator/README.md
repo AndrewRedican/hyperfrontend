@@ -43,8 +43,7 @@
 
 Seeded random draws from Gaussian, exponential and power-law distributions, plus UUIDs, for tests, simulations and procedural content.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/)
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Frandom-generator-utils)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Frandom-generator-utils)
 
 ## What is @hyperfrontend/random-generator-utils?
 
@@ -159,7 +158,7 @@ Every parameter, bound and thrown error is in the [API reference](https://www.hy
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/utils/random-generator.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 - Used by [@hyperfrontend/cryptography](https://github.com/AndrewRedican/hyperfrontend/tree/main/libs/cryptography) for time-window password derivation
 

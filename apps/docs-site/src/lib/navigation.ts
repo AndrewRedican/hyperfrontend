@@ -1,4 +1,7 @@
+import type { ProductId } from './products'
+import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { ecosystemRank } from './ecosystem'
+import { getProduct, PRODUCTS, productHref } from './products'
 
 /**
  * Navigation item for the docs site sidebar.
@@ -14,37 +17,58 @@ export interface NavItem {
   children?: NavItem[]
   /** Whether the entry is the shared page of an isomorphic entry, which each platform's entry point imports */
   isomorphic?: boolean
+  /** The product the entry introduces, drawn with its anchor package's mark */
+  product?: ProductId
+  /** Whether the entry is a page of prose about a product, such as its quick start, rather than an import path */
+  page?: boolean
 }
 
-/** Kind of icon a navigation entry shows: a published package, an architecture document, a submodule, or an isomorphic entry's shared page. */
-export type NavIconKind = 'package' | 'architecture' | 'submodule' | 'isomorphic'
+/** Kind of icon a navigation entry shows: a published package or product, an architecture document, a page of prose, a submodule, or an isomorphic entry's shared page. */
+export type NavIconKind = 'package' | 'architecture' | 'page' | 'submodule' | 'isomorphic'
 
 /**
  * Classify a navigation entry for icon display. A node is a `package` when it
- * carries a `packageName`, an `architecture` document when it is the reserved
- * `architecture` entry inside a package's subtree, a `submodule` for any other
- * node inside a package's subtree, and otherwise a grouping/section entry (no
+ * carries a `packageName` or introduces a product, an `architecture` document
+ * when it is the reserved `architecture` entry inside a package's subtree, a
+ * `page` when it is prose about a product, a `submodule` for any other node
+ * inside a package's subtree, and otherwise a grouping/section entry (no
  * icon).
  *
  * The `architecture` slug is reserved: each library's ARCHITECTURE.md is
  * published at `/docs/libraries/<lib>/architecture`, so a real entrypoint can
- * never occupy that route. Architecture pages are prose about the design, not
- * importable endpoints, and get a distinct icon so they are not mistaken for
+ * never occupy that route. Architecture pages and product pages are prose, not
+ * importable endpoints, and get distinct icons so they are not mistaken for
  * one.
  *
  * Depth alone is not enough: top-level entries include sections like
- * `Getting Started` and `Libraries`, and utility packages sit two levels deep.
+ * `Get started` and `Libraries`, and utility packages sit two levels deep.
  *
  * @param item - The navigation item to classify.
  * @param insidePackage - Whether an ancestor of this item is a package.
  * @returns The icon kind, or `null` for grouping/section entries.
  */
 export function getNavIconKind(item: NavItem, insidePackage: boolean): NavIconKind | null {
-  if (item.packageName) return 'package'
+  if (item.packageName || item.product) return 'package'
+  if (item.page) return 'page'
   if (insidePackage && item.slug === 'architecture') return 'architecture'
   if (insidePackage && item.isomorphic) return 'isomorphic'
   if (insidePackage) return 'submodule'
   return null
+}
+
+/**
+ * The package whose mark an entry is drawn with.
+ *
+ * @param item - The navigation item
+ * @returns The entry's own package, or its product's anchor package; undefined for an entry that is neither
+ *
+ * @example
+ * ```typescript
+ * navMarkPackage({ slug: 'Forge', product: 'forge', href: '/products/forge' }) // '@hyperfrontend/forge'
+ * ```
+ */
+export function navMarkPackage(item: NavItem): string | undefined {
+  return item.packageName ?? (item.product ? getProduct(item.product).packageName : undefined)
 }
 
 /**
@@ -53,11 +77,9 @@ export function getNavIconKind(item: NavItem, insidePackage: boolean): NavIconKi
  * The index is the site's one statement of which package a reader should
  * meet first, and the navigation is a list of the same packages, so it
  * reads the same statement rather than keeping an order of its own: the
- * flagship first, then the messaging layer it runs on, the tooling, the
- * primitives, the standalone libraries, and the single-purpose utilities.
- * The index draws that as levels and columns; the navigation flattens it,
- * level by level and then in each level's own order, which is the order a
- * reader exploring the packages is best served meeting them in.
+ * complete solutions, then the focused libraries, then the single-purpose
+ * utilities. The index draws that as levels and columns; the navigation
+ * flattens it, level by level and then in each level's own order.
  *
  * @param items - Package entries in any order
  * @returns The same entries, flagship first
@@ -477,7 +499,7 @@ const supportingLibraries: NavItem[] = [
 
 /**
  * Utility library navigation items.
- * Written alphabetically; presented in ecosystem order by {@link byEcosystemRank}, under their own `Utils` group.
+ * Written alphabetically; presented in ecosystem order by {@link byEcosystemRank}, under their own `Utilities` group.
  */
 const utilsLibraries: NavItem[] = [
   { slug: 'data-utils', packageName: '@hyperfrontend/data-utils', href: '/docs/libraries/utils/data' },
@@ -550,15 +572,47 @@ const utilsLibraries: NavItem[] = [
 ]
 
 /**
- * Getting started section navigation.
+ * Pages of prose that introduce a product, listed under it ahead of its
+ * package's entry points. Only Features has any today: its quick start and the
+ * two concept pages a host and a feature author read before the reference.
  */
-const gettingStarted: NavItem[] = [
-  // why: `/docs` renders the page titled Getting Started, so the entry pointing at it carries that name; labelling it Installation sent readers looking for Getting Started past the canonical page.
-  { slug: 'Getting Started', href: '/docs' },
-  { slug: 'Quick Start', href: '/docs/quick-start' },
-  { slug: 'Core Concepts', href: '/docs/core-concepts' },
-  { slug: 'Security Model', href: '/docs/core-concepts/security' },
-]
+const PRODUCT_PAGES: Readonly<Record<ProductId, readonly NavItem[]>> = {
+  workspace: [],
+  forge: [],
+  features: [
+    { slug: 'Quick start', href: '/docs/quick-start', page: true },
+    { slug: 'Core concepts', href: '/docs/core-concepts', page: true },
+    { slug: 'Security model', href: '/docs/core-concepts/security', page: true },
+  ],
+}
+
+/** Every package entry, before it is placed under a product or under Libraries. */
+const packageEntries: readonly NavItem[] = [...coreLibraries, ...supportingLibraries]
+
+/** The anchor packages of the products, which are reached through their product rather than through Libraries. */
+const ANCHOR_PACKAGES = createSet(PRODUCTS.map((product) => product.packageName))
+
+/**
+ * One product's entry: the product by name, carrying its anchor package's
+ * pages beneath it.
+ *
+ * While the product's own page is planned, {@link productHref} is the anchor
+ * package's documentation, so the entry is that package's entry renamed for
+ * the product, and no route gets two entries. Once the page is live, the entry
+ * links to it and the package becomes its child, with the product's pages of
+ * prose ahead of it either way.
+ *
+ * @param productId - Identifier of the product the entry introduces
+ * @returns The navigation entry for it
+ */
+function productEntry(productId: ProductId): NavItem {
+  const product = getProduct(productId)
+  const anchor = packageEntries.find((item) => item.packageName === product.packageName)
+  const pages = PRODUCT_PAGES[productId]
+  if (anchor === undefined) return { slug: product.name, href: productHref(product), product: productId, children: [...pages] }
+  if (product.page === 'live') return { slug: product.name, href: productHref(product), product: productId, children: [...pages, anchor] }
+  return { ...anchor, slug: product.name, product: productId, children: [...pages, ...(anchor.children ?? [])] }
+}
 
 /**
  * Main navigation link items for header/mobile main nav.
@@ -572,29 +626,54 @@ export const mainNavLinks = [
 ]
 
 /**
+ * One product as the header's product menu offers it.
+ */
+export interface ProductNavLink {
+  /** Stable product identifier */
+  id: ProductId
+  /** Product name */
+  name: string
+  /** Where the product is introduced today, through {@link productHref} */
+  href: string
+  /** Anchor package, whose mark and hue the product is drawn with */
+  packageName: string
+  /** What the product lets a developer do, in one sentence */
+  proposition: string
+}
+
+/** The products, in presentation order, as the header's product menu lists them. */
+export const productNavLinks: readonly ProductNavLink[] = PRODUCTS.map((product) => ({
+  id: product.id,
+  name: product.name,
+  href: productHref(product),
+  packageName: product.packageName,
+  proposition: product.proposition,
+}))
+
+/**
  * Complete documentation navigation structure.
  *
  * This is the canonical navigation data used by both
  * the desktop sidebar and mobile menu components.
  */
 export const docsNavigation: NavItem[] = [
-  {
-    slug: 'Getting Started',
-    children: gettingStarted,
-  },
+  // why: `/docs` orients a reader between the products and the libraries, so its entry is named for what a reader does there rather than for a product's install steps
+  { slug: 'Get started', href: '/docs' },
   {
     slug: 'Guides & Tutorials',
     href: '/docs/guides',
   },
+  // why: each product is a way in of its own, named for the product rather than its package, and sits above the libraries because a reader who arrives with a whole problem should meet the whole solution first
+  ...PRODUCTS.map((product) => productEntry(product.id)),
   // why: Libraries is both the ecosystem landing page and the parent of every package subtree, so its label links and its caret expands, the same split the package entries below it already use.
-  // why: the packages are listed in the order the library index presents the ecosystem, flagship first, so the two surfaces cannot drift; the utilities keep their own group, ordered by the same rule inside it, because a reader looks for a utility by knowing it is one.
+  // why: the packages are listed in the order the library index presents the ecosystem, so the two surfaces cannot drift; the utilities keep their own group, ordered by the same rule inside it, because a reader looks for a utility by knowing it is one.
   {
     slug: 'Libraries',
     href: '/docs/libraries',
     children: [
-      ...byEcosystemRank([...coreLibraries, ...supportingLibraries]),
+      ...byEcosystemRank(packageEntries.filter((item) => !ANCHOR_PACKAGES.has(item.packageName ?? ''))),
       // why: the utilities have a page of their own that introduces them, so the group's label links to it and its caret expands, the split Libraries itself uses
-      { slug: 'Utils', href: '/docs/libraries/utils', children: byEcosystemRank(utilsLibraries) },
+      { slug: 'Utilities', href: '/docs/libraries/utils', children: byEcosystemRank(utilsLibraries) },
     ],
   },
   {
@@ -641,7 +720,21 @@ export const docsNavigation: NavItem[] = [
   },
 ]
 
-/** Suffix carried by every utility package slug, redundant once the entry sits under `Utils`. */
+/** Routes the main links already carry, which the drawer lists once, among them. */
+const MAIN_ROUTES = createSet(mainNavLinks.map((link) => link.href))
+
+/**
+ * The documentation tree as the drawer lists it beneath the main links.
+ *
+ * The drawer stacks the main links above the tree, so a top-level entry whose
+ * route is already a main link would be offered twice in one column. It is
+ * dropped here, and the main link above answers for it; the sidebar keeps it,
+ * because the sidebar stands beside a header that lists the main links in a
+ * row of their own.
+ */
+export const drawerNavigation: NavItem[] = docsNavigation.filter((item) => item.href === undefined || !MAIN_ROUTES.has(item.href))
+
+/** Suffix carried by every utility package slug, redundant once the entry sits under `Utilities`. */
 const UTILS_SLUG_SUFFIX = '-utils'
 
 /**
@@ -649,7 +742,7 @@ const UTILS_SLUG_SUFFIX = '-utils'
  *
  * A label drops the context its group already supplies: package entries read as
  * their slug rather than the full `@hyperfrontend/` name, and a utility package
- * under `Utils` drops the `-utils` suffix too, so
+ * under `Utilities` drops the `-utils` suffix too, so
  * `@hyperfrontend/random-generator-utils` is listed as `random-generator`. Both
  * navigations call this, so the sidebar and the drawer always agree.
  *

@@ -2,7 +2,14 @@
 
 import { useEffect, useRef } from 'react'
 import { noop } from '@hyperfrontend/function-utils'
+import { clearTimeout, setTimeout } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { LAUNCH_FILM } from './discovery-model'
+
+/** How often the ambient light samples the picture, in milliseconds. */
+const AMBIENT_SAMPLE_MS = 120
+
+/** How much of each new sample the ambient light takes in, so the colour follows the cut softly rather than flickering with it. */
+const AMBIENT_BLEND = 0.16
 
 /** Props for {@link LaunchFilmDialog}. */
 interface LaunchFilmDialogProps {
@@ -21,6 +28,11 @@ interface LaunchFilmDialogProps {
  * and the file behind it is fetched the moment playback is asked for, not
  * when the page is. Closing pauses playback rather than destroying the
  * element, so reopening resumes where the viewer left off.
+ *
+ * Behind the frame, the picture's own light spills onto the page: a canvas a
+ * few pixels across samples the poster, then the playing film, blending each
+ * sample into the last, and the stylesheet blurs it out past the frame's
+ * edges. It reads the video the player already loaded, so it fetches nothing.
  * @param props - See {@link LaunchFilmDialogProps}.
  * @param props.open - Whether the player is open
  * @param props.onClose - Called when the viewer closes it
@@ -29,6 +41,30 @@ interface LaunchFilmDialogProps {
 export function LaunchFilmDialog({ open, onClose }: LaunchFilmDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
+  const ambientRef = useRef<HTMLCanvasElement>(null)
+
+  useEffect(() => {
+    const canvas = ambientRef.current
+    const video = videoRef.current
+    const ctx = canvas?.getContext('2d')
+    if (!open || !canvas || !video || !ctx) return
+    const poster = new Image()
+    poster.src = LAUNCH_FILM.poster
+    let painted = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const sample = () => {
+      // how: HAVE_CURRENT_DATA (2) means a frame is decoded; until then the poster stands in, as it does in the player
+      const source = video.readyState >= 2 ? video : poster.complete && poster.naturalWidth > 0 ? poster : null
+      if (source) {
+        ctx.globalAlpha = painted ? AMBIENT_BLEND : 1
+        ctx.drawImage(source, 0, 0, canvas.width, canvas.height)
+        painted = true
+      }
+      timer = setTimeout(sample, AMBIENT_SAMPLE_MS)
+    }
+    sample()
+    return () => clearTimeout(timer)
+  }, [open])
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -56,6 +92,7 @@ export function LaunchFilmDialog({ open, onClose }: LaunchFilmDialogProps) {
         if (event.target === event.currentTarget) onClose()
       }}
     >
+      <canvas ref={ambientRef} width={32} height={18} aria-hidden="true" className="launch-film__ambient" />
       <div className="launch-film__frame">
         <video
           ref={videoRef}

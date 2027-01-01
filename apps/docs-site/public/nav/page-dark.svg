@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="100%" height="100%">
+  <defs>
+    <style>
+      .sheet { fill: #334155; }
+      .fold { fill: #475569; }
+      .heading { fill: #64748B; }
+      .stroke-rim { stroke: #94A3B8; stroke-width: 6; stroke-linejoin: round; stroke-linecap: round; fill: none; }
+      .stroke-text { stroke: #22D3EE; stroke-width: 10; stroke-linecap: round; fill: none; }
+    </style>
+  </defs>
+
+  <!-- Sheet with Folded Corner -->
+  <path d="M 64 44 L 156 44 L 192 80 L 192 212 L 64 212 Z" class="sheet" />
+  <path d="M 156 44 L 156 80 L 192 80 Z" class="fold" />
+  <path d="M 64 44 L 156 44 L 192 80 L 192 212 L 64 212 Z" class="stroke-rim" />
+  <path d="M 156 44 L 156 80 L 192 80" class="stroke-rim" />
+
+  <!-- A Heading Above Lines of Prose -->
+  <rect x="86" y="96" width="52" height="18" rx="4" class="heading" />
+  <rect x="86" y="96" width="52" height="18" rx="4" class="stroke-rim" />
+  <path d="M 90 140 L 166 140" class="stroke-text" />
+  <path d="M 90 164 L 166 164" class="stroke-text" />
+  <path d="M 90 188 L 136 188" class="stroke-text" />
+</svg>

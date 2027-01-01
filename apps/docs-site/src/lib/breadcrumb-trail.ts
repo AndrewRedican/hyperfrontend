@@ -21,7 +21,7 @@ export interface Crumb {
  * step of a trail carries. Every other page a trail passes through is named by the navigation.
  */
 export const UNLISTED_PAGES: ReadonlyMap<string, string> = createMap([
-  // why: the navigation names /docs after the page it opens on, Getting Started, but as a step of a trail it is the whole documentation
+  // why: the navigation names /docs after what a reader does there, Get started, but as a step of a trail it is the whole documentation
   ['/docs', 'Documentation'],
   ['/docs/is-hyperfrontend-right-for-you', 'Is HyperFrontend right for you?'],
 ])

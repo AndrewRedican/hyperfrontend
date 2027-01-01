@@ -118,7 +118,7 @@ curl -H "X-Gateway-Key: $FEEDBACK_GATEWAY_KEY" \
   http://127.0.0.1:8080/v1/ratings
 ```
 
-A browser submits through a [gateway run in front of it](../gateway/README.md#running-it) once the gateway knows this service. The specs drive the whole service through the runner, on memory stores. The end-to-end suite builds it, runs the build under Node.js on a SQLite file, submits as the gateway forwards, reads with the operator's command, deletes a report with its code, and starts it again on the same data:
+A browser submits through a [gateway run in front of it](../gateway/README.md#running-it). The specs drive the whole service through the runner, on memory stores. The end-to-end suite builds it, runs the build under Node.js on a SQLite file, submits as the gateway forwards, reads with the operator's command, deletes a report with its code, and starts it again on the same data:
 
 ```bash
 npx hf run service-feedback:test
@@ -127,4 +127,6 @@ npx hf run service-feedback:e2e
 
 ## Deployment
 
-The service is not deployed yet. Its public name is `feedback.hyperfrontend.dev`, served by the gateway. Its Railway service, volume, gateway route, shield and log keys, and `metadata.deploy` are listed in the integration requirements this workstream handed to integration; no provisioning happens before the owner approves it. Deployed, it runs as one replica on a volume at `/data`, started with `node dist/apps/feedback/main.cjs`.
+The service is declared in [`.railway/railway.ts`](../../.railway/railway.ts), with its volume at `/data`, and named by `metadata.deploy` in [`project.json`](project.json). On `main` the pipeline deploys it after its own tasks have passed, whenever a change can alter its build. Railway starts it with `node dist/apps/feedback/main.cjs`, so a terminate signal reaches the process, which finishes the requests in flight before it exits. It runs as one replica, since one SQLite file belongs to one process. It has no public domain: its public name, `feedback.hyperfrontend.dev`, is the [gateway's](../gateway/README.md#deployment), which forwards to it over the private network.
+
+Its gateway key is the gateway's `GATEWAY_KEY_FEEDBACK`, read by reference, and the service does not start until it is set. The operator's key is set by hand on the service. The shield and log store know it by `SHIELD_KEY_FEEDBACK` and `LOGS_KEY_FEEDBACK`, set on each of them. Every key is made with `openssl rand -base64 48`.

@@ -3,6 +3,13 @@
   "sourceRoot": "{projectRoot}/src",
   "projectType": "service",
   "tags": ["type:app", "scope:internal"],
+  "metadata": {
+    "deploy": {
+      "provider": "railway",
+      "service": "feedback",
+      "kind": "service"
+    }
+  },
   "targets": {
     "build": {
       "executor": "@hyperfrontend/workspace:service",
@@ -41,7 +48,8 @@
         {
           "projects": "lib-workspace",
           "input": "engine"
-        }
+        },
+        "{workspaceRoot}/.railway/railway.ts"
       ]
     },
     "test": {
@@ -55,7 +63,8 @@
         {
           "projects": "lib-workspace",
           "input": "engine"
-        }
+        },
+        "{workspaceRoot}/.railway/railway.ts"
       ]
     },
     "e2e": {

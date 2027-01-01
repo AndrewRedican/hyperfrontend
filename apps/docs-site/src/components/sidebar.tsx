@@ -3,9 +3,11 @@
 import type { NavIconKind, NavItem as SharedNavItem } from '../lib/navigation'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
-import { docsNavigation, getNavIconKind, getNavLabel } from '../lib/navigation'
+import { requestAnimationFrame, cancelAnimationFrame } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
+import { revealActiveEntry } from '../lib/nav-reveal'
+import { docsNavigation, getNavIconKind, getNavLabel, navMarkPackage } from '../lib/navigation'
 import { NavItemIcon } from './nav-item-icon'
 
 interface NavItem {
@@ -13,6 +15,8 @@ interface NavItem {
   href?: string
   children?: NavItem[]
   iconKind?: NavIconKind | null
+  /** The package whose mark a package or product entry is drawn with */
+  markPackage?: string
 }
 
 /**
@@ -29,6 +33,7 @@ function convertToSidebarNav(items: SharedNavItem[], insidePackage = false): Nav
     title: getNavLabel(item),
     href: item.href,
     iconKind: getNavIconKind(item, insidePackage),
+    markPackage: navMarkPackage(item),
     children: item.children ? convertToSidebarNav(item.children, insidePackage || Boolean(item.packageName)) : undefined,
   }))
 }
@@ -152,6 +157,13 @@ export function Sidebar() {
 
   const contextValue = useMemo(() => ({ expandedPath, setExpandedPath }), [expandedPath])
 
+  const navRef = useRef<HTMLElement>(null)
+  // why: a page deep in a long package subtree has its entry far below the column's fold, so the column scrolls it into view once the subtree has opened; the reader then sees where they are without hunting for it
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => revealActiveEntry(navRef.current))
+    return () => cancelAnimationFrame(frame)
+  }, [pathname])
+
   return (
     <div className="relative flex">
       {/* Sidebar content */}
@@ -161,6 +173,7 @@ export function Sidebar() {
         <SidebarContext.Provider value={contextValue}>
           {/* why: a collapsed column is clipped to nothing but its links would still take focus; inert takes them out of the tab order along with the reading order */}
           <nav
+            ref={navRef}
             className="h-[calc(100vh-5rem)] w-64 shrink-0 overflow-y-auto py-10"
             aria-label="Documentation navigation"
             aria-hidden={isCollapsed}
@@ -236,12 +249,12 @@ function SidebarItem({ item, pathname, path }: SidebarItemProps) {
         >
           {hasHref && item.href ? (
             <Link href={item.href} className="flex flex-1 items-center gap-2 px-3 py-2" aria-current={isActive ? 'page' : undefined}>
-              {item.iconKind && <NavItemIcon kind={item.iconKind} />}
+              {item.iconKind && <NavItemIcon kind={item.iconKind} packageName={item.markPackage} />}
               {item.title}
             </Link>
           ) : (
             <button onClick={handleToggle} className="flex flex-1 items-center gap-2 px-3 py-2 text-left">
-              {item.iconKind && <NavItemIcon kind={item.iconKind} />}
+              {item.iconKind && <NavItemIcon kind={item.iconKind} packageName={item.markPackage} />}
               {item.title}
             </button>
           )}
@@ -277,7 +290,7 @@ function SidebarItem({ item, pathname, path }: SidebarItemProps) {
         }`}
         aria-current={isActive ? 'page' : undefined}
       >
-        {item.iconKind && <NavItemIcon kind={item.iconKind} />}
+        {item.iconKind && <NavItemIcon kind={item.iconKind} packageName={item.markPackage} />}
         {item.title}
       </Link>
     </li>

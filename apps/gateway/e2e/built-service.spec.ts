@@ -107,6 +107,9 @@ describe('the built gateway in front of the built run-state service', () => {
       GATEWAY_ORIGIN_STATISTICS: `http://127.0.0.1:${statistics.port}`,
       GATEWAY_HOST_STATISTICS: STATS_HOST,
       GATEWAY_BYTES_PER_HOUR_STATISTICS: `${STATS_BUDGET}`,
+      // why: the gateway dials an upstream only for a request that names its host, and the suite sends none for feedback, so its origin is a port nothing listens on
+      GATEWAY_ORIGIN_FEEDBACK: 'http://127.0.0.1:9',
+      GATEWAY_HOST_FEEDBACK: 'feedback.example',
     })
     front = await started(gateway)
   })

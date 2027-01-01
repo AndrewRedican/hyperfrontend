@@ -6,6 +6,7 @@ import { parseChangelog } from '@/lib/changelog-parse'
 import { LIBRARIES } from '@/lib/content'
 import { demoHref, liveDemos } from '@/lib/demo-manifest'
 import { DOWNLOADS_ROUTE } from '@/lib/downloads-route'
+import { FEEDBACK_DELETION_ROUTE } from '@/lib/feedback/feedback-routes'
 import { getGuideIndex } from '@/lib/guides'
 import { docsNavigation, mainNavLinks } from '@/lib/navigation'
 import { SITE_URL } from '@/lib/site'
@@ -53,6 +54,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     // why: a live demo's page is reached from its catalogue card, one per live demo in the manifest
     ...liveDemos().map(demoHref),
     '/privacy',
+    // why: the feedback deletion page is linked from the privacy page and from a report's thanks, never from the navigation
+    FEEDBACK_DELETION_ROUTE,
     '/terms',
     // why: these pages exist but the sidebar navigation does not link them directly; validate-sitemap fails the build if one goes missing here
     '/docs/is-hyperfrontend-right-for-you',

@@ -36,9 +36,13 @@ describe('transformDocumentLinks', () => {
   it("removes the README's own pointer lines to the site and nothing else", () => {
     const readme = [
       'intro',
+      '👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/nexus/) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fnexus)',
       '• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/nexus/)',
       '• 👉 See [elsewhere](https://example.com)',
+      'Read the [docs](https://www.hyperfrontend.dev/docs/) 👉 here',
     ].join('\n')
-    expect(transformDocumentLinks(readme, 'library', 'nexus')).toBe(['intro', '• 👉 See [elsewhere](https://example.com)'].join('\n'))
+    expect(transformDocumentLinks(readme, 'library', 'nexus')).toBe(
+      ['intro', '• 👉 See [elsewhere](https://example.com)', 'Read the [docs](https://www.hyperfrontend.dev/docs/) 👉 here'].join('\n')
+    )
   })
 })

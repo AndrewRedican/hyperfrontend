@@ -53,3 +53,11 @@ railway config apply
 1. Declare the service with its volume, whose region and size are named, and each key it holds as `preserve()`. A key set by hand that this file does not name is planned for removal, which the provision step refuses, so a key is declared before it is set.
 2. Give each caller the address and its key by reference, as `shieldOf` and `logsOf` do. A reference to a key not yet set reads as empty.
 3. After the merge's deploy, generate each key with `openssl rand -base64 48` and set it on the service that holds it, and nowhere else. A caller reads its key at its next deploy, so redeploy the callers with the `railway-redeploy` workflow.
+
+## Adding a service behind the gateway
+
+The gateway holds the project's one custom domain for its services, `*.hyperfrontend.dev`, so every name under it reaches the gateway, which forwards a request by the host it names. A service behind the gateway has no public domain of its own, on Railway or at the registrar: its public name is a line in this file. The wildcard takes one of the two custom domains Railway's Hobby plan gives a service, however many services stand behind it.
+
+1. Declare the service as a private one, above, with the gateway's key for it read by reference, `${{gateway.GATEWAY_KEY_<NAME>}}`.
+2. Give the gateway `GATEWAY_ORIGIN_<NAME>`, the service's private address, `GATEWAY_HOST_<NAME>`, its name under `hyperfrontend.dev`, and `GATEWAY_KEY_<NAME>` as `preserve()`, and add the upstream to the gateway's code.
+3. Before the merge, set the gateway's key for it: a service that requires the key does not start without it.

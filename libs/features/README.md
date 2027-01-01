@@ -46,11 +46,7 @@
 
 Embed another team's app in your page over a typed, supervised channel, with each app shipped as one package a host installs.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/features/)
-
-• 👉 See [**API reference**](https://www.hyperfrontend.dev/docs/libraries/features/#api-reference)
-
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Ffeatures)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/features/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/features/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Ffeatures) · [**Architecture**](https://www.hyperfrontend.dev/docs/libraries/features/architecture/)
 
 ## What is @hyperfrontend/features?
 
@@ -214,7 +210,7 @@ The package also installs the `hf` command.
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/features)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/features.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 ## License
 

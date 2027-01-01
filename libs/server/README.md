@@ -43,9 +43,7 @@
 
 Build Node.js HTTP services that start, stop and fail cleanly, with sign-in, storage and scheduled jobs built in.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/server/)
-
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fserver)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/server/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/server/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fserver) · [**Architecture**](https://www.hyperfrontend.dev/docs/libraries/server/architecture/)
 
 ## What is @hyperfrontend/server?
 
@@ -239,7 +237,7 @@ The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/server)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/server.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 ## License
 

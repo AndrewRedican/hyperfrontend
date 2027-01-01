@@ -4,9 +4,7 @@
 
 <%= description %>
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/<%= libName %>/)
-
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=<%= packageNameEncoded %>)
+<%= linksLine %>
 
 ## What is <%= packageName %>?
 
@@ -63,6 +61,12 @@ import { /* exports */ } from '<%= packageName %>'
 | Linux            |    ✅     |
 | macOS            |    ✅     |
 | Windows          |    ✅     |
+
+## Part of hyperfrontend
+
+This library is part of the [hyperfrontend](<%= repositoryUrl %>) monorepo.
+
+<%= plainTextLine %>
 
 ## License
 

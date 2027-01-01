@@ -184,6 +184,8 @@ export interface GuideIndexEntry {
   priority: GuideMeta['priority']
   /** npm packages this guide concerns; the first entry is the one it is primarily about */
   packages: string[]
+  /** Symbols this guide teaches, verified against generated API data; how a package page tells a guide that demonstrates the package from one that only involves it. Absent from an index compiled before the field existed */
+  apis?: GuideApiRef[]
   /** How the guide's code examples are proven to execute */
   verification: GuideVerification
   /** Slug of the shipped demo this guide is built on, if any */

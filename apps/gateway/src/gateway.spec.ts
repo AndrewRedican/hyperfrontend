@@ -5,7 +5,7 @@ import { after, before } from 'node:test'
 import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
 import { createPromise } from '@hyperfrontend/immutable-api-utils/built-in-copy/promise'
 import { describe, expect, it } from '@hyperfrontend/testing'
-import { refuseGateway, requestLine, RUNS_HOST, RUNS_KEY, runGateway, STATS_HOST, useUpstreams } from './__test-utils__/run'
+import { FEEDBACK_HOST, refuseGateway, requestLine, RUNS_HOST, RUNS_KEY, runGateway, STATS_HOST, useUpstreams } from './__test-utils__/run'
 import { BADGE } from './__test-utils__/upstreams'
 
 /** The largest body either service takes: 8 MiB. */
@@ -109,6 +109,13 @@ describe('the gateway', () => {
 
     it('passes on a path the service claims for none of its routes, for its own tripwire to judge', async () => {
       expect((await gateway.send('/.env', { host: STATS_HOST })).status).toBe(404)
+    })
+  })
+
+  describe('in front of the feedback service', () => {
+    it('forwards a submission for its host to it with the target as sent', async () => {
+      const answer = await gateway.send('/v1/ratings', { method: 'POST', host: FEEDBACK_HOST, body: Buffer.from('{}') })
+      expect(received(answer.body)).toMatchObject({ upstream: 'feedback', method: 'POST', target: '/v1/ratings' })
     })
   })
 
@@ -249,12 +256,17 @@ describe('the gateway budget of answer bytes', () => {
 describe('the gateway at start', () => {
   const upstreams = useUpstreams()
 
-  it('refuses to start when both services are named by the same host', async () => {
+  it('refuses to start when two services are named by the same host', async () => {
     const refusal = await refuseGateway(upstreams, { env: { GATEWAY_HOST_STATISTICS: RUNS_HOST } })
     expect({ exitCode: refusal.exitCode, named: refusal.output.includes('GATEWAY_HOST_RUN_STATE and GATEWAY_HOST_STATISTICS') }).toEqual({
       exitCode: 1,
       named: true,
     })
+  })
+
+  it('names the pair when feedback shares a host with another service', async () => {
+    const refusal = await refuseGateway(upstreams, { env: { GATEWAY_HOST_FEEDBACK: STATS_HOST } })
+    expect(refusal.output.includes('GATEWAY_HOST_STATISTICS and GATEWAY_HOST_FEEDBACK')).toBe(true)
   })
 
   it('exits with code 1 when its port is taken', async () => {

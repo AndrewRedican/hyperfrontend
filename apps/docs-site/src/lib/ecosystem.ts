@@ -4,12 +4,22 @@ import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 /**
  * Identifier for one level of the ecosystem hierarchy.
  */
-export type EcosystemTierId = 'sdk' | 'messaging' | 'tooling' | 'primitives' | 'standalone' | 'utilities'
+export type EcosystemTierId = 'solutions' | 'tooling' | 'messaging' | 'runtime' | 'utilities'
+
+/**
+ * How close a package sits to the problem a reader arrives with, in the
+ * reader's own terms: a complete solution solves a whole problem, a focused
+ * library solves one part of one, and a single-purpose utility does one small
+ * thing. Every level sits at one altitude, and an altitude may hold several
+ * levels, so the finer distinctions between libraries survive the reframing.
+ */
+export type EcosystemAltitude = 'solution' | 'library' | 'utility'
 
 /**
  * How much visual weight a level's cards carry. Weight falls as the reader
- * descends, which is the whole point of the composition: the SDK is the thing
- * you install, and everything below it is the machinery that thing rests on.
+ * descends, which is the whole point of the composition: a complete solution
+ * is the thing you install, and everything below it is a part you can take on
+ * its own.
  */
 export type EcosystemEmphasis = 'apex' | 'strong' | 'medium' | 'soft'
 
@@ -19,7 +29,9 @@ export type EcosystemEmphasis = 'apex' | 'strong' | 'medium' | 'soft'
 export interface EcosystemTier {
   /** Stable identifier for the level */
   id: EcosystemTierId
-  /** Short label naming the level. The apex shows it as an eyebrow, every other level as a bead on the spine. */
+  /** The altitude the level sits at */
+  altitude: EcosystemAltitude
+  /** Short label naming what the level's packages are for, shown as a bead on the spine; empty when the altitude's heading already says it */
   label: string
   /** Visual weight the level's cards carry */
   emphasis: EcosystemEmphasis
@@ -32,6 +44,23 @@ export interface EcosystemTier {
 }
 
 /**
+ * What an altitude is called and what it promises, as the library index heads it.
+ */
+export interface EcosystemAltitudeLabel {
+  /** Heading */
+  heading: string
+  /** One line naming what a package at this altitude offers */
+  description: string
+}
+
+/** Every altitude's heading and promise, from the top down. */
+export const ECOSYSTEM_ALTITUDES: Readonly<Record<EcosystemAltitude, EcosystemAltitudeLabel>> = {
+  solution: { heading: 'Complete solutions', description: 'Each solves a whole problem and is adopted on its own.' },
+  library: { heading: 'Focused libraries', description: 'Each solves one part of a problem, inside the solutions or without them.' },
+  utility: { heading: 'Single-purpose utilities', description: 'Small packages that each do one thing.' },
+}
+
+/**
  * The HyperFrontend ecosystem, top to bottom.
  *
  * This is an editorial model of the packages, informed by the architecture but
@@ -40,93 +69,86 @@ export interface EcosystemTier {
  * this to the problem a visitor arrived with", so the reader can start at the
  * top and stop reading whenever they have found their altitude.
  *
- * Placement weighs six things, in this order. How broad the problem the
- * package solves is for someone building a micro-frontend. How high the
- * abstraction sits, from a platform capability down to a generic helper. What
- * role it plays inside `@hyperfrontend/features`. Whether it establishes a
- * platform concern of its own such as communication, boundaries, lifecycle,
- * security, building, or release. Whether it stands up on its own for an
- * audience that never touches a micro-frontend. And how foundational and
- * generic it is, which pushes a package down even when it is load-bearing.
+ * It is not product association either. The opening level holds the three
+ * packages that are complete solutions, which happen to be the products'
+ * anchors; which products a package belongs to is `PRODUCTS` in
+ * `products.ts`, a separate axis that this model never encodes.
+ *
+ * Placement weighs, in this order: how broad the problem the package solves
+ * is; how high the abstraction sits, from a whole capability down to a generic
+ * helper; whether it establishes a concern of its own such as building,
+ * release, communication, security or a service's runtime; whether it stands
+ * up on its own for a reader who never touches the rest of the ecosystem; and
+ * how foundational and generic it is, which pushes a package down even when it
+ * is load-bearing.
  *
  * Deliberately not weighed: import counts, dependency depth, lines of code,
- * age, or alphabetical order. `@hyperfrontend/immutable-api-utils` is the most
- * imported package in the flagship and still sits near the base, because what
- * it offers a consumer is narrow. `@hyperfrontend/builder` is invisible at
- * runtime and still leads its level, because it is the engine behind the
- * flagship's promise that a host installs one package and inherits nothing
- * else.
- *
- * The one considered inversion of the abstraction ladder: build-time tooling
- * sits above the runtime primitives, because breadth, flagship role, and
- * architectural significance all point that way, and because the flagship
- * describes its own scope as an SDK, a CLI, and a dev server rather than an
- * SDK alone.
+ * age, or alphabetical order. `@hyperfrontend/immutable-api-utils` is imported
+ * by almost every package and still sits among the utilities, because what it
+ * offers a consumer is narrow. Every `-utils` package is a utility and nothing
+ * else is, so the utilities level, the `/docs/libraries/utils` routes and the
+ * navigation's Utilities group always name the same packages.
  */
 export const ECOSYSTEM_TIERS: readonly EcosystemTier[] = [
   {
-    id: 'sdk',
-    label: 'Start here',
+    id: 'solutions',
+    altitude: 'solution',
+    label: '',
     emphasis: 'apex',
-    columns: 1,
-    topicLimit: 6,
-    packages: ['@hyperfrontend/features'],
-  },
-  {
-    id: 'messaging',
-    label: 'Cross-window messaging and transport',
-    emphasis: 'strong',
-    columns: 2,
-    topicLimit: 4,
-    // why: nexus leads because it is the session protocol every path through the SDK runs on, and it stands alone without an iframe, CLI, or build opinion attached; network-protocol follows as the encrypted envelope behind the seam nexus defines but leaves open.
-    packages: ['@hyperfrontend/nexus', '@hyperfrontend/network-protocol'],
+    columns: 3,
+    topicLimit: 3,
+    // why: the three complete solutions, in the order every surface presents the products (a codebase's life: how it is built, where it lives, what it composes into); a spec holds this order to PRODUCTS
+    packages: ['@hyperfrontend/workspace', '@hyperfrontend/forge', '@hyperfrontend/features'],
   },
   {
     id: 'tooling',
-    label: 'Build, release, and CLI tooling',
-    emphasis: 'medium',
+    altitude: 'library',
+    label: 'Build, test and release',
+    emphasis: 'strong',
     columns: 2,
     topicLimit: 3,
-    // why: what the `hf` command is made of, ordered by how large the problem is on its own: builder packages a feature, versioning owns commits through releases, project-scope is the file layer both of those stand on, questions is the prompt surface of a single command.
-    // why: testing closes the level because it is what every package here is tested with rather than a part of the `hf` command, so it belongs with the tooling without leading any of it.
+    // why: ordered by how large the problem is on its own: builder packages a library, versioning owns commits through releases, testing and linter check code, project-scope is the file layer the tools stand on, questions is the prompt surface of a single command.
     packages: [
       '@hyperfrontend/builder',
       '@hyperfrontend/versioning',
-      '@hyperfrontend/project-scope',
-      '@hyperfrontend/questions',
       '@hyperfrontend/testing',
       '@hyperfrontend/linter',
-      '@hyperfrontend/workspace',
-      '@hyperfrontend/forge',
+      '@hyperfrontend/project-scope',
+      '@hyperfrontend/questions',
     ],
   },
   {
-    id: 'primitives',
-    label: 'Primitives the runtime is built from',
+    id: 'messaging',
+    altitude: 'library',
+    label: 'Messaging and encryption',
     emphasis: 'medium',
     columns: 3,
     topicLimit: 3,
-    // why: the three browser-shipping packages the host and hostee runtimes are assembled out of, all understated by their names: json-utils validates the feature contract, ui-utils is the DOM under the presentation model, immutable-api-utils is the hardened-globals source both sides read from.
-    packages: ['@hyperfrontend/json-utils', '@hyperfrontend/ui-utils', '@hyperfrontend/immutable-api-utils'],
+    // why: nexus leads because it is a session protocol that stands alone without an iframe, CLI, or build opinion attached; network-protocol is the sealed envelope behind the seam nexus leaves open, and cryptography the cipher suite under that envelope, usable for any data.
+    packages: ['@hyperfrontend/nexus', '@hyperfrontend/network-protocol', '@hyperfrontend/cryptography'],
   },
   {
-    id: 'standalone',
-    label: 'Standalone runtime libraries',
-    emphasis: 'soft',
+    id: 'runtime',
+    altitude: 'library',
+    label: 'Services and application logic',
+    emphasis: 'medium',
     columns: 3,
-    topicLimit: 2,
-    // why: libraries that each solve a problem an application has whether or not it is a micro-frontend, ordered by how many readers arrive already having that problem; the SDK does not use and does not need the first three.
-    // why: server closes the level although the SDK's static serving is built on it, because what it offers a reader is an HTTP kernel for any Node.js service rather than a part of the micro-frontend runtime.
-    packages: ['@hyperfrontend/state-machine', '@hyperfrontend/logging', '@hyperfrontend/cryptography', '@hyperfrontend/server'],
+    topicLimit: 3,
+    // why: libraries that each solve a problem an application or a Node.js service has whatever else it uses, ordered by how many readers arrive already having that problem.
+    packages: ['@hyperfrontend/server', '@hyperfrontend/state-machine', '@hyperfrontend/logging'],
   },
   {
     id: 'utilities',
-    label: 'Single-purpose utilities',
+    altitude: 'utility',
+    label: '',
     emphasis: 'soft',
     columns: 3,
     topicLimit: 2,
-    // why: the base of the composition, and the widest level for that reason: packages that solve one thing and say so, ordered by the size of that one thing.
+    // why: the base of the composition, and the widest level for that reason, ordered by the size of the one thing each does: hardened built-ins, JSON validation and DOM helpers first, then the data, time, generation, text, list and function helpers.
     packages: [
+      '@hyperfrontend/immutable-api-utils',
+      '@hyperfrontend/json-utils',
+      '@hyperfrontend/ui-utils',
       '@hyperfrontend/data-utils',
       '@hyperfrontend/time-utils',
       '@hyperfrontend/random-generator-utils',
@@ -143,12 +165,41 @@ export const ECOSYSTEM_TIERS: readonly EcosystemTier[] = [
  *
  * This is the site's single answer to "which package matters most to someone
  * who has just arrived", so any surface with room for a handful of packages
- * rather than all of them ranks with this instead of keeping a list of its own.
+ * rather than all of them ranks with this instead of keeping a list of its own:
+ * the complete solutions first, then the focused libraries, then the utilities.
  */
 export const ECOSYSTEM_ORDER: readonly string[] = ECOSYSTEM_TIERS.flatMap((tier) => tier.packages)
 
-/** The package the hierarchy opens on: the SDK the rest of the site exists to explain. */
-export const FLAGSHIP_PACKAGE: string = ECOSYSTEM_ORDER[0]
+/**
+ * The altitude a package sits at.
+ *
+ * @param packageName - npm package name
+ * @returns The altitude of the level that places it; a package no level names counts as a focused library
+ *
+ * @example
+ * ```typescript
+ * ecosystemAltitude('@hyperfrontend/forge') // 'solution'
+ * ecosystemAltitude('@hyperfrontend/list-utils') // 'utility'
+ * ```
+ */
+export function ecosystemAltitude(packageName: string): EcosystemAltitude {
+  return ECOSYSTEM_TIERS.find((tier) => tier.packages.includes(packageName))?.altitude ?? 'library'
+}
+
+/**
+ * The anchor a level's section carries on the library index, for links from elsewhere on the site.
+ *
+ * @param tier - The level whose section is linked, by its identifier
+ * @returns The section's id
+ *
+ * @example
+ * ```typescript
+ * `/docs/libraries#${levelAnchor({ id: 'tooling' })}` // '/docs/libraries#level-tooling'
+ * ```
+ */
+export function levelAnchor(tier: Pick<EcosystemTier, 'id'>): string {
+  return `level-${tier.id}`
+}
 
 /** Position lookup backing {@link ecosystemRank}. */
 const RANK_BY_PACKAGE = createMap(ECOSYSTEM_ORDER.map((packageName, index): [string, number] => [packageName, index]))

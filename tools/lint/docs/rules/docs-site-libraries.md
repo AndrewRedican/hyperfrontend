@@ -63,7 +63,7 @@ Listed, but placed on no level of the ecosystem hierarchy:
 
 ```typescript
 // ecosystem.ts - @hyperfrontend/logging appears on no level
-export const ECOSYSTEM_TIERS = [{ id: 'sdk', label: 'Start here', packages: ['@hyperfrontend/features'] }]
+export const ECOSYSTEM_TIERS = [{ id: 'solutions', altitude: 'solution', label: '', packages: ['@hyperfrontend/features'] }]
 // Error: Publishable library '@hyperfrontend/logging' (libs/logging) is not placed on any level of ECOSYSTEM_TIERS
 ```
 

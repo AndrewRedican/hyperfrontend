@@ -4,7 +4,7 @@
  *
  * The site reads the run state and the statistics service in the browser, and both answer only the origins the deployed site is served
  * from; the deployed demos, likewise, let only the deployed site frame them. So a plain local server draws those pages empty. A review
- * stands one port in front of the site that also relays the two services, which makes every read same-origin, and with `--demos` it
+ * stands one port in front of the site that also relays the services, which makes every read same-origin, and with `--demos` it
  * relays each deployed demo on a port of its own, which the site is pointed at. `--built` reviews a static export built for the
  * review, served as the deployed site's static host serves it, in place of the dev server.
  *
@@ -51,6 +51,7 @@ const BUILD_TURN = join(REVIEW_ROOT, 'build.lock')
 const SERVICE_ROUTES = [
   { name: 'runs', prefix: '/__runs', variable: 'NEXT_PUBLIC_RUN_STATE_ORIGIN' },
   { name: 'stats', prefix: '/__stats', variable: 'NEXT_PUBLIC_STATISTICS_ORIGIN' },
+  { name: 'feedback', prefix: '/__feedback', variable: 'NEXT_PUBLIC_FEEDBACK_ORIGIN' },
 ] as const
 
 /** What a build reads that the docs generation writes, each with the command that writes it, since a review build never regenerates. */
@@ -80,8 +81,8 @@ interface DeclaredOrigins {
  */
 async function declaredOrigins(): Promise<DeclaredOrigins> {
   for (const variable of ['NEXT_PUBLIC_SITE_URL', ...SERVICE_ROUTES.map((route) => route.variable)]) delete process.env[variable]
-  const { RUN_STATE_ORIGIN, SITE_URL, STATISTICS_ORIGIN } = await import('../src/lib/site')
-  const deployed: Record<string, string> = { runs: RUN_STATE_ORIGIN, stats: STATISTICS_ORIGIN }
+  const { FEEDBACK_ORIGIN, RUN_STATE_ORIGIN, SITE_URL, STATISTICS_ORIGIN } = await import('../src/lib/site')
+  const deployed: Record<string, string> = { runs: RUN_STATE_ORIGIN, stats: STATISTICS_ORIGIN, feedback: FEEDBACK_ORIGIN }
   return { site: SITE_URL, services: SERVICE_ROUTES.map((route) => ({ ...route, deployed: deployed[route.name] ?? '' })) }
 }
 

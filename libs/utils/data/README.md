@@ -43,8 +43,7 @@
 
 Walk, compare, clone and search nested data, following circular references and classes you register, such as Map or your own models.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/data/)
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fdata-utils)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/data/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/utils/data/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fdata-utils)
 
 ## What is @hyperfrontend/data-utils?
 
@@ -200,7 +199,7 @@ One runtime dependency, [`@hyperfrontend/immutable-api-utils`](https://www.hyper
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/utils/data)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/utils/data.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 ## License
 

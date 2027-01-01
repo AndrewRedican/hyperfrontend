@@ -46,8 +46,7 @@
 
 Runs the tasks of a TypeScript monorepo and releases its packages from a graph of what reaches what.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/workspace/)
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fworkspace)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/workspace/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/workspace/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fworkspace) · [**Architecture**](https://www.hyperfrontend.dev/docs/libraries/workspace/architecture/)
 
 ## What is @hyperfrontend/workspace?
 
@@ -161,7 +160,7 @@ The Node.js floor follows the [Node.js support policy](https://www.hyperfrontend
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/workspace)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/workspace.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 ## License
 

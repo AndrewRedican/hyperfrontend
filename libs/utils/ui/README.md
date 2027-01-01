@@ -43,9 +43,7 @@
 
 DOM utilities that hand back their own teardown, for embeds, overlays and scripts that run without a framework.
 
-• 👉 See [**documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/ui/)
-• 👉 See [**API reference**](https://www.hyperfrontend.dev/docs/libraries/utils/ui/#api-reference)
-• 👉 See [**guides & tutorials**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fui-utils)
+👉 [**Documentation**](https://www.hyperfrontend.dev/docs/libraries/utils/ui/) · [**API reference**](https://www.hyperfrontend.dev/docs/libraries/utils/ui/#api-reference) · [**Guides**](https://www.hyperfrontend.dev/docs/guides/?package=%40hyperfrontend%2Fui-utils)
 
 ## What is @hyperfrontend/ui-utils?
 
@@ -176,7 +174,7 @@ Built for the browser. [`/color`](https://www.hyperfrontend.dev/docs/libraries/u
 
 This library is part of the [hyperfrontend](https://github.com/AndrewRedican/hyperfrontend) monorepo.
 
-**📖 [Full documentation](https://www.hyperfrontend.dev/docs/libraries/utils/ui)**
+The documentation is also published as plain [Markdown](https://www.hyperfrontend.dev/docs/libraries/utils/ui.md), indexed with the rest of the site in [llms.txt](https://www.hyperfrontend.dev/llms.txt).
 
 ## License
 

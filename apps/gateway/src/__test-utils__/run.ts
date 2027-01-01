@@ -21,15 +21,20 @@ export const RUNS_HOST = 'runs.example'
 /** The host a request for the statistics stand-in names. */
 export const STATS_HOST = 'stats.example'
 
+/** The host a request for the feedback stand-in names. */
+export const FEEDBACK_HOST = 'feedback.example'
+
 /** The key the specs give the gateway for the run-state stand-in. */
 export const RUNS_KEY = 'a-gateway-key-of-run-state-of-32-characters'
 
-/** The two stand-ins the gateway of a spec file forwards to. */
+/** The three stand-ins the gateway of a spec file forwards to. */
 export interface Upstreams {
   /** The run-state stand-in. */
   readonly runs: StandIn
   /** The statistics stand-in. */
   readonly stats: StandIn
+  /** The feedback stand-in. */
+  readonly feedback: StandIn
 }
 
 /** How a gateway that refused to start ended. */
@@ -117,18 +122,18 @@ afterEach(() => stopLeft((run) => !held.has(run)))
 after(() => stopLeft(() => true))
 
 /**
- * Starts the two stand-ins before the spec file's tests and stops them after, once every gateway the file started has stopped.
+ * Starts the three stand-ins before the spec file's tests and stops them after, once every gateway the file started has stopped.
  *
  * @returns The stand-ins, filled in once the hook has run.
  */
 export function useUpstreams(): Upstreams {
   const upstreams = {} as Upstreams
   before(async () => {
-    assign(upstreams, { runs: await standIn('run-state'), stats: await standIn('statistics') })
+    assign(upstreams, { runs: await standIn('run-state'), stats: await standIn('statistics'), feedback: await standIn('feedback') })
   })
   after(async () => {
     await stopLeft(() => true)
-    await promiseAll([upstreams.runs?.close(), upstreams.stats?.close()])
+    await promiseAll([upstreams.runs?.close(), upstreams.stats?.close(), upstreams.feedback?.close()])
   })
   return upstreams
 }
@@ -159,6 +164,8 @@ function launch(upstreams: Upstreams, options: RunOptions): Launched {
       GATEWAY_KEY_RUN_STATE: RUNS_KEY,
       GATEWAY_ORIGIN_STATISTICS: upstreams.stats.origin,
       GATEWAY_HOST_STATISTICS: STATS_HOST,
+      GATEWAY_ORIGIN_FEEDBACK: upstreams.feedback.origin,
+      GATEWAY_HOST_FEEDBACK: FEEDBACK_HOST,
       ...options.env,
     },
     platform: process.platform,

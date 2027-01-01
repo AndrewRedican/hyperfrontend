@@ -17,7 +17,7 @@ export interface Catalogue {
   readonly description: string
 }
 
-/** Every guide and tutorial, grouped by the kind of help each gives. */
+/** Every guide and tutorial, grouped by the problem each solves. */
 export const GUIDES_CATALOGUE: Catalogue = freeze({
   route: '/docs/guides',
   title: 'Guides & Tutorials',
@@ -32,12 +32,12 @@ export const ARTICLES_CATALOGUE: Catalogue = freeze({
   description: 'Long-form writing on microfrontend architecture, integration boundaries, and the reasoning behind hyperfrontend.',
 })
 
-/** Every published package outside the utilities, and the utilities' own catalogue. */
+/** Every published package, from the complete solutions down to the single-purpose utilities. */
 export const LIBRARIES_CATALOGUE: Catalogue = freeze({
   route: '/docs/libraries',
   title: 'Libraries',
   description:
-    'The HyperFrontend package ecosystem, from the features SDK down to the messaging, build, and utility packages underneath it.',
+    'Every HyperFrontend package: the three complete solutions, the focused libraries for building, messaging and services, and the single-purpose utilities.',
 })
 
 /** Every utility package. */
