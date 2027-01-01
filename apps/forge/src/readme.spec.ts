@@ -18,6 +18,9 @@ import { SPEC_SETTINGS } from './__test-utils__/settings'
 /** This repository's README, the first the instance will show. */
 const REPOSITORY_README = readFileSync(fileURLToPath(createURL('../../../README.md', import.meta.url)), 'utf8')
 
+/** The README's second-level headings, as the renderer writes them: read from the README, so a rewrite of it cannot strand the spec. */
+const REPOSITORY_HEADINGS = [...REPOSITORY_README.matchAll(/^## (.+)$/gm)].map(([, text]) => `<h2>${text}</h2>`)
+
 /** The most Markdown Forge renders, which is the most a hostile README can make the parser read. */
 const MOST_BYTES = 65536
 
@@ -68,11 +71,11 @@ describe('a README on the linter’s parser', () => {
     work.remove()
   })
 
-  it('shows this repository’s README as its headings, paragraphs and code', async () => {
+  it('shows this repository’s README with each of its headings', async () => {
     const shown = await waitUntil(
       async () => {
         const text = await page('/spec/readme')
-        return text.includes('<h2>Get started</h2>') ? text : undefined
+        return REPOSITORY_HEADINGS.every((heading) => text.includes(heading)) ? text : undefined
       },
       { timeout: RENDER_MS, interval: 100 }
     )
