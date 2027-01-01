@@ -136,6 +136,7 @@ export default [
             '@hyperfrontend/string-utils',
             '@hyperfrontend/time-utils',
             '@hyperfrontend/ui-utils',
+            '@hyperfrontend/versioning',
             // The demo shells are installed from the artifact host by URL, outside the workspace project graph,
             // so dependency-checks would auto-remove them; exact names required — list
             // each demo shell here
