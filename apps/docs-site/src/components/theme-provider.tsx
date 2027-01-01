@@ -71,9 +71,6 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     return () => mediaQuery.removeEventListener('change', handleChange)
   }, [theme, mounted])
 
-  if (!mounted) {
-    return <>{children}</>
-  }
-
-  return <ThemeContext.Provider value={{ theme, setTheme, resolvedTheme }}>{children}</ThemeContext.Provider>
+  // why: the provider wraps the children on every render and only its value waits for the mount; a different element around them after the mount made React discard the hydrated page and build all of it again
+  return <ThemeContext.Provider value={mounted ? { theme, setTheme, resolvedTheme } : defaultContext}>{children}</ThemeContext.Provider>
 }
