@@ -13,6 +13,7 @@ import { PRODUCT_PITCHES } from '@/lib/product-pitch'
 import { getProduct, PRODUCTS } from '@/lib/products'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { SolutionStructuredData } from '../solution-structured-data'
 import { ChangeRail } from './change-rail'
 import { WORKSPACE_LEADING_SITUATIONS } from './leading-situations'
 import { ProofSection } from './proof-section'
@@ -56,6 +57,7 @@ export function WorkspacePage() {
 
   return (
     <div className="flex min-h-screen flex-col">
+      <SolutionStructuredData product={product} />
       <PageAccent hue={packageAccentHue(product.packageName)} />
       <Header />
       <main id="main-content" className={`${WORKSPACE_SCOPE.slice(1)} flex-1`}>

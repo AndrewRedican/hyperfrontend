@@ -1,148 +1,87 @@
 ---
 name: pr-description
-description: Generate a PR description and write it to PR.md by comparing the current branch against main. Use when creating a pull request, writing PR descriptions, drafting PR copy, or generating PR.md. Reads the conversation that produced the branch for the why, then commit messages, then lightly inspects diffs only when further context improves accuracy. Writes a high-level cause-and-effect narrative for a reader with no context, never a commit-by-commit list.
+description: Write a pull request's title and description to PR.md by comparing the current branch against main. Use when creating a pull request, writing or revising a PR description, drafting PR copy, or generating PR.md. Takes the why from the conversation that produced the branch and the what from its commits, opens with the value in plain words, states each fact once, and cuts the draft before writing it.
 ---
 
-# PR Description Maker
+# PR Description
 
-Compare current branch against `main`, fill the PR template, generate a Title Case PR title, and write to `PR.md`.
+The reader has no context and reads top down. The opening tells them what merging does; each section after it owns one kind of fact, so nothing is said twice.
 
----
+## Paths
 
-## Reference Locations
+| Role     | Path                               |
+| -------- | ---------------------------------- |
+| Template | `.github/PULL_REQUEST_TEMPLATE.md` |
+| Output   | `PR.md` (repo root, untracked)     |
 
-| Item        | Path                               |
-| ----------- | ---------------------------------- |
-| PR Template | `.github/PULL_REQUEST_TEMPLATE.md` |
-| Output file | `PR.md` (repo root)                |
+## Gather
 
----
-
-## Voice
-
-**Reader has no context.** The description is one cause-and-effect narrative: the situation, the decision, what landed, the value. A reader must see why each change follows from the last without opening the diff.
-
-| Rule                          | Means                                                                                                           |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| **Business value first**      | Open with what the repo, its users or its operators gain                                                        |
-| **What = load-bearing only**  | The few changes the outcome rests on; supporting edits ride under them or are omitted                           |
-| **Why from the conversation** | The session (and related ones) that produced the branch holds the decisions; commits hold only the what         |
-| **No commit dump**            | Never one bullet per commit; itemize only where the template has bullets, and then by concern                   |
-| **Decisions, not activity**   | "typedoc cannot take minimatch 11, so the gate moves to high" not "bumped glob, tried an override, reverted it" |
-| **Shipped names only**        | Name only what a reviewer finds in the code; describe internal tracking in plain words                          |
-
----
-
-## Workflow
-
-### Step 0 — Read the conversation
-
-Before any git command: the thread that produced the branch (and any session it refers to) is the source of the why, the rejected alternatives and the acceptance evidence. Note each decision and what forced it; the description is built from these, commits only confirm the what.
-
-### Step 1 — Read commit messages
+1. **The conversation** that produced the branch, and any session it names: the decisions, what forced each, and the evidence that it works. Commits hold only the what.
+2. The full commit list. Branches here often carry 50 to 100 commits.
 
 ```bash
 git log main..HEAD --oneline
-```
-
-Read the **full** list. PRs in this repo routinely span 50–100 commits; never assume the set is small.
-
----
-
-### Step 2 — Assess scope via stat
-
-```bash
 git diff main --stat
 ```
 
-Scan affected files and line-change counts to understand areas of the codebase touched. This is usually sufficient.
+3. A file's diff only where the commits and the stat leave the what unclear: `git diff main -- <path>`.
 
----
+## Sections
 
-### Step 3 — Inspect diffs (only when needed)
+Each fact lives in the one section that owns it.
 
-Read actual diffs **only** when commit messages and stat output leave ambiguity that would meaningfully improve description accuracy. Prefer targeted per-file reads over broad full-diff output.
+| Section                              | Owns                                                                                           | Length                                    |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `## Description`                     | The opening, then the decisions a reviewer would question, each with what forced it            | Opening ≤ 3 sentences; ≤ 200 words in all |
+| `## Type of Change`                  | The matching emoji labels from the template's list                                             | One line                                  |
+| `## Changes Made`                    | Where to look: one bullet per area a reviewer inspects, naming the area and what changed in it | ≤ 8 bullets, one line each                |
+| `## Testing`                         | Evidence the change works that a reviewer cannot see in the diff                               | ≤ 4 bullets                               |
+| `## Additional Notes`                | What a reviewer or the merger must act on: a deploy order, a follow-up, a known remainder      | Only when there is one                    |
+| `## Checklist`, `## CLA Requirement` | The template's text, unchanged                                                                 | As given                                  |
+| `## AI Assistance`                   | `Claude was used to write code changes and this PR description under my direct supervision.`   | As given                                  |
 
-```bash
-git diff main -- <path/to/file>
-```
+**Remove** every other section that has nothing to own, heading and comments with it: Related Issue (no issue in the commits or branch name), Screenshots/Videos (no visual change), and any of the above left empty.
 
-Do not read every changed file — use judgment.
+## The Opening
 
----
+What the repository, its users or its operators gain once this merges, in plain words.
 
-### Step 4 — Fill the PR template
+| Rule          | Means                                                                          |
+| ------------- | ------------------------------------------------------------------------------ |
+| Own words     | Say what changes for someone; never a list of features or commits              |
+| No code names | No file, function, route, package or commit type; those belong in Changes Made |
+| Stands alone  | A reader who stops here knows what merging does and why it is worth it         |
 
-Read `.github/PULL_REQUEST_TEMPLATE.md` and populate each section:
+✓ `Visitors now meet HyperFrontend as three solutions, named and linked the same way on every page, and a shared link shows a card for the page it points to.`
+✗ `This branch settles the vocabulary first. Then the surfaces a visitor meets follow from it: header, landing, navigation, footer, feedback, badges…`
 
-| Section                 | Action                                                                                                        |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `## Description`        | Value first, then the load-bearing what and the why as one cause-and-effect narrative (see Voice)             |
-| `## Related Issue`      | Include only if an issue number is referenced in commits or the branch name; otherwise **remove**             |
-| `## Type of Change`     | Uncomment only the relevant emoji lines; remove the rest                                                      |
-| `## Changes Made`       | One bullet per concern a reviewer must inspect, judged, **never** one per commit                              |
-| `## Testing`            | Fill if test files were changed or testing context is derivable; otherwise **remove**                         |
-| `## Screenshots/Videos` | Include only if UI/visual changes are evident; otherwise **remove**                                           |
-| `## Checklist`          | Always keep; leave checkboxes as-is                                                                           |
-| `## AI Assistance`      | Always fill: `Claude was used to write code changes and this PR description under my direct supervision.`     |
-| `## Additional Notes`   | Include only if there are breaking changes, performance notes, or special reviewer info; otherwise **remove** |
-| `## CLA Requirement`    | Always keep                                                                                                   |
+## Decisions
 
-**Remove** any section (heading + HTML comments + body) whose content would be empty or not applicable.
+Only a decision a reviewer would otherwise question, in one or two sentences: what was chosen and what forced it.
 
----
+✓ `The routes move to /solutions with no redirects: they went live a day earlier, and keeping both would leave two names for one page.`
+✗ `Bumped glob, tried an override, reverted it, then moved the gate.` (activity, not a decision)
 
-### Step 5 — Generate the PR title
+Name only what ships; describe internal tracking in plain words.
 
-Rules:
+## Title
 
-- **Title Case** — capitalize principal words
-- **Short and concise** — ≤72 characters preferred
-- **No conventional commit prefix** — no `feat:`, `fix:`, `chore:` etc.
-- Represents the whole PR scope, not any single commit
+Title Case, ≤ 72 characters, no conventional-commit prefix, covering the whole branch. Print it before writing the file: `PR Title: <title>`. It never goes inside `PR.md`.
 
-Print the title **before** writing the file:
+## Edit Before Writing
 
-```
-PR Title: <Title Goes Here>
-```
+Reread the draft as its editor, then cut:
 
----
+- A fact stated in two sections: keep it where the table says it belongs.
+- A sentence the diff already says plainly.
+- Activity: what was tried, in what order.
+- Any placeholder or template comment still standing.
 
-### Step 6 — Write PR.md
+## Checklist
 
-Write the completed template to `PR.md` in the repo root.
-
-- Do **not** include the PR title inside `PR.md`; it is printed only in the chat message.
-- Strip all remaining unfilled HTML comment placeholders.
-
----
-
-## Section Removal Reference
-
-| Section            | Remove when                                                | Always keep |
-| ------------------ | ---------------------------------------------------------- | ----------- |
-| Related Issue      | No issue found in commits or branch name                   |             |
-| Testing            | No tests changed and no testing context is derivable       |             |
-| Screenshots/Videos | No UI or visual changes present                            |             |
-| Additional Notes   | No breaking changes, perf impact, or special reviewer info |             |
-| Description        |                                                            | ✓           |
-| Type of Change     |                                                            | ✓           |
-| Changes Made       |                                                            | ✓           |
-| Checklist          |                                                            | ✓           |
-| AI Assistance      |                                                            | ✓           |
-| CLA Requirement    |                                                            | ✓           |
-
----
-
-## Definition of Done
-
-- [ ] Conversation read; every decision in the description traces to it
-- [ ] Description opens with value and reads as cause → effect for a context-free reader
-- [ ] Title and description name only what ships
-- [ ] `git log main..HEAD --oneline` executed and full list reviewed
-- [ ] `git diff main --stat` reviewed
-- [ ] Diffs read selectively only where ambiguity warranted it
-- [ ] All inapplicable template sections removed
-- [ ] PR title printed in Title Case with no conventional commit prefix
-- [ ] `PR.md` written to repo root with no unfilled placeholders
+- [ ] Every decision in the description traces to the conversation
+- [ ] The opening is ≤ 3 sentences, in plain words, with no code names, and stands alone
+- [ ] No fact appears in two sections
+- [ ] The section lengths in the table hold
+- [ ] Empty sections removed; no placeholder left
+- [ ] Title printed, Title Case, no prefix; not in `PR.md`

@@ -14,7 +14,7 @@ import { readSection } from './readme-sections'
  * on the other side of the link, and deliberately says nothing about whether
  * the entry came from the guide corpus, a README, or this file.
  */
-export type RelatedKind = 'Product' | 'Architecture' | 'Tutorial' | 'How-to' | 'Troubleshooting' | 'Recipe' | 'Package'
+export type RelatedKind = 'Solution' | 'Architecture' | 'Tutorial' | 'How-to' | 'Troubleshooting' | 'Recipe' | 'Package'
 
 /**
  * One onward link from a package page.
@@ -191,7 +191,7 @@ export function rankRelatedReading(sources: RelatedReadingSources): RelatedReadi
   const entries: RelatedEntry[] = []
 
   sources.products.forEach((product, index) => {
-    entries.push({ href: sources.productHrefs[index], title: product.name, blurb: product.proposition, kind: 'Product' })
+    entries.push({ href: sources.productHrefs[index], title: product.name, blurb: product.proposition, kind: 'Solution' })
   })
 
   if (sources.architectureHref !== null) {

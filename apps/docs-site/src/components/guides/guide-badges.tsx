@@ -1,4 +1,5 @@
 import type { GuideIndexEntry } from '@/lib/guides'
+import { PILL_ICON_CLASS, PILL_SHAPE_CLASS } from '@/components/guides/pill-shape'
 
 const TYPE_LABELS = {
   tutorial: 'Tutorial',
@@ -20,21 +21,36 @@ interface GuideTypeBadgeProps {
 }
 
 /**
- * Small pill naming a guide's document type.
+ * Pill naming a guide's document type, shaped like every other pill in a guide's metadata row.
  * @param props - Component props
  * @param props.type - Diátaxis-aligned guide type
  * @returns The rendered badge
  */
 export function GuideTypeBadge({ type }: GuideTypeBadgeProps) {
+  return <span className={`${PILL_SHAPE_CLASS} font-medium ${TYPE_STYLES[type]}`}>{TYPE_LABELS[type]}</span>
+}
+
+interface GuideComplexityBadgeProps {
+  /** How much the guide asks of its reader, as its front matter words it */
+  complexity: string
+}
+
+/**
+ * Neutral pill naming how much a guide asks of its reader, shaped like every
+ * other pill in a guide's metadata row.
+ * @param props - Component props
+ * @param props.complexity - How much the guide asks of its reader
+ * @returns The rendered badge
+ */
+export function GuideComplexityBadge({ complexity }: GuideComplexityBadgeProps) {
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${TYPE_STYLES[type]}`}>
-      {TYPE_LABELS[type]}
+    <span className={`${PILL_SHAPE_CLASS} bg-slate-100 font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-400`}>
+      {complexity}
     </span>
   )
 }
 
-const VERIFICATION_BADGE_CLASS =
-  'inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200'
+const VERIFICATION_BADGE_CLASS = `${PILL_SHAPE_CLASS} bg-emerald-100 font-medium text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200`
 
 interface VerificationBadgeProps {
   /** How the guide's code examples are proven to execute */
@@ -62,7 +78,7 @@ export function VerificationBadge({ verification, compact = false }: Verificatio
   if (compact) {
     return (
       <span className={VERIFICATION_BADGE_CLASS} title={`${label}${verifiedOn ? ` · ${verifiedOn}` : ''}. ${explanation}.`}>
-        <CheckIcon className="h-3 w-3" />
+        <CheckIcon className={PILL_ICON_CLASS} />
         {verification.kind === 'demo' ? 'From a demo' : 'Verified'}
       </span>
     )
@@ -70,7 +86,7 @@ export function VerificationBadge({ verification, compact = false }: Verificatio
 
   return (
     <span className={VERIFICATION_BADGE_CLASS} title={explanation}>
-      <CheckIcon className="h-3 w-3" />
+      <CheckIcon className={PILL_ICON_CLASS} />
       {label}
       {verifiedOn ? <span className="font-normal opacity-75">· {verifiedOn}</span> : null}
     </span>

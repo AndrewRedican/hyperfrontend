@@ -92,7 +92,7 @@ export const UMBRELLA: Umbrella = {
   name: 'HyperFrontend',
   proposition: 'Build on your own terms.',
   tagline:
-    'Own how your code is built, where it lives and how your applications come together. Each product stands on its own, and so does every library.',
+    'Own how your code is built, where it lives and how your applications come together. Each solution stands on its own, and so does every library.',
   description:
     'Open-source TypeScript tooling to build and release a monorepo, host its Git repositories yourself, and compose applications from independently deployed parts, plus the focused libraries they are made from.',
   librariesRoute: '/docs/libraries',
@@ -113,7 +113,7 @@ export const PRODUCTS: readonly Product[] = [
     proposition: 'Organise, build, test, version and release your repository.',
     summary:
       'The hf command runs the tasks of a TypeScript monorepo, runs only what a change affects and says why, and versions and publishes packages from their conventional commits.',
-    route: '/products/workspace',
+    route: '/solutions/workspace',
     page: 'live',
     docsRoute: '/docs/libraries/workspace',
     architectureRoute: '/docs/libraries/workspace/architecture',
@@ -149,7 +149,7 @@ export const PRODUCTS: readonly Product[] = [
     proposition: 'Host your code where you choose and mirror it where you need it.',
     summary:
       'A Git host you run yourself as one Node.js process on one disk: it decides who may read and push each repository, shows them as web pages, mirrors them to GitHub or any other host, and backs itself up.',
-    route: '/products/forge',
+    route: '/solutions/forge',
     page: 'live',
     docsRoute: '/docs/libraries/forge',
     architectureRoute: '/docs/libraries/forge/architecture',
@@ -177,7 +177,7 @@ export const PRODUCTS: readonly Product[] = [
     proposition: 'Compose applications that develop and deploy independently.',
     summary:
       'A host embeds another team’s app over a typed, supervised channel, whatever framework either is written in, and each app ships as one package the host installs.',
-    route: '/products/features',
+    route: '/solutions/features',
     page: 'live',
     docsRoute: '/docs/libraries/features',
     architectureRoute: '/docs/libraries/features/architecture',

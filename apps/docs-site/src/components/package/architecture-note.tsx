@@ -52,7 +52,7 @@ export function ArchitectureNote({ html, title, anchor, fullHref }: Architecture
             href={fullHref}
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-600 hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300"
           >
-            Read the full architecture <span aria-hidden="true">→</span>
+            Read the full architecture
           </Link>
         </p>
       ) : null}

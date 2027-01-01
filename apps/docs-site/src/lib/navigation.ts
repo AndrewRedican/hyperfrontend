@@ -21,6 +21,8 @@ export interface NavItem {
   product?: ProductId
   /** Whether the entry is a page of prose about a product, such as its quick start, rather than an import path */
   page?: boolean
+  /** A word the label carries in a quieter weight, naming what the entry is where its group does not already say so */
+  qualifier?: string
 }
 
 /** Kind of icon a navigation entry shows: a published package or product, an architecture document, a page of prose, a submodule, or an isomorphic entry's shared page. */
@@ -64,7 +66,7 @@ export function getNavIconKind(item: NavItem, insidePackage: boolean): NavIconKi
  *
  * @example
  * ```typescript
- * navMarkPackage({ slug: 'Forge', product: 'forge', href: '/products/forge' }) // '@hyperfrontend/forge'
+ * navMarkPackage({ slug: 'Forge', product: 'forge', href: '/solutions/forge' }) // '@hyperfrontend/forge'
  * ```
  */
 export function navMarkPackage(item: NavItem): string | undefined {
@@ -572,8 +574,8 @@ const utilsLibraries: NavItem[] = [
 ]
 
 /**
- * Pages of prose that introduce a product, listed under it ahead of its
- * package's entry points. Only Features has any today: its quick start and the
+ * Pages of prose that introduce a product, listed under it after its package
+ * overview. Only Features has any today: its quick start and the
  * two concept pages a host and a feature author read before the reference.
  */
 const PRODUCT_PAGES: Readonly<Record<ProductId, readonly NavItem[]>> = {
@@ -593,14 +595,39 @@ const packageEntries: readonly NavItem[] = [...coreLibraries, ...supportingLibra
 const ANCHOR_PACKAGES = createSet(PRODUCTS.map((product) => product.packageName))
 
 /**
+ * Order a product's children so its package overview leads.
+ *
+ * The package is the way into everything the product ships, so it is pinned
+ * first, whatever order the pages of prose beside it are written in; those
+ * keep their own order after it. The sort is stable, so only the package moves.
+ *
+ * @param children - The product's child entries in any order
+ * @returns The same entries, package entries first
+ *
+ * @example
+ * ```typescript
+ * overviewFirst([{ slug: 'Quick start', page: true }, { slug: 'features', packageName: '@hyperfrontend/features' }])
+ * // [{ slug: 'features', … }, { slug: 'Quick start', … }]
+ * ```
+ */
+export function overviewFirst(children: readonly NavItem[]): NavItem[] {
+  return [...children].sort((a, b) => Number(Boolean(b.packageName)) - Number(Boolean(a.packageName)))
+}
+
+/**
  * One product's entry: the product by name, carrying its anchor package's
  * pages beneath it.
  *
  * While the product's own page is planned, {@link productHref} is the anchor
  * package's documentation, so the entry is that package's entry renamed for
  * the product, and no route gets two entries. Once the page is live, the entry
- * links to it and the package becomes its child, with the product's pages of
- * prose ahead of it either way.
+ * links to it and the package becomes its child, pinned ahead of the product's
+ * pages of prose by {@link overviewFirst}.
+ *
+ * The package then sits one step below an entry of the same name and mark, so
+ * it carries the qualifier `package`: the product entry introduces, the package
+ * entry documents what a reader installs. Under Libraries every entry is a
+ * package, so none there needs saying.
  *
  * @param productId - Identifier of the product the entry introduces
  * @returns The navigation entry for it
@@ -610,7 +637,14 @@ function productEntry(productId: ProductId): NavItem {
   const anchor = packageEntries.find((item) => item.packageName === product.packageName)
   const pages = PRODUCT_PAGES[productId]
   if (anchor === undefined) return { slug: product.name, href: productHref(product), product: productId, children: [...pages] }
-  if (product.page === 'live') return { slug: product.name, href: productHref(product), product: productId, children: [...pages, anchor] }
+  if (product.page === 'live') {
+    return {
+      slug: product.name,
+      href: productHref(product),
+      product: productId,
+      children: overviewFirst([...pages, { ...anchor, qualifier: 'package' }]),
+    }
+  }
   return { ...anchor, slug: product.name, product: productId, children: [...pages, ...(anchor.children ?? [])] }
 }
 

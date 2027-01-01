@@ -12,7 +12,7 @@ import { Header } from '@/components/header'
 import { packageAccentHue } from '@/components/package/package-accents'
 import { PackageIcon } from '@/components/package/package-icon'
 import { moreLiveDemos } from '@/lib/demo-catalogue'
-import { BOUNDARY_LABELS, CAPABILITY_LABELS, DEMO_MANIFEST, DEMOS_ROUTE, demoHref, liveDemos } from '@/lib/demo-manifest'
+import { BOUNDARY_LABELS, CAPABILITY_LABELS, DEMO_MANIFEST, DEMOS_PRODUCT, DEMOS_ROUTE, demoHref, liveDemos } from '@/lib/demo-manifest'
 import { getPageMetadata } from '@/lib/metadata'
 import { getProduct, productHref } from '@/lib/products'
 import Link from 'next/link'
@@ -104,7 +104,7 @@ export default async function DemoPage({ params }: DemoPageProps) {
           <div className="mt-7 grid gap-6 border-t border-slate-200 pt-6 dark:border-slate-800 sm:grid-cols-2">
             <section>
               <h2 className={LABEL_CLASSES}>Built with</h2>
-              <BuiltWith product={getProduct('features')} />
+              <BuiltWith product={getProduct(DEMOS_PRODUCT)} />
             </section>
             {entry.sourceLinks && entry.sourceLinks.length > 0 ? (
               <section>
@@ -134,7 +134,7 @@ export default async function DemoPage({ params }: DemoPageProps) {
                 More demos
               </h2>
               <Link href={DEMOS_ROUTE} className="text-sm font-medium text-primary-600 hover:text-primary-500 dark:text-primary-400">
-                All demos →
+                All demos
               </Link>
             </div>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -192,9 +192,6 @@ function BuiltWith({ product }: BuiltWithProps) {
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="font-display text-base font-semibold text-slate-900 group-hover:text-primary-600 dark:text-white dark:group-hover:text-primary-400">
           {product.name}
-          <span aria-hidden className="ml-1.5 inline-block text-slate-400 transition-transform motion-safe:group-hover:translate-x-0.5">
-            →
-          </span>
         </span>
         <span className="text-sm text-slate-600 dark:text-slate-400">{product.proposition}</span>
       </span>

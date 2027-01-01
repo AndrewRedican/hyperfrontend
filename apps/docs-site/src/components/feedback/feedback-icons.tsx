@@ -46,3 +46,19 @@ export function FlagIcon({ className }: IconProps) {
     </svg>
   )
 }
+
+/**
+ * The speech bubble that marks a way to suggest an improvement, the
+ * website-level counterpart of {@link FlagIcon}.
+ * @param props - See {@link IconProps}.
+ * @param props.className - Sizing and colour classes
+ * @returns The bubble.
+ */
+export function SuggestIcon({ className }: IconProps) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" strokeWidth={1.7} stroke="currentColor" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4 5.5h16v10H10l-4.5 3.5v-3.5H4z" />
+      <path strokeLinecap="round" d="M12 8.5v4M10 10.5h4" />
+    </svg>
+  )
+}

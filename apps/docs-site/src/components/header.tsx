@@ -1,13 +1,26 @@
 import { TrackedLink } from '@/components/analytics/tracked-link'
+import { productHues } from '@/components/brand-cube/product-hues'
+import { BrandLink } from '@/components/header/brand-link'
+import { HeaderNav } from '@/components/header/header-nav'
 import { SearchControl } from '@/components/search/search-dialog'
+import { CUBE_MODEL } from '@/lib/brand-cube/geometry'
+import { cubePaletteCss } from '@/lib/brand-cube/palette'
 import { ADDRESSES } from '@/lib/repository'
-import Link from 'next/link'
 import { docLayout } from '../lib/doc-layout'
 import { navVisibility } from '../lib/nav-visibility'
-import { mainNavLinks } from '../lib/navigation'
 import { MobileMenu } from './mobile-menu'
-import { ProductsMenu } from './products-menu'
 import { ThemeToggle } from './theme-toggle'
+
+/**
+ * The header's own colours: the cube's, for the mark and the products glyph,
+ * and the published mark's outline, per theme. Declared on the header so the
+ * drawings refer to properties, and the theme class picks them with no script.
+ */
+const HEADER_CSS = [
+  cubePaletteCss('.site-header', productHues()),
+  `.site-header{--brand-outline:${CUBE_MODEL.palettes.light.outline}}`,
+  `.dark .site-header{--brand-outline:${CUBE_MODEL.palettes.dark.outline}}`,
+].join('')
 
 /** Props for {@link Header}. */
 export interface HeaderProps {
@@ -29,28 +42,15 @@ export function Header({ width = docLayout.bar, staged = false }: HeaderProps = 
     <header
       className={`site-header sticky top-0 z-50 border-b border-slate-200 bg-white/70 backdrop-blur-xs dark:border-slate-800 dark:bg-slate-900/70 ${staged ? 'site-header--staged' : ''}`}
     >
+      <style>{HEADER_CSS}</style>
       {/* note: The bar tracks the width of the page beneath it, or the logo and the search control stop lining up with the content they sit above. */}
       <div className={`flex h-16 items-center justify-between ${width} ${docLayout.gutter}`}>
         <div className="flex items-center gap-4">
           <MobileMenu staged={staged} />
-          {/* why: on the narrowest phones the wordmark and the controls beside it overlap, so the mark alone carries the brand there; the link's name is the wordmark either way */}
-          <Link href="/" className="flex items-center gap-2.5" aria-label="HyperFrontend home">
-            {/* why: the cube is drawn in the middle half of its own canvas, so the image is a third larger than the glyph the reader sees, which at this size centres on the wordmark's capitals */}
-            <Logo className="site-logo h-[42px] w-[42px]" />
-            <span className="wordmark hidden font-display text-xl font-bold min-[360px]:inline">HyperFrontend</span>
-          </Link>
+          <BrandLink />
         </div>
 
-        {/* why: One nav list feeds the header, the mobile menu, and the sitemap, so a new destination cannot reach one and miss the others */}
-        <nav aria-label="Main" className={`items-center gap-6 lg:gap-8 ${navVisibility.headerLinks}`}>
-          {/* why: the products lead the row because each is a way in of its own; the drawer lists the same three in its tree below the breakpoint */}
-          <ProductsMenu />
-          {mainNavLinks.map((link) => (
-            <NavLink key={link.href} href={link.href}>
-              {link.slug}
-            </NavLink>
-          ))}
-        </nav>
+        <HeaderNav />
 
         <div className="flex items-center gap-3 sm:gap-4">
           <SearchControl />
@@ -72,29 +72,7 @@ export function Header({ width = docLayout.bar, staged = false }: HeaderProps = 
   )
 }
 
-type NavLinkProps = { href: string; children: React.ReactNode }
-
-function NavLink({ href, children }: NavLinkProps) {
-  return (
-    <Link
-      href={href}
-      className="site-nav-link text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-    >
-      {children}
-    </Link>
-  )
-}
-
 type IconProps = { className?: string }
-
-function Logo({ className }: IconProps) {
-  return (
-    <>
-      <img src="/hf-light.svg" alt="HyperFrontend logo" className={`${className ?? ''} block dark:hidden`} />
-      <img src="/hf-dark.svg" alt="" aria-hidden="true" className={`${className ?? ''} hidden dark:block`} />
-    </>
-  )
-}
 
 function GitHubIcon({ className }: IconProps) {
   return (

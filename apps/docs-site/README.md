@@ -692,7 +692,7 @@ Every hit's address is reduced by [src/lib/analytics-url.ts](src/lib/analytics-u
 
 To learn which link brought visitors, tag it. Google Analytics attributes the session to the tags on its first page, and the [operator report](#operator-report) lists them under campaigns.
 
-- **Full tags**, for newsletters, posts and ads: `https://www.hyperfrontend.dev/products/forge/?utm_source=mastodon&utm_medium=social&utm_campaign=forge-launch`. Add `utm_content` to tell two links of one campaign apart. Google's [campaign URL builder](https://ga-dev-tools.google/ga4/campaign-url-builder/) writes them.
+- **Full tags**, for newsletters, posts and ads: `https://www.hyperfrontend.dev/solutions/forge/?utm_source=mastodon&utm_medium=social&utm_campaign=forge-launch`. Add `utm_content` to tell two links of one campaign apart. Google's [campaign URL builder](https://ga-dev-tools.google/ga4/campaign-url-builder/) writes them.
 - **A short mark**, for slides, QR codes and chat: `https://www.hyperfrontend.dev/?ref=talk-2027-01`. It is reported as campaign `talk-2027-01`, source `ref`, medium `link`. Use lower-case letters, digits and hyphens, at most 40 characters. A link with its own `utm_source` ignores its mark.
 
 A tag value longer than `CAMPAIGN_VALUE_MAX` or holding `@` is dropped, so a mailing tool that writes the recipient's address into a tag sends nothing. Only visitors who allow analytics are counted. For ads, use tags rather than Google Ads auto-tagging: the `gclid` it adds is kept only under the advertising grant, which the site does not offer.

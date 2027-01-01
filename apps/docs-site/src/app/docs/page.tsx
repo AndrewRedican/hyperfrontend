@@ -62,9 +62,9 @@ export default function DocsPage() {
       <H1 className="font-display text-4xl font-bold tracking-tight text-slate-900 dark:text-white">Get Started</H1>
       <p className="mt-4 text-lg text-slate-600 dark:text-slate-400">{UMBRELLA.tagline}</p>
 
-      <section className="mt-10" aria-labelledby="start-with-a-product">
-        <H2 id="start-with-a-product" className="text-2xl font-bold text-slate-900 dark:text-white">
-          Start with a product
+      <section className="mt-10" aria-labelledby="start-with-a-solution">
+        <H2 id="start-with-a-solution" className="text-2xl font-bold text-slate-900 dark:text-white">
+          Start with a solution
         </H2>
         <ul className="mt-5 space-y-4" role="list">
           {PRODUCTS.map((product) => (
@@ -80,7 +80,7 @@ export default function DocsPage() {
           Or take one library
         </H2>
         <p className="mt-3 text-slate-600 dark:text-slate-400">
-          {ECOSYSTEM_ALTITUDES.library.heading} and {ECOSYSTEM_ALTITUDES.utility.heading.toLowerCase()} need none of the products.
+          {ECOSYSTEM_ALTITUDES.library.heading} and {ECOSYSTEM_ALTITUDES.utility.heading.toLowerCase()} need none of the solutions.
         </p>
         <ul className="mt-4 flex flex-wrap gap-2" role="list">
           {LIBRARY_LEVELS.map((tier) => (
@@ -97,7 +97,7 @@ export default function DocsPage() {
         </ul>
         <p className="mt-4">
           <Link href={UMBRELLA.librariesRoute} className="font-medium text-primary-600 hover:underline dark:text-primary-400">
-            Browse every package <span aria-hidden="true">→</span>
+            Browse every package
           </Link>
         </p>
       </section>

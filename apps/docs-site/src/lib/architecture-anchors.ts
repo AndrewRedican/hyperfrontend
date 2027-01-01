@@ -58,7 +58,7 @@ export const RETIRED_ARCHITECTURE_ANCHORS: Readonly<Record<string, AnchorDestina
   'runtime-flow': { route: FEATURES, anchor: 'opening-a-session' },
   'security-integration': { route: FEATURES, anchor: 'the-runtime-stack' },
   'isomorphic-design': { route: FEATURES, anchor: 'the-runtime-stack' },
-  'deep-dive-resources': { route: ARCHITECTURE_ROUTE, anchor: 'products-and-libraries' },
+  'deep-dive-resources': { route: ARCHITECTURE_ROUTE, anchor: 'solutions-and-libraries' },
   'whats-next': { route: '/docs/manifesto' },
 })
 

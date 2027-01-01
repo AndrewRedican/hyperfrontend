@@ -15,7 +15,7 @@ function forge(page: Product['page']): Product {
 describe('productViews', () => {
   it('offers all three views, shallowest first, once the product page is live', () => {
     expect(productViews(forge('live')).map((step) => [step.label, step.href, step.depth])).toEqual([
-      ['Why', '/products/forge/', 1],
+      ['Why', '/solutions/forge/', 1],
       ['Overview', '/docs/libraries/forge/', 2],
       ['Architecture', '/docs/libraries/forge/architecture/', 3],
     ])

@@ -52,6 +52,16 @@ function loadIndex(): Promise<SearchDocument[]> {
 }
 
 /**
+ * The search shortcut as this visitor's keyboard labels it: Command on Apple
+ * platforms, Control everywhere else. Both work on every platform; the label
+ * only names the one a reader will look for.
+ * @returns The shortcut's label
+ */
+function shortcutLabel(): string {
+  return /Mac|iPhone|iPad|iPod/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K'
+}
+
+/**
  * Site-wide search: a keyboard-first dialog over the build-time search index.
  *
  * Opens from the header button or Ctrl/Cmd+K, fetches the static index lazily
@@ -97,13 +107,13 @@ export function SearchControl() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Search documentation"
-        className="flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-500 transition-colors hover:border-slate-300 hover:text-slate-700 dark:border-slate-700 dark:text-slate-400 dark:hover:border-slate-600 dark:hover:text-slate-200"
+        aria-keyshortcuts="Meta+K Control+K"
+        className="search-trigger nav-light"
       >
-        <SearchIcon className="h-4 w-4" />
+        <SearchIcon className="h-4 w-4 shrink-0" />
         <span className="hidden sm:inline">Search</span>
-        <kbd className="hidden rounded-sm border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-400 dark:border-slate-700 dark:text-slate-500 md:inline">
-          ⌘K
-        </kbd>
+        {/* why: the hint is a quieter tone of the control rather than a box inside a box; it names the key this visitor's keyboard has, once the platform is known */}
+        <kbd className="search-trigger__keys hidden md:inline-flex">{mounted ? shortcutLabel() : '⌘K'}</kbd>
       </button>
       {mounted && open ? createPortal(<SearchDialog onClose={close} />, document.body) : null}
     </>

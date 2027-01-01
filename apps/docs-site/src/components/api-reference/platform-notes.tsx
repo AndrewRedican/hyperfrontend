@@ -141,9 +141,9 @@ function PlatformPopover({ name, platforms, exclusive }: PlatformPopoverProps) {
                       href={platform.sources[0].url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-xs text-slate-500 hover:text-primary-600 dark:text-slate-400 dark:hover:text-primary-400"
+                      className="text-xs text-slate-500 underline decoration-slate-300 underline-offset-2 hover:text-primary-600 dark:text-slate-400 dark:decoration-slate-600 dark:hover:text-primary-400"
                     >
-                      Source →
+                      Source
                     </a>
                   )}
                   <CopyButton text={`import { ${name} } from '${platform.importPath}'`} size="sm" />
@@ -169,14 +169,15 @@ function PlatformPopover({ name, platforms, exclusive }: PlatformPopoverProps) {
  */
 export function SourceLinks({ node }: PlatformNoteProps) {
   const linked = (node.platforms ?? []).filter((platform) => platform.sources?.[0]?.url)
-  const linkClass = 'text-xs text-slate-500 hover:text-primary-600 dark:hover:text-primary-400'
+  const linkClass =
+    'text-xs text-slate-500 underline decoration-slate-300 underline-offset-2 hover:text-primary-600 dark:decoration-slate-600 dark:hover:text-primary-400'
   if (linked.length > 0) {
     return (
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
         <span>View source:</span>
         {linked.map((platform) => (
           <a key={platform.runtime} href={platform.sources?.[0]?.url} target="_blank" rel="noopener noreferrer" className={linkClass}>
-            {runtimeLabel(platform.runtime)} →
+            {runtimeLabel(platform.runtime)}
           </a>
         ))}
       </div>
@@ -187,7 +188,7 @@ export function SourceLinks({ node }: PlatformNoteProps) {
   return (
     <div className="mt-3">
       <a href={url} target="_blank" rel="noopener noreferrer" className={linkClass}>
-        View source →
+        View source
       </a>
     </div>
   )

@@ -97,9 +97,7 @@ function SituationList({ situations, label, className }: SituationListProps) {
           >
             <span className="text-[15px] leading-relaxed text-slate-500 dark:text-slate-400">{situation.pain}</span>
             <span className="mt-3 flex gap-2 text-[15px] leading-relaxed font-medium text-slate-900 dark:text-white">
-              <span aria-hidden="true" className="product-situations__ink">
-                →
-              </span>
+              <span aria-hidden="true" className="product-situations__ink mt-[0.3em] h-[1.1em] w-[3px] shrink-0 rounded-full bg-current" />
               <span>{situation.resolution}</span>
             </span>
           </a>

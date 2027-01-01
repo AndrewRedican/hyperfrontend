@@ -5,6 +5,12 @@ import { describe, expect, it, jest } from '@hyperfrontend/testing'
 import { useRepository } from './__test-utils__/repository'
 import { credentialOf, CREDENTIAL_PATIENCE_MS, endTree, systemEnding } from './credential'
 
+// why: the module keeps the timers it found at load, which fake timers enabled later never reach; asked through the global at each call, its patience runs on the fake clock while one is on and on the real one otherwise
+jest.mock('@hyperfrontend/immutable-api-utils/built-in-copy/timers', () => ({
+  setTimeout: (callback: () => void, delay?: number) => setTimeout(callback, delay),
+  clearTimeout: (handle: NodeJS.Timeout) => clearTimeout(handle),
+}))
+
 /**
  * An ending of the platform named that keeps every signal and program it is asked for and sends or starts none.
  *
@@ -64,7 +70,7 @@ describe('credentialOf', () => {
     expect(await credentialOf(repository().root, 'https://code.test')).toBeNull()
   })
 
-  // why: the patience runs out only once the helper is connected, and the test ends only once the helper is ended; a helper the spec let go of while the Windows tree kill was still on its way exited on its own and was killed writing its coverage file, and Node drops the whole coverage report for one empty file.
+  // why: the patience runs on the fake clock, so it runs out only once the helper is connected; on the real clock a slow runner let it run out while Git was still starting the helper, which was ended before it connected and left the test waiting for it until the file's limit. The test ends only once the helper is ended: a helper the spec let go of while the Windows tree kill was still on its way exited on its own and was killed writing its coverage file, and Node drops the whole coverage report for one empty file.
   it('ends the helper Git started, and answers null, once it takes longer than it is given', async () => {
     const hung = await repository().hang()
     jest.useFakeTimers({ doNotFake: ['setInterval', 'setImmediate', 'Date'] })

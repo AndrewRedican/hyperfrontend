@@ -25,8 +25,8 @@ describe('measuredPageLocation', () => {
   })
 
   it('measures a ref mark as the campaign it names', () => {
-    expect(measuredPageLocation(`${BASE}/products/forge/?ref=talk-2027-01&q=x`, { advertising: false })).toBe(
-      `${BASE}/products/forge/?utm_source=ref&utm_medium=link&utm_campaign=talk-2027-01`
+    expect(measuredPageLocation(`${BASE}/solutions/forge/?ref=talk-2027-01&q=x`, { advertising: false })).toBe(
+      `${BASE}/solutions/forge/?utm_source=ref&utm_medium=link&utm_campaign=talk-2027-01`
     )
   })
 

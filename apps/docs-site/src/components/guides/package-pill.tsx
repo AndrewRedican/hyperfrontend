@@ -1,3 +1,4 @@
+import { PILL_ICON_CLASS, PILL_SHAPE_CLASS } from '@/components/guides/pill-shape'
 import { HuedPackageMark } from '@/components/package/hued-package-mark'
 import { PackageIcon } from '@/components/package/package-icon'
 import { shortPackageName } from '@/lib/guide-labels'
@@ -37,16 +38,16 @@ export function PackagePill({ packageName, href, active = false, count }: Packag
       href={href}
       title={packageName}
       aria-current={active ? 'true' : undefined}
-      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 font-mono text-xs transition-colors ${
+      className={`${PILL_SHAPE_CLASS} font-mono transition-colors ${
         active
           ? 'bg-primary-600 text-white dark:bg-primary-500'
           : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-100'
       }`}
     >
       {active ? (
-        <PackageIcon packageName={packageName} className="h-3.5 w-3.5" />
+        <PackageIcon packageName={packageName} className={PILL_ICON_CLASS} />
       ) : (
-        <HuedPackageMark packageName={packageName} className="h-3.5 w-3.5" />
+        <HuedPackageMark packageName={packageName} className={PILL_ICON_CLASS} />
       )}
       {shortPackageName(packageName)}
       {count === undefined ? null : <span className="opacity-60">{count}</span>}

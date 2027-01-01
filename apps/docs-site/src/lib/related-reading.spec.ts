@@ -145,7 +145,7 @@ describe('rankRelatedReading', () => {
         packages: [{ href: '/docs/libraries/nexus', title: '@hyperfrontend/nexus', blurb: 'Messaging.', kind: 'Package' }],
       })
     )
-    expect(entries.map((entry) => entry.kind)).toEqual(['Product', 'Architecture', 'How-to', 'Package'])
+    expect(entries.map((entry) => entry.kind)).toEqual(['Solution', 'Architecture', 'How-to', 'Package'])
   })
 
   it('counts every guide, and the ones the cap leaves off', () => {
@@ -196,7 +196,7 @@ describe('related reading over the real corpus and product model', () => {
 
   it('gives the package with the most guides a short list of guides about it, and counts the rest', () => {
     const reading = readingFor('@hyperfrontend/server', '/docs/libraries/server')
-    const guideCards = reading.entries.filter((entry) => entry.kind !== 'Product')
+    const guideCards = reading.entries.filter((entry) => entry.kind !== 'Solution')
     const shown = guides.filter((entry) => guideCards.some((card) => card.href === entry.route))
     expect({
       moreThanShown: reading.guideCount > GUIDE_CARD_LIMIT,
@@ -207,7 +207,7 @@ describe('related reading over the real corpus and product model', () => {
 
   it('leads a package two products share with both of them', () => {
     const reading = readingFor('@hyperfrontend/builder', '/docs/libraries/builder')
-    expect(reading.entries.filter((entry) => entry.kind === 'Product').map((entry) => entry.title)).toEqual([
+    expect(reading.entries.filter((entry) => entry.kind === 'Solution').map((entry) => entry.title)).toEqual([
       getProduct('workspace').name,
       getProduct('features').name,
     ])
@@ -216,13 +216,13 @@ describe('related reading over the real corpus and product model', () => {
   it('does not offer a product anchor its own page as the product until the product has a page', () => {
     const forge = getProduct('forge')
     const reading = readingFor(forge.packageName, forge.docsRoute)
-    const products = reading.entries.filter((entry) => entry.kind === 'Product')
+    const products = reading.entries.filter((entry) => entry.kind === 'Solution')
     expect(products).toEqual(forge.page === 'live' ? [expect.objectContaining({ href: forge.route })] : [])
   })
 
   it('puts a guide about a package ahead of a walkthrough that only involves it', () => {
     const reading = readingFor('@hyperfrontend/testing', '/docs/libraries/testing')
-    const first = guides.find((entry) => entry.route === reading.entries.find((card) => card.kind !== 'Product')?.href)
+    const first = guides.find((entry) => entry.route === reading.entries.find((card) => card.kind !== 'Solution')?.href)
     expect(first?.packages[0]).toBe('@hyperfrontend/testing')
   })
 

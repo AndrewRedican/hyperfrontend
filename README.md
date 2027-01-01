@@ -1,30 +1,35 @@
+<!-- README-CARDS:HERO:START -->
+<p align="center"><a href="https://www.hyperfrontend.dev"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/hero.dark.webp"><img align="top" width="99.2840%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/hero.light.webp" alt="HyperFrontend. Build on your own terms. Own how your code is built, where it lives and how your applications come together. The HyperFrontend cube, one solution on each face: Workspace (Monorepos), Forge (Git hosting), Features (Micro-frontends)."></picture></a></p>
+<!-- README-CARDS:HERO:END -->
+
 <p align="center">
   <a href="https://www.hyperfrontend.dev/docs/contributing/pipeline/"><img src="https://runs.hyperfrontend.dev/v1/hyperfrontend/badge.svg?theme=dark" alt="Build status of the main branch"></a>
   <a href="https://www.hyperfrontend.dev/docs/contributing/pipeline/"><img src="https://runs.hyperfrontend.dev/v1/hyperfrontend/coverage.svg?theme=dark" alt="Test coverage"></a>
   <a href="LICENSE.md"><img src="https://stats.hyperfrontend.dev/v1/repository/badges/license.svg?theme=dark" alt="MIT license"></a>
-</p>
-
-<p align="center">
+  <br>
   <a href="https://devhunt.org/tool/hyperfrontend" title="hyperfrontend on DevHunt"><img width="200" src="https://devhunt.org/badge/hyperfrontend.svg" alt="hyperfrontend: #1 Dev Tool of the Week on DevHunt"></a>
 </p>
 
-<!-- README-CARDS:HERO:START -->
-<p align="center"><a href="https://www.hyperfrontend.dev"><img align="top" width="99.2840%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/hero.webp" alt="HyperFrontend. Build on your own terms. Own how your code is built, where it lives and how your applications come together. The HyperFrontend cube, one product on each face: Workspace (Monorepos), Forge (Git hosting), Features (Micro-frontends)."></a></p>
-<!-- README-CARDS:HERO:END -->
-
 <!-- README-CARDS:PRODUCTS:START -->
-<p align="center"><a href="https://www.hyperfrontend.dev/products/workspace/"><img align="top" width="59.1885%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/workspace-pitch.webp" alt="Workspace (Monorepos). No more “Every test, for a one-line change.” Only what the change reaches. And why. Its model: your change, import graph, affected tasks. Why Workspace."></a><a href="https://www.hyperfrontend.dev/docs/contributing/pipeline/"><img align="top" width="40.0955%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/workspace-proof.webp" alt="Running now: Every package here ships through it. Commit: npx hf hooks run pre-push. Select: npx hf affected -t test. Check: npx hf run-many -t build. Release: npx hf run my-lib:version. The runs on main."></a><br><a href="https://www.hyperfrontend.dev/products/forge/"><img align="top" width="59.1885%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/forge-pitch.webp" alt="Forge (Git hosting). No more “Your host goes down. Your work stops.” Serve it yourself. Mirror it where you need it. Its model: git clients, your server, other hosts. Why Forge."></a><a href="https://git.hyperfrontend.dev/hyperfrontend/hyperfrontend"><img align="top" width="40.0955%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/forge-proof.webp" alt="Running now: git.hyperfrontend.dev serves this repository. This repository, served by Forge and kept in step with its GitHub copy. Open the mirror."></a><br><a href="https://www.hyperfrontend.dev/products/features/"><img align="top" width="59.1885%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/features-pitch.webp" alt="Features (Micro-frontends). No more “One release. Every team waits.” Each app ships alone. One contract joins them. Its model: host page, typed contract, any framework. Why Features."></a><a href="https://www.hyperfrontend.dev/demos/koi-pond/"><img align="top" width="40.0955%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/features-proof.webp" alt="Running now: 8 frameworks, one pond, live. Koi Pond: Eight separately deployed framework apps composed into one continuous scene. Open the demo."></a></p>
+<p align="center"><a href="https://www.hyperfrontend.dev/solutions/workspace/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/workspace-pitch.dark.webp"><img align="top" width="59.1885%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/workspace-pitch.light.webp" alt="Workspace (Monorepos). No more “Every test, for a one-line change.” Only what the change reaches. And why. Its model: your change, import graph, affected tasks."></picture></a><a href="https://www.hyperfrontend.dev/docs/contributing/pipeline/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/workspace-proof.dark.webp"><img align="top" width="40.0955%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/workspace-proof.light.webp" alt="Every package here ships through it. Commit: npx hf hooks run pre-push. Select: npx hf affected -t test. Check: npx hf run-many -t build. Release: npx hf run my-lib:version. The runs on main."></picture></a></p>
+<p align="center"><a href="https://www.hyperfrontend.dev/solutions/forge/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/forge-pitch.dark.webp"><img align="top" width="59.1885%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/forge-pitch.light.webp" alt="Forge (Git hosting). No more “Your host goes down. Your work stops.” Serve it yourself. Mirror it where you need it. Its model: git clients, your server, other hosts."></picture></a><a href="https://git.hyperfrontend.dev/hyperfrontend/hyperfrontend"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/forge-proof.dark.webp"><img align="top" width="40.0955%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/forge-proof.light.webp" alt="git.hyperfrontend.dev serves this repository. This repository, served by Forge and kept in step with its GitHub copy. Open the mirror."></picture></a></p>
+<p align="center"><a href="https://www.hyperfrontend.dev/solutions/features/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/features-pitch.dark.webp"><img align="top" width="59.1885%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/features-pitch.light.webp" alt="Features (Micro-frontends). No more “One release. Every team waits.” Each app ships alone. One contract joins them. Its model: host page, typed contract, any framework."></picture></a><a href="https://www.hyperfrontend.dev/demos/koi-pond/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/features-proof.dark.webp"><img align="top" width="40.0955%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/features-proof.light.webp" alt="8 frameworks, one pond, live. Koi Pond: Eight separately deployed framework apps composed into one continuous scene. Open the demo."></picture></a></p>
 <!-- README-CARDS:PRODUCTS:END -->
 
 ## Find your way in
 
 <!-- README-CARDS:START:START -->
-<p align="center"><a href="https://www.hyperfrontend.dev/docs/"><img align="top" width="24.8210%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/start-docs.webp" alt="Documentation: concepts and every API"></a><a href="https://www.hyperfrontend.dev/docs/guides/"><img align="top" width="24.8210%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/start-guides.webp" alt="Guides: tested, step by step"></a><a href="https://www.hyperfrontend.dev/docs/libraries/"><img align="top" width="24.8210%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/start-libraries.webp" alt="Libraries: take one part on its own"></a><a href="https://www.hyperfrontend.dev/demos/"><img align="top" width="24.8210%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/start-demos.webp" alt="Demos: live in your browser"></a></p>
+
+- [Documentation](https://www.hyperfrontend.dev/docs/): concepts and every API
+- [Guides](https://www.hyperfrontend.dev/docs/guides/): tested, step by step
+- [Libraries](https://www.hyperfrontend.dev/docs/libraries/): take one part on its own
+- [Demos](https://www.hyperfrontend.dev/demos/): live in your browser
+
 <!-- README-CARDS:START:END -->
 
 ## Packages
 
-Every product is made from focused libraries, and each library is published and documented on its own.
+Every solution is made from focused libraries, and each library is published and documented on its own.
 
 <details>
 <summary>Every published package</summary>
@@ -61,14 +66,19 @@ Every product is made from focused libraries, and each library is published and 
 ## Get involved
 
 <!-- README-CARDS:INVOLVE:START -->
-<p align="center"><a href="https://www.hyperfrontend.dev/support/"><img align="top" width="24.8210%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/involve-question.webp" alt="Ask: write to the project"></a><a href="https://github.com/AndrewRedican/hyperfrontend/issues/new/choose"><img align="top" width="24.8210%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/involve-idea.webp" alt="Suggest: a feature or a guide"></a><a href="https://github.com/AndrewRedican/hyperfrontend/issues/new?template=bug_report.md"><img align="top" width="24.8210%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/involve-bug.webp" alt="Report: something that is wrong"></a><a href="https://github.com/AndrewRedican/hyperfrontend/blob/main/CONTRIBUTING.md"><img align="top" width="24.8210%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/involve-contribute.webp" alt="Contribute: set up and send a change"></a></p>
+
+- [Ask a question](https://www.hyperfrontend.dev/support/): write to the project
+- [Suggest an idea](https://github.com/AndrewRedican/hyperfrontend/issues/new/choose): a feature or a guide
+- [Report a bug](https://github.com/AndrewRedican/hyperfrontend/issues/new?template=bug_report.md): something that is wrong
+- [Contribute](https://github.com/AndrewRedican/hyperfrontend/blob/main/CONTRIBUTING.md): set up and send a change
+
 <!-- README-CARDS:INVOLVE:END -->
 
 Report a vulnerability through the [security policy](SECURITY.md), never through a public issue. Every contributor signs the [Contributor License Agreement](CONTRIBUTING.md#contributor-license-agreement-cla), and [REGARDING_AI.md](REGARDING_AI.md) describes how AI tooling is used here. To support the work, star the repository or see [FUNDING.md](FUNDING.md).
 
 ## Documentation
 
-- [Architecture](ARCHITECTURE.md): how the products and the focused libraries fit together
+- [Architecture](ARCHITECTURE.md): how the solutions and the focused libraries fit together
 - [Library compatibility](LIBRARY_COMPATIBILITY.md): where every package runs and what it publishes, generated from the manifests
 - [Node.js support](NODE_SUPPORT.md): which Node.js releases the packages support, when the floor rises, and how the policy is held
 - [Manifesto](MANIFESTO.md): why this exists, where it is going, and what it will not build

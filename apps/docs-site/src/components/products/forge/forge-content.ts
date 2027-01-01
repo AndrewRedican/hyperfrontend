@@ -15,24 +15,44 @@ export interface ForgeDuty {
   detail: string
   /** Which glyph the figure draws beside it */
   glyph: ForgeGlyph
+  /** The documentation that walks a reader through it: a task guide where one exists, otherwise the section that covers it */
+  href: string
+  /** What kind of page {@link ForgeDuty.href} opens, in two or three words, so the card says where it leads */
+  where: string
 }
+
+/** The service manual, the entry point's page on running an instance. */
+const SERVICE_MANUAL = '/docs/libraries/forge/service/'
+
+/** The guide that takes an instance from a laptop to a server with a name, HTTPS and people who sign in. */
+const HOSTING_GUIDE = '/docs/guides/host-your-git-repositories-on-your-own-server/'
 
 /** The glyphs the Forge page draws. */
 export type ForgeGlyph = 'terminal' | 'page' | 'key' | 'mirror' | 'archive' | 'signal'
 
 /** What comes in to the one process: the people and clients it serves. */
 export const SERVES: readonly ForgeDuty[] = [
-  { title: 'Git clients', detail: 'Clone, fetch and push over HTTP with any Git client.', glyph: 'terminal' },
+  {
+    title: 'Git clients',
+    detail: 'Clone, fetch and push over HTTP with any Git client.',
+    glyph: 'terminal',
+    href: HOSTING_GUIDE,
+    where: 'How-to guide',
+  },
   {
     title: 'Readers',
     detail: 'Every file, commit and comparison as a page, read to understand, to find a file or to follow a change.',
     glyph: 'page',
+    href: `${SERVICE_MANUAL}#pages`,
+    where: 'Service manual',
   },
   {
     title: 'People you let in',
     detail:
       'Public or private repositories, collaborators who read or write, sign-in through a provider such as Google, and tokens with a scope and an end date.',
     glyph: 'key',
+    href: `${SERVICE_MANUAL}#access`,
+    where: 'Service manual',
   },
 ]
 
@@ -42,14 +62,24 @@ export const SENDS: readonly ForgeDuty[] = [
     title: 'Mirrors',
     detail: 'Follow a repository hosted elsewhere, or push yours on after every push, retried while the other host is down.',
     glyph: 'mirror',
+    href: '/docs/guides/mirror-a-repository-with-github/',
+    where: 'How-to guide',
   },
   {
     title: 'Backups',
     detail:
       'Every repository and the database on a schedule, to a directory or an S3-compatible store, each object checked before a restore uses it.',
     glyph: 'archive',
+    href: `${SERVICE_MANUAL}#backups`,
+    where: 'Service manual',
   },
-  { title: 'Webhooks', detail: 'A signed delivery for each push, verified and read by one call on the receiving side.', glyph: 'signal' },
+  {
+    title: 'Webhooks',
+    detail: 'A signed delivery for each push, verified and read by one call on the receiving side.',
+    glyph: 'signal',
+    href: '/docs/libraries/forge/forge/',
+    where: 'Delivery contract',
+  },
 ]
 
 /** One reason to care, before how it works. */

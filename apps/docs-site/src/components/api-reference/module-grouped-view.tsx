@@ -234,7 +234,6 @@ export function ModuleGroupedView({ data, libraryHref, searchQuery = '', initial
                         className="flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-primary-600 transition-colors hover:bg-slate-200 dark:bg-slate-800 dark:text-primary-400 dark:hover:bg-slate-700"
                       >
                         Page
-                        <span aria-hidden="true">→</span>
                       </a>
                     )}
                   </div>

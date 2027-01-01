@@ -103,10 +103,10 @@ describe('parseRunReport', () => {
 describe('productInterest', () => {
   it('adds up each product page and its sub-pages, and nothing that merely shares a prefix', () => {
     const rows = [
-      { dimensions: ['/products/forge/'], metrics: [10] },
-      { dimensions: ['/products/forge/self-hosting/'], metrics: [2] },
-      { dimensions: ['/products/forgery/'], metrics: [100] },
-      { dimensions: ['/products/workspace'], metrics: [4] },
+      { dimensions: ['/solutions/forge/'], metrics: [10] },
+      { dimensions: ['/solutions/forge/self-hosting/'], metrics: [2] },
+      { dimensions: ['/solutions/forgery/'], metrics: [100] },
+      { dimensions: ['/solutions/workspace'], metrics: [4] },
     ]
     expect(productInterest(rows)).toEqual([
       { label: 'Forge', value: 12 },

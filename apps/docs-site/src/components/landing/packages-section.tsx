@@ -35,7 +35,7 @@ export function PackagesSection() {
           <div>
             <span className="text-sm font-medium text-slate-900 dark:text-white">Also on npm</span>
             <span className="ml-2 text-sm text-slate-500 dark:text-slate-400">
-              {packages.length} packages: the three products and the focused libraries they are made from
+              {packages.length} packages: the three solutions and the focused libraries they are made from
             </span>
           </div>
         </a>

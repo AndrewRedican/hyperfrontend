@@ -221,7 +221,6 @@ function AreaSection({ group, areaCount, filter, preview }: AreaSectionProps) {
         >
           All {areaCount} guides in this area
           <span className="sr-only">: {area.title}</span>
-          <span aria-hidden="true">→</span>
         </Link>
       ) : null}
     </section>

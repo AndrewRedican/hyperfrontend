@@ -1,6 +1,7 @@
 'use client'
 
-import type { NavIconKind, NavItem as SharedNavItem } from '../lib/navigation'
+import type { NavItem as SharedNavItem } from '../lib/navigation'
+import type { NavTreeEntry } from './nav-tree-row'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
@@ -11,16 +12,11 @@ import { cancelAnimationFrame, requestAnimationFrame } from '@hyperfrontend/immu
 import { revealActiveEntry } from '../lib/nav-reveal'
 import { navVisibility } from '../lib/nav-visibility'
 import { drawerNavigation, getNavIconKind, getNavLabel, mainNavLinks as sharedMainNavLinks, navMarkPackage } from '../lib/navigation'
-import { NavItemIcon } from './nav-item-icon'
+import { NavTreeBranch, NavTreeLeaf } from './nav-tree-row'
 import { ThemeToggle } from './theme-toggle'
 
-interface NavItem {
-  title: string
-  href?: string
+interface NavItem extends NavTreeEntry {
   children?: NavItem[]
-  iconKind?: NavIconKind | null
-  /** The package whose mark a package or product entry is drawn with */
-  markPackage?: string
 }
 
 /**
@@ -35,6 +31,7 @@ interface NavItem {
 function convertToMobileNav(items: SharedNavItem[], insidePackage = false): NavItem[] {
   return items.map((item) => ({
     title: getNavLabel(item),
+    qualifier: item.qualifier,
     href: item.href,
     iconKind: getNavIconKind(item, insidePackage),
     markPackage: navMarkPackage(item),
@@ -355,92 +352,32 @@ function MobileNavSection({ section, pathname, onClose, path, depth = 0 }: Mobil
   const pathKey = path.join('/')
   const isOpen = expandedSections.has(pathKey)
   const hasChildren = section.children && section.children.length > 0
-  const hasHref = Boolean(section.href)
   const isActive = section.href ? normalizePath(section.href) === normalizePath(pathname) : false
 
-  const isChildActive = hasChildren && checkIfChildActive(section.children || [], pathname)
+  if (!hasChildren) return <NavTreeLeaf entry={section} active={isActive} strong={depth === 0} surface="drawer" onNavigate={onClose} />
 
-  if (!hasChildren) {
-    return (
-      <Link
-        href={section.href || '#'}
-        onClick={onClose}
-        className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm ${depth === 0 ? 'font-semibold' : ''} ${
-          isActive
-            ? 'border-l-[3px] border-primary-600 bg-primary-100/80 font-medium text-primary-700 dark:border-primary-400 dark:bg-primary-900/50 dark:text-primary-200'
-            : depth === 0
-              ? 'text-slate-900 hover:bg-slate-100 dark:text-white dark:hover:bg-slate-800'
-              : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
-        }`}
-        aria-current={isActive ? 'page' : undefined}
-      >
-        {section.iconKind && <NavItemIcon kind={section.iconKind} packageName={section.markPackage} />}
-        {section.title}
-      </Link>
-    )
-  }
-
-  const handleToggle = () => toggleSection(pathKey)
+  const isChildActive = checkIfChildActive(section.children || [], pathname)
+  // why: a product entry holds its anchor package, which bears the same title, so the whole chain of titles names the list its toggle controls
+  const listId = `drawer-section-${path.map((title) => title.toLowerCase().replace(/\s+/g, '-')).join('--')}`
 
   return (
     <div>
-      <div
-        className={`flex w-full items-center justify-between rounded-lg text-sm ${depth === 0 ? 'font-semibold' : ''} ${
-          isActive
-            ? 'border-l-[3px] border-primary-600 bg-primary-100/80 font-medium text-primary-700 dark:border-primary-400 dark:bg-primary-900/50 dark:text-primary-200'
-            : isChildActive
-              ? 'text-primary-600 dark:text-primary-400'
-              : depth === 0
-                ? 'text-slate-900 dark:text-white'
-                : 'text-slate-600 dark:text-slate-400'
-        }`}
-      >
-        {hasHref && section.href ? (
-          <Link
-            href={section.href}
-            onClick={onClose}
-            className="flex flex-1 items-center gap-2 px-3 py-2"
-            aria-current={isActive ? 'page' : undefined}
-          >
-            {section.iconKind && <NavItemIcon kind={section.iconKind} packageName={section.markPackage} />}
-            {section.title}
-          </Link>
-        ) : (
-          <button onClick={handleToggle} className="flex flex-1 items-center gap-2 px-3 py-2 text-left">
-            {section.iconKind && <NavItemIcon kind={section.iconKind} packageName={section.markPackage} />}
-            {section.title}
-          </button>
-        )}
-        <button
-          onClick={handleToggle}
-          className="px-3 py-2"
-          aria-expanded={isOpen}
-          aria-label={isOpen ? `Collapse ${section.title}` : `Expand ${section.title}`}
-        >
-          <ChevronIcon className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
-        </button>
-      </div>
+      <NavTreeBranch
+        entry={section}
+        depth={depth}
+        active={isActive}
+        expanded={isOpen}
+        onTrail={isChildActive}
+        onToggle={() => toggleSection(pathKey)}
+        controls={listId}
+        surface="drawer"
+        onNavigate={onClose}
+      />
       {isOpen && (
-        <ul className="mt-1 space-y-1 border-l border-slate-200 pl-4 dark:border-slate-700">
+        <ul id={listId} className="mt-1 space-y-1 border-l border-slate-200 pl-4 dark:border-slate-700">
           {section.children?.map((child) => (
             <li key={child.title}>
-              {child.children && child.children.length > 0 ? (
-                <MobileNavSection section={child} pathname={pathname} onClose={onClose} path={[...path, child.title]} depth={depth + 1} />
-              ) : (
-                <Link
-                  href={child.href || '#'}
-                  onClick={onClose}
-                  className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm ${
-                    child.href && normalizePath(pathname) === normalizePath(child.href)
-                      ? 'border-l-[3px] border-primary-600 bg-primary-100/80 font-medium text-primary-700 dark:border-primary-400 dark:bg-primary-900/50 dark:text-primary-200'
-                      : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
-                  }`}
-                  aria-current={child.href && normalizePath(pathname) === normalizePath(child.href) ? 'page' : undefined}
-                >
-                  {child.iconKind && <NavItemIcon kind={child.iconKind} packageName={child.markPackage} />}
-                  {child.title}
-                </Link>
-              )}
+              <MobileNavSection section={child} pathname={pathname} onClose={onClose} path={[...path, child.title]} depth={depth + 1} />
             </li>
           ))}
         </ul>
@@ -473,14 +410,6 @@ function CloseIcon({ className }: IconProps) {
   return (
     <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
       <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-    </svg>
-  )
-}
-
-function ChevronIcon({ className }: IconProps) {
-  return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
     </svg>
   )
 }

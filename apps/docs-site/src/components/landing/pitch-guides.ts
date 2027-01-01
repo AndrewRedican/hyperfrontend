@@ -1,11 +1,17 @@
 import type { GuideIndexEntry } from '@/lib/guides'
-import { formatArticleDate } from '@/lib/article-format'
-import { DEMO_MANIFEST } from '@/lib/demo-manifest'
 
 /** The leading words a how-to title starts with, dropped so the title reads as the job itself. */
 const HOW_TO_PREFIX = 'How to '
 
-/** A guide as a pitch row offers it: what it does, how long it takes, and why it can be trusted. */
+/** What each kind of guide is called where an offer names it. */
+const KIND_LABELS: Readonly<Record<GuideIndexEntry['type'], string>> = {
+  tutorial: 'Tutorial',
+  'how-to': 'How-to guide',
+  troubleshooting: 'Troubleshooting guide',
+  recipe: 'Recipe',
+}
+
+/** A guide as a pitch row offers it: what it does, how long it takes, and what kind of guide it is. */
 export interface GuideOffer {
   /** The guide's title, as the job it does */
   title: string
@@ -13,8 +19,8 @@ export interface GuideOffer {
   href: string
   /** Estimated minutes to the working result */
   minutes: number
-  /** Why a reader can expect it to work: when its code last ran, or the demo it runs in */
-  proof: string
+  /** What kind of guide it is, as a reader would call it */
+  kind: string
 }
 
 /**
@@ -34,20 +40,6 @@ export function jobTitle(title: string): string {
 }
 
 /**
- * Why a guide can be trusted to work, in a few words: the demo its code runs
- * in, or the day its examples were last run.
- * @param guide - The index entry whose verification record is read
- * @returns The proof line
- */
-function proofOf(guide: GuideIndexEntry): string {
-  if (guide.verification.kind === 'demo') {
-    const demo = DEMO_MANIFEST.find((entry) => entry.slug === guide.demo)
-    return demo ? `Runs in the ${demo.title} demo` : 'Runs in shipped demo code'
-  }
-  return `Tested ${formatArticleDate(guide.verification.verifiedOn ?? '')}`
-}
-
-/**
  * The offer a pitch row makes for a guide, or null when the guide corpus has
  * not been generated and the row has to stand without it.
  * @param slug - Which guide the row offers
@@ -57,5 +49,5 @@ function proofOf(guide: GuideIndexEntry): string {
 export function guideOffer(slug: string, guides: readonly GuideIndexEntry[]): GuideOffer | null {
   const guide = guides.find((entry) => entry.slug === slug)
   if (!guide) return null
-  return { title: jobTitle(guide.title), href: guide.route, minutes: guide.estMinutes ?? 0, proof: proofOf(guide) }
+  return { title: jobTitle(guide.title), href: guide.route, minutes: guide.estMinutes ?? 0, kind: KIND_LABELS[guide.type] }
 }

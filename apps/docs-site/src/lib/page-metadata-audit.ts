@@ -1,6 +1,7 @@
 import type { ImageFacts } from './image-facts'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
+import { solutionOfRoute } from './nearest-card'
 import { descriptionProblems } from './page-description'
 
 /**
@@ -133,13 +134,14 @@ const PREVIEW_FORMATS: readonly string[] = ['png', 'jpeg']
 const CATALOGUES: readonly string[] = ['/articles/', '/docs/libraries/', '/docs/libraries/utils/']
 
 /**
- * Whether a page is one a reader shares as itself, and so is shared with a
- * card of its own rather than the site's: an article, or any page of a package.
+ * Whether a page is shared with a card nearer to it than the site's: an
+ * article, any page of a package, or any page that belongs to a solution.
  *
  * @param route - The page's route
- * @returns True for an article or a package page
+ * @returns True for an article, a package page or a solution's page
  */
 function sharesOwnCard(route: string): boolean {
+  if (solutionOfRoute(route) !== undefined) return true
   return (route.startsWith('/articles/') || route.startsWith('/docs/libraries/')) && !CATALOGUES.includes(route)
 }
 
@@ -174,7 +176,7 @@ function imageProblems(page: RoutedHead, context: SiteFacts): string[] {
   }
   const image = page.meta.get('og:image')
   if (sharesOwnCard(page.route) && image !== undefined && pathOf(image) === context.defaultImage)
-    problems.push("its card is the site's own: an article or a package page is shared with a card of its own")
+    problems.push("its card is the site's own: an article, a package page or a solution's page is shared with a nearer one")
   return problems
 }
 
@@ -257,7 +259,7 @@ function pageProblems(page: PageHead, context: SiteFacts): string[] {
  * auditPages([readHead(html, '/docs/quick-start/')], {
  *   siteUrl: 'https://www.hyperfrontend.dev',
  *   defaultTitle: 'HyperFrontend',
- *   defaultImage: '/opengraph-image.png',
+ *   defaultImage: '/media/card-site/card.dark.png',
  *   readImage: (path) => imageFacts(readFileSync(join('public', path))),
  * })
  * // [] when the page meets the standard

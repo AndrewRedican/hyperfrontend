@@ -3287,17 +3287,8 @@
     white-space: nowrap;
   }
 
-  .support-cta__arrow {
-    display: inline-block;
-    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
   .support-cta:hover .support-cta__mark {
     transform: translateY(-1px) rotate(-6deg);
-  }
-
-  .support-cta:hover .support-cta__arrow {
-    transform: translateX(0.25rem);
   }
 
   .support-well__address {
@@ -3364,13 +3355,8 @@
   @media (prefers-reduced-motion: reduce) {
     .support-cta,
     .support-cta__mark,
-    .support-cta__arrow {
-      transition: none;
-    }
-
     .support-cta:hover,
-    .support-cta:hover .support-cta__mark,
-    .support-cta:hover .support-cta__arrow {
+    .support-cta:hover .support-cta__mark {
       transform: none;
     }
   }
@@ -3580,6 +3566,370 @@
 .dark .site-header--staged .site-nav-link:hover,
 .dark .mobile-drawer--staged a:hover .site-nav-link {
   --nav-ink: color-mix(in srgb, var(--stage-accent) 45%, var(--color-white));
+}
+
+/* ------------------------------------------------------------------------- */
+/* 01 — Header: its mark, its row of destinations, the solutions panel and
+   the search control. Unlayered with the chrome above it, for the same
+   reason. */
+
+/* The mark is lifted off the wordmark's centre line. A cube drawn in
+   perspective carries its weight low: its upper corners sit below its
+   middle, and its lowest point hangs well under the text. Centred, it reads
+   as dropped. Lifted until its shoulders, where the top face meets the
+   sides, stand at the height of the capital H, the pair reads level. The
+   offset was read off rendered pages, not derived from the box. */
+.site-logo {
+  translate: 0 -3px;
+}
+
+.site-logo .brand-mark__halo {
+  display: none;
+}
+
+.dark .site-logo .brand-mark__halo {
+  display: inline;
+}
+
+.dark .site-logo .brand-mark__plates {
+  filter: none;
+}
+
+/* The wordmark's gradient, tiled at twice the word's width and mirrored in
+   the second half, so its first half is exactly the gradient above and a
+   shift of one whole tile lands on the same picture. While the cube turns,
+   the colour drifts left to right by one tile, in the cube's time and with
+   its easing, and the word is as it was when the turn ends. */
+.site-brand .wordmark {
+  background-image: linear-gradient(100deg, #6d28d9 0%, #4f46e5 23%, #0063f7 50%, #4f46e5 77%, #6d28d9 100%);
+  background-size: 200% 100%;
+}
+
+.dark .site-brand .wordmark {
+  background-image: linear-gradient(100deg, #a78bfa 0%, #818cf8 23%, #4facfe 50%, #818cf8 77%, #a78bfa 100%);
+}
+
+.site-brand.is-turning .wordmark {
+  animation: wordmark-drift 700ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+@keyframes wordmark-drift {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Where the pointer is inside a header control. Registered so the light
+   glides a little behind the pointer rather than snapping to it; centred
+   until a pointer has said otherwise, which is where keyboard focus and a
+   visitor without the script see it. */
+@property --nav-x {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 50%;
+}
+
+@property --nav-y {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 50%;
+}
+
+/* The pointer light: a soft wash of the site's blue with a breath of violet,
+   centred on the pointer and clipped to the control, over a faint tone that
+   gives the control its area. It lies beneath the label, fades in on hover
+   and on keyboard focus alike, and means nothing a reader without it
+   misses: the label's own ink changes too. */
+.nav-light {
+  position: relative;
+  isolation: isolate;
+  transition:
+    --nav-x 140ms ease-out,
+    --nav-y 140ms ease-out,
+    color 150ms ease;
+}
+
+.nav-light::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background:
+    radial-gradient(3.5rem circle at var(--nav-x) var(--nav-y), rgb(59 130 246 / 0.2), rgb(139 92 246 / 0.07) 55%, transparent 100%),
+    rgb(148 163 184 / 0.07);
+  opacity: 0;
+  transition: opacity 180ms ease;
+  pointer-events: none;
+}
+
+.dark .nav-light::before {
+  background:
+    radial-gradient(3.5rem circle at var(--nav-x) var(--nav-y), rgb(96 165 250 / 0.24), rgb(167 139 250 / 0.09) 55%, transparent 100%),
+    rgb(148 163 184 / 0.06);
+}
+
+.nav-light:focus-visible::before {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .nav-light:hover::before {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-light,
+  .nav-light::before {
+    transition: none;
+  }
+
+  .site-brand.is-turning .wordmark {
+    animation: none;
+  }
+}
+
+/* A destination in the row: the same type as before, given an area to light
+   and a height shared with the products button, so every label sits on one
+   baseline. */
+.header-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2rem;
+  padding-inline: 0.75rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  color: var(--color-slate-600);
+}
+
+.dark .header-link {
+  color: var(--color-slate-400);
+}
+
+.header-link:focus-visible {
+  color: var(--color-slate-900);
+}
+
+.dark .header-link:focus-visible {
+  color: var(--color-white);
+}
+
+@media (hover: hover) {
+  .header-link:hover {
+    color: var(--color-slate-900);
+  }
+
+  .dark .header-link:hover {
+    color: var(--color-white);
+  }
+}
+
+/* Where the reader is: full ink and a short rule under the label. The rule is
+   the reader's marker, so nothing else in the row draws one. */
+.header-link[aria-current],
+.header-link[data-current] {
+  color: var(--color-slate-900);
+}
+
+.dark .header-link[aria-current],
+.dark .header-link[data-current] {
+  color: var(--color-white);
+}
+
+.header-link[aria-current]::after,
+.header-link[data-current]::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -0.75rem;
+  width: 1.25rem;
+  height: 2px;
+  border-radius: 1px;
+  translate: -50% 0;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+/* Where the site suggests going next: the label takes the wordmark's
+   gradient, the brand pointing the way, which is neither the reader's marker
+   nor the pointer's light. It is never drawn on the link the reader is
+   already under. */
+.header-link[data-recommended] .site-nav-label {
+  background-image: linear-gradient(100deg, #6d28d9 0%, #4f46e5 46%, #0063f7 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.dark .header-link[data-recommended] .site-nav-label {
+  background-image: linear-gradient(100deg, #a78bfa 0%, #818cf8 46%, #4facfe 100%);
+}
+
+/* The solutions glyph's faces part while the panel is open, as the hero's
+   plates step out, and close with it. */
+.products-glyph__face {
+  transition: translate 250ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.header-link--trigger[aria-expanded='true'] .products-glyph__face--top {
+  translate: 0 -34px;
+}
+
+.header-link--trigger[aria-expanded='true'] .products-glyph__face--left {
+  translate: -30px 17px;
+}
+
+.header-link--trigger[aria-expanded='true'] .products-glyph__face--right {
+  translate: 30px 17px;
+}
+
+/* The solutions panel unrolls from the button: it is revealed from its top
+   edge down while it settles the last few pixels toward its place, and rolls
+   back up the same way. The clip leaves room around the panel for its
+   shadow. It stays in the document when closed, invisible, so the same
+   transition can run backwards from wherever it is; visibility follows
+   the close by the transition's length, so the links leave the tab order
+   only once the panel has gone. */
+.site-menu-panel {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  z-index: 60;
+  width: 22rem;
+  margin-top: 0.75rem;
+  padding: 0.5rem;
+  border: 1px solid var(--color-slate-200);
+  border-radius: 0.75rem;
+  background: var(--color-white);
+  box-shadow:
+    0 10px 15px -3px rgb(15 23 42 / 0.1),
+    0 4px 6px -4px rgb(15 23 42 / 0.1);
+  transform: translate(-50%, -6px);
+  clip-path: inset(-1px -3rem 100% -3rem);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    clip-path 250ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    transform 250ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 200ms ease,
+    visibility 0s linear 250ms;
+}
+
+.dark .site-menu-panel {
+  border-color: var(--color-slate-700);
+  background: var(--color-slate-900);
+}
+
+.site-menu-panel[data-open] {
+  transform: translate(-50%, 0);
+  clip-path: inset(-1px -3rem -3rem -3rem);
+  opacity: 1;
+  visibility: visible;
+  transition:
+    clip-path 250ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    transform 250ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 150ms ease,
+    visibility 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-menu-panel,
+  .site-menu-panel[data-open],
+  .products-glyph__face {
+    transition: none;
+  }
+}
+
+.site-menu-row {
+  border-radius: 0.5rem;
+}
+
+.site-menu-row[aria-current='page']::before {
+  opacity: 1;
+}
+
+.site-menu-rule {
+  height: 1px;
+  margin: 0.25rem 0.75rem;
+  background: var(--color-slate-200);
+}
+
+.dark .site-menu-rule {
+  background: var(--color-slate-700);
+}
+
+/* The search control is one tone of the bar rather than a box drawn on it:
+   a soft fill that deepens toward its foot, no outline, and the shortcut as
+   a lighter chip of the same surface rather than a second box inside the
+   first. */
+.search-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.25rem;
+  padding-inline: 0.75rem;
+  border-radius: 0.625rem;
+  font-size: 0.875rem;
+  color: var(--color-slate-500);
+  background: linear-gradient(180deg, rgb(241 245 249 / 0.7), rgb(226 232 240 / 0.7));
+}
+
+.dark .search-trigger {
+  color: var(--color-slate-400);
+  background: linear-gradient(180deg, rgb(30 41 59 / 0.55), rgb(30 41 59 / 0.9));
+}
+
+.search-trigger:focus-visible {
+  color: var(--color-slate-700);
+}
+
+.dark .search-trigger:focus-visible {
+  color: var(--color-slate-200);
+}
+
+@media (hover: hover) {
+  .search-trigger:hover {
+    color: var(--color-slate-700);
+  }
+
+  .dark .search-trigger:hover {
+    color: var(--color-slate-200);
+  }
+}
+
+.search-trigger__keys {
+  align-items: center;
+  height: 1.25rem;
+  margin-left: 0.25rem;
+  padding-inline: 0.375rem;
+  border-radius: 0.375rem;
+  font-family: inherit;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--color-slate-500);
+  background: rgb(255 255 255 / 0.85);
+}
+
+.dark .search-trigger__keys {
+  color: var(--color-slate-400);
+  background: rgb(15 23 42 / 0.6);
+}
+
+/* A finger needs a larger press than the icon alone gives. */
+@media (pointer: coarse) {
+  .search-trigger {
+    height: 2.5rem;
+    min-width: 2.5rem;
+    justify-content: center;
+  }
 }
 
 /* The arc's tiles. Each is positioned by an inline transform; what lives here

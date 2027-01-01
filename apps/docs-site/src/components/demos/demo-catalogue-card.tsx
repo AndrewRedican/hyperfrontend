@@ -66,7 +66,7 @@ export function DemoCatalogueCard({ entry, variant }: DemoCatalogueCardProps) {
           <span>{BOUNDARY_LABELS[entry.boundary]}</span>
         </p>
         {featured ? (
-          <span className="text-sm font-semibold text-primary-600 group-hover:text-primary-500 dark:text-primary-400">Open the demo →</span>
+          <span className="text-sm font-semibold text-primary-600 group-hover:text-primary-500 dark:text-primary-400">Open the demo</span>
         ) : null}
       </div>
     </>

@@ -2,6 +2,7 @@ import type { Product } from '@/lib/products'
 import { TrackedLink } from '@/components/analytics/tracked-link'
 import { H2 } from '@/components/heading-with-anchor'
 import { directoryPage, filePage } from '@/lib/repository'
+import { ExternalMark } from '../solution-links'
 import { LatestRun } from './latest-run'
 
 /** Props for {@link ProofSection}. */
@@ -97,12 +98,12 @@ export function ProofSection({ product, published }: ProofSectionProps) {
                     >
                       <span className="font-semibold text-slate-900 dark:text-white">
                         {proof.label}
-                        <span
-                          aria-hidden="true"
-                          className="ml-1 inline-block text-slate-400 transition-transform group-hover:translate-x-0.5"
-                        >
-                          {proof.href.startsWith('http') ? '↗' : '→'}
-                        </span>
+                        {proof.href.startsWith('http') ? (
+                          <>
+                            <ExternalMark className="ml-1.5 inline-block h-[0.7em] w-[0.7em] align-[0.05em] text-slate-400" />
+                            <span className="sr-only"> (opens in a new tab)</span>
+                          </>
+                        ) : null}
                       </span>
                       <span className="mt-1 text-sm text-slate-600 dark:text-slate-400">{proof.proves}</span>
                     </TrackedLink>

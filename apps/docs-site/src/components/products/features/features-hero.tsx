@@ -2,6 +2,7 @@ import type { DemoManifestEntry } from '@/lib/demo-manifest'
 import type { Product } from '@/lib/products'
 import { TrackedLink } from '@/components/analytics/tracked-link'
 import { ProductViews } from '@/components/products/product-views'
+import { SolutionInstall } from '@/components/products/solution-install'
 import { demoHref } from '@/lib/demo-manifest'
 import Link from 'next/link'
 
@@ -69,12 +70,7 @@ export function FeaturesHero({ product, featured }: FeaturesHeroProps) {
               See it running
             </TrackedLink>
           </div>
-          <p className="mt-6 font-mono text-sm text-slate-500 dark:text-slate-400">
-            <span aria-hidden="true" className="mr-2 select-none text-slate-400 dark:text-slate-600">
-              $
-            </span>
-            npm install {product.packageName}
-          </p>
+          <SolutionInstall product={product} className="mt-7" />
         </div>
 
         <figure className="relative lg:col-span-6">
@@ -114,8 +110,11 @@ export function FeaturesHero({ product, featured }: FeaturesHeroProps) {
           </div>
           <figcaption className="mt-4 px-1 text-sm text-slate-600 dark:text-slate-400">
             {featured.summary} {featured.frameworks.join(', ')}.{' '}
-            <Link href={demoHref(featured)} className="fx-ink font-medium whitespace-nowrap hover:underline">
-              Open it <span aria-hidden="true">→</span>
+            <Link
+              href={demoHref(featured)}
+              className="fx-ink rounded-sm font-medium whitespace-nowrap underline decoration-current/30 underline-offset-4 hover:decoration-current focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:outline-hidden"
+            >
+              Open the live demo
             </Link>
           </figcaption>
         </figure>

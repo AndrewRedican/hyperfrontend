@@ -1,0 +1,53 @@
+{
+  "slug": "card-solution-forge",
+  "asset": "card.dark.png",
+  "generatedAt": "2027-01-01T18:15:56.339Z",
+  "sceneHash": "789b8473fa769246",
+  "sourceUrl": "stage:solution-card",
+  "profile": {
+    "id": "card",
+    "intent": "the image a shared link to a solution page is previewed with",
+    "width": 1200,
+    "height": 630,
+    "scale": 2,
+    "fps": 4
+  },
+  "viewport": {
+    "width": 1200,
+    "height": 630
+  },
+  "record": {
+    "settleMs": 0,
+    "durationMs": 0
+  },
+  "startMs": 0,
+  "stills": [
+    {
+      "asset": "card.dark.png",
+      "bytes": 127172,
+      "maxBytes": 300000
+    }
+  ],
+  "variants": [
+    {
+      "theme": "dark",
+      "stills": [
+        {
+          "asset": "card.dark.png",
+          "bytes": 127172,
+          "maxBytes": 300000
+        }
+      ]
+    }
+  ],
+  "browser": {
+    "name": "chromium",
+    "version": "156.0.8078.4"
+  },
+  "determinism": {},
+  "console": {
+    "errors": 0,
+    "warnings": 0,
+    "pageErrors": 0
+  }
+}

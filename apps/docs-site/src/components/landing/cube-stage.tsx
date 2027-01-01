@@ -167,7 +167,7 @@ export function CubeStage() {
           viewBox={`0 0 ${STAGE_BOX.width} ${STAGE_BOX.height}`}
           className="absolute inset-0 h-full w-full cursor-grab touch-pan-y overflow-visible active:cursor-grabbing"
           role="img"
-          aria-label="The hyperfrontend cube: a face for each product, Workspace on top, Forge on the left, Features on the right, around the code they serve"
+          aria-label="The hyperfrontend cube: a face for each solution, Workspace on top, Forge on the left, Features on the right, around the code they serve"
           onPointerDown={startDrag}
           onPointerMove={moveDrag}
           onPointerUp={endDrag}
@@ -206,7 +206,7 @@ export function CubeStage() {
             </span>
           </>
         )}
-        <nav aria-label="Products" className="pointer-events-none absolute inset-0 hidden lg:block">
+        <nav aria-label="Solutions" className="pointer-events-none absolute inset-0 hidden lg:block">
           {PRODUCTS.map((product) => {
             const place = CALLOUT_PLACES[product.id]
             const dimmed = done && focus !== null && focus !== product.id
@@ -214,8 +214,12 @@ export function CubeStage() {
               <ProductCallout
                 key={product.id}
                 product={product}
-                className={`pointer-events-auto absolute rounded-xl p-1 transition-opacity duration-300 motion-reduce:transition-none ${dimmed ? 'opacity-55' : 'opacity-100'}`}
-                style={{ ...stagePercent([place.x, place.y]), width: `${(CALLOUT_WIDTH / STAGE_BOX.width) * 100}%` }}
+                className={`pointer-events-auto absolute -m-2.5 p-3.5 ${dimmed ? 'opacity-55' : 'opacity-100'}`}
+                style={{
+                  ...stagePercent([place.x, place.y]),
+                  width: `calc(${(CALLOUT_WIDTH / STAGE_BOX.width) * 100}% + 1.25rem)`,
+                  minWidth: 'min-content',
+                }}
               />
             )
           })}

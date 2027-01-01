@@ -1,3 +1,4 @@
+import type { ProductId } from './products'
 import { DEMO_ORIGINS } from './demo-origins'
 import { directoryPage, filePage } from './repository'
 
@@ -169,6 +170,9 @@ export const CAPABILITY_LABELS: Record<DemoCapability, string> = {
 
 /** Root of every demo's own page. */
 export const DEMOS_ROUTE = '/demos/'
+
+/** The solution every demo is built with, which each demo page credits and is shared with the card of. */
+export const DEMOS_PRODUCT: ProductId = 'features'
 
 /**
  * Whether a demo has a running app to open, and so a page of its own.
