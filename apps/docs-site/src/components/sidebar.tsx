@@ -212,7 +212,8 @@ function SidebarItem({ item, pathname, path }: SidebarItemProps) {
 
   const isExpanded = expandedPath.length >= path.length && path.every((seg, i) => expandedPath[i] === seg)
 
-  const sectionId = `sidebar-section-${item.title.toLowerCase().replace(/\s+/g, '-')}`
+  // why: a product entry holds its anchor package, which bears the same title, so only the chain of titles down to an entry tells two sections apart
+  const sectionId = `sidebar-section-${path.map((title) => title.toLowerCase().replace(/\s+/g, '-')).join('--')}`
 
   const handleToggle = useCallback(() => {
     // how: check if this exact item is the deepest expanded (not just an ancestor)
