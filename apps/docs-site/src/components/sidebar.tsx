@@ -1,22 +1,17 @@
 'use client'
 
-import type { NavIconKind, NavItem as SharedNavItem } from '../lib/navigation'
-import Link from 'next/link'
+import type { NavItem as SharedNavItem } from '../lib/navigation'
+import type { NavTreeEntry } from './nav-tree-row'
 import { usePathname } from 'next/navigation'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { requestAnimationFrame, cancelAnimationFrame } from '@hyperfrontend/immutable-api-utils/built-in-copy/timers'
 import { revealActiveEntry } from '../lib/nav-reveal'
 import { docsNavigation, getNavIconKind, getNavLabel, navMarkPackage } from '../lib/navigation'
-import { NavItemIcon } from './nav-item-icon'
+import { NavTreeBranch, NavTreeLeaf } from './nav-tree-row'
 
-interface NavItem {
-  title: string
-  href?: string
+interface NavItem extends NavTreeEntry {
   children?: NavItem[]
-  iconKind?: NavIconKind | null
-  /** The package whose mark a package or product entry is drawn with */
-  markPackage?: string
 }
 
 /**
@@ -31,6 +26,7 @@ interface NavItem {
 function convertToSidebarNav(items: SharedNavItem[], insidePackage = false): NavItem[] {
   return items.map((item) => ({
     title: getNavLabel(item),
+    qualifier: item.qualifier,
     href: item.href,
     iconKind: getNavIconKind(item, insidePackage),
     markPackage: navMarkPackage(item),
@@ -215,60 +211,24 @@ function SidebarItem({ item, pathname, path }: SidebarItemProps) {
   // why: a product entry holds its anchor package, which bears the same title, so only the chain of titles down to an entry tells two sections apart
   const sectionId = `sidebar-section-${path.map((title) => title.toLowerCase().replace(/\s+/g, '-')).join('--')}`
 
+  // why: the expanded path runs down to the current page, so a branch above it is also an ancestor of something expanded; toggling by whether the branch itself is open keeps Collapse meaning collapse, where treating an ancestor specially left the press doing nothing visible
   const handleToggle = useCallback(() => {
-    // how: check if this exact item is the deepest expanded (not just an ancestor)
-    const isExactMatch = expandedPath.length === path.length && path.every((seg, i) => expandedPath[i] === seg)
-    const isAncestorOfExpanded = expandedPath.length > path.length && path.every((seg, i) => expandedPath[i] === seg)
-
-    if (isExactMatch) {
-      // how: clicking the currently deepest expanded item collapses it
-      setExpandedPath(path.slice(0, -1))
-    } else if (isAncestorOfExpanded) {
-      // how: clicking an ancestor collapses children but keeps this level expanded
-      setExpandedPath(path)
-    } else {
-      // how: expanding a new path (sibling or nested) auto-collapses siblings via prefix check
-      setExpandedPath(path)
-    }
-  }, [expandedPath, path, setExpandedPath])
+    setExpandedPath(isExpanded ? path.slice(0, -1) : path)
+  }, [isExpanded, path, setExpandedPath])
 
   if (hasChildren) {
-    const hasHref = Boolean(item.href)
-
     return (
       <li>
-        <div
-          className={`flex w-full items-center justify-between rounded-lg text-sm transition-colors ${
-            isActive
-              ? 'border-l-[3px] border-primary-600 bg-primary-100/80 font-medium text-primary-700 dark:border-primary-400 dark:bg-primary-900/50 dark:text-primary-200'
-              : isExpanded
-                ? 'font-semibold text-primary-600 dark:text-primary-400'
-                : depth === 0
-                  ? 'font-semibold text-slate-900 hover:bg-slate-100 dark:text-white dark:hover:bg-slate-800'
-                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
-          }`}
-        >
-          {hasHref && item.href ? (
-            <Link href={item.href} className="flex flex-1 items-center gap-2 px-3 py-2" aria-current={isActive ? 'page' : undefined}>
-              {item.iconKind && <NavItemIcon kind={item.iconKind} packageName={item.markPackage} />}
-              {item.title}
-            </Link>
-          ) : (
-            <button onClick={handleToggle} className="flex flex-1 items-center gap-2 px-3 py-2 text-left">
-              {item.iconKind && <NavItemIcon kind={item.iconKind} packageName={item.markPackage} />}
-              {item.title}
-            </button>
-          )}
-          <button
-            onClick={handleToggle}
-            aria-expanded={isExpanded}
-            aria-controls={sectionId}
-            aria-label={isExpanded ? `Collapse ${item.title}` : `Expand ${item.title}`}
-            className="px-3 py-2"
-          >
-            <ChevronIcon className={`h-4 w-4 transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
-          </button>
-        </div>
+        <NavTreeBranch
+          entry={item}
+          depth={depth}
+          active={isActive}
+          expanded={isExpanded}
+          onTrail={false}
+          onToggle={handleToggle}
+          controls={sectionId}
+          surface="sidebar"
+        />
         {isExpanded && (
           <ul id={sectionId} className="mt-1 space-y-1 border-l border-slate-200 pl-4 dark:border-slate-700" role="list">
             {item.children?.map((child) => (
@@ -282,32 +242,13 @@ function SidebarItem({ item, pathname, path }: SidebarItemProps) {
 
   return (
     <li>
-      <Link
-        href={item.href || '#'}
-        className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
-          isActive
-            ? 'border-l-[3px] border-primary-600 bg-primary-100/80 font-medium text-primary-700 dark:border-primary-400 dark:bg-primary-900/50 dark:text-primary-200'
-            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
-        }`}
-        aria-current={isActive ? 'page' : undefined}
-      >
-        {item.iconKind && <NavItemIcon kind={item.iconKind} packageName={item.markPackage} />}
-        {item.title}
-      </Link>
+      <NavTreeLeaf entry={item} active={isActive} />
     </li>
   )
 }
 
 /** Common props for sidebar icons */
 type IconProps = { className?: string }
-
-function ChevronIcon({ className }: IconProps) {
-  return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-    </svg>
-  )
-}
 
 function CollapseIcon({ className }: IconProps) {
   return (
