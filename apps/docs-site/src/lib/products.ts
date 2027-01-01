@@ -114,7 +114,7 @@ export const PRODUCTS: readonly Product[] = [
     summary:
       'The hf command runs the tasks of a TypeScript monorepo, runs only what a change affects and says why, and versions and publishes packages from their conventional commits.',
     route: '/products/workspace',
-    page: 'planned',
+    page: 'live',
     docsRoute: '/docs/libraries/workspace',
     architectureRoute: '/docs/libraries/workspace/architecture',
     // why: the toolchain behind hf's targets, in the order a change meets them: builder packages, versioning releases, linter and testing check, project-scope reads the project, questions prompts.
