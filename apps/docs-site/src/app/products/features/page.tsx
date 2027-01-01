@@ -102,7 +102,7 @@ export default function FeaturesProductPage() {
 
           <FeaturesOnward product={product} demosHeadingId="try-it" startHeadingId="start-building" />
 
-          <PageFeedback className="mt-20 max-w-sm border-t border-slate-200 pt-6 dark:border-slate-800" />
+          <PageFeedback className="mt-20 border-t border-slate-200 pt-6 dark:border-slate-800" />
         </div>
       </main>
       <Footer />

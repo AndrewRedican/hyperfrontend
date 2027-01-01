@@ -62,7 +62,7 @@ export function StarRating({ labelledBy, subject, low, high, busy, onRate }: Sta
             onMouseEnter={() => setLit(stars)}
             onFocus={() => setLit(stars)}
             onBlur={() => setLit(0)}
-            className="grid h-8 w-8 place-items-center rounded-md text-slate-400 transition-colors hover:text-amber-500 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-wait disabled:opacity-60 dark:text-slate-500 dark:hover:text-amber-400"
+            className="grid h-8 w-8 place-items-center pointer-coarse:h-10 pointer-coarse:w-10 rounded-md text-slate-400 transition-colors hover:text-amber-500 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-wait disabled:opacity-60 dark:text-slate-500 dark:hover:text-amber-400"
           >
             <StarIcon filled={stars <= lit} className={`h-5 w-5 ${stars <= lit ? 'text-amber-500 dark:text-amber-400' : ''}`} />
           </button>
