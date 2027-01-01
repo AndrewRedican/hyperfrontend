@@ -182,6 +182,8 @@ export interface PageMetadataOptions {
   article?: SocialArticleOptions
   /** Whether search engines should leave the page out of their index, for a page whose content lives only in the reader's browser */
   noindex?: boolean
+  /** The image the page is shared with, when it has one of its own rather than the site's */
+  image?: SocialCard
 }
 
 /**
@@ -203,6 +205,7 @@ export interface PageMetadataOptions {
  * @param options.feed - Whether to advertise the articles feed from this page too
  * @param options.article - Present when the page is shared as an article rather than as a website
  * @param options.noindex - Whether search engines should leave the page out of their index
+ * @param options.image - The image the page is shared with, when it has one of its own
  * @returns Metadata with title, description, keywords, canonical, alternates, and social cards
  *
  * @example A hand-authored documentation page
@@ -223,8 +226,9 @@ export function getPageMetadata({
   feed = false,
   article,
   noindex = false,
+  image,
 }: PageMetadataOptions): Metadata {
-  const social = buildSocialMetadata({ title, description, path, article, hasMarkdown: markdown })
+  const social = buildSocialMetadata({ title, description, path, article, hasMarkdown: markdown, image })
   return {
     title,
     description,

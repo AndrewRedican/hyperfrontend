@@ -10,6 +10,7 @@ import { primaryGuideArea, orderWithinArea } from '@/lib/guide-areas'
 import { getGuideIndex } from '@/lib/guides'
 import { getProduct, PRODUCTS } from '@/lib/products'
 import { fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
+import { SolutionStructuredData } from '../solution-structured-data'
 import { ForgeAnatomy } from './forge-anatomy'
 import { ForgeAnyHost } from './forge-any-host'
 import { TRY_IT_ANCHOR } from './forge-content'
@@ -100,6 +101,7 @@ export function ForgePage() {
   const product = getProduct('forge')
   return (
     <div className="flex min-h-screen flex-col">
+      <SolutionStructuredData product={product} />
       <PageAccent hue={packageAccentHue(product.packageName)} />
       <Header />
       <main id="main-content" className="forge-product flex-1">

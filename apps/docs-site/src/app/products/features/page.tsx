@@ -12,10 +12,12 @@ import { FeaturesValue } from '@/components/products/features/features-value'
 import { HowItWorks } from '@/components/products/features/how-it-works'
 import { FEATURES_LEADING_SITUATIONS } from '@/components/products/features/leading-situations'
 import { ProductSituations } from '@/components/products/product-situations'
+import { SolutionStructuredData } from '@/components/products/solution-structured-data'
 import { liveDemos } from '@/lib/demo-manifest'
 import { getPageMetadata } from '@/lib/metadata'
 import { PRODUCT_PITCHES } from '@/lib/product-pitch'
 import { getProduct, PRODUCTS } from '@/lib/products'
+import { solutionCard } from '@/lib/social-cards'
 import { fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 
 const product = getProduct('features')
@@ -28,6 +30,7 @@ export const metadata = getPageMetadata({
   description:
     'Compose applications that develop and deploy independently: embed another team’s app over a typed, supervised channel, in any framework.',
   path: `${product.route}/`,
+  image: solutionCard('features'),
   keywords: ['micro-frontends', 'microfrontend', 'iframe', 'postMessage', 'Module Federation alternative', 'composable applications'],
 })
 
@@ -49,6 +52,7 @@ export default function FeaturesProductPage() {
 
   return (
     <div className="flex min-h-screen flex-col">
+      <SolutionStructuredData product={product} />
       <Header />
       <main id="main-content" className={`${FEATURES_PAGE_SCOPE} flex-1`}>
         <style>{featuresPageCss(hues)}</style>
