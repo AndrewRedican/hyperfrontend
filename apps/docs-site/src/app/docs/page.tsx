@@ -97,7 +97,7 @@ export default function DocsPage() {
         </ul>
         <p className="mt-4">
           <Link href={UMBRELLA.librariesRoute} className="font-medium text-primary-600 hover:underline dark:text-primary-400">
-            Browse every package <span aria-hidden="true">→</span>
+            Browse every package
           </Link>
         </p>
       </section>

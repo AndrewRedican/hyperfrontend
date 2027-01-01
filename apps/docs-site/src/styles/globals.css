@@ -3287,17 +3287,8 @@
     white-space: nowrap;
   }
 
-  .support-cta__arrow {
-    display: inline-block;
-    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
   .support-cta:hover .support-cta__mark {
     transform: translateY(-1px) rotate(-6deg);
-  }
-
-  .support-cta:hover .support-cta__arrow {
-    transform: translateX(0.25rem);
   }
 
   .support-well__address {
@@ -3364,13 +3355,8 @@
   @media (prefers-reduced-motion: reduce) {
     .support-cta,
     .support-cta__mark,
-    .support-cta__arrow {
-      transition: none;
-    }
-
     .support-cta:hover,
-    .support-cta:hover .support-cta__mark,
-    .support-cta:hover .support-cta__arrow {
+    .support-cta:hover .support-cta__mark {
       transform: none;
     }
   }

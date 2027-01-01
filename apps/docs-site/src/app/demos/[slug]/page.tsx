@@ -134,7 +134,7 @@ export default async function DemoPage({ params }: DemoPageProps) {
                 More demos
               </h2>
               <Link href={DEMOS_ROUTE} className="text-sm font-medium text-primary-600 hover:text-primary-500 dark:text-primary-400">
-                All demos →
+                All demos
               </Link>
             </div>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -192,9 +192,6 @@ function BuiltWith({ product }: BuiltWithProps) {
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="font-display text-base font-semibold text-slate-900 group-hover:text-primary-600 dark:text-white dark:group-hover:text-primary-400">
           {product.name}
-          <span aria-hidden className="ml-1.5 inline-block text-slate-400 transition-transform motion-safe:group-hover:translate-x-0.5">
-            →
-          </span>
         </span>
         <span className="text-sm text-slate-600 dark:text-slate-400">{product.proposition}</span>
       </span>

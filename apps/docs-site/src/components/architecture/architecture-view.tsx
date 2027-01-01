@@ -153,12 +153,7 @@ export function ArchitectureView({ page }: ArchitectureViewProps) {
                 href={canonicalHref(item.href)}
                 className="group flex h-full flex-col rounded-2xl border border-slate-200 bg-white/70 p-5 transition-colors hover:border-primary-300 dark:border-slate-800 dark:bg-slate-900/50 dark:hover:border-primary-800"
               >
-                <span className="font-display font-semibold text-slate-900 dark:text-white">
-                  {item.label}
-                  <span aria-hidden="true" className="ml-1.5 inline-block text-slate-400 transition-transform group-hover:translate-x-0.5">
-                    →
-                  </span>
-                </span>
+                <span className="font-display font-semibold text-slate-900 dark:text-white">{item.label}</span>
                 <span className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{sentence(item.description)}</span>
               </a>
             </li>

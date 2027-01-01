@@ -73,9 +73,6 @@ export default function SupportPage() {
           <a href={mailto} className="support-cta">
             <MailIcon className="support-cta__mark" />
             <span className="support-cta__label">Write to the project</span>
-            <span className="support-cta__arrow" aria-hidden="true">
-              →
-            </span>
           </a>
           <p className="support-well__address">
             Opens your mail client with the subject filled in. Or write to{' '}

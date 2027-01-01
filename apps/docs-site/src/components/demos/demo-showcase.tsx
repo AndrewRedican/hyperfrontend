@@ -326,7 +326,7 @@ const CONTROL_BUTTON_CLASSES =
 function AllDemosLink() {
   return (
     <a href="/demos/" className="font-medium text-primary-600 hover:text-primary-500 dark:text-primary-400">
-      All demos →
+      All demos
     </a>
   )
 }
