@@ -3,6 +3,7 @@
 import { FEEDBACK_ORIGIN } from '@/lib/site'
 import { useId, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { SuggestIcon } from './feedback-icons'
 import { ReportDialog } from './report-dialog'
 import { StarRating } from './star-rating'
 import { useRating } from './use-rating'
@@ -47,12 +48,13 @@ function WebsiteRating({ className }: Required<SiteFeedbackProps>) {
   const [opened, setOpened] = useState(false)
 
   return (
-    <section aria-labelledby={questionId} className={`flex flex-wrap items-center gap-x-4 gap-y-2 ${className}`}>
-      <p id={questionId} className="text-slate-500 dark:text-slate-400">
+    // why: every part keeps the stars' 2rem line, so the question, the thanks and the suggestion sit level with the stars while the scale's words hang below them
+    <section aria-labelledby={questionId} className={`flex flex-wrap items-start gap-x-4 gap-y-1 ${className}`}>
+      <p id={questionId} className="leading-8 text-slate-500 dark:text-slate-400">
         Rate this website as a whole
       </p>
       {sent ? null : <StarRating labelledBy={questionId} subject="this website" low="Poor" high="Excellent" busy={sending} onRate={rate} />}
-      <p role="status" aria-live="polite" className="empty:hidden">
+      <p role="status" aria-live="polite" className="leading-8 empty:hidden">
         {sent ? <span className="text-slate-600 dark:text-slate-300">Thanks for rating the website.</span> : null}
         {failure ? <span className="text-amber-700 dark:text-amber-300">{failure}</span> : null}
       </p>
@@ -62,8 +64,9 @@ function WebsiteRating({ className }: Required<SiteFeedbackProps>) {
           setOpened(true)
           setSuggesting(true)
         }}
-        className="text-slate-500 underline-offset-2 hover:text-slate-900 hover:underline dark:text-slate-400 dark:hover:text-white"
+        className="inline-flex min-h-8 items-center gap-1.5 rounded-md text-slate-500 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
       >
+        <SuggestIcon className="h-4 w-4 shrink-0" />
         Suggest an improvement
       </button>
       {opened
