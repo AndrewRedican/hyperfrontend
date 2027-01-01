@@ -165,7 +165,8 @@ interface AreaSectionProps {
 
 /**
  * One problem area: its heading, the marks of the packages its guides are
- * about, and its guides, cut to a preview when the index is unfiltered.
+ * about, and its guides. When the index is unfiltered the first few are cards
+ * and the rest are a line of titles, so every guide stays a link on the page.
  * @param props - Component props
  * @param props.group - The area and its guides
  * @param props.areaCount - How many guides the area's own view holds
@@ -176,6 +177,7 @@ interface AreaSectionProps {
 function AreaSection({ group, areaCount, filter, preview }: AreaSectionProps) {
   const { area, guides } = group
   const shown = preview === null ? guides : guides.slice(0, preview)
+  const rest = guides.slice(shown.length)
   const areaHref = buildGuidesHref({ ...filter, area: area.id })
   const marks = [...createSet(guides.map((guide) => guide.packages[0]))].slice(0, AREA_MARK_LIMIT)
   const headingId = `guide-area-${area.id}`
@@ -198,6 +200,20 @@ function AreaSection({ group, areaCount, filter, preview }: AreaSectionProps) {
       <div className="mt-4">
         <GuideGrid guides={shown} filter={filter} />
       </div>
+      {rest.length > 0 ? (
+        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label={`More guides in ${area.title}`}>
+          {rest.map((guide) => (
+            <li key={guide.slug}>
+              <Link
+                href={guide.route}
+                className="text-slate-700 hover:text-primary-600 hover:underline dark:text-slate-300 dark:hover:text-primary-400"
+              >
+                {guide.title}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {shown.length < areaCount ? (
         <Link
           href={areaHref}
