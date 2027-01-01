@@ -34,6 +34,7 @@ const FIRST_STEPS: Readonly<Record<Product['id'], readonly RowLink[]>> = {
   forge: [],
   features: [
     { label: 'Quick start', href: '/docs/quick-start' },
+    { label: 'Core concepts', href: '/docs/core-concepts' },
     { label: 'Is it the right fit?', href: '/docs/is-hyperfrontend-right-for-you' },
   ],
 }
