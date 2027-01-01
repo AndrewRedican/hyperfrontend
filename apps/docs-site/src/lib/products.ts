@@ -150,7 +150,7 @@ export const PRODUCTS: readonly Product[] = [
     summary:
       'A Git host you run yourself as one Node.js process on one disk: it decides who may read and push each repository, shows them as web pages, mirrors them to GitHub or any other host, and backs itself up.',
     route: '/products/forge',
-    page: 'planned',
+    page: 'live',
     docsRoute: '/docs/libraries/forge',
     architectureRoute: '/docs/libraries/forge/architecture',
     // why: the host's sign-in, storage and request shield are server's modules, so a reader running Forge meets server's documentation; server stays a standalone library too.
