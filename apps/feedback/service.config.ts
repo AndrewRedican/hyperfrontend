@@ -12,7 +12,7 @@ import type { FeedbackSettings } from './src/settings'
 const immutable: FeedbackSettings = {
   tenant: 'hyperfrontend',
   operatorVariable: 'FEEDBACK_OPERATOR_KEY',
-  surfaces: ['/', '/architecture', '/articles', '/demos', '/docs', '/products'],
+  surfaces: ['/', '/architecture', '/articles', '/demos', '/docs', '/solutions'],
   retention: { ratingsDays: 730, reportsDays: 180, contactDays: 90 },
   capacity: { ratings: 100000, reports: 10000 },
   limits: {
