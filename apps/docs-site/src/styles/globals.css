@@ -3569,8 +3569,9 @@
 }
 
 /* ------------------------------------------------------------------------- */
-/* 01 — Header: its mark, its row of destinations and the solutions panel.
-   Unlayered with the chrome above it, for the same reason. */
+/* 01 — Header: its mark, its row of destinations, the solutions panel and
+   the search control. Unlayered with the chrome above it, for the same
+   reason. */
 
 /* The mark is lifted off the wordmark's centre line. A cube drawn in
    perspective carries its weight low: its upper corners sit below its
@@ -3862,6 +3863,73 @@
 
 .dark .site-menu-rule {
   background: var(--color-slate-700);
+}
+
+/* The search control is one tone of the bar rather than a box drawn on it:
+   a soft fill that deepens toward its foot, no outline, and the shortcut as
+   a lighter chip of the same surface rather than a second box inside the
+   first. */
+.search-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.25rem;
+  padding-inline: 0.75rem;
+  border-radius: 0.625rem;
+  font-size: 0.875rem;
+  color: var(--color-slate-500);
+  background: linear-gradient(180deg, rgb(241 245 249 / 0.7), rgb(226 232 240 / 0.7));
+}
+
+.dark .search-trigger {
+  color: var(--color-slate-400);
+  background: linear-gradient(180deg, rgb(30 41 59 / 0.55), rgb(30 41 59 / 0.9));
+}
+
+.search-trigger:focus-visible {
+  color: var(--color-slate-700);
+}
+
+.dark .search-trigger:focus-visible {
+  color: var(--color-slate-200);
+}
+
+@media (hover: hover) {
+  .search-trigger:hover {
+    color: var(--color-slate-700);
+  }
+
+  .dark .search-trigger:hover {
+    color: var(--color-slate-200);
+  }
+}
+
+.search-trigger__keys {
+  align-items: center;
+  height: 1.25rem;
+  margin-left: 0.25rem;
+  padding-inline: 0.375rem;
+  border-radius: 0.375rem;
+  font-family: inherit;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--color-slate-500);
+  background: rgb(255 255 255 / 0.85);
+}
+
+.dark .search-trigger__keys {
+  color: var(--color-slate-400);
+  background: rgb(15 23 42 / 0.6);
+}
+
+/* A finger needs a larger press than the icon alone gives. */
+@media (pointer: coarse) {
+  .search-trigger {
+    height: 2.5rem;
+    min-width: 2.5rem;
+    justify-content: center;
+  }
 }
 
 /* The arc's tiles. Each is positioned by an inline transform; what lives here
