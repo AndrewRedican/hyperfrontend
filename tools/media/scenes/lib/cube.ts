@@ -1,8 +1,11 @@
-import type { SolutionCube, SolutionCubeFace } from '../../src/models/solution-card'
+import type { SiteCube, SiteCubeFace } from '../../src/models/site-card'
+import type { SolutionCube } from '../../src/models/solution-card'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from '@hyperfrontend/immutable-api-utils/built-in-copy/json'
+import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
 import { cos, max, min, PI } from '@hyperfrontend/immutable-api-utils/built-in-copy/math'
+import { entries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { WORKSPACE_ROOT } from './libraries'
 
 /** A point or a direction in the cube's world, y pointing up. */
@@ -81,7 +84,39 @@ function facesViewer(normal: Vector): boolean {
 
 /**
  * The brand cube in its published pose, from the same model file the
- * documentation site draws it from, with one solution's plate lit.
+ * documentation site draws it from, each visible plate named for the
+ * solution it belongs to.
+ *
+ * @returns The glyph's view box and its three visible plates, projected.
+ * @example The cube with every plate named
+ * ```ts
+ * const { faces } = brandCube()
+ * faces.map((face) => face.solution) // ['workspace', 'forge', 'features'], in the model's order
+ * ```
+ */
+export function brandCube(): SiteCube {
+  const solutionOf = createMap(entries(model.products).map(([solution, plate]) => [plate, solution] as const))
+  const faces = model.faces
+    .filter((face) => facesViewer(face.normal))
+    .map((face): SiteCubeFace => {
+      const centre = face.normal.map((n, i) => n * model.halfEdge + face.rest.offset[i]) as unknown as Vector
+      const hu = face.half[0] + face.rest.grow[0]
+      const hv = face.half[1] + face.rest.grow[1]
+      const corner = (su: number, sv: number): Vector =>
+        centre.map((c, i) => c + face.u[i] * hu * su + face.v[i] * hv * sv) as unknown as Vector
+      const points = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)].map(project)
+      return { points, solution: solutionOf.get(face.id) ?? null, vector: ROLE_VECTORS[face.role] }
+    })
+  const xs = faces.flatMap((face) => face.points.map(([x]) => x))
+  const ys = faces.flatMap((face) => face.points.map(([, y]) => y))
+  const left = min(...xs) - PADDING
+  const top = min(...ys) - PADDING
+  const viewBox = [left, top, max(...xs) + PADDING - left, max(...ys) + PADDING - top].map((n) => n.toFixed(1)).join(' ')
+  return { viewBox, faces }
+}
+
+/**
+ * The brand cube in its published pose with one solution's plate lit.
  *
  * @param solution - The solution whose plate is lit, as the model names it.
  * @returns The glyph's view box and its three visible plates, projected.
@@ -91,22 +126,6 @@ function facesViewer(normal: Vector): boolean {
  * ```
  */
 export function solutionCube(solution: string): SolutionCube {
-  const litPlate = model.products[solution]
-  const faces = model.faces
-    .filter((face) => facesViewer(face.normal))
-    .map((face): SolutionCubeFace => {
-      const centre = face.normal.map((n, i) => n * model.halfEdge + face.rest.offset[i]) as unknown as Vector
-      const hu = face.half[0] + face.rest.grow[0]
-      const hv = face.half[1] + face.rest.grow[1]
-      const corner = (su: number, sv: number): Vector =>
-        centre.map((c, i) => c + face.u[i] * hu * su + face.v[i] * hv * sv) as unknown as Vector
-      const points = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)].map(project)
-      return { points, lit: face.id === litPlate, vector: ROLE_VECTORS[face.role] }
-    })
-  const xs = faces.flatMap((face) => face.points.map(([x]) => x))
-  const ys = faces.flatMap((face) => face.points.map(([, y]) => y))
-  const left = min(...xs) - PADDING
-  const top = min(...ys) - PADDING
-  const viewBox = [left, top, max(...xs) + PADDING - left, max(...ys) + PADDING - top].map((n) => n.toFixed(1)).join(' ')
-  return { viewBox, faces }
+  const { viewBox, faces } = brandCube()
+  return { viewBox, faces: faces.map(({ points, vector, solution: owner }) => ({ points, vector, lit: owner === solution })) }
 }
