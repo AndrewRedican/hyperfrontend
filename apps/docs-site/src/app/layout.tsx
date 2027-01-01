@@ -9,6 +9,7 @@ import { ThemeScript } from '@/components/theme-script'
 import '@/lib/dev-logger'
 import {
   ARTICLES_FEED_ALTERNATE,
+  DEFAULT_DESCRIPTION,
   DEFAULT_OG_IMAGE,
   DEFAULT_TITLE,
   DEFAULT_TWITTER_IMAGE,
@@ -16,6 +17,7 @@ import {
   SITE_NAME,
   TWITTER_CREATOR,
 } from '@/lib/metadata'
+import { UMBRELLA } from '@/lib/products'
 import { SITE_URL } from '@/lib/site'
 import '@/styles/globals.css'
 import { createURL } from '@hyperfrontend/immutable-api-utils/built-in-copy/url'
@@ -26,13 +28,12 @@ export const metadata: Metadata = {
     default: DEFAULT_TITLE,
     template: '%s | HyperFrontend',
   },
-  description:
-    'A hybrid micro-frontend pattern to embed live web applications with communication protocols, lifecycle, and contract standards.',
-  keywords: ['micro-frontend', 'microfrontend', 'web components', 'iframe', 'react', 'angular', 'vue', 'svelte'],
+  description: DEFAULT_DESCRIPTION,
+  keywords: ['open source', 'TypeScript', 'monorepo', 'self-hosted Git', 'micro-frontend', 'microfrontend'],
   authors: [{ name: 'Andrew Redican' }],
   openGraph: {
     title: SITE_NAME,
-    description: 'Compose your existing apps together securely, like Lego bricks.',
+    description: DEFAULT_DESCRIPTION,
     url: SITE_URL,
     siteName: SITE_NAME,
     type: 'website',
@@ -42,7 +43,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: SITE_NAME,
-    description: 'Compose your existing apps together securely, like Lego bricks.',
+    description: DEFAULT_DESCRIPTION,
     creator: TWITTER_CREATOR,
     images: [DEFAULT_TWITTER_IMAGE],
   },
@@ -88,8 +89,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
             '@type': 'SoftwareApplication',
             name: 'HyperFrontend',
             url: SITE_URL,
-            description:
-              'A hybrid micro-frontend pattern to embed live web applications with communication protocols, lifecycle, and contract standards.',
+            description: UMBRELLA.description,
             applicationCategory: 'DeveloperApplication',
             operatingSystem: 'Web',
             offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },

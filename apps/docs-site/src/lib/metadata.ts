@@ -12,7 +12,11 @@ import { SIZES_ROUTE, sizeSlugs } from './size/slugs'
 import { articleCard, packageCard } from './social-cards'
 
 /** The title a page that sets none of its own is given, the home page's. */
-export const DEFAULT_TITLE = 'HyperFrontend - Micro-Frontend Architecture'
+export const DEFAULT_TITLE = 'HyperFrontend: build on your own terms'
+
+/** What the site is, in a line a search result prints whole, for the home page and every page that sets no description of its own. */
+export const DEFAULT_DESCRIPTION =
+  'Open-source TypeScript tooling to build and release a monorepo, host your own Git repositories, and compose apps from independently deployed parts.'
 
 /** The site's name, as a card names where a page comes from. */
 export const SITE_NAME = 'HyperFrontend'
