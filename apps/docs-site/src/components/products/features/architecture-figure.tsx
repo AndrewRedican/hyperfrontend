@@ -49,7 +49,7 @@ const FEATURE_BARS: readonly Bar[] = [
 ]
 
 /**
- * The relationship the landing page has to explain, drawn once: a host
+ * The relationship the Features page has to explain, drawn once: a host
  * application with a feature shell seated in its page, a dashed isolation
  * boundary inside the shell, the feature application on its own origin
  * inside that, and the message broker between the host's page and the shell
@@ -60,6 +60,8 @@ const FEATURE_BARS: readonly Bar[] = [
  * and every label is one a visitor can carry into the legend beside it. The
  * legend and the drawing point at each other, so hovering either lifts the
  * same part in both. Under reduced motion the messages stand still mid-way.
+ * Its colours come from the Features page's stylesheet, so it belongs inside
+ * that page.
  * @param props - See {@link ArchitectureFigureProps}.
  * @param props.highlight - The part the reader is pointing at
  * @param props.onHighlight - Called as the pointer enters or leaves a part

@@ -178,7 +178,7 @@ export const PRODUCTS: readonly Product[] = [
     summary:
       'A host embeds another team’s app over a typed, supervised channel, whatever framework either is written in, and each app ships as one package the host installs.',
     route: '/products/features',
-    page: 'planned',
+    page: 'live',
     docsRoute: '/docs/libraries/features',
     architectureRoute: '/docs/libraries/features/architecture',
     // why: the session protocol and sealed envelope every host-feature channel runs on, the cipher suite under that envelope, and the builder that turns a feature app into its shell package.
