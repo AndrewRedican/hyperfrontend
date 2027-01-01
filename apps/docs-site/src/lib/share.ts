@@ -4,7 +4,7 @@ import { SITE_URL } from './site'
  * The one-line positioning statement used in composed share text, site-wide.
  * Kept here, once, so share copy never drifts per page.
  */
-export const SITE_ONE_LINER = 'HyperFrontend: compose your existing apps together securely, like Lego bricks.'
+export const SITE_ONE_LINER = 'HyperFrontend: build on your own terms.'
 
 /**
  * Everything a share surface needs to describe one page.

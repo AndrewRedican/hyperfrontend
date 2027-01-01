@@ -26,6 +26,21 @@ export interface SocialCard {
 }
 
 /**
+ * What the site's own card shows, for a reader who cannot see it: its words,
+ * then its picture. The words are the card's own, set by
+ * `tools/media/scenes/site-card.scene.ts`; a spec holds the two together.
+ */
+export const SITE_CARD_ALT =
+  'hyperfrontend: Build on your own terms. Open-source TypeScript tooling to build, host and compose your code: Workspace for monorepos, Forge for Git hosting and Features for micro-frontends. Beside it, the brand cube with a face in each one’s colour.'
+
+/**
+ * The card every page without one of its own is shared with: the claim the
+ * home page opens with, the three solutions, and the brand cube, drawn by the
+ * media recorder and copied into the site with the rest of `assets/media`.
+ */
+export const SITE_CARD: SocialCard = { url: '/media/card-site/card.dark.png', ...SOCIAL_CARD_SIZE, alt: SITE_CARD_ALT }
+
+/**
  * The card a package's pages are shared with: its identity, drawn by the
  * media recorder from the same mark, tagline and runtimes as its readme
  * banner, and copied into the site with the rest of `assets/media`.

@@ -262,7 +262,7 @@ function pageProblems(page: PageHead, context: SiteFacts): string[] {
  * auditPages([readHead(html, '/docs/quick-start/')], {
  *   siteUrl: 'https://www.hyperfrontend.dev',
  *   defaultTitle: 'HyperFrontend',
- *   defaultImage: '/opengraph-image.png',
+ *   defaultImage: '/media/card-site/card.dark.png',
  *   readImage: (path) => imageFacts(readFileSync(join('public', path))),
  * })
  * // [] when the page meets the standard

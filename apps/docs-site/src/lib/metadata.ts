@@ -9,7 +9,7 @@ import { getGuideIndex } from './guides'
 import { sharedPageRoute } from './mirror-routes'
 import { leadDescription } from './page-description'
 import { SIZES_ROUTE, sizeSlugs } from './size/slugs'
-import { articleCard, packageCard } from './social-cards'
+import { articleCard, packageCard, SITE_CARD } from './social-cards'
 
 /** The title a page that sets none of its own is given, the home page's. */
 export const DEFAULT_TITLE = 'HyperFrontend: build on your own terms'
@@ -27,29 +27,16 @@ export const SITE_LOCALE = 'en_US'
 /** The account a shared card credits. */
 export const TWITTER_CREATOR = '@andrew_redican'
 
-/** What the site's own card image shows, for a reader who cannot see it. */
-const DEFAULT_IMAGE_ALT = 'HyperFrontend: compose your existing apps together securely, like Lego bricks.'
-
 /** Default Open Graph card image shared by every page that does not supply its own. */
-export const DEFAULT_OG_IMAGE = {
-  url: '/opengraph-image.png',
-  width: 1200,
-  height: 630,
-  alt: DEFAULT_IMAGE_ALT,
-}
+export const DEFAULT_OG_IMAGE = SITE_CARD
 
 /** Atom feed advertisement, repeated on every page a reader might subscribe from. */
 export const ARTICLES_FEED_ALTERNATE = {
   'application/atom+xml': [{ url: '/feed.xml', title: 'HyperFrontend Articles' }],
 }
 
-/** Default Twitter card image shared by every page that does not supply its own. */
-export const DEFAULT_TWITTER_IMAGE = {
-  url: '/twitter-image.png',
-  width: 1200,
-  height: 600,
-  alt: DEFAULT_IMAGE_ALT,
-}
+/** Default X card image shared by every page that does not supply its own: the same card, which keeps clear of the strip a 2:1 preview crops. */
+export const DEFAULT_TWITTER_IMAGE = SITE_CARD
 
 /** One `rel="alternate"` entry: where the representation lives, and what to call it. */
 interface AlternateLink {
