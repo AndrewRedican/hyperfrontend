@@ -9,6 +9,7 @@
     "check-deployment": "npx tsx scripts/check-deployment.ts",
     "copy-media": "npx tsx scripts/copy-media.ts",
     "generate-article-cards": "npx tsx scripts/generate-article-cards.ts",
+    "readme-media": "npx tsx scripts/readme-media.tsx",
     "finish-export": "npx tsx scripts/finish-export.ts",
     "generate": "npx tsx scripts/generate-docs.ts",
     "generate:guides": "npx tsx scripts/generate-docs.ts --guides-only",
