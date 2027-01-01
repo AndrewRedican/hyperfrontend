@@ -16,9 +16,10 @@ import { PackageMetadata } from '@/components/package/package-metadata'
 import { packageTitle } from '@/components/package/package-name'
 import { RelatedReading } from '@/components/package/related-reading'
 import { PageAccent } from '@/components/page-accent'
+import { ProductViews } from '@/components/products/product-views'
 import { changelogPathFor, changelogRouteFor } from '@/lib/changelog'
 import { removeBadges, transformLinks } from '@/lib/content'
-import { getLibraryReadme, getLibraryApi, getApiLinkIndex } from '@/lib/docs-loader'
+import { getLibraryReadme, getLibraryApi, getApiLinkIndex, getLibraryArchitecture } from '@/lib/docs-loader'
 import { documentSubject } from '@/lib/document-model'
 import { getPackageDownloads } from '@/lib/downloads'
 import { buildGuidesHref } from '@/lib/guide-filters'
@@ -34,6 +35,7 @@ import {
   KEY_FEATURES_SLOT,
   preparePackageReadme,
 } from '@/lib/package-readme'
+import { productAnchoredBy } from '@/lib/product-views'
 import { readSection, readSectionLink } from '@/lib/readme-sections'
 import { buildRelatedReading } from '@/lib/related-reading'
 import { sizeRouteOf } from '@/lib/size/slugs'
@@ -91,6 +93,11 @@ export async function LibraryDocPage({ title, packageName, slug, category }: Lib
   // why: a size page exists only for a package npm has, so a private one offers no pill
   const sizeHref = sizeRouteOf(packageName)
   const related = buildRelatedReading({ packageName, slug, route: libraryDocRoute(slug, category), readme: processed })
+  // why: a product's own package is one of three views of the product, so its overview offers the other two where every view offers them
+  const product = productAnchoredBy(packageName)
+  // why: utilities have no architecture pages of their own, whatever documents sit beside them
+  const fullArchitectureHref =
+    category !== 'utils' && getLibraryArchitecture(slug) !== null ? `${libraryDocRoute(slug, category)}/architecture/` : undefined
 
   // why: the run is drawn only for a section the parser could read, so a README stating its features some other way keeps the rendering it already had
   const features = await readKeyFeatures(processed)
@@ -129,6 +136,8 @@ export async function LibraryDocPage({ title, packageName, slug, category }: Lib
         >
           <Breadcrumb />
 
+          {product ? <ProductViews product={product} current="overview" className="mb-6" /> : null}
+
           <H1 className="font-display text-3xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
             {packageTitle(readmeTitle ?? packageName)}
           </H1>
@@ -153,7 +162,14 @@ export async function LibraryDocPage({ title, packageName, slug, category }: Lib
             />
           </div>
 
-          {architectureHtml !== null && <ArchitectureNote html={architectureHtml} title={ARCHITECTURE_TITLE} anchor={ARCHITECTURE_SLUG} />}
+          {architectureHtml !== null && (
+            <ArchitectureNote
+              html={architectureHtml}
+              title={ARCHITECTURE_TITLE}
+              anchor={ARCHITECTURE_SLUG}
+              fullHref={fullArchitectureHref}
+            />
+          )}
 
           {/* why: onward reading goes where a reader finishes the package's own account and before hundreds of symbols, which is where a reader who is not here to look something up stops reading */}
           <RelatedReading

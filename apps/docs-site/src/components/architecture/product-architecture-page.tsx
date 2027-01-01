@@ -5,6 +5,7 @@ import { Breadcrumb } from '@/components/breadcrumb'
 import { DocumentShell } from '@/components/document/document-shell'
 import { packageAccentHue } from '@/components/package/package-accents'
 import { PageAccent } from '@/components/page-accent'
+import { ProductViews } from '@/components/products/product-views'
 import { ReadmeContent } from '@/components/readme-content'
 import { ARCHITECTURE_ROUTE } from '@/lib/architecture-anchors'
 import { documentSubject } from '@/lib/document-model'
@@ -91,15 +92,9 @@ export async function ProductArchitecturePage({ product, markdown }: ProductArch
           <style>{productArchitectureCss(product.id, hues)}</style>
           <header className="not-prose mb-10 flex flex-col-reverse gap-6 @2xl:flex-row @2xl:items-start @2xl:justify-between">
             <div className="min-w-0 max-w-2xl">
-              <p className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-                <span
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{ backgroundColor: `var(--cube-${product.id}-ink)` }}
-                  aria-hidden="true"
-                />
-                Product architecture
-              </p>
-              <h1 className="mt-3 font-display text-4xl font-bold tracking-tight text-slate-900 @xl:text-5xl dark:text-white">
+              {/* why: the switcher is the header's eyebrow: it names the product, and its current step says this is the architecture, the deepest of the product's three views */}
+              <ProductViews product={product} current="architecture" />
+              <h1 className="mt-5 font-display text-4xl font-bold tracking-tight text-slate-900 @xl:text-5xl dark:text-white">
                 {product.name}
               </h1>
               {opening ? <Prose markdown={opening} className="mt-5 text-lg" /> : null}
