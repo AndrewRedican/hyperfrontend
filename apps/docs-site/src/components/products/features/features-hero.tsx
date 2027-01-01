@@ -2,6 +2,7 @@ import type { DemoManifestEntry } from '@/lib/demo-manifest'
 import type { Product } from '@/lib/products'
 import { TrackedLink } from '@/components/analytics/tracked-link'
 import { ProductViews } from '@/components/products/product-views'
+import { SolutionInstall } from '@/components/products/solution-install'
 import { demoHref } from '@/lib/demo-manifest'
 import Link from 'next/link'
 
@@ -69,12 +70,7 @@ export function FeaturesHero({ product, featured }: FeaturesHeroProps) {
               See it running
             </TrackedLink>
           </div>
-          <p className="mt-6 font-mono text-sm text-slate-500 dark:text-slate-400">
-            <span aria-hidden="true" className="mr-2 select-none text-slate-400 dark:text-slate-600">
-              $
-            </span>
-            npm install {product.packageName}
-          </p>
+          <SolutionInstall product={product} className="mt-7" />
         </div>
 
         <figure className="relative lg:col-span-6">

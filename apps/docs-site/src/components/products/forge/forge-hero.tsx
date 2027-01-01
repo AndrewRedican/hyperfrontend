@@ -1,6 +1,7 @@
 import type { Product } from '@/lib/products'
 import { TrackedLink } from '@/components/analytics/tracked-link'
 import { ProductViews } from '@/components/products/product-views'
+import { SolutionInstall } from '@/components/products/solution-install'
 import { THEMED_MEDIA_CLASS, THEMED_MEDIA_DARK_CLASS, THEMED_MEDIA_LIGHT_CLASS } from '@/lib/themed-media'
 
 /** Where the mirror animation's files are served. */
@@ -96,12 +97,7 @@ export function ForgeHero({ product, tryHref }: ForgeHeroProps) {
             Try it on your machine
           </TrackedLink>
         </div>
-        <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">
-          <code className="rounded-sm bg-slate-100 px-1.5 py-0.5 font-mono text-[0.8rem] text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-            npm install {product.packageName}
-          </code>
-          <span className="ml-2">MIT licensed</span>
-        </p>
+        <SolutionInstall product={product} className="mt-7" />
       </div>
       <figure className="lg:col-span-6">
         <div className="forge-stage overflow-hidden rounded-2xl border border-slate-200 shadow-sm dark:border-slate-800">

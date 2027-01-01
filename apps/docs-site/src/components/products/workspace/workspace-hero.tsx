@@ -1,6 +1,7 @@
 import type { Product } from '@/lib/products'
 import { TrackedLink } from '@/components/analytics/tracked-link'
 import { ProductViews } from '@/components/products/product-views'
+import { SolutionInstall } from '@/components/products/solution-install'
 import { PIPELINE_ROUTE } from '@/lib/ci/sources'
 import { SceneFigure } from './scene-figure'
 
@@ -58,12 +59,7 @@ export function WorkspaceHero({ product, startHref }: WorkspaceHeroProps) {
             See it running
           </TrackedLink>
         </div>
-        <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">
-          <code className="rounded-sm bg-slate-100 px-1.5 py-0.5 font-mono text-[0.8rem] break-all text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-            npm install --save-dev {product.packageName}
-          </code>
-          <span className="ml-2">MIT · TypeScript and npm · nothing cached</span>
-        </p>
+        <SolutionInstall product={product} dev className="mt-7" />
       </div>
       <figure className="min-w-0 lg:col-span-6">
         <div className="overflow-hidden rounded-2xl border border-slate-200 shadow-sm dark:border-slate-800">
