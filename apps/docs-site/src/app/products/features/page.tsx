@@ -24,7 +24,7 @@ const product = getProduct('features')
 const pitch = PRODUCT_PITCHES.features
 
 export const metadata = getPageMetadata({
-  title: product.name,
+  title: 'Features: compose applications that deploy independently',
   description:
     'Compose applications that develop and deploy independently: embed another team’s app over a typed, supervised channel, in any framework.',
   path: `${product.route}/`,
