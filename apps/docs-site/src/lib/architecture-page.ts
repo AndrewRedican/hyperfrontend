@@ -10,7 +10,7 @@ import { PRODUCTS } from './products'
 import { createHeadingSlugger, stripInlineMarkdown } from './slug'
 
 /** Anchor of the section that maps the products and the focused libraries. */
-export const PRODUCTS_ANCHOR = 'products-and-libraries'
+export const PRODUCTS_ANCHOR = 'solutions-and-libraries'
 
 /** Anchor of the section that separates belonging to a product from importing a package. */
 export const BELONGING_ANCHOR = 'belonging-is-not-importing'

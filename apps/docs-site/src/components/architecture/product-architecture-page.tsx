@@ -102,7 +102,7 @@ export async function ProductArchitecturePage({ product, markdown }: ProductArch
                 <Prose key={paragraph} markdown={paragraph} className="mt-4" />
               ))}
               <p className="mt-5 text-sm text-slate-500 dark:text-slate-400">
-                One of three products.{' '}
+                One of three solutions.{' '}
                 <a
                   href={`${ARCHITECTURE_ROUTE}/`}
                   className="font-medium text-slate-700 underline-offset-4 hover:underline dark:text-slate-200"

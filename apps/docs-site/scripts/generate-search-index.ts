@@ -277,7 +277,7 @@ function generateSearchIndex(outputPath: string = PUBLIC_INDEX): void {
       url: '/architecture',
       title: 'Architecture',
       kind: 'architecture',
-      description: 'How the three products and the focused libraries fit together',
+      description: 'How the three solutions and the focused libraries fit together',
       sections: sectionsFrom('docs/architecture.md'),
     })
   }

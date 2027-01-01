@@ -11,7 +11,7 @@ import { extractMarkdownSections } from '@/lib/slug'
 export const metadata = getPageMetadata({
   title: 'Architecture',
   description:
-    "How the HyperFrontend ecosystem fits together: three products, the focused libraries beside them, and where each product's own architecture is described.",
+    "How the HyperFrontend ecosystem fits together: three solutions, the focused libraries beside them, and where each solution's own architecture is described.",
   path: '/architecture/',
   markdown: true,
 })

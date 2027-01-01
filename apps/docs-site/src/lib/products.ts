@@ -92,7 +92,7 @@ export const UMBRELLA: Umbrella = {
   name: 'HyperFrontend',
   proposition: 'Build on your own terms.',
   tagline:
-    'Own how your code is built, where it lives and how your applications come together. Each product stands on its own, and so does every library.',
+    'Own how your code is built, where it lives and how your applications come together. Each solution stands on its own, and so does every library.',
   description:
     'Open-source TypeScript tooling to build and release a monorepo, host its Git repositories yourself, and compose applications from independently deployed parts, plus the focused libraries they are made from.',
   librariesRoute: '/docs/libraries',

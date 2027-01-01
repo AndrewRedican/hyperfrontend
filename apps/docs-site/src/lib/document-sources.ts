@@ -391,7 +391,7 @@ const ROOT_DOCUMENTS: RootDocument[] = [
   {
     route: '/architecture',
     title: 'Architecture',
-    summary: "How the three products and the focused libraries fit together, and where each product's own architecture is described.",
+    summary: "How the three solutions and the focused libraries fit together, and where each solution's own architecture is described.",
     load: getRootArchitecture,
   },
   {
