@@ -3568,6 +3568,65 @@
   --nav-ink: color-mix(in srgb, var(--stage-accent) 45%, var(--color-white));
 }
 
+/* ------------------------------------------------------------------------- */
+/* 01 — Header: its mark. Unlayered with the chrome above it, for the same
+   reason. */
+
+/* The mark is lifted off the wordmark's centre line. A cube drawn in
+   perspective carries its weight low: its upper corners sit below its
+   middle, and its lowest point hangs well under the text. Centred, it reads
+   as dropped. Lifted until its shoulders, where the top face meets the
+   sides, stand at the height of the capital H, the pair reads level. The
+   offset was read off rendered pages, not derived from the box. */
+.site-logo {
+  translate: 0 -3px;
+}
+
+.site-logo .brand-mark__halo {
+  display: none;
+}
+
+.dark .site-logo .brand-mark__halo {
+  display: inline;
+}
+
+.dark .site-logo .brand-mark__plates {
+  filter: none;
+}
+
+/* The wordmark's gradient, tiled at twice the word's width and mirrored in
+   the second half, so its first half is exactly the gradient above and a
+   shift of one whole tile lands on the same picture. While the cube turns,
+   the colour drifts left to right by one tile, in the cube's time and with
+   its easing, and the word is as it was when the turn ends. */
+.site-brand .wordmark {
+  background-image: linear-gradient(100deg, #6d28d9 0%, #4f46e5 23%, #0063f7 50%, #4f46e5 77%, #6d28d9 100%);
+  background-size: 200% 100%;
+}
+
+.dark .site-brand .wordmark {
+  background-image: linear-gradient(100deg, #a78bfa 0%, #818cf8 23%, #4facfe 50%, #818cf8 77%, #a78bfa 100%);
+}
+
+.site-brand.is-turning .wordmark {
+  animation: wordmark-drift 700ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+@keyframes wordmark-drift {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-brand.is-turning .wordmark {
+    animation: none;
+  }
+}
+
 /* The arc's tiles. Each is positioned by an inline transform; what lives here
    is how a tile moves between positions, and how it looks at rest, in focus,
    under the pointer, and under the koi. */
