@@ -5,10 +5,16 @@
  * GitHub renders a README in a column 838px wide and keeps only a few
  * attributes on images, so the README's designed parts are images: each card
  * is a picture of text, drawn from the site's own sources by
- * `scripts/readme-media.tsx`. This module declares every card once, with the
- * words it shows, the address it opens and the alternative text that carries
- * both when the image does not load. The generator draws from it and writes
- * the README's blocks from it, and a spec fails when the README drifts.
+ * `scripts/readme-media.tsx` once for each of GitHub's themes. This module
+ * declares every card once, with the words it shows, the address it opens and
+ * the alternative text that carries both when the image does not load. It
+ * declares the README's plain link lists too. The generator draws from it and
+ * writes the README's blocks from it, and a spec fails when the README drifts.
+ *
+ * Only the hero and the three solutions are cards. A card is scaled with the
+ * column, so on a phone its words are drawn at under half their size; the
+ * ways in and the ways to take part are text, which GitHub sets legibly at
+ * any width and in either theme.
  *
  * @module lib/readme-cards
  */
@@ -32,13 +38,30 @@ export const BLOCK_WIDTH = 832
 /** Workspace path of the committed cards. */
 export const README_MEDIA_DIR = 'assets/media/readme'
 
+/** GitHub's two themes; every card is drawn for each. */
+export type ReadmeTheme = 'dark' | 'light'
+
+/** The themes a card is drawn in, the one GitHub shows when no preference matches last. */
+export const README_THEMES: readonly ReadmeTheme[] = ['dark', 'light']
+
+/**
+ * A card's file name in one theme.
+ * @param name - The card's name, as {@link ReadmeCard.name}
+ * @param theme - Which theme's drawing
+ * @returns The file name under {@link README_MEDIA_DIR}
+ */
+export function cardFile(name: string, theme: ReadmeTheme): string {
+  return `${name}.${theme}.webp`
+}
+
 /**
  * Where the README loads a card from: the committed file on the main branch, served as itself.
- * @param name - The card's file name without extension
+ * @param name - The card's name, as {@link ReadmeCard.name}
+ * @param theme - Which theme's drawing
  * @returns The address of the card's WebP file
  */
-export function cardSource(name: string): string {
-  const path = `${README_MEDIA_DIR}/${name}.webp`
+export function cardSource(name: string, theme: ReadmeTheme): string {
+  const path = `${README_MEDIA_DIR}/${cardFile(name, theme)}`
   return written(ADDRESSES.raw({ revision: MAIN, path }), `the raw file ${path}`)
 }
 
@@ -47,7 +70,7 @@ export type ReadmeBlockId = 'hero' | 'products' | 'start' | 'involve'
 
 /** One card: an image in a block, and the address it opens. */
 export interface ReadmeCard {
-  /** File name without extension, under {@link README_MEDIA_DIR} */
+  /** The card's name; each theme's file is {@link cardFile} of it */
   name: string
   /** Drawn width in CSS pixels; the README sets it as a share of {@link README_COLUMN} */
   width: number
@@ -59,13 +82,38 @@ export interface ReadmeCard {
   alt: string
 }
 
-/** One block: rows of cards that sit edge to edge and read as one piece. */
-export interface ReadmeBlock {
+/** A block of cards: rows, each a unit of cards that sit edge to edge, with a paragraph's space between rows. */
+export interface ReadmeCardBlock {
   /** Which block */
   id: ReadmeBlockId
+  /** Tells the block apart from a {@link ReadmeLinkBlock} */
+  kind: 'cards'
   /** Rows, top to bottom; each row's widths add up to {@link BLOCK_WIDTH} */
   rows: readonly (readonly ReadmeCard[])[]
 }
+
+/** One entry of a link list: where it opens, named, and what the reader finds there. */
+export interface ReadmeLink {
+  /** The link's text */
+  label: string
+  /** What the reader finds there, in a few words, lowercase */
+  note: string
+  /** Absolute address it opens */
+  href: string
+}
+
+/** A block of plain links, written as a Markdown list. */
+export interface ReadmeLinkBlock {
+  /** Which block */
+  id: ReadmeBlockId
+  /** Tells the block apart from a {@link ReadmeCardBlock} */
+  kind: 'links'
+  /** The entries, top to bottom */
+  links: readonly ReadmeLink[]
+}
+
+/** One block of the README: cards or plain links. */
+export type ReadmeBlock = ReadmeCardBlock | ReadmeLinkBlock
 
 /** A product in a few words, as its product page names it. */
 export const PRODUCT_DESCRIPTORS: Record<ProductId, string> = {
@@ -83,16 +131,13 @@ export const PRODUCT_ROW_HEIGHT = 262
 /** Height of the hero card. */
 export const HERO_HEIGHT = 392
 
-/** Height of an entry or community tile. */
-export const TILE_HEIGHT = 118
-
 /** What a product's proof card shows: something running that backs the product, and where it opens. */
 export interface ProductProof {
   /** What the card shows, in words, for the alternative text */
   detail: string
-  /** The card's heading */
+  /** The card's caption */
   title: string
-  /** The card's link label */
+  /** Where it opens, in words, for the alternative text */
   go: string
   /** Where it opens */
   href: string
@@ -165,57 +210,20 @@ export function productProof(id: ProductId): ProductProof {
   }
 }
 
-/** An entry or community tile. */
-export interface ReadmeTile {
-  /** File name without extension */
-  name: string
-  /** Which line icon it carries */
-  icon: 'docs' | 'guides' | 'libraries' | 'demos' | 'question' | 'idea' | 'bug' | 'contribute'
-  /** What it opens, in a word */
-  label: string
-  /** What the reader finds there, in a few words */
-  note: string
-  /** Hue of its glow and icon, in degrees */
-  hue: number
-  /** Where it opens */
-  href: string
-}
-
 /** The four ways into the documentation. */
-export const ENTRY_TILES: readonly ReadmeTile[] = [
-  { name: 'start-docs', icon: 'docs', label: 'Documentation', note: 'Concepts and every API', hue: 217, href: absolute('/docs') },
-  { name: 'start-guides', icon: 'guides', label: 'Guides', note: 'Tested, step by step', hue: 262, href: absolute('/docs/guides') },
-  {
-    name: 'start-libraries',
-    icon: 'libraries',
-    label: 'Libraries',
-    note: 'Take one part on its own',
-    hue: 190,
-    href: absolute(UMBRELLA.librariesRoute),
-  },
-  { name: 'start-demos', icon: 'demos', label: 'Demos', note: 'Live in your browser', hue: 160, href: absolute('/demos') },
+export const ENTRY_LINKS: readonly ReadmeLink[] = [
+  { label: 'Documentation', note: 'concepts and every API', href: absolute('/docs') },
+  { label: 'Guides', note: 'tested, step by step', href: absolute('/docs/guides') },
+  { label: 'Libraries', note: 'take one part on its own', href: absolute(UMBRELLA.librariesRoute) },
+  { label: 'Demos', note: 'live in your browser', href: absolute('/demos') },
 ]
 
 /** The four ways to take part. */
-export const INVOLVE_TILES: readonly ReadmeTile[] = [
-  { name: 'involve-question', icon: 'question', label: 'Ask', note: 'Write to the project', hue: 217, href: absolute('/support') },
-  { name: 'involve-idea', icon: 'idea', label: 'Suggest', note: 'A feature or a guide', hue: 45, href: newIssuePage() },
-  {
-    name: 'involve-bug',
-    icon: 'bug',
-    label: 'Report',
-    note: 'Something that is wrong',
-    hue: 0,
-    href: newIssuePage({ template: 'bug_report.md' }),
-  },
-  {
-    name: 'involve-contribute',
-    icon: 'contribute',
-    label: 'Contribute',
-    note: 'Set up and send a change',
-    hue: 150,
-    href: filePage('CONTRIBUTING.md'),
-  },
+export const INVOLVE_LINKS: readonly ReadmeLink[] = [
+  { label: 'Ask a question', note: 'write to the project', href: absolute('/support') },
+  { label: 'Suggest an idea', note: 'a feature or a guide', href: newIssuePage() },
+  { label: 'Report a bug', note: 'something that is wrong', href: newIssuePage({ template: 'bug_report.md' }) },
+  { label: 'Contribute', note: 'set up and send a change', href: filePage('CONTRIBUTING.md') },
 ]
 
 /**
@@ -227,23 +235,8 @@ export function heroLine(): string {
 }
 
 /**
- * A row of tiles that fills a block's width.
- * @param tiles - The tiles, left to right
- * @returns The row's cards
- */
-function tileRow(tiles: readonly ReadmeTile[]): ReadmeCard[] {
-  return tiles.map((tile) => ({
-    name: tile.name,
-    width: BLOCK_WIDTH / tiles.length,
-    height: TILE_HEIGHT,
-    href: tile.href,
-    alt: `${tile.label}: ${tile.note.charAt(0).toLowerCase()}${tile.note.slice(1)}`,
-  }))
-}
-
-/**
  * Every block of the README, in reading order.
- * @returns The hero, the product rows, the entry tiles and the community tiles
+ * @returns The hero, the product rows, the ways in and the ways to take part
  * @example
  * ```typescript
  * readmeBlocks().map((block) => block.id) // ['hero', 'products', 'start', 'involve']
@@ -255,7 +248,7 @@ export function readmeBlocks(): ReadmeBlock[] {
     width: BLOCK_WIDTH,
     height: HERO_HEIGHT,
     href: SITE_URL,
-    alt: `${UMBRELLA.name}. ${UMBRELLA.proposition} ${heroLine()} The ${UMBRELLA.name} cube, one product on each face: ${PRODUCTS.map(
+    alt: `${UMBRELLA.name}. ${UMBRELLA.proposition} ${heroLine()} The ${UMBRELLA.name} cube, one solution on each face: ${PRODUCTS.map(
       (product) => `${product.name} (${PRODUCT_DESCRIPTORS[product.id]})`
     ).join(', ')}.`,
   }
@@ -268,22 +261,22 @@ export function readmeBlocks(): ReadmeBlock[] {
         width: PITCH_WIDTH,
         height: PRODUCT_ROW_HEIGHT,
         href: absolute(productHref(product)),
-        alt: `${product.name} (${PRODUCT_DESCRIPTORS[product.id]}). No more “${pitch.pain}” ${pitch.fix} Its model: ${pitch.model.join(', ')}. Why ${product.name}.`,
+        alt: `${product.name} (${PRODUCT_DESCRIPTORS[product.id]}). No more “${pitch.pain}” ${pitch.fix} Its model: ${pitch.model.join(', ')}.`,
       },
       {
         name: `${product.id}-proof`,
         width: BLOCK_WIDTH - PITCH_WIDTH,
         height: PRODUCT_ROW_HEIGHT,
         href: proof.href,
-        alt: `Running now: ${proof.title}. ${proof.detail} ${proof.go}.`,
+        alt: `${proof.title}. ${proof.detail} ${proof.go}.`,
       },
     ]
   })
   return [
-    { id: 'hero', rows: [[hero]] },
-    { id: 'products', rows: products },
-    { id: 'start', rows: [tileRow(ENTRY_TILES)] },
-    { id: 'involve', rows: [tileRow(INVOLVE_TILES)] },
+    { id: 'hero', kind: 'cards', rows: [[hero]] },
+    { id: 'products', kind: 'cards', rows: products },
+    { id: 'start', kind: 'links', links: ENTRY_LINKS },
+    { id: 'involve', kind: 'links', links: INVOLVE_LINKS },
   ]
 }
 
@@ -306,22 +299,27 @@ function attribute(text: string): string {
 }
 
 /**
- * A block as README HTML: one centred paragraph, rows joined by line breaks,
- * and no whitespace between images, so the cards sit edge to edge.
+ * A card as README HTML: a link around a picture that GitHub shows in the
+ * reader's theme, the light drawing being the one shown when no preference matches.
  * `align="top"` drops the gap a line box leaves under an inline image.
- * @param block - The rows of cards to lay out
- * @returns The paragraph
+ * @param card - The card to lay out, with its address and alternative text
+ * @returns The linked picture
+ */
+function renderCard(card: ReadmeCard): string {
+  const img = `<img align="top" width="${columnShare(card.width)}" src="${cardSource(card.name, 'light')}" alt="${attribute(card.alt)}">`
+  return `<a href="${attribute(card.href)}"><picture><source media="(prefers-color-scheme: dark)" srcset="${cardSource(card.name, 'dark')}">${img}</picture></a>`
+}
+
+/**
+ * A block as README text. Cards: one centred paragraph a row, with no
+ * whitespace between a row's images, so they sit edge to edge, and a
+ * paragraph's space between rows. Links: a Markdown list.
+ * @param block - The block to lay out
+ * @returns The block's text
  */
 export function renderBlock(block: ReadmeBlock): string {
-  const rows = block.rows.map((row) =>
-    row
-      .map(
-        (card) =>
-          `<a href="${attribute(card.href)}"><img align="top" width="${columnShare(card.width)}" src="${cardSource(card.name)}" alt="${attribute(card.alt)}"></a>`
-      )
-      .join('')
-  )
-  return `<p align="center">${rows.join('<br>')}</p>`
+  if (block.kind === 'links') return block.links.map((link) => `- [${link.label}](${link.href}): ${link.note}`).join('\n')
+  return block.rows.map((row) => `<p align="center">${row.map(renderCard).join('')}</p>`).join('\n')
 }
 
 /**
@@ -346,6 +344,8 @@ export function writeBlocks(readme: string): string {
     const from = text.indexOf(start)
     const to = text.indexOf(end)
     if (from < 0 || to < from) throw createError(`README.md has no ${start} … ${end} pair`)
-    return `${text.slice(0, from + start.length)}\n${renderBlock(block)}\n${text.slice(to)}`
+    // why: Markdown sets a list apart from the comments around it with blank lines, and the formatter keeps them
+    const gap = block.kind === 'links' ? '\n\n' : '\n'
+    return `${text.slice(0, from + start.length)}${gap}${renderBlock(block)}${gap}${text.slice(to)}`
   }, readme)
 }
