@@ -1,4 +1,5 @@
 import { H2 } from '@/components/heading-with-anchor'
+import Link from 'next/link'
 
 /** Props for {@link ArchitectureNote}. */
 export interface ArchitectureNoteProps {
@@ -8,6 +9,8 @@ export interface ArchitectureNoteProps {
   title: string
   /** Anchor id the heading keeps, so links written against it still resolve */
   anchor: string
+  /** The package's full architecture page, when it has one: offered where the note ends, to the reader the summary left wanting more */
+  fullHref?: string
 }
 
 /**
@@ -33,15 +36,26 @@ export interface ArchitectureNoteProps {
  * @param props.html - The section's rendered HTML
  * @param props.title - Heading the section is announced by
  * @param props.anchor - Anchor id the heading keeps
+ * @param props.fullHref - The package's full architecture page, when it has one
  * @returns The section, set as a margin note.
  */
-export function ArchitectureNote({ html, title, anchor }: ArchitectureNoteProps) {
+export function ArchitectureNote({ html, title, anchor, fullHref }: ArchitectureNoteProps) {
   return (
     <section className="architecture-note mt-12">
       <H2 id={anchor} className="architecture-note__title">
         {title}
       </H2>
       <div className="architecture-note__body" dangerouslySetInnerHTML={{ __html: html }} />
+      {fullHref ? (
+        <p className="mt-4">
+          <Link
+            href={fullHref}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-600 hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300"
+          >
+            Read the full architecture <span aria-hidden="true">→</span>
+          </Link>
+        </p>
+      ) : null}
     </section>
   )
 }

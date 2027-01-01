@@ -1,4 +1,5 @@
 import type { TreeEnding } from './credential'
+import { afterEach } from 'node:test'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
 import { describe, expect, it, jest } from '@hyperfrontend/testing'
 import { useRepository } from './__test-utils__/repository'
@@ -33,6 +34,8 @@ function endingFor(
 describe('credentialOf', () => {
   const repository = useRepository()
 
+  afterEach(() => void jest.useRealTimers())
+
   it('answers the token the repository credential helper holds', async () => {
     expect(await credentialOf(repository().root, 'https://code.test')).toBe('helper-token')
   })
@@ -61,9 +64,14 @@ describe('credentialOf', () => {
     expect(await credentialOf(repository().root, 'https://code.test')).toBeNull()
   })
 
-  it('answers null and stops asking where the helper takes longer than it is given', async () => {
-    await repository().hang()
-    expect(await credentialOf(repository().root, 'https://code.test', { patienceMs: 100 })).toBeNull()
+  // why: the patience runs out only once the helper is connected, and the test ends only once the helper is ended; a helper the spec let go of while the Windows tree kill was still on its way exited on its own and was killed writing its coverage file, and Node drops the whole coverage report for one empty file.
+  it('ends the helper Git started, and answers null, once it takes longer than it is given', async () => {
+    const hung = await repository().hang()
+    jest.useFakeTimers({ doNotFake: ['setInterval', 'setImmediate', 'Date'] })
+    const token = credentialOf(repository().root, 'https://code.test', { patienceMs: 100 })
+    await hung.started
+    jest.advanceTimersByTime(100)
+    expect({ token: await token, helper: await hung.ended.then(() => 'ended') }).toEqual({ token: null, helper: 'ended' })
   })
 
   it('ends the helper Git started, and answers null, once it is given up on', async () => {

@@ -114,7 +114,7 @@ export const PRODUCTS: readonly Product[] = [
     summary:
       'The hf command runs the tasks of a TypeScript monorepo, runs only what a change affects and says why, and versions and publishes packages from their conventional commits.',
     route: '/products/workspace',
-    page: 'planned',
+    page: 'live',
     docsRoute: '/docs/libraries/workspace',
     architectureRoute: '/docs/libraries/workspace/architecture',
     // why: the toolchain behind hf's targets, in the order a change meets them: builder packages, versioning releases, linter and testing check, project-scope reads the project, questions prompts.
@@ -150,7 +150,7 @@ export const PRODUCTS: readonly Product[] = [
     summary:
       'A Git host you run yourself as one Node.js process on one disk: it decides who may read and push each repository, shows them as web pages, mirrors them to GitHub or any other host, and backs itself up.',
     route: '/products/forge',
-    page: 'planned',
+    page: 'live',
     docsRoute: '/docs/libraries/forge',
     architectureRoute: '/docs/libraries/forge/architecture',
     // why: the host's sign-in, storage and request shield are server's modules, so a reader running Forge meets server's documentation; server stays a standalone library too.
@@ -178,7 +178,7 @@ export const PRODUCTS: readonly Product[] = [
     summary:
       'A host embeds another team’s app over a typed, supervised channel, whatever framework either is written in, and each app ships as one package the host installs.',
     route: '/products/features',
-    page: 'planned',
+    page: 'live',
     docsRoute: '/docs/libraries/features',
     architectureRoute: '/docs/libraries/features/architecture',
     // why: the session protocol and sealed envelope every host-feature channel runs on, the cipher suite under that envelope, and the builder that turns a feature app into its shell package.

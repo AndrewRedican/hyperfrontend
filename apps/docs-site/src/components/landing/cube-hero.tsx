@@ -1,13 +1,11 @@
-import type { ProductId } from '@/lib/products'
 import { TrackedLink } from '@/components/analytics/tracked-link'
-import { packageAccentHue } from '@/components/package/package-accents'
+import { productHues } from '@/components/brand-cube/product-hues'
 import { INTRO_ATTRIBUTE_NAME, INTRO_GATE_SCRIPT } from '@/lib/brand-cube/intro-gate'
 import { NARROW_CROP, STAGE_BOX, STAGE_ID } from '@/lib/brand-cube/layout'
 import { cubePaletteCss } from '@/lib/brand-cube/palette'
 import { PRODUCTS, UMBRELLA } from '@/lib/products'
 import { ADDRESSES } from '@/lib/repository'
 import Link from 'next/link'
-import { fromEntries } from '@hyperfrontend/immutable-api-utils/built-in-copy/object'
 import { CubeStage } from './cube-stage'
 import { HeroLattice } from './hero-lattice'
 import { ProductCallout } from './product-callout'
@@ -32,10 +30,9 @@ function percent(part: number, whole: number): string {
  * @returns CSS text
  */
 function heroCss(): string {
-  const hues = fromEntries(PRODUCTS.map((product) => [product.id, packageAccentHue(product.packageName)])) as Record<ProductId, number>
   const crop = NARROW_CROP
   return [
-    cubePaletteCss('.cube-hero', hues),
+    cubePaletteCss('.cube-hero', productHues()),
     `.cube-canvas{width:${percent(STAGE_BOX.width, crop.width)};height:${percent(STAGE_BOX.height, crop.height)};left:${percent(-crop.x, crop.width)};top:${percent(-crop.y, crop.height)}}`,
     '@media (min-width:64rem){.cube-canvas{inset:0;width:100%;height:100%}}',
     `.cube-faces{filter:url(#${STAGE_ID}-shadow)}.dark .cube-faces{filter:url(#${STAGE_ID}-glow)}`,

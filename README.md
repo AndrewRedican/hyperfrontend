@@ -1,122 +1,33 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://github.com/AndrewRedican/hyperfrontend/blob/main/assets/logo/hf-dark.svg?raw=true">
-    <img width="160" src="https://github.com/AndrewRedican/hyperfrontend/blob/main/assets/logo/hf-light.svg?raw=true" alt="The hyperfrontend cube">
-  </picture>
-</p>
-
-<h1 align="center">hyperfrontend</h1>
-
-<p align="center">
-  Compose web apps built on different stacks into one product at run time, over a typed, secured channel.
+  <a href="https://www.hyperfrontend.dev/docs/contributing/pipeline/"><img src="https://runs.hyperfrontend.dev/v1/hyperfrontend/badge.svg?theme=dark" alt="Build status of the main branch"></a>
+  <a href="https://www.hyperfrontend.dev/docs/contributing/pipeline/"><img src="https://runs.hyperfrontend.dev/v1/hyperfrontend/coverage.svg?theme=dark" alt="Test coverage"></a>
+  <a href="LICENSE.md"><img src="https://stats.hyperfrontend.dev/v1/repository/badges/license.svg?theme=dark" alt="MIT license"></a>
 </p>
 
 <p align="center">
-  <a href="https://www.hyperfrontend.dev">Docs</a> ·
-  <a href="#get-started">Get started</a> ·
-  <a href="#how-it-works">How it works</a> ·
-  <a href="https://www.hyperfrontend.dev/demos/">Demos</a> ·
-  <a href="#packages">Packages</a> ·
-  <a href="MANIFESTO.md">Manifesto</a>
+  <a href="https://devhunt.org/tool/hyperfrontend" title="hyperfrontend on DevHunt"><img width="200" src="https://devhunt.org/badge/hyperfrontend.svg" alt="hyperfrontend: #1 Dev Tool of the Week on DevHunt"></a>
 </p>
 
-<p align="center">
-  <a href="https://www.hyperfrontend.dev/docs/contributing/pipeline/">
-    <img src="https://runs.hyperfrontend.dev/v1/hyperfrontend/badge.svg?theme=dark" alt="Build status of the main branch">
-  </a>
-  <a href="https://www.hyperfrontend.dev/docs/contributing/pipeline/">
-    <img src="https://runs.hyperfrontend.dev/v1/hyperfrontend/coverage.svg?theme=dark" alt="Test coverage">
-  </a>
-  <a href="https://www.npmjs.com/package/@hyperfrontend/features">
-    <img src="https://stats.hyperfrontend.dev/v1/badges/@hyperfrontend/features/version.svg?theme=dark" alt="Latest version of @hyperfrontend/features on npm">
-  </a>
-  <a href="LICENSE.md">
-    <img src="https://stats.hyperfrontend.dev/v1/repository/badges/license.svg?theme=dark" alt="MIT license">
-  </a>
-</p>
+<!-- README-CARDS:HERO:START -->
+<p align="center"><a href="https://www.hyperfrontend.dev"><img align="top" width="99.2840%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/hero.webp" alt="HyperFrontend. Build on your own terms. Own how your code is built, where it lives and how your applications come together. The HyperFrontend cube, one product on each face: Workspace (Monorepos), Forge (Git hosting), Features (Micro-frontends)."></a></p>
+<!-- README-CARDS:HERO:END -->
 
-<p align="center">
-  <a href="https://devhunt.org/tool/hyperfrontend" title="hyperfrontend on DevHunt">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://devhunt.org/badge/hyperfrontend.svg">
-      <img width="220" height="54" src="https://devhunt.org/badge/hyperfrontend.svg?theme=light" alt="hyperfrontend: #1 Dev Tool of the Week on DevHunt">
-    </picture>
-  </a>
-</p>
+<!-- README-CARDS:PRODUCTS:START -->
+<p align="center"><a href="https://www.hyperfrontend.dev/products/workspace/"><img align="top" width="59.1885%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/workspace-pitch.webp" alt="Workspace (Monorepos). No more “Every test, for a one-line change.” Only what the change reaches. And why. Its model: your change, import graph, affected tasks. Why Workspace."></a><a href="https://www.hyperfrontend.dev/docs/contributing/pipeline/"><img align="top" width="40.0955%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/workspace-proof.webp" alt="Running now: Every package here ships through it. Commit: npx hf hooks run pre-push. Select: npx hf affected -t test. Check: npx hf run-many -t build. Release: npx hf run my-lib:version. The runs on main."></a><br><a href="https://www.hyperfrontend.dev/products/forge/"><img align="top" width="59.1885%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/forge-pitch.webp" alt="Forge (Git hosting). No more “Your host goes down. Your work stops.” Serve it yourself. Mirror it where you need it. Its model: git clients, your server, other hosts. Why Forge."></a><a href="https://git.hyperfrontend.dev/hyperfrontend/hyperfrontend"><img align="top" width="40.0955%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/forge-proof.webp" alt="Running now: git.hyperfrontend.dev serves this repository. This repository, served by Forge and kept in step with its GitHub copy. Open the mirror."></a><br><a href="https://www.hyperfrontend.dev/products/features/"><img align="top" width="59.1885%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/features-pitch.webp" alt="Features (Micro-frontends). No more “One release. Every team waits.” Each app ships alone. One contract joins them. Its model: host page, typed contract, any framework. Why Features."></a><a href="https://www.hyperfrontend.dev/demos/koi-pond/"><img align="top" width="40.0955%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/features-proof.webp" alt="Running now: 8 frameworks, one pond, live. Koi Pond: Eight separately deployed framework apps composed into one continuous scene. Open the demo."></a></p>
+<!-- README-CARDS:PRODUCTS:END -->
 
-<p align="center">
-  <a href="https://www.hyperfrontend.dev/docs/libraries/features/">
-    <img width="832" src="https://github.com/AndrewRedican/hyperfrontend/blob/main/assets/media/readme-compose/hero.gif?raw=true" alt="A host page with three empty slots. Three application windows, a React one, an Angular one and a jQuery one, each served from its own address, slide in from the right and seat into the slots one after another; a wire draws from the host's hub to each seated window, and named messages such as order-placed cross the wires in both directions. Each window keeps its own chrome and origin inside the host, and a faint outline stays at its original address.">
-  </a>
-</p>
+## Find your way in
 
-Your React app, the Angular one next door, and that jQuery thing from 2014 can share a page without sharing a build. Each stays its own deployment at its own origin. The host installs one shell package and talks to it over a typed contract, sealed with per-session keys when the payload matters. That is [`@hyperfrontend/features`](https://www.hyperfrontend.dev/docs/libraries/features/): the SDK, the `hf` CLI and the dev server.
-
-## How it works
-
-<p align="center">
-  <a href="https://www.hyperfrontend.dev/docs/libraries/features/architecture/#the-runtime-stack">
-    <img width="832" src="https://github.com/AndrewRedican/hyperfrontend/blob/main/assets/media/readme-anatomy/figure.png?raw=true" alt="A host application at app.example.com loads a feature shell, which draws an isolation boundary, a browsing context, around the feature application served from checkout.team-b.dev; contract messages cross between them. Four numbered ideas: runtime loading, isolation boundary, typed validated contract, independent deployment. Below, a cross-section of the channel shows its layers: features for the shell, display modes and session lifecycle; nexus for the handshake, contract and heartbeat; network-protocol for the sealed session envelope; cryptography for AES-GCM, ECDH and HKDF at the core.">
-  </a>
-</p>
-
-The [Features architecture](libs/features/ARCHITECTURE.md) walks the seam in depth: the handshake, the four-state liveness watchdog, and the polite teardown. The [security model](https://www.hyperfrontend.dev/docs/core-concepts/security) says what the sealed envelope is worth against which adversary, and which controls stay yours.
-
-## See it running
-
-<p align="center">
-  <a href="https://www.hyperfrontend.dev/demos/koi-pond/">
-    <img width="560" height="315" src="https://github.com/AndrewRedican/hyperfrontend/blob/main/assets/media/koi-pond/hero-clip.gif?raw=true" alt="Eight koi swimming in a single pond, each one rendered by a different framework app">
-  </a>
-</p>
-
-Eight koi, eight frameworks, eight separately deployed apps, one pond. The [gallery](https://www.hyperfrontend.dev/demos/) also runs [Clock](https://www.hyperfrontend.dev/demos/clock/), a Vue timepiece in a React host across a cross-site boundary, and [Heartbeat](https://www.hyperfrontend.dev/demos/heartbeat/), liveness and latency, and what a host should do when a feature stops answering.
-
-## Get started
-
-```bash
-npm install @hyperfrontend/features
-```
-
-A feature declares what it sends and accepts; a host mounts it and gets a typed handle back:
-
-```typescript
-// In the feature app, from '@hyperfrontend/features/hostee'
-const feature = createFeature({ name: 'checkout', contract })
-await feature.ready()
-feature.send('order-placed', { id: 'A-1094' })
-
-// In the host app, from '@hyperfrontend/features/host'
-const checkout = createShell({ modes: { dialog: mountDialog }, url: 'https://checkout.example.com' })
-checkout.on('order-placed', (order) => showReceipt(order))
-checkout.open({ displayMode: DisplayMode.Dialog })
-```
-
-The bundled `hf` CLI turns an existing app into a feature and packs the shell a host installs:
-
-```bash
-# scaffold the feature side into an existing app
-npx @hyperfrontend/features init
-# bundle a self-contained shell package, with the security envelope baked in
-npx @hyperfrontend/features build --protocol v4
-# serve both sides locally, with a debug UI for the traffic between them
-npx @hyperfrontend/features dev
-```
-
-Start with [Core Concepts](https://www.hyperfrontend.dev/docs/core-concepts), then the [guides and tutorials](https://www.hyperfrontend.dev/docs/guides/), each one verified against code that runs. Every option, handle and payload type is in the [API reference](https://www.hyperfrontend.dev/docs/libraries/features/#api-reference). Not sure the pattern fits your case? Take the [fit assessment](https://www.hyperfrontend.dev/docs/is-hyperfrontend-right-for-you).
+<!-- README-CARDS:START:START -->
+<p align="center"><a href="https://www.hyperfrontend.dev/docs/"><img align="top" width="24.8210%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/start-docs.webp" alt="Documentation: concepts and every API"></a><a href="https://www.hyperfrontend.dev/docs/guides/"><img align="top" width="24.8210%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/start-guides.webp" alt="Guides: tested, step by step"></a><a href="https://www.hyperfrontend.dev/docs/libraries/"><img align="top" width="24.8210%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/start-libraries.webp" alt="Libraries: take one part on its own"></a><a href="https://www.hyperfrontend.dev/demos/"><img align="top" width="24.8210%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/start-demos.webp" alt="Demos: live in your browser"></a></p>
+<!-- README-CARDS:START:END -->
 
 ## Packages
 
-<p align="center">
-  <a href="https://www.hyperfrontend.dev/docs/libraries/">
-    <img width="832" src="https://github.com/AndrewRedican/hyperfrontend/blob/main/assets/media/readme-ecosystem/figure.png?raw=true" alt="The published packages as a map: features at the top; nexus and network-protocol under it as cross-window messaging, with an arrow from network-protocol to cryptography, which seals the channel; cryptography, state-machine and logging grouped as packages that stand on their own; builder, which packs the shell, versioning, project-scope, questions and testing grouped as build, release and test tooling; json-utils, ui-utils and immutable-api-utils across the middle as the primitives the runtime is built from; and six utilities along the foot, from data-utils to function-utils.">
-  </a>
-</p>
-
-Every package is published on its own and documented on the [libraries index](https://www.hyperfrontend.dev/docs/libraries/), the flagship first and the single-purpose utilities last. The ones under the flagship exist because it needed them, and each one solves a problem an application has whether or not it is a micro-frontend.
+Every product is made from focused libraries, and each library is published and documented on its own.
 
 <details>
-<summary>All twenty-four packages</summary>
+<summary>Every published package</summary>
 
 | npm                                                                                                                           | What it does                                                                                                                                                                                                 |
 | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -147,26 +58,22 @@ Every package is published on its own and documented on the [libraries index](ht
 
 </details>
 
+## Get involved
+
+<!-- README-CARDS:INVOLVE:START -->
+<p align="center"><a href="https://www.hyperfrontend.dev/support/"><img align="top" width="24.8210%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/involve-question.webp" alt="Ask: write to the project"></a><a href="https://github.com/AndrewRedican/hyperfrontend/issues/new/choose"><img align="top" width="24.8210%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/involve-idea.webp" alt="Suggest: a feature or a guide"></a><a href="https://github.com/AndrewRedican/hyperfrontend/issues/new?template=bug_report.md"><img align="top" width="24.8210%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/involve-bug.webp" alt="Report: something that is wrong"></a><a href="https://github.com/AndrewRedican/hyperfrontend/blob/main/CONTRIBUTING.md"><img align="top" width="24.8210%" src="https://raw.githubusercontent.com/AndrewRedican/hyperfrontend/main/assets/media/readme/involve-contribute.webp" alt="Contribute: set up and send a change"></a></p>
+<!-- README-CARDS:INVOLVE:END -->
+
+Report a vulnerability through the [security policy](SECURITY.md), never through a public issue. Every contributor signs the [Contributor License Agreement](CONTRIBUTING.md#contributor-license-agreement-cla), and [REGARDING_AI.md](REGARDING_AI.md) describes how AI tooling is used here. To support the work, star the repository or see [FUNDING.md](FUNDING.md).
+
 ## Documentation
 
-- [hyperfrontend.dev](https://www.hyperfrontend.dev): the API reference generated from every library, the guides, the demos, site-wide search, and the [articles](https://www.hyperfrontend.dev/articles/) with an [Atom feed](https://www.hyperfrontend.dev/feed.xml)
 - [Architecture](ARCHITECTURE.md): how the products and the focused libraries fit together
 - [Library compatibility](LIBRARY_COMPATIBILITY.md): where every package runs and what it publishes, generated from the manifests
 - [Node.js support](NODE_SUPPORT.md): which Node.js releases the packages support, when the floor rises, and how the policy is held
 - [Manifesto](MANIFESTO.md): why this exists, where it is going, and what it will not build
+- [Articles](https://www.hyperfrontend.dev/articles/), with an [Atom feed](https://www.hyperfrontend.dev/feed.xml)
 - [Acknowledgments](ACKNOWLEDGMENTS.md): the humans behind the code
-
-## Contributing
-
-Read the [contributing guide](CONTRIBUTING.md) for the development setup (GitHub Codespaces works out of the box), the contribution process, and the coding and commit conventions. Every contributor signs the [Contributor License Agreement](CONTRIBUTING.md#contributor-license-agreement-cla) before a pull request can merge. If you use LLM assistance, [REGARDING_AI.md](REGARDING_AI.md) describes how AI tooling is used here.
-
-## Security
-
-Report vulnerabilities through the [security policy](SECURITY.md), never through a public issue.
-
-## Support
-
-Star the repository, [write to the project](https://www.hyperfrontend.dev/support/) with a question, or see [FUNDING.md](FUNDING.md) for ways to support the work.
 
 ## Contributors
 
