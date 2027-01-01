@@ -37,7 +37,7 @@ export const LIBRARIES_CATALOGUE: Catalogue = freeze({
   route: '/docs/libraries',
   title: 'Libraries',
   description:
-    'Every HyperFrontend package: the three complete solutions, the focused libraries for building, messaging and services, and the single-purpose utilities. Each is adopted on its own.',
+    'Every HyperFrontend package: the three complete solutions, the focused libraries for building, messaging and services, and the single-purpose utilities.',
 })
 
 /** Every utility package. */

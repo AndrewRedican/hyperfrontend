@@ -13,7 +13,7 @@ import Link from 'next/link'
 export const metadata = getPageMetadata({
   title: 'Get Started',
   description:
-    'Where to start with HyperFrontend: Workspace to build and release a repository, Forge to host it, Features to compose applications, or one focused library on its own.',
+    'Where to start with HyperFrontend: Workspace to build and release a repository, Forge to host it, Features to compose applications, or one focused library.',
   path: '/docs/',
 })
 
