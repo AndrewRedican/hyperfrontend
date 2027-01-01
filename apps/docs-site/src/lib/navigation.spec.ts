@@ -3,7 +3,15 @@ import { describe, expect, it } from 'vitest'
 import { createSet } from '@hyperfrontend/immutable-api-utils/built-in-copy/set'
 import { LIBRARIES } from './content'
 import { ecosystemAltitude } from './ecosystem'
-import { docsNavigation, drawerNavigation, getNavIconKind, mainNavLinks, navMarkPackage, productNavLinks } from './navigation'
+import {
+  docsNavigation,
+  drawerNavigation,
+  getNavIconKind,
+  mainNavLinks,
+  navMarkPackage,
+  overviewFirst,
+  productNavLinks,
+} from './navigation'
 import { PRODUCTS, productHref } from './products'
 
 /**
@@ -91,6 +99,38 @@ describe('docsNavigation', () => {
     expect(pages.map((item) => item.href)).toEqual(['/docs/quick-start', '/docs/core-concepts', '/docs/core-concepts/security'])
   })
 
+  it('pins each product’s package overview first among its children', () => {
+    for (const product of PRODUCTS) {
+      const entry = docsNavigation.find((item) => item.product === product.id)
+
+      expect(entry?.children?.[0]).toMatchObject({ packageName: product.packageName, href: product.docsRoute })
+    }
+  })
+
+  it('lists Features’ pages of prose after its package overview, in their written order', () => {
+    const features = docsNavigation.find((item) => item.product === 'features')
+
+    expect(features?.children?.map((item) => item.slug)).toEqual(['features', 'Quick start', 'Core concepts', 'Security model'])
+  })
+
+  it('qualifies a product’s package, the one entry named like the entry above it', () => {
+    for (const product of PRODUCTS) {
+      const entry = docsNavigation.find((item) => item.product === product.id)
+
+      expect(entry?.children?.[0]?.qualifier).toBe('package')
+    }
+  })
+
+  it('qualifies no package under Libraries, where every entry is one', () => {
+    expect(flatten(LIBRARIES_ENTRY?.children ?? []).filter((item) => item.qualifier)).toEqual([])
+  })
+
+  it('keeps each package’s own entry points in written order beneath its overview', () => {
+    const workspace = docsNavigation.find((item) => item.product === 'workspace')?.children?.[0]
+
+    expect(workspace?.children?.slice(0, 3).map((item) => item.slug)).toEqual(['architecture', 'cli', 'executors'])
+  })
+
   it('leaves an entry without children or a route out of the tree', () => {
     for (const item of flatten(docsNavigation)) {
       expect(Boolean(item.href) || Boolean(item.children?.length)).toBe(true)
@@ -99,6 +139,24 @@ describe('docsNavigation', () => {
 
   it('keeps the header links clear of the docs tree', () => {
     expect(mainNavLinks.map((link) => link.href)).not.toContain('/docs/libraries')
+  })
+})
+
+describe('overviewFirst', () => {
+  it('moves the package entry ahead of pages written before it', () => {
+    const ordered = overviewFirst([
+      { slug: 'Quick start', page: true },
+      { slug: 'Core concepts', page: true },
+      { slug: 'features', packageName: '@hyperfrontend/features' },
+    ])
+
+    expect(ordered.map((item) => item.slug)).toEqual(['features', 'Quick start', 'Core concepts'])
+  })
+
+  it('leaves entries without a package in the order they came in', () => {
+    const ordered = overviewFirst([{ slug: 'b' }, { slug: 'a' }, { slug: 'c' }])
+
+    expect(ordered.map((item) => item.slug)).toEqual(['b', 'a', 'c'])
   })
 })
 
