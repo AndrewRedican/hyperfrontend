@@ -1,8 +1,5 @@
 blank_issues_enabled: true
 contact_links:
   - name: 💬 Ask a Question
-    url: https://github.com/AndrewRedican/hyperfrontend/discussions/new?category=q-a
-    about: Ask questions and discuss with other community members
-  - name: 💡 Ideas & Discussions
-    url: https://github.com/AndrewRedican/hyperfrontend/discussions
-    about: Share ideas and participate in discussions
+    url: https://www.hyperfrontend.dev/support/
+    about: Write to the project, or find the right place for a question
