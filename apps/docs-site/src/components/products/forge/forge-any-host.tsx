@@ -3,6 +3,7 @@ import { CodeBlock } from '@/components/code-block'
 import { H2 } from '@/components/heading-with-anchor'
 import { addressesOf, repositoryAt } from '@hyperfrontend/forge/hosts'
 import { createError } from '@hyperfrontend/immutable-api-utils/built-in-copy/error'
+import { NEUTRAL_LINK } from '../solution-links'
 import { EXAMPLE_CHANGE_REQUEST, EXAMPLE_REMOTES } from './forge-content'
 
 /** One remote and the address the library writes for its change request. */
@@ -71,11 +72,8 @@ export function ForgeAnyHost({ product }: ForgeAnyHostProps) {
           </p>
           <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
             It imports no Node.js built-in, so it runs in a browser too.{' '}
-            <a
-              href={`${product.docsRoute}/hosts/`}
-              className="font-medium text-slate-700 underline-offset-4 hover:underline dark:text-slate-200"
-            >
-              Hosts reference <span aria-hidden="true">→</span>
+            <a href={`${product.docsRoute}/hosts/`} className={NEUTRAL_LINK}>
+              Hosts reference
             </a>
           </p>
         </div>

@@ -7,6 +7,7 @@ import { buildGuidesHref } from '@/lib/guide-filters'
 import { shortPackageName } from '@/lib/guide-labels'
 import { directoryPage } from '@/lib/repository'
 import { FORGE_REPO_URL } from '@/lib/site'
+import { NEUTRAL_LINK, QUIET_LINK } from '../solution-links'
 
 /** The area of the guides index whose guides are Forge's. */
 const HOSTING_AREA = 'hosting'
@@ -20,7 +21,7 @@ export interface ForgeOnwardProps {
 }
 
 /** Classes every onward link shares. */
-const LINK = 'font-medium text-slate-800 underline-offset-4 hover:underline dark:text-slate-100'
+const LINK = NEUTRAL_LINK
 
 /**
  * Where a reader goes next: the guides for Git hosting, the reference, the
@@ -53,11 +54,8 @@ export function ForgeOnward({ product, guides }: ForgeOnwardProps) {
                 </li>
               ))}
             </ul>
-            <a
-              href={buildGuidesHref({ area: HOSTING_AREA })}
-              className="mt-4 inline-block text-sm text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
-            >
-              Every Git hosting guide <span aria-hidden="true">→</span>
+            <a href={buildGuidesHref({ area: HOSTING_AREA })} className={`mt-4 inline-block text-sm ${QUIET_LINK}`}>
+              Every Git hosting guide
             </a>
           </div>
           <div>

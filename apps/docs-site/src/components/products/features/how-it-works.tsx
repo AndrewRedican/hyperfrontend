@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import type { ArchitecturePart } from './architecture-figure'
 import { canonicalHref } from '@/lib/canonical-href'
 import { useState } from 'react'
+import { UNDERLINED_LINK } from '../solution-links'
 import { ArchitectureFigure } from './architecture-figure'
 
 /** One of the three parts the figure draws, as the legend names and explains it. */
@@ -95,15 +96,7 @@ export function HowItWorks({ headingId, architectureHref }: HowItWorksProps) {
                 <span className="min-w-0">
                   <span className="flex items-baseline gap-2">
                     <span className="shrink-0 font-mono text-[11px] text-slate-400 dark:text-slate-500">{`0${index + 1}`}</span>
-                    <span className="font-display font-semibold text-slate-900 dark:text-white">
-                      {surface.title}
-                      <span
-                        aria-hidden="true"
-                        className="ml-1.5 inline-block text-slate-400 transition-transform group-hover:translate-x-0.5"
-                      >
-                        →
-                      </span>
-                    </span>
+                    <span className="font-display font-semibold text-slate-900 dark:text-white">{surface.title}</span>
                   </span>
                   <span className="mt-1 block text-sm leading-relaxed text-slate-600 dark:text-slate-400">{surface.description}</span>
                 </span>
@@ -111,11 +104,8 @@ export function HowItWorks({ headingId, architectureHref }: HowItWorksProps) {
             </li>
           ))}
         </ol>
-        <a
-          href={canonicalHref(architectureHref)}
-          className="fx-ink mt-5 inline-flex items-center gap-1.5 px-1 text-sm font-medium hover:underline"
-        >
-          Follow a session from mount to close <span aria-hidden="true">→</span>
+        <a href={canonicalHref(architectureHref)} className={`fx-ink mt-5 inline-block px-1 text-sm ${UNDERLINED_LINK}`}>
+          Follow a session from mount to close
         </a>
       </div>
     </div>

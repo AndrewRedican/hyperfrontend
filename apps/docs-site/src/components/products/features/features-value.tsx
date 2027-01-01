@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { canonicalHref } from '@/lib/canonical-href'
+import { UNDERLINED_LINK } from '../solution-links'
 import { FilmTile } from './film-tile'
 
 /** One reason a team would compose applications rather than code. */
@@ -71,11 +72,11 @@ export function FeaturesValue({ headingId }: FeaturesValueProps) {
             the better fit.
           </p>
           <p className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium">
-            <a href={canonicalHref('/articles/hyperfrontend-vs-module-federation')} className="fx-ink hover:underline">
-              HyperFrontend vs. Module Federation <span aria-hidden="true">→</span>
+            <a href={canonicalHref('/articles/hyperfrontend-vs-module-federation')} className={`fx-ink ${UNDERLINED_LINK}`}>
+              HyperFrontend vs. Module Federation
             </a>
-            <a href={canonicalHref('/docs/is-hyperfrontend-right-for-you')} className="fx-ink hover:underline">
-              Will it fit your project? <span aria-hidden="true">→</span>
+            <a href={canonicalHref('/docs/is-hyperfrontend-right-for-you')} className={`fx-ink ${UNDERLINED_LINK}`}>
+              Will it fit your project?
             </a>
           </p>
         </div>

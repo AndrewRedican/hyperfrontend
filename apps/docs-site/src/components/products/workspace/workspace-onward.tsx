@@ -7,6 +7,7 @@ import { LIBRARIES } from '@/lib/content'
 import { buildGuidesHref } from '@/lib/guide-filters'
 import { libraryRoute } from '@/lib/library-routes'
 import { directoryPage } from '@/lib/repository'
+import { NEUTRAL_LINK, QUIET_LINK } from '../solution-links'
 
 /** The guide area the Workspace guides are listed under. */
 export const WORKSPACE_GUIDE_AREA = 'release'
@@ -20,7 +21,7 @@ export interface WorkspaceOnwardProps {
 }
 
 /** The link style every column shares. */
-const LINK = 'font-medium text-slate-800 underline-offset-4 hover:underline dark:text-slate-100'
+const LINK = NEUTRAL_LINK
 
 /** The style of a column's heading. */
 const COLUMN = 'font-mono text-xs font-semibold tracking-[0.16em] text-slate-500 uppercase dark:text-slate-400'
@@ -69,11 +70,8 @@ export function WorkspaceOnward({ product, guides }: WorkspaceOnwardProps) {
                 </li>
               ))}
             </ul>
-            <a
-              href={buildGuidesHref({ area: WORKSPACE_GUIDE_AREA })}
-              className="mt-4 inline-block text-sm text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
-            >
-              Every build and release guide <span aria-hidden="true">→</span>
+            <a href={buildGuidesHref({ area: WORKSPACE_GUIDE_AREA })} className={`mt-4 inline-block text-sm ${QUIET_LINK}`}>
+              Every build and release guide
             </a>
           </div>
           <div className="min-w-0">

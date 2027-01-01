@@ -1,5 +1,6 @@
 import type { Omission, Station } from './workspace-content'
 import { H2 } from '@/components/heading-with-anchor'
+import { NEUTRAL_LINK } from '../solution-links'
 
 /** Props for {@link ChangeRail}. */
 export interface ChangeRailProps {
@@ -42,11 +43,8 @@ function StationStop({ station, index }: StationStopProps) {
           <code>{station.command}</code>
         </p>
         <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{station.detail}</p>
-        <a
-          href={station.proof.href}
-          className="mt-4 inline-block text-sm font-medium text-slate-800 underline-offset-4 hover:underline dark:text-slate-100"
-        >
-          {station.proof.label} <span aria-hidden="true">→</span>
+        <a href={station.proof.href} className={`mt-4 inline-block text-sm ${NEUTRAL_LINK}`}>
+          {station.proof.label}
         </a>
       </div>
     </li>

@@ -3,6 +3,7 @@ import { TrackedLink } from '@/components/analytics/tracked-link'
 import { CodeBlock } from '@/components/code-block'
 import { H2 } from '@/components/heading-with-anchor'
 import { FORGE_REPO_URL, REPO_URL } from '@/lib/site'
+import { ExternalMark } from '../solution-links'
 import { REASONS } from './forge-content'
 
 /** Props for {@link ForgeProof}. */
@@ -72,12 +73,12 @@ export function ForgeProof({ product }: ForgeProofProps) {
                   >
                     <span className="font-semibold text-slate-900 dark:text-white">
                       {proof.label}
-                      <span
-                        aria-hidden="true"
-                        className="ml-1 inline-block text-slate-400 transition-transform group-hover:translate-x-0.5"
-                      >
-                        ↗
-                      </span>
+                      {proof.href.startsWith('http') ? (
+                        <>
+                          <ExternalMark className="ml-1.5 inline-block h-[0.7em] w-[0.7em] align-[0.05em] text-slate-400" />
+                          <span className="sr-only"> (opens in a new tab)</span>
+                        </>
+                      ) : null}
                     </span>
                     <span className="mt-1 text-sm text-slate-600 dark:text-slate-400">{proof.proves}</span>
                   </TrackedLink>

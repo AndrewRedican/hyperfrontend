@@ -10,6 +10,7 @@ import { LIBRARIES } from '@/lib/content'
 import { DEMOS_ROUTE, liveDemos } from '@/lib/demo-manifest'
 import { libraryRoute } from '@/lib/library-routes'
 import { directoryPage } from '@/lib/repository'
+import { ExternalMark, NEUTRAL_LINK, UNDERLINED_LINK } from '../solution-links'
 import { FEATURES_QUICK_START } from './features-hero'
 
 /** Classes of the small capitals that label a part of the section. */
@@ -114,18 +115,20 @@ export function FeaturesOnward({ product, demosHeadingId, startHeadingId }: Feat
             <TrackedLink
               href={DEMOS_ROUTE}
               event={{ kind: 'product', product: product.id, destination: 'demo' }}
-              className="fx-ink hover:underline"
+              className={`fx-ink ${UNDERLINED_LINK}`}
             >
-              All demos <span aria-hidden="true">→</span>
+              All demos
             </TrackedLink>
             {source ? (
               <TrackedLink
                 href={source.href}
                 event={{ kind: 'product', product: product.id, destination: 'repository' }}
                 external
-                className="fx-ink hover:underline"
+                className={`fx-ink ${UNDERLINED_LINK}`}
               >
-                {source.label} <span aria-hidden="true">↗</span>
+                {source.label}
+                <ExternalMark />
+                <span className="sr-only"> (opens in a new tab)</span>
               </TrackedLink>
             ) : null}
           </p>
@@ -152,9 +155,12 @@ export function FeaturesOnward({ product, demosHeadingId, startHeadingId }: Feat
               >
                 <span className="font-display font-semibold text-slate-900 dark:text-white">
                   {path.label}
-                  <span aria-hidden="true" className="ml-1.5 inline-block text-slate-400 transition-transform group-hover:translate-x-0.5">
-                    {path.href.startsWith('http') ? '↗' : '→'}
-                  </span>
+                  {path.href.startsWith('http') ? (
+                    <>
+                      <ExternalMark className="ml-1.5 inline-block h-[0.7em] w-[0.7em] align-[0.05em] text-slate-400" />
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </>
+                  ) : null}
                 </span>
                 <span className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{path.body}</span>
               </TrackedLink>
@@ -172,8 +178,8 @@ export function FeaturesOnward({ product, demosHeadingId, startHeadingId }: Feat
           </ul>
           <p className="text-sm text-slate-500 sm:ml-auto dark:text-slate-400">
             Each one works on its own.{' '}
-            <a href={canonicalHref('/architecture')} className="font-medium text-slate-700 hover:underline dark:text-slate-200">
-              How the products fit together <span aria-hidden="true">→</span>
+            <a href={canonicalHref('/architecture')} className={NEUTRAL_LINK}>
+              How the solutions fit together
             </a>
           </p>
         </div>

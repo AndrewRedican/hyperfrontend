@@ -1,5 +1,6 @@
 import { CodeBlock } from '@/components/code-block'
 import { canonicalHref } from '@/lib/canonical-href'
+import { UNDERLINED_LINK } from '../solution-links'
 
 /** The feature team's side of the package's quick start, as its README writes it. */
 const FEATURE_CODE = `import { createFeature } from '@hyperfrontend/features/hostee'
@@ -98,11 +99,11 @@ export function ContractExample() {
           <li key={guarantee.title} className="flex gap-3">
             <span className="fx-ink mt-0.5 shrink-0 font-mono text-xs font-semibold">{`0${index + 1}`}</span>
             <span className="min-w-0">
-              <a href={canonicalHref(guarantee.href)} className="group font-display font-semibold text-slate-900 dark:text-white">
+              <a
+                href={canonicalHref(guarantee.href)}
+                className={`font-display font-semibold text-slate-900 dark:text-white ${UNDERLINED_LINK}`}
+              >
                 {guarantee.title}
-                <span aria-hidden="true" className="ml-1 inline-block text-slate-400 transition-transform group-hover:translate-x-0.5">
-                  →
-                </span>
               </a>
               <span className="mt-1 block text-sm leading-relaxed text-slate-600 dark:text-slate-400">{guarantee.body}</span>
             </span>
