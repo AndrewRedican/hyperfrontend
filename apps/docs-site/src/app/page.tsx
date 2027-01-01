@@ -1,8 +1,8 @@
 import { Footer } from '@/components/footer'
 import { Header } from '@/components/header'
-import { LandingDiscoverySection } from '@/components/landing-discovery-section'
 import { CubeHero } from '@/components/landing/cube-hero'
 import { PackagesSection } from '@/components/landing/packages-section'
+import { PitchBand } from '@/components/landing/pitch-band'
 
 export default function HomePage() {
   return (
@@ -10,7 +10,7 @@ export default function HomePage() {
       <Header />
       <main id="main-content" className="flex-1">
         <CubeHero />
-        <LandingDiscoverySection />
+        <PitchBand />
         <PackagesSection />
       </main>
       <Footer />

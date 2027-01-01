@@ -2,7 +2,6 @@ import { getAllLibraryData } from '@/lib/docs-loader'
 import { getDownloadsSnapshot } from '@/lib/downloads'
 import { isProductPackage, orderPackagesByDownloads } from '@/lib/landing-highlights'
 import { createMap } from '@hyperfrontend/immutable-api-utils/built-in-copy/map'
-import { ArrowGlyph } from './discovery-icons'
 import { PackageStrip } from './package-strip'
 
 /** How many packages the strip names before offering the rest. */
@@ -26,29 +25,20 @@ export function PackagesSection() {
   return (
     <section className="border-t border-slate-200/70 bg-slate-50/60 py-10 dark:border-slate-800/70 dark:bg-slate-950/25">
       <div className="mx-auto max-w-7xl px-6 sm:px-8 lg:px-12">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <a
-            href="https://www.npmjs.com/search?q=%40hyperfrontend"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-3 transition-opacity hover:opacity-80"
-          >
-            <NpmIcon className="h-6 w-6 shrink-0 text-red-500 dark:text-red-400" />
-            <div>
-              <span className="text-sm font-medium text-slate-900 dark:text-white">Also on npm</span>
-              <span className="ml-2 text-sm text-slate-500 dark:text-slate-400">
-                {packages.length} packages: the three products and the focused libraries they are made from
-              </span>
-            </div>
-          </a>
-          <a
-            href="/docs/libraries/"
-            className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium text-primary-600 hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300"
-          >
-            Browse all packages
-            <ArrowGlyph className="h-3.5 w-3.5" />
-          </a>
-        </div>
+        <a
+          href="https://www.npmjs.com/search?q=%40hyperfrontend"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center gap-3 transition-opacity hover:opacity-80"
+        >
+          <NpmIcon className="h-6 w-6 shrink-0 text-red-500 dark:text-red-400" />
+          <div>
+            <span className="text-sm font-medium text-slate-900 dark:text-white">Also on npm</span>
+            <span className="ml-2 text-sm text-slate-500 dark:text-slate-400">
+              {packages.length} packages: the three products and the focused libraries they are made from
+            </span>
+          </div>
+        </a>
         <PackageStrip packages={packages} named={NAMED_PACKAGE_COUNT} />
       </div>
     </section>
